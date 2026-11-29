@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-11-29 | Define the first release scope and development stages. | Record the selected variables and the order of evaluation, insertion and preview. | | GPT-6.2-sol |
 | 2026-11-29 | Record the F7 directory name template proposal. | Preserve requirements, examples and open design choices for the 0.17 development branch. | | GPT-6 |
 -->
 
@@ -17,9 +18,30 @@ Uživatel opakovaně vytváří adresář s dnešním datem. Do F7 jednou zadá 
 - **Výběr a zpětná vazba.** Uživatel může proměnnou vybrat myší bez znalosti jejího zápisu nebo klávesové zkratky. Při psaní i při výběru šablony z historie má vidět výsledný název ještě před potvrzením.
 - **Běžné použití F7.** Kdo napíše `Faktury` a stiskne Enter, má dostat dnešní vzhled dialogu, ovládání i výsledek. Šipka uvnitř pole dál otevírá historii. V běžném stavu nemá být prázdný řádek vyhrazený pro náhled.
 
-## Navržené proměnné
+## Plán první verze
 
-Tabulky představují kandidáty pro výběr prvního rozsahu. Ukázky používají neděli **29. listopadu 2026 ve 14:07:05**, české místní nastavení Windows, přihlášeného uživatele `petr` a počítač `ORION`. Krátké anglické názvy umožňují sdílet šablony mezi jazykovými verzemi. Popisy v nabídce mají být lokalizované.
+### Výběr 13 proměnných
+
+| Skupina | Proměnné pro první verzi |
+| --- | --- |
+| Datum a jeho části | `<DATE>`, `<YYYY>`, `<YY>`, `<MM>`, `<DD>` |
+| Slovní názvy | `<MONTHNAME>`, `<DAYNAME>` |
+| Čas a jeho části | `<TIME>`, `<HH>`, `<MIN>`, `<SS>` |
+| Uživatel a počítač | `<USER>`, `<PC>` |
+
+Číselné hodnoty mají pevný formát. Slovní názvy se řídí místním nastavením Windows. Z dalších kandidátů mají přednost `<OTHERFOLDER>` a `<BASENAME>`, protože využívají práci se dvěma panely a položkou pod kurzorem.
+
+### Pořadí vývoje
+
+1. **Vyhodnocení šablony a historie.** Začít na místních a síťových cestách Windows včetně UNC. Při potvrzení použít jediný snímek místního času pro všechny časové proměnné. V poli a historii zachovat původní šablonu a výslednou cestu předat stávajícímu vytváření adresářů. Neznámou nebo nedokončenou proměnnou oznámit před vytvořením prvního adresáře a umožnit opravu původního zadání. Ověřit běžný název `Faktury`, použití stejné šablony z historie další den a proměnné ve více částech cesty, například `Fotky\<YYYY>\<MM>`.
+2. **Nabídka proměnných.** Do místní nabídky pole přidat položku **Vložit proměnnou ▸**. U každé volby zobrazit lokalizovaný popis, zápis a příklad hodnoty. Výběr vloží zápis na místo kurzoru nebo nahradí označený text. Samostatné tlačítko podle pluginu Renamer, našeptávání po `<` a zkratka `Ctrl+mezerník` jsou kandidáty pro další rozšíření po dokončení základního ovládání.
+3. **Živý náhled.** Použít stejné vyhodnocení jako při potvrzení. Po první úplné proměnné ukázat pod polem výsledek a přepočítat jej při psaní i při výběru z historie. Po odstranění poslední proměnné řádek zmizí. Při stisku OK se místní čas načte znovu, takže při potvrzení po půlnoci se použije nové datum.
+
+První verze je hotová, až lze vybrat datum pravým tlačítkem, ihned vidět výsledný název a druhý den použít stejnou položku historie pro nové datum. Zadání běžného názvu bez proměnných má mít stejný vzhled a postup jako současné F7.
+
+## Katalog navržených proměnných
+
+Tabulky zachycují všech 24 návrhů včetně kandidátů pro další rozšíření. Ukázky používají neděli **29. listopadu 2026 ve 14:07:05**, české místní nastavení Windows, přihlášeného uživatele `petr` a počítač `ORION`. Krátké anglické názvy umožňují sdílet šablony mezi jazykovými verzemi. Popisy v nabídce mají být lokalizované.
 
 ### Datum a čas
 
@@ -120,7 +142,7 @@ Název adresáře
 [ Záloha_                                  ▾ ] [ ▸ ]
 ```
 
-Vnitřní šipka `▾` patří historii. Samostatné tlačítko `▸` s popiskem „Vložit proměnnou“ by otevřelo tutéž nabídku. Tato varianta je snáze objevitelná, ale přidává trvale viditelný prvek i při běžném zadání. Volba mezi ní a místní nabídkou je otevřená.
+Vnitřní šipka `▾` patří historii. Samostatné tlačítko `▸` s popiskem „Vložit proměnnou“ by otevřelo tutéž nabídku. Tato varianta je snáze objevitelná, ale přidává trvale viditelný prvek i při běžném zadání. Plán první verze počítá s místní nabídkou.
 
 ## Co umožňuje současná implementace
 
@@ -134,9 +156,9 @@ Vnitřní šipka `▾` patří historii. Samostatné tlačítko `▸` s popiskem
 
 ## Otevřené otázky před implementací
 
-1. **První výběr proměnných.** Které z 24 kandidátů mají být dostupné při prvním vydání? Jak závazné budou názvy a bude záležet na velikosti písmen?
-2. **Ovládání myší.** Postačí místní nabídka doplněná našeptáváním, nebo má mít přednost viditelné tlačítko podle pluginu Renamer? Ověřit také vhodnost navržené zkratky `Ctrl+mezerník`.
-3. **Rozsah cest.** Podporovat hned dosazování v každé části cesty? Jak se zachovat v panelu pluginu, v jehož vlastních názvech mohou být úhlové závorky platné?
-4. **Chybějící hodnoty.** Co má nabídka a náhled ukázat například pro `<PARENT>` v kořeni nebo pro `<BASENAME>` bez použitelné položky pod kurzorem? Jak má potvrzení ohlásit nedokončené `<DA`?
-5. **Okamžik potvrzení.** Návrh počítá s místním časem při potvrzení a s jediným společným okamžikem pro všechny části data a času. Upřesnit, jak uživateli ukázat změnu mezi posledním náhledem a kliknutím na OK, zejména přes půlnoc.
-6. **Pořadové číslo.** U `<SEQ3>` upřesnit chování při obsazení jména mezi náhledem a potvrzením a při vyčerpání rozsahu `001` až `999`.
+1. **Zápis proměnných.** Má záležet na velikosti písmen? Jak přesně ohlásit nedokončené `<DA`?
+2. **Náhled při změně času.** Jak uživateli ukázat rozdíl mezi posledním náhledem a výsledkem při potvrzení, zejména přes půlnoc?
+3. **Další ovládání.** Při případném doplnění klávesového výběru ověřit vhodnost zkratky `Ctrl+mezerník`.
+4. **Pluginy.** Jak se zachovat v panelu pluginu, v jehož vlastních názvech mohou být úhlové závorky platné?
+5. **Chybějící hodnoty při rozšíření.** Co má nabídka a náhled ukázat pro `<PARENT>` v kořeni nebo pro `<BASENAME>` bez použitelné položky pod kurzorem?
+6. **Pořadové číslo při rozšíření.** U `<SEQ3>` upřesnit chování při obsazení jména mezi náhledem a potvrzením a při vyčerpání rozsahu `001` až `999`.
