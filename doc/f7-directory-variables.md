@@ -1,5 +1,7 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-11-29 | Add all 24 variables and group the picker. | Document panel values, calendar helpers and sequence behavior. | | GPT-6.2-sol |
+| 2026-11-29 | Record the visible variable button in the first release. | Make insertion discoverable next to the directory-name field. | | GPT-6.2-sol |
 | 2026-11-29 | Define the first release scope and development stages. | Record the selected variables and the order of evaluation, insertion and preview. | | GPT-6.2-sol |
 | 2026-11-29 | Record the F7 directory name template proposal. | Preserve requirements, examples and open design choices for the 0.17 development branch. | | GPT-6 |
 -->
@@ -16,32 +18,35 @@ Uživatel opakovaně vytváří adresář s dnešním datem. Do F7 jednou zadá 
 - **Skládání názvu.** Proměnné lze kombinovat s běžným textem i psát těsně za sebe. Původní příklad `<YYYY>-<MM><DD>` dává `2026-1129`. Druhou pomlčku ve výsledku `2026-11-29` určuje druhá pomlčka v šabloně.
 - **Historie.** Pole i jeho historie obsahují původní šablonu. Při každém použití se hodnoty vyhodnotí znovu. Stávající nastavení ukládání historie se vztahuje i na šablony.
 - **Výběr a zpětná vazba.** Uživatel může proměnnou vybrat myší bez znalosti jejího zápisu nebo klávesové zkratky. Při psaní i při výběru šablony z historie má vidět výsledný název ještě před potvrzením.
-- **Běžné použití F7.** Kdo napíše `Faktury` a stiskne Enter, má dostat dnešní vzhled dialogu, ovládání i výsledek. Šipka uvnitř pole dál otevírá historii. V běžném stavu nemá být prázdný řádek vyhrazený pro náhled.
+- **Běžné použití F7.** Kdo napíše `Faktury` a stiskne Enter, získá stejný výsledek jako dosud. Šipka uvnitř pole dál otevírá historii a vedle ní je malé tlačítko pro proměnné. Pro náhled se při běžném zadání nezabírá místo.
 
 ## Plán první verze
 
-### Výběr 13 proměnných
+### Výběr 24 proměnných
 
 | Skupina | Proměnné pro první verzi |
 | --- | --- |
 | Datum a jeho části | `<DATE>`, `<YYYY>`, `<YY>`, `<MM>`, `<DD>` |
+| Další kalendářní hodnoty | `<YESTERDAY>`, `<TOMORROW>`, `<Q>`, `<ISOWEEK>`, `<ISOYEAR>` |
 | Slovní názvy | `<MONTHNAME>`, `<DAYNAME>` |
 | Čas a jeho části | `<TIME>`, `<HH>`, `<MIN>`, `<SS>` |
 | Uživatel a počítač | `<USER>`, `<PC>` |
+| Panely a položky | `<FOLDER>`, `<PARENT>`, `<OTHERFOLDER>`, `<BASENAME>`, `<MODDATE>` |
+| Číslování | `<SEQ3>` |
 
-Číselné hodnoty mají pevný formát. Slovní názvy se řídí místním nastavením Windows. Z dalších kandidátů mají přednost `<OTHERFOLDER>` a `<BASENAME>`, protože využívají práci se dvěma panely a položkou pod kurzorem.
+Číselné hodnoty mají pevný formát. Slovní názvy se řídí místním nastavením Windows. Proměnné panelů a položek vycházejí ze stavu při otevření F7. Pro `<OTHERFOLDER>` je potřeba mít v protějším panelu otevřenou diskovou nebo síťovou složku Windows. Chybějící hodnota se zobrazí jako chyba šablony.
 
 ### Pořadí vývoje
 
 1. **Vyhodnocení šablony a historie.** Začít na místních a síťových cestách Windows včetně UNC. Při potvrzení použít jediný snímek místního času pro všechny časové proměnné. V poli a historii zachovat původní šablonu a výslednou cestu předat stávajícímu vytváření adresářů. Neznámou nebo nedokončenou proměnnou oznámit před vytvořením prvního adresáře a umožnit opravu původního zadání. Ověřit běžný název `Faktury`, použití stejné šablony z historie další den a proměnné ve více částech cesty, například `Fotky\<YYYY>\<MM>`.
-2. **Nabídka proměnných.** Do místní nabídky pole přidat položku **Vložit proměnnou ▸**. U každé volby zobrazit lokalizovaný popis, zápis a příklad hodnoty. Výběr vloží zápis na místo kurzoru nebo nahradí označený text. Samostatné tlačítko podle pluginu Renamer, našeptávání po `<` a zkratka `Ctrl+mezerník` jsou kandidáty pro další rozšíření po dokončení základního ovládání.
+2. **Nabídka proměnných.** Přidat šipkové tlačítko po vzoru pluginu Renamer vedle pole a položku **Vložit proměnnou ▸** v místní nabídce pole. Obě cesty zobrazují lokalizovaný popis, zápis a příklad hodnoty. Výběr vloží zápis na místo kurzoru nebo nahradí označený text. Našeptávání po `<` a zkratka `Ctrl+mezerník` zůstávají kandidáty pro další rozšíření.
 3. **Živý náhled.** Použít stejné vyhodnocení jako při potvrzení. Po první úplné proměnné ukázat pod polem výsledek a přepočítat jej při psaní i při výběru z historie. Po odstranění poslední proměnné řádek zmizí. Při stisku OK se místní čas načte znovu, takže při potvrzení po půlnoci se použije nové datum.
 
-První verze je hotová, až lze vybrat datum pravým tlačítkem, ihned vidět výsledný název a druhý den použít stejnou položku historie pro nové datum. Zadání běžného názvu bez proměnných má mít stejný vzhled a postup jako současné F7.
+První verze je hotová, až lze vložit datum tlačítkem vedle pole nebo přes místní nabídku, ihned vidět výsledný název a druhý den použít stejnou položku historie pro nové datum. Po smazání proměnných se dialog vrátí na výšku běžného zadání.
 
 ## Katalog navržených proměnných
 
-Tabulky zachycují všech 24 návrhů včetně kandidátů pro další rozšíření. Ukázky používají neděli **29. listopadu 2026 ve 14:07:05**, české místní nastavení Windows, přihlášeného uživatele `petr` a počítač `ORION`. Krátké anglické názvy umožňují sdílet šablony mezi jazykovými verzemi. Popisy v nabídce mají být lokalizované.
+Tabulky zachycují všech 24 proměnných. Ukázky používají neděli **29. listopadu 2026 ve 14:07:05**, české místní nastavení Windows, přihlášeného uživatele `petr` a počítač `ORION`. Krátké anglické názvy umožňují sdílet šablony mezi jazykovými verzemi. Popisy v nabídce jsou lokalizované.
 
 ### Datum a čas
 
@@ -95,17 +100,14 @@ Příklady použití:
 
 ### Pravé tlačítko v poli názvu
 
-Pro zachování dnešního vzhledu vychází z diskuse jako preferovaný návrh **doplnit standardní místní nabídku pole o „Vložit proměnnou ▸“**. Šipka vyjadřuje, že se výběr otevře v podnabídce. Příkazy pro úpravu textu, například Kopírovat a Vložit, zůstanou dostupné. Podnabídka může přímo nabídnout nejčastější položky s ukázkou aktuální hodnoty.
+Místní nabídka pole obsahuje **Vložit proměnnou ▸**. Příkazy pro úpravu textu, například Kopírovat a Vložit, jsou dál dostupné. Nabídka dělí všech 24 proměnných do pěti skupin. U hodnot dostupných při otevření nabídky zobrazí příklad.
 
 ```text
-Vložit proměnnou ▸   Dnešní datum       <DATE>   2026-11-29
-                     Aktuální čas       <TIME>   14-07-05
-                     Jméno uživatele    <USER>   petr
-                     ───────────────────────────────────
-                     Další části data a času           ▸
-                     Počítač a uživatel                ▸
-                     Složky a soubory v panelech       ▸
-                     Číslování                         ▸
+Vložit proměnnou ▸   Datum                  ▸   Dnešní datum  <DATE>  2026-11-29
+                     Čas                    ▸
+                     Uživatel a počítač     ▸
+                     Panely a položky        ▸
+                     Číslování              ▸
 ```
 
 Výběr vloží zápis proměnné na místo kurzoru nebo nahradí označenou část textu. Za vloženou uzavírací závorkou lze ihned dál psát. Například po výběru „Dnešní datum“ za textem `Záloha_` bude v poli `Záloha_<DATE>`. Pouhé otevření a zavření nabídky obsah pole nezmění.
@@ -133,16 +135,16 @@ Po první úplné proměnné se pod polem objeví jeden řádek s výsledkem cel
 
 Rozepsané `<DA` může dál nabízet dokončení. U uzavřeného překlepu `<DTA>` by se u pole zobrazilo například „Neznámá proměnná `<DTA>`“. Při potvrzení je třeba zkontrolovat celou šablonu ještě před vytvořením prvního adresáře. Případná chyba má vrátit uživatele k původnímu zadání, které může opravit.
 
-### Další varianta ovládání myší
+### Tlačítko vedle pole názvu
 
-Plugin Hromadné přejmenování má vedle polí „Search for“ a „Replace with“ samostatná malá tlačítka se šipkou pro vložení fragmentu. Stejný vzor by ve F7 mohl nabídnout viditelný vstup i člověku, který místní nabídku neotevře. [Tlačítka a vkládání v pluginu Renamer](https://github.com/KRtkovo-eu-AI/salamander/blob/0e9401c18bc17b7d24db069e93160b82d1fa36d2/src/plugins/renamer/rendlg.cpp#L2037-L2065)
+Tlačítko ve F7 používá stejný vzor jako šipky vedle polí „Search for“ a „Replace with“ v pluginu Hromadné přejmenování. [Tlačítka a vkládání v pluginu Renamer](https://github.com/KRtkovo-eu-AI/salamander/blob/0e9401c18bc17b7d24db069e93160b82d1fa36d2/src/plugins/renamer/rendlg.cpp#L2037-L2065)
 
 ```text
 Název adresáře
 [ Záloha_                                  ▾ ] [ ▸ ]
 ```
 
-Vnitřní šipka `▾` patří historii. Samostatné tlačítko `▸` s popiskem „Vložit proměnnou“ by otevřelo tutéž nabídku. Tato varianta je snáze objevitelná, ale přidává trvale viditelný prvek i při běžném zadání. Plán první verze počítá s místní nabídkou.
+Vnitřní šipka `▾` otevírá historii. Samostatné tlačítko `▸` s popiskem „Vložit proměnnou“ otevírá přímo seznam všech proměnných. Stejný seznam je dostupný přes místní nabídku pole.
 
 ## Co umožňuje současná implementace
 
@@ -160,5 +162,5 @@ Vnitřní šipka `▾` patří historii. Samostatné tlačítko `▸` s popiskem
 2. **Náhled při změně času.** Jak uživateli ukázat rozdíl mezi posledním náhledem a výsledkem při potvrzení, zejména přes půlnoc?
 3. **Další ovládání.** Při případném doplnění klávesového výběru ověřit vhodnost zkratky `Ctrl+mezerník`.
 4. **Pluginy.** Jak se zachovat v panelu pluginu, v jehož vlastních názvech mohou být úhlové závorky platné?
-5. **Chybějící hodnoty při rozšíření.** Co má nabídka a náhled ukázat pro `<PARENT>` v kořeni nebo pro `<BASENAME>` bez použitelné položky pod kurzorem?
-6. **Pořadové číslo při rozšíření.** U `<SEQ3>` upřesnit chování při obsazení jména mezi náhledem a potvrzením a při vyčerpání rozsahu `001` až `999`.
+
+`<SEQ3>` patří jednou do poslední části cesty. Při potvrzení F7 znovu najde první volné číslo od `001` do `999`. Když cílové jméno obsadí jiný proces až po této kontrole, běžný dialog chyby nabídne návrat k původní šabloně.

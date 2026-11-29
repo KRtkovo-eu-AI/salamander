@@ -4506,11 +4506,33 @@ SLGINCOMPLETE,""
 14740,1,"Název počítače"
 14741,1,"Výsledný název:"
 14742,1,"Zkontrolujte název proměnné a závorky."
+14743,1,"Vložit proměnnou"
+14744,1,"Datum"
+14745,1,"Čas"
+14746,1,"Uživatel a počítač"
+14747,1,"Panely a položky"
+14748,1,"Číslování"
+14749,1,"Včerejší datum"
+14750,1,"Zítřejší datum"
+14751,1,"Čtvrtletí"
 
 [STRINGTABLE 201]
-14991,1,"Čtení přidružení souborů ze souborového úložiště, čekejte prosím..."
+14752,1,"Týden podle ISO"
+14753,1,"Rok týdne podle ISO"
+14754,1,"Aktuální složka"
+14755,1,"Nadřazená složka"
+
+14756,1,"Složka v protějším panelu"
+14757,1,"Název položky bez přípony"
+14758,1,"Datum změny položky"
+14759,1,"První volné číslo"
+14760,1,"V cílové složce se nepodařilo najít volné číslo od 001 do 999."
+14761,1,"Použijte <SEQ3> jednou, v názvu poslední složky."
 
 [STRINGTABLE 202]
+14991,1,"Čtení přidružení souborů ze souborového úložiště, čekejte prosím..."
+
+[STRINGTABLE 203]
 14992,1,"Ukládání konfigurace do souborového úložiště, čekejte prosím..."
 14993,1,"Odstraňování staré konfigurace ze souborového úložiště, čekejte prosím..."
 14994,1,"Probíhá čtení přidružení souborů ze souborového úložiště..."

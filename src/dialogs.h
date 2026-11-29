@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Carry the F7 panel context into evaluation. | Share the same context with the preview and confirmation. | | GPT-6.2-sol |
+// | 2026-11-29 | Add a dedicated variable button to F7. | Reuse the shared dialog resource with a small arrow button. | | GPT-6.2-sol |
 // | 2026-11-29 | Track the conditional F7 preview row. | Resize only the disk directory dialog when a template is present. | | GPT-6.2-sol |
 // | 2026-11-29 | Attach the F7 variable menu to the disk dialog. | Keep menu handling scoped to the name field. | | GPT-6.2-sol |
 // | 2026-11-29 | Declare the disk F7 template dialog. | Keep the submitted template separate from the expanded path. | | GPT-6.2-sol |
@@ -116,12 +118,24 @@ protected:
     virtual INT_PTR DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam);
 };
 
+struct MkdirTemplateContext
+{
+    std::wstring Directory;
+    std::wstring Folder;
+    std::wstring Parent;
+    std::wstring OtherFolder;
+    std::wstring BaseName;
+    SYSTEMTIME Modified{};
+};
+
 class CMkdirDialog : public CCopyMoveDialog
 {
 public:
-    using CCopyMoveDialog::CCopyMoveDialog;
+    CMkdirDialog(HWND parent, char* path, int pathBufSize, CTruncatedString* subject, char* history[], int historyCount,
+                 const MkdirTemplateContext& context);
     const std::string& GetExpandedPath() const { return ExpandedPath; }
-    static int ExpandTemplate(std::wstring_view input, const SYSTEMTIME& now, std::wstring& expanded);
+    static int ExpandTemplate(std::wstring_view input, const SYSTEMTIME& now, std::wstring& expanded,
+                              const MkdirTemplateContext& context = {}, bool resolveSequence = true);
 
 protected:
     void Validate(CTransferInfo& ti) override;
@@ -129,6 +143,7 @@ protected:
 
 private:
     std::string ExpandedPath;
+    const MkdirTemplateContext& TemplateContext;
     HWND Preview = nullptr;
     bool PreviewShown = false;
 

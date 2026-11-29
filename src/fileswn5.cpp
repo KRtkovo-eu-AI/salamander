@@ -13,6 +13,8 @@
 // | 2026-11-07 | Offer one-file broker rename in the shared panel rename path. | Keep ordinary rename and overwrite semantics while adding explicit consent. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-07 | Connect native F7 to the protected mkdir pilot. | Offer elevation only for a verified existing parent. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Capture panel context when F7 opens. | Use the active directory, other panel and focused item for template values. | | GPT-6.2-sol |
+// | 2026-11-29 | Open the disk F7 dialog with a variable button. | Keep disk creation wired to the dedicated F7 dialog. | | GPT-6.2-sol |
 // | 2026-11-29 | Pass expanded F7 names to disk creation. | Preserve templates on retry and check elevation against the expanded parent. | | GPT-6.2-sol |
 // | 2026-11-20 | Allow bundled IEViewer and UnISO viewers in Branch View. | Preserve exact Branch View file identity. |  | gpt-6.2-sol |
 // | 2026-11-20 | Allow multimedia metadata viewing in Branch View. | Preserve exact Branch View file identity. |  | gpt-6.2-sol |
@@ -3828,7 +3830,7 @@ DWORD ProbeLocalElevationAccess(const std::wstring& path, DWORD access, bool dir
 // Recheck the destination as it changes so the shield describes the currently entered parent.
 struct MkdirElevationPreview
 {
-    std::wstring directory;
+    const MkdirTemplateContext& templateContext;
     std::wstring checkedParent;
     bool shield = false;
 
@@ -3847,15 +3849,15 @@ struct MkdirElevationPreview
             SYSTEMTIME now;
             GetLocalTime(&now);
             std::wstring expanded;
-            if (CMkdirDialog::ExpandTemplate(target, now, expanded) != 0)
+            if (CMkdirDialog::ExpandTemplate(target, now, expanded, preview.templateContext, false) != 0)
                 return false;
             target = std::move(expanded);
         }
-        std::wstring parent = preview.directory;
+        std::wstring parent = preview.templateContext.Directory;
         if (!target.empty())
         {
             std::replace(target.begin(), target.end(), L'/', L'\\');
-            if (!SalGetFullNameW(target, nullptr, preview.directory.c_str(), nullptr, nullptr, FALSE))
+            if (!SalGetFullNameW(target, nullptr, preview.templateContext.Directory.c_str(), nullptr, nullptr, FALSE))
                 return false;
             target = SalPathRemoveExtendedPrefixW(target.c_str());
             parent = ParentPath(target);
@@ -3870,6 +3872,35 @@ struct MkdirElevationPreview
         return preview.shield;
     }
 };
+
+static std::wstring MkdirPanelFolder(const wchar_t* path, bool parent = false)
+{
+    std::wstring name = SalPathRemoveExtendedPrefixW(path);
+    const auto last = name.find_last_not_of(L'\\');
+    if (last == name.npos)
+        return {};
+    name.resize(last + 1);
+    size_t firstComponent = 0;
+    if (name.rfind(L"\\\\", 0) == 0)
+    {
+        const auto serverEnd = name.find(L'\\', 2);
+        if (serverEnd == name.npos)
+            return {};
+        firstComponent = serverEnd + 1; // The share is the root component.
+    }
+    else if (name.size() >= 2 && name[1] == L':')
+        firstComponent = 3;
+
+    auto start = name.find_last_of(L'\\') + 1;
+    if (parent)
+    {
+        if (start <= firstComponent)
+            return {};
+        name.resize(start - 1);
+        start = name.find_last_of(L'\\') + 1;
+    }
+    return start >= firstComponent ? name.substr(start) : std::wstring();
+}
 
 void CFilesWindow::CreateDir(CFilesWindow* target)
 {
@@ -3887,12 +3918,38 @@ void CFilesWindow::CreateDir(CFilesWindow* target)
     {
         CTruncatedString subject;
         subject.Set(LoadStr(IDS_CREATEDIRECTORY_TEXT), NULL);
-        CMkdirDialog dlg(HWindow, path, SAL_MAX_PATH, LoadStr(IDS_CREATEDIRECTORY_TITLE),
-                         &subject, IDD_CREATEDIRDIALOG,
-                         Configuration.CreateDirHistory, CREATEDIR_HISTORY_SIZE,
-                         FALSE);
+        MkdirTemplateContext templateContext;
+        templateContext.Directory = GetPathW();
+        templateContext.Folder = MkdirPanelFolder(GetPathW());
+        templateContext.Parent = MkdirPanelFolder(GetPathW(), true);
+        CFilesWindow* otherPanel = MainWindow->GetNonActivePanel();
+        if (otherPanel != nullptr && otherPanel != this && otherPanel->Is(ptDisk))
+            templateContext.OtherFolder = MkdirPanelFolder(otherPanel->GetPathW());
+
+        const int caret = GetCaretIndex();
+        const int directoryCount = Dirs->Count;
+        if (caret >= 0 && caret < directoryCount + Files->Count)
+        {
+            const bool isDirectory = caret < directoryCount;
+            const CFileData& item = isDirectory ? Dirs->At(caret) : Files->At(caret - directoryCount);
+            std::wstring name = item.UseWideName() ? std::wstring(item.NameW)
+                                                 : SalMultiByteToWidePath(item.Name, IsValidPathUtf8Text(item.Name) ? CP_UTF8 : CP_ACP);
+            if (name != L"..")
+            {
+                const auto dot = name.find_last_of(L'.');
+                if (!isDirectory && dot != 0 && dot != name.npos)
+                    name.resize(dot);
+                templateContext.BaseName = std::move(name);
+                SYSTEMTIME utc;
+                if ((item.LastWrite.dwLowDateTime != 0 || item.LastWrite.dwHighDateTime != 0) &&
+                    FileTimeToSystemTime(&item.LastWrite, &utc))
+                    SystemTimeToTzSpecificLocalTime(nullptr, &utc, &templateContext.Modified);
+            }
+        }
+        CMkdirDialog dlg(HWindow, path, SAL_MAX_PATH, &subject, Configuration.CreateDirHistory, CREATEDIR_HISTORY_SIZE,
+                        templateContext);
         std::string submittedTemplate;
-        MkdirElevationPreview preview{GetPathW(), {}, false};
+        MkdirElevationPreview preview{templateContext, {}, false};
         if (UacF7::CanOfferElevation())
             dlg.SetElevationShieldProbe(MkdirElevationPreview::Check, &preview);
 

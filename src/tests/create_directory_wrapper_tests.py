@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Samandarin Contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-11-29 | Compile calendar and panel expansion helpers and target numbering. | Exercise all grouped F7 choices without opening a modal dialog. | | GPT-6.2-sol |
 # | 2026-11-29 | Test the F7 preview text with the production evaluator. | Cover rendering valid, incomplete and invalid templates. | | GPT-6.2-sol |
 # | 2026-11-29 | Exercise F7 edit-menu commands in the native fixture. | Verify variable coverage and caret or selection insertion. | | GPT-6.2-sol |
 # | 2026-11-29 | Compile the production F7 template evaluator in the native fixture. | Verify variable values and malformed templates. | | GPT-6.2-sol |
@@ -50,9 +51,21 @@ def main():
         )),
         "F7_TEMPLATE": "\n".join((
             re.search(r"(?m)^#define SAL_MAX_PATH[ \t]+[0-9]+", read("src/consts.h")).group(),
+            block(wide, "std::string SalWideToMultiBytePath("),
+            block(wide, "std::wstring SalMultiByteToWidePath("),
+            block(wide, "BOOL SalPathAppendW("),
+            "#pragma warning(push)\n#pragma warning(disable: 4100)",
+            block(wide, "BOOL SalGetFullNameW("),
+            "#pragma warning(pop)",
+            block(panel, "BOOL MakeValidFileName("),
+            block(read("src/salamdr5.cpp"), "void SlashesToBackslashesAndRemoveDups("),
+            block(dialog, "bool ShiftMkdirDate("),
+            block(dialog, "void FormatMkdirDate("),
             block(dialog, "int ReadMkdirVariable("),
+            block(dialog, "int ResolveMkdirSequence("),
             block(dialog, "int CMkdirDialog::ExpandTemplate("),
         )),
+        "F7_CONTEXT": block(read("src/dialogs.h"), "struct MkdirTemplateContext", ";"),
         "F7_MENU": "enum { " + ", ".join(resource_ids) + " };\n"
         + re.search(r"(?m)^const UINT WM_USER_UPDATEMKDIRPREVIEW = .+;", dialog).group() + "\n" + menu_code,
     }

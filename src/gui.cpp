@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Attach an optional arrow-button tooltip. | Describe the variable insertion control in F7. | | GPT-6.2-sol |
 // CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
@@ -3756,12 +3759,14 @@ CAnimate::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 // ChangeToArrowButton
 //
 
-BOOL ChangeToArrowButton(HWND hParent, int ctrlID)
+BOOL ChangeToArrowButton(HWND hParent, int ctrlID, const char* tooltip)
 {
     CALL_STACK_MESSAGE_NONE
     // the old approach did not work with high-contrast colors where the arrow should be drawn inverted
     // switching to our own drawing
     CButton* button = new CButton(hParent, ctrlID, BTF_RIGHTARROW);
+    if (button != nullptr && tooltip != nullptr)
+        button->SetToolTipText(tooltip);
     /*
   // under XP BS_ICON is not drawn using themes, it has the old look
   // so we draw the button ourselves

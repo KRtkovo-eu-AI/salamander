@@ -22,6 +22,8 @@
 // | 2026-11-07 | Reserve the elevation confirmation for rename. | Prompt with the source and destination paths. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-07 | Reserve F7 elevation message IDs. | Localize consent and uncertain-result handling. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Reserve labels for the expanded F7 variable menu. | Localize groups, variables and numbering errors. | | GPT-6.2-sol |
+// | 2026-11-29 | Reserve the F7 variable button tooltip. | Identify the arrow button in each language. | | GPT-6.2-sol |
 // | 2026-11-29 | Reserve inline F7 preview text. | Keep the preview localizable. | | GPT-6.2-sol |
 // | 2026-11-29 | Reserve F7 context menu labels. | Localize the submenu and variable descriptions. | | GPT-6.2-sol |
 // | 2026-11-29 | Reserve the F7 template error strings. | Localize template syntax and value errors. | | GPT-6.2-sol |
@@ -3435,5 +3437,24 @@
 #define IDS_MKDIR_COMPUTER                           14740
 #define IDS_MKDIR_PREVIEW_RESULT                     14741
 #define IDS_MKDIR_PREVIEW_SYNTAX                     14742
+#define IDS_MKDIR_INSERT_VARIABLE_TIP                14743
+#define IDS_MKDIR_GROUP_DATE                         14744
+#define IDS_MKDIR_GROUP_TIME                         14745
+#define IDS_MKDIR_GROUP_SYSTEM                       14746
+#define IDS_MKDIR_GROUP_PANEL                        14747
+#define IDS_MKDIR_GROUP_NUMBER                       14748
+#define IDS_MKDIR_YESTERDAY                          14749
+#define IDS_MKDIR_TOMORROW                           14750
+#define IDS_MKDIR_QUARTER                            14751
+#define IDS_MKDIR_ISO_WEEK                           14752
+#define IDS_MKDIR_ISO_YEAR                           14753
+#define IDS_MKDIR_FOLDER                             14754
+#define IDS_MKDIR_PARENT                             14755
+#define IDS_MKDIR_OTHER_FOLDER                       14756
+#define IDS_MKDIR_BASE_NAME                          14757
+#define IDS_MKDIR_MOD_DATE                           14758
+#define IDS_MKDIR_SEQUENCE                           14759
+#define IDS_MKDIR_SEQUENCE_ERROR                     14760
+#define IDS_MKDIR_SEQUENCE_POSITION                  14761
 
 #endif // __TEXTS_RH2
