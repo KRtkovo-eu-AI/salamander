@@ -1,6 +1,7 @@
 ﻿// | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-29 | Add the F7 template error strings. | Explain invalid variable syntax and unavailable values. | | GPT-6.2-sol |
 // | 2026-11-29 | Add F7 context menu labels. | Describe each variable in the name field. | | GPT-6.2-sol |
+// | 2026-11-29 | Add F7 preview labels. | Show the resolved path or a short correction hint. | | GPT-6.2-sol |
 // | 2026-11-27 | Confirm whole-pattern File Associations deletion. | Distinguish deleting all actions for a pattern from setting one target to Unassigned. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Clarify the custom-handler creation label. | Distinguish starting a new handler from the shorter Add action. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Localize custom-handler reference-safety messages. | Explain when an assigned handler cannot be deleted or associations cannot be checked. | | openrouter/openai/gpt-6-luna-pro |
@@ -2564,6 +2565,8 @@ STRINGTABLE
  IDS_MKDIR_SECOND, "Second"
  IDS_MKDIR_USER, "Windows user name"
  IDS_MKDIR_COMPUTER, "Computer name"
+ IDS_MKDIR_PREVIEW_RESULT, "Result:"
+ IDS_MKDIR_PREVIEW_SYNTAX, "Check the variable name and brackets."
  IDS_UAC_INVENTORY_FILES, "Files: "
  IDS_UAC_INVENTORY_DIRECTORIES, "Subfolders: "
  IDS_UAC_INVENTORY_BYTES, "Logical size (bytes): "

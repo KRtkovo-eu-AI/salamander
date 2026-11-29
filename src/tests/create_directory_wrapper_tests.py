@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Samandarin Contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-11-29 | Test the F7 preview text with the production evaluator. | Cover rendering valid, incomplete and invalid templates. | | GPT-6.2-sol |
 # | 2026-11-29 | Exercise F7 edit-menu commands in the native fixture. | Verify variable coverage and caret or selection insertion. | | GPT-6.2-sol |
 # | 2026-11-29 | Compile the production F7 template evaluator in the native fixture. | Verify variable values and malformed templates. | | GPT-6.2-sol |
 # | 2026-11-07 | Compile the F7 command with its real Windows wrappers. | Verify or preserve the F7 local creation contract. | | GPT-6.1 Sol (Codex) |
@@ -27,12 +28,14 @@ def main():
     menu_code = "\n".join((
         block(dialog, "struct MkdirVariableItem", ";"),
         block(dialog, "constexpr MkdirVariableItem MkdirVariables[]", ";"),
+        block(dialog, "std::wstring GetMkdirPreviewText("),
         block(dialog, "bool InsertMkdirVariable("),
         block(dialog, "enum MkdirEditCommand", ";"),
         block(dialog, "bool ShowMkdirEditMenu("),
         block(dialog, "LRESULT CALLBACK MkdirEditSubclass("),
     ))
-    resource_ids = sorted(set(re.findall(r"\bIDS_\w+", menu_code)) - {"IDS_TOOLONGPATH"})
+    resource_ids = sorted(set(re.findall(r"\bIDS_\w+", menu_code)) -
+                          {"IDS_TOOLONGPATH", "IDS_MKDIR_TEMPLATE_SYNTAX"})
     wide = read("src/common/widepath.cpp")
     pieces = {
         "WIDE_WRAPPER": "\n".join((
@@ -50,7 +53,8 @@ def main():
             block(dialog, "int ReadMkdirVariable("),
             block(dialog, "int CMkdirDialog::ExpandTemplate("),
         )),
-        "F7_MENU": "enum { " + ", ".join(resource_ids) + " };\n" + menu_code,
+        "F7_MENU": "enum { " + ", ".join(resource_ids) + " };\n"
+        + re.search(r"(?m)^const UINT WM_USER_UPDATEMKDIRPREVIEW = .+;", dialog).group() + "\n" + menu_code,
     }
     for name, source in pieces.items():
         generated = generated.replace("@@" + name + "@@", source)

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Show an inline F7 template preview. | Use the same expansion as confirmation and keep the ordinary dialog compact. | | GPT-6.2-sol |
 // | 2026-11-29 | Add the F7 variable context menu. | Insert templates at the caret without changing the dialog layout. | | GPT-6.2-sol |
 // | 2026-11-29 | Validate and expand disk F7 templates. | Keep raw text in the existing directory history. | | GPT-6.2-sol |
 // | 2026-11-15 | Clarify dynamic operation shields. | Document when destination edits trigger a new access preview. | #731 | GPT-6 |
@@ -243,6 +244,7 @@ bool Utf8ToWideString(const char* text, int count, std::wstring& wide)
 
 const UINT WM_USER_ENABLEPATHAUTOCOMPLETE = WM_APP + 341;
 const UINT WM_USER_UPDATEELEVATIONSHIELD = WM_APP + 428;
+const UINT WM_USER_UPDATEMKDIRPREVIEW = WM_APP + 433;
 
 
 void AddAutoCompleteItem(std::vector<std::wstring>& items, const std::wstring& item)
@@ -1053,6 +1055,21 @@ std::wstring LoadMkdirMenuText(int resource)
     return length > 0 ? std::wstring(text, length) : std::wstring();
 }
 
+std::wstring GetMkdirPreviewText(std::wstring_view input, const SYSTEMTIME& now)
+{
+    const auto open = input.find(L'<');
+    if (open == input.npos || input.find(L'>', open + 1) == input.npos)
+        return {};
+
+    std::wstring expanded;
+    const int error = CMkdirDialog::ExpandTemplate(input, now, expanded);
+    if (error == IDS_MKDIR_TEMPLATE_SYNTAX)
+        return LoadMkdirMenuText(IDS_MKDIR_PREVIEW_SYNTAX);
+    if (error != 0)
+        return LoadMkdirMenuText(error);
+    return LoadMkdirMenuText(IDS_MKDIR_PREVIEW_RESULT) + L" " + expanded;
+}
+
 bool InsertMkdirVariable(HWND edit, DWORD start, DWORD end, const wchar_t* token)
 {
     const auto length = static_cast<size_t>(GetWindowTextLengthW(edit));
@@ -1153,7 +1170,9 @@ bool ShowMkdirEditMenu(HWND dialog, HWND edit, POINT point)
     SetFocus(edit);
     if (command >= mkdirFirstVariable && command < mkdirFirstVariable + _countof(MkdirVariables))
     {
-        if (!InsertMkdirVariable(edit, start, end, MkdirVariables[command - mkdirFirstVariable].Token))
+        if (InsertMkdirVariable(edit, start, end, MkdirVariables[command - mkdirFirstVariable].Token))
+            PostMessage(dialog, WM_USER_UPDATEMKDIRPREVIEW, 0, 0);
+        else
             SalMessageBox(dialog, LoadStr(IDS_TOOLONGPATH), LoadStr(IDS_ERRORCREATINGDIR), MB_OK | MB_ICONEXCLAMATION);
         return true;
     }
@@ -1321,13 +1340,92 @@ void CMkdirDialog::Validate(CTransferInfo& ti)
     }
 }
 
+void CMkdirDialog::SetPreviewText(const std::wstring& text)
+{
+    const bool show = !text.empty();
+    const HWND combo = GetDlgItem(HWindow, IDE_PATH);
+    if (show && Preview == nullptr)
+    {
+        Preview = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | SS_LEFTNOWORDWRAP | SS_NOPREFIX | SS_ENDELLIPSIS,
+                                  0, 0, 0, 0, HWindow, nullptr, HInstance, nullptr);
+        if (Preview == nullptr)
+            return;
+        SendMessageW(Preview, WM_SETFONT, SendMessageW(GetDlgItem(HWindow, IDS_SUBJECT), WM_GETFONT, 0, 0), FALSE);
+    }
+    if (show)
+        SetWindowTextW(Preview, text.c_str());
+    if (show == PreviewShown)
+        return;
+
+    RECT metrics = {0, 3, 0, 14};
+    MapDialogRect(HWindow, &metrics);
+    const int delta = show ? metrics.bottom : -metrics.bottom;
+    constexpr UINT positionFlags = SWP_NOZORDER | SWP_NOACTIVATE;
+    if (show)
+    {
+        RECT field;
+        GetWindowRect(combo, &field);
+        MapWindowPoints(HWND_DESKTOP, HWindow, reinterpret_cast<POINT*>(&field), 2);
+        SetWindowPos(Preview, nullptr, field.left, field.bottom + metrics.top,
+                     field.right - field.left, metrics.bottom - metrics.top, positionFlags);
+    }
+    else
+        ShowWindow(Preview, SW_HIDE);
+
+    for (int id : {IDOK, IDCANCEL, IDHELP})
+    {
+        const HWND button = GetDlgItem(HWindow, id);
+        RECT bounds;
+        GetWindowRect(button, &bounds);
+        MapWindowPoints(HWND_DESKTOP, HWindow, reinterpret_cast<POINT*>(&bounds), 2);
+        SetWindowPos(button, nullptr, bounds.left, bounds.top + delta, 0, 0, positionFlags | SWP_NOSIZE);
+    }
+    RECT bounds;
+    GetWindowRect(HWindow, &bounds);
+    SetWindowPos(HWindow, nullptr, 0, 0, bounds.right - bounds.left, bounds.bottom - bounds.top + delta,
+                 positionFlags | SWP_NOMOVE);
+    PreviewShown = show;
+    if (show)
+        ShowWindow(Preview, SW_SHOWNA);
+}
+
+void CMkdirDialog::UpdatePreview()
+{
+    const HWND edit = ResolveComboEditControl(GetDlgItem(HWindow, IDE_PATH));
+    const int length = GetWindowTextLengthW(edit);
+    std::wstring input(static_cast<size_t>(length) + 1, L'\0');
+    input.resize(GetWindowTextW(edit, input.data(), length + 1));
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    SetPreviewText(GetMkdirPreviewText(input, now));
+}
+
 INT_PTR CMkdirDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
-    const INT_PTR result = CCopyMoveDialog::DialogProc(uMsg, wParam, lParam);
-    if (uMsg == WM_INITDIALOG)
+    if (uMsg == WM_USER_UPDATEMKDIRPREVIEW)
     {
+        UpdatePreview();
+        return TRUE;
+    }
+    const INT_PTR result = CCopyMoveDialog::DialogProc(uMsg, wParam, lParam);
+    switch (uMsg)
+    {
+    case WM_INITDIALOG:
+    {
+        Preview = nullptr;
+        PreviewShown = false;
         const HWND edit = ResolveComboEditControl(GetDlgItem(HWindow, IDE_PATH));
         SetWindowSubclass(edit, MkdirEditSubclass, 1, reinterpret_cast<DWORD_PTR>(HWindow));
+        UpdatePreview();
+        break;
+    }
+    case WM_COMMAND:
+        if (LOWORD(wParam) == IDE_PATH &&
+            (HIWORD(wParam) == CBN_EDITCHANGE || HIWORD(wParam) == CBN_SELCHANGE ||
+             HIWORD(wParam) == CBN_SELENDOK || HIWORD(wParam) == CBN_CLOSEUP))
+            // The combo may notify its parent before updating the edit field.
+            PostMessage(HWindow, WM_USER_UPDATEMKDIRPREVIEW, 0, 0);
+        break;
     }
     return result;
 }

@@ -4504,6 +4504,8 @@ SLGINCOMPLETE,""
 14738,1,"Sekunda"
 14739,1,"Jméno uživatele Windows"
 14740,1,"Název počítače"
+14741,1,"Výsledný název:"
+14742,1,"Zkontrolujte název proměnné a závorky."
 
 [STRINGTABLE 201]
 14991,1,"Čtení přidružení souborů ze souborového úložiště, čekejte prosím..."
