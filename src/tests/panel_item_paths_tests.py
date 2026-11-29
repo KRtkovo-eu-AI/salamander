@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-11-29 | Include the FS viewer source SDK in the generated harness. | Compile the current host service dispatcher. | https://github.com/KRtkovo-eu-AI/salamander/pull/893 | gpt-6.2-sol |
 # | 2026-11-06 | Validate exact upstream SDK bodies and released virtual prefixes. | Accept the reviewed appended method without dropping historical layout/signature checks. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
 """Actual ordinary panel getters and host service; adapted from PR #769 tests."""
 import argparse
@@ -64,6 +65,7 @@ def main():
         'CONVERSION': native.block(wide, 'BOOL IsValidPathUtf8Text(') + '\n' + native.block(wide, 'std::wstring SalMultiByteToWidePath('),
         'JOIN': native.block(wide, 'BOOL SalPathAppendW('),
         'BRANCH_HEADER': '#include "' + (native.ROOT / 'src/branch_view.h').as_posix() + '"',
+        'FS_VIEWER_SOURCE_HEADER': '#include "' + (native.ROOT / 'src/plugins/shared/spl_fsviewersource.h').as_posix() + '"',
         'BRANCH_HELPERS': 'namespace Salamander { namespace BranchView {\n' + native.block(panel, 'std::wstring Join(') + '\n' + native.block(panel, 'std::wstring Entry::FullPath()') + '\n} }',
 
         'GETTERS': '\n'.join(native.block(panel, 'std::wstring CFilesWindow::' + name + '(') for name in ('GetItemDirectoryW', 'GetItemFullPathW', 'GetItemIdentityW', 'GetItemRelativePathW')),
