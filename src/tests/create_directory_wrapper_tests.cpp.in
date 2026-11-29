@@ -1,11 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Samandarin Contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Test F7 template values and limits. | Cover all first-release variables, Unicode names and midnight. | | GPT-6.2-sol |
 // | 2026-11-07 | Exercise F7 results and exact paths on real owned directories. | Verify or preserve the F7 local creation contract. | | GPT-6.1 Sol (Codex) |
 #include <windows.h>
+#include <lmcons.h>
 #include <sddl.h>
+#include <algorithm>
 #include <cstdio>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <cstring>
 #include <cwchar>
@@ -63,6 +67,14 @@ class CSalamanderGeneral { public: BOOL SalCreateDirectoryEx(const char*, DWORD*
 #undef GetFileAttributesW
 #undef RemoveDirectoryW
 
+enum { IDS_MKDIR_TEMPLATE_SYNTAX = 1, IDS_MKDIR_TEMPLATE_VALUE, IDS_TOOLONGPATH };
+class CMkdirDialog
+{
+public:
+    static int ExpandTemplate(std::wstring_view input, const SYSTEMTIME& now, std::wstring& expanded);
+};
+@@F7_TEMPLATE@@
+
 static int Failed = 0, Checks = 0;
 static void Check(bool ok, const char* name)
 {
@@ -82,8 +94,44 @@ static bool IsDir(const std::wstring& path)
     DWORD attrs = GetFileAttributesW(Exact(path).c_str());
     return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
 }
+
+static void TestTemplates()
+{
+    const SYSTEMTIME evening{2026, 11, 0, 29, 23, 59, 58, 0};
+    const SYSTEMTIME morning{2026, 11, 1, 30, 0, 0, 1, 0};
+    const std::wstring historyEntry = L"<YYYY>-<MM>-<DD>";
+    std::wstring expanded;
+    auto expandsTo = [&](std::wstring_view text, const SYSTEMTIME& time, std::wstring_view expected) {
+        return CMkdirDialog::ExpandTemplate(text, time, expanded) == 0 && expanded == expected;
+    };
+    Check(expandsTo(historyEntry, evening, L"2026-11-29") &&
+              expandsTo(historyEntry, morning, L"2026-11-30") && historyEntry == L"<YYYY>-<MM>-<DD>",
+          "re-evaluate the same raw template at midnight");
+    Check(expandsTo(L"<DATE>-<YY>-<TIME>-<HH><MIN><SS>", morning, L"2026-11-30-26-00-00-01-000001"),
+          "fixed date and time formats with leading zeroes and adjacent variables");
+    wchar_t month[UNLEN + 1] = {}, day[UNLEN + 1] = {}, user[UNLEN + 1] = {}, pc[UNLEN + 1] = {};
+    DWORD userLength = _countof(user), pcLength = _countof(pc);
+    Check(GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SMONTHNAME11, month, _countof(month)) > 0 &&
+              expandsTo(L"<MONTHNAME>", evening, month), "localized month name");
+    Check(GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SDAYNAME7, day, _countof(day)) > 0 &&
+              expandsTo(L"<DAYNAME>", evening, day) &&
+              GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SDAYNAME1, day, _countof(day)) > 0 &&
+              expandsTo(L"<DAYNAME>", morning, day), "localized Sunday and Monday names");
+    Check(GetUserNameW(user, &userLength) && expandsTo(L"<USER>", evening, user), "Windows user name");
+    Check(GetComputerNameW(pc, &pcLength) && expandsTo(L"<PC>", evening, pc), "computer name");
+    Check(expandsTo(LR"(\\server\share\Fotky\<YYYY>\červen-<MM>)", evening, LR"(\\server\share\Fotky\2026\červen-11)"),
+          "UNC path with Unicode and variables in multiple components");
+    Check(expandsTo(LR"(Faktury\$2026)", evening, LR"(Faktury\$2026)"), "ordinary name stays literal");
+    for (auto invalid : {L"parent-<YYYY>\\<NOPE>", L"<DA", L"<<DATE>>", L"DATE>", L"<>"})
+        Check(CMkdirDialog::ExpandTemplate(invalid, evening, expanded) == IDS_MKDIR_TEMPLATE_SYNTAX,
+              "reject malformed and unknown variables");
+    Check(CMkdirDialog::ExpandTemplate(std::wstring(SAL_MAX_PATH - 8, L'a') + L"<DATE>", evening, expanded) ==
+              IDS_TOOLONGPATH, "reject output beyond the path buffer");
+}
+
 int wmain()
 {
+    TestTemplates();
     DWORD capacity = GetCurrentDirectoryW(0, NULL);
     std::vector<wchar_t> current(capacity);
     if (!GetCurrentDirectoryW(capacity, current.data())) return 2;

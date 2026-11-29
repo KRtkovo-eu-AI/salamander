@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Validate and expand disk F7 templates. | Keep raw text in the existing directory history. | | GPT-6.2-sol |
 // | 2026-11-15 | Clarify dynamic operation shields. | Document when destination edits trigger a new access preview. | #731 | GPT-6 |
 // | 2026-11-15 | Explain UAC integration boundaries. | Document scope, lifetime and native workflow decisions. | #731 | GPT-6 |
 // | 2026-11-10 | Refresh Copy/Move OK after destination edits. | Leave the existing path parser and options intact. | #731 | GPT-6 (Codex) |
@@ -17,6 +18,8 @@
 #include "precomp.h"
 
 #include <shlwapi.h>
+#include <lmcons.h>
+#include <algorithm>
 #include <string>
 #include <vector>
 #undef PathIsPrefix // otherwise conflicts with CSalamanderGeneral::PathIsPrefix
@@ -1014,6 +1017,135 @@ void CCopyMoveDialog::UpdateElevationShield()
     }
     Button_SetElevationRequiredState(GetDlgItem(HWindow, IDOK), required);
     ElevationShieldShown = required;
+}
+
+namespace
+{
+int ReadMkdirVariable(std::wstring_view name, const SYSTEMTIME& now, wchar_t (&value)[UNLEN + 1])
+{
+    const unsigned year = now.wYear;
+    const unsigned month = now.wMonth;
+    const unsigned day = now.wDay;
+    const unsigned hour = now.wHour;
+    const unsigned minute = now.wMinute;
+    const unsigned second = now.wSecond;
+    if (name == L"DATE")
+        swprintf_s(value, L"%04u-%02u-%02u", year, month, day);
+    else if (name == L"TIME")
+        swprintf_s(value, L"%02u-%02u-%02u", hour, minute, second);
+    else if (name == L"YYYY")
+        swprintf_s(value, L"%04u", year);
+    else if (name == L"MONTHNAME" || name == L"DAYNAME")
+    {
+        // Windows numbers the day names from Monday, SYSTEMTIME from Sunday.
+        const LCTYPE type = name == L"MONTHNAME" ? LOCALE_SMONTHNAME1 + month - 1
+                                                : LOCALE_SDAYNAME1 + (now.wDayOfWeek + 6) % 7;
+        if (GetLocaleInfoW(LOCALE_USER_DEFAULT, type, value, _countof(value)) == 0)
+            return IDS_MKDIR_TEMPLATE_VALUE;
+    }
+    else if (name == L"USER" || name == L"PC")
+    {
+        DWORD length = _countof(value);
+        const BOOL read = name == L"USER" ? GetUserNameW(value, &length)
+                                         : GetComputerNameW(value, &length);
+        if (!read)
+            return IDS_MKDIR_TEMPLATE_VALUE;
+    }
+    else
+    {
+        const struct
+        {
+            std::wstring_view Name;
+            unsigned Value;
+        } parts[] = {{L"YY", year % 100}, {L"MM", month}, {L"DD", day},
+                     {L"HH", hour}, {L"MIN", minute}, {L"SS", second}};
+        for (const auto& part : parts)
+        {
+            if (name == part.Name)
+            {
+                swprintf_s(value, L"%02u", part.Value);
+                return 0;
+            }
+        }
+        return IDS_MKDIR_TEMPLATE_SYNTAX;
+    }
+    return 0;
+}
+}
+
+int CMkdirDialog::ExpandTemplate(std::wstring_view input, const SYSTEMTIME& now, std::wstring& expanded)
+{
+    expanded.clear();
+    size_t cursor = 0;
+    while (cursor < input.size())
+    {
+        const size_t bracket = input.find_first_of(L"<>", cursor);
+        expanded.append(input.substr(cursor, bracket == input.npos ? input.npos : bracket - cursor));
+        if (bracket == input.npos)
+            break;
+        if (input[bracket] != L'<')
+            return IDS_MKDIR_TEMPLATE_SYNTAX;
+        const size_t end = input.find_first_of(L"<>", bracket + 1);
+        if (end == input.npos || input[end] != L'>')
+            return IDS_MKDIR_TEMPLATE_SYNTAX;
+
+        wchar_t value[UNLEN + 1] = {};
+        const int error = ReadMkdirVariable(input.substr(bracket + 1, end - bracket - 1), now, value);
+        if (error != 0)
+            return error;
+        const std::wstring_view replacement(value);
+        // A value contributes name text and cannot introduce a new path component.
+        if (replacement.empty() || replacement == L"." || replacement == L".." ||
+            replacement.find_first_of(L"<>:\"/\\|?*") != replacement.npos ||
+            std::any_of(replacement.begin(), replacement.end(), [](wchar_t ch) { return ch < L' '; }))
+            return IDS_MKDIR_TEMPLATE_VALUE;
+        expanded.append(replacement);
+        if (expanded.size() >= SAL_MAX_PATH)
+            return IDS_TOOLONGPATH;
+        cursor = end + 1;
+    }
+    return expanded.size() < SAL_MAX_PATH ? 0 : IDS_TOOLONGPATH;
+}
+
+void CMkdirDialog::Validate(CTransferInfo& ti)
+{
+    ExpandedPath.clear();
+    HWND combo;
+    if (!ti.GetControl(combo, IDE_PATH))
+        return;
+    const HWND edit = ResolveComboEditControl(combo);
+    const int length = GetWindowTextLengthW(edit);
+    std::wstring input(static_cast<size_t>(length) + 1, L'\0');
+    input.resize(GetWindowTextW(edit, input.data(), length + 1));
+    if (input.find_first_of(L"<>") == input.npos)
+        return;
+
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    std::wstring expanded;
+    int error = ExpandTemplate(input, now, expanded);
+    if (error == 0)
+    {
+        const int inputBytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, input.c_str(), -1, NULL, 0, NULL, NULL);
+        const int expandedBytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, expanded.c_str(), -1, NULL, 0, NULL, NULL);
+        if (inputBytes == 0 || expandedBytes == 0)
+            error = IDS_PATHISINVALID;
+        else if (inputBytes > PathBufSize || expandedBytes > PathBufSize)
+            error = IDS_TOOLONGPATH;
+        else
+            ExpandedPath = SalWideToMultiBytePath(expanded.c_str(), CP_UTF8);
+    }
+    if (error != 0)
+    {
+        // A language pack from before template support may lack the new strings.
+        HINSTANCE language = HLanguage;
+        WCHAR firstCharacter[2];
+        if ((error == IDS_MKDIR_TEMPLATE_SYNTAX || error == IDS_MKDIR_TEMPLATE_VALUE) &&
+            LoadStringW(language, error, firstCharacter, _countof(firstCharacter)) == 0)
+            language = HInstance;
+        SalMessageBox(HWindow, LoadStr(error, language), LoadStr(IDS_ERRORCREATINGDIR), MB_OK | MB_ICONEXCLAMATION);
+        ti.ErrorOn(IDE_PATH);
+    }
 }
 
 void CCopyMoveDialog::Transfer(CTransferInfo& ti)

@@ -13,6 +13,7 @@
 // | 2026-11-07 | Offer one-file broker rename in the shared panel rename path. | Keep ordinary rename and overwrite semantics while adding explicit consent. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-07 | Connect native F7 to the protected mkdir pilot. | Offer elevation only for a verified existing parent. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Pass expanded F7 names to disk creation. | Preserve templates on retry and check elevation against the expanded parent. | | GPT-6.2-sol |
 // | 2026-11-20 | Allow bundled IEViewer and UnISO viewers in Branch View. | Preserve exact Branch View file identity. |  | gpt-6.2-sol |
 // | 2026-11-20 | Allow multimedia metadata viewing in Branch View. | Preserve exact Branch View file identity. |  | gpt-6.2-sol |
 // | 2026-11-20 | Allow bundled JSON and WebView2 viewers in Branch View. | Preserve exact Branch View file identity. |  | gpt-6.2-sol |
@@ -3841,6 +3842,15 @@ struct MkdirElevationPreview
     {
         auto& preview = *static_cast<MkdirElevationPreview*>(context);
         std::wstring target(input);
+        if (target.find_first_of(L"<>") != target.npos)
+        {
+            SYSTEMTIME now;
+            GetLocalTime(&now);
+            std::wstring expanded;
+            if (CMkdirDialog::ExpandTemplate(target, now, expanded) != 0)
+                return false;
+            target = std::move(expanded);
+        }
         std::wstring parent = preview.directory;
         if (!target.empty())
         {
@@ -3877,18 +3887,28 @@ void CFilesWindow::CreateDir(CFilesWindow* target)
     {
         CTruncatedString subject;
         subject.Set(LoadStr(IDS_CREATEDIRECTORY_TEXT), NULL);
-        CCopyMoveDialog dlg(HWindow, path, SAL_MAX_PATH, LoadStr(IDS_CREATEDIRECTORY_TITLE),
-                            &subject, IDD_CREATEDIRDIALOG,
-                            Configuration.CreateDirHistory, CREATEDIR_HISTORY_SIZE,
-                            FALSE);
+        CMkdirDialog dlg(HWindow, path, SAL_MAX_PATH, LoadStr(IDS_CREATEDIRECTORY_TITLE),
+                         &subject, IDD_CREATEDIRDIALOG,
+                         Configuration.CreateDirHistory, CREATEDIR_HISTORY_SIZE,
+                         FALSE);
+        std::string submittedTemplate;
         MkdirElevationPreview preview{GetPathW(), {}, false};
         if (UacF7::CanOfferElevation())
             dlg.SetElevationShieldProbe(MkdirElevationPreview::Check, &preview);
 
     CREATE_AGAIN:
+        if (!submittedTemplate.empty())
+            lstrcpyn(path, submittedTemplate.c_str(), SAL_MAX_PATH);
+        nextFocus[0] = 0;
 
         if (dlg.Execute() == IDOK)
         {
+            submittedTemplate.clear();
+            if (!dlg.GetExpandedPath().empty())
+            {
+                submittedTemplate.assign(path);
+                lstrcpyn(path, dlg.GetExpandedPath().c_str(), SAL_MAX_PATH);
+            }
             UpdateWindow(MainWindow->HWindow);
 
             // for disk paths we flip '/' to '\\' and eliminate duplicate backslashes

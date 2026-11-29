@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Declare the disk F7 template dialog. | Keep the submitted template separate from the expanded path. | | GPT-6.2-sol |
 // | 2026-11-15 | Explain UAC integration boundaries. | Document scope, lifetime and native workflow decisions. | #731 | GPT-6 |
 // | 2026-11-12 | Guard thin F5 completion against reentrant handoff. | Avoid duplicate queue completion. | #731 | GPT-6 |
 // | 2026-11-12 | Track scoped thin F5 foreground return. | Avoid restoring focus after later user input. | #731 | GPT-6 |
@@ -31,6 +32,7 @@
 
 #include <list>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "filelock.h"
 
@@ -110,6 +112,20 @@ public:
 
 protected:
     virtual INT_PTR DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam);
+};
+
+class CMkdirDialog : public CCopyMoveDialog
+{
+public:
+    using CCopyMoveDialog::CCopyMoveDialog;
+    const std::string& GetExpandedPath() const { return ExpandedPath; }
+    static int ExpandTemplate(std::wstring_view input, const SYSTEMTIME& now, std::wstring& expanded);
+
+protected:
+    void Validate(CTransferInfo& ti) override;
+
+private:
+    std::string ExpandedPath;
 };
 
 class CEditNewFileDialog : public CCopyMoveDialog

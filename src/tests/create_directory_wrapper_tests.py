@@ -1,10 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Samandarin Contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-11-29 | Compile the production F7 template evaluator in the native fixture. | Verify variable values and malformed templates. | | GPT-6.2-sol |
 # | 2026-11-07 | Compile the F7 command with its real Windows wrappers. | Verify or preserve the F7 local creation contract. | | GPT-6.1 Sol (Codex) |
 """Exercise the actual F7 command and host/SDK create-directory wrappers."""
 import argparse
 from pathlib import Path
+import re
 import shutil
 import tempfile
 from safe_file_paths_tests import block, compiler_environment, read, run
@@ -20,6 +22,7 @@ def main():
     generated = generated.replace("@@WORKER_PATH_HEADER@@", (Path(__file__).resolve().parents[1] / "workerpath.h").as_posix())
     generated = generated.replace("@@HOST_WRAPPER@@", host).replace("@@SDK_WRAPPER@@", sdk)
     panel = read("src/fileswn5.cpp")
+    dialog = read("src/dialogs3.cpp")
     wide = read("src/common/widepath.cpp")
     pieces = {
         "WIDE_WRAPPER": "\n".join((
@@ -31,6 +34,11 @@ def main():
             block(panel, "BOOL FileNameInvalidForManualCreate("),
             block(panel, "struct LocalDirectoryCreateResult", ";"),
             block(panel, "static LocalDirectoryCreateResult CreateLocalDirectoryLeaf("),
+        )),
+        "F7_TEMPLATE": "\n".join((
+            re.search(r"(?m)^#define SAL_MAX_PATH[ \t]+[0-9]+", read("src/consts.h")).group(),
+            block(dialog, "int ReadMkdirVariable("),
+            block(dialog, "int CMkdirDialog::ExpandTemplate("),
         )),
     }
     for name, source in pieces.items():
