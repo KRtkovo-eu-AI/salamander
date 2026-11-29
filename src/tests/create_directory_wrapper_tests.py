@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Samandarin Contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-11-29 | Exercise F7 edit-menu commands in the native fixture. | Verify variable coverage and caret or selection insertion. | | GPT-6.2-sol |
 # | 2026-11-29 | Compile the production F7 template evaluator in the native fixture. | Verify variable values and malformed templates. | | GPT-6.2-sol |
 # | 2026-11-07 | Compile the F7 command with its real Windows wrappers. | Verify or preserve the F7 local creation contract. | | GPT-6.1 Sol (Codex) |
 """Exercise the actual F7 command and host/SDK create-directory wrappers."""
@@ -23,6 +24,15 @@ def main():
     generated = generated.replace("@@HOST_WRAPPER@@", host).replace("@@SDK_WRAPPER@@", sdk)
     panel = read("src/fileswn5.cpp")
     dialog = read("src/dialogs3.cpp")
+    menu_code = "\n".join((
+        block(dialog, "struct MkdirVariableItem", ";"),
+        block(dialog, "constexpr MkdirVariableItem MkdirVariables[]", ";"),
+        block(dialog, "bool InsertMkdirVariable("),
+        block(dialog, "enum MkdirEditCommand", ";"),
+        block(dialog, "bool ShowMkdirEditMenu("),
+        block(dialog, "LRESULT CALLBACK MkdirEditSubclass("),
+    ))
+    resource_ids = sorted(set(re.findall(r"\bIDS_\w+", menu_code)) - {"IDS_TOOLONGPATH"})
     wide = read("src/common/widepath.cpp")
     pieces = {
         "WIDE_WRAPPER": "\n".join((
@@ -40,6 +50,7 @@ def main():
             block(dialog, "int ReadMkdirVariable("),
             block(dialog, "int CMkdirDialog::ExpandTemplate("),
         )),
+        "F7_MENU": "enum { " + ", ".join(resource_ids) + " };\n" + menu_code,
     }
     for name, source in pieces.items():
         generated = generated.replace("@@" + name + "@@", source)
@@ -57,7 +68,7 @@ def main():
             flags = ["/MDd", "/D_DEBUG", "/Od"] if configuration == "Debug" else ["/MD", "/DNDEBUG", "/O2"]
             print("Actual F7, host and SDK create-directory commands:", configuration, flush=True)
             for command in ([compiler, "/nologo", "/std:c++17", "/EHsc", "/utf-8", "/W4", "/WX",
-                             *flags, str(source), "/Fe:" + str(exe), "advapi32.lib"], [str(exe)]):
+                             *flags, str(source), "/Fe:" + str(exe), "advapi32.lib", "user32.lib", "comctl32.lib"], [str(exe)]):
                 result = run(command, cwd=directory, env=env, timeout=35)
                 if result.returncode:
                     return result.returncode

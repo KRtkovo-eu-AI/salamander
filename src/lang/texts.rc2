@@ -1,5 +1,6 @@
 ﻿// | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-29 | Add the F7 template error strings. | Explain invalid variable syntax and unavailable values. | | GPT-6.2-sol |
+// | 2026-11-29 | Add F7 context menu labels. | Describe each variable in the name field. | | GPT-6.2-sol |
 // | 2026-11-27 | Confirm whole-pattern File Associations deletion. | Distinguish deleting all actions for a pattern from setting one target to Unassigned. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Clarify the custom-handler creation label. | Distinguish starting a new handler from the shorter Add action. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Localize custom-handler reference-safety messages. | Explain when an assigned handler cannot be deleted or associations cannot be checked. | | openrouter/openai/gpt-6-luna-pro |
@@ -2548,6 +2549,21 @@ STRINGTABLE
  IDS_UAC_LIST_ADMIN_DENIED, "Access was denied even with administrator rights. The folder's permissions may restrict access."
  IDS_MKDIR_TEMPLATE_SYNTAX, "The directory name contains an unknown or incomplete variable. Check the spelling and enclose each variable in < and >."
  IDS_MKDIR_TEMPLATE_VALUE, "A variable could not be read or contains characters that cannot be used in a directory name."
+ IDS_MKDIR_INSERT_VARIABLE, "&Insert Variable"
+ IDS_MKDIR_EDIT_UNDO, "&Undo\tCtrl+Z"
+ IDS_MKDIR_DATE, "Today's date"
+ IDS_MKDIR_YEAR, "Four-digit year"
+ IDS_MKDIR_SHORT_YEAR, "Two-digit year"
+ IDS_MKDIR_MONTH, "Month number"
+ IDS_MKDIR_MONTH_NAME, "Month name"
+ IDS_MKDIR_DAY, "Day of the month"
+ IDS_MKDIR_DAY_NAME, "Day of the week"
+ IDS_MKDIR_TIME, "Current time"
+ IDS_MKDIR_HOUR, "Hour"
+ IDS_MKDIR_MINUTE, "Minute"
+ IDS_MKDIR_SECOND, "Second"
+ IDS_MKDIR_USER, "Windows user name"
+ IDS_MKDIR_COMPUTER, "Computer name"
  IDS_UAC_INVENTORY_FILES, "Files: "
  IDS_UAC_INVENTORY_DIRECTORIES, "Subfolders: "
  IDS_UAC_INVENTORY_BYTES, "Logical size (bytes): "

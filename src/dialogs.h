@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Attach the F7 variable menu to the disk dialog. | Keep menu handling scoped to the name field. | | GPT-6.2-sol |
 // | 2026-11-29 | Declare the disk F7 template dialog. | Keep the submitted template separate from the expanded path. | | GPT-6.2-sol |
 // | 2026-11-15 | Explain UAC integration boundaries. | Document scope, lifetime and native workflow decisions. | #731 | GPT-6 |
 // | 2026-11-12 | Guard thin F5 completion against reentrant handoff. | Avoid duplicate queue completion. | #731 | GPT-6 |
@@ -123,6 +124,7 @@ public:
 
 protected:
     void Validate(CTransferInfo& ti) override;
+    INT_PTR DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam) override;
 
 private:
     std::string ExpandedPath;

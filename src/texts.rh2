@@ -22,6 +22,7 @@
 // | 2026-11-07 | Reserve the elevation confirmation for rename. | Prompt with the source and destination paths. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-07 | Reserve F7 elevation message IDs. | Localize consent and uncertain-result handling. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Reserve F7 context menu labels. | Localize the submenu and variable descriptions. | | GPT-6.2-sol |
 // | 2026-11-29 | Reserve the F7 template error strings. | Localize template syntax and value errors. | | GPT-6.2-sol |
 // | 2026-11-15 | Explain denied size scans and total partial selections. | Report administrator denials and preserve lower-bound sums. | #731 | GPT-6 |
 // | 2026-11-11 | Reserve an exact-file allocation consent message. | Distinguish metadata-only approval from recursive directory sizing. | #731 | GPT-6.1 Terra |
@@ -3416,5 +3417,20 @@
 #define IDS_UAC_LIST_ADMIN_DENIED                    14723
 #define IDS_MKDIR_TEMPLATE_SYNTAX                    14724
 #define IDS_MKDIR_TEMPLATE_VALUE                     14725
+#define IDS_MKDIR_INSERT_VARIABLE                    14726
+#define IDS_MKDIR_EDIT_UNDO                          14727
+#define IDS_MKDIR_DATE                               14728
+#define IDS_MKDIR_YEAR                               14729
+#define IDS_MKDIR_SHORT_YEAR                         14730
+#define IDS_MKDIR_MONTH                              14731
+#define IDS_MKDIR_MONTH_NAME                         14732
+#define IDS_MKDIR_DAY                                14733
+#define IDS_MKDIR_DAY_NAME                           14734
+#define IDS_MKDIR_TIME                               14735
+#define IDS_MKDIR_HOUR                               14736
+#define IDS_MKDIR_MINUTE                             14737
+#define IDS_MKDIR_SECOND                             14738
+#define IDS_MKDIR_USER                               14739
+#define IDS_MKDIR_COMPUTER                           14740
 
 #endif // __TEXTS_RH2

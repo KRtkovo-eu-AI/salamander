@@ -1,9 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Samandarin Contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Verify the F7 context menu against a Win32 edit control. | Cover right click, all menu tokens, undo and length limits. | | GPT-6.2-sol |
 // | 2026-11-29 | Test F7 template values and limits. | Cover all first-release variables, Unicode names and midnight. | | GPT-6.2-sol |
 // | 2026-11-07 | Exercise F7 results and exact paths on real owned directories. | Verify or preserve the F7 local creation contract. | | GPT-6.1 Sol (Codex) |
 #include <windows.h>
+#include <windowsx.h>
+#include <commctrl.h>
 #include <lmcons.h>
 #include <sddl.h>
 #include <algorithm>
@@ -81,6 +84,90 @@ static void Check(bool ok, const char* name)
     ++Checks;
     if (!ok) { ++Failed; std::printf("FAIL: %s (error %lu)\n", name, GetLastError()); }
 }
+
+static std::wstring TestMenuToken;
+static std::vector<std::wstring> PresentedTokens;
+static bool PickUndo = false;
+static int EditErrors = 0;
+static std::wstring LoadMkdirMenuText(int) { return L"Label"; }
+static const char* LoadStr(int) { return "Test"; }
+static void SalMessageBox(HWND, const char*, const char*, UINT) { ++EditErrors; }
+enum { MENU_TRACK_RETURNCMD = 1, MENU_TRACK_RIGHTBUTTON, MENU_TRACK_NONOTIFY };
+
+// Inspect the real HMENU and choose a row without presenting a modal menu.
+class CMenuPopup
+{
+    HMENU Menu = nullptr;
+
+public:
+    void SetTemplateMenu(HMENU menu) { Menu = menu; }
+    DWORD Track(DWORD, int, int, HWND, const RECT*)
+    {
+        PresentedTokens.clear();
+        DWORD command = 0;
+        const HMENU submenu = GetSubMenu(Menu, GetMenuItemCount(Menu) - 1);
+        for (int i = 0; i < GetMenuItemCount(submenu); ++i)
+        {
+            wchar_t text[512];
+            if (GetMenuStringW(submenu, i, text, _countof(text), MF_BYPOSITION) == 0)
+                continue;
+            const std::wstring_view label(text);
+            const auto start = label.find(L'<');
+            const auto end = label.find(L'>');
+            if (start == label.npos || end == label.npos || end <= start)
+                continue;
+            PresentedTokens.emplace_back(label.substr(start, end - start + 1));
+            if (PresentedTokens.back() == TestMenuToken)
+                command = GetMenuItemID(submenu, i);
+        }
+        return PickUndo ? GetMenuItemID(Menu, 0) : command;
+    }
+};
+
+@@F7_MENU@@
+
+static void TestTemplateMenu()
+{
+    const HWND edit = CreateWindowExW(0, L"Edit", L"příloha-2026", WS_POPUP | ES_AUTOHSCROLL,
+                                     0, 0, 300, 24, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    Check(edit != nullptr, "create hidden Unicode edit control");
+    if (edit == nullptr)
+        return;
+    const bool attached = SetWindowSubclass(edit, MkdirEditSubclass, 1, reinterpret_cast<DWORD_PTR>(edit)) != FALSE;
+    Check(attached, "attach production context handler");
+    if (attached)
+    {
+        const std::vector<std::wstring> expected = {L"<DATE>", L"<YYYY>", L"<YY>", L"<MM>", L"<MONTHNAME>",
+                                                    L"<DD>", L"<DAYNAME>", L"<TIME>", L"<HH>", L"<MIN>",
+                                                    L"<SS>", L"<USER>", L"<PC>"};
+        const auto textIs = [edit](std::wstring_view expectedText) {
+            wchar_t text[128];
+            GetWindowTextW(edit, text, _countof(text));
+            return expectedText == text;
+        };
+        TestMenuToken = L"<DATE>";
+        SendMessageW(edit, EM_SETSEL, 8, 12);
+        SendMessageW(edit, WM_RBUTTONUP, 0, MAKELPARAM(2, 2));
+        Check(PresentedTokens == expected, "right click presents exactly 13 variables");
+        Check(textIs(L"příloha-<DATE>"), "menu token replaces selection without changing Unicode text");
+        PickUndo = true;
+        SendMessageW(edit, WM_RBUTTONUP, 0, 0);
+        PickUndo = false;
+        Check(textIs(L"příloha-2026"), "edit menu Undo restores the previous text");
+        TestMenuToken = L"<PC>";
+        SendMessageW(edit, EM_SETSEL, 8, 8);
+        SendMessageW(edit, WM_CONTEXTMENU, reinterpret_cast<WPARAM>(edit), -1);
+        Check(textIs(L"příloha-<PC>2026"), "context command inserts at the caret");
+        TestMenuToken.clear();
+        SendMessageW(edit, WM_RBUTTONUP, 0, 0);
+        Check(textIs(L"příloha-<PC>2026"), "closing the menu leaves the text intact");
+        TestMenuToken = L"<MONTHNAME>";
+        SendMessageW(edit, EM_SETLIMITTEXT, GetWindowTextLengthW(edit), 0);
+        SendMessageW(edit, WM_RBUTTONUP, 0, 0);
+        Check(textIs(L"příloha-<PC>2026") && EditErrors == 1, "overlong insertion is reported with no partial token");
+    }
+    DestroyWindow(edit);
+}
 static std::string Utf8(const std::wstring& value)
 {
     int size = WideCharToMultiByte(CP_UTF8, 0, value.c_str(), -1, NULL, 0, NULL, NULL);
@@ -132,6 +219,7 @@ static void TestTemplates()
 int wmain()
 {
     TestTemplates();
+    TestTemplateMenu();
     DWORD capacity = GetCurrentDirectoryW(0, NULL);
     std::vector<wchar_t> current(capacity);
     if (!GetCurrentDirectoryW(capacity, current.data())) return 2;

@@ -4485,11 +4485,30 @@ SLGINCOMPLETE,""
 14721,1,"Přístup byl odepřen. Zkopírovat tento soubor jako správce? Soubory s alternativními datovými proudy nejsou v tomto režimu podporovány."
 14722,1,"Přístup byl odepřen i s oprávněním správce. Oprávnění této položky mohou přístup omezovat; nepřístupné položky nejsou zahrnuty do výsledku."
 14723,1,"Přístup byl odepřen i s oprávněním správce. Oprávnění této složky mohou přístup omezovat."
+14724,1,"Název adresáře obsahuje neznámou nebo neúplnou proměnnou. Zkontrolujte zápis a uzavřete každou proměnnou mezi < a >."
+14725,1,"Hodnotu proměnné nelze načíst nebo obsahuje znaky, které v názvu adresáře nelze použít."
+14726,1,"&Vložit proměnnou"
+14727,1,"&Zpět\tCtrl+Z"
+14728,1,"Dnešní datum"
+14729,1,"Čtyřmístný rok"
+14730,1,"Dvojmístný rok"
+14731,1,"Číslo měsíce"
+14732,1,"Název měsíce"
+14733,1,"Den v měsíci"
+14734,1,"Den v týdnu"
+14735,1,"Aktuální čas"
 
 [STRINGTABLE 200]
-14991,1,"Čtení přidružení souborů ze souborového úložiště, čekejte prosím..."
+14736,1,"Hodina"
+14737,1,"Minuta"
+14738,1,"Sekunda"
+14739,1,"Jméno uživatele Windows"
+14740,1,"Název počítače"
 
 [STRINGTABLE 201]
+14991,1,"Čtení přidružení souborů ze souborového úložiště, čekejte prosím..."
+
+[STRINGTABLE 202]
 14992,1,"Ukládání konfigurace do souborového úložiště, čekejte prosím..."
 14993,1,"Odstraňování staré konfigurace ze souborového úložiště, čekejte prosím..."
 14994,1,"Probíhá čtení přidružení souborů ze souborového úložiště..."
