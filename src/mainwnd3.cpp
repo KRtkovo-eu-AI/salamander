@@ -5,6 +5,7 @@
 // | 2026-11-28 | Add project-workspace tab actions and preserve their state through tab lifecycle operations. | Expose fixed-root navigation while keeping project settings independent from tab locking. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Route explicit Refresh to protected archives. | Leave background refresh noninteractive. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Dispatch FS viewer enumeration on the main thread. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
 // | 2026-11-27 | Use the named Internal Viewer configuration entry point. | Avoid coupling viewer navigation to a reassigned numeric page mode. | https://github.com/KRtkovo-eu-AI/salamander/issues/861 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-26 | Activate the live source of a working directory history entry. | Select the correct tab even across panels and detached windows. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-26 | Resolve the history source's current custom color. | Keep colored icons in sync with the source tab. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
@@ -4895,6 +4896,9 @@ CMainWindow::WindowProcImpl(UINT uMsg, WPARAM wParam, LPARAM lParam)
     SLOW_CALL_STACK_MESSAGE4("CMainWindow::WindowProc(0x%X, 0x%IX, 0x%IX)", uMsg, wParam, lParam);
     switch (uMsg)
     {
+    case WM_USER_ENUMFILENAMES:
+        HandleFSViewerEnumeration(static_cast<int>(wParam));
+        return 0;
 #ifdef SAM_UAC_THIN_COPY_TEST
     case WM_APP + 512:
     {

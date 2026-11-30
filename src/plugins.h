@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Expose source-aware viewer launch internally. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
 // | 2026-11-27 | Expose a narrow menu-state refresh for plugin-owned cascades. | Callers need current event masks without accessing CPlugins' protected cache implementation. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Expose the version-gated Change Drive submenu callback. | Forward the append-only SDK hook and preserve older plug-in vtables. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-09 | Give stateless plugins stable file-association identities. | Make installed viewers without private registry configuration visible as targets and preserve their ownership during migration. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | GPT-6 (Codex) |
@@ -895,6 +896,8 @@ public:
                                                     const char* rootTmpPath, BOOL& fileExists);
     virtual BOOL WINAPI OpenViewer(HWND parent, const char* fileName, HANDLE* fileLock,
                                    BOOL* fileLockOwner);
+    BOOL OpenViewerWithSource(HWND parent, const char* fileName, HANDLE* fileLock,
+                              BOOL* fileLockOwner, int sourceUID, int currentIndex);
     virtual void WINAPI FreeFileNameInCache(const char* uniqueFileName, BOOL fileExists, BOOL newFileOK,
                                             const CQuadWord& newFileSize, HANDLE fileLock,
                                             BOOL fileLockOwner, BOOL removeAsSoonAsPossible);

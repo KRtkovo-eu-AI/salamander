@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Declare the FS viewer source service and request handler. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
 // | 2026-11-26 | Reserve the history Hot Path icon index. | Use the shared menu image lists. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-25 | Keep protected viewer parameters beside Branch View admission. | One declaration serves scoped reads and generated-report navigation. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 // | 2026-11-20 | Declare generated-report dispatch and enumeration identity. | Preserve UnISO report navigation from its source list. | | gpt-6.2-sol |
@@ -2422,6 +2423,9 @@ BOOL IsFileNameForViewerSelectedW(int srcUID, int lastFileIndex, const wchar_t* 
 BOOL SetSelectionOnFileNameForViewerW(int srcUID, int lastFileIndex, const wchar_t* lastFileName,
                                      BOOL select, BOOL* srcBusy);
 CSalamanderViewerEnumerationAbstract* GetViewerEnumerationService();
+class CSalamanderFSViewerSourceAbstract;
+CSalamanderFSViewerSourceAbstract* GetFSViewerSourceService();
+void HandleFSViewerEnumeration(int requestUID);
 
 // zmeni zdroji (panelu nebo Findu) UID (negeneruje nove, aktualizuje pole
 // FileNamesEnumSources a vrati nove UID v 'srcUID')

@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Samandarin Contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Cover discovery of the FS viewer source service. | Keep the generated dispatcher test in sync with the host. | https://github.com/KRtkovo-eu-AI/salamander/pull/893 | gpt-6.2-sol |
 // Ordinary Paths/fixtures adapted from PR #769 branch_panel_getters_tests.
 // Whole production getters, conversion, service and QueryService; only panel
 // storage/UI/registry are facades. No Branch state or scanner is simulated.
@@ -14,6 +16,7 @@
 #include <thread>
 #include <vector>
 @@BRANCH_HEADER@@
+@@FS_VIEWER_SOURCE_HEADER@@
 #define CALL_STACK_MESSAGE1(...) ((void)0)
 static bool FailNextAllocation = false;
 void* operator new(size_t bytes)
@@ -93,6 +96,7 @@ static DWORD MainThreadID;
 static void* GetDiskSelectionService() { return &Window; }
 // Discovery facade only; actual viewer enumeration is covered separately.
 static void* GetViewerEnumerationService() { return &Window; }
+static void* GetFSViewerSourceService() { return &MainThreadID; }
 struct CSalamanderGeneral
 {
     BOOL QueryService(const CSalamanderServiceQuery*, CSalamanderServiceResult*);
@@ -162,6 +166,13 @@ int main()
     Check(general.QueryService(&owned,&result) && result.Interface==GetDiskSelectionService() && result.Version==owned.MinimumVersion,"owned selection built-in dispatch");
     Check(general.QueryService(&owned,nullptr),"owned selection availability-only query");
     ++owned.MinimumVersion; Check(!general.QueryService(&owned,&result) && result.Interface==nullptr,"owned selection future version fails closed");
+    CSalamanderServiceQuery viewerSource={SALAMANDER_SERVICE_FS_VIEWER_SOURCE,SALAMANDER_FS_VIEWER_SOURCE_VERSION_1_0,0};
+    Check(general.QueryService(&viewerSource,&result) && result.Interface==GetFSViewerSourceService() &&
+          result.Version==viewerSource.MinimumVersion,"FS viewer source built-in dispatch");
+    Check(general.QueryService(&viewerSource,nullptr),"FS viewer source availability-only query");
+    ++viewerSource.MinimumVersion;
+    Check(!general.QueryService(&viewerSource,&result) && !result.Interface && !result.Version && !result.ProviderName,
+          "FS viewer source future version fails closed");
     CPanelItemPathsService* service=static_cast<CPanelItemPathsService*>(GetPanelItemPathsService());
     CFilesWindow& panel=Window.Left;
     CFileData ascii=File("same.png",L"same.png");
