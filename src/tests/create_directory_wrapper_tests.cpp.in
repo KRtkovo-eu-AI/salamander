@@ -1,11 +1,22 @@
 // SPDX-FileCopyrightText: 2026 Samandarin Contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Verify F7 picker separators. | Check the structure through both menu entry points. | | GPT-6.2-sol |
+// | 2026-11-29 | Verify all 24 grouped F7 variables. | Cover calendar transitions, panel data and occupied target numbers. | | GPT-6.2-sol |
+// | 2026-11-29 | Exercise the direct F7 variable popup. | Verify the button and context menu share all variable commands. | | GPT-6.2-sol |
+// | 2026-11-29 | Check when the F7 preview appears and clears. | Verify literal names, corrected templates and Unicode output. | | GPT-6.2-sol |
+// | 2026-11-29 | Verify the F7 context menu against a Win32 edit control. | Cover right click, all menu tokens, undo and length limits. | | GPT-6.2-sol |
+// | 2026-11-29 | Test F7 template values and limits. | Cover all first-release variables, Unicode names and midnight. | | GPT-6.2-sol |
 // | 2026-11-07 | Exercise F7 results and exact paths on real owned directories. | Verify or preserve the F7 local creation contract. | | GPT-6.1 Sol (Codex) |
 #include <windows.h>
+#include <windowsx.h>
+#include <commctrl.h>
+#include <lmcons.h>
 #include <sddl.h>
+#include <algorithm>
 #include <cstdio>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <cstring>
 #include <cwchar>
@@ -63,11 +74,147 @@ class CSalamanderGeneral { public: BOOL SalCreateDirectoryEx(const char*, DWORD*
 #undef GetFileAttributesW
 #undef RemoveDirectoryW
 
+enum { IDS_MKDIR_TEMPLATE_SYNTAX = 1, IDS_MKDIR_TEMPLATE_VALUE, IDS_TOOLONGPATH, IDS_MKDIR_SEQUENCE_ERROR,
+       IDS_MKDIR_SEQUENCE_POSITION, IDS_EMPTYNAMENOTALLOWED };
+@@F7_CONTEXT@@
+class CMkdirDialog
+{
+public:
+    static int ExpandTemplate(std::wstring_view input, const SYSTEMTIME& now, std::wstring& expanded,
+                              const MkdirTemplateContext& context = {}, bool resolveSequence = true);
+};
+@@F7_TEMPLATE@@
+
 static int Failed = 0, Checks = 0;
 static void Check(bool ok, const char* name)
 {
     ++Checks;
     if (!ok) { ++Failed; std::printf("FAIL: %s (error %lu)\n", name, GetLastError()); }
+}
+
+static std::wstring TestMenuToken;
+static std::vector<std::wstring> PresentedTokens;
+static bool PickUndo = false;
+static int EditErrors = 0;
+static int PresentedGroups = 0;
+static int GroupSeparators = 0;
+static int ItemSeparators = 0;
+static std::wstring LoadMkdirMenuText(int) { return L"Label"; }
+static const char* LoadStr(int) { return "Test"; }
+static void SalMessageBox(HWND, const char*, const char*, UINT) { ++EditErrors; }
+enum { MENU_TRACK_RETURNCMD = 1, MENU_TRACK_RIGHTBUTTON, MENU_TRACK_NONOTIFY };
+
+// Inspect the real HMENU and choose a row without presenting a modal menu.
+class CMenuPopup
+{
+    HMENU Menu = nullptr;
+
+public:
+    void SetTemplateMenu(HMENU menu) { Menu = menu; }
+    DWORD Track(DWORD, int, int, HWND, const RECT* button)
+    {
+        PresentedTokens.clear();
+        DWORD command = 0;
+        const HMENU variables = button != nullptr ? Menu : GetSubMenu(Menu, GetMenuItemCount(Menu) - 1);
+        PresentedGroups = GroupSeparators = ItemSeparators = 0;
+        for (int group = 0; group < GetMenuItemCount(variables); ++group)
+        {
+            const HMENU category = GetSubMenu(variables, group);
+            if (category == nullptr)
+            {
+                if (GetMenuState(variables, group, MF_BYPOSITION) & MF_SEPARATOR)
+                    ++GroupSeparators;
+                continue;
+            }
+            ++PresentedGroups;
+            for (int i = 0; i < GetMenuItemCount(category); ++i)
+            {
+                if (GetMenuState(category, i, MF_BYPOSITION) & MF_SEPARATOR)
+                    ++ItemSeparators;
+                wchar_t text[512];
+                if (GetMenuStringW(category, i, text, _countof(text), MF_BYPOSITION) == 0)
+                    continue;
+                const std::wstring_view label(text);
+                const auto start = label.find(L'<');
+                const auto end = label.find(L'>');
+                if (start == label.npos || end == label.npos || end <= start)
+                    continue;
+                PresentedTokens.emplace_back(label.substr(start, end - start + 1));
+                if (PresentedTokens.back() == TestMenuToken)
+                    command = GetMenuItemID(category, i);
+            }
+        }
+        return PickUndo ? GetMenuItemID(Menu, 0) : command;
+    }
+};
+
+@@F7_MENU@@
+
+static void TestTemplatePreview()
+{
+    const SYSTEMTIME time{2026, 11, 0, 29, 23, 59, 58, 0};
+    const MkdirTemplateContext context;
+    Check(GetMkdirPreviewText(L"Faktury", time, context).empty(), "literal name has no preview row");
+    Check(GetMkdirPreviewText(L"Záloha_<DAT", time, context).empty(), "no row for the first incomplete variable");
+    Check(GetMkdirPreviewText(L"Záloha_<DATE>", time, context) == L"Label Záloha_2026-11-29",
+          "preview includes resolved Unicode name");
+    Check(GetMkdirPreviewText(LR"(Fotky\<YYYY>\<MM>)", time, context) == LR"(Label Fotky\2026\11)",
+          "preview resolves all components of a template path");
+    Check(GetMkdirPreviewText(L"Záloha_<DTA>", time, context) == L"Label", "closed unknown variable shows a correction hint");
+    Check(GetMkdirPreviewText(L"Záloha_", time, context).empty(), "removing the last variable hides the preview row");
+}
+
+static void TestTemplateMenu()
+{
+    const HWND edit = CreateWindowExW(0, L"Edit", L"příloha-2026", WS_POPUP | ES_AUTOHSCROLL,
+                                     0, 0, 300, 24, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    Check(edit != nullptr, "create hidden Unicode edit control");
+    if (edit == nullptr)
+        return;
+    const bool attached = SetWindowSubclass(edit, MkdirEditSubclass, 1, reinterpret_cast<DWORD_PTR>(edit)) != FALSE;
+    Check(attached, "attach production context handler");
+    if (attached)
+    {
+        const std::vector<std::wstring> expected = {L"<DATE>", L"<YYYY>", L"<YY>", L"<MM>", L"<MONTHNAME>",
+                                                    L"<DD>", L"<DAYNAME>", L"<YESTERDAY>", L"<TOMORROW>", L"<Q>",
+                                                    L"<ISOWEEK>", L"<ISOYEAR>", L"<TIME>", L"<HH>", L"<MIN>",
+                                                    L"<SS>", L"<USER>", L"<PC>", L"<FOLDER>", L"<PARENT>",
+                                                    L"<OTHERFOLDER>", L"<BASENAME>", L"<MODDATE>", L"<SEQ3>"};
+        const auto textIs = [edit](std::wstring_view expectedText) {
+            wchar_t text[128];
+            GetWindowTextW(edit, text, _countof(text));
+            return expectedText == text;
+        };
+        TestMenuToken = L"<DATE>";
+        SendMessageW(edit, EM_SETSEL, 8, 12);
+        SendMessageW(edit, WM_RBUTTONUP, 0, MAKELPARAM(2, 2));
+        Check(PresentedGroups == 5 && PresentedTokens == expected, "right click presents 24 variables in five groups");
+        Check(GroupSeparators == 2 && ItemSeparators == 4, "context menu separates related groups and choices");
+        Check(textIs(L"příloha-<DATE>"), "menu token replaces selection without changing Unicode text");
+        PickUndo = true;
+        SendMessageW(edit, WM_RBUTTONUP, 0, 0);
+        PickUndo = false;
+        Check(textIs(L"příloha-2026"), "edit menu Undo restores the previous text");
+        TestMenuToken = L"<PC>";
+        SendMessageW(edit, EM_SETSEL, 8, 8);
+        SendMessageW(edit, WM_CONTEXTMENU, reinterpret_cast<WPARAM>(edit), -1);
+        Check(textIs(L"příloha-<PC>2026"), "context command inserts at the caret");
+        TestMenuToken.clear();
+        SendMessageW(edit, WM_RBUTTONUP, 0, 0);
+        Check(textIs(L"příloha-<PC>2026"), "closing the menu leaves the text intact");
+        TestMenuToken = L"<MONTHNAME>";
+        SendMessageW(edit, EM_SETLIMITTEXT, GetWindowTextLengthW(edit), 0);
+        SendMessageW(edit, WM_RBUTTONUP, 0, 0);
+        Check(textIs(L"příloha-<PC>2026") && EditErrors == 1, "overlong insertion is reported with no partial token");
+        SendMessageW(edit, EM_SETLIMITTEXT, 128, 0);
+        SendMessageW(edit, EM_SETSEL, 8, 12);
+        TestMenuToken = L"<YYYY>";
+        const RECT button{0, 0, 12, 12};
+        Check(ShowMkdirEditMenu(edit, edit, POINT{0, 12}, &button) && PresentedTokens == expected &&
+                  GroupSeparators == 2 && ItemSeparators == 4 && textIs(L"příloha-<YYYY>2026"),
+              "direct variable popup presents the same tokens and replaces selected text");
+    }
+    DestroyWindow(edit);
 }
 static std::string Utf8(const std::wstring& value)
 {
@@ -82,8 +229,59 @@ static bool IsDir(const std::wstring& path)
     DWORD attrs = GetFileAttributesW(Exact(path).c_str());
     return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
 }
+
+static void TestTemplates()
+{
+    const SYSTEMTIME evening{2026, 11, 0, 29, 23, 59, 58, 0};
+    const SYSTEMTIME morning{2026, 11, 1, 30, 0, 0, 1, 0};
+    const std::wstring historyEntry = L"<YYYY>-<MM>-<DD>";
+    std::wstring expanded;
+    auto expandsTo = [&](std::wstring_view text, const SYSTEMTIME& time, std::wstring_view expected) {
+        return CMkdirDialog::ExpandTemplate(text, time, expanded) == 0 && expanded == expected;
+    };
+    Check(expandsTo(historyEntry, evening, L"2026-11-29") &&
+              expandsTo(historyEntry, morning, L"2026-11-30") && historyEntry == L"<YYYY>-<MM>-<DD>",
+          "re-evaluate the same raw template at midnight");
+    Check(expandsTo(L"<DATE>-<YY>-<TIME>-<HH><MIN><SS>", morning, L"2026-11-30-26-00-00-01-000001"),
+          "fixed date and time formats with leading zeroes and adjacent variables");
+    const SYSTEMTIME newYear{2027, 1, 5, 1, 0, 0, 0, 0};
+    Check(expandsTo(L"<ISOYEAR>-W<ISOWEEK>-Q<Q>-<YESTERDAY>-<TOMORROW>", newYear,
+                    L"2026-W53-Q1-2026-12-31-2027-01-02"), "ISO week year and adjacent days across New Year");
+    MkdirTemplateContext context;
+    context.Folder = L"Zakázka";
+    context.Parent = L"Klienti";
+    context.OtherFolder = L"Island";
+    context.BaseName = L"Rozpočet.v2";
+    context.Modified = morning;
+    Check(CMkdirDialog::ExpandTemplate(L"<FOLDER>_<PARENT>_<OTHERFOLDER>_<BASENAME>_<MODDATE>", evening, expanded, context) == 0 &&
+              expanded == L"Zakázka_Klienti_Island_Rozpočet.v2_2026-11-30", "all panel values and modification date");
+    Check(CMkdirDialog::ExpandTemplate(L"<BASENAME>", evening, expanded) == IDS_MKDIR_TEMPLATE_VALUE,
+          "missing panel data is reported");
+    wchar_t month[UNLEN + 1] = {}, day[UNLEN + 1] = {}, user[UNLEN + 1] = {}, pc[UNLEN + 1] = {};
+    DWORD userLength = _countof(user), pcLength = _countof(pc);
+    Check(GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SMONTHNAME11, month, _countof(month)) > 0 &&
+              expandsTo(L"<MONTHNAME>", evening, month), "localized month name");
+    Check(GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SDAYNAME7, day, _countof(day)) > 0 &&
+              expandsTo(L"<DAYNAME>", evening, day) &&
+              GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SDAYNAME1, day, _countof(day)) > 0 &&
+              expandsTo(L"<DAYNAME>", morning, day), "localized Sunday and Monday names");
+    Check(GetUserNameW(user, &userLength) && expandsTo(L"<USER>", evening, user), "Windows user name");
+    Check(GetComputerNameW(pc, &pcLength) && expandsTo(L"<PC>", evening, pc), "computer name");
+    Check(expandsTo(LR"(\\server\share\Fotky\<YYYY>\červen-<MM>)", evening, LR"(\\server\share\Fotky\2026\červen-11)"),
+          "UNC path with Unicode and variables in multiple components");
+    Check(expandsTo(LR"(Faktury\$2026)", evening, LR"(Faktury\$2026)"), "ordinary name stays literal");
+    for (auto invalid : {L"parent-<YYYY>\\<NOPE>", L"<DA", L"<<DATE>>", L"DATE>", L"<>"})
+        Check(CMkdirDialog::ExpandTemplate(invalid, evening, expanded) == IDS_MKDIR_TEMPLATE_SYNTAX,
+              "reject malformed and unknown variables");
+    Check(CMkdirDialog::ExpandTemplate(std::wstring(SAL_MAX_PATH - 8, L'a') + L"<DATE>", evening, expanded) ==
+              IDS_TOOLONGPATH, "reject output beyond the path buffer");
+}
+
 int wmain()
 {
+    TestTemplates();
+    TestTemplatePreview();
+    TestTemplateMenu();
     DWORD capacity = GetCurrentDirectoryW(0, NULL);
     std::vector<wchar_t> current(capacity);
     if (!GetCurrentDirectoryW(capacity, current.data())) return 2;
@@ -92,6 +290,23 @@ int wmain()
     if (!CreateDirectoryW(root.c_str(), NULL)) return 2;
     if (root.size() >= 170) return 2;
     std::vector<std::wstring> dirs = {root};
+    const std::wstring sequenceStart = root + L"\\Export-001";
+    const bool sequenceOccupied = CreateDirectoryW(sequenceStart.c_str(), nullptr) != FALSE;
+    if (sequenceOccupied)
+        dirs.push_back(sequenceStart);
+    const SYSTEMTIME sequenceTime{2026, 11, 0, 29, 0, 0, 0, 0};
+    MkdirTemplateContext sequenceContext;
+    sequenceContext.Directory = root;
+    std::wstring numbered;
+    Check(sequenceOccupied &&
+              CMkdirDialog::ExpandTemplate(L"Export-<SEQ3>", sequenceTime, numbered, sequenceContext) == 0 &&
+              numbered == L"Export-002", "numbering skips an occupied directory in the selected target");
+    Check(CMkdirDialog::ExpandTemplate(L" Export-<SEQ3>. ", sequenceTime, numbered, sequenceContext) == 0 &&
+              numbered == L" Export-002. ", "numbering checks the filename exactly as F7 cleans it");
+    Check(CMkdirDialog::ExpandTemplate(L"2026/<SEQ3>", sequenceTime, numbered, sequenceContext) == 0 &&
+              numbered == L"2026/001", "a nested target that does not exist starts at 001");
+    Check(CMkdirDialog::ExpandTemplate(L"<SEQ3>/leaf", sequenceTime, numbered, sequenceContext) ==
+              IDS_MKDIR_SEQUENCE_POSITION, "sequence token must be in the final component");
     CSalamanderGeneral sdk;
     auto invoke = [&](const char* path, DWORD* err, bool viaSdk) {
         return viaSdk ? sdk.SalCreateDirectoryEx(path, err) : ::SalCreateDirectoryEx(path, err);

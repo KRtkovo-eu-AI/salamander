@@ -1,10 +1,15 @@
 # SPDX-FileCopyrightText: 2026 Samandarin Contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-11-29 | Compile calendar and panel expansion helpers and target numbering. | Exercise all grouped F7 choices without opening a modal dialog. | | GPT-6.2-sol |
+# | 2026-11-29 | Test the F7 preview text with the production evaluator. | Cover rendering valid, incomplete and invalid templates. | | GPT-6.2-sol |
+# | 2026-11-29 | Exercise F7 edit-menu commands in the native fixture. | Verify variable coverage and caret or selection insertion. | | GPT-6.2-sol |
+# | 2026-11-29 | Compile the production F7 template evaluator in the native fixture. | Verify variable values and malformed templates. | | GPT-6.2-sol |
 # | 2026-11-07 | Compile the F7 command with its real Windows wrappers. | Verify or preserve the F7 local creation contract. | | GPT-6.1 Sol (Codex) |
 """Exercise the actual F7 command and host/SDK create-directory wrappers."""
 import argparse
 from pathlib import Path
+import re
 import shutil
 import tempfile
 from safe_file_paths_tests import block, compiler_environment, read, run
@@ -20,6 +25,18 @@ def main():
     generated = generated.replace("@@WORKER_PATH_HEADER@@", (Path(__file__).resolve().parents[1] / "workerpath.h").as_posix())
     generated = generated.replace("@@HOST_WRAPPER@@", host).replace("@@SDK_WRAPPER@@", sdk)
     panel = read("src/fileswn5.cpp")
+    dialog = read("src/dialogs3.cpp")
+    menu_code = "\n".join((
+        block(dialog, "struct MkdirVariableItem", ";"),
+        block(dialog, "constexpr MkdirVariableItem MkdirVariables[]", ";"),
+        block(dialog, "std::wstring GetMkdirPreviewText("),
+        block(dialog, "bool InsertMkdirVariable("),
+        block(dialog, "enum MkdirEditCommand", ";"),
+        block(dialog, "bool ShowMkdirEditMenu("),
+        block(dialog, "LRESULT CALLBACK MkdirEditSubclass("),
+    ))
+    resource_ids = sorted(set(re.findall(r"\bIDS_\w+", menu_code)) -
+                          {"IDS_TOOLONGPATH", "IDS_MKDIR_TEMPLATE_SYNTAX"})
     wide = read("src/common/widepath.cpp")
     pieces = {
         "WIDE_WRAPPER": "\n".join((
@@ -32,6 +49,25 @@ def main():
             block(panel, "struct LocalDirectoryCreateResult", ";"),
             block(panel, "static LocalDirectoryCreateResult CreateLocalDirectoryLeaf("),
         )),
+        "F7_TEMPLATE": "\n".join((
+            re.search(r"(?m)^#define SAL_MAX_PATH[ \t]+[0-9]+", read("src/consts.h")).group(),
+            block(wide, "std::string SalWideToMultiBytePath("),
+            block(wide, "std::wstring SalMultiByteToWidePath("),
+            block(wide, "BOOL SalPathAppendW("),
+            "#pragma warning(push)\n#pragma warning(disable: 4100)",
+            block(wide, "BOOL SalGetFullNameW("),
+            "#pragma warning(pop)",
+            block(panel, "BOOL MakeValidFileName("),
+            block(read("src/salamdr5.cpp"), "void SlashesToBackslashesAndRemoveDups("),
+            block(dialog, "bool ShiftMkdirDate("),
+            block(dialog, "void FormatMkdirDate("),
+            block(dialog, "int ReadMkdirVariable("),
+            block(dialog, "int ResolveMkdirSequence("),
+            block(dialog, "int CMkdirDialog::ExpandTemplate("),
+        )),
+        "F7_CONTEXT": block(read("src/dialogs.h"), "struct MkdirTemplateContext", ";"),
+        "F7_MENU": "enum { " + ", ".join(resource_ids) + " };\n"
+        + re.search(r"(?m)^const UINT WM_USER_UPDATEMKDIRPREVIEW = .+;", dialog).group() + "\n" + menu_code,
     }
     for name, source in pieces.items():
         generated = generated.replace("@@" + name + "@@", source)
@@ -49,7 +85,7 @@ def main():
             flags = ["/MDd", "/D_DEBUG", "/Od"] if configuration == "Debug" else ["/MD", "/DNDEBUG", "/O2"]
             print("Actual F7, host and SDK create-directory commands:", configuration, flush=True)
             for command in ([compiler, "/nologo", "/std:c++17", "/EHsc", "/utf-8", "/W4", "/WX",
-                             *flags, str(source), "/Fe:" + str(exe), "advapi32.lib"], [str(exe)]):
+                             *flags, str(source), "/Fe:" + str(exe), "advapi32.lib", "user32.lib", "comctl32.lib"], [str(exe)]):
                 result = run(command, cwd=directory, env=env, timeout=35)
                 if result.returncode:
                     return result.returncode

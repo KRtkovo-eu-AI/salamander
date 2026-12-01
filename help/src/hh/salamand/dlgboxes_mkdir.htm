@@ -1,5 +1,6 @@
 ﻿<!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-11-29 | Document F7 directory name templates. | Explain the variable picker, live preview, and history. | | GPT-6.2-sol |
 | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
 -->
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
@@ -30,6 +31,48 @@ will be created).
 </dd>
 
 </dl>
+
+<h4>Variables in directory names</h4>
+
+<p>On local and Windows network paths, you can type a variable such as
+<code>&lt;DATE&gt;</code> in <i>Directory Name</i>. To insert one from a list,
+click the small right-facing arrow next to the field, or right-click in the
+field and choose <i>Insert Variable</i>. Choose a category and then a variable.
+The variable is inserted at the caret or replaces the selected text.</p>
+
+<p>The result appears below the field as you edit the name or select a
+template from history. The preview disappears when you remove the last
+variable. When you press <i>OK</i>, the dialog evaluates the template again.
+It stores the original template in the name history, so
+<code>Backup_&lt;DATE&gt;</code> creates <code>Backup_2026-11-29</code> on
+November 29, 2026 and <code>Backup_2026-11-30</code> the next day.</p>
+
+<table>
+<tr><th scope="col">Category</th><th scope="col">Variables</th></tr>
+<tr><td>Date</td><td><code>&lt;DATE&gt;</code>, <code>&lt;YYYY&gt;</code>,
+<code>&lt;YY&gt;</code>, <code>&lt;MM&gt;</code>, <code>&lt;MONTHNAME&gt;</code>,
+<code>&lt;DD&gt;</code>, <code>&lt;DAYNAME&gt;</code>, <code>&lt;YESTERDAY&gt;</code>,
+<code>&lt;TOMORROW&gt;</code>, <code>&lt;Q&gt;</code>, <code>&lt;ISOWEEK&gt;</code>,
+<code>&lt;ISOYEAR&gt;</code></td></tr>
+<tr><td>Time</td><td><code>&lt;TIME&gt;</code>, <code>&lt;HH&gt;</code>,
+<code>&lt;MIN&gt;</code>, <code>&lt;SS&gt;</code></td></tr>
+<tr><td>User and computer</td><td><code>&lt;USER&gt;</code>, <code>&lt;PC&gt;</code></td></tr>
+<tr><td>Panels and items</td><td><code>&lt;FOLDER&gt;</code>, <code>&lt;PARENT&gt;</code>,
+<code>&lt;OTHERFOLDER&gt;</code>, <code>&lt;BASENAME&gt;</code>,
+<code>&lt;MODDATE&gt;</code></td></tr>
+<tr><td>Numbering</td><td><code>&lt;SEQ3&gt;</code></td></tr>
+</table>
+
+<p><code>&lt;BASENAME&gt;</code> uses the item under the cursor. It removes
+the last extension from a file name and keeps directory names whole.
+<code>&lt;MODDATE&gt;</code> uses that item's modification date.
+For <code>&lt;OTHERFOLDER&gt;</code>, open a Windows directory in the other
+panel before pressing F7.</p>
+
+<p>Use <code>&lt;SEQ3&gt;</code> once, in the final component of the path.
+For example, <code>Exports\Batch-&lt;SEQ3&gt;</code> picks the first unused
+name from <code>Batch-001</code> through <code>Batch-999</code> inside
+<code>Exports</code>.</p>
 
 <h4>See Also</h4>
 <p>

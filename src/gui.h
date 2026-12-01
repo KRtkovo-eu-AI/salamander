@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Allow a tooltip on an arrow button. | Reuse shared arrow controls in F7. | | GPT-6.2-sol |
 
 #pragma once
 
@@ -411,7 +414,7 @@ class CAnimate: public CWindow
 // ChangeToArrowButton
 //
 
-BOOL ChangeToArrowButton(HWND hParent, int ctrlID);
+BOOL ChangeToArrowButton(HWND hParent, int ctrlID, const char* tooltip = nullptr);
 
 //
 //  ****************************************************************************

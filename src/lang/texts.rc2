@@ -1,4 +1,10 @@
-﻿// | 2026-11-28 | Localize project-workspace tab actions and leave confirmation. | Explain workspace setup, restriction controls, and explicit navigation outside the root. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
+﻿// | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Add the F7 template error strings. | Explain invalid variable syntax and unavailable values. | | GPT-6.2-sol |
+// | 2026-11-29 | Add F7 context menu labels. | Describe each variable in the name field. | | GPT-6.2-sol |
+// | 2026-11-29 | Add F7 preview labels. | Show the resolved path or a short correction hint. | | GPT-6.2-sol |
+// | 2026-11-29 | Label the visible F7 variable button. | Explain the arrow with a tooltip. | | GPT-6.2-sol |
+// | 2026-11-29 | Describe grouped F7 variables and numbering errors. | Explain the additional calendar and panel values. | | GPT-6.2-sol |
+// | 2026-11-28 | Localize project-workspace tab actions and leave confirmation. | Explain workspace setup, restriction controls, and explicit navigation outside the root. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-27 | Confirm whole-pattern File Associations deletion. | Distinguish deleting all actions for a pattern from setting one target to Unassigned. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Clarify the custom-handler creation label. | Distinguish starting a new handler from the shorter Add action. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Localize custom-handler reference-safety messages. | Explain when an assigned handler cannot be deleted or associations cannot be checked. | | openrouter/openai/gpt-6-luna-pro |
@@ -2552,6 +2558,44 @@ STRINGTABLE
  IDS_UAC_INVENTORY_INCOMPLETE, "The directory size calculation could not scan the entire tree."
  IDS_UAC_INVENTORY_ADMIN_DENIED, "Access was denied even with administrator rights. The item's permissions may restrict access; inaccessible items are excluded from the result."
  IDS_UAC_LIST_ADMIN_DENIED, "Access was denied even with administrator rights. The folder's permissions may restrict access."
+ IDS_MKDIR_TEMPLATE_SYNTAX, "The directory name contains an unknown or incomplete variable. Check the spelling and enclose each variable in < and >."
+ IDS_MKDIR_TEMPLATE_VALUE, "A variable could not be read or contains characters that cannot be used in a directory name."
+ IDS_MKDIR_INSERT_VARIABLE, "&Insert Variable"
+ IDS_MKDIR_EDIT_UNDO, "&Undo\tCtrl+Z"
+ IDS_MKDIR_DATE, "Today's date"
+ IDS_MKDIR_YEAR, "Four-digit year"
+ IDS_MKDIR_SHORT_YEAR, "Two-digit year"
+ IDS_MKDIR_MONTH, "Month number"
+ IDS_MKDIR_MONTH_NAME, "Month name"
+ IDS_MKDIR_DAY, "Day of the month"
+ IDS_MKDIR_DAY_NAME, "Day of the week"
+ IDS_MKDIR_TIME, "Current time"
+ IDS_MKDIR_HOUR, "Hour"
+ IDS_MKDIR_MINUTE, "Minute"
+ IDS_MKDIR_SECOND, "Second"
+ IDS_MKDIR_USER, "Windows user name"
+ IDS_MKDIR_COMPUTER, "Computer name"
+ IDS_MKDIR_PREVIEW_RESULT, "Result:"
+ IDS_MKDIR_PREVIEW_SYNTAX, "Check the variable name and brackets."
+ IDS_MKDIR_INSERT_VARIABLE_TIP, "Insert variable"
+ IDS_MKDIR_GROUP_DATE, "Date"
+ IDS_MKDIR_GROUP_TIME, "Time"
+ IDS_MKDIR_GROUP_SYSTEM, "User and computer"
+ IDS_MKDIR_GROUP_PANEL, "Panels and items"
+ IDS_MKDIR_GROUP_NUMBER, "Numbering"
+ IDS_MKDIR_YESTERDAY, "Yesterday's date"
+ IDS_MKDIR_TOMORROW, "Tomorrow's date"
+ IDS_MKDIR_QUARTER, "Quarter"
+ IDS_MKDIR_ISO_WEEK, "ISO week"
+ IDS_MKDIR_ISO_YEAR, "ISO week-numbering year"
+ IDS_MKDIR_FOLDER, "Current folder"
+ IDS_MKDIR_PARENT, "Parent folder"
+ IDS_MKDIR_OTHER_FOLDER, "Folder in the other panel"
+ IDS_MKDIR_BASE_NAME, "Item name without extension"
+ IDS_MKDIR_MOD_DATE, "Item modification date"
+ IDS_MKDIR_SEQUENCE, "First free number"
+ IDS_MKDIR_SEQUENCE_ERROR, "Could not find a free number from 001 to 999 in the target folder."
+ IDS_MKDIR_SEQUENCE_POSITION, "Use <SEQ3> once, in the final folder name."
  IDS_UAC_INVENTORY_FILES, "Files: "
  IDS_UAC_INVENTORY_DIRECTORIES, "Subfolders: "
  IDS_UAC_INVENTORY_BYTES, "Logical size (bytes): "

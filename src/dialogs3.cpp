@@ -2,6 +2,12 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Restore separators in the F7 variable menu. | Distinguish related choices within the grouped picker. | | GPT-6.2-sol |
+// | 2026-11-29 | Add calendar, panel and sequence variables to F7. | Group the 24 choices and evaluate them in the same preview and confirmation paths. | | GPT-6.2-sol |
+// | 2026-11-29 | Open the F7 variable menu from a visible arrow button. | Share variable insertion with the existing edit context menu. | | GPT-6.2-sol |
+// | 2026-11-29 | Show an inline F7 template preview. | Use the same expansion as confirmation and keep the ordinary dialog compact. | | GPT-6.2-sol |
+// | 2026-11-29 | Add the F7 variable context menu. | Insert templates at the caret without changing the dialog layout. | | GPT-6.2-sol |
+// | 2026-11-29 | Validate and expand disk F7 templates. | Keep raw text in the existing directory history. | | GPT-6.2-sol |
 // | 2026-11-15 | Clarify dynamic operation shields. | Document when destination edits trigger a new access preview. | #731 | GPT-6 |
 // | 2026-11-15 | Explain UAC integration boundaries. | Document scope, lifetime and native workflow decisions. | #731 | GPT-6 |
 // | 2026-11-10 | Refresh Copy/Move OK after destination edits. | Leave the existing path parser and options intact. | #731 | GPT-6 (Codex) |
@@ -17,6 +23,8 @@
 #include "precomp.h"
 
 #include <shlwapi.h>
+#include <lmcons.h>
+#include <algorithm>
 #include <string>
 #include <vector>
 #undef PathIsPrefix // otherwise conflicts with CSalamanderGeneral::PathIsPrefix
@@ -239,6 +247,7 @@ bool Utf8ToWideString(const char* text, int count, std::wstring& wide)
 
 const UINT WM_USER_ENABLEPATHAUTOCOMPLETE = WM_APP + 341;
 const UINT WM_USER_UPDATEELEVATIONSHIELD = WM_APP + 428;
+const UINT WM_USER_UPDATEMKDIRPREVIEW = WM_APP + 433;
 
 
 void AddAutoCompleteItem(std::vector<std::wstring>& items, const std::wstring& item)
@@ -1014,6 +1023,598 @@ void CCopyMoveDialog::UpdateElevationShield()
     }
     Button_SetElevationRequiredState(GetDlgItem(HWindow, IDOK), required);
     ElevationShieldShown = required;
+}
+
+namespace
+{
+struct MkdirVariableItem
+{
+    const wchar_t* Token;
+    int Label;
+    int Group;
+    bool SeparatorBefore = false;
+};
+
+constexpr MkdirVariableItem MkdirVariables[] = {
+    {L"<DATE>", IDS_MKDIR_DATE, IDS_MKDIR_GROUP_DATE},
+    {L"<YYYY>", IDS_MKDIR_YEAR, IDS_MKDIR_GROUP_DATE},
+    {L"<YY>", IDS_MKDIR_SHORT_YEAR, IDS_MKDIR_GROUP_DATE},
+    {L"<MM>", IDS_MKDIR_MONTH, IDS_MKDIR_GROUP_DATE},
+    {L"<MONTHNAME>", IDS_MKDIR_MONTH_NAME, IDS_MKDIR_GROUP_DATE},
+    {L"<DD>", IDS_MKDIR_DAY, IDS_MKDIR_GROUP_DATE},
+    {L"<DAYNAME>", IDS_MKDIR_DAY_NAME, IDS_MKDIR_GROUP_DATE},
+    {L"<YESTERDAY>", IDS_MKDIR_YESTERDAY, IDS_MKDIR_GROUP_DATE, true},
+    {L"<TOMORROW>", IDS_MKDIR_TOMORROW, IDS_MKDIR_GROUP_DATE},
+    {L"<Q>", IDS_MKDIR_QUARTER, IDS_MKDIR_GROUP_DATE, true},
+    {L"<ISOWEEK>", IDS_MKDIR_ISO_WEEK, IDS_MKDIR_GROUP_DATE},
+    {L"<ISOYEAR>", IDS_MKDIR_ISO_YEAR, IDS_MKDIR_GROUP_DATE},
+    {L"<TIME>", IDS_MKDIR_TIME, IDS_MKDIR_GROUP_TIME},
+    {L"<HH>", IDS_MKDIR_HOUR, IDS_MKDIR_GROUP_TIME, true},
+    {L"<MIN>", IDS_MKDIR_MINUTE, IDS_MKDIR_GROUP_TIME},
+    {L"<SS>", IDS_MKDIR_SECOND, IDS_MKDIR_GROUP_TIME},
+    {L"<USER>", IDS_MKDIR_USER, IDS_MKDIR_GROUP_SYSTEM},
+    {L"<PC>", IDS_MKDIR_COMPUTER, IDS_MKDIR_GROUP_SYSTEM},
+    {L"<FOLDER>", IDS_MKDIR_FOLDER, IDS_MKDIR_GROUP_PANEL},
+    {L"<PARENT>", IDS_MKDIR_PARENT, IDS_MKDIR_GROUP_PANEL},
+    {L"<OTHERFOLDER>", IDS_MKDIR_OTHER_FOLDER, IDS_MKDIR_GROUP_PANEL},
+    {L"<BASENAME>", IDS_MKDIR_BASE_NAME, IDS_MKDIR_GROUP_PANEL, true},
+    {L"<MODDATE>", IDS_MKDIR_MOD_DATE, IDS_MKDIR_GROUP_PANEL},
+    {L"<SEQ3>", IDS_MKDIR_SEQUENCE, IDS_MKDIR_GROUP_NUMBER},
+};
+
+std::wstring LoadMkdirMenuText(int resource)
+{
+    LPWSTR text = nullptr;
+    int length = LoadStringW(HLanguage, resource, reinterpret_cast<LPWSTR>(&text), 0);
+    if (length == 0 && HLanguage != HInstance)
+        length = LoadStringW(HInstance, resource, reinterpret_cast<LPWSTR>(&text), 0);
+    return length > 0 ? std::wstring(text, length) : std::wstring();
+}
+
+std::wstring GetMkdirPreviewText(std::wstring_view input, const SYSTEMTIME& now, const MkdirTemplateContext& context)
+{
+    const auto open = input.find(L'<');
+    if (open == input.npos || input.find(L'>', open + 1) == input.npos)
+        return {};
+
+    std::wstring expanded;
+    const int error = CMkdirDialog::ExpandTemplate(input, now, expanded, context);
+    if (error == IDS_MKDIR_TEMPLATE_SYNTAX)
+        return LoadMkdirMenuText(IDS_MKDIR_PREVIEW_SYNTAX);
+    if (error != 0)
+        return LoadMkdirMenuText(error);
+    return LoadMkdirMenuText(IDS_MKDIR_PREVIEW_RESULT) + L" " + expanded;
+}
+
+bool InsertMkdirVariable(HWND edit, DWORD start, DWORD end, const wchar_t* token)
+{
+    const auto length = static_cast<size_t>(GetWindowTextLengthW(edit));
+    const auto limit = static_cast<size_t>(SendMessageW(edit, EM_GETLIMITTEXT, 0, 0));
+    if (start > end || end > length || length - (end - start) + wcslen(token) > limit)
+        return false;
+    SendMessageW(edit, EM_SETSEL, start, end);
+    SendMessageW(edit, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(token));
+    return true;
+}
+
+enum MkdirEditCommand
+{
+    mkdirUndo = 1,
+    mkdirCut,
+    mkdirCopy,
+    mkdirPaste,
+    mkdirDelete,
+    mkdirSelectAll,
+    mkdirFirstVariable
+};
+
+bool ShowMkdirEditMenu(HWND dialog, HWND edit, POINT point, const RECT* button = nullptr)
+{
+    DWORD start = 0;
+    DWORD end = 0;
+    SendMessageW(edit, EM_GETSEL, reinterpret_cast<WPARAM>(&start), reinterpret_cast<LPARAM>(&end));
+    const bool selected = start != end;
+    const bool canPaste = IsClipboardFormatAvailable(CF_UNICODETEXT) || IsClipboardFormatAvailable(CF_TEXT);
+    const bool canSelectAll = start != 0 || end < static_cast<DWORD>(GetWindowTextLengthW(edit));
+    HMENU variables = CreatePopupMenu();
+    if (variables == NULL)
+        return false;
+
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    bool ready = true;
+    HMENU group = nullptr;
+    int groupLabel = 0;
+    for (UINT i = 0; i < _countof(MkdirVariables) && ready; ++i)
+    {
+        const auto& item = MkdirVariables[i];
+        if (groupLabel != item.Group)
+        {
+            groupLabel = item.Group;
+            if ((groupLabel == IDS_MKDIR_GROUP_SYSTEM || groupLabel == IDS_MKDIR_GROUP_NUMBER) &&
+                !AppendMenuW(variables, MF_SEPARATOR, 0, NULL))
+            {
+                ready = false;
+                break;
+            }
+            group = CreatePopupMenu();
+            if (group == nullptr ||
+                !AppendMenuW(variables, MF_POPUP, reinterpret_cast<UINT_PTR>(group), LoadMkdirMenuText(groupLabel).c_str()))
+            {
+                if (group != nullptr)
+                    DestroyMenu(group);
+                ready = false;
+                break;
+            }
+        }
+        if (item.SeparatorBefore && !AppendMenuW(group, MF_SEPARATOR, 0, NULL))
+        {
+            ready = false;
+            break;
+        }
+        std::wstring label = LoadMkdirMenuText(item.Label);
+        label += L"  ";
+        label += item.Token;
+        std::wstring example;
+        if (CMkdirDialog::ExpandTemplate(item.Token, now, example) == 0)
+        {
+            label += L'\t';
+            for (wchar_t ch : example)
+            {
+                // Preserve ampersands in Windows account names as literal text.
+                label += ch;
+                if (ch == L'&')
+                    label += ch;
+            }
+        }
+        ready = AppendMenuW(group, MF_STRING, mkdirFirstVariable + i, label.c_str()) != FALSE;
+    }
+
+    HMENU menu = variables;
+    if (ready && button == nullptr)
+    {
+        menu = CreatePopupMenu();
+        const auto addEditCommand = [menu](UINT command, int resource, bool enabled) {
+            return AppendMenuW(menu, MF_STRING | (enabled ? MF_ENABLED : MF_GRAYED),
+                               command, LoadMkdirMenuText(resource).c_str()) != FALSE;
+        };
+        ready = menu != NULL &&
+                addEditCommand(mkdirUndo, IDS_MKDIR_EDIT_UNDO, SendMessageW(edit, EM_CANUNDO, 0, 0) != 0) &&
+                AppendMenuW(menu, MF_SEPARATOR, 0, NULL) &&
+                addEditCommand(mkdirCut, IDS_MENU_EDIT_CUT, selected) &&
+                addEditCommand(mkdirCopy, IDS_MENU_EDIT_COPY, selected) &&
+                addEditCommand(mkdirPaste, IDS_MENU_EDIT_PASTE, canPaste) &&
+                addEditCommand(mkdirDelete, IDS_DELETE, selected) &&
+                AppendMenuW(menu, MF_SEPARATOR, 0, NULL) &&
+                addEditCommand(mkdirSelectAll, IDS_MENU_EDIT_SELECTALL, canSelectAll) &&
+                AppendMenuW(menu, MF_SEPARATOR, 0, NULL) &&
+                AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(variables),
+                            LoadMkdirMenuText(IDS_MKDIR_INSERT_VARIABLE).c_str());
+    }
+    if (!ready)
+    {
+        if (menu != NULL && menu != variables)
+            DestroyMenu(menu);
+        DestroyMenu(variables);
+        return false;
+    }
+
+    CMenuPopup popup;
+    popup.SetTemplateMenu(menu);
+    const DWORD command = popup.Track(MENU_TRACK_RETURNCMD | MENU_TRACK_RIGHTBUTTON | MENU_TRACK_NONOTIFY,
+                                     point.x, point.y, dialog, button);
+    DestroyMenu(menu);
+    if (command == 0 || !IsWindow(edit))
+        return true;
+
+    SetFocus(edit);
+    if (command >= mkdirFirstVariable && command < mkdirFirstVariable + _countof(MkdirVariables))
+    {
+        if (InsertMkdirVariable(edit, start, end, MkdirVariables[command - mkdirFirstVariable].Token))
+            PostMessage(dialog, WM_USER_UPDATEMKDIRPREVIEW, 0, 0);
+        else
+            SalMessageBox(dialog, LoadStr(IDS_TOOLONGPATH), LoadStr(IDS_ERRORCREATINGDIR), MB_OK | MB_ICONEXCLAMATION);
+        return true;
+    }
+
+    SendMessageW(edit, EM_SETSEL, start, end);
+    switch (command)
+    {
+    case mkdirUndo: SendMessageW(edit, WM_UNDO, 0, 0); break;
+    case mkdirCut: SendMessageW(edit, WM_CUT, 0, 0); break;
+    case mkdirCopy: SendMessageW(edit, WM_COPY, 0, 0); break;
+    case mkdirPaste: SendMessageW(edit, WM_PASTE, 0, 0); break;
+    case mkdirDelete: SendMessageW(edit, WM_CLEAR, 0, 0); break;
+    case mkdirSelectAll: SendMessageW(edit, EM_SETSEL, 0, -1); break;
+    }
+    return true;
+}
+
+LRESULT CALLBACK MkdirEditSubclass(HWND edit, UINT message, WPARAM wParam, LPARAM lParam,
+                                  UINT_PTR subclassId, DWORD_PTR context)
+{
+    if (message == WM_NCDESTROY)
+        RemoveWindowSubclass(edit, MkdirEditSubclass, subclassId);
+    if (message == WM_RBUTTONUP || message == WM_CONTEXTMENU)
+    {
+        POINT point = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+        if (message == WM_RBUTTONUP)
+            ClientToScreen(edit, &point);
+        else if (point.x == -1 && point.y == -1)
+        {
+            point = {0, 0};
+            if (GetFocus() == edit)
+                GetCaretPos(&point);
+            ClientToScreen(edit, &point);
+        }
+        if (ShowMkdirEditMenu(reinterpret_cast<HWND>(context), edit, point))
+            return 0;
+    }
+    return DefSubclassProc(edit, message, wParam, lParam);
+}
+
+bool ShiftMkdirDate(const SYSTEMTIME& date, int days, SYSTEMTIME& result)
+{
+    FILETIME fileTime;
+    if (!SystemTimeToFileTime(&date, &fileTime))
+        return false;
+    ULARGE_INTEGER ticks;
+    ticks.LowPart = fileTime.dwLowDateTime;
+    ticks.HighPart = fileTime.dwHighDateTime;
+    constexpr ULONGLONG ticksPerDay = 864000000000;
+    if (days < 0)
+        ticks.QuadPart -= static_cast<ULONGLONG>(-days) * ticksPerDay;
+    else
+        ticks.QuadPart += static_cast<ULONGLONG>(days) * ticksPerDay;
+    fileTime = {ticks.LowPart, ticks.HighPart};
+    return FileTimeToSystemTime(&fileTime, &result) != FALSE;
+}
+
+void FormatMkdirDate(const SYSTEMTIME& date, wchar_t (&value)[UNLEN + 1])
+{
+    swprintf_s(value, L"%04u-%02u-%02u", unsigned(date.wYear), unsigned(date.wMonth), unsigned(date.wDay));
+}
+
+int ReadMkdirVariable(std::wstring_view name, const SYSTEMTIME& now, wchar_t (&value)[UNLEN + 1],
+                      const MkdirTemplateContext& context)
+{
+    const unsigned year = now.wYear;
+    const unsigned month = now.wMonth;
+    const unsigned day = now.wDay;
+    const unsigned hour = now.wHour;
+    const unsigned minute = now.wMinute;
+    const unsigned second = now.wSecond;
+    if (name == L"DATE")
+        FormatMkdirDate(now, value);
+    else if (name == L"YESTERDAY" || name == L"TOMORROW")
+    {
+        SYSTEMTIME shifted;
+        if (!ShiftMkdirDate(now, name == L"YESTERDAY" ? -1 : 1, shifted))
+            return IDS_MKDIR_TEMPLATE_VALUE;
+        FormatMkdirDate(shifted, value);
+    }
+    else if (name == L"ISOYEAR" || name == L"ISOWEEK")
+    {
+        // An ISO week belongs to the year containing its Thursday.
+        SYSTEMTIME thursday;
+        if (!ShiftMkdirDate(now, 3 - (now.wDayOfWeek + 6) % 7, thursday))
+            return IDS_MKDIR_TEMPLATE_VALUE;
+        if (name == L"ISOYEAR")
+            swprintf_s(value, L"%04u", unsigned(thursday.wYear));
+        else
+        {
+            const SYSTEMTIME firstDay{thursday.wYear, 1, 0, 1, 0, 0, 0, 0};
+            FILETIME start, end;
+            if (!SystemTimeToFileTime(&firstDay, &start) || !SystemTimeToFileTime(&thursday, &end))
+                return IDS_MKDIR_TEMPLATE_VALUE;
+            ULARGE_INTEGER from, to;
+            from.LowPart = start.dwLowDateTime;
+            from.HighPart = start.dwHighDateTime;
+            to.LowPart = end.dwLowDateTime;
+            to.HighPart = end.dwHighDateTime;
+            const auto week = static_cast<unsigned>((to.QuadPart - from.QuadPart) / 6048000000000ULL) + 1;
+            swprintf_s(value, L"%02u", week);
+        }
+    }
+    else if (name == L"Q")
+        swprintf_s(value, L"%u", (month - 1) / 3 + 1);
+    else if (name == L"MODDATE")
+    {
+        if (context.Modified.wYear == 0)
+            return IDS_MKDIR_TEMPLATE_VALUE;
+        FormatMkdirDate(context.Modified, value);
+    }
+    else if (name == L"FOLDER" || name == L"PARENT" || name == L"OTHERFOLDER" || name == L"BASENAME")
+    {
+        const std::wstring& text = name == L"FOLDER" ? context.Folder
+                                   : name == L"PARENT" ? context.Parent
+                                   : name == L"OTHERFOLDER" ? context.OtherFolder
+                                                             : context.BaseName;
+        if (text.empty() || text.size() >= _countof(value))
+            return IDS_MKDIR_TEMPLATE_VALUE;
+        wcscpy_s(value, text.c_str());
+    }
+    else if (name == L"TIME")
+        swprintf_s(value, L"%02u-%02u-%02u", hour, minute, second);
+    else if (name == L"YYYY")
+        swprintf_s(value, L"%04u", year);
+    else if (name == L"MONTHNAME" || name == L"DAYNAME")
+    {
+        // Windows numbers the day names from Monday, SYSTEMTIME from Sunday.
+        const LCTYPE type = name == L"MONTHNAME" ? LOCALE_SMONTHNAME1 + month - 1
+                                                : LOCALE_SDAYNAME1 + (now.wDayOfWeek + 6) % 7;
+        if (GetLocaleInfoW(LOCALE_USER_DEFAULT, type, value, _countof(value)) == 0)
+            return IDS_MKDIR_TEMPLATE_VALUE;
+    }
+    else if (name == L"USER" || name == L"PC")
+    {
+        DWORD length = _countof(value);
+        const BOOL read = name == L"USER" ? GetUserNameW(value, &length)
+                                         : GetComputerNameW(value, &length);
+        if (!read)
+            return IDS_MKDIR_TEMPLATE_VALUE;
+    }
+    else
+    {
+        const struct
+        {
+            std::wstring_view Name;
+            unsigned Value;
+        } parts[] = {{L"YY", year % 100}, {L"MM", month}, {L"DD", day},
+                     {L"HH", hour}, {L"MIN", minute}, {L"SS", second}};
+        for (const auto& part : parts)
+        {
+            if (name == part.Name)
+            {
+                swprintf_s(value, L"%02u", part.Value);
+                return 0;
+            }
+        }
+        return IDS_MKDIR_TEMPLATE_SYNTAX;
+    }
+    return 0;
+}
+
+int ResolveMkdirSequence(std::wstring& expanded, size_t position, const MkdirTemplateContext& context)
+{
+    if (context.Directory.empty())
+        return IDS_MKDIR_TEMPLATE_VALUE;
+
+    std::string normalized = SalWideToMultiBytePath(expanded.c_str(), CP_UTF8);
+    SlashesToBackslashesAndRemoveDups(normalized.data());
+    char* leaf = strrchr(normalized.data(), '\\');
+    MakeValidFileName(leaf != nullptr ? leaf + 1 : normalized.data());
+    std::wstring target = SalMultiByteToWidePath(normalized.c_str(), CP_UTF8);
+    if (!SalGetFullNameW(target, nullptr, context.Directory.c_str(), nullptr, nullptr, FALSE))
+        return IDS_MKDIR_SEQUENCE_ERROR;
+    if (target.size() >= SAL_MAX_PATH)
+        return IDS_TOOLONGPATH;
+    size_t suffixEnd = expanded.size();
+    while (suffixEnd > position + 3 && (expanded[suffixEnd - 1] <= L' ' || expanded[suffixEnd - 1] == L'.'))
+        --suffixEnd;
+    const auto suffixLength = suffixEnd - position - 3;
+    if (suffixLength + 3 > target.size())
+        return IDS_MKDIR_SEQUENCE_POSITION;
+    const auto targetPosition = target.size() - suffixLength - 3;
+    const auto leafStart = target.find_last_of(L'\\') + 1;
+    if (leafStart > targetPosition)
+        return IDS_MKDIR_SEQUENCE_POSITION;
+
+    for (unsigned number = 1; number <= 999; ++number)
+    {
+        wchar_t digits[4];
+        swprintf_s(digits, L"%03u", number);
+        target.replace(targetPosition, 3, digits);
+        const auto probe = target.size() >= MAX_PATH ? SalPathAddExtendedPrefixW(target.c_str()) : target;
+        if (GetFileAttributesW(probe.c_str()) != INVALID_FILE_ATTRIBUTES)
+            continue;
+        const DWORD error = GetLastError();
+        if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND)
+            return IDS_MKDIR_SEQUENCE_ERROR;
+        expanded.replace(position, 3, digits);
+        return 0;
+    }
+    return IDS_MKDIR_SEQUENCE_ERROR;
+}
+}
+
+int CMkdirDialog::ExpandTemplate(std::wstring_view input, const SYSTEMTIME& now, std::wstring& expanded,
+                                const MkdirTemplateContext& context, bool resolveSequence)
+{
+    expanded.clear();
+    size_t cursor = 0;
+    size_t sequence = input.npos;
+    while (cursor < input.size())
+    {
+        const size_t bracket = input.find_first_of(L"<>", cursor);
+        expanded.append(input.substr(cursor, bracket == input.npos ? input.npos : bracket - cursor));
+        if (bracket == input.npos)
+            break;
+        if (input[bracket] != L'<')
+            return IDS_MKDIR_TEMPLATE_SYNTAX;
+        const size_t end = input.find_first_of(L"<>", bracket + 1);
+        if (end == input.npos || input[end] != L'>')
+            return IDS_MKDIR_TEMPLATE_SYNTAX;
+
+        const auto name = input.substr(bracket + 1, end - bracket - 1);
+        if (name == L"SEQ3")
+        {
+            if (sequence != input.npos || input.find_first_of(L"/\\", end + 1) != input.npos)
+                return IDS_MKDIR_SEQUENCE_POSITION;
+            sequence = expanded.size();
+            expanded += L"001";
+            cursor = end + 1;
+            continue;
+        }
+        wchar_t value[UNLEN + 1] = {};
+        const int error = ReadMkdirVariable(name, now, value, context);
+        if (error != 0)
+            return error;
+        const std::wstring_view replacement(value);
+        // A value contributes name text and cannot introduce a new path component.
+        if (replacement.empty() || replacement == L"." || replacement == L".." ||
+            replacement.find_first_of(L"<>:\"/\\|?*") != replacement.npos ||
+            std::any_of(replacement.begin(), replacement.end(), [](wchar_t ch) { return ch < L' '; }))
+            return IDS_MKDIR_TEMPLATE_VALUE;
+        expanded.append(replacement);
+        if (expanded.size() >= SAL_MAX_PATH)
+            return IDS_TOOLONGPATH;
+        cursor = end + 1;
+    }
+    if (expanded.size() >= SAL_MAX_PATH)
+        return IDS_TOOLONGPATH;
+    return sequence != input.npos && resolveSequence ? ResolveMkdirSequence(expanded, sequence, context) : 0;
+}
+
+void CMkdirDialog::Validate(CTransferInfo& ti)
+{
+    ExpandedPath.clear();
+    HWND combo;
+    if (!ti.GetControl(combo, IDE_PATH))
+        return;
+    const HWND edit = ResolveComboEditControl(combo);
+    const int length = GetWindowTextLengthW(edit);
+    std::wstring input(static_cast<size_t>(length) + 1, L'\0');
+    input.resize(GetWindowTextW(edit, input.data(), length + 1));
+    if (input.find_first_of(L"<>") == input.npos)
+        return;
+
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    std::wstring expanded;
+    int error = ExpandTemplate(input, now, expanded, TemplateContext);
+    if (error == 0)
+    {
+        const int inputBytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, input.c_str(), -1, NULL, 0, NULL, NULL);
+        const int expandedBytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, expanded.c_str(), -1, NULL, 0, NULL, NULL);
+        if (inputBytes == 0 || expandedBytes == 0)
+            error = IDS_PATHISINVALID;
+        else if (inputBytes > PathBufSize || expandedBytes > PathBufSize)
+            error = IDS_TOOLONGPATH;
+        else
+            ExpandedPath = SalWideToMultiBytePath(expanded.c_str(), CP_UTF8);
+    }
+    if (error != 0)
+    {
+        // A language pack from before template support may lack the new strings.
+        HINSTANCE language = HLanguage;
+        WCHAR firstCharacter[2];
+        if ((error == IDS_MKDIR_TEMPLATE_SYNTAX || error == IDS_MKDIR_TEMPLATE_VALUE ||
+             error == IDS_MKDIR_SEQUENCE_ERROR || error == IDS_MKDIR_SEQUENCE_POSITION) &&
+            LoadStringW(language, error, firstCharacter, _countof(firstCharacter)) == 0)
+            language = HInstance;
+        SalMessageBox(HWindow, LoadStr(error, language), LoadStr(IDS_ERRORCREATINGDIR), MB_OK | MB_ICONEXCLAMATION);
+        ti.ErrorOn(IDE_PATH);
+    }
+}
+
+CMkdirDialog::CMkdirDialog(HWND parent, char* path, int pathBufSize, CTruncatedString* subject, char* history[], int historyCount,
+                           const MkdirTemplateContext& context)
+    : CCopyMoveDialog(parent, path, pathBufSize, LoadStr(IDS_CREATEDIRECTORY_TITLE), subject, IDD_CREATEDIRDIALOG, history, historyCount, FALSE),
+      TemplateContext(context)
+{
+    ResID = IDD_COPYMOVEDIALOG_CB_BTSML;
+}
+
+void CMkdirDialog::SetPreviewText(const std::wstring& text)
+{
+    const bool show = !text.empty();
+    const HWND combo = GetDlgItem(HWindow, IDE_PATH);
+    if (show && Preview == nullptr)
+    {
+        Preview = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | SS_LEFTNOWORDWRAP | SS_NOPREFIX | SS_ENDELLIPSIS,
+                                  0, 0, 0, 0, HWindow, nullptr, HInstance, nullptr);
+        if (Preview == nullptr)
+            return;
+        SendMessageW(Preview, WM_SETFONT, SendMessageW(GetDlgItem(HWindow, IDS_SUBJECT), WM_GETFONT, 0, 0), FALSE);
+    }
+    if (show)
+        SetWindowTextW(Preview, text.c_str());
+    if (show == PreviewShown)
+        return;
+
+    RECT metrics = {0, 3, 0, 14};
+    MapDialogRect(HWindow, &metrics);
+    const int delta = show ? metrics.bottom : -metrics.bottom;
+    constexpr UINT positionFlags = SWP_NOZORDER | SWP_NOACTIVATE;
+    if (show)
+    {
+        RECT field;
+        GetWindowRect(combo, &field);
+        MapWindowPoints(HWND_DESKTOP, HWindow, reinterpret_cast<POINT*>(&field), 2);
+        SetWindowPos(Preview, nullptr, field.left, field.bottom + metrics.top,
+                     field.right - field.left, metrics.bottom - metrics.top, positionFlags);
+    }
+    else
+        ShowWindow(Preview, SW_HIDE);
+
+    for (int id : {IDOK, IDCANCEL, IDHELP})
+    {
+        const HWND button = GetDlgItem(HWindow, id);
+        RECT bounds;
+        GetWindowRect(button, &bounds);
+        MapWindowPoints(HWND_DESKTOP, HWindow, reinterpret_cast<POINT*>(&bounds), 2);
+        SetWindowPos(button, nullptr, bounds.left, bounds.top + delta, 0, 0, positionFlags | SWP_NOSIZE);
+    }
+    RECT bounds;
+    GetWindowRect(HWindow, &bounds);
+    SetWindowPos(HWindow, nullptr, 0, 0, bounds.right - bounds.left, bounds.bottom - bounds.top + delta,
+                 positionFlags | SWP_NOMOVE);
+    PreviewShown = show;
+    if (show)
+        ShowWindow(Preview, SW_SHOWNA);
+}
+
+void CMkdirDialog::UpdatePreview()
+{
+    const HWND edit = ResolveComboEditControl(GetDlgItem(HWindow, IDE_PATH));
+    const int length = GetWindowTextLengthW(edit);
+    std::wstring input(static_cast<size_t>(length) + 1, L'\0');
+    input.resize(GetWindowTextW(edit, input.data(), length + 1));
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    SetPreviewText(GetMkdirPreviewText(input, now, TemplateContext));
+}
+
+INT_PTR CMkdirDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    if (uMsg == WM_USER_UPDATEMKDIRPREVIEW)
+    {
+        UpdatePreview();
+        return TRUE;
+    }
+    const INT_PTR result = CCopyMoveDialog::DialogProc(uMsg, wParam, lParam);
+    switch (uMsg)
+    {
+    case WM_INITDIALOG:
+    {
+        Preview = nullptr;
+        PreviewShown = false;
+        const HWND edit = ResolveComboEditControl(GetDlgItem(HWindow, IDE_PATH));
+        SetWindowSubclass(edit, MkdirEditSubclass, 1, reinterpret_cast<DWORD_PTR>(HWindow));
+        const auto tooltip = SalWideToMultiBytePath(LoadMkdirMenuText(IDS_MKDIR_INSERT_VARIABLE_TIP).c_str(), CP_UTF8);
+        ChangeToArrowButton(HWindow, IDB_BROWSE, tooltip.c_str());
+        VerticalAlignChildToChild(HWindow, IDB_BROWSE, IDE_PATH);
+        UpdatePreview();
+        break;
+    }
+    case WM_COMMAND:
+        if (LOWORD(wParam) == IDB_BROWSE && HIWORD(wParam) == BN_CLICKED)
+        {
+            RECT button;
+            if (GetWindowRect(GetDlgItem(HWindow, IDB_BROWSE), &button))
+                ShowMkdirEditMenu(HWindow, ResolveComboEditControl(GetDlgItem(HWindow, IDE_PATH)),
+                                  POINT{button.left, button.bottom}, &button);
+            return TRUE;
+        }
+        if (LOWORD(wParam) == IDE_PATH &&
+            (HIWORD(wParam) == CBN_EDITCHANGE || HIWORD(wParam) == CBN_SELCHANGE ||
+             HIWORD(wParam) == CBN_SELENDOK || HIWORD(wParam) == CBN_CLOSEUP))
+            // The combo may notify its parent before updating the edit field.
+            PostMessage(HWindow, WM_USER_UPDATEMKDIRPREVIEW, 0, 0);
+        break;
+    }
+    return result;
 }
 
 void CCopyMoveDialog::Transfer(CTransferInfo& ti)
