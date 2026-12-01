@@ -1,13 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Samandarin Contributors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-01 | Cover FS viewer navigation with an unknown current path. | Reproduce and guard navigation after a failed image open. | https://github.com/KRtkovo-eu-AI/salamander/issues/895 | GPT-6 |
 // | 2026-11-29 | Cover discovery of the FS viewer source service. | Keep the generated dispatcher test in sync with the host. | https://github.com/KRtkovo-eu-AI/salamander/pull/893 | gpt-6.2-sol |
 // Ordinary Paths/fixtures adapted from PR #769 branch_panel_getters_tests.
-// Whole production getters, conversion, service and QueryService; only panel
-// storage/UI/registry are facades. No Branch state or scanner is simulated.
+// Compiles the production getters, conversion, service dispatch and FS viewer
+// row enumeration against panel, registry and viewer-association fixtures.
 #define NOMINMAX
 #include <windows.h>
 #include <crtdbg.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -17,6 +20,7 @@
 #include <vector>
 @@BRANCH_HEADER@@
 @@FS_VIEWER_SOURCE_HEADER@@
+@@VIEWER_PATH_HEADER@@
 #define CALL_STACK_MESSAGE1(...) ((void)0)
 static bool FailNextAllocation = false;
 void* operator new(size_t bytes)
@@ -71,10 +75,32 @@ struct CFilesWindow
     std::wstring GetItemRelativePathW(const CFileData&) const;
 };
 @@GETTERS@@
+// The fixture associates BMP files with the internal viewer.
+enum { VIEWER_INTERNAL = 1 };
+struct CDynString
+{
+    const char* GetString() const { return "*.bmp"; }
+};
+struct CMaskGroup
+{
+    bool PrepareMasks(int&, const char* mask) { return strcmp(mask, "*.bmp") == 0; }
+    bool AgreeMasksW(const wchar_t* name, const wchar_t*)
+    {
+        const wchar_t* extension = wcsrchr(name, L'.');
+        return extension != nullptr && _wcsicmp(extension, L".bmp") == 0;
+    }
+};
+class CPluginInterfaceAbstract;
+struct
+{
+    int GetIndex(CPluginInterfaceAbstract*) const { return -1; }
+    int FindByStableId(const char*) const { return -1; }
+} Plugins;
 struct MainWindowFacade
 {
     CFilesWindow Left, Right;
     bool SourceRight=false;
+    bool GetViewersAssoc(int viewerType, CDynString*) const { return viewerType == VIEWER_INTERNAL; }
     CFilesWindow* GetPanel(int panel)
     {
         switch(panel) {
@@ -88,6 +114,63 @@ struct MainWindowFacade
 };
 static MainWindowFacade Window;
 static MainWindowFacade* MainWindow=&Window;
+@@ENUM_REQUEST@@
+@@ENUMERATE_ROWS@@
+
+static void TestFSViewerNavigation()
+{
+    FSViewerRows rows = {{L"C:\\left\\same.bmp", FALSE}, {L"C:\\images\\broken.bmp", FALSE},
+                         {L"C:\\right\\same.bmp", TRUE}};
+    auto navigate = [&](CFileNamesEnumRequestType type, int from, const std::wstring& lastName,
+                        int expected, const char* description, bool preferSelected = false, bool exhausted = false)
+    {
+        CFileNamesEnumData request{};
+        request.RequestType = type;
+        request.LastFileIndex = from;
+        request.LastFileName = lastName;
+        request.OnlyAssociatedExtensions = TRUE;
+        request.PreferSelected = preferSelected;
+        const bool found = EnumerateFSViewerRows(request, rows);
+        if (expected >= 0)
+            Check(found && request.LastFileIndex == expected && request.FileName == rows[expected].first &&
+                  !request.NoMoreFiles, description);
+        else
+            Check(!found && request.LastFileIndex == from && request.FileName.empty() &&
+                  (request.NoMoreFiles != FALSE) == exhausted, description);
+    };
+
+    navigate(fnertFindPrevious, 1, L"", 0, "Previous from the failed image opens its preceding row");
+    navigate(fnertFindNext, 1, L"", 2, "Next from the failed image opens its following row");
+    navigate(fnertFindNext, -1, L"", 0, "First from an empty viewer");
+    navigate(fnertFindPrevious, -1, L"", 2, "Last from an empty viewer");
+    navigate(fnertFindNext, -1, rows[1].first, 0, "First from an open image");
+    navigate(fnertFindPrevious, -1, rows[1].first, 2, "Last from an open image");
+    navigate(fnertFindPrevious, 0, rows[2].first, 1, "full path overrides a hint at the other same.bmp");
+    navigate(fnertFindNext, 1, L"C:\\missing\\same.bmp", -1, "absent full path cannot fall back to index");
+    navigate(fnertFindNext, -2, L"", -1, "index below sentinel is invalid without a path");
+    navigate(fnertFindPrevious, 3, L"", -1, "one-past-end index is invalid without a path");
+    navigate(fnertFindNext, 2, L"", -1, "Next from the last row exhausts the source", false, true);
+
+    rows.insert(rows.begin() + 2, {L"C:\\images\\selected.txt", TRUE});
+    rows.insert(rows.begin() + 3, {L"C:\\images\\unselected.bmp", FALSE});
+    navigate(fnertFindNext, 1, L"", 3, "Next skips files outside the viewer association");
+    navigate(fnertFindNext, 1, L"", 4, "Next selected skips unassociated and unselected files", true);
+
+    CFileNamesEnumData selection{};
+    selection.LastFileIndex = 1;
+    selection.RequestType = fnertIsSelected;
+    Check(!EnumerateFSViewerRows(selection, rows), "selection query requires a full path");
+    selection.RequestType = fnertSetSelection;
+    selection.Select = TRUE;
+    Check(!EnumerateFSViewerRows(selection, rows) && !rows[1].second, "selection update requires a full path");
+    selection.LastFileName = rows.back().first;
+    selection.RequestType = fnertIsSelected;
+    Check(EnumerateFSViewerRows(selection, rows) && selection.IsFileSelected, "selection query locates the full path");
+    selection.RequestType = fnertSetSelection;
+    selection.Select = FALSE;
+    Check(EnumerateFSViewerRows(selection, rows) && !rows.back().second, "selection update locates the full path");
+}
+
 static DWORD MainThreadID;
 @@SERVICE@@
 @@FACTORY@@
@@ -145,6 +228,7 @@ static void Success(CSalamanderPanelItemPathsAbstract* service,int panel,const C
 }
 int main()
 {
+    TestFSViewerNavigation();
     MainThreadID=GetCurrentThreadId();
     InitializeCriticalSection(&SalamanderServiceRegistryLock);
     CSalamanderGeneral general;

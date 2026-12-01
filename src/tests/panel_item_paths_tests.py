@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-01 | Compile the FS viewer row enumerator in the native harness. | Exercise navigation after a failed image open. | https://github.com/KRtkovo-eu-AI/salamander/issues/895 | GPT-6 |
 # | 2026-11-29 | Include the FS viewer source SDK in the generated harness. | Compile the current host service dispatcher. | https://github.com/KRtkovo-eu-AI/salamander/pull/893 | gpt-6.2-sol |
 # | 2026-11-06 | Validate exact upstream SDK bodies and released virtual prefixes. | Accept the reviewed appended method without dropping historical layout/signature checks. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
 """Actual ordinary panel getters and host service; adapted from PR #769 tests."""
@@ -59,6 +60,8 @@ def main():
     wide = native.read('src/common/widepath.cpp')
     panel = native.read('src/branch_view.cpp')
     host = native.read('src/zip.cpp')
+    enum_types = native.read('src/consts.h')
+    fs_source = native.read('src/salamdr6.cpp')
     pieces = {
         'SDK': native.block(common, 'struct CQuadWord', ';') + '\n' + native.block(common, 'struct CFileData //', ';') + '\n' + '\n'.join(native.block(sdk, marker, ';') for marker in ('struct CSalamanderServiceQuery', 'struct CSalamanderServiceResult', 'class CSalamanderPanelItemPathsAbstract')),
         'CONSTANTS': '\n'.join(line for line in sdk.splitlines() if re.match(r'#define (PANEL_(SOURCE|TARGET|LEFT|RIGHT)|SALAMANDER_(SERVICE_PANEL_ITEM_PATHS|PANEL_ITEM_PATHS_VERSION_1_0|SERVICE_DISK_SELECTION|DISK_SELECTION_VERSION_1_0|SERVICE_VIEWER_ENUMERATION|VIEWER_ENUMERATION_VERSION_1_0))\b', line)),
@@ -66,6 +69,9 @@ def main():
         'JOIN': native.block(wide, 'BOOL SalPathAppendW('),
         'BRANCH_HEADER': '#include "' + (native.ROOT / 'src/branch_view.h').as_posix() + '"',
         'FS_VIEWER_SOURCE_HEADER': '#include "' + (native.ROOT / 'src/plugins/shared/spl_fsviewersource.h').as_posix() + '"',
+        'VIEWER_PATH_HEADER': '#include "' + (native.ROOT / 'src/viewerpath.h').as_posix() + '"',
+        'ENUM_REQUEST': native.block(enum_types, 'enum CFileNamesEnumRequestType', ';') + '\n' + native.block(enum_types, 'struct CFileNamesEnumData', ';'),
+        'ENUMERATE_ROWS': next(line for line in fs_source.splitlines() if line.startswith('using FSViewerRows =')) + '\n' + native.block(fs_source, 'bool EnumerateFSViewerRows('),
         'BRANCH_HELPERS': 'namespace Salamander { namespace BranchView {\n' + native.block(panel, 'std::wstring Join(') + '\n' + native.block(panel, 'std::wstring Entry::FullPath()') + '\n} }',
 
         'GETTERS': '\n'.join(native.block(panel, 'std::wstring CFilesWindow::' + name + '(') for name in ('GetItemDirectoryW', 'GetItemFullPathW', 'GetItemIdentityW', 'GetItemRelativePathW')),
