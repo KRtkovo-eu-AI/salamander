@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-29 | Publish the optional service and preserve the host-selected viewer. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
 // | 2026-11-25 | Pass the report plug-in after the protected viewer arguments. | OpenViewer keeps optional snapshots and the generated-report source. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 // | 2026-11-20 | Bind generated reports to the plug-in which handed them to the viewer. | Preserve UnISO report navigation from its source list. | | gpt-6.2-sol |
 // | 2026-11-04 | Resolve the plug-in DLL via Plugins.GetPluginData before FreeLibrary. | CSalamanderGeneral::Plugin is CPluginInterfaceAbstract*, which has no GetPluginDLL. | | Composer |
@@ -11,6 +12,7 @@
 
 #include "precomp.h"
 #include "common/widepath.h"
+#include "spl_fsviewersource.h"
 
 #include "langpack.h"
 
@@ -709,7 +711,8 @@ BOOL CSalamanderGeneral::RegisterServiceOwned(const char* serviceId, DWORD versi
                                               void* providerOwner)
 {
     CALL_STACK_MESSAGE2("CSalamanderGeneral::RegisterServiceOwned(%s, , , ,)", serviceId);
-    if (serviceId == NULL || serviceInterface == NULL || version == 0)
+    if (serviceId == NULL || serviceInterface == NULL || version == 0 ||
+        SameServiceId(serviceId, SALAMANDER_SERVICE_FS_VIEWER_SOURCE))
         return FALSE;
 
     EnterCriticalSection(&SalamanderServiceRegistryLock);
@@ -914,6 +917,19 @@ BOOL CSalamanderGeneral::QueryService(const CSalamanderServiceQuery* query, CSal
     }
     if (query == NULL || query->ServiceId == NULL)
         return FALSE;
+
+    if (SameServiceId(query->ServiceId, SALAMANDER_SERVICE_FS_VIEWER_SOURCE))
+    {
+        if (query->MinimumVersion > SALAMANDER_FS_VIEWER_SOURCE_VERSION_1_0)
+            return FALSE;
+        if (result != NULL)
+        {
+            result->Interface = GetFSViewerSourceService();
+            result->Version = SALAMANDER_FS_VIEWER_SOURCE_VERSION_1_0;
+            result->ProviderName = "Samandarin";
+        }
+        return TRUE;
+    }
 
     // Built-in, immutable service: never registered by or owned by a plug-in.
     if (strcmp(query->ServiceId, SALAMANDER_SERVICE_VIEWER_ENUMERATION) == 0 &&
@@ -6575,14 +6591,20 @@ CSalamanderForViewFileOnFS::AllocFileNameInCache(HWND parent, const char* unique
 BOOL CSalamanderForViewFileOnFS::OpenViewer(HWND parent, const char* fileName, HANDLE* fileLock,
                                             BOOL* fileLockOwner)
 {
-    CALL_STACK_MESSAGE2("CSalamanderForViewFileOnFS::OpenViewer(, %s, ,)", fileName);
+    return OpenViewerWithSource(parent, fileName, fileLock, fileLockOwner, -1, -1);
+}
+
+BOOL CSalamanderForViewFileOnFS::OpenViewerWithSource(HWND parent, const char* fileName, HANDLE* fileLock,
+                                                     BOOL* fileLockOwner, int sourceUID, int currentIndex)
+{
+    CALL_STACK_MESSAGE2("CSalamanderForViewFileOnFS::OpenViewerWithSource(, %s, ,)", fileName);
 
     HANDLE lock = NULL;
     BOOL lockOwner = FALSE;
 
     BOOL ret = ViewFileInt(parent, fileName, AltView, HandlerID,
                            (fileLock != NULL && fileLockOwner != NULL),
-                           lock, lockOwner, FALSE, -1, -1);
+                           lock, lockOwner, FALSE, sourceUID, currentIndex);
 
     if (fileLock != NULL)
         *fileLock = lock;

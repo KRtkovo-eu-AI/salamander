@@ -2,11 +2,14 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-01 | Resume FS viewer navigation from the failed row. | PictView retains its index after an image fails to open. | https://github.com/KRtkovo-eu-AI/salamander/issues/895 | GPT-6 |
+// | 2026-11-29 | Serve snapshots through the existing viewer enumeration protocol. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
 // | 2026-11-20 | Carry the report provider through wide enumeration. | Preserve UnISO report navigation from its source list. | | gpt-6.2-sol |
 // CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 #include "viewerpath.h"
+#include "spl_fsviewersource.h"
 #include "common/widepath.h"
 #include <Sddl.h>
 
@@ -17,6 +20,10 @@
 #include "dialogs.h"
 #include "tasklist.h"
 #include "md5.h"
+
+#include <algorithm>
+#include <map>
+#include <vector>
 
 CProgressDlgArray ProgressDlgArray; // array of disk operation dialogs (only dialogs running in their own threads)
 
@@ -37,6 +44,191 @@ HANDLE FileNamesEnumDone;
 int NextRequestUID = 0;
 // next free UID of a source
 int NextSourceUID = 0;
+
+namespace
+{
+using FSViewerRows = std::vector<std::pair<std::wstring, BOOL>>;
+CCriticalSection FSViewerSourcesLock;
+std::map<int, FSViewerRows> FSViewerSources;
+
+bool HasFSViewerSource(int sourceUID)
+{
+    CEnterCriticalSection lock(FSViewerSourcesLock);
+    return FSViewerSources.find(sourceUID) != FSViewerSources.end();
+}
+
+class CFSViewerSourceService : public CSalamanderFSViewerSourceAbstract
+{
+public:
+    BOOL WINAPI OpenViewer(CSalamanderForViewFileOnFSAbstract* viewer,
+        HWND parent, const CSalamanderFSViewerItem* items, int count,
+        int currentIndex, int* sourceUID) override
+    {
+        if (GetCurrentThreadId() != MainThreadID || viewer == NULL || items == NULL ||
+            sourceUID == NULL || currentIndex < 0 || currentIndex >= count)
+            return FALSE;
+
+        const int previousUID = *sourceUID;
+        int uid = -1;
+        try
+        {
+            FSViewerRows rows;
+            rows.reserve(count);
+            for (int i = 0; i < count; ++i)
+            {
+                const wchar_t* path = items[i].FullPath;
+                if (path == NULL || wcslen(path) < 4 ||
+                    !((path[1] == L':' && path[2] == L'\\') ||
+                      (path[0] == L'\\' && path[1] == L'\\' && path[2] != L'.')) ||
+                    wcsrchr(path, L'\\')[1] == 0)
+                    return FALSE;
+                rows.emplace_back(path, items[i].Selected != FALSE);
+            }
+            const auto fileName = SalWideToMultiBytePath(rows[currentIndex].first.c_str(), CP_UTF8);
+            if (fileName.empty()) return FALSE;
+
+            // Allocate from the same sequence as disk panels and Find windows.
+            HANDLES(EnterCriticalSection(&FileNamesEnumDataSect));
+            const int newUID = NextSourceUID++;
+            HANDLES(LeaveCriticalSection(&FileNamesEnumDataSect));
+            {
+                CEnterCriticalSection lock(FSViewerSourcesLock);
+                const auto previous = FSViewerSources.find(previousUID);
+                if (previous != FSViewerSources.end() && previous->second == rows)
+                    uid = previousUID;
+                else
+                {
+                    FSViewerSources.emplace(newUID, std::move(rows));
+                    uid = newUID;
+                }
+            }
+            if (static_cast<CSalamanderForViewFileOnFS*>(viewer)->OpenViewerWithSource(
+                    parent, fileName.c_str(), NULL, NULL, uid, currentIndex))
+            {
+                if (uid != previousUID)
+                    ReleaseSource(previousUID);
+                *sourceUID = uid;
+                return TRUE;
+            }
+        }
+        catch (const std::bad_alloc&)
+        {
+            SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+        }
+        if (uid != previousUID)
+            ReleaseSource(uid);
+        return FALSE;
+    }
+
+    void WINAPI ReleaseSource(int sourceUID) override
+    {
+        if (sourceUID < 0 || GetCurrentThreadId() != MainThreadID)
+            return;
+        CEnterCriticalSection lock(FSViewerSourcesLock);
+        FSViewerSources.erase(sourceUID);
+    }
+};
+
+bool EnumerateFSViewerRows(CFileNamesEnumData& request, FSViewerRows& rows)
+{
+    const int count = static_cast<int>(rows.size());
+    int index = request.LastFileIndex;
+    const bool selectionRequest = request.RequestType == fnertIsSelected || request.RequestType == fnertSetSelection;
+    // First/Last use -1 even with an open file. After a failed open, only the row index is known.
+    if (selectionRequest || (index != -1 && !request.LastFileName.empty()))
+    {
+        index = Salamander::ViewerPaths::FindIndex(index, count, request.LastFileName,
+            [&rows](int i) -> const std::wstring& { return rows[i].first; });
+        if (index < 0) return false;
+    }
+    else if (index < -1 || index >= count)
+        return false;
+
+    if (selectionRequest)
+    {
+        if (request.RequestType == fnertIsSelected)
+            request.IsFileSelected = rows[index].second;
+        else
+            rows[index].second = request.Select != FALSE;
+        return true;
+    }
+
+    CMaskGroup masks;
+    bool useMasks = false;
+    if (request.OnlyAssociatedExtensions)
+    {
+        int pluginIndex = -1;
+        if (!request.ReportPluginID.empty())
+        {
+            pluginIndex = Plugins.FindByStableId(request.ReportPluginID.c_str());
+            if (pluginIndex < 0)
+            {
+                request.NoMoreFiles = TRUE;
+                return false;
+            }
+        }
+        else if (request.Plugin != NULL)
+            pluginIndex = Plugins.GetIndex(request.Plugin);
+        useMasks = pluginIndex >= 0 || request.Plugin == NULL;
+        if (useMasks)
+        {
+            CDynString viewerMasks;
+            int errorPosition;
+            if (!MainWindow->GetViewersAssoc(pluginIndex < 0 ? VIEWER_INTERNAL : -1 - pluginIndex, &viewerMasks) ||
+                !masks.PrepareMasks(errorPosition, viewerMasks.GetString()))
+                return false;
+        }
+    }
+
+    const bool selectedOnly = request.PreferSelected &&
+        std::any_of(rows.begin(), rows.end(), [](const auto& row) { return row.second != FALSE; });
+    const bool previous = request.RequestType == fnertFindPrevious;
+    const int step = previous ? -1 : 1;
+    const int start = index < 0 && previous ? count : index;
+    for (int i = start + step; i >= 0 && i < count; i += step)
+    {
+        if ((!selectedOnly || rows[i].second) &&
+            (!useMasks || masks.AgreeMasksW(wcsrchr(rows[i].first.c_str(), L'\\') + 1, NULL)))
+        {
+            request.FileName = rows[i].first;
+            request.LastFileIndex = i;
+            return true;
+        }
+    }
+    request.NoMoreFiles = TRUE;
+    return false;
+}
+}
+
+CSalamanderFSViewerSourceAbstract* GetFSViewerSourceService()
+{
+    static CFSViewerSourceService service;
+    return &service;
+}
+
+void HandleFSViewerEnumeration(int requestUID)
+{
+    HANDLES(EnterCriticalSection(&FileNamesEnumDataSect));
+    if (requestUID == FileNamesEnumData.RequestUID && !FileNamesEnumData.TimedOut)
+    {
+        CEnterCriticalSection lock(FSViewerSourcesLock);
+        const auto source = FSViewerSources.find(FileNamesEnumData.SrcUID);
+        if (source != FSViewerSources.end())
+        {
+            try
+            {
+                FileNamesEnumData.Found = EnumerateFSViewerRows(FileNamesEnumData, source->second);
+            }
+            catch (const std::bad_alloc&)
+            {
+                FileNamesEnumData.Found = FALSE;
+            }
+        }
+        SetEvent(FileNamesEnumDone);
+    }
+    HANDLES(LeaveCriticalSection(&FileNamesEnumDataSect));
+}
+
 
 HWND GetWndToFlash(HWND parent)
 {
@@ -149,6 +341,8 @@ BOOL IsFileEnumSourcePanel(int srcUID, int* panel)
 
 BOOL IsViewerFileSourceAvailable(int srcUID)
 {
+    if (HasFSViewerSource(srcUID))
+        return TRUE;
     HANDLES(EnterCriticalSection(&FileNamesEnumDataSect));
     BOOL found = FALSE;
     for (int i = 0; i + 1 < FileNamesEnumSources.Count; i += 2)
@@ -216,6 +410,8 @@ static BOOL GetFileNameForViewerW(CFileNamesEnumRequestType requestType, int src
             break;
         }
     }
+    if (hWnd == NULL && MainWindow != NULL && HasFSViewerSource(srcUID))
+        hWnd = MainWindow->HWindow;
     HANDLES(LeaveCriticalSection(&FileNamesEnumDataSect));
 
     if (hWnd != NULL)
