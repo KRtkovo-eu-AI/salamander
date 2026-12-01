@@ -960,22 +960,32 @@
     <tr class="addition"><td data-i18n="compare.wmfEmf">WMF, EMF</td><td data-i18n="compare.windowsMetafilesRasterizedThroughGdi">Windows metafiles rasterized through GDI.</td></tr>
     <tr class="addition"><td>STL</td><td data-i18n="compare.nativeIsometricPanelThumbnailAndInteractiveViewerThrough">Native isometric panel thumbnail and interactive viewer through the installed Windows Explorer 3D preview handler.</td></tr>
   </tbody></table></div>
-  <h3 data-i18n="compare.multimediaViewerSupportedAudioFormats">Multimedia Viewer: supported audio formats</h3>
+  <h3 data-i18n="compare.multimediaViewerSupportedAudioFormats">Multimedia Viewer: supported audio and video formats</h3>
   <div class="scroll"><table dir="ltr"><thead><tr><th><b data-i18n="compare.extension">Extension</b></th><th data-i18n-skip=""><b>Format description</b></th></tr></thead><tbody>
     <tr><td data-i18n="compare.mp3Mp2">MP3, MP2</td><td data-i18n="compare.mpeg1OrMpeg2AudioFilesLayer">MPEG 1 or MPEG 2 audio files, layer I, II and III; ID3 tag versions 1 and 2</td></tr>
-    <tr><td>OGG</td><td data-i18n="compare.oggVorbisAudioFiles">Ogg Vorbis audio files</td></tr><tr><td>WMA</td><td data-i18n="compare.windowsMediaAudio">Windows Media Audio</td></tr><tr><td>WAV</td><td data-i18n="compare.microsoftSoundFormat">Microsoft sound format</td></tr>
-    <tr><td>VQF, 669, IT, MOD, MTM, S3M, STM, XM</td><td data-i18n="compare.trackerModules">Tracker modules</td></tr>
+    <tr><td>OGG, OGA</td><td data-i18n="compare.oggVorbisAudioFiles">Ogg Vorbis audio files</td></tr>
+    <tr><td>WMA</td><td data-i18n="compare.windowsMediaAudio">Windows Media Audio</td></tr>
+    <tr><td>WAV, WAVE</td><td data-i18n="compare.microsoftSoundFormat">Microsoft sound format</td></tr>
+    <tr class="addition"><td>AAC, AIF, AIFF, APE, DFF, DSF, FLAC, M4A, M4B, MPC, OPUS, SPX, TTA, WV</td><td data-i18n="compare.tagLibAudioFormats">Additional audio formats supported by TagLib.</td></tr>
+    <tr><td>VQF</td><td data-i18n-skip="">TwinVQ compressed audio format</td></tr>
+    <tr><td>669, IT, MOD, MTM, S3M, STM, XM</td><td data-i18n="compare.trackerModules">Tracker modules</td></tr>
+    <tr class="addition"><td>MP4, MKA, WEBM, MKV, M4V, MOV, QT, 3GP, 3G2, ASF, AVI, DIVX, WMV, MPG, MPEG, M2TS, MTS</td><td data-i18n="compare.videoAndMultimediaContainers">Video and multimedia container formats recognized by the viewer.</td></tr>
   </tbody></table></div>
 
   <h3 data-i18n="compare.databaseViewerSupportedDatabaseFormats">Database Viewer: supported database formats</h3>
   <div class="scroll"><table dir="ltr"><thead><tr><th><b data-i18n="compare.extension">Extension</b></th><th data-i18n-skip=""><b>Format description</b></th></tr></thead><tbody>
-    <tr><td>DBF</td><td data-i18n="compare.dbaseIiIiiIvVVisualDbase7">dBase II, III, IV, V, Visual dBase 7 and FoxPRO</td></tr><tr><td>CSV</td><td data-i18n="compare.commaSeparatedValues">Comma-separated values</td></tr><tr><td>TXT</td><td data-i18n="compare.tabDelimitedText">Tab-delimited text</td></tr>
+    <tr><td>DBF</td><td data-i18n="compare.dbaseIiIiiIvVVisualDbase7">dBase II, III, IV, V, Visual dBase 7 and FoxPRO</td></tr>
+    <tr><td>CSV</td><td data-i18n="compare.commaSeparatedValues">Comma-separated values</td></tr>
+    <tr><td>TXT</td><td data-i18n="compare.tabDelimitedText">Tab-delimited text</td></tr>
+    <tr class="addition"><td>JSONL</td><td data-i18n="compare.jsonLinesFormatDescription">JSON Lines (one JSON record per line).</td></tr>
   </tbody></table></div>
 
   <h3 data-i18n="compare.checksumSupportedHashAlgorithms">Checksum: supported hash algorithms</h3>
   <div class="scroll"><table dir="ltr"><thead><tr><th><b data-i18n="compare.algorithm">Algorithm</b></th><th data-i18n-skip=""><b>Description</b></th></tr></thead><tbody>
     <tr><td>CRC</td><td data-i18n="compare.cyclicRedundancyCheckStoredInSfvChecksumFiles">Cyclic Redundancy Check stored in SFV checksum files</td></tr><tr><td>MD5</td><td data-i18n="compare.messageDigestAlgorithm5">Message-Digest algorithm 5</td></tr>
-    <tr><td>SHA1</td><td data-i18n="compare.secureHashAlgorithmSha1">Secure Hash Algorithm SHA-1</td></tr><tr><td>SHA256</td><td data-i18n="compare.secureHashAlgorithmSha256Sha2Family">Secure Hash Algorithm SHA-256 (SHA-2 family)</td></tr>
+    <tr><td>SHA1</td><td data-i18n="compare.secureHashAlgorithmSha1">Secure Hash Algorithm SHA-1</td></tr>
+    <tr><td>SHA256</td><td data-i18n="compare.secureHashAlgorithmSha256Sha2Family">Secure Hash Algorithm SHA-256 (SHA-2 family)</td></tr>
+    <tr><td>SHA512</td><td data-i18n="compare.secureHashAlgorithmSha512Sha2Family">Secure Hash Algorithm SHA-512 (SHA-2 family)</td></tr>
   </tbody></table></div>
 
   <h3 data-i18n="compare.supportedArchiveFormats">Supported archive formats</h3>
@@ -1000,6 +1010,7 @@
     <tr><td data-i18n="viewers.prismViewer.prismTextViewer">Prism Text Viewer</td><td data-i18n="compare.projectAndBuildFiles">Project and build files</td><td>.csproj, .fsproj, .vbproj, .vcxproj, .vcproj, .props, .targets</td></tr>
     <tr><td data-i18n="viewers.prismViewer.prismTextViewer">Prism Text Viewer</td><td data-i18n="compare.syntaxGrammars">Syntax grammars</td><td><span data-i18n="compare.hundredsOfBundledPrismsharpLanguageIdentifiersIncludingAbap">Hundreds of bundled PrismSharp language identifiers, including ABAP, Bash, C/C++, C#, CSS, Docker, Go, Java, JavaScript, JSON, Kotlin, Lua, Markdown, PHP, PowerShell, Python, Ruby, Rust, SQL, TypeScript, XML and YAML. The complete controlled list is maintained in</span> <code>src/plugins/textviewer/SUPPORTED_FILE_TYPES.md</code>.</td></tr>
     <tr><td data-i18n="compare.jsonViewerNet2">JSON Viewer .NET</td><td data-i18n="compare.jsonDocuments">JSON documents</td><td>.json, .pc, .jbeam</td></tr>
+    <tr class="addition"><td data-i18n-skip="">JSON Viewer (nodeJS)</td><td data-i18n="compare.jsonDocuments">JSON documents</td><td>.json</td></tr>
     <tr><td data-i18n="viewers.webview2Viewer.webview2RenderViewer">WebView2 Render Viewer</td><td data-i18n="compare.htmlAndWebArchives">HTML and web archives</td><td>.html, .htm, .xhtml, .mhtml, .mht</td></tr>
     <tr><td data-i18n="viewers.webview2Viewer.webview2RenderViewer">WebView2 Render Viewer</td><td data-i18n="compare.markdown">Markdown</td><td>.md, .markdown, .mdown, .mkd, .mdx</td></tr>
     <tr><td data-i18n="viewers.webview2Viewer.webview2RenderViewer">WebView2 Render Viewer</td><td data-i18n="compare.vectorAndModernImages">Vector and modern images</td><td>.svg, .svgz, .webp, .avif, .apng</td></tr>
@@ -1014,6 +1025,9 @@
     <tr><td data-i18n="compare.fileLockInspector">File Lock Inspector</td><td data-i18n="compare.selectedFilesLocatesProcessesWhichPreventModificationMove">Selected files; locates processes which prevent modification, move or deletion.</td></tr>
     <tr><td data-i18n="compare.gitWorktreeNavigator">Git Worktree Navigator</td><td data-i18n="compare.diskFoldersThatContainGitRepositoriesAndWorktrees">Disk folders that contain Git repositories and worktrees.</td></tr>
     <tr><td data-i18n="compare.extensionMenuBuilder">Extension Menu Builder</td><td data-i18n="compare.interactiveCreationAndEditingOfMenuDrivenSalamatrix">Interactive creation and editing of menu-driven Salamatrix extensions.</td></tr>
+    <tr class="addition"><td data-i18n-skip="">Salamatrix Demo Sample Scripts</td><td data-i18n="compare.salamatrixDemoScripts">Sample scripts and extension examples for the Salamatrix framework.</td></tr>
+    <tr class="addition"><td data-i18n-skip="">Tabule SprŽel</td><td data-i18n="compare.trainDeparturesFromSpravaZeleznic">Train departure data from the Správa Železnic website.</td></tr>
+    <tr class="addition"><td data-i18n-skip="">JSON Viewer (nodeJS)</td><td data-i18n="compare.jsonDocuments">JSON documents</td></tr>
   </tbody></table></div>
 
     </section>
