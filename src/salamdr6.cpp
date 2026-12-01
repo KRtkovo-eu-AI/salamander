@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-01 | Resume FS viewer navigation from the failed row. | PictView retains its index after an image fails to open. | https://github.com/KRtkovo-eu-AI/salamander/issues/895 | GPT-6 |
 // | 2026-11-29 | Serve snapshots through the existing viewer enumeration protocol. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
 // | 2026-11-20 | Carry the report provider through wide enumeration. | Preserve UnISO report navigation from its source list. | | gpt-6.2-sol |
 // CommentsTranslationProject: TRANSLATED
@@ -131,21 +132,26 @@ public:
 bool EnumerateFSViewerRows(CFileNamesEnumData& request, FSViewerRows& rows)
 {
     const int count = static_cast<int>(rows.size());
-    const int index = Salamander::ViewerPaths::FindIndex(request.LastFileIndex, count,
-        request.LastFileName, [&rows](int i) -> const std::wstring& { return rows[i].first; });
-    if (request.RequestType == fnertIsSelected || request.RequestType == fnertSetSelection)
+    int index = request.LastFileIndex;
+    const bool selectionRequest = request.RequestType == fnertIsSelected || request.RequestType == fnertSetSelection;
+    // First/Last use -1 even with an open file. After a failed open, only the row index is known.
+    if (selectionRequest || (index != -1 && !request.LastFileName.empty()))
     {
+        index = Salamander::ViewerPaths::FindIndex(index, count, request.LastFileName,
+            [&rows](int i) -> const std::wstring& { return rows[i].first; });
         if (index < 0) return false;
+    }
+    else if (index < -1 || index >= count)
+        return false;
+
+    if (selectionRequest)
+    {
         if (request.RequestType == fnertIsSelected)
             request.IsFileSelected = rows[index].second;
         else
             rows[index].second = request.Select != FALSE;
         return true;
     }
-
-    const bool previous = request.RequestType == fnertFindPrevious;
-    if (index < 0 && request.LastFileIndex != -1)
-        return false;
 
     CMaskGroup masks;
     bool useMasks = false;
@@ -176,6 +182,7 @@ bool EnumerateFSViewerRows(CFileNamesEnumData& request, FSViewerRows& rows)
 
     const bool selectedOnly = request.PreferSelected &&
         std::any_of(rows.begin(), rows.end(), [](const auto& row) { return row.second != FALSE; });
+    const bool previous = request.RequestType == fnertFindPrevious;
     const int step = previous ? -1 : 1;
     const int start = index < 0 && previous ? count : index;
     for (int i = start + step; i >= 0 && i < count; i += step)
