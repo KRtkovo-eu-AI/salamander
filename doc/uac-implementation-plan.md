@@ -662,7 +662,8 @@
 
 - **Implementováno:** pro běžný zdrojový soubor a nezměněný implicitní cíl v již otevřeném chráněném panelu se identita cíle získá ze živé čtecí relace. Přesun vyžaduje samostatný souhlas a broker znovu ověřuje identitu; čtecí relace sama zápis nepovoluje.
 - **Automatické ověření:** Release x64 host a broker a cílené neinteraktivní testy parseru, identity cíle, transportu a brokeru. Testy používají oddělená dočasná data.
-- **Čeká na uživatelské ověření:** skutečný dialog F6, systémový souhlas i jeho odmítnutí v popsaném scénáři. Nová cesta nepokrývá přesun složek, chráněný zdroj ani ručně zadaný nepřístupný cíl; přepis existujícího nepřístupného cíle nebyl ověřen. Stávající ostatní cesty se nemění.
+- **Computer Use — 1. prosince 2026:** na Release x64 sestavení zdrojového commitu `a839501c` otevřel uživatel systémovým souhlasem čtecí relaci chráněného stromu. Ve vnořené složce ukázal F6 štít a samostatnou systémovou výzvu. Po odmítnutí zůstal zdroj beze změny (ověřeno SHA-256); po schválení se druhý soubor přesunul do cílového panelu a jeho obsah odpovídal testu. Souhlasy obsloužil uživatel, aplikaci Computer Use.
+- **Čeká na uživatelské ověření:** samostatná zkouška uživatelem. Nová cesta nepokrývá přesun složek, chráněný zdroj ani ručně zadaný nepřístupný cíl; přepis existujícího nepřístupného cíle nebyl ověřen. Stávající ostatní cesty se nemění.
 
 ## Integrace upstreamu 0.17 — 16. listopadu 2026
 
