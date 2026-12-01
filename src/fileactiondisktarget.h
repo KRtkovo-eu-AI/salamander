@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Samandarin Contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-01 | Parse a verified protected panel target narrowly. | Keep an approved F6 destination bound to its unchanged tab and path. | #898 | GPT-6 (Codex) |
 #pragma once
 
 // Internal host implementation. Include after mainwnd.h, fileswnd.h and common/widepath.h.
@@ -78,6 +80,20 @@ struct CFilesActionDiskTarget
         // let the split/create helper recreate it. Refuse before that helper.
         return !DirectoryDefault && pathType == PATH_TYPE_WINDOWS && pathIsDir && HasDefaultText(path, capacity) &&
                DefaultPath.size() >= 3 && secondPart == path + DefaultPath.size() - 3;
+    }
+
+    // A live protected-panel listing proves only this exact implicit directory;
+    // it does not authorize writes or reinterpret an edited destination.
+    bool ParseProtectedDefault(CMainWindow* main, char* path, int capacity, bool hasLiveApprovedTarget,
+                               int& pathType, BOOL& pathIsDir, char*& secondPart) const
+    {
+        if (!hasLiveApprovedTarget || DirectoryDefault || !IsCurrent(main) || !HasDefaultText(path, capacity) ||
+            DefaultPath.size() < 3)
+            return false;
+        pathType = PATH_TYPE_WINDOWS;
+        pathIsDir = TRUE;
+        secondPart = path + DefaultPath.size() - 3;
+        return MatchesParsedDefault(path, capacity, secondPart, pathType, pathIsDir);
     }
 
     // Archive extraction accepts an existing directory, never an operation mask.

@@ -658,6 +658,12 @@
 
 # Plán implementace podpory UAC v Open Samandarin
 
+## F6 a chráněný cíl v panelu — issue #898, 1. prosince 2026
+
+- **Implementováno:** pro běžný zdrojový soubor a nezměněný implicitní cíl v již otevřeném chráněném panelu se identita cíle získá ze živé čtecí relace. Přesun vyžaduje samostatný souhlas a broker znovu ověřuje identitu; čtecí relace sama zápis nepovoluje.
+- **Automatické ověření:** Release x64 host a broker a cílené neinteraktivní testy parseru, identity cíle, transportu a brokeru. Testy používají oddělená dočasná data.
+- **Čeká na uživatelské ověření:** skutečný dialog F6, systémový souhlas i jeho odmítnutí v popsaném scénáři. Nová cesta nepokrývá přesun složek, chráněný zdroj ani ručně zadaný nepřístupný cíl; přepis existujícího nepřístupného cíle nebyl ověřen. Stávající ostatní cesty se nemění.
+
 ## Integrace upstreamu 0.17 — 16. listopadu 2026
 
 - **Implementováno:** sloučena upstream větev `release/5.0-samandarin-0.17` na revizi `aef7a2dba7f38614a9166cff66662480efc1d5fc`. Deset konfliktů jazykových katalogů zachovává změny obou větví. Šesti novým upstream jazykům jsou doplněny chybějící texty UAC jako anglický fallback se stavem nepřeloženo; jejich dosavadní překlady zůstávají zachovány. Existující lokalizační kontroly nyní výslovně odlišují 26 překladů a šest fallbacků.

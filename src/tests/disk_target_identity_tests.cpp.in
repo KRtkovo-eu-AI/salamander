@@ -77,6 +77,24 @@ int main()
             Check(!snapshot.HasDefaultText(explicitTarget.c_str(),(int)explicitTarget.size()+1),"explicit manual destination remains separate from implicit root");
             const char* suffix=text.c_str()+text.size()-3;
             Check(snapshot.MatchesParsedDefault(text.c_str(),cap,suffix,PATH_TYPE_WINDOWS,TRUE),"parsed existing root has only universal mask after existing prefix");
+            std::vector<char> protectedInput(text.begin(),text.end());protectedInput.push_back('\0');
+            int protectedType=99;BOOL protectedDirectory=FALSE;char* protectedSecond=nullptr;
+            Check(snapshot.ParseProtectedDefault(&main,protectedInput.data(),cap,true,protectedType,protectedDirectory,protectedSecond) &&
+                  protectedType==PATH_TYPE_WINDOWS && protectedDirectory && protectedSecond==protectedInput.data()+text.size()-3 &&
+                  std::string(protectedInput.data())==text,
+                  "approved live exact protected destination retains complete root and universal mask");
+            const auto refusedWithoutChanges = [&](CMainWindow* owner,char* input,int capacity,bool approved) {
+                int kind=99;BOOL directory=FALSE;char* second=nullptr;
+                return !snapshot.ParseProtectedDefault(owner,input,capacity,approved,kind,directory,second) &&
+                       kind==99 && !directory && second==nullptr;
+            };
+            Check(refusedWithoutChanges(&main,protectedInput.data(),cap,false),"missing or lost approved target never permits protected parsing");
+            Check(refusedWithoutChanges(nullptr,protectedInput.data(),cap,true),"missing live panel registry never permits protected parsing");
+            Check(refusedWithoutChanges(&main,protectedInput.data(),cap-1,true),"unterminated protected target never permits parsing");
+            protectedInput[0]^=1;Check(refusedWithoutChanges(&main,protectedInput.data(),cap,true),"edited target never inherits protected panel approval");protectedInput[0]^=1;
+            target.Tab++;Check(refusedWithoutChanges(&main,protectedInput.data(),cap,true),"replacement tab never inherits protected panel approval");target.Tab--;
+            target.Root+=L"\\changed";Check(refusedWithoutChanges(&main,protectedInput.data(),cap,true),"changed panel path never inherits protected approval");target.Root=root;
+            if(branch){target.Generation++;Check(refusedWithoutChanges(&main,protectedInput.data(),cap,true),"changed Branch View generation never inherits approval");target.Generation--;}
             Check(!snapshot.MatchesParsedDefault(text.c_str(),cap,suffix-1,PATH_TYPE_WINDOWS,TRUE),"missing-root prefix rejected before split can recreate directory");
             Check(!snapshot.MatchesParsedDefault(text.c_str(),cap,suffix,PATH_TYPE_WINDOWS,FALSE),"file root rejected before split");
             Check(!snapshot.MatchesParsedDefault(text.c_str(),cap,suffix,2,TRUE),"archive or plugin interpretation cannot redirect implicit disk root");

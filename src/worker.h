@@ -554,6 +554,9 @@ public:
     // the worker must not broaden that approval to an unrelated target.
     std::optional<UacF7::MoveFileIdentity> ShieldedTransferTarget;
     std::optional<UacF7::DeferredTransferTarget> DeferredTransferTarget;
+    // Retain only the exact destination identity obtained from the live panel;
+    // the worker still asks for its own scoped write authorization.
+    std::optional<UacF7::ListedTransferTarget> ListedTransferTarget;
     BOOL IgnoreTransferAds;
     std::unique_ptr<UacF7::PreparedTransfer> ProtectedTreeTransfer;
     // The UI owns the listing connection; only this verified single-item request crosses to the worker.
