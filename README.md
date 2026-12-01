@@ -8,7 +8,7 @@ Open Samandarin is a community fork based on Open Salamander 5.0. It is a fast a
 
 It evolves the [original project](https://github.com/OpenSalamander/salamander) with enhancements and new features while staying compatible with the upstream code and plugin ecosystem.
 
-<img width="1247" height="845" alt="Samandarin application preview" src="https://github.com/user-attachments/assets/8cfedd13-c875-4400-b51c-6b9395a16c8e" />
+<img width="1247" height="845" alt="Samandarin application preview" src="https://github.com/user-attachments/assets/9f778c72-92f3-43b0-8c1e-7d6436db9e2b" />
 
 ## Included Features Overview
 
