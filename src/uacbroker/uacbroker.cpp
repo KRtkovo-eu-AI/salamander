@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Accept listed panel targets for scoped F5 requests. | Copy only into the directory identified by the approved panel. | #898 | GPT-6 (Codex) |
 | 2026-12-01 | Bind F6 targets to a live listing identity. | Prepare a separately authorized move into an otherwise unreadable destination. | #898 | GPT-6 (Codex) |
 | 2026-11-15 | Return verified read-only viewer handles. | Let the native viewer read large protected files in blocks. | #731 | GPT-6 |
 | 2026-11-15 | Stream scoped directory size inventories. | Bound each response while retaining cancellation and identity checks. | #731 | GPT-6 |
@@ -6222,7 +6223,9 @@ bool PreparedTransfer::PrepareImpl(const std::wstring& sourcePath, const std::ws
     if (copyDirectory ? (expectedSize || deferred) :
         !moving && (!IsFileCopy(operation) || expectedSize > NativeCopyByteLimit(operation)))
         return false;
-    if (listedTarget && (deferred || !moving))
+    // The verified panel parent is usable only for an existing file-transfer
+    // operation; deferred creation and unrelated operations stay excluded.
+    if (listedTarget && (deferred || (!moving && !IsFileCopy(operation))))
         return false;
     if (!PrepareSource(sourcePath, operation, listedSource))
         return false;

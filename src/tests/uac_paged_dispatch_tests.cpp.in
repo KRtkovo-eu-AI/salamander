@@ -37,7 +37,12 @@ int wmain()
             !WriteByte(transferSource.File(L"collision.txt"), 42) ||
             !WriteByte(transferSource.File(L"wrong-id.txt"), 43) ||
             !WriteByte(transferSource.File(L"stale.txt"), 44) ||
-            !WriteByte(destinationPath + L"\\collision.txt", 99)) return 31;
+            !WriteByte(transferSource.File(L"copy-approved.txt"), 45) ||
+            !WriteByte(transferSource.File(L"copy-collision.txt"), 46) ||
+            !WriteByte(transferSource.File(L"copy-wrong-id.txt"), 47) ||
+            !WriteByte(transferSource.File(L"copy-stale.txt"), 48) ||
+            !WriteByte(destinationPath + L"\\collision.txt", 99) ||
+            !WriteByte(destinationPath + L"\\copy-collision.txt", 100)) return 31;
         auto physical = Adopt(CreateFileW(destinationPath.c_str(), FILE_READ_ATTRIBUTES,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
             FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
@@ -72,11 +77,16 @@ int wmain()
         const DWORD attributes = GetFileAttributesW(transferSource.File(L"approved.txt").c_str());
         const DWORD sourceError = panel.PrepareTransferSource(listedSourcePath, attributes, Operation::Move, listedSource);
         Check(sourceError == ERROR_SUCCESS, "live scoped panel identifies the F6 source");
+        const auto listedCopySourcePath = panel.root + L"\\f6-listed-source\\copy-approved.txt";
+        UacF7::PreparedLeaf listedCopySource;
+        const DWORD copyAttributes = GetFileAttributesW(transferSource.File(L"copy-approved.txt").c_str());
+        const DWORD copySourceError = panel.PrepareTransferSource(listedCopySourcePath, copyAttributes, Operation::Copy, listedCopySource);
+        Check(copySourceError == ERROR_SUCCESS, "live scoped panel identifies the F5 source");
         panel.Close();
         panelJob.Finish();
         Check(panel.CaptureTransferTarget(listedPath, refused) == ERROR_ACCESS_DENIED,
               "closed panel cannot issue a new destination identity");
-        if (!bound || sourceError != ERROR_SUCCESS) return 34;
+        if (!bound || sourceError != ERROR_SUCCESS || copySourceError != ERROR_SUCCESS) return 34;
         Directory destination;
         if (!destination.Open(destinationPath.c_str(), false)) return 37;
         Check(destination.relative == captured.relative && destination.identity.volume == captured.volume &&
@@ -84,6 +94,30 @@ int wmain()
               !std::memcmp(destination.identity.file.FileId.Identifier, captured.identity.id, sizeof(captured.identity.id)),
               "listing identity matches the independently opened physical destination");
         DWORD status = ERROR_GEN_FAILURE;
+        {
+            JobPipe collision;
+            Check(collision.Open() && collision.Request(Operation::Copy, transferSource, L"copy-collision.txt", status,
+                  &destination) && (status == ERROR_ALREADY_EXISTS || status == ERROR_FILE_EXISTS) &&
+                  HasByte(transferSource.File(L"copy-collision.txt"), 46) && HasByte(destination.File(L"copy-collision.txt"), 100),
+                  "unconfirmed F5 destination collision preserves the source and existing target");
+        }
+        {
+            Directory wrong;
+            wrong.path = destination.path; wrong.relative = destination.relative; wrong.identity = destination.identity;
+            wrong.identity.file.FileId.Identifier[0] ^= 1;
+            JobPipe rejected;
+            Check(rejected.Open() && rejected.Request(Operation::Copy, transferSource, L"copy-wrong-id.txt", status,
+                  &wrong) && status == ERROR_FILE_INVALID && HasByte(transferSource.File(L"copy-wrong-id.txt"), 47) &&
+                  IsAbsent(destination.File(L"copy-wrong-id.txt")),
+                  "F5 broker rejects a mismatched listed destination ID and preserves the source");
+        }
+        {
+            JobPipe approved;
+            Check(approved.Open() && approved.Request(Operation::Copy, transferSource, L"copy-approved.txt", status,
+                  &destination) && !status && HasByte(transferSource.File(L"copy-approved.txt"), 45) &&
+                  HasByte(destination.File(L"copy-approved.txt"), 45),
+                  "F5 broker copies to the exact listed destination and preserves the source");
+        }
         {
             JobPipe collision;
             Check(collision.Open() && collision.Request(Operation::Move, transferSource, L"collision.txt", status,
@@ -119,6 +153,13 @@ int wmain()
                   HasByte(retiredPath + L"\\approved.txt", 41),
                   "broker rejects a replacement destination with a stale listed ID");
         }
+        {
+            JobPipe stale;
+            Check(stale.Open() && stale.Request(Operation::Copy, transferSource, L"copy-stale.txt", status,
+                  &destination) && status == ERROR_FILE_INVALID && HasByte(transferSource.File(L"copy-stale.txt"), 48) &&
+                  IsAbsent(destination.File(L"copy-stale.txt")),
+                  "F5 broker rejects a replaced destination and preserves the source");
+        }
         UacF7::PreparedTransfer prepared;
         const bool preparedOk = prepared.Prepare(listedSourcePath, listedPath + L"\\approved.txt", 1,
                                                  Operation::Move, &listedSource, nullptr, &captured);
@@ -127,16 +168,27 @@ int wmain()
               prepared.target.serial == captured.identity.serial && prepared.target.identityFromListing &&
               !std::memcmp(prepared.target.fileId, captured.identity.id, sizeof(captured.identity.id)),
               "production transfer preparation binds the exact listed destination identity");
-        UacF7::PreparedTransfer sibling, descendant, traversal, copy, deferred, secondLeaf;
+        UacF7::PreparedTransfer sibling, descendant, traversal, copy, copySibling, copyTraversal, copyDeferred, deferred, secondLeaf;
         UacF7::DeferredTransferTarget deferredTarget{};
+        const bool copyPrepared = copy.Prepare(listedCopySourcePath, listedPath + L"\\copy-approved.txt", 1,
+                                               Operation::Copy, &listedCopySource, nullptr, &captured);
+        Check(copyPrepared && copy.target.volume == captured.volume && copy.target.relative == captured.relative &&
+              copy.target.leaf == L"copy-approved.txt" && copy.target.serial == captured.identity.serial &&
+              copy.target.identityFromListing &&
+              !std::memcmp(copy.target.fileId, captured.identity.id, sizeof(captured.identity.id)),
+              "production F5 preparation binds the exact listed destination identity");
         Check(!sibling.Prepare(listedSourcePath, panel.root + L"\\f6-other\\approved.txt", 1,
                                Operation::Move, &listedSource, nullptr, &captured) &&
               !descendant.Prepare(listedSourcePath, listedPath + L"\\sub\\approved.txt", 1,
                                   Operation::Move, &listedSource, nullptr, &captured) &&
               !traversal.Prepare(listedSourcePath, listedPath + L"\\..\\approved.txt", 1,
                                  Operation::Move, &listedSource, nullptr, &captured) &&
-              !copy.Prepare(listedSourcePath, listedPath + L"\\approved.txt", 1,
-                            Operation::Copy, &listedSource, nullptr, &captured) &&
+              !copySibling.Prepare(listedCopySourcePath, panel.root + L"\\f6-other\\copy-approved.txt", 1,
+                                   Operation::Copy, &listedCopySource, nullptr, &captured) &&
+              !copyTraversal.Prepare(listedCopySourcePath, listedPath + L"\\..\\copy-approved.txt", 1,
+                                     Operation::Copy, &listedCopySource, nullptr, &captured) &&
+              !copyDeferred.Prepare(listedCopySourcePath, listedPath + L"\\copy-approved.txt", 1,
+                                    Operation::Copy, &listedCopySource, &deferredTarget, &captured) &&
               !deferred.Prepare(listedSourcePath, listedPath + L"\\approved.txt", 1,
                                 Operation::Move, &listedSource, &deferredTarget, &captured) &&
               secondLeaf.Prepare(listedSourcePath, listedPath + L"\\second.txt", 1,

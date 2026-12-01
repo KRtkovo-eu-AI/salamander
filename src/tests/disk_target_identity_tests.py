@@ -35,6 +35,7 @@ def controller_contract():
     dialog = controller.index('CCopyMoveMoreDialog dialog(')
     parser = controller.index('const bool parsedProtectedDefault =')
     assert controller[dialog:parser].count('if (!validateDiskTarget())') >= 2
+    assert 'if (localTransfer && filesOnly && target->ProtectedListing &&' in controller[:dialog]
     parsed = controller.index('if ((IsBranchView() || protectedTransferSource) && pathType != PATH_TYPE_WINDOWS)')
     assert 'if (!validateDiskTarget())' in controller[parser:parsed]
     late = controller.index('if (!validateDiskTarget()) cancel = TRUE;')
@@ -42,7 +43,7 @@ def controller_contract():
     classify = controller.index('const bool useDefaultDiskTarget =')
     normalize = controller.index('if (!IsPluginFSPath(path)')
     recheck = controller[classify:normalize]
-    for required in ('type == atMove && useDefaultDiskTarget && shieldedTransferTarget',
+    for required in ('(type == atCopy || type == atMove) && useDefaultDiskTarget && shieldedTransferTarget',
                      'diskTarget.IsCurrent(MainWindow)', 'target->ProtectedListing->IsOpen()',
                      'target->ProtectedListing->Contains(targetRoot)',
                      'target->ProtectedListing->CaptureTransferTarget(targetRoot, current) == ERROR_SUCCESS',

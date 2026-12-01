@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Reuse the protected panel target for F5. | Offer copy elevation for the same verified destination as F6. | #898 | GPT-6 (Codex) |
 // | 2026-12-01 | Prepare F6 to an identified protected panel destination. | Offer elevation without weakening target identity or parsing edited paths as approved. | #898 | GPT-6 (Codex) |
 // | 2026-11-15 | Explain protected file-operation handoff. | Document recycle identity, scoped transfer and partial-size reporting. | #731 | GPT-6 |
 // | 2026-11-15 | Explain protected transfer previews and incomplete sizes. | Keep consent and reporting tied to the active operation. | #731 | GPT-6 |
@@ -1214,9 +1215,9 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                     !IsBranchView() && !target->IsBranchView() && !ProtectedListing;
                 const bool filesOnly = count > 0 ? files == count : f && !(f->Attr & FILE_ATTRIBUTE_DIRECTORY);
                 const std::wstring targetRoot = SalPathRemoveExtendedPrefixW(diskTarget.Root.c_str());
-                // Freeze only the identity of the implicit destination inside
-                // the live read session. A write still needs its own UAC grant.
-                if (type == atMove && localTransfer && filesOnly && target->ProtectedListing &&
+                // F5 and F6 may freeze only the implicit destination identity
+                // from the live read session; writes still need a separate grant.
+                if (localTransfer && filesOnly && target->ProtectedListing &&
                     target->ProtectedListing->IsOpen() && target->ProtectedListing->Contains(targetRoot))
                 {
                     UacF7::ListedTransferTarget captured;
@@ -1345,7 +1346,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                 if (listedTransferTarget)
                 {
                     UacF7::ListedTransferTarget current;
-                    const bool unchanged = type == atMove && useDefaultDiskTarget && shieldedTransferTarget &&
+                    const bool unchanged = (type == atCopy || type == atMove) && useDefaultDiskTarget && shieldedTransferTarget &&
                         diskTarget.IsCurrent(MainWindow) && target->ProtectedListing &&
                         target->ProtectedListing->IsOpen() && target->ProtectedListing->Contains(targetRoot) &&
                         target->ProtectedListing->CaptureTransferTarget(targetRoot, current) == ERROR_SUCCESS &&

@@ -658,11 +658,13 @@
 
 # Plán implementace podpory UAC v Open Samandarin
 
-## F6 a chráněný cíl v panelu — issue #898, 1. prosince 2026
+## F5/F6 a chráněný cíl v panelu — issue #898, prosinec 2026
 
 - **Implementováno:** pro běžný zdrojový soubor a nezměněný implicitní cíl v již otevřeném chráněném panelu se identita cíle získá ze živé čtecí relace. Přesun vyžaduje samostatný souhlas a broker znovu ověřuje identitu; čtecí relace sama zápis nepovoluje.
 - **Automatické ověření:** Release x64 host a broker a cílené neinteraktivní testy parseru, identity cíle, transportu a brokeru. Testy používají oddělená dočasná data.
 - **Computer Use — 1. prosince 2026:** na Release x64 sestavení zdrojového commitu `a839501c` otevřel uživatel systémovým souhlasem čtecí relaci chráněného stromu. Ve vnořené složce ukázal F6 štít a samostatnou systémovou výzvu. Po odmítnutí zůstal zdroj beze změny (ověřeno SHA-256); po schválení se druhý soubor přesunul do cílového panelu a jeho obsah odpovídal testu. Souhlasy obsloužil uživatel, aplikaci Computer Use.
+- **F5 — hlášení a reprodukce 2. prosince 2026:** uživatel oznámil chybějící štít pro stejný cíl; Computer Use na sestavení `a839501c` potvrdil také následnou chybu 5 bez nabídky UAC. Oprava rozšiřuje předání přesné identity cíle na F5, zachovává samostatný souhlas a ověření cíle brokerem.
+- **F5 — automatické a praktické ověření 2. prosince 2026:** cílené testy identity, brokeru a workeru prošly. V opraveném Release x64 sestavení (host SHA-256 `6A90CBE0872572F62F803E2BDF269C18C1B63A8C7A7FF9C69C4123B7B3936EFC`, broker `D7CBB5A198A4DC5FAD0D6A35A6B660E292C10CBD59199460B6652661814A4B94`) Computer Use ověřil štít na OK, přímou systémovou výzvu a kopii do vnořené chráněné složky. Souhlas potvrdil uživatel; zdroj zůstal zachován a obsah kopie odpovídal testu.
 - **Čeká na uživatelské ověření:** samostatná zkouška uživatelem. Nová cesta nepokrývá přesun složek, chráněný zdroj ani ručně zadaný nepřístupný cíl; přepis existujícího nepřístupného cíle nebyl ověřen. Stávající ostatní cesty se nemění.
 
 ## Integrace upstreamu 0.17 — 16. listopadu 2026
