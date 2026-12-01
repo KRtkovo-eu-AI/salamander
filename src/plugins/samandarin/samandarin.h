@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-01 | Let configuration checks update release state without success dialogs. | Keep Check now results in the settings dialog's own labels. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Declare a force-release path that still joins the native worker. | Avoid unmapping Samandarin code while a canceled worker is executing. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Declare native process-close recovery without changing the SDK ABI. | Restore updater service after a global unload is refused. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Replace managed updater entry points with native updater APIs. | Keep plugin settings and lifecycle in C++ without changing the Salamander SDK. | | openrouter/openai/gpt-6-luna-pro |
@@ -50,7 +51,7 @@ void NativeUpdater_Initialize(HWND parent);
 BOOL NativeUpdater_Shutdown(DWORD timeoutMs);
 BOOL NativeUpdater_ShutdownForce();
 BOOL NativeUpdater_ShowConfiguration(HWND parent);
-BOOL NativeUpdater_CheckNow(HWND parent);
+BOOL NativeUpdater_CheckNow(HWND parent, BOOL showResultDialogs);
 BOOL NativeUpdater_ShowPluginUpdates(HWND parent);
 void NativeUpdater_NotifyColorsChanged();
 BOOL NativeUpdater_IsProcessExiting();

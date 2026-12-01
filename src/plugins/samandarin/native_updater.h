@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Carry settings from the UI thread through native check completion. | Salamander configuration callbacks are main-thread-only. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-01 | Carry the caller's result-dialog policy through asynchronous checks. | Configuration checks update stored release state without opening success dialogs. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Add asynchronous catalog-icon worker handoff. | Keep image downloads off the dialog thread while restoring the original icon loading behavior. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Distinguish native installer errors from release-check errors. | Show the correct localized status after a scheduled installation fails. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Define native updater worker and UI handoff contracts. | Keep network work off the Salamander UI thread. | | openrouter/openai/gpt-6-luna-pro |
@@ -20,9 +22,12 @@ struct CheckCompletion
     std::wstring CatalogError;
     bool UserInitiated = false;
     bool ShowIfCurrent = false;
+    bool ShowResultDialogs = true;
     bool NoPublishedReleases = false;
     bool NotifyRelease = false;
     bool InstallError = false;
+    bool SettingsValid = false;
+    NativeUpdateSettings Settings = {};
     std::vector<PluginUpdateRow> PluginRows;
 };
 
@@ -65,6 +70,7 @@ void NativeUi_PostInstallCompletion(InstallCompletion* completion);
 namespace SamandarinNative
 {
 void NativeUpdater_RequestCatalogRefresh(HWND target);
+void NativeUpdater_UpdateSettingsSnapshot(const NativeUpdateSettings& settings);
 void NativeUpdater_RequestCatalogIcons(HWND target, const std::vector<PluginUpdateRow>& rows);
 void NativeUpdater_CancelCatalogIcons(HWND target);
 void NativeUpdater_QueueInstallPlan(HWND target, std::vector<PluginUpdateRow> packages,

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Guard main-thread configuration persistence, package kind resolution, source checks, and PMv2 dialog creation. | Cover the updater failures reported after the native rewrite and issue #859. | https://github.com/KRtkovo-eu-AI/salamander/issues/859 | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-01 | Guard configuration refresh, legacy catalog grouping and themed updater links. | Catch regressions in Check now state, bundled extensions, proxy rows and link interaction. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-28 | Protect native updater icon, link, and layout parity. | Prevent the replacement dialog from losing the original plugin artwork or row actions. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-27 | Verify nested extension commands and Change Drive click behavior. | Prevent no-op actions, missing package dropdowns, and loss of the original drive-row command. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-27 | Verify accessible Change Drive menu-state refresh. | Prevent CPluginData from calling CPlugins' protected state-cache method. | | openrouter/openai/gpt-6-luna-pro |
@@ -148,6 +150,7 @@ def main() -> int:
     samandarin_shell = read("src/plugins/samandarin/samandarin.cpp")
     samandarin_updater = read("src/plugins/samandarin/native_updater.cpp")
     samandarin_catalog = read("src/plugins/samandarin/native_catalog.cpp")
+    samandarin_catalog_policy = read("src/plugins/samandarin/native_catalog_policy.h")
     samandarin_ui = read("src/plugins/samandarin/native_ui.cpp")
     samandarin_icons = read("src/plugins/samandarin/native_icons.cpp")
     samandarin_resources = read("src/plugins/samandarin/samandarin.rc2")
@@ -157,6 +160,7 @@ def main() -> int:
     samandarin_project = read("src/plugins/samandarin/vcxproj/samandarin.vcxproj")
     samandarin_solution = read("src/plugins/samandarin/vcxproj/samandarin.sln")
     salamander_solution = read("src/vcxproj/salamand.sln")
+    stable_extensions_catalog = json.loads(read("doc/catalogs-base/extensions-stable.json"))
     javascriptruntime = read("src/plugins/javascriptruntime/javascriptruntime.cpp")
     pythonruntime = read("src/plugins/pythonruntime/pythonruntime.cpp")
     python_discovery = read(
@@ -392,14 +396,54 @@ def main() -> int:
 
     require(
         samandarin_shell,
-        r"NativeUpdater_CheckNow\(parent\).*?NativeUpdater_ShowPluginUpdates\(parent\).*?"
+        r"NativeUpdater_CheckNow\(parent, TRUE\).*?NativeUpdater_ShowPluginUpdates\(parent\).*?"
         r"NativeUpdater_Initialize\(parent\)",
         "Samandarin menu and startup entry points do not route through the native updater")
     require(
+        samandarin_ui,
+        r"case IDC_CONFIG_CHECK_NOW:.*?NativeUpdater_CheckNow\(dialog, FALSE\).*?"
+        r"WM_SAMANDARIN_CONFIG_REFRESH.*?UpdateConfigurationLabels",
+        "The configuration Check now action must refresh release labels without an up-to-date dialog")
+    require(
         samandarin_updater,
         r"ProcessCheck\(const WorkItem& work\).*?HttpGet\(kReleaseUrl.*?"
-        r"FetchPluginCatalog\(&rows.*?NativeUi_PostCheckCompletion",
-        "Samandarin release/catalog checks are not dispatched on the native worker")
+        r"FetchPluginCatalog\(work\.CatalogSources, &rows.*?"
+        r"completion->Settings = settings.*?NativeUi_PostCheckCompletion",
+        "Samandarin release/catalog checks must use UI-captured settings and catalog sources")
+    process_check = cpp_function(samandarin_updater, "void ProcessCheck(const WorkItem& work)")
+    require_absent(
+        process_check,
+        r"Samandarin_LoadSettings|Samandarin_SaveSettings|ScheduleNextAutomaticCheck",
+        "the native worker must not call main-thread-only Salamander configuration APIs")
+    require(
+        samandarin_updater,
+        r"item\.Settings = gSettingsSnapshot.*?item\.CatalogSources = gCatalogSourcesSnapshot",
+        "periodic checks must copy persisted settings and sources from the synchronized UI snapshot")
+    require(
+        samandarin_ui,
+        r"void HandleCheckCompletion\(CheckCompletion\* completion\).*?"
+        r"Samandarin_LoadSettings\(&settings\).*?Samandarin_SaveSettings\(&settings\).*?"
+        r"NativeUpdater_UpdateSettingsSnapshot\(settings\)",
+        "check results must be merged and persisted from the host UI thread")
+    require(
+        samandarin_updater,
+        r"BOOL NativeUpdater_CheckNow\(HWND parent, BOOL showResultDialogs\).*?"
+        r"item.ShowIfCurrent = showResultDialogs != FALSE.*?"
+        r"item.ShowResultDialogs = showResultDialogs != FALSE",
+        "The native updater does not honor the caller's result-dialog policy")
+    require(
+        samandarin_ui,
+        r"if \(completion->ShowResultDialogs && completion->NotifyRelease\).*?"
+        r"completion->ShowResultDialogs && completion->UserInitiated && !completion->Error.empty\(\).*?"
+        r"completion->ShowResultDialogs && completion->UserInitiated && completion->ShowIfCurrent.*?"
+        r"if \(completion->ShowResultDialogs && !updates.empty\(\)\).*?"
+        r"completion->ShowResultDialogs && completion->UserInitiated &&.*?"
+        r"!completion->CatalogError.empty\(\)",
+        "A silent settings check must not open release, catalog-success, or error message dialogs")
+    require(
+        samandarin_ui,
+        r"WM_SAMANDARIN_CONFIG_REFRESH.*?wParam != 0 \? String\(IDS_CHECK_ERROR\) : String\(IDS_STATUS_COMPLETED\)",
+        "silent settings checks must report failures in the configuration window instead of a modal dialog")
     require(
         samandarin_updater,
         r"CreateThread\(nullptr, 0, WorkerThreadProc",
@@ -435,6 +479,12 @@ def main() -> int:
         "The native updates window is missing its responsive layout or clickable detail links")
     require(
         samandarin_ui,
+        r"UpdatesLinkSubclassProc.*?message == WM_SETCURSOR.*?"
+        r"LoadCursorW\(nullptr, MAKEINTRESOURCEW\(32649\)\).*?"
+        r"SetWindowSubclass\(link, UpdatesLinkSubclassProc.*?dmlib::getLinkTextColor\(\)",
+        "Catalog links must use a hand cursor and darkmodelib's active hyperlink color")
+    require(
+        samandarin_ui,
         r"CanInstallPluginRow\(row\).*?row\.InstallDirectory\.empty\(\).*?"
         r"IDS_PLUGIN_UPDATES_OPEN_PAGE",
         "The selected-row action does not switch between Install, Update, and Open page")
@@ -458,8 +508,92 @@ def main() -> int:
         "Native Samandarin catalog loading is missing its sources, localization, or host scanner")
     require(
         samandarin_catalog,
+        r"bool CanInstallPluginRow\(const PluginUpdateRow& row\).*?"
+        r"ResolveInstallPackageKind\(row\.CatalogKind, row\.InstalledKind, file\)",
+        "automatic install eligibility must resolve package type from trusted catalog metadata")
+    require(
+        samandarin_catalog_policy,
+        r"const PackageKind resolvedKind = catalogKind == PackageKind::Unknown \? archiveKind : catalogKind",
+        "catalog packageType must override the legacy plugin-prefixed extension archive name")
+    extension_archives = [
+        item.get("downloadPageUrl", "").rsplit("/", 1)[-1]
+        for item in stable_extensions_catalog.get("plugins", [])
+        if item.get("packageType", "").casefold() == "extension"
+        and len(item.get("packageSha256", "")) == 64
+    ]
+    if not any(name.casefold().startswith("plugin") and name.casefold().endswith(".7z")
+               for name in extension_archives):
+        raise AssertionError(
+            "The extension fixture no longer covers repository packages whose archive names start with plugin")
+    require(
+        samandarin_catalog,
         r"Samandarin_ExportInstalledPlugins.*?Samandarin_ExportInstalledExtensions",
         "Native Samandarin catalog loading does not use the host's installed-package exports")
+    require(
+        samandarin_catalog,
+        r"const bool isDemoExtension = IsDemoExtensionId\(manifestId\);.*?"
+        r"if \(isDemoExtension\).*?result.Id = L\"salamatrixdemos\".*?"
+        r"else if \(packageDirectory.empty\(\)\)",
+        "Every Salamatrix demo extension must share the original salamatrixdemos catalog ID")
+    require(
+        samandarin_catalog,
+        r"for \(InstalledPackage& item : raw\) grouped\[item.Id\].push_back.*?"
+        r"const std::wstring initialVersion = item.Version;.*?"
+        r"!EqualsIgnoreCase\(initialVersion, other.Version\).*?"
+        r"Trim\(item.InstallDirectory\).empty\(\)",
+        "Extension rows must collapse by catalog ID with the original version and first-path rules")
+    require(
+        samandarin_catalog,
+        r"bool IsTotalCommanderProxyInstance.*?IsTotalCommanderProxyDisplayName\(plugin\.Name\).*?"
+        r"for \(const InstalledPackage& package : installed\).*?"
+        r"rows->push_back\(BuildCatalogRow\(entry, &package\)\)",
+        "The x-tc-proxy catalog entry must produce one named row for each matching TC proxy plugin")
+    require(
+        samandarin_catalog_policy,
+        r"IsTotalCommanderProxyDisplayName.*?file\.find_first_of\(L\"\(\)\"\).*?"
+        r"extension == std::wstring\(base\) \+ L\"6\".*?"
+        r"extension == std::wstring\(base\) \+ L\"64\"",
+        "The native proxy matcher must preserve the C# module-name and architecture suffix rules")
+    require(
+        samandarin_ui,
+        r"item\.stateMask = LVIS_STATEIMAGEMASK.*?source\.Enabled \? 2 : 1.*?"
+        r"ListView_GetCheckState\(list, static_cast<int>\(index\)\).*?SaveCatalogSources\(state->Sources\)",
+        "catalog source checkboxes must initialize from and save the user's visible selections")
+    require(
+        samandarin_catalog,
+        r"DefaultSources\(\).*?kStablePluginSource, true.*?kStableExtensionSource, true.*?"
+        r"kUnofficialPluginSource, true.*?kExtensionRuntimeSource, true.*?"
+        r"if \(Trim\(saved\).empty\(\)\).*?\*sources = DefaultSources\(\)",
+        "new catalog settings must default to all four enabled sources while retaining saved choices")
+    require(
+        samandarin_ui,
+        r"#include \"\.\./\.\./common/winlibdpi\.h\".*?"
+        r"ScaleFixedDialogForDpi.*?WM_DPICHANGED",
+        "the updater's fixed dialogs must use the shared per-monitor DPI contract")
+    for dialog_function in ("BOOL NativeUi_ShowConfiguration(", "BOOL NativeUi_ShowPluginUpdates("):
+        body = cpp_function(samandarin_ui, dialog_function)
+        require(
+            body,
+            r"CWinLibDPIContext dpiContext;.*?DialogBoxParamW",
+            f"{dialog_function} must create its dialog under PMv2 awareness")
+    require(
+        samandarin_ui,
+        r"IDD_SAMANDARIN_SOURCES\).*?CWinLibDPIContext dpiContext;.*?DialogBoxParamW",
+        "the nested catalog-source dialog must also be created under PMv2 awareness")
+    config_template = re.search(
+        r"IDD_SAMANDARIN_CONFIG DIALOGEX 0, 0, (\d+), (\d+).*?BEGIN(.*?)\nEND",
+        samandarin_resources,
+        re.MULTILINE | re.DOTALL)
+    if config_template is None:
+        raise AssertionError("The native configuration dialog template is missing")
+    config_width, config_height = int(config_template.group(1)), int(config_template.group(2))
+    for control in config_template.group(3).splitlines():
+        bounds = re.search(r",\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)(?:,|$)", control)
+        if bounds is None:
+            continue
+        x, y, width, height = map(int, bounds.groups())
+        if x + width > config_width or y + height > config_height:
+            raise AssertionError(f"Configuration dialog control exceeds its template bounds: {control.strip()}")
     require(
         samandarin_archive,
         r"kMaximumExpandedBytes.*?ValidateArchivePath.*?kpidSymLink.*?kpidHardLink.*?"

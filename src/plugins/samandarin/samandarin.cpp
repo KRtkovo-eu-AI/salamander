@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-01 | Keep the menu check's informational result while settings checks refresh inline. | Route each Check now entry point through its intended result behavior. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Keep the native updater worker joined during forced release. | Do not unmap the plugin while its cancellation path is still running. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Route plugin commands through the native updater. | Remove the managed bridge while retaining existing settings and host exports. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-10 | Show update settings once for each configuration. | Let users review automatic update checks after install or upgrade. | | GPT-6 (Codex) |
@@ -186,7 +187,7 @@ BOOL WINAPI CPluginInterfaceForMenuExt::ExecuteMenuItem(CSalamanderForOperations
     switch (id)
     {
     case MENUCMD_CHECKNOW:
-        if (!SamandarinNative::NativeUpdater_CheckNow(parent))
+        if (!SamandarinNative::NativeUpdater_CheckNow(parent, TRUE))
         {
             SalamanderGeneral->SalMessageBox(parent,
                                              LoadStr(IDS_TRIGGER_CHECK_ERROR),

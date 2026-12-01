@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Create updater dialogs in PMv2 and scale fixed forms between monitors. | Prevent configuration buttons from clipping at non-96-DPI displays. | https://github.com/KRtkovo-eu-AI/salamander/issues/859 | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-02 | Persist check results on the host UI thread and make silent checks truly silent. | Salamander configuration callbacks are main-thread-only, and configuration checks report inline. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-01 | Refresh release settings inline and make catalog links behave like theme-aware links. | Avoid the redundant Check now dialog and provide reliable hand cursors with the shared link palette. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Restore the original icon column, responsive layout, hyperlinks, and dynamic row action. | Keep the native updates dialog visually and functionally aligned with its C# predecessor. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Keep updater error dialogs fully localized. | Native Win32 error details can contain English API text. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Implement localized native settings, catalog, and notification dialogs. | Replace the managed WinForms updater UI. | | openrouter/openai/gpt-6-luna-pro |
@@ -11,6 +14,8 @@
 #include "native_icons.h"
 #include "native_utils.h"
 #include "../../darkmode.h"
+#include "../../common/winlibdpi.h"
+#include "../../third_party/darkmodelib/include/Darkmodelib.h"
 
 #include <algorithm>
 #include <map>
@@ -45,6 +50,7 @@ struct MessageDialogParameters
     std::wstring Negative;
     HICON Icon = nullptr;
     bool Confirm = false;
+    UINT Dpi = USER_DEFAULT_SCREEN_DPI;
 };
 
 struct ConfigurationParameters
@@ -52,6 +58,7 @@ struct ConfigurationParameters
     NativeUpdateSettings Settings = {};
     std::wstring CurrentVersion;
     bool Saved = false;
+    UINT Dpi = USER_DEFAULT_SCREEN_DPI;
 };
 
 struct CaseInsensitiveStringLess
@@ -89,6 +96,7 @@ struct SourcesDialogState
 {
     std::vector<CatalogSource> Sources;
     bool Saved = false;
+    UINT Dpi = USER_DEFAULT_SCREEN_DPI;
 };
 
 HWND gMessageWindow = nullptr;
@@ -229,6 +237,49 @@ void CenterDialog(HWND window, HWND owner)
     }
 }
 
+void ScaleFixedDialogForDpi(HWND dialog, UINT* currentDpi, WPARAM wParam, LPARAM lParam)
+{
+    if (dialog == nullptr || currentDpi == nullptr) return;
+    UINT newDpi = LOWORD(wParam);
+    if (newDpi == 0) newDpi = HIWORD(wParam);
+    if (newDpi == 0) newDpi = WinLibDPIGetWindowDPI(dialog);
+    const UINT oldDpi = *currentDpi != 0 ? *currentDpi : USER_DEFAULT_SCREEN_DPI;
+    if (newDpi == 0 || newDpi == oldDpi) return;
+
+    for (HWND child = GetWindow(dialog, GW_CHILD); child != nullptr; child = GetWindow(child, GW_HWNDNEXT))
+    {
+        RECT bounds = {};
+        if (!GetWindowRect(child, &bounds)) continue;
+        MapWindowPoints(HWND_DESKTOP, dialog, reinterpret_cast<POINT*>(&bounds), 2);
+        SetWindowPos(child, nullptr,
+                     MulDiv(bounds.left, static_cast<int>(newDpi), static_cast<int>(oldDpi)),
+                     MulDiv(bounds.top, static_cast<int>(newDpi), static_cast<int>(oldDpi)),
+                     MulDiv(bounds.right - bounds.left, static_cast<int>(newDpi), static_cast<int>(oldDpi)),
+                     MulDiv(bounds.bottom - bounds.top, static_cast<int>(newDpi), static_cast<int>(oldDpi)),
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
+    const RECT* suggested = reinterpret_cast<const RECT*>(lParam);
+    if (suggested != nullptr)
+    {
+        SetWindowPos(dialog, nullptr, suggested->left, suggested->top,
+                     suggested->right - suggested->left, suggested->bottom - suggested->top,
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    else
+    {
+        RECT bounds = {};
+        if (GetWindowRect(dialog, &bounds))
+        {
+            const int width = MulDiv(bounds.right - bounds.left, static_cast<int>(newDpi), static_cast<int>(oldDpi));
+            const int height = MulDiv(bounds.bottom - bounds.top, static_cast<int>(newDpi), static_cast<int>(oldDpi));
+            SetWindowPos(dialog, nullptr, bounds.left, bounds.top, width, height,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+    *currentDpi = newDpi;
+}
+
 INT_PTR CALLBACK MessageDialogProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
 {
     auto* parameters = reinterpret_cast<MessageDialogParameters*>(GetWindowLongPtrW(dialog, GWLP_USERDATA));
@@ -236,6 +287,7 @@ INT_PTR CALLBACK MessageDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
     {
         parameters = reinterpret_cast<MessageDialogParameters*>(lParam);
         SetWindowLongPtrW(dialog, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(parameters));
+        parameters->Dpi = WinLibDPIGetWindowDPI(dialog);
         SetWindowTextW(dialog, parameters->Caption.c_str());
         SetText(dialog, IDC_MESSAGE_TEXT, parameters->Text);
         SetText(dialog, IDOK, parameters->Affirmative);
@@ -262,6 +314,11 @@ INT_PTR CALLBACK MessageDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
         }
         CenterDialog(dialog, parameters->Owner);
         ApplyDarkMode(dialog);
+        return TRUE;
+    }
+    if (message == WM_DPICHANGED && parameters != nullptr)
+    {
+        ScaleFixedDialogForDpi(dialog, &parameters->Dpi, wParam, lParam);
         return TRUE;
     }
     if (message == WM_COMMAND)
@@ -308,8 +365,12 @@ int ShowNativeMessage(HWND owner, const std::wstring& caption, const std::wstrin
     if (icon == MB_ICONERROR) parameters.Icon = LoadIconW(nullptr, MAKEINTRESOURCEW(32513));
     else if (icon == MB_ICONWARNING || icon == MB_ICONEXCLAMATION) parameters.Icon = LoadIconW(nullptr, MAKEINTRESOURCEW(32515));
     else if (icon == MB_ICONINFORMATION) parameters.Icon = LoadIconW(nullptr, MAKEINTRESOURCEW(32516));
-    const INT_PTR result = DialogBoxParamW(DLLInstance, MAKEINTRESOURCEW(IDD_SAMANDARIN_MESSAGE),
-                                           owner, MessageDialogProc, reinterpret_cast<LPARAM>(&parameters));
+    INT_PTR result = -1;
+    {
+        CWinLibDPIContext dpiContext;
+        result = DialogBoxParamW(DLLInstance, MAKEINTRESOURCEW(IDD_SAMANDARIN_MESSAGE),
+                                 owner, MessageDialogProc, reinterpret_cast<LPARAM>(&parameters));
+    }
     return result == -1 ? IDCANCEL : static_cast<int>(result);
 }
 
@@ -380,6 +441,7 @@ INT_PTR CALLBACK ConfigurationDialogProc(HWND dialog, UINT message, WPARAM wPara
     {
         parameters = reinterpret_cast<ConfigurationParameters*>(lParam);
         SetWindowLongPtrW(dialog, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(parameters));
+        parameters->Dpi = WinLibDPIGetWindowDPI(dialog);
         gConfigurationWindow = dialog;
         SetWindowTextW(dialog, String(IDS_CONFIG_TITLE).c_str());
         SetText(dialog, IDC_CONFIG_DESCRIPTION, String(IDS_CONFIG_DESCRIPTION));
@@ -402,6 +464,11 @@ INT_PTR CALLBACK ConfigurationDialogProc(HWND dialog, UINT message, WPARAM wPara
         CenterDialog(dialog, GetParent(dialog));
         return TRUE;
     }
+    if (message == WM_DPICHANGED && parameters != nullptr)
+    {
+        ScaleFixedDialogForDpi(dialog, &parameters->Dpi, wParam, lParam);
+        return TRUE;
+    }
     if (message == WM_COMMAND && parameters != nullptr)
     {
         switch (LOWORD(wParam))
@@ -409,7 +476,7 @@ INT_PTR CALLBACK ConfigurationDialogProc(HWND dialog, UINT message, WPARAM wPara
         case IDC_CONFIG_CHECK_NOW:
             SetText(dialog, IDC_CONFIG_STATUS, String(IDS_STATUS_CHECKING));
             EnableWindow(GetDlgItem(dialog, IDC_CONFIG_CHECK_NOW), FALSE);
-            if (!NativeUpdater_CheckNow(dialog))
+            if (!NativeUpdater_CheckNow(dialog, FALSE))
             {
                 EnableWindow(GetDlgItem(dialog, IDC_CONFIG_CHECK_NOW), TRUE);
                 SetText(dialog, IDC_CONFIG_STATUS, String(IDS_PERFORM_CHECK_ERROR));
@@ -435,7 +502,8 @@ INT_PTR CALLBACK ConfigurationDialogProc(HWND dialog, UINT message, WPARAM wPara
     {
         Samandarin_LoadSettings(&parameters->Settings);
         UpdateConfigurationLabels(dialog, *parameters);
-        SetText(dialog, IDC_CONFIG_STATUS, String(IDS_STATUS_COMPLETED));
+        SetText(dialog, IDC_CONFIG_STATUS,
+                wParam != 0 ? String(IDS_CHECK_ERROR) : String(IDS_STATUS_COMPLETED));
         EnableWindow(GetDlgItem(dialog, IDC_CONFIG_CHECK_NOW), TRUE);
         return TRUE;
     }
@@ -1175,6 +1243,33 @@ void SetUpdatesLinkFont(HWND dialog, UpdatesDialogState* state)
         SendDlgItemMessageW(dialog, control, WM_SETFONT, reinterpret_cast<WPARAM>(state->LinkFont), TRUE);
 }
 
+LRESULT CALLBACK UpdatesLinkSubclassProc(HWND link, UINT message, WPARAM wParam, LPARAM lParam,
+                                         UINT_PTR subclassId, DWORD_PTR reference)
+{
+    (void)reference;
+    if (message == WM_SETCURSOR && GetWindowTextLengthW(link) > 0)
+    {
+        HCURSOR hand = LoadCursorW(nullptr, MAKEINTRESOURCEW(32649));
+        if (hand != nullptr)
+        {
+            SetCursor(hand);
+            return TRUE;
+        }
+    }
+    if (message == WM_NCDESTROY) RemoveWindowSubclass(link, UpdatesLinkSubclassProc, subclassId);
+    return DefSubclassProc(link, message, wParam, lParam);
+}
+
+void SubclassUpdatesLinkLabels(HWND dialog)
+{
+    for (int control : {IDC_UPDATES_DETAIL_HOMEPAGE, IDC_UPDATES_DETAIL_DOWNLOAD})
+    {
+        HWND link = GetDlgItem(dialog, control);
+        if (link != nullptr)
+            SetWindowSubclass(link, UpdatesLinkSubclassProc, static_cast<UINT_PTR>(control), 0);
+    }
+}
+
 void OpenSelectedDetailLink(HWND dialog, const UpdatesDialogState& state, int control)
 {
     const int selected = ListView_GetNextItem(GetDlgItem(dialog, IDC_UPDATES_LIST), -1, LVNI_SELECTED);
@@ -1228,6 +1323,7 @@ INT_PTR CALLBACK UpdatesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
         SetWindowTextW(dialog, String(IDS_PLUGIN_UPDATES_TITLE).c_str());
         SetUpdatesDialogIcon(dialog);
         SetUpdatesLinkFont(dialog, state);
+        SubclassUpdatesLinkLabels(dialog);
         SetText(dialog, IDC_UPDATES_DESCRIPTION, String(IDS_PLUGIN_UPDATES_DESCRIPTION));
         SetText(dialog, IDC_UPDATES_ONLY, String(IDS_PLUGIN_UPDATES_SHOW_ONLY));
         SetText(dialog, IDC_UPDATES_DETAIL_NAME_LABEL, String(IDS_PLUGIN_COL_NAME) + L":");
@@ -1343,8 +1439,12 @@ INT_PTR CALLBACK UpdatesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
         case IDC_UPDATES_SOURCES:
         {
             if (state->RefreshInProgress || state->InstallInProgress) return TRUE;
-            const INT_PTR result = DialogBoxParamW(DLLInstance, MAKEINTRESOURCEW(IDD_SAMANDARIN_SOURCES),
-                                                   dialog, SourcesDialogProc, 0);
+            INT_PTR result = -1;
+            {
+                CWinLibDPIContext dpiContext;
+                result = DialogBoxParamW(DLLInstance, MAKEINTRESOURCEW(IDD_SAMANDARIN_SOURCES),
+                                         dialog, SourcesDialogProc, 0);
+            }
             if (result == IDOK)
             {
                 state->RefreshInProgress = true;
@@ -1449,13 +1549,6 @@ INT_PTR CALLBACK UpdatesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
         ApplyDarkMode(dialog);
         DarkModeUpdateListViewColors(GetDlgItem(dialog, IDC_UPDATES_LIST));
     }
-    if (message == WM_SETCURSOR &&
-        (reinterpret_cast<HWND>(wParam) == GetDlgItem(dialog, IDC_UPDATES_DETAIL_HOMEPAGE) ||
-         reinterpret_cast<HWND>(wParam) == GetDlgItem(dialog, IDC_UPDATES_DETAIL_DOWNLOAD)))
-    {
-        SetCursor(LoadCursorW(nullptr, MAKEINTRESOURCEW(32649)));
-        return TRUE;
-    }
     if (message == WM_CLOSE)
     {
         if (state != nullptr && state->InstallInProgress) return TRUE;
@@ -1467,7 +1560,7 @@ INT_PTR CALLBACK UpdatesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
          reinterpret_cast<HWND>(lParam) == GetDlgItem(dialog, IDC_UPDATES_DETAIL_DOWNLOAD)))
     {
         HDC dc = reinterpret_cast<HDC>(wParam);
-        SetTextColor(dc, DarkModeShouldUseDarkColors() ? RGB(86, 156, 255) : GetSysColor(COLOR_HOTLIGHT));
+        SetTextColor(dc, dmlib::getLinkTextColor());
         SetBkMode(dc, TRANSPARENT);
         return reinterpret_cast<INT_PTR>(gDialogBrush != nullptr ? gDialogBrush : GetSysColorBrush(COLOR_BTNFACE));
     }
@@ -1505,20 +1598,22 @@ void PopulateSources(HWND dialog, SourcesDialogState* state)
     {
         const CatalogSource& source = state->Sources[index];
         LVITEMW item = {};
-        item.mask = LVIF_TEXT | LVIF_PARAM;
+        item.mask = LVIF_TEXT | LVIF_PARAM | LVIF_STATE;
         item.iItem = static_cast<int>(index);
         item.lParam = static_cast<LPARAM>(index);
+        item.stateMask = LVIS_STATEIMAGEMASK;
+        item.state = INDEXTOSTATEIMAGEMASK(source.Enabled ? 2 : 1);
         item.pszText = const_cast<wchar_t*>(source.Url.c_str());
         SendMessageW(list, LVM_INSERTITEMW, 0, reinterpret_cast<LPARAM>(&item));
-        ListView_SetCheckState(list, static_cast<int>(index), source.Enabled);
     }
     LVITEMW blank = {};
-    blank.mask = LVIF_TEXT | LVIF_PARAM;
+    blank.mask = LVIF_TEXT | LVIF_PARAM | LVIF_STATE;
     blank.iItem = static_cast<int>(state->Sources.size());
     blank.lParam = blank.iItem;
+    blank.stateMask = LVIS_STATEIMAGEMASK;
+    blank.state = INDEXTOSTATEIMAGEMASK(2);
     blank.pszText = const_cast<wchar_t*>(L"");
     SendMessageW(list, LVM_INSERTITEMW, 0, reinterpret_cast<LPARAM>(&blank));
-    ListView_SetCheckState(list, blank.iItem, TRUE);
     RECT client = {};
     GetClientRect(list, &client);
     SendMessageW(list, LVM_SETCOLUMNWIDTH, 0,
@@ -1537,6 +1632,7 @@ INT_PTR CALLBACK SourcesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
             return TRUE;
         }
         state->Sources = LoadCatalogSources();
+        state->Dpi = WinLibDPIGetWindowDPI(dialog);
         SetWindowLongPtrW(dialog, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(state));
         SetWindowTextW(dialog, String(IDS_PLUGIN_UPDATES_SOURCES_TITLE).c_str());
         SetText(dialog, IDC_SOURCES_DESCRIPTION, String(IDS_PLUGIN_UPDATES_SOURCES));
@@ -1554,6 +1650,12 @@ INT_PTR CALLBACK SourcesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
         CenterDialog(dialog, GetParent(dialog));
         return TRUE;
     }
+    if (message == WM_DPICHANGED && state != nullptr)
+    {
+        ScaleFixedDialogForDpi(dialog, &state->Dpi, wParam, lParam);
+        PopulateSources(dialog, state);
+        return TRUE;
+    }
     if (message == WM_COMMAND && state != nullptr)
     {
         if (LOWORD(wParam) == IDC_SOURCES_SAVE)
@@ -1562,6 +1664,9 @@ INT_PTR CALLBACK SourcesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
             if (last >= 0 && static_cast<size_t>(last) < state->Sources.size() &&
                 state->Sources[static_cast<size_t>(last)].Url.empty())
                 state->Sources.pop_back();
+            HWND list = GetDlgItem(dialog, IDC_SOURCES_LIST);
+            for (size_t index = 0; index < state->Sources.size(); ++index)
+                state->Sources[index].Enabled = ListView_GetCheckState(list, static_cast<int>(index)) != FALSE;
             if (!SaveCatalogSources(state->Sources))
             {
                 ShowNativeMessage(dialog, String(IDS_PLUGINNAME), String(IDS_PLUGIN_INSTALL_FAILED), MB_ICONERROR, false);
@@ -1655,10 +1760,32 @@ INT_PTR CALLBACK SourcesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
 void HandleCheckCompletion(CheckCompletion* completion)
 {
     if (completion == nullptr) return;
+    bool configurationError = !completion->Error.empty() || !completion->CatalogError.empty();
+    if (completion->SettingsValid)
+    {
+        NativeUpdateSettings settings = {};
+        const bool loaded = Samandarin_LoadSettings(&settings) != FALSE;
+        if (!loaded) settings = completion->Settings;
+        settings.HasLastCheckUtc = completion->Settings.HasLastCheckUtc;
+        settings.LastCheckUtcTicks = completion->Settings.LastCheckUtcTicks;
+        memcpy(settings.LastKnownRemoteVersion, completion->Settings.LastKnownRemoteVersion,
+               sizeof(settings.LastKnownRemoteVersion));
+        memcpy(settings.LastPromptedVersion, completion->Settings.LastPromptedVersion,
+               sizeof(settings.LastPromptedVersion));
+        if (!Samandarin_SaveSettings(&settings))
+        {
+            configurationError = true;
+        }
+        else
+        {
+            NativeUpdater_UpdateSettingsSnapshot(settings);
+        }
+    }
     if (gConfigurationWindow != nullptr && IsWindow(gConfigurationWindow))
-        PostMessageW(gConfigurationWindow, WM_SAMANDARIN_CONFIG_REFRESH, 0, 0);
+        PostMessageW(gConfigurationWindow, WM_SAMANDARIN_CONFIG_REFRESH,
+                     configurationError ? 1 : 0, 0);
     const HWND owner = ResolveOwner(completion->Owner);
-    if (completion->NotifyRelease)
+    if (completion->ShowResultDialogs && completion->NotifyRelease)
     {
         const std::wstring message = String(IDS_UPDATE_AVAILABLE) + L"\r\n\r\n" +
                                      FormatLocalizedString(IDS_CURRENT_VERSION, {completion->CurrentVersion}) + L"\r\n" +
@@ -1670,12 +1797,12 @@ void HandleCheckCompletion(CheckCompletion* completion)
             OpenUrl(owner, L"https://github.com/KRtkovo-eu-AI/salamander/releases/latest");
         }
     }
-    else if (completion->UserInitiated && !completion->Error.empty())
+    else if (completion->ShowResultDialogs && completion->UserInitiated && !completion->Error.empty())
     {
         const int errorString = completion->InstallError ? IDS_PLUGIN_INSTALL_FAILED : IDS_CHECK_ERROR;
         ShowNativeMessage(owner, String(IDS_PLUGINNAME), String(errorString), MB_ICONERROR, false);
     }
-    else if (completion->UserInitiated && completion->ShowIfCurrent)
+    else if (completion->ShowResultDialogs && completion->UserInitiated && completion->ShowIfCurrent)
     {
         const std::wstring message = completion->LatestVersion.empty()
             ? FormatLocalizedString(IDS_UP_TO_DATE_NO_RELEASE, {completion->CurrentVersion})
@@ -1689,7 +1816,7 @@ void HandleCheckCompletion(CheckCompletion* completion)
         if (row.Status == PluginUpdateStatus::UpdateAvailable)
             updates.push_back(L"- " + row.Name + L": " + row.LatestVersion);
     }
-    if (!updates.empty())
+    if (completion->ShowResultDialogs && !updates.empty())
     {
         std::wstring list;
         for (const std::wstring& update : updates)
@@ -1704,7 +1831,8 @@ void HandleCheckCompletion(CheckCompletion* completion)
             NativeUi_ShowPluginUpdates(owner);
         }
     }
-    else if (completion->UserInitiated && completion->Error.empty() && !completion->CatalogError.empty())
+    else if (completion->ShowResultDialogs && completion->UserInitiated &&
+             completion->Error.empty() && !completion->CatalogError.empty())
     {
         ShowNativeMessage(owner, String(IDS_PLUGINNAME), String(IDS_CHECK_ERROR), MB_ICONERROR, false);
     }
@@ -1815,9 +1943,13 @@ BOOL NativeUi_ShowConfiguration(HWND parent, const NativeUpdateSettings& setting
     ConfigurationParameters parameters;
     parameters.Settings = settings;
     parameters.CurrentVersion = currentVersion;
-    const INT_PTR result = DialogBoxParamW(DLLInstance, MAKEINTRESOURCEW(IDD_SAMANDARIN_CONFIG),
-                                           ResolveOwner(parent), ConfigurationDialogProc,
-                                           reinterpret_cast<LPARAM>(&parameters));
+    INT_PTR result = -1;
+    {
+        CWinLibDPIContext dpiContext;
+        result = DialogBoxParamW(DLLInstance, MAKEINTRESOURCEW(IDD_SAMANDARIN_CONFIG),
+                                 ResolveOwner(parent), ConfigurationDialogProc,
+                                 reinterpret_cast<LPARAM>(&parameters));
+    }
     return result != -1;
 }
 
@@ -1825,9 +1957,13 @@ BOOL NativeUi_ShowPluginUpdates(HWND parent)
 {
     UpdatesDialogState state;
     state.Parent = ResolveOwner(parent);
-    const INT_PTR result = DialogBoxParamW(DLLInstance, MAKEINTRESOURCEW(IDD_SAMANDARIN_UPDATES),
-                                           state.Parent, UpdatesDialogProc,
-                                           reinterpret_cast<LPARAM>(&state));
+    INT_PTR result = -1;
+    {
+        CWinLibDPIContext dpiContext;
+        result = DialogBoxParamW(DLLInstance, MAKEINTRESOURCEW(IDD_SAMANDARIN_UPDATES),
+                                 state.Parent, UpdatesDialogProc,
+                                 reinterpret_cast<LPARAM>(&state));
+    }
     return result != -1;
 }
 

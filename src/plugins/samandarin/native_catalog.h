@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Require caller-captured catalog sources for background catalog fetches. | Load configuration only on Salamander's main thread. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Preserve catalog and installed icon references in update rows. | Recreate the original plugin-image column and its catalog-image fallback. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Declare the trusted catalog policy for elevated installs. | Share the post-exit package validation contract. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Define native catalog rows and source configuration APIs. | Share catalog results with native dialogs and installer. | | openrouter/openai/gpt-6-luna-pro |
@@ -8,16 +9,10 @@
 
 #include <string>
 #include <vector>
+#include "native_catalog_policy.h"
 
 namespace SamandarinNative
 {
-enum class PackageKind
-{
-    Unknown,
-    Plugin,
-    Extension,
-};
-
 enum class PluginUpdateStatus
 {
     Other,
@@ -73,7 +68,8 @@ struct CatalogSource
     bool Enabled = true;
 };
 
-bool FetchPluginCatalog(std::vector<PluginUpdateRow>* rows,
+bool FetchPluginCatalog(const std::vector<CatalogSource>& sources,
+                        std::vector<PluginUpdateRow>* rows,
                         std::vector<std::wstring>* errors,
                         volatile LONG* cancelFlag = nullptr);
 std::vector<CatalogSource> LoadCatalogSources();

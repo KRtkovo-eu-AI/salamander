@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Compile production catalog-policy unit tests with the shutdown fixtures. | Verify package-kind and proxy matching without launching Salamander. | | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-02 | Assert settings persistence runs through the host UI thread. | Salamander rejects CallLoadOrSaveConfiguration from updater workers. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-28 | Check that the elevated installer loads 7-Zip beside the plugin host. | The rundll32 helper must not resolve archive dependencies from System32. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-28 | Assert forced release waits for native worker termination. | Prevent tests from accepting a plugin-unmap race. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-28 | Isolate Unicode and long-path fixtures per configuration. | Run Debug and Release native shutdown checks in one temporary root. | | openrouter/openai/gpt-6-luna-pro |
@@ -100,6 +102,7 @@ def integration_contract():
     assert unload_all.index("PrepareNativeProcessExit(FALSE)") < unload_all.index("Data[i]->Unload")
     assert "ResumeNativeProcessExit()" in unload_all
     updater = read("src/plugins/samandarin/native_updater.cpp")
+    updater_ui = read("src/plugins/samandarin/native_ui.cpp")
     archive = read("src/plugins/samandarin/native_archive.cpp")
     assert "GetModulePath(DLLInstance)" in archive
     plugin = read("src/plugins/samandarin/samandarin.cpp")
@@ -120,6 +123,14 @@ def integration_contract():
     assert "WaitForSamandarinWorker" in read("src/plugins/samandarin/native_shutdown.h")
     assert "ResumeWorkerAfterProcessExit" in updater and "NativeUpdater_ResumeAfterProcessExit" in updater
     assert not any(token in updater for token in ("ICLRRuntimeHost", "ExecuteInDefaultAppDomain", "mscoree.h", "metahost.h"))
+    process_check = block(updater, "void ProcessCheck(const WorkItem& work)")
+    assert "Samandarin_LoadSettings" not in process_check and "Samandarin_SaveSettings" not in process_check
+    assert "work.CatalogSources" in process_check
+    check_completion = block(updater_ui, "void HandleCheckCompletion(CheckCompletion* completion)")
+    assert check_completion.index("Samandarin_LoadSettings") < check_completion.index("Samandarin_SaveSettings")
+    assert check_completion.index("Samandarin_SaveSettings") < check_completion.index("NativeUpdater_UpdateSettingsSnapshot")
+    host_settings = block(read("src/zip.cpp"), "void CSalamanderGeneral::CallLoadOrSaveConfiguration(")
+    assert "MainThreadID != GetCurrentThreadId()" in host_settings and "return;" in host_settings
     print("Native updater integration contracts: PASS", flush=True)
 
 def compiler_environment():
@@ -184,6 +195,15 @@ def main():
                     return result.returncode
             native = directory / "native-fixture.exe"
             result = run([compiler, "/nologo", "/std:c++17", "/EHsc", "/utf-8", "/W4", "/WX", *flags, str(ROOT / "src/tests/samandarin_native_shutdown_tests.cpp"), "/Fe:" + str(native), "user32.lib", "/link", "/MANIFESTUAC:level='asInvoker' uiAccess='false'"], cwd=directory, env=env)
+            if result.returncode:
+                return result.returncode
+            catalog_policy = directory / "catalog-policy-fixture.exe"
+            result = run([compiler, "/nologo", "/std:c++17", "/EHsc", "/utf-8", "/W4", "/WX", *flags,
+                          str(ROOT / "src/tests/samandarin_native_catalog_policy_tests.cpp"),
+                          "/Fe:" + str(catalog_policy)], cwd=directory, env=env)
+            if result.returncode:
+                return result.returncode
+            result = run([str(catalog_policy)], cwd=directory, env=env)
             if result.returncode:
                 return result.returncode
             unicode_directory = directory / (config + "-Unicode-" + "\u65e5\u010d\U0001f600" * 35)

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Resolve package kind from catalog metadata and accept UI-captured source settings. | Repository extension archives can be named plugin_*.7z and the host settings API is main-thread-only. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-01 | Match extension grouping and keep every Total Commander proxy visible. | Preserve bundled demo rows and recognize proxy modules across architectures. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Retain installed and catalog icon sources and resolve relative catalog images. | Match the original updater dialog's icon selection and loading behavior. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Restrict elevated package installs to trusted catalog origins. | The post-exit helper revalidates unsigned package contents against HTTPS catalog data. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Keep catalog status text localized. | Parser diagnostics may include untranslated implementation details. | | openrouter/openai/gpt-6-luna-pro |
@@ -564,12 +566,8 @@ InstalledPackage ParseExtension(const std::vector<std::wstring>& fields)
     result.Version = fields[2];
     const std::wstring entryPoint = ResolveApplicationPath(fields[3]);
     const std::wstring packageDirectory = GetExtensionPackageDirectory(entryPoint);
-    if (packageDirectory.empty())
-    {
-        result.Id = manifestId;
-        result.InstallDirectory = GetParentDirectory(entryPoint);
-    }
-    else
+    const bool isDemoExtension = IsDemoExtensionId(manifestId);
+    if (!packageDirectory.empty())
     {
         const std::wstring manifestPath = CombinePath(packageDirectory, L"extension.json");
         std::string manifestText;
@@ -582,17 +580,25 @@ InstalledPackage ParseExtension(const std::vector<std::wstring>& fields)
                 if (!Trim(version).empty()) result.Version = Trim(version);
             }
         }
-        if (IsDemoExtensionId(manifestId))
-        {
-            result.Id = L"salamatrixdemos";
-            result.InstallDirectory = CombinePath(GetExecutableDirectory(), L"extensions\\demos");
-        }
-        else
-        {
-            result.Id = GetFileName(packageDirectory);
-            if (result.Id.empty()) result.Id = manifestId;
-            result.InstallDirectory = packageDirectory;
-        }
+    }
+    if (isDemoExtension)
+    {
+        result.Id = L"salamatrixdemos";
+        const std::wstring executableDirectory = GetExecutableDirectory();
+        result.InstallDirectory = executableDirectory.empty()
+                                      ? packageDirectory
+                                      : CombinePath(executableDirectory, L"extensions\\demos");
+    }
+    else if (packageDirectory.empty())
+    {
+        result.Id = manifestId;
+        result.InstallDirectory = GetParentDirectory(entryPoint);
+    }
+    else
+    {
+        result.Id = GetFileName(packageDirectory);
+        if (result.Id.empty()) result.Id = manifestId;
+        result.InstallDirectory = packageDirectory;
     }
     if (fields.size() > 4) result.IconPath = ResolveApplicationPath(fields[4]);
     result.Kind = PackageKind::Extension;
@@ -631,11 +637,13 @@ std::vector<InstalledPackage> ScanInstalledExtensions()
     {
         InstalledPackage item = group.second.front();
         bool sameVersion = true;
-        const std::wstring initialVersion = RemovePlatformSuffix(item.Version);
+        const std::wstring initialVersion = item.Version;
         for (const InstalledPackage& other : group.second)
         {
-            if (!EqualsIgnoreCase(initialVersion, RemovePlatformSuffix(other.Version))) sameVersion = false;
-            if (item.IconPath.empty() && !other.IconPath.empty()) item.IconPath = other.IconPath;
+            if (!EqualsIgnoreCase(initialVersion, other.Version)) sameVersion = false;
+            if (Trim(item.IconPath).empty() && !Trim(other.IconPath).empty()) item.IconPath = other.IconPath;
+            if (Trim(item.InstallDirectory).empty() && !Trim(other.InstallDirectory).empty())
+                item.InstallDirectory = other.InstallDirectory;
         }
         if (!sameVersion) item.Version.clear();
         collapsed.push_back(std::move(item));
@@ -693,16 +701,7 @@ std::vector<InstalledPackage> ScanInstalledPlugins()
 
 bool IsTotalCommanderProxyInstance(const InstalledPackage& plugin)
 {
-    const std::wstring prefix = L"Total Commander Proxy (";
-    if (!StartsWithIgnoreCase(plugin.Name, prefix) || plugin.Name.size() <= prefix.size() + 1 || plugin.Name.back() != L')') return false;
-    const size_t dot = plugin.Name.find_last_of(L'.');
-    if (dot == std::wstring::npos || dot + 1 >= plugin.Name.size() - 1) return false;
-    const std::wstring extension = LowerAscii(plugin.Name.substr(dot + 1, plugin.Name.size() - dot - 2));
-    for (const wchar_t* base : {L"wcx", L"wfx", L"wlx", L"wdx"})
-    {
-        if (extension == base || extension == std::wstring(base) + L"6" || extension == std::wstring(base) + L"64") return true;
-    }
-    return false;
+    return IsTotalCommanderProxyDisplayName(plugin.Name);
 }
 
 bool IsProxyCatalogEntry(const CatalogEntry& entry)
@@ -1045,14 +1044,11 @@ bool CanInstallPluginRow(const PluginUpdateRow& row)
     const std::wstring path = row.WebUrl.substr(0, query);
     if (path.size() < 4 || !EqualsIgnoreCase(path.substr(path.size() - 3), L".7z")) return false;
     const std::wstring file = GetFileName(path);
-    PackageKind packageKind = StartsWithIgnoreCase(file, L"plugin") ? PackageKind::Plugin :
-                              StartsWithIgnoreCase(file, L"extension") ? PackageKind::Extension : PackageKind::Unknown;
-    if (packageKind == PackageKind::Unknown) return false;
-    if (row.CatalogKind != PackageKind::Unknown && row.CatalogKind != packageKind) return false;
-    return row.InstalledKind == PackageKind::Unknown || row.InstalledKind == packageKind;
+    return ResolveInstallPackageKind(row.CatalogKind, row.InstalledKind, file) != PackageKind::Unknown;
 }
 
-bool FetchPluginCatalog(std::vector<PluginUpdateRow>* rows,
+bool FetchPluginCatalog(const std::vector<CatalogSource>& sources,
+                        std::vector<PluginUpdateRow>* rows,
                         std::vector<std::wstring>* errors,
                         volatile LONG* cancelFlag)
 {
@@ -1063,7 +1059,6 @@ bool FetchPluginCatalog(std::vector<PluginUpdateRow>* rows,
     std::vector<InstalledPackage> extensions = ScanInstalledExtensions();
     installed.insert(installed.end(), std::make_move_iterator(extensions.begin()), std::make_move_iterator(extensions.end()));
 
-    const std::vector<CatalogSource> sources = LoadCatalogSources();
     std::vector<CatalogEntry> catalog;
     std::vector<std::wstring> sourceErrors;
     for (const CatalogSource& source : sources)
