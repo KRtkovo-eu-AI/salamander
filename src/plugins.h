@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Share the Last Command label with another menu. | Extensions mirrors the Plugins item, including its shortcut. | | Grok 4.7 |
 // | 2026-12-02 | Append icon lookup and explicit-path file operations. | Keep the plug-in vtable prefix and share the native host implementation. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-28 | Resume the Samandarin worker after an aborted global unload. | A preflight pause must not leave the updater idle when another plugin refuses to close. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-29 | Expose source-aware viewer launch internally. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
@@ -3308,6 +3309,9 @@ public:
     // reacts to WM_USER_INITMENUPOPUP for the Plugins menu
     // 'parent' is the parent message box window, 'root' is the Plugins menu
     void InitMenuItems(HWND parent, CMenuPopup* root);
+
+    // refreshes the shared Last Command item in 'root' (Plugins and Extensions)
+    void UpdateLastCommandItem(HWND parent, CMenuPopup* root);
 
     // handles WM_USER_INITMENUPOPUP for individual plugin submenus from the Plugins menu
     // 'parent' is the parent window for message boxes, 'submenu' is the specific plugin menu

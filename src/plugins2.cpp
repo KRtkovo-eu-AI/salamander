@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Share the Last Command label with another menu. | Extensions mirrors the Plugins item, including its shortcut. | | Grok 4.7 |
 // | 2026-11-28 | Restore native updater workers when global unload is aborted. | Preserve process-close preflight and allow retry after a plugin refuses shutdown. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-10 | Stop classifying Encrypt as unsupported on x64 by path. | Allow a working x64 Encrypt plug-in to reach normal DLL loading while retaining the WinSCP exception. | | GPT-6 (Codex) |
 // | 2026-11-08 | Resolve plugins by stable registry identity. | Allow canonical file associations to locate the current session plugin without using an ordinal heuristic. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | OpenAI GPT-5.6 Luna Pro |
@@ -805,6 +806,13 @@ void CPlugins::InitMenuItems(HWND parent, CMenuPopup* root)
     // compute a new CPluginsStateCache::ActualStateMask and other variables (if worthwhile)
     // later CPluginData::GetMaskForMenuItems will determine the mask from them
     CalculateStateCache();
+    UpdateLastCommandItem(parent, root);
+}
+
+void CPlugins::UpdateLastCommandItem(HWND parent, CMenuPopup* root)
+{
+    if (root == NULL)
+        return;
 
     // set the Last Command item
     char lastCmdStr[800];

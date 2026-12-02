@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Require the Extensions menu and the Backspace shortcut move. | The menu mirrors Salamatrix commands, and Go To follows the Keyboard setting. | | Grok 4.7 |
 # | 2026-12-02 | Require a journal header and an operation recorded before the first file. | A clean configuration must not offer an old failure, and killing a copy must leave a resumable row. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-12-02 | Require opt-in recovery, Discard, and a stripped directory path. | The journal stays off until File Operations enables it, and a trailing separator is not opened as a file. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-12-02 | Require a visible Yes/No recovery prompt that can resume. | A new configuration drops the old journal, and Yes starts the interrupted copy. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -3796,12 +3797,43 @@ def main() -> int:
         if ("299,318,1,\"" not in page or "1107,1,264,294,40,1," not in page or
                 "1158,1,164,294,82,1,\"" not in page):
             raise AssertionError(f"{folder} Change Drive page does not fit the order list")
+        if '13133,1,"' not in translated or '13134,1,"' not in translated:
+            raise AssertionError(f"{folder} is missing the Extensions menu strings")
+    mainwnd3 = read("src/mainwnd3.cpp")
+    require(
+        main_menu,
+        r"CML_PLUGINS,.*?IDS_MENU_EXT,.*?CML_EXTENSIONS,.*?IDS_MENU_EXT_MANAGER,.*?"
+        r"CM_PLUGINS,.*?IDS_MENU_PLG_LASTCMD,.*?CM_LAST_PLUGIN_CMD,.*?CML_OPTIONS,",
+        "Extensions menu is not between Plugins and Options")
+    require(
+        mainwnd3,
+        r"void FillExtensionsMenu\(.*?BuildChangeDriveMenu\(.*?CM_LAST_PLUGIN_CMD.*?"
+        r"UpdateLastCommandItem\(",
+        "Extensions menu does not mirror the Salamatrix Change Drive menu and Last Command")
+    require(
+        mainwnd3,
+        r"BackspaceAction == 1.*?CM_LPARENTDIR : CM_RPARENTDIR,.*?"
+        r"CM_LBACK : CM_RBACK",
+        "Go To menus do not move the Backspace shortcut with the Keyboard setting")
+    require(
+        mainwnd3,
+        r"0x61ffffff.*?0x62000001.*?_stricmp\(plugin->DLLName, .salamatrix\\\\salamatrix\.spl.\).*?"
+        r"ExecuteMenuItem2\(.*?ExecuteToolbarCommand\(",
+        "Extensions commands lose their Salamatrix command identifiers")
     packages = {
         "share-link": ("sharelink", "Share Link", "powershellruntime"),
         "delivery-package": ("deliverypackage", "Delivery Package", "powershellruntime"),
         "folder-plan": ("folderplan", "Folder Plan", "powershellruntime"),
     }
+    catalog_by_id = {
+        item.get("id"): item for item in stable_extensions_catalog.get("plugins", [])
+    }
     for package, (installer_id, title, runtime) in packages.items():
+        catalog_entry = catalog_by_id.get(package)
+        if (catalog_entry is None or catalog_entry.get("packageType") != "extension" or
+                catalog_entry.get("name", {}).get("english") != title or
+                runtime not in catalog_entry.get("dependencies", [])):
+            raise AssertionError(f"{package} is missing from the stable extension catalog")
         manifest = json.loads(read(f"src/extensions/{package}/extension.json"))
         if manifest.get("schema") != 2 or manifest.get("runtime") != "PowerShell":
             raise AssertionError(f"{package} is not a schema 2 PowerShell extension")

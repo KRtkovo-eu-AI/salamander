@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Require a disabled icon-overlay list to ignore hover. | The dimmed list was still lighting the row under the pointer. | | Grok 4.7 |
 # | 2026-12-02 | Require Tree View icons from GetFileIcon. | DPI refresh must not copy the process-wide shell image list. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-11-28 | Guard custom tabs and disabled icon-overlay painting. | Prevent a native tab frame from lingering and avoid compounding dim overlays during partial paints. | https://github.com/KRtkovo-eu-AI/salamander/issues/858, https://github.com/KRtkovo-eu-AI/salamander/issues/863 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-26 | Guard custom tab rendering during a dark-mode refresh. | Catch a second dark-mode pass taking over the panel tabs at startup. | | GPT-6 |
@@ -238,6 +239,16 @@ def main() -> int:
         or "DrawIconOverlaysDisabledOverlay(hwnd, listView, reinterpret_cast<HDC>(wParam), NULL)" not in overlay_subclass_source
     ):
         print("disabled icon-overlay blending must respect the current paint/print clip")
+        return 1
+    hot_item_clear = overlay_subclass_source.find("ListView_SetHotItem(listView, -1)")
+    if (
+        "WM_MOUSEMOVE" not in overlay_subclass_source
+        or hot_item_clear < 0
+        or not hot_item_clear < default_paint
+        or "LVN_HOTTRACK" not in dialogs6
+        or "uItemState &= ~CDIS_HOT" not in dialogs6
+    ):
+        print("disabled icon-overlay list must not highlight a row under the pointer")
         return 1
     if "ScrollFixSubclass" in toolbar3 or "kScrollFixSubclassId" in toolbar3:
         print("Customize toolbar must not use a synchronous scroll repaint workaround")

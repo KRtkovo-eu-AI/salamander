@@ -1,4 +1,5 @@
 ﻿// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name the Extensions menu and its manager. | The menu bar needs both captions in every language. | | Grok 4.7 |
 // | 2026-12-02 | Name the WSL block and its missing-installation tooltip. | The Change Drive checkbox and order list share one localized name. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Name Discard and Cancel on the recovery prompt. | Discard forgets the record, and Cancel keeps it for the next start. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Describe Yes as finishing the interrupted copy. | The recovery prompt no longer tells the user to press Yes when the dialog has only OK. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -256,6 +257,8 @@ STRINGTABLE
  IDS_MENU_PLG,               "&Plugins"
  IDS_MENU_PLG_PLUGINS,       "&Plugins Manager..."
  IDS_MENU_PLG_LASTCMD,       "Last Command\tCtrl+I"
+ IDS_MENU_EXT,               "E&xtensions"
+ IDS_MENU_EXT_MANAGER,       "&Extensions Manager..."
 
  IDS_MENU_OPT,               "&Options"
  IDS_MENU_OPT_SKILLLEVEL,    "User's Skill &Level..."

@@ -1,3 +1,4 @@
+// | 2026-12-02 | Reserve Extensions menu strings. | The new menu and its manager item are localized. | | Grok 4.7 |
 // | 2026-12-02 | Reserve the WSL order and availability strings. | Name the block and explain a missing Windows Subsystem for Linux. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Reserve the recovery Discard button. | The interrupted-operation prompt can forget its record. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Reserve interrupted-operation recovery strings. | Explain pending work and a destination that does not match its source. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -2347,6 +2348,8 @@
 #define IDS_MENU_PLG                 13130
 #define IDS_MENU_PLG_PLUGINS         13131
 #define IDS_MENU_PLG_LASTCMD         13132
+#define IDS_MENU_EXT                 13133
+#define IDS_MENU_EXT_MANAGER         13134
 
 #define IDS_MENU_OPT                 13140
 #define IDS_MENU_OPT_CONFIGURATION   13141
