@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Ignore a journal that this configuration did not write. | Enabling recovery no longer offers a failed operation the user did not run. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Resume a directory without its trailing separator. | Opening that path as a file reports that the path cannot be found. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Finish interrupted copies from the recovery prompt. | Yes and No match the text, and a stale journal does not open on a new configuration. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Fill the recovery prompt without a runtime format string. | The localized text stays translatable, and sprintf only formats a literal number. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -110,6 +111,24 @@ std::wstring JournalPath()
     return path;
 }
 
+void ApplyJournalLine(const std::string& lineText)
+{
+    std::string line = lineText;
+    if (!line.empty() && line.back() == '\r')
+        line.pop_back();
+    const size_t first = line.find('\t');
+    const size_t second = first == std::string::npos ? std::string::npos : line.find('\t', first + 1);
+    const size_t third = second == std::string::npos ? std::string::npos : line.find('\t', second + 1);
+    if (first == std::string::npos || second == std::string::npos || third == std::string::npos)
+        return;
+    JournalItem item;
+    item.Kind = line.substr(0, first);
+    item.State = line.substr(first + 1, second - first - 1);
+    item.Source = CleanPath(line.substr(second + 1, third - second - 1).c_str());
+    item.Target = CleanPath(line.substr(third + 1).c_str());
+    JournalItems[ItemKey(item.Source, item.Target)] = item;
+}
+
 void ParseJournal(const std::string& text)
 {
     JournalItems.clear();
@@ -119,23 +138,23 @@ void ParseJournal(const std::string& text)
         size_t lineEnd = text.find('\n', lineStart);
         if (lineEnd == std::string::npos)
             break;
-        std::string line = text.substr(lineStart, lineEnd - lineStart);
-        if (!line.empty() && line.back() == '\r')
-            line.pop_back();
+        ApplyJournalLine(text.substr(lineStart, lineEnd - lineStart));
         lineStart = lineEnd + 1;
-        const size_t first = line.find('\t');
-        const size_t second = first == std::string::npos ? std::string::npos : line.find('\t', first + 1);
-        const size_t third = second == std::string::npos ? std::string::npos : line.find('\t', second + 1);
-        if (first == std::string::npos || second == std::string::npos || third == std::string::npos)
-            continue;
-        JournalItem item;
-        item.Kind = line.substr(0, first);
-        item.State = line.substr(first + 1, second - first - 1);
-        item.Source = CleanPath(line.substr(second + 1, third - second - 1).c_str());
-        item.Target = CleanPath(line.substr(third + 1).c_str());
-        JournalItems[ItemKey(item.Source, item.Target)] = item;
     }
 }
+
+bool JournalHasFormat()
+{
+    for (std::map<std::string, JournalItem>::const_iterator it = JournalItems.begin();
+         it != JournalItems.end(); ++it)
+    {
+        if (it->second.Kind == "v2" && it->second.State == "format")
+            return true;
+    }
+    return false;
+}
+
+void DeleteJournalFile();
 
 void EnsureLoaded()
 {
@@ -149,10 +168,11 @@ void EnsureLoaded()
                               NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (file == INVALID_HANDLE_VALUE)
         return;
+    std::string text;
     LARGE_INTEGER size;
     if (GetFileSizeEx(file, &size) && size.QuadPart > 0 && size.QuadPart < 64 * 1024 * 1024)
     {
-        std::string text(static_cast<size_t>(size.QuadPart), '\0');
+        text.assign(static_cast<size_t>(size.QuadPart), '\0');
         DWORD read = 0;
         if (ReadFile(file, &text[0], static_cast<DWORD>(text.size()), &read, NULL))
             text.resize(read);
@@ -161,10 +181,22 @@ void EnsureLoaded()
         ParseJournal(text);
     }
     CloseHandle(file);
+    // A journal written before this header belongs to an earlier build. Enabling
+    // the option must not offer that record as a failed operation.
+    const bool hadBytes = !text.empty();
+    if (hadBytes && !JournalHasFormat())
+        DeleteJournalFile();
 }
 
-BOOL AppendLine(const std::string& line)
+BOOL Unresolved(const std::string& state)
 {
+    return state == "pending" || state == "copied" || state == "failed" || state == "open";
+}
+
+BOOL WriteJournal(const std::string& text, bool flush)
+{
+    if (text.empty())
+        return FALSE;
     if (JournalFile == INVALID_HANDLE_VALUE)
     {
         const std::wstring path = JournalPath();
@@ -176,16 +208,44 @@ BOOL AppendLine(const std::string& line)
             return FALSE;
     }
     DWORD written = 0;
-    const BOOL ok = WriteFile(JournalFile, line.data(), static_cast<DWORD>(line.size()), &written, NULL) &&
-                    written == line.size();
-    if (ok)
+    const BOOL ok = WriteFile(JournalFile, text.data(), static_cast<DWORD>(text.size()), &written, NULL) &&
+                    written == text.size();
+    if (ok && flush)
         FlushFileBuffers(JournalFile);
     return ok;
 }
 
-BOOL Unresolved(const std::string& state)
+BOOL AppendLine(const std::string& line)
 {
-    return state == "pending" || state == "copied" || state == "failed";
+    return WriteJournal(line, true);
+}
+
+void EnsureFormat()
+{
+    if (JournalHasFormat())
+        return;
+    if (!WriteJournal("v2\tformat\t\t\n", false))
+        return;
+    JournalItem item;
+    item.Kind = "v2";
+    item.State = "format";
+    JournalItems[ItemKey(item.Source, item.Target)] = item;
+}
+
+BOOL SameOrChildPath(const std::string& root, const std::string& path)
+{
+    if (root.empty() || path.empty())
+        return FALSE;
+    if (StrICmp(root.c_str(), path.c_str()) == 0)
+        return TRUE;
+    // A drive root already ends with the separator, so "C:\" contains "C:\name".
+    if ((root.back() == '\\' || root.back() == '/') && path.size() > root.size() &&
+        StrNICmp(root.c_str(), path.c_str(), (int)root.size()) == 0)
+        return TRUE;
+    if (root.size() >= path.size() || StrNICmp(root.c_str(), path.c_str(), (int)root.size()) != 0)
+        return FALSE;
+    const char separator = path[root.size()];
+    return separator == '\\' || separator == '/';
 }
 
 std::wstring WideOperationPath(const std::string& text)
@@ -375,7 +435,7 @@ std::wstring WithoutExtendedPrefix(const std::wstring& path)
 // 0: the native dialog did not start, so the caller finishes the files itself.
 int StartNativeResume(const std::vector<ResumeItem>& items)
 {
-    if (items.empty() || items.size() > 1024)
+    if (items.empty())
         return 0;
     const bool move = items[0].Move;
     std::wstring directory = WithoutExtendedPrefix(ParentDirectory(items[0].Target));
@@ -383,8 +443,8 @@ int StartNativeResume(const std::vector<ResumeItem>& items)
     if (directory.empty())
         return 0;
     std::vector<std::wstring> sources;
-    sources.reserve(items.size());
-    for (size_t index = 0; index < items.size(); ++index)
+    sources.reserve(items.size() < 1024 ? items.size() : 1024);
+    for (size_t index = 0; index < items.size() && sources.size() < 1024; ++index)
     {
         std::wstring parent = WithoutExtendedPrefix(ParentDirectory(items[index].Target));
         StripTrailingSeparators(parent);
@@ -393,11 +453,15 @@ int StartNativeResume(const std::vector<ResumeItem>& items)
         const std::wstring sourceLeaf = PathLeaf(source);
         std::wstring target = WithoutExtendedPrefix(items[index].Target);
         StripTrailingSeparators(target);
+        // Later rows can name another destination. Resume the first group now
+        // and leave the rest recorded for the next start.
         if (items[index].Move != move || parent != directory || sourceLeaf.empty() ||
             !SameLeaf(sourceLeaf, PathLeaf(target)))
-            return 0;
+            break;
         sources.push_back(source);
     }
+    if (sources.empty())
+        return 0;
     std::vector<const wchar_t*> pointers(sources.size(), NULL);
     for (size_t index = 0; index < sources.size(); ++index)
         pointers[index] = sources[index].c_str();
@@ -481,6 +545,7 @@ void OperationJournalRecord(const char* kind, const char* source, const char* ta
         return;
     LockJournal();
     EnsureLoaded();
+    EnsureFormat();
     JournalItem item;
     item.Kind = CleanField(kind);
     item.State = CleanField(state);
@@ -489,6 +554,108 @@ void OperationJournalRecord(const char* kind, const char* source, const char* ta
     const std::string line = item.Kind + "\t" + item.State + "\t" + item.Source + "\t" + item.Target + "\n";
     if (AppendLine(line))
         JournalItems[ItemKey(item.Source, item.Target)] = item;
+    LeaveCriticalSection(&JournalLock);
+}
+
+void OperationJournalWriteOpen(const char* text)
+{
+    if (!Configuration.OperationJournal || text == NULL || text[0] == 0)
+        return;
+    LockJournal();
+    EnsureLoaded();
+    EnsureFormat();
+    const std::string input = text;
+    std::string block;
+    size_t lineStart = 0;
+    while (lineStart < input.size())
+    {
+        size_t lineEnd = input.find('\n', lineStart);
+        if (lineEnd == std::string::npos)
+            lineEnd = input.size();
+        const std::string line = input.substr(lineStart, lineEnd - lineStart);
+        lineStart = lineEnd < input.size() ? lineEnd + 1 : input.size();
+        const size_t first = line.find('\t');
+        const size_t second = first == std::string::npos ? std::string::npos : line.find('\t', first + 1);
+        const size_t third = second == std::string::npos ? std::string::npos : line.find('\t', second + 1);
+        if (first == std::string::npos || second == std::string::npos || third == std::string::npos)
+            continue;
+        JournalItem item;
+        item.Kind = CleanField(line.substr(0, first).c_str());
+        item.State = CleanField(line.substr(first + 1, second - first - 1).c_str());
+        item.Source = CleanPath(line.substr(second + 1, third - second - 1).c_str());
+        item.Target = CleanPath(line.substr(third + 1).c_str());
+        if (item.Source.empty())
+            continue;
+        block += item.Kind + "\t" + item.State + "\t" + item.Source + "\t" + item.Target + "\n";
+    }
+    if (!block.empty() && WriteJournal(block, true))
+    {
+        size_t stored = 0;
+        while (stored < block.size())
+        {
+            const size_t storedEnd = block.find('\n', stored);
+            if (storedEnd == std::string::npos)
+                break;
+            ApplyJournalLine(block.substr(stored, storedEnd - stored));
+            stored = storedEnd + 1;
+        }
+    }
+    else if (JournalFile != INVALID_HANDLE_VALUE)
+        FlushFileBuffers(JournalFile);
+    LeaveCriticalSection(&JournalLock);
+}
+
+void OperationJournalCommitOpen(const char* list)
+{
+    if (!Configuration.OperationJournal || list == NULL || list[0] == 0)
+        return;
+    LockJournal();
+    EnsureLoaded();
+    std::vector<std::string> roots;
+    const std::string input = list;
+    size_t lineStart = 0;
+    while (lineStart < input.size())
+    {
+        size_t lineEnd = input.find('\n', lineStart);
+        if (lineEnd == std::string::npos)
+            lineEnd = input.size();
+        const std::string line = input.substr(lineStart, lineEnd - lineStart);
+        lineStart = lineEnd < input.size() ? lineEnd + 1 : input.size();
+        const size_t tab = line.find('\t');
+        if (tab == std::string::npos)
+            continue;
+        const std::string source = CleanPath(line.substr(0, tab).c_str());
+        if (!source.empty())
+            roots.push_back(source);
+    }
+    std::string block;
+    std::vector<JournalItem> finished;
+    for (std::map<std::string, JournalItem>::const_iterator it = JournalItems.begin();
+         it != JournalItems.end(); ++it)
+    {
+        if (it->second.State != "open" && it->second.State != "pending")
+            continue;
+        bool covered = false;
+        for (size_t index = 0; index < roots.size(); ++index)
+        {
+            if (SameOrChildPath(roots[index], it->second.Source))
+            {
+                covered = true;
+                break;
+            }
+        }
+        if (!covered)
+            continue;
+        JournalItem item = it->second;
+        item.State = "committed";
+        finished.push_back(item);
+        block += item.Kind + "\t" + item.State + "\t" + item.Source + "\t" + item.Target + "\n";
+    }
+    if (!block.empty() && WriteJournal(block, true))
+    {
+        for (size_t index = 0; index < finished.size(); ++index)
+            JournalItems[ItemKey(finished[index].Source, finished[index].Target)] = finished[index];
+    }
     LeaveCriticalSection(&JournalLock);
 }
 
@@ -534,7 +701,18 @@ bool SourceStillExists(const JournalItem& item)
 {
     unsigned long long size = 0;
     bool directory = false;
-    return FileSize(WideOperationPath(item.Source), &size, &directory) == TRUE;
+    const std::wstring extended = WideOperationPath(item.Source);
+    if (FileSize(extended, &size, &directory))
+        return true;
+    std::wstring plain = extended;
+    if (plain.compare(0, 4, L"\\\\?\\") == 0)
+    {
+        if (plain.compare(4, 4, L"UNC\\") == 0)
+            plain = L"\\\\" + plain.substr(8);
+        else
+            plain = plain.substr(4);
+    }
+    return plain != extended && FileSize(plain, &size, &directory) == TRUE;
 }
 
 void OperationJournalDiscard()
@@ -583,7 +761,7 @@ void OperationJournalOfferRecovery(HWND parent)
     for (std::map<std::string, JournalItem>::const_iterator it = JournalItems.begin();
          it != JournalItems.end(); ++it)
     {
-        if (it->second.State == "pending")
+        if (it->second.State == "pending" || it->second.State == "open")
             ++pending;
         else if (it->second.State == "copied")
             ++copied;
@@ -626,6 +804,17 @@ void OperationJournalOfferRecovery(HWND parent)
         return;
 
     LockJournal();
+    bool resumeOpen = false;
+    for (std::map<std::string, JournalItem>::const_iterator it = JournalItems.begin();
+         it != JournalItems.end(); ++it)
+    {
+        if (it->second.State == "open" &&
+            (it->second.Kind == "copy" || it->second.Kind == "move" || it->second.Kind == "move-dir"))
+        {
+            resumeOpen = true;
+            break;
+        }
+    }
     std::vector<ResumeItem> resume;
     for (std::map<std::string, JournalItem>::iterator it = JournalItems.begin();
          it != JournalItems.end(); ++it)
@@ -643,7 +832,11 @@ void OperationJournalOfferRecovery(HWND parent)
             }
             continue;
         }
-        if (item.State != "pending" && item.State != "failed")
+        // An open row is the selected directory or file. Its child rows are
+        // resumed with it, so Yes does not start a separate copy for each file.
+        if (resumeOpen && item.State != "open")
+            continue;
+        if (item.State != "pending" && item.State != "failed" && item.State != "open")
             continue;
         if (item.Kind != "copy" && item.Kind != "move" && item.Kind != "move-dir")
         {
@@ -690,7 +883,8 @@ void OperationJournalOfferRecovery(HWND parent)
                                  FileSize(resume[index].Source, &sourceSize, &sourceDirectory) &&
                                  FileSize(resume[index].Target, &targetSize, &targetDirectory) &&
                                  !targetDirectory && targetSize > sourceSize;
-            item.State = finished || blocked ? (finished ? "committed" : "skipped") : "failed";
+            const bool wasOpen = item.State == "open";
+            item.State = finished || blocked ? (finished ? "committed" : "skipped") : (wasOpen ? "open" : "failed");
             RememberLocked(item);
         }
         LeaveCriticalSection(&JournalLock);

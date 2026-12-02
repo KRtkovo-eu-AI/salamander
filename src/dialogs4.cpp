@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Forget an old operation journal when recovery is enabled. | Turning the option on must not offer an operation from before it was enabled. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Add the interrupted-operation checkbox. | Recovery stays off until the user enables it on File Operations. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Keep WSL distributions off the Drive Bar until requested. | The Change Drive menu lists them without adding bar buttons by default. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-27 | Route the viewer's Configuration command to Internal Viewer settings. | Keep it out of the File Associations page after the tree moved. | https://github.com/KRtkovo-eu-AI/salamander/issues/861 | openrouter/openai/gpt-6-luna-pro |
@@ -24,6 +25,7 @@
 #include "usermenu.h"
 #include "edtlbwnd.h"
 #include "cfgdlg.h"
+#include "opjournal.h"
 #include "dialogs.h"
 #include "configstorage.h"
 #include "plugins.h"
@@ -1502,7 +1504,10 @@ void CCfgPageFileOperations::Transfer(CTransferInfo& ti)
 {
     ti.EditLine(IDC_COPYMOVE_SSD_PARALLEL, Configuration.CopyMoveSsdParallelFiles);
     ti.EditLine(IDC_COPYMOVE_NVME_PARALLEL, Configuration.CopyMoveNvmeParallelFiles);
+    const BOOL journalWasEnabled = Configuration.OperationJournal != 0;
     ti.CheckBox(IDC_OPERATION_JOURNAL, Configuration.OperationJournal);
+    if (ti.Type == ttDataFromWindow && !journalWasEnabled && Configuration.OperationJournal != 0)
+        OperationJournalDiscard();
     HWND hConflict = GetDlgItem(HWindow, IDC_COPYMOVE_CONFLICT_PREFERENCE);
     if (hConflict != NULL)
     {

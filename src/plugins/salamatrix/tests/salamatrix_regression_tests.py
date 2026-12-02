@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Require a journal header and an operation recorded before the first file. | A clean configuration must not offer an old failure, and killing a copy must leave a resumable row. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-12-02 | Require opt-in recovery, Discard, and a stripped directory path. | The journal stays off until File Operations enables it, and a trailing separator is not opened as a file. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-12-02 | Require a visible Yes/No recovery prompt that can resume. | A new configuration drops the old journal, and Yes starts the interrupted copy. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-12-02 | Require compact extension dialogs and a typed multiline editor. | The three packages place controls explicitly, and Enter inserts a line. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
@@ -3684,8 +3685,30 @@ def main() -> int:
         "Tree View does not route its context menu through the focused path")
     require(
         read("src/opjournal.cpp"),
-        r'state == "pending" \|\| state == "copied" \|\| state == "failed"',
+        r'state == "pending" \|\| state == "copied" \|\| state == "failed" \|\| state == "open"',
         "Operation recovery does not treat an unfinished copy as unresolved")
+    require(
+        read("src/opjournal.cpp"),
+        r"v2\\tformat",
+        "The operation journal does not identify records written by this build")
+    require(
+        read("src/opjournal.cpp"),
+        r"hadBytes && !JournalHasFormat\(\)\)\s*DeleteJournalFile",
+        "A journal written before the current header is offered as a failed operation")
+    require(
+        read("src/opjournal.cpp") + read("src/worker.cpp"),
+        r"OperationJournalWriteOpen.*?JournalRememberOpenOperation\(script\).*?"
+        r"if \(!Error && !\*dlgData\.CancelWorker && !journalOpenKeys\.empty\(\)\)\s*"
+        r"OperationJournalCommitOpen",
+        "A killed file operation does not leave the selected items recorded")
+    require(
+        read("src/salamdr1.cpp"),
+        r"currentCfgDoesNotExist \|\| !configLoaded\)\s*OperationJournalDiscard\(\)",
+        "A new configuration keeps an operation journal when its registry key opens")
+    require(
+        read("src/dialogs4.cpp"),
+        r"journalWasEnabled.*?ttDataFromWindow && !journalWasEnabled.*?OperationJournalDiscard\(\)",
+        "Enabling recovery keeps a journal written while the option was off")
     require(
         read("src/opjournal.cpp"),
         r'sprintf_s\(number, "%d", values\[used\]\)',

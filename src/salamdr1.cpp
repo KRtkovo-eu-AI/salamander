@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Drop the operation journal whenever the configuration is new. | A clean configuration whose registry key opens must not inherit an older journal. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Drop a leftover operation journal on a new configuration. | The first start with default settings does not offer recovery for an older profile. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-11-12 | Allow manual thin F5 pilot to use the existing test profile. | Run the protected-installation prototype without the automated private-hive fixture. | #731 | GPT-6 |
 // | 2026-11-12 | Isolate acceptance-test HKCU before application startup. | Avoid touching a user's configuration in the test-only host. | #731 | GPT-6 |
@@ -5658,9 +5659,14 @@ FIND_NEW_SLG_FILE:
                 // dialog with system dark mode active (not an upgrade/auto-import).
                 BOOL applyDefaultDarkScheme = DarkModeShouldUseDarkColors() && !autoImportConfig &&
                                               currentCfgDoesNotExist;
-                if (!MainWindow->LoadConfig(currentCfgDoesNotExist, !importCfgFromFileWasSkipped ? &cmdLineParams : NULL))
-                {
+                const BOOL configLoaded = MainWindow->LoadConfig(currentCfgDoesNotExist, !importCfgFromFileWasSkipped ? &cmdLineParams : NULL);
+                // The journal lives in APPDATA, not in the configuration key. A new
+                // configuration can still open that key, so drop the file whenever
+                // this start is using default settings.
+                if (currentCfgDoesNotExist || !configLoaded)
                     OperationJournalDiscard();
+                if (!configLoaded)
+                {
                     setActivePanelAndPanelPaths = TRUE;
                     UpdateDefaultColors(CurrentColors, MainWindow->HighlightMasks, FALSE, TRUE);
                     Plugins.CheckData();

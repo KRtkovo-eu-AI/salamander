@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Record a copy before its first file is transferred. | Killing the process during the operation leaves a record that the next start can resume. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Clone same-volume ReFS copies and journal each file. | Keep the ordinary copy loop as fallback and record an interrupted move before its source is removed. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-11-15 | Clarify protected worker fallback and dispatch. | Explain scoped retries and native operation handling. | #731 | GPT-6 |
 // | 2026-11-15 | Explain UAC paths in the native worker. | Document approval, handle ownership, and error boundaries. | #731 | GPT-6 |
@@ -153,9 +154,12 @@
 
 #include <Aclapi.h>
 #include <Ntsecapi.h>
+#include <algorithm>
 #include <deque>
 #include <exception>
 #include <new>
+#include <utility>
+#include <vector>
 
 // these functions have no header, we must load them dynamically
 NTQUERYINFORMATIONFILE DynNtQueryInformationFile = NULL;
@@ -14585,6 +14589,100 @@ static DWORD WINAPI ConflictScannerBody(void* parameter)
     return 0;
 }
 
+static BOOL JournalSourceIsParent(const std::string& parent, const std::string& child)
+{
+    if (parent.empty() || child.empty() || StrICmp(parent.c_str(), child.c_str()) == 0)
+        return FALSE;
+    std::string root = parent;
+    while (root.size() > 3 && (root.back() == '\\' || root.back() == '/'))
+        root.pop_back();
+    if ((root.back() == '\\' || root.back() == '/') && child.size() > root.size() &&
+        StrNICmp(root.c_str(), child.c_str(), (int)root.size()) == 0)
+        return TRUE;
+    if (root.size() >= child.size() || StrNICmp(root.c_str(), child.c_str(), (int)root.size()) != 0)
+        return FALSE;
+    const char separator = child[root.size()];
+    return separator == '\\' || separator == '/';
+}
+
+static bool JournalRootLess(const std::pair<std::string, std::string>& left,
+                            const std::pair<std::string, std::string>& right)
+{
+    const int compared = StrICmp(left.first.c_str(), right.first.c_str());
+    if (compared != 0)
+        return compared < 0;
+    return StrICmp(left.second.c_str(), right.second.c_str()) < 0;
+}
+
+// The selected directory or files are stored before the worker touches them.
+// A kill after this point still has a row to offer on the next start.
+static std::string JournalRememberOpenOperation(COperations* script)
+{
+    std::string keys;
+    if (script == NULL || !Configuration.OperationJournal)
+        return keys;
+    const char* operationKind = script->IsCopyOrMoveOperation ? (script->IsCopyOperation ? "copy" : "move") : "delete";
+    std::vector<std::pair<std::string, std::string>> rows;
+    std::vector<const char*> kinds;
+    for (int index = 0; index < script->Count; ++index)
+    {
+        const COperation& operation = script->At(index);
+        const BOOL deleteOperation = operation.Opcode == ocDeleteFile || operation.Opcode == ocDeleteDir ||
+                                     operation.Opcode == ocDeleteDirLink;
+        const BOOL copyMoveOperation = operation.Opcode == ocCopyFile || operation.Opcode == ocMoveFile ||
+                                       operation.Opcode == ocMoveDir || operation.Opcode == ocCreateDir ||
+                                       operation.Opcode == ocCopyProtectedTree;
+        if (script->IsCopyOrMoveOperation)
+        {
+            if (!copyMoveOperation)
+                continue;
+        }
+        else if (!deleteOperation)
+            continue;
+        if (operation.SourceName == NULL || operation.SourceName[0] == 0)
+            continue;
+        const char* kind = operationKind;
+        if (operation.Opcode == ocMoveDir)
+            kind = "move-dir";
+        else if (deleteOperation)
+            kind = "delete";
+        rows.push_back(std::make_pair(std::string(operation.SourceName),
+                                      operation.TargetName != NULL ? std::string(operation.TargetName) : std::string()));
+        kinds.push_back(kind);
+    }
+    if (rows.empty())
+        return keys;
+    std::vector<size_t> order(rows.size());
+    for (size_t index = 0; index < order.size(); ++index)
+        order[index] = index;
+    std::sort(order.begin(), order.end(), [&rows](size_t left, size_t right) {
+        return JournalRootLess(rows[left], rows[right]);
+    });
+    std::string block;
+    std::string topSource;
+    for (size_t position = 0; position < order.size(); ++position)
+    {
+        const size_t index = order[position];
+        const std::string& source = rows[index].first;
+        if (!topSource.empty() &&
+            (StrICmp(topSource.c_str(), source.c_str()) == 0 || JournalSourceIsParent(topSource, source)))
+            continue;
+        topSource = source;
+        block += kinds[index];
+        block += "\topen\t";
+        block += source;
+        block += '\t';
+        block += rows[index].second;
+        block += '\n';
+        keys += source;
+        keys += '\t';
+        keys += rows[index].second;
+        keys += '\n';
+    }
+    OperationJournalWriteOpen(block.c_str());
+    return keys;
+}
+
 unsigned ThreadWorkerBody(void* parameter)
 {
     CALL_STACK_MESSAGE1("ThreadWorkerBody()");
@@ -14636,6 +14734,7 @@ unsigned ThreadWorkerBody(void* parameter)
         !dlgData.PrepareRecycleMasks(errorPos))
         TRACE_E("Error in recycle-bin group mask.");
     COperations* script = data->Script;
+    const std::string journalOpenKeys = JournalRememberOpenOperation(script);
     dlgData.AsyncProgressPublication =
         script->CopyMoveConflictMode == CMCM_SCAN_AHEAD;
     HANDLE conflictScanner = NULL;
@@ -15280,6 +15379,8 @@ unsigned ThreadWorkerBody(void* parameter)
     dlgData.TransferJobs.clear();
     if (script->CopySource)
         script->CopySource->Session.reset();
+    if (!Error && !*dlgData.CancelWorker && !journalOpenKeys.empty())
+        OperationJournalCommitOpen(journalOpenKeys.c_str());
     OperationJournalSeal();
     *dlgData.CancelWorker = Error;                  // if this was triggered by Cancel, make that obvious ...
     SendMessage(hProgressDlg, WM_COMMAND, IDOK, 0); // we're done ...
