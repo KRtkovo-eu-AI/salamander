@@ -11,15 +11,15 @@
     "needFile": "Selecteer of activeer één bestand om te delen.",
     "needOneFile": "Deel één bestand tegelijk. Mappen en meerdere bestanden worden niet geüpload.",
     "foldersNotShared": "Mappen worden niet geüpload.",
-    "endpointPrompt": "HTTPS-adres van de dienst voor delen",
-    "tokenPrompt": "Bearer-token. Laat dit leeg als de dienst er geen vereist.",
+    "endpointPrompt": "HTTPS-adres",
+    "tokenPrompt": "Bearer-token",
     "endpointInvalid": "De dienst voor delen moet een https-adres zijn.",
     "confirm": "Dit bestand uploaden?\n\nBestand:\n{0}\n\nDienst:\n{1}\n\nHet bestand blijft op deze computer staan totdat u het uploaden bevestigt.",
     "uploading": "{0} uploaden",
     "cancelled": "Het uploaden is geannuleerd. Er is geen koppeling gemaakt.",
     "failedNoLink": "Het uploaden is mislukt. Er is geen koppeling gemaakt.\n\n{0}",
     "responseNoLink": "De dienst heeft geen https-koppeling teruggegeven. Er is geen koppeling gemaakt.",
-    "success": "Het bestand is geüpload. De koppeling staat hieronder en wordt ook als QR-code getoond.",
+    "success": "Het bestand is geüpload. Kopieer de koppeling of toon hem als QR-code.",
     "copied": "De koppeling is naar het klembord gekopieerd.",
     "qrSaved": "QR-code",
     "qrFailed": "De QR-code kon niet worden geopend.\n\n{0}",
@@ -27,6 +27,9 @@
     "close": "Sluiten",
     "copyLink": "Koppeling kopiëren",
     "configureSaved": "De dienst voor delen is opgeslagen in de instellingen van deze extensie.",
-    "lastMissing": "Er is nog geen deelkoppeling om te tonen."
+    "lastMissing": "Er is nog geen deelkoppeling om te tonen.",
+    "serviceHelp": "Verstuur het bestand met POST als aanvraagbody. De naam staat in X-File-Name en het token in Authorization: Bearer. Het antwoord is een JSON-veld url of de https-koppeling zelf.",
+    "showQr": "QR-code tonen",
+    "save": "Opslaan"
   }
 }

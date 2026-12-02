@@ -14,10 +14,10 @@
     "rulesInvalid": "En mappning är inte giltig. Kontrollera rad {0}.",
     "needPanels": "Öppna källan i den aktiva panelen och målet i den andra panelen.",
     "samePlace": "Målet måste ligga utanför källmappen.",
-    "tooMany": "Källan innehåller fler än 1024 filer. Begränsa mappen innan du planerar.",
+    "tooMany": "Källan innehåller fler än {0} filer. Begränsa mappen innan du planerar.",
     "noRules": "Lägg först till minst en giltig mappning.",
     "noMatches": "Ingen fil matchade mappningarna.",
-    "previewIntro": "Granska varje flytt innan något ändras. Tomma källmappar lämnas kvar.",
+    "previewIntro": "Källa: {0}\nMål: {1}\nKlara: {2}. Blockerade: {3}. Tomma mappar blir kvar.",
     "conflict": "Konflikt",
     "exists": "Målet finns",
     "reversible": "Vändbar",
@@ -26,10 +26,13 @@
     "planBusy": "En tidigare plan har fortfarande en pågående flytt. Stäm av den innan du tillämpar en annan plan.",
     "dirsFailed": "En målmapp kunde inte skapas. Inga filer flyttades.",
     "applyFailed": "Flytten startade inte ({0}). Ingen fil rapporterades som flyttad.",
-    "applyStarted": "Den inbyggda flyttdialogen har startats. Antal filer: {0}. Destinationsgrupper som finns kvar i planen: {1}. Stäm av när flytten är klar och tillämpa sedan igen för nästa grupp. Tomma mappar tas inte bort.",
+    "applyStarted": "Flyttade: {0}\nOförändrade: {1}\nMisslyckades: {2}\n\nTomma källmappar togs inte bort.",
     "planMissing": "Ingen mappplan hittades.",
     "reconcileBody": "Genomfört: {0}\nFortfarande väntande: {1}\nSaknas: {2}\n\nTomma källmappar togs inte bort.",
     "close": "Stäng",
-    "save": "Spara"
+    "save": "Spara",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "Markeringen är för stor att planera. Markera färre objekt eller rensa markeringen för att planera hela mappen.",
+    "cancelledMove": "Flytten avbröts.\nFlyttade: {0}\nOförändrade: {1}\nMisslyckades: {2}\n\nFiler som redan flyttats stannar på den nya platsen."
   }
 }

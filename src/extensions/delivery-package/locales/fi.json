@@ -31,6 +31,11 @@
     "verifyMismatch": "Nämä tiedostot puuttuvat tai eivät täsmää:\n{0}",
     "close": "Sulje",
     "save": "Tallenna",
-    "build": "Koosta"
+    "build": "Koosta",
+    "summary": "Lähde: {0}\nKohde: {1}\nTiedostoja: {2}. Ongelmia: {3}.",
+    "scanSummary": "Tiedostoja: {0}. Ongelmia: {1}.",
+    "moreItems": "Luettelo on lyhennetty. Kaikki {0} tiedostoa kuuluvat silti pakettiin.",
+    "tooMany": "Kansio sisältää yli {0} tiedostoa. Rajaa se ennen tarkistusta.",
+    "selectionTruncated": "Valinta on liian suuri tarkistettavaksi. Valitse vähemmän kohteita tai poista valinta, jotta koko kansio tarkistetaan."
   }
 }

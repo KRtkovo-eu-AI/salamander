@@ -14,10 +14,10 @@
     "rulesInvalid": "Egy hozzárendelés érvénytelen. Ellenőrizze a(z) {0}. sort.",
     "needPanels": "A forrást nyissa meg az aktív panelen, a célt pedig a másikon.",
     "samePlace": "A célnak a forrásmappán kívül kell lennie.",
-    "tooMany": "A forrás több mint 1024 fájlt tartalmaz. Szűkítse a mappát a tervezés előtt.",
+    "tooMany": "A forrás több mint {0} fájlt tartalmaz. A tervezés előtt szűkítse a mappát.",
     "noRules": "Először adjon meg legalább egy érvényes hozzárendelést.",
     "noMatches": "Egy fájl sem felelt meg a hozzárendeléseknek.",
-    "previewIntro": "Minden áthelyezést nézzen át, mielőtt bármi megváltozna. Az üres forrásmappák a helyükön maradnak.",
+    "previewIntro": "Forrás: {0}\nCél: {1}\nKész: {2}. Blokkolt: {3}. Az üres mappák megmaradnak.",
     "conflict": "Ütközés",
     "exists": "A cél már létezik",
     "reversible": "Visszavonható",
@@ -26,10 +26,13 @@
     "planBusy": "Egy korábbi tervben még tart egy áthelyezés. Egyeztesse, mielőtt másik tervet alkalmaz.",
     "dirsFailed": "Egy célmappát nem sikerült létrehozni. Egy fájl sem lett áthelyezve.",
     "applyFailed": "Az áthelyezés nem indult el ({0}). Egy fájl sem lett áthelyezettként jelentve.",
-    "applyStarted": "Elindult a natív áthelyezési párbeszédpanel {0} fájlhoz. A tervben még {1} célcsoport maradt. Az áthelyezés befejezése után egyeztesse a tervet, majd alkalmazza újra a következő csoportra. Az üres mappák nem törlődnek.",
+    "applyStarted": "Áthelyezve: {0}\nVáltozatlan: {1}\nSikertelen: {2}\n\nAz üres forrásmappák nem lettek törölve.",
     "planMissing": "Nem található mappaterv.",
     "reconcileBody": "Végrehajtva: {0}\nMég függőben: {1}\nHiányzik: {2}\n\nAz üres forrásmappák nem lettek eltávolítva.",
     "close": "Bezárás",
-    "save": "Mentés"
+    "save": "Mentés",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "A kijelölés túl nagy a tervezéshez. Jelöljön ki kevesebb elemet, vagy törölje a kijelölést a teljes mappa tervezéséhez.",
+    "cancelledMove": "Az áthelyezés megszakadt.\nÁthelyezve: {0}\nVáltozatlan: {1}\nSikertelen: {2}\n\nA már áthelyezett fájlok az új helyükön maradnak."
   }
 }

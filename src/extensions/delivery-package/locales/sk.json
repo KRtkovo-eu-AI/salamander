@@ -31,6 +31,11 @@
     "verifyMismatch": "Tieto súbory chýbajú alebo sa nezhodujú:\n{0}",
     "close": "Zavrieť",
     "save": "Uložiť",
-    "build": "Zostaviť"
+    "build": "Zostaviť",
+    "summary": "Zdroj: {0}\nCieľ: {1}\nSúbory: {2}. Problémy: {3}.",
+    "scanSummary": "Súbory: {0}. Problémy: {1}.",
+    "moreItems": "Zoznam je skrátený. V balíku je aj tak všetkých {0} súborov.",
+    "tooMany": "Priečinok obsahuje viac než {0} súborov. Pred kontrolou ho zúžte.",
+    "selectionTruncated": "Výber je na kontrolu príliš veľký. Vyberte menej položiek, alebo výber zrušte a skontrolujte celý priečinok."
   }
 }

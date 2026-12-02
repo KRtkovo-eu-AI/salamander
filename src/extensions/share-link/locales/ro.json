@@ -11,15 +11,15 @@
     "needFile": "Selectați sau focalizați un fișier pentru partajare.",
     "needOneFile": "Partajați câte un fișier. Folderele și mai multe fișiere nu sunt încărcate.",
     "foldersNotShared": "Folderele nu sunt încărcate.",
-    "endpointPrompt": "Adresa HTTPS a serviciului de partajare",
-    "tokenPrompt": "Token Bearer. Lăsați gol dacă serviciul nu cere unul.",
+    "endpointPrompt": "Adresă HTTPS",
+    "tokenPrompt": "Token Bearer",
     "endpointInvalid": "Serviciul de partajare trebuie să fie o adresă https.",
     "confirm": "Încărcați acest fișier?\n\nFișier:\n{0}\n\nServiciu:\n{1}\n\nFișierul rămâne pe acest calculator până când confirmați.",
     "uploading": "Se încarcă {0}",
     "cancelled": "Încărcarea a fost anulată. Nu a fost creată nicio legătură.",
     "failedNoLink": "Încărcarea a eșuat. Nu a fost creată nicio legătură.\n\n{0}",
     "responseNoLink": "Serviciul nu a returnat o legătură https. Nu a fost creată nicio legătură.",
-    "success": "Fișierul a fost încărcat. Legătura este afișată mai jos și ca cod QR.",
+    "success": "Fișierul a fost încărcat. Copiați legătura sau afișați-o ca cod QR.",
     "copied": "Legătura a fost copiată în clipboard.",
     "qrSaved": "Cod QR",
     "qrFailed": "Codul QR nu a putut fi deschis.\n\n{0}",
@@ -27,6 +27,9 @@
     "close": "Închide",
     "copyLink": "Copiază legătura",
     "configureSaved": "Serviciul de partajare a fost salvat în setările acestei extensii.",
-    "lastMissing": "Nu există încă o legătură partajată de afișat."
+    "lastMissing": "Nu există încă o legătură partajată de afișat.",
+    "serviceHelp": "Trimiteți fișierul prin POST ca corp al cererii. Numele intră în X-File-Name, iar tokenul în Authorization: Bearer. Răspunsul este un câmp JSON url sau legătura https.",
+    "showQr": "Afișează codul QR",
+    "save": "Salvează"
   }
 }

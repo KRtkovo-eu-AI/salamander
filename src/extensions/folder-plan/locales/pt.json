@@ -14,10 +14,10 @@
     "rulesInvalid": "Um mapeamento não é válido. Verifique a linha {0}.",
     "needPanels": "Abra a origem no painel ativo e o destino no outro painel.",
     "samePlace": "O destino tem de estar fora da pasta de origem.",
-    "tooMany": "A origem contém mais de 1024 ficheiros. Restrinja a pasta antes de planear.",
+    "tooMany": "A origem contém mais de {0} ficheiros. Reduza a pasta antes de planear.",
     "noRules": "Adicione primeiro pelo menos um mapeamento válido.",
     "noMatches": "Nenhum ficheiro correspondeu aos mapeamentos.",
-    "previewIntro": "Reveja cada movimentação antes de qualquer alteração. As pastas de origem vazias ficam no lugar.",
+    "previewIntro": "Origem: {0}\nDestino: {1}\nProntos: {2}. Bloqueados: {3}. As pastas vazias ficam.",
     "conflict": "Conflito",
     "exists": "O destino já existe",
     "reversible": "Reversível",
@@ -26,10 +26,13 @@
     "planBusy": "Um plano anterior ainda tem uma movimentação em curso. Reconcilie-o antes de aplicar outro plano.",
     "dirsFailed": "Não foi possível criar uma pasta de destino. Nenhum ficheiro foi movido.",
     "applyFailed": "A movimentação não foi iniciada ({0}). Nenhum ficheiro foi indicado como movido.",
-    "applyStarted": "A caixa de diálogo nativa de mover foi iniciada para {0} ficheiros. No plano permanecem {1} grupos de destino. Reconcilie depois de a movimentação terminar e aplique de novo para o grupo seguinte. As pastas vazias não são removidas.",
+    "applyStarted": "Movidos: {0}\nSem alteração: {1}\nFalhas: {2}\n\nAs pastas de origem vazias não foram removidas.",
     "planMissing": "Não foi encontrado nenhum plano de pastas.",
     "reconcileBody": "Concluídos: {0}\nAinda pendentes: {1}\nEm falta: {2}\n\nAs pastas de origem vazias não foram removidas.",
     "close": "Fechar",
-    "save": "Guardar"
+    "save": "Guardar",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "A seleção é grande demais para planear. Selecione menos itens ou limpe a seleção para planear a pasta inteira.",
+    "cancelledMove": "A movimentação foi cancelada.\nMovidos: {0}\nSem alteração: {1}\nFalhas: {2}\n\nOs ficheiros já movidos ficam no novo local."
   }
 }

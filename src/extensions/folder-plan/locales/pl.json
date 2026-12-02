@@ -14,10 +14,10 @@
     "rulesInvalid": "Przypisanie jest nieprawidłowe. Sprawdź wiersz {0}.",
     "needPanels": "Otwórz źródło w aktywnym panelu, a miejsce docelowe w drugim panelu.",
     "samePlace": "Miejsce docelowe musi znajdować się poza folderem źródłowym.",
-    "tooMany": "Źródło zawiera ponad 1024 pliki. Przed planowaniem wybierz mniejszy folder.",
+    "tooMany": "Źródło zawiera więcej niż {0} plików. Przed planowaniem zawęź folder.",
     "noRules": "Najpierw dodaj co najmniej jedno poprawne przypisanie.",
     "noMatches": "Żaden plik nie pasuje do przypisań.",
-    "previewIntro": "Sprawdź każde przeniesienie, zanim cokolwiek zostanie zmienione. Puste foldery źródłowe pozostają na miejscu.",
+    "previewIntro": "Źródło: {0}\nCel: {1}\nGotowe: {2}. Zablokowane: {3}. Puste foldery zostają.",
     "conflict": "Konflikt",
     "exists": "Miejsce docelowe istnieje",
     "reversible": "Odwracalny",
@@ -26,10 +26,13 @@
     "planBusy": "Poprzedni plan nadal ma przeniesienie w toku. Uzgodnij go, zanim zastosujesz inny plan.",
     "dirsFailed": "Nie można utworzyć folderu docelowego. Żadne pliki nie zostały przeniesione.",
     "applyFailed": "Przeniesienie nie zostało uruchomione ({0}). Żaden plik nie został zgłoszony jako przeniesiony.",
-    "applyStarted": "Wbudowane okno przenoszenia zostało uruchomione dla plików ({0}). W planie pozostają grupy docelowe ({1}). Po zakończeniu przenoszenia uzgodnij plan, a potem zastosuj go ponownie dla następnej grupy. Puste foldery nie są usuwane.",
+    "applyStarted": "Przeniesiono: {0}\nBez zmian: {1}\nNiepowodzenie: {2}\n\nPuste foldery źródłowe nie zostały usunięte.",
     "planMissing": "Nie znaleziono planu folderu.",
     "reconcileBody": "Przeniesione: {0}\nNadal oczekuje: {1}\nBrakuje: {2}\n\nPuste foldery źródłowe nie zostały usunięte.",
     "close": "Zamknij",
-    "save": "Zapisz"
+    "save": "Zapisz",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "Zaznaczenie jest za duże do zaplanowania. Zaznacz mniej elementów albo wyczyść zaznaczenie, aby zaplanować cały folder.",
+    "cancelledMove": "Przenoszenie zostało anulowane.\nPrzeniesiono: {0}\nBez zmian: {1}\nNiepowodzenie: {2}\n\nJuż przeniesione pliki zostają w nowym miejscu."
   }
 }

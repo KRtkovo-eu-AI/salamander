@@ -31,6 +31,11 @@
     "verifyMismatch": "Questi file mancano o non corrispondono:\n{0}",
     "close": "Chiudi",
     "save": "Salva",
-    "build": "Crea"
+    "build": "Crea",
+    "summary": "Origine: {0}\nDestinazione: {1}\nFile: {2}. Problemi: {3}.",
+    "scanSummary": "File: {0}. Problemi: {1}.",
+    "moreItems": "Questo elenco è abbreviato. Tutti i {0} file fanno comunque parte del pacchetto.",
+    "tooMany": "La cartella contiene più di {0} file. Restringila prima dell'analisi.",
+    "selectionTruncated": "La selezione è troppo grande da analizzare. Seleziona meno elementi oppure annulla la selezione per analizzare l'intera cartella."
   }
 }

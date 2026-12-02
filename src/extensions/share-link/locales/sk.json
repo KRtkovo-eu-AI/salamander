@@ -11,15 +11,15 @@
     "needFile": "Vyberte alebo zamerajte jeden súbor na zdieľanie.",
     "needOneFile": "Zdieľať sa dá len jeden súbor naraz. Priečinky ani viac súborov sa nenahrávajú.",
     "foldersNotShared": "Priečinky sa nenahrávajú.",
-    "endpointPrompt": "Adresa HTTPS služby na zdieľanie",
-    "tokenPrompt": "Prístupový token Bearer. Nechajte prázdne, ak ho služba nevyžaduje.",
+    "endpointPrompt": "Adresa HTTPS",
+    "tokenPrompt": "Token Bearer",
     "endpointInvalid": "Služba na zdieľanie musí mať adresu https.",
     "confirm": "Nahrať tento súbor?\n\nSúbor:\n{0}\n\nSlužba:\n{1}\n\nSúbor zostane v tomto počítači, kým nahratie nepotvrdíte.",
     "uploading": "Nahrávanie {0}",
     "cancelled": "Nahrávanie bolo zrušené. Žiadny odkaz nevznikol.",
     "failedNoLink": "Nahrávanie zlyhalo. Žiadny odkaz nevznikol.\n\n{0}",
     "responseNoLink": "Služba nevrátila odkaz vo formáte https. Žiadny odkaz nevznikol.",
-    "success": "Súbor bol nahraný. Odkaz je zobrazený nižšie a aj ako QR kód.",
+    "success": "Súbor bol nahraný. Odkaz môžete skopírovať, alebo ho zobraziť ako QR kód.",
     "copied": "Odkaz bol skopírovaný do schránky.",
     "qrSaved": "QR kód",
     "qrFailed": "QR kód sa nepodarilo otvoriť.\n\n{0}",
@@ -27,6 +27,9 @@
     "close": "Zavrieť",
     "copyLink": "Kopírovať odkaz",
     "configureSaved": "Služba na zdieľanie bola uložená v nastaveniach tohto rozšírenia.",
-    "lastMissing": "Zatiaľ nie je k dispozícii žiadny zdieľaný odkaz."
+    "lastMissing": "Zatiaľ nie je k dispozícii žiadny zdieľaný odkaz.",
+    "serviceHelp": "Súbor odošlite metódou POST ako telo požiadavky. Jeho názov patrí do hlavičky X-File-Name a token do Authorization: Bearer. Odpoveď je pole url v JSON, alebo samotný odkaz https.",
+    "showQr": "Zobraziť QR kód",
+    "save": "Uložiť"
   }
 }

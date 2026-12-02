@@ -31,6 +31,11 @@
     "verifyMismatch": "Aceste fișiere lipsesc sau nu corespund:\n{0}",
     "close": "Închide",
     "save": "Salvează",
-    "build": "Construiește"
+    "build": "Construiește",
+    "summary": "Sursă: {0}\nDestinație: {1}\nFișiere: {2}. Probleme: {3}.",
+    "scanSummary": "Fișiere: {0}. Probleme: {1}.",
+    "moreItems": "Lista este scurtată. Toate cele {0} fișiere fac totuși parte din pachet.",
+    "tooMany": "Folderul conține mai mult de {0} fișiere. Restrângeți-l înainte de scanare.",
+    "selectionTruncated": "Selecția este prea mare pentru scanare. Selectați mai puține elemente sau anulați selecția pentru a scana tot folderul."
   }
 }

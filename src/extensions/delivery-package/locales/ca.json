@@ -31,6 +31,11 @@
     "verifyMismatch": "Aquests fitxers falten o no coincideixen:\n{0}",
     "close": "Tanca",
     "save": "Desa",
-    "build": "Construeix"
+    "build": "Construeix",
+    "summary": "Origen: {0}\nDestinació: {1}\nFitxers: {2}. Problemes: {3}.",
+    "scanSummary": "Fitxers: {0}. Problemes: {1}.",
+    "moreItems": "Aquesta llista és abreujada. Els {0} fitxers continuen formant part del paquet.",
+    "tooMany": "La carpeta conté més de {0} fitxers. Reduïu-la abans d'analitzar-la.",
+    "selectionTruncated": "La selecció és massa gran per analitzar-la. Seleccioneu menys elements o buideu la selecció per analitzar tota la carpeta."
   }
 }

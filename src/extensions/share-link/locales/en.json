@@ -11,15 +11,15 @@
     "needFile": "Select or focus one file to share.",
     "needOneFile": "Share one file at a time. Folders and multiple files are not uploaded.",
     "foldersNotShared": "Folders are not uploaded.",
-    "endpointPrompt": "HTTPS address of the sharing service",
-    "tokenPrompt": "Bearer token. Leave this empty when the service does not require one.",
+    "endpointPrompt": "HTTPS address",
+    "tokenPrompt": "Bearer token",
     "endpointInvalid": "The sharing service must be an https address.",
     "confirm": "Upload this file?\n\nFile:\n{0}\n\nService:\n{1}\n\nThe file stays on this computer until you confirm.",
     "uploading": "Uploading {0}",
     "cancelled": "The upload was cancelled. No link was created.",
     "failedNoLink": "The upload failed. No link was created.\n\n{0}",
     "responseNoLink": "The service did not return an https link. No link was created.",
-    "success": "The file was uploaded. The link is shown below and as a QR code.",
+    "success": "The file was uploaded. Copy the link, or show it as a QR code.",
     "copied": "The link was copied to the clipboard.",
     "qrSaved": "QR code",
     "qrFailed": "The QR code could not be opened.\n\n{0}",
@@ -27,6 +27,9 @@
     "close": "Close",
     "copyLink": "Copy link",
     "configureSaved": "The sharing service was saved in this extension's settings.",
-    "lastMissing": "There is no shared link to show yet."
+    "lastMissing": "There is no shared link to show yet.",
+    "serviceHelp": "POST the file as the request body. Send its name in X-File-Name and the token as Authorization: Bearer. The response is a JSON url field or the https link itself.",
+    "showQr": "Show QR code",
+    "save": "Save"
   }
 }

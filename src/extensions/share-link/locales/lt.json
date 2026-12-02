@@ -11,15 +11,15 @@
     "needFile": "Pažymėkite arba fokusuokite vieną failą, kurį norite bendrinti.",
     "needOneFile": "Bendrinkite po vieną failą. Aplankai ir keli failai neįkeliami.",
     "foldersNotShared": "Aplankai neįkeliami.",
-    "endpointPrompt": "Bendrinimo paslaugos HTTPS adresas",
-    "tokenPrompt": "Bearer prieigos raktas. Palikite tuščią, jei paslauga jo nereikalauja.",
+    "endpointPrompt": "HTTPS adresas",
+    "tokenPrompt": "Bearer raktas",
     "endpointInvalid": "Bendrinimo paslauga turi būti https adresas.",
     "confirm": "Įkelti šį failą?\n\nFailas:\n{0}\n\nPaslauga:\n{1}\n\nFailas lieka šiame kompiuteryje, kol patvirtinsite.",
     "uploading": "Įkeliama {0}",
     "cancelled": "Įkėlimas atšauktas. Nuoroda nesukurta.",
     "failedNoLink": "Įkėlimas nepavyko. Nuoroda nesukurta.\n\n{0}",
     "responseNoLink": "Paslauga negrąžino https nuorodos. Nuoroda nesukurta.",
-    "success": "Failas įkeltas. Nuoroda rodoma toliau ir kaip QR kodas.",
+    "success": "Failas išsiųstas. Nukopijuokite nuorodą arba parodykite ją kaip QR kodą.",
     "copied": "Nuoroda nukopijuota į iškarpinę.",
     "qrSaved": "QR kodas",
     "qrFailed": "Nepavyko atidaryti QR kodo.\n\n{0}",
@@ -27,6 +27,9 @@
     "close": "Uždaryti",
     "copyLink": "Kopijuoti nuorodą",
     "configureSaved": "Bendrinimo paslauga įrašyta šio plėtinio parametruose.",
-    "lastMissing": "Dar nėra bendrinamos nuorodos, kurią būtų galima parodyti."
+    "lastMissing": "Dar nėra bendrinamos nuorodos, kurią būtų galima parodyti.",
+    "serviceHelp": "Siųskite failą POST užklausos turiniu. Pavadinimas rašomas į X-File-Name, o raktas į Authorization: Bearer. Atsakas yra JSON laukas url arba pati https nuoroda.",
+    "showQr": "Rodyti QR kodą",
+    "save": "Įrašyti"
   }
 }

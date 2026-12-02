@@ -31,6 +31,11 @@
     "verifyMismatch": "Berkas berikut hilang atau tidak cocok:\n{0}",
     "close": "Tutup",
     "save": "Simpan",
-    "build": "Bangun"
+    "build": "Bangun",
+    "summary": "Sumber: {0}\nTujuan: {1}\nBerkas: {2}. Masalah: {3}.",
+    "scanSummary": "Berkas: {0}. Masalah: {1}.",
+    "moreItems": "Daftar ini dipersingkat. Semua {0} berkas tetap menjadi bagian paket.",
+    "tooMany": "Folder berisi lebih dari {0} berkas. Persempit sebelum memindai.",
+    "selectionTruncated": "Pilihan terlalu besar untuk dipindai. Pilih lebih sedikit item, atau hapus pilihan untuk memindai seluruh folder."
   }
 }

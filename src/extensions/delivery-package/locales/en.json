@@ -31,6 +31,11 @@
     "verifyMismatch": "These files are missing or do not match:\n{0}",
     "close": "Close",
     "save": "Save",
-    "build": "Build"
+    "build": "Build",
+    "summary": "Source: {0}\nDestination: {1}\nFiles: {2}. Problems: {3}.",
+    "scanSummary": "Files: {0}. Problems: {1}.",
+    "moreItems": "This list is shortened. All {0} files are still part of the package.",
+    "tooMany": "The folder contains more than {0} files. Narrow it before scanning.",
+    "selectionTruncated": "The selection is too large to scan. Select fewer items, or clear the selection to scan the whole folder."
   }
 }

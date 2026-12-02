@@ -14,10 +14,10 @@
     "rulesInvalid": "En tilknytning er ikke gyldig. Kontrollér linje {0}.",
     "needPanels": "Åbn kilden i det aktive panel og destinationen i det andet panel.",
     "samePlace": "Destinationen skal ligge uden for kildemappen.",
-    "tooMany": "Kilden indeholder flere end 1024 filer. Indsnævr mappen, før du planlægger.",
+    "tooMany": "Kilden indeholder mere end {0} filer. Begræns mappen, før du planlægger.",
     "noRules": "Tilføj mindst én gyldig tilknytning først.",
     "noMatches": "Ingen fil matchede tilknytningerne.",
-    "previewIntro": "Gennemgå alle flytninger, før noget ændres. Tomme kildemapper bliver stående.",
+    "previewIntro": "Kilde: {0}\nDestination: {1}\nKlar: {2}. Blokeret: {3}. Tomme mapper bliver.",
     "conflict": "Konflikt",
     "exists": "Destinationen findes",
     "reversible": "Vendbar",
@@ -26,10 +26,13 @@
     "planBusy": "En tidligere plan har stadig en flytning i gang. Afstem den, før du anvender en anden plan.",
     "dirsFailed": "En destinationsmappe kunne ikke oprettes. Der blev ikke flyttet nogen filer.",
     "applyFailed": "Flytningen blev ikke startet ({0}). Ingen fil blev meldt som flyttet.",
-    "applyStarted": "Den indbyggede flyttedialog er startet. Antal filer: {0}. Destinationsgrupper, der stadig er i planen: {1}. Afstem, når flytningen er færdig, og anvend derefter igen for næste gruppe. Tomme mapper fjernes ikke.",
+    "applyStarted": "Flyttet: {0}\nUændret: {1}\nMislykkedes: {2}\n\nTomme kildemapper blev ikke fjernet.",
     "planMissing": "Der blev ikke fundet nogen mappeplan.",
     "reconcileBody": "Gennemført: {0}\nStadig afventende: {1}\nMangler: {2}\n\nTomme kildemapper blev ikke fjernet.",
     "close": "Luk",
-    "save": "Gem"
+    "save": "Gem",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "Markeringen er for stor til at planlægge. Markér færre elementer, eller ryd markeringen for at planlægge hele mappen.",
+    "cancelledMove": "Flytningen blev annulleret.\nFlyttet: {0}\nUændret: {1}\nMislykkedes: {2}\n\nFiler, der allerede er flyttet, bliver på det nye sted."
   }
 }

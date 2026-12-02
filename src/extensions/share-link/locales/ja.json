@@ -11,15 +11,15 @@
     "needFile": "共有するファイルを 1 つ選択するか、そのファイルにフォーカスしてください。",
     "needOneFile": "一度に共有できるファイルは 1 つだけです。フォルダーと複数のファイルはアップロードされません。",
     "foldersNotShared": "フォルダーはアップロードされません。",
-    "endpointPrompt": "共有サービスの HTTPS アドレス",
-    "tokenPrompt": "Bearer トークン。サービスがトークンを要求しない場合は、空のままにしてください。",
+    "endpointPrompt": "HTTPS アドレス",
+    "tokenPrompt": "Bearer トークン",
     "endpointInvalid": "共有サービスは https アドレスである必要があります。",
     "confirm": "このファイルをアップロードしますか?\n\nファイル:\n{0}\n\nサービス:\n{1}\n\n確認するまで、ファイルはこのコンピューターに残ります。",
     "uploading": "{0} をアップロードしています",
     "cancelled": "アップロードはキャンセルされました。リンクは作成されませんでした。",
     "failedNoLink": "アップロードに失敗しました。リンクは作成されませんでした。\n\n{0}",
     "responseNoLink": "サービスは https リンクを返しませんでした。リンクは作成されませんでした。",
-    "success": "ファイルをアップロードしました。リンクは下に表示され、QR コードとしても表示されます。",
+    "success": "ファイルをアップロードしました。リンクをコピーするか、QR コードで表示します。",
     "copied": "リンクをクリップボードにコピーしました。",
     "qrSaved": "QR コード",
     "qrFailed": "QR コードを開けませんでした。\n\n{0}",
@@ -27,6 +27,9 @@
     "close": "閉じる",
     "copyLink": "リンクをコピー",
     "configureSaved": "共有サービスを、この拡張機能の設定に保存しました。",
-    "lastMissing": "表示できる共有リンクはまだありません。"
+    "lastMissing": "表示できる共有リンクはまだありません。",
+    "serviceHelp": "ファイルは POST の本文として送ります。名前は X-File-Name、トークンは Authorization: Bearer です。応答は JSON の url か、https のリンクそのものです。",
+    "showQr": "QR コードを表示",
+    "save": "保存"
   }
 }

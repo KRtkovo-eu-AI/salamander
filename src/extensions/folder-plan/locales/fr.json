@@ -14,10 +14,10 @@
     "rulesInvalid": "Une association n’est pas valide. Vérifiez la ligne {0}.",
     "needPanels": "Ouvrez la source dans le panneau actif et la destination dans l’autre panneau.",
     "samePlace": "La destination doit se trouver hors du dossier source.",
-    "tooMany": "La source contient plus de 1024 fichiers. Choisissez un dossier plus petit avant de planifier.",
+    "tooMany": "La source contient plus de {0} fichiers. Restreignez le dossier avant de planifier.",
     "noRules": "Ajoutez d’abord au moins une association valide.",
     "noMatches": "Aucun fichier ne correspond aux associations.",
-    "previewIntro": "Vérifiez chaque déplacement avant que quoi que ce soit ne change. Les dossiers source vides restent en place.",
+    "previewIntro": "Source : {0}\nDestination : {1}\nPrêts : {2}. Bloqués : {3}. Les dossiers vides restent.",
     "conflict": "Conflit",
     "exists": "La destination existe",
     "reversible": "Réversible",
@@ -26,10 +26,13 @@
     "planBusy": "Un plan précédent a encore un déplacement en cours. Rapprochez-le avant d’en appliquer un autre.",
     "dirsFailed": "Un dossier de destination n’a pas pu être créé. Aucun fichier n’a été déplacé.",
     "applyFailed": "Le déplacement n’a pas démarré ({0}). Aucun fichier n’a été signalé comme déplacé.",
-    "applyStarted": "La boîte de dialogue intégrée de déplacement a démarré pour {0} fichiers. Il reste {1} groupes de destination dans le plan. Rapprochez le plan une fois le déplacement terminé, puis appliquez-le de nouveau pour le groupe suivant. Les dossiers vides ne sont pas supprimés.",
+    "applyStarted": "Déplacés : {0}\nInchangés : {1}\nÉchecs : {2}\n\nLes dossiers source vides n'ont pas été supprimés.",
     "planMissing": "Aucun plan de dossier n’a été trouvé.",
     "reconcileBody": "Déplacés : {0}\nEncore en attente : {1}\nAbsents : {2}\n\nLes dossiers source vides n’ont pas été supprimés.",
     "close": "Fermer",
-    "save": "Enregistrer"
+    "save": "Enregistrer",
+    "groupLine": "{0} : {1}",
+    "selectionTruncated": "La sélection est trop grande pour être planifiée. Sélectionnez moins d'éléments, ou annulez la sélection pour planifier tout le dossier.",
+    "cancelledMove": "Le déplacement a été annulé.\nDéplacés : {0}\nInchangés : {1}\nÉchecs : {2}\n\nLes fichiers déjà déplacés restent à leur nouvel emplacement."
   }
 }

@@ -14,10 +14,10 @@
     "rulesInvalid": "A mapping is not valid. Check line {0}.",
     "needPanels": "Open the source in the active panel and the destination in the other panel.",
     "samePlace": "The destination must be outside the source folder.",
-    "tooMany": "The source contains more than 1024 files. Narrow the folder before planning.",
+    "tooMany": "The source contains more than {0} files. Narrow the folder before planning.",
     "noRules": "Add at least one valid mapping first.",
     "noMatches": "No file matched the mappings.",
-    "previewIntro": "Review every move before anything is changed. Empty source folders are left in place.",
+    "previewIntro": "Source: {0}\nDestination: {1}\nReady: {2}. Blocked: {3}. Empty folders stay.",
     "conflict": "Conflict",
     "exists": "Destination exists",
     "reversible": "Reversible",
@@ -26,10 +26,13 @@
     "planBusy": "A previous plan still has a move in progress. Reconcile it before applying another plan.",
     "dirsFailed": "A destination folder could not be created. No files were moved.",
     "applyFailed": "The move did not start ({0}). No file was reported as moved.",
-    "applyStarted": "The native move dialog started for {0} file(s). {1} destination group(s) remain in the plan. Reconcile after the move finishes, then apply again for the next group. Empty folders are not removed.",
+    "applyStarted": "Moved: {0}\nLeft unchanged: {1}\nFailed: {2}\n\nEmpty source folders were not removed.",
     "planMissing": "No folder plan was found.",
     "reconcileBody": "Committed: {0}\nStill pending: {1}\nMissing: {2}\n\nEmpty source folders were not removed.",
     "close": "Close",
-    "save": "Save"
+    "save": "Save",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "The selection is too large to plan. Select fewer items, or clear the selection to plan the whole folder.",
+    "cancelledMove": "The move was cancelled.\nMoved: {0}\nLeft unchanged: {1}\nFailed: {2}\n\nFiles already moved stay where they are."
   }
 }

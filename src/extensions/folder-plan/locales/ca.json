@@ -14,10 +14,10 @@
     "rulesInvalid": "Una assignació no és vàlida. Comproveu la línia {0}.",
     "needPanels": "Obriu l'origen al panell actiu i la destinació a l'altre panell.",
     "samePlace": "La destinació ha de ser fora de la carpeta d'origen.",
-    "tooMany": "L'origen conté més de 1024 fitxers. Reduïu la carpeta abans de planificar.",
+    "tooMany": "L'origen conté més de {0} fitxers. Reduïu la carpeta abans de planificar.",
     "noRules": "Afegiu primer almenys una assignació vàlida.",
     "noMatches": "Cap fitxer no coincideix amb les assignacions.",
-    "previewIntro": "Reviseu cada moviment abans que es canviï res. Les carpetes d'origen buides es deixen al seu lloc.",
+    "previewIntro": "Origen: {0}\nDestinació: {1}\nLlestos: {2}. Bloquejats: {3}. Les carpetes buides es queden.",
     "conflict": "Conflicte",
     "exists": "La destinació existeix",
     "reversible": "Es pot desfer",
@@ -26,10 +26,13 @@
     "planBusy": "Un pla anterior encara té un moviment en curs. Concilieu-lo abans d'aplicar un altre pla.",
     "dirsFailed": "No s'ha pogut crear una carpeta de destinació. No s'ha mogut cap fitxer.",
     "applyFailed": "El moviment no s'ha iniciat ({0}). No s'ha informat de cap fitxer com a mogut.",
-    "applyStarted": "S'ha iniciat el diàleg de moviment natiu. Nombre de fitxers: {0}. Grups de destinació que queden al pla: {1}. Concilieu quan acabi el moviment i torneu a aplicar per al grup següent. Les carpetes buides no s'eliminen.",
+    "applyStarted": "Moguts: {0}\nSense canvis: {1}\nFallits: {2}\n\nNo s'han eliminat les carpetes d'origen buides.",
     "planMissing": "No s'ha trobat cap pla de carpeta.",
     "reconcileBody": "Completats: {0}\nEncara pendents: {1}\nFalten: {2}\n\nLes carpetes d'origen buides no s'han eliminat.",
     "close": "Tanca",
-    "save": "Desa"
+    "save": "Desa",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "La selecció és massa gran per planificar-la. Seleccioneu menys elements o buideu la selecció per planificar tota la carpeta.",
+    "cancelledMove": "El moviment s'ha cancel·lat.\nMoguts: {0}\nSense canvis: {1}\nFallits: {2}\n\nEls fitxers ja moguts es queden al lloc nou."
   }
 }

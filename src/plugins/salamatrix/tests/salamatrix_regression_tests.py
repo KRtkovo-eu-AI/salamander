@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Require compact extension dialogs and a typed multiline editor. | The three packages place controls explicitly, and Enter inserts a line. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
 # | 2026-12-02 | Keep the recovery prompt off a runtime format string. | Localized counts are substituted directly, and sprintf formats only a literal number. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-12-02 | Accept a rewind helper after a failed ReFS clone. | The failure path still returns both handles to offset zero. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 | Grok 4.7 |
 # | 2026-12-02 | Guard ReFS cloning, the operation journal, and the three extensions. | Same-volume cloning, crash recovery, and localized packages stay tied to their tickets. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 https://github.com/KRtkovo-eu-AI/salamander/issues/880 https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
@@ -3759,18 +3760,37 @@ def main() -> int:
             rf"extensions\\{re.escape(package)}",
             f"Salamatrix build does not stage {title}")
     require(
+        read("src/salamatrix-sdk/native-ui-runtime/salamatrix_ui.cpp"),
+        r"ES_MULTILINE \| ES_AUTOVSCROLL \| WS_VSCROLL;\s*"
+        r"if \(!control->ReadOnly\)\s*style \|= ES_WANTRETURN;",
+        "An editable multiline Salamatrix editor does not accept Enter")
+    for package in ("share-link", "delivery-package", "folder-plan"):
+        script = read(f"src/extensions/{package}/main.ps1")
+        require(script, r"AddControl\(", f"{package} does not place Salamatrix controls explicitly")
+        require_absent(
+            script, r"ui\.Dialog\([^)]*\$true",
+            f"{package} opens a resizable dialog with unused client area")
+    require(
         read("src/extensions/share-link/main.ps1"),
         r"selectedCount.*?foldersNotShared.*?HttpWebRequest.*?"
         r"Get-QrBitmap.*?yesNo.*?failedNoLink.*?responseNoLink",
         "Share Link can upload more than one file or claim a link without a QR code")
+    require(
+        read("src/extensions/share-link/main.ps1"),
+        r"serviceHelp",
+        "Share Link does not explain the HTTPS service contract")
     require(
         read("src/extensions/delivery-package/main.ps1"),
         r"SHA256.*?sourceLength.*?WriteAllLines\(\(Join-Path \$destination 'CONTENTS\.txt'\)",
         "Delivery Package writes its checksum list before the copied sizes match")
     require(
         read("src/extensions/folder-plan/main.ps1"),
-        r"Write-FolderPlan \$planPath \$plan.*?MovePaths\(.*?state = 'pending'",
-        "Folder Plan starts a move before its journal or forgets a move that did not start")
+        r"Write-FolderPlan \$planPath \$plan.*?state = 'committed'.*?state = 'pending'",
+        "Folder Plan moves files before its journal or forgets a move that did not finish")
+    require_absent(
+        read("src/extensions/folder-plan/main.ps1"),
+        r"MovePaths\(",
+        "Folder Plan still hands the move to a dialog that returns before the files move")
     qr_spec = importlib.util.spec_from_file_location(
         "share_link_qr", ROOT / "src/extensions/share-link/qr.py")
     qr_module = importlib.util.module_from_spec(qr_spec)

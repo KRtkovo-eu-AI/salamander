@@ -11,15 +11,15 @@
     "needFile": "Seleccione o enfoque un archivo para compartir.",
     "needOneFile": "Comparta un solo archivo a la vez. Las carpetas y varios archivos no se suben.",
     "foldersNotShared": "Las carpetas no se suben.",
-    "endpointPrompt": "Dirección HTTPS del servicio para compartir",
-    "tokenPrompt": "Token Bearer. Déjelo vacío si el servicio no lo requiere.",
+    "endpointPrompt": "Dirección HTTPS",
+    "tokenPrompt": "Token Bearer",
     "endpointInvalid": "El servicio para compartir debe ser una dirección https.",
     "confirm": "¿Subir este archivo?\n\nArchivo:\n{0}\n\nServicio:\n{1}\n\nEl archivo permanece en este equipo hasta que confirme la subida.",
     "uploading": "Subiendo {0}",
     "cancelled": "La subida se canceló. No se creó ningún enlace.",
     "failedNoLink": "La subida ha fallado. No se creó ningún enlace.\n\n{0}",
     "responseNoLink": "El servicio no devolvió un enlace https. No se creó ningún enlace.",
-    "success": "El archivo se subió. El enlace se muestra abajo y como código QR.",
+    "success": "El archivo se subió. Copie el enlace o muéstrelo como código QR.",
     "copied": "El enlace se copió al portapapeles.",
     "qrSaved": "Código QR",
     "qrFailed": "No se pudo abrir el código QR.\n\n{0}",
@@ -27,6 +27,9 @@
     "close": "Cerrar",
     "copyLink": "Copiar enlace",
     "configureSaved": "El servicio para compartir se guardó en la configuración de esta extensión.",
-    "lastMissing": "Todavía no hay un enlace compartido que mostrar."
+    "lastMissing": "Todavía no hay un enlace compartido que mostrar.",
+    "serviceHelp": "Envíe el archivo con POST como cuerpo de la solicitud. El nombre va en X-File-Name y el token en Authorization: Bearer. La respuesta es un campo JSON url o el enlace https.",
+    "showQr": "Mostrar código QR",
+    "save": "Guardar"
   }
 }

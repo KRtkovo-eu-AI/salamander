@@ -14,10 +14,10 @@
     "rulesInvalid": "Una asignación no es válida. Compruebe la línea {0}.",
     "needPanels": "Abra el origen en el panel activo y el destino en el otro panel.",
     "samePlace": "El destino debe estar fuera de la carpeta de origen.",
-    "tooMany": "El origen contiene más de 1024 archivos. Elija una carpeta más pequeña antes de planificar.",
+    "tooMany": "El origen contiene más de {0} archivos. Reduzca la carpeta antes de planificar.",
     "noRules": "Agregue primero al menos una asignación válida.",
     "noMatches": "Ningún archivo coincide con las asignaciones.",
-    "previewIntro": "Revise cada movimiento antes de que se cambie algo. Las carpetas de origen vacías se dejan en su sitio.",
+    "previewIntro": "Origen: {0}\nDestino: {1}\nListos: {2}. Bloqueados: {3}. Las carpetas vacías se quedan.",
     "conflict": "Conflicto",
     "exists": "El destino existe",
     "reversible": "Reversible",
@@ -26,10 +26,13 @@
     "planBusy": "Un plan anterior todavía tiene un movimiento en curso. Concílielo antes de aplicar otro plan.",
     "dirsFailed": "No se pudo crear una carpeta de destino. No se movió ningún archivo.",
     "applyFailed": "El movimiento no se inició ({0}). Ningún archivo se notificó como movido.",
-    "applyStarted": "El cuadro de diálogo integrado de movimiento se inició para {0} archivos. En el plan quedan {1} grupos de destino. Concilie el plan cuando termine el movimiento y vuelva a aplicarlo para el grupo siguiente. Las carpetas vacías no se quitan.",
+    "applyStarted": "Movidos: {0}\nSin cambios: {1}\nFallidos: {2}\n\nNo se eliminaron las carpetas de origen vacías.",
     "planMissing": "No se encontró ningún plan de carpeta.",
     "reconcileBody": "Movidos: {0}\nAún pendientes: {1}\nFaltan: {2}\n\nLas carpetas de origen vacías no se eliminaron.",
     "close": "Cerrar",
-    "save": "Guardar"
+    "save": "Guardar",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "La selección es demasiado grande para planificarla. Seleccione menos elementos o quite la selección para planificar toda la carpeta.",
+    "cancelledMove": "El movimiento se canceló.\nMovidos: {0}\nSin cambios: {1}\nFallidos: {2}\n\nLos archivos ya movidos permanecen en el lugar nuevo."
   }
 }

@@ -31,6 +31,11 @@
     "verifyMismatch": "Ces fichiers sont absents ou ne correspondent pas :\n{0}",
     "close": "Fermer",
     "save": "Enregistrer",
-    "build": "Créer"
+    "build": "Créer",
+    "summary": "Source : {0}\nDestination : {1}\nFichiers : {2}. Problèmes : {3}.",
+    "scanSummary": "Fichiers : {0}. Problèmes : {1}.",
+    "moreItems": "Cette liste est raccourcie. Les {0} fichiers font tout de même partie du paquet.",
+    "tooMany": "Le dossier contient plus de {0} fichiers. Restreignez-le avant l'analyse.",
+    "selectionTruncated": "La sélection est trop grande pour être analysée. Sélectionnez moins d'éléments, ou annulez la sélection pour analyser tout le dossier."
   }
 }

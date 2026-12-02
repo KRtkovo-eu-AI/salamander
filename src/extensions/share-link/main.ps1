@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Put sharing settings and the returned link in compact dialogs. | The service contract is visible, and the window hugs the address and buttons. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 | Grok 4.7 |
 # | 2026-12-02 | Share one confirmed file and show its link as a QR code. | Uploads stay explicit, cancellable, and silent when the service does not return a link. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 | Grok 4.7 |
 
 Set-StrictMode -Version 2.0
@@ -91,20 +92,33 @@ function Get-ShareFile($Strings) {
     return $path
 }
 
+function Add-ShareControl($Dialog, [string]$Kind, [string]$Id, [string]$Text, [int]$X, [int]$Y, [int]$Width, [int]$Height, [int]$Result = 0, [bool]$ReadOnly = $false, [bool]$Default = $false) {
+    $options = $null
+    if ($Default) { $options = @{ styleFlags = 1048576 } }
+    $Dialog.AddControl($Kind, $Id, $Text, $ReadOnly, $false, $Result, @{ x = $X; y = $Y; width = $Width; height = $Height }, $false, $false, $options)
+}
+
 function Save-ShareSettings($Strings) {
     $current = [string]$Salamander.storage.Get('endpoint', '')
-    $endpointBox = $Salamander.ui.InputBox($Strings.endpointPrompt, $Strings.title, $current)
-    if (-not [bool](Get-ShareProperty $endpointBox 'accepted')) { return $false }
-    $endpoint = ([string](Get-ShareProperty $endpointBox 'value')).Trim()
+    $token = [string]$Salamander.storage.Get('token', '')
+    $dialog = $Salamander.ui.Dialog($Strings.title, 360, 114, $false)
+    Add-ShareControl $dialog 'label' 'endpointLabel' $Strings.endpointPrompt 7 6 346 8
+    Add-ShareControl $dialog 'textbox' 'endpoint' $current 7 16 346 12
+    Add-ShareControl $dialog 'label' 'tokenLabel' $Strings.tokenPrompt 7 34 346 8
+    Add-ShareControl $dialog 'textbox' 'token' $token 7 44 346 12
+    Add-ShareControl $dialog 'label' 'help' $Strings.serviceHelp 7 60 346 28
+    Add-ShareControl $dialog 'button' 'save' $Strings.save 207 92 70 14 1 $false $true
+    Add-ShareControl $dialog 'button' 'close' $Strings.close 283 92 70 14 2
+    if ([int]$dialog.Show() -ne 1) { $dialog.Close(); return $false }
+    $endpoint = ([string](Get-ShareProperty ($dialog.Get('endpoint')) 'text')).Trim()
+    $enteredToken = [string](Get-ShareProperty ($dialog.Get('token')) 'text')
+    $dialog.Close()
     if (-not (Test-ShareHttps $endpoint)) {
         $Salamander.ui.MessageBox($Strings.endpointInvalid, $Strings.title, 'OK', 'Warning')
         return $false
     }
-    $tokenBox = $Salamander.ui.InputBox($Strings.tokenPrompt, $Strings.title, '')
-    if (-not [bool](Get-ShareProperty $tokenBox 'accepted')) { return $false }
-    $token = [string](Get-ShareProperty $tokenBox 'value')
     $Salamander.storage.Set('endpoint', $endpoint)
-    $Salamander.storage.Set('token', $token.Trim())
+    $Salamander.storage.Set('token', $enteredToken.Trim())
     $Salamander.ui.MessageBox($Strings.configureSaved, $Strings.title, 'OK', 'Information')
     return $true
 }
@@ -241,15 +255,16 @@ if (-not (Test-ShareHttps $url)) {
     return
 }
 $Salamander.storage.Set('lastUrl', $url)
-$dialog = $Salamander.ui.Dialog($strings.title, 460, 180, $false)
-$dialog.AddLabel('caption', $strings.success)
-$dialog.AddTextBox('url', $url, $true, $true)
-$dialog.AddButton('copy', $strings.copyLink, 1, $false)
-$dialog.AddButton('close', $strings.close, 2, $false)
+$dialog = $Salamander.ui.Dialog($strings.title, 360, 66, $false)
+Add-ShareControl $dialog 'label' 'caption' $strings.success 7 6 346 16
+Add-ShareControl $dialog 'textbox' 'url' $url 7 24 346 12 0 $true
+Add-ShareControl $dialog 'button' 'copy' $strings.copyLink 89 44 84 14 1 $false $true
+Add-ShareControl $dialog 'button' 'qr' $strings.showQr 179 44 84 14 3
+Add-ShareControl $dialog 'button' 'close' $strings.close 269 44 84 14 2
 $result = [int]$dialog.Show()
 $dialog.Close()
 if ($result -eq 1) {
     [void]$Salamander.clipboard.CopyText($url, $false)
     $Salamander.ui.MessageBox($strings.copied, $strings.title, 'OK', 'Information')
 }
-Show-ShareQr $url $strings
+if ($result -eq 1 -or $result -eq 3) { Show-ShareQr $url $strings }

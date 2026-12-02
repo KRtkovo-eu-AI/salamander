@@ -11,15 +11,15 @@
     "needFile": "請選取一個要分享的檔案，或將焦點放在該檔案上。",
     "needOneFile": "一次只能分享一個檔案。資料夾和多個檔案不會上傳。",
     "foldersNotShared": "不會上傳資料夾。",
-    "endpointPrompt": "分享服務的 HTTPS 位址",
-    "tokenPrompt": "Bearer 權杖。如果服務不需要權杖，請留空。",
+    "endpointPrompt": "HTTPS 位址",
+    "tokenPrompt": "Bearer 權杖",
     "endpointInvalid": "分享服務必須是 https 位址。",
     "confirm": "要上傳這個檔案嗎？\n\n檔案：\n{0}\n\n服務：\n{1}\n\n在您確認之前，檔案會留在這部電腦上。",
     "uploading": "正在上傳 {0}",
     "cancelled": "上傳已取消。沒有建立連結。",
     "failedNoLink": "上傳失敗。沒有建立連結。\n\n{0}",
     "responseNoLink": "服務沒有傳回 https 連結。沒有建立連結。",
-    "success": "檔案已上傳。連結會顯示在下方，也會以 QR 碼顯示。",
+    "success": "檔案已上傳。可以複製連結，或將它顯示為 QR 碼。",
     "copied": "連結已複製到剪貼簿。",
     "qrSaved": "QR 碼",
     "qrFailed": "無法開啟 QR 碼。\n\n{0}",
@@ -27,6 +27,9 @@
     "close": "關閉",
     "copyLink": "複製連結",
     "configureSaved": "分享服務已儲存到此擴充功能的設定中。",
-    "lastMissing": "還沒有可以顯示的分享連結。"
+    "lastMissing": "還沒有可以顯示的分享連結。",
+    "serviceHelp": "請用 POST 將檔案當作要求本文送出。名稱放在 X-File-Name，權杖放在 Authorization: Bearer。回應是 JSON 的 url 欄位，或 https 連結本身。",
+    "showQr": "顯示 QR 碼",
+    "save": "儲存"
   }
 }

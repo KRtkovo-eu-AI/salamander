@@ -11,15 +11,15 @@
     "needFile": "Markera eller fokusera en fil som ska delas.",
     "needOneFile": "Dela en fil i taget. Mappar och flera filer laddas inte upp.",
     "foldersNotShared": "Mappar laddas inte upp.",
-    "endpointPrompt": "HTTPS-adressen till delningstjänsten",
-    "tokenPrompt": "Bearer-token. Lämna det här tomt om tjänsten inte kräver något.",
+    "endpointPrompt": "HTTPS-adress",
+    "tokenPrompt": "Bearer-token",
     "endpointInvalid": "Delningstjänsten måste vara en https-adress.",
     "confirm": "Ladda upp den här filen?\n\nFil:\n{0}\n\nTjänst:\n{1}\n\nFilen stannar på den här datorn tills du bekräftar.",
     "uploading": "Laddar upp {0}",
     "cancelled": "Uppladdningen avbröts. Ingen länk skapades.",
     "failedNoLink": "Uppladdningen misslyckades. Ingen länk skapades.\n\n{0}",
     "responseNoLink": "Tjänsten returnerade inte en https-länk. Ingen länk skapades.",
-    "success": "Filen laddades upp. Länken visas nedan och som en QR-kod.",
+    "success": "Filen har skickats. Kopiera länken eller visa den som QR-kod.",
     "copied": "Länken kopierades till urklipp.",
     "qrSaved": "QR-kod",
     "qrFailed": "QR-koden kunde inte öppnas.\n\n{0}",
@@ -27,6 +27,9 @@
     "close": "Stäng",
     "copyLink": "Kopiera länk",
     "configureSaved": "Delningstjänsten sparades i det här tilläggets inställningar.",
-    "lastMissing": "Det finns ännu ingen delad länk att visa."
+    "lastMissing": "Det finns ännu ingen delad länk att visa.",
+    "serviceHelp": "Skicka filen med POST som innehåll. Namnet ska ligga i X-File-Name och token i Authorization: Bearer. Svaret är ett JSON-fält url eller själva https-länken.",
+    "showQr": "Visa QR-kod",
+    "save": "Spara"
   }
 }

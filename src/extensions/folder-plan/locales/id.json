@@ -14,10 +14,10 @@
     "rulesInvalid": "Ada pemetaan yang tidak valid. Periksa baris {0}.",
     "needPanels": "Buka sumber di panel aktif dan tujuan di panel lainnya.",
     "samePlace": "Tujuan harus berada di luar folder sumber.",
-    "tooMany": "Sumber berisi lebih dari 1024 berkas. Persempit folder sebelum menyusun rencana.",
+    "tooMany": "Sumber berisi lebih dari {0} berkas. Persempit folder sebelum merencanakan.",
     "noRules": "Tambahkan setidaknya satu pemetaan yang valid terlebih dahulu.",
     "noMatches": "Tidak ada berkas yang cocok dengan pemetaan.",
-    "previewIntro": "Tinjau setiap pemindahan sebelum ada yang diubah. Folder sumber yang kosong dibiarkan di tempatnya.",
+    "previewIntro": "Sumber: {0}\nTujuan: {1}\nSiap: {2}. Terblokir: {3}. Folder kosong tetap ada.",
     "conflict": "Konflik",
     "exists": "Tujuan sudah ada",
     "reversible": "Dapat dibalikkan",
@@ -26,10 +26,13 @@
     "planBusy": "Rencana sebelumnya masih memiliki pemindahan yang sedang berlangsung. Selaraskan rencana itu sebelum menerapkan rencana lain.",
     "dirsFailed": "Folder tujuan tidak dapat dibuat. Tidak ada berkas yang dipindahkan.",
     "applyFailed": "Pemindahan tidak dimulai ({0}). Tidak ada berkas yang dilaporkan sudah dipindahkan.",
-    "applyStarted": "Dialog pemindahan bawaan dimulai untuk {0} berkas. Masih ada {1} grup tujuan dalam rencana. Selaraskan setelah pemindahan selesai, lalu terapkan lagi untuk grup berikutnya. Folder kosong tidak dihapus.",
+    "applyStarted": "Dipindahkan: {0}\nTidak berubah: {1}\nGagal: {2}\n\nFolder sumber yang kosong tidak dihapus.",
     "planMissing": "Tidak ditemukan rencana folder.",
     "reconcileBody": "Sudah dipindahkan: {0}\nMasih tertunda: {1}\nHilang: {2}\n\nFolder sumber yang kosong tidak dihapus.",
     "close": "Tutup",
-    "save": "Simpan"
+    "save": "Simpan",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "Pilihan terlalu besar untuk direncanakan. Pilih lebih sedikit item, atau hapus pilihan untuk merencanakan seluruh folder.",
+    "cancelledMove": "Pemindahan dibatalkan.\nDipindahkan: {0}\nTidak berubah: {1}\nGagal: {2}\n\nBerkas yang sudah dipindahkan tetap di tempat baru."
   }
 }

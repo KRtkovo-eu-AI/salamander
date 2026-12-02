@@ -14,10 +14,10 @@
     "rulesInvalid": "Un’associazione non è valida. Controllare la riga {0}.",
     "needPanels": "Aprire l’origine nel pannello attivo e la destinazione nell’altro pannello.",
     "samePlace": "La destinazione deve trovarsi fuori dalla cartella di origine.",
-    "tooMany": "L’origine contiene più di 1024 file. Scegliere una cartella più piccola prima di pianificare.",
+    "tooMany": "L'origine contiene più di {0} file. Restringi la cartella prima di pianificare.",
     "noRules": "Aggiungere prima almeno un’associazione valida.",
     "noMatches": "Nessun file corrisponde alle associazioni.",
-    "previewIntro": "Controllare ogni spostamento prima che venga modificato qualcosa. Le cartelle di origine vuote restano al loro posto.",
+    "previewIntro": "Origine: {0}\nDestinazione: {1}\nPronti: {2}. Bloccati: {3}. Le cartelle vuote restano.",
     "conflict": "Conflitto",
     "exists": "La destinazione esiste",
     "reversible": "Reversibile",
@@ -26,10 +26,13 @@
     "planBusy": "Un piano precedente ha ancora uno spostamento in corso. Riconciliarlo prima di applicarne un altro.",
     "dirsFailed": "Non è stato possibile creare una cartella di destinazione. Nessun file è stato spostato.",
     "applyFailed": "Lo spostamento non è stato avviato ({0}). Nessun file è stato segnalato come spostato.",
-    "applyStarted": "La finestra integrata di spostamento è partita per {0} file. Nel piano restano {1} gruppi di destinazione. Riconciliare il piano al termine dello spostamento e applicarlo di nuovo per il gruppo successivo. Le cartelle vuote non vengono rimosse.",
+    "applyStarted": "Spostati: {0}\nInvariati: {1}\nNon riusciti: {2}\n\nLe cartelle di origine vuote non sono state rimosse.",
     "planMissing": "Non è stato trovato alcun piano della cartella.",
     "reconcileBody": "Spostati: {0}\nAncora in sospeso: {1}\nMancanti: {2}\n\nLe cartelle di origine vuote non sono state rimosse.",
     "close": "Chiudi",
-    "save": "Salva"
+    "save": "Salva",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "La selezione è troppo grande da pianificare. Seleziona meno elementi oppure annulla la selezione per pianificare l'intera cartella.",
+    "cancelledMove": "Lo spostamento è stato annullato.\nSpostati: {0}\nInvariati: {1}\nNon riusciti: {2}\n\nI file già spostati restano nella nuova posizione."
   }
 }

@@ -14,10 +14,10 @@
     "rulesInvalid": "Atitiktis netinkama. Patikrinkite eilutę {0}.",
     "needPanels": "Atidarykite šaltinį aktyviame skydelyje, o paskirtį kitame skydelyje.",
     "samePlace": "Paskirtis turi būti už šaltinio aplanko ribų.",
-    "tooMany": "Šaltinyje yra daugiau kaip 1024 failų. Susiaurinkite aplanką prieš planuodami.",
+    "tooMany": "Šaltinyje yra daugiau nei {0} failų. Prieš planuodami susiaurinkite aplanką.",
     "noRules": "Pirmiausia pridėkite bent vieną tinkamą atitiktį.",
     "noMatches": "Nė vienas failas neatitiko atitikčių.",
-    "previewIntro": "Peržiūrėkite kiekvieną perkėlimą, kol dar niekas nepakeista. Tušti šaltinio aplankai paliekami vietoje.",
+    "previewIntro": "Šaltinis: {0}\nPaskirtis: {1}\nParuošta: {2}. Užblokuota: {3}. Tušti aplankai lieka.",
     "conflict": "Konfliktas",
     "exists": "Paskirtis yra",
     "reversible": "Grąžintinas",
@@ -26,10 +26,13 @@
     "planBusy": "Ankstesniame plane vis dar vyksta perkėlimas. Suderinkite jį prieš taikydami kitą planą.",
     "dirsFailed": "Nepavyko sukurti paskirties aplanko. Failai neperkelti.",
     "applyFailed": "Perkėlimas nepradėtas ({0}). Nė vienas failas nenurodytas kaip perkeltas.",
-    "applyStarted": "Paleistas programos perkėlimo langas. Failų: {0}. Paskirties grupių plane: {1}. Baigę perkėlimą suderinkite ir tada taikykite kitai grupei. Tušti aplankai nešalinami.",
+    "applyStarted": "Perkelta: {0}\nNepakeista: {1}\nNepavyko: {2}\n\nTušti šaltinio aplankai nebuvo pašalinti.",
     "planMissing": "Aplanko planas nerastas.",
     "reconcileBody": "Atlikta: {0}\nVis dar laukia: {1}\nTrūksta: {2}\n\nTušti šaltinio aplankai nebuvo pašalinti.",
     "close": "Uždaryti",
-    "save": "Įrašyti"
+    "save": "Įrašyti",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "Žymėjimas per didelis planui. Pažymėkite mažiau elementų arba panaikinkite žymėjimą, kad suplanuotumėte visą aplanką.",
+    "cancelledMove": "Perkėlimas atšauktas.\nPerkelta: {0}\nNepakeista: {1}\nNepavyko: {2}\n\nJau perkelti failai lieka naujoje vietoje."
   }
 }

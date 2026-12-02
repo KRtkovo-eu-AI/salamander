@@ -11,15 +11,15 @@
     "needFile": "공유할 파일 하나를 선택하거나 그 파일에 포커스를 두세요.",
     "needOneFile": "한 번에 파일 하나만 공유할 수 있습니다. 폴더와 여러 파일은 업로드되지 않습니다.",
     "foldersNotShared": "폴더는 업로드되지 않습니다.",
-    "endpointPrompt": "공유 서비스의 HTTPS 주소",
-    "tokenPrompt": "Bearer 토큰. 서비스에서 토큰을 요구하지 않으면 비워 두세요.",
+    "endpointPrompt": "HTTPS 주소",
+    "tokenPrompt": "Bearer 토큰",
     "endpointInvalid": "공유 서비스는 https 주소여야 합니다.",
     "confirm": "이 파일을 업로드할까요?\n\n파일:\n{0}\n\n서비스:\n{1}\n\n확인하기 전까지 파일은 이 컴퓨터에 남아 있습니다.",
     "uploading": "{0} 업로드 중",
     "cancelled": "업로드가 취소되었습니다. 링크가 생성되지 않았습니다.",
     "failedNoLink": "업로드하지 못했습니다. 링크가 생성되지 않았습니다.\n\n{0}",
     "responseNoLink": "서비스가 https 링크를 반환하지 않았습니다. 링크가 생성되지 않았습니다.",
-    "success": "파일을 업로드했습니다. 링크가 아래와 QR 코드로 표시됩니다.",
+    "success": "파일을 올렸습니다. 링크를 복사하거나 QR 코드로 표시하세요.",
     "copied": "링크를 클립보드에 복사했습니다.",
     "qrSaved": "QR 코드",
     "qrFailed": "QR 코드를 열 수 없습니다.\n\n{0}",
@@ -27,6 +27,9 @@
     "close": "닫기",
     "copyLink": "링크 복사",
     "configureSaved": "공유 서비스가 이 확장 프로그램의 설정에 저장되었습니다.",
-    "lastMissing": "아직 표시할 공유 링크가 없습니다."
+    "lastMissing": "아직 표시할 공유 링크가 없습니다.",
+    "serviceHelp": "파일은 POST 요청 본문으로 보냅니다. 이름은 X-File-Name, 토큰은 Authorization: Bearer 입니다. 응답은 JSON url 필드이거나 https 링크 자체입니다.",
+    "showQr": "QR 코드 표시",
+    "save": "저장"
   }
 }

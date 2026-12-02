@@ -31,6 +31,11 @@
     "verifyMismatch": "Estes ficheiros estão em falta ou não correspondem:\n{0}",
     "close": "Fechar",
     "save": "Guardar",
-    "build": "Construir"
+    "build": "Construir",
+    "summary": "Origem: {0}\nDestino: {1}\nFicheiros: {2}. Problemas: {3}.",
+    "scanSummary": "Ficheiros: {0}. Problemas: {1}.",
+    "moreItems": "Esta lista está encurtada. Todos os {0} ficheiros continuam no pacote.",
+    "tooMany": "A pasta contém mais de {0} ficheiros. Reduza-a antes de analisar.",
+    "selectionTruncated": "A seleção é grande demais para analisar. Selecione menos itens ou limpe a seleção para analisar a pasta inteira."
   }
 }

@@ -31,6 +31,11 @@
     "verifyMismatch": "Diese Dateien fehlen oder stimmen nicht überein:\n{0}",
     "close": "Schließen",
     "save": "Speichern",
-    "build": "Erstellen"
+    "build": "Erstellen",
+    "summary": "Quelle: {0}\nZiel: {1}\nDateien: {2}. Probleme: {3}.",
+    "scanSummary": "Dateien: {0}. Probleme: {1}.",
+    "moreItems": "Diese Liste ist gekürzt. Alle {0} Dateien gehören trotzdem zum Paket.",
+    "tooMany": "Der Ordner enthält mehr als {0} Dateien. Grenzen Sie ihn vor der Prüfung ein.",
+    "selectionTruncated": "Die Auswahl ist zum Prüfen zu groß. Wählen Sie weniger Einträge oder heben Sie die Auswahl auf, um den ganzen Ordner zu prüfen."
   }
 }

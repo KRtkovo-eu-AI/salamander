@@ -11,15 +11,15 @@
     "needFile": "Valitse tai kohdista yksi tiedosto jaettavaksi.",
     "needOneFile": "Jaa yksi tiedosto kerrallaan. Kansioita ja useita tiedostoja ei lähetetä.",
     "foldersNotShared": "Kansioita ei lähetetä.",
-    "endpointPrompt": "Jakamispalvelun HTTPS-osoite",
-    "tokenPrompt": "Bearer-tunnus. Jätä tämä tyhjäksi, jos palvelu ei vaadi tunnusta.",
+    "endpointPrompt": "HTTPS-osoite",
+    "tokenPrompt": "Bearer-tunnus",
     "endpointInvalid": "Jakamispalvelun on oltava https-osoite.",
     "confirm": "Lähetetäänkö tämä tiedosto?\n\nTiedosto:\n{0}\n\nPalvelu:\n{1}\n\nTiedosto pysyy tällä tietokoneella, kunnes vahvistat.",
     "uploading": "Lähetetään {0}",
     "cancelled": "Lähetys peruutettiin. Linkkiä ei luotu.",
     "failedNoLink": "Lähetys epäonnistui. Linkkiä ei luotu.\n\n{0}",
     "responseNoLink": "Palvelu ei palauttanut https-linkkiä. Linkkiä ei luotu.",
-    "success": "Tiedosto lähetettiin. Linkki näytetään alla ja QR-koodina.",
+    "success": "Tiedosto lähetettiin. Kopioi linkki tai näytä se QR-koodina.",
     "copied": "Linkki kopioitiin leikepöydälle.",
     "qrSaved": "QR-koodi",
     "qrFailed": "QR-koodia ei voitu avata.\n\n{0}",
@@ -27,6 +27,9 @@
     "close": "Sulje",
     "copyLink": "Kopioi linkki",
     "configureSaved": "Jakamispalvelu tallennettiin tämän laajennuksen asetuksiin.",
-    "lastMissing": "Näytettävää jaettua linkkiä ei vielä ole."
+    "lastMissing": "Näytettävää jaettua linkkiä ei vielä ole.",
+    "serviceHelp": "Lähetä tiedosto POST-pyynnön runkona. Nimi kuuluu otsikkoon X-File-Name ja tunnus otsikkoon Authorization: Bearer. Vastaus on JSON-kenttä url tai pelkkä https-linkki.",
+    "showQr": "Näytä QR-koodi",
+    "save": "Tallenna"
   }
 }

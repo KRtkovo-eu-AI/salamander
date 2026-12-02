@@ -31,6 +31,11 @@
     "verifyMismatch": "Ove datoteke nedostaju ili se ne podudaraju:\n{0}",
     "close": "Zatvori",
     "save": "Spremi",
-    "build": "Izgradi"
+    "build": "Izgradi",
+    "summary": "Izvor: {0}\nOdredište: {1}\nDatoteke: {2}. Problemi: {3}.",
+    "scanSummary": "Datoteke: {0}. Problemi: {1}.",
+    "moreItems": "Popis je skraćen. Svih {0} datoteka i dalje pripada paketu.",
+    "tooMany": "Mapa sadrži više od {0} datoteka. Suzite je prije pregleda.",
+    "selectionTruncated": "Odabir je prevelik za pregled. Odaberite manje stavki ili poništite odabir da biste pregledali cijelu mapu."
   }
 }

@@ -11,15 +11,15 @@
     "needFile": "Seleccioneu o enfoqueu un fitxer per compartir.",
     "needOneFile": "Compartiu un fitxer cada vegada. Les carpetes i més d'un fitxer no es pugen.",
     "foldersNotShared": "Les carpetes no es pugen.",
-    "endpointPrompt": "Adreça HTTPS del servei de compartició",
-    "tokenPrompt": "Testimoni Bearer. Deixeu-lo buit si el servei no en requereix cap.",
+    "endpointPrompt": "Adreça HTTPS",
+    "tokenPrompt": "Testimoni Bearer",
     "endpointInvalid": "El servei de compartició ha de ser una adreça https.",
     "confirm": "Voleu pujar aquest fitxer?\n\nFitxer:\n{0}\n\nServei:\n{1}\n\nEl fitxer es queda en aquest ordinador fins que ho confirmeu.",
     "uploading": "S'està pujant {0}",
     "cancelled": "La pujada s'ha cancel·lat. No s'ha creat cap enllaç.",
     "failedNoLink": "La pujada ha fallat. No s'ha creat cap enllaç.\n\n{0}",
     "responseNoLink": "El servei no ha retornat un enllaç https. No s'ha creat cap enllaç.",
-    "success": "El fitxer s'ha pujat. L'enllaç es mostra a sota i com a codi QR.",
+    "success": "El fitxer s'ha pujat. Copieu l'enllaç o mostreu-lo com a codi QR.",
     "copied": "L'enllaç s'ha copiat al porta-retalls.",
     "qrSaved": "Codi QR",
     "qrFailed": "No s'ha pogut obrir el codi QR.\n\n{0}",
@@ -27,6 +27,9 @@
     "close": "Tanca",
     "copyLink": "Copia l'enllaç",
     "configureSaved": "El servei de compartició s'ha desat a la configuració d'aquesta extensió.",
-    "lastMissing": "Encara no hi ha cap enllaç compartit per mostrar."
+    "lastMissing": "Encara no hi ha cap enllaç compartit per mostrar.",
+    "serviceHelp": "Envieu el fitxer amb POST com a cos de la sol·licitud. El nom va a X-File-Name i el testimoni a Authorization: Bearer. La resposta és un camp JSON url o el mateix enllaç https.",
+    "showQr": "Mostra el codi QR",
+    "save": "Desa"
   }
 }

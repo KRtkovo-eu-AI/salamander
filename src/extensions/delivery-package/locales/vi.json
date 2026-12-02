@@ -31,6 +31,11 @@
     "verifyMismatch": "Các tệp này bị thiếu hoặc không khớp:\n{0}",
     "close": "Đóng",
     "save": "Lưu",
-    "build": "Dựng"
+    "build": "Dựng",
+    "summary": "Nguồn: {0}\nĐích: {1}\nTệp: {2}. Vấn đề: {3}.",
+    "scanSummary": "Tệp: {0}. Vấn đề: {1}.",
+    "moreItems": "Danh sách đã rút gọn. Cả {0} tệp vẫn thuộc gói.",
+    "tooMany": "Thư mục có hơn {0} tệp. Hãy thu hẹp trước khi quét.",
+    "selectionTruncated": "Phần chọn quá lớn để quét. Hãy chọn ít mục hơn, hoặc bỏ chọn để quét cả thư mục."
   }
 }

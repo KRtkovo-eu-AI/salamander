@@ -14,10 +14,10 @@
     "rulesInvalid": "Een toewijzing is ongeldig. Controleer regel {0}.",
     "needPanels": "Open de bron in het actieve paneel en de bestemming in het andere paneel.",
     "samePlace": "De bestemming moet buiten de bronmap liggen.",
-    "tooMany": "De bron bevat meer dan 1024 bestanden. Kies een kleinere map voordat u gaat plannen.",
+    "tooMany": "De bron bevat meer dan {0} bestanden. Beperk de map voordat u plant.",
     "noRules": "Voeg eerst minstens één geldige toewijzing toe.",
     "noMatches": "Geen bestand komt overeen met de toewijzingen.",
-    "previewIntro": "Controleer elke verplaatsing voordat er iets wordt gewijzigd. Lege bronmappen blijven staan.",
+    "previewIntro": "Bron: {0}\nBestemming: {1}\nGereed: {2}. Geblokkeerd: {3}. Lege mappen blijven.",
     "conflict": "Conflict",
     "exists": "Bestemming bestaat",
     "reversible": "Omkeerbaar",
@@ -26,10 +26,13 @@
     "planBusy": "Een eerder plan heeft nog een verplaatsing die bezig is. Stem het plan af voordat u een ander plan toepast.",
     "dirsFailed": "Een doelmap kon niet worden gemaakt. Er zijn geen bestanden verplaatst.",
     "applyFailed": "De verplaatsing is niet gestart ({0}). Er is geen bestand als verplaatst gemeld.",
-    "applyStarted": "Het ingebouwde verplaatsingsvenster is gestart voor {0} bestanden. In het plan blijven {1} bestemmingsgroepen. Stem het plan af wanneer het verplaatsen klaar is en pas het daarna opnieuw toe voor de volgende groep. Lege mappen worden niet verwijderd.",
+    "applyStarted": "Verplaatst: {0}\nOngewijzigd: {1}\nMislukt: {2}\n\nLege bronmappen zijn niet verwijderd.",
     "planMissing": "Er is geen mapplan gevonden.",
     "reconcileBody": "Verplaatst: {0}\nNog in behandeling: {1}\nOntbreekt: {2}\n\nLege bronmappen zijn niet verwijderd.",
     "close": "Sluiten",
-    "save": "Opslaan"
+    "save": "Opslaan",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "De selectie is te groot om te plannen. Selecteer minder items of hef de selectie op om de hele map te plannen.",
+    "cancelledMove": "Het verplaatsen is geannuleerd.\nVerplaatst: {0}\nOngewijzigd: {1}\nMislukt: {2}\n\nAl verplaatste bestanden blijven op de nieuwe plaats."
   }
 }

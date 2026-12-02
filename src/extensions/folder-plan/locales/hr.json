@@ -14,10 +14,10 @@
     "rulesInvalid": "Mapiranje nije valjano. Provjerite redak {0}.",
     "needPanels": "Otvorite izvor na aktivnoj ploči, a odredište na drugoj.",
     "samePlace": "Odredište mora biti izvan izvorne mape.",
-    "tooMany": "Izvor sadrži više od 1024 datoteka. Suzite mapu prije planiranja.",
+    "tooMany": "Izvor sadrži više od {0} datoteka. Prije planiranja suzite mapu.",
     "noRules": "Najprije dodajte barem jedno valjano mapiranje.",
     "noMatches": "Nijedna datoteka ne odgovara mapiranjima.",
-    "previewIntro": "Pregledajte svako premještanje prije bilo kakve promjene. Prazne izvorne mape ostaju na mjestu.",
+    "previewIntro": "Izvor: {0}\nOdredište: {1}\nSpremno: {2}. Blokirano: {3}. Prazne mape ostaju.",
     "conflict": "Sukob",
     "exists": "Odredište postoji",
     "reversible": "Povratno",
@@ -26,10 +26,13 @@
     "planBusy": "Prethodni plan još ima premještanje u tijeku. Uskladite ga prije primjene drugog plana.",
     "dirsFailed": "Odredišnu mapu nije bilo moguće stvoriti. Nijedna datoteka nije premještena.",
     "applyFailed": "Premještanje nije započelo ({0}). Nijedna datoteka nije prijavljena kao premještena.",
-    "applyStarted": "Pokrenut je izvorni dijaloški okvir premještanja za datoteke ({0}). U planu ostaju odredišne skupine ({1}). Uskladite plan nakon završetka premještanja, a zatim ga ponovno primijenite za sljedeću skupinu. Prazne se mape ne uklanjaju.",
+    "applyStarted": "Premješteno: {0}\nNepromijenjeno: {1}\nNeuspjelo: {2}\n\nPrazne izvorne mape nisu uklonjene.",
     "planMissing": "Plan mapa nije pronađen.",
     "reconcileBody": "Izvršeno: {0}\nJoš na čekanju: {1}\nNedostaje: {2}\n\nPrazne izvorne mape nisu uklonjene.",
     "close": "Zatvori",
-    "save": "Spremi"
+    "save": "Spremi",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "Odabir je prevelik za planiranje. Odaberite manje stavki ili poništite odabir da biste planirali cijelu mapu.",
+    "cancelledMove": "Premještanje je otkazano.\nPremješteno: {0}\nNepromijenjeno: {1}\nNeuspjelo: {2}\n\nVeć premještene datoteke ostaju na novom mjestu."
   }
 }

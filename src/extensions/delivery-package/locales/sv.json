@@ -31,6 +31,11 @@
     "verifyMismatch": "De här filerna saknas eller stämmer inte:\n{0}",
     "close": "Stäng",
     "save": "Spara",
-    "build": "Bygg"
+    "build": "Bygg",
+    "summary": "Källa: {0}\nMål: {1}\nFiler: {2}. Problem: {3}.",
+    "scanSummary": "Filer: {0}. Problem: {1}.",
+    "moreItems": "Listan är förkortad. Alla {0} filer ingår ändå i paketet.",
+    "tooMany": "Mappen innehåller fler än {0} filer. Begränsa den innan du söker.",
+    "selectionTruncated": "Markeringen är för stor att söka igenom. Markera färre objekt eller rensa markeringen för att söka i hela mappen."
   }
 }

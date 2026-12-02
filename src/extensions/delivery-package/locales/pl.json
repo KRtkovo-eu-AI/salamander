@@ -31,6 +31,11 @@
     "verifyMismatch": "Te pliki są nieobecne lub niezgodne:\n{0}",
     "close": "Zamknij",
     "save": "Zapisz",
-    "build": "Zbuduj"
+    "build": "Zbuduj",
+    "summary": "Źródło: {0}\nCel: {1}\nPliki: {2}. Problemy: {3}.",
+    "scanSummary": "Pliki: {0}. Problemy: {1}.",
+    "moreItems": "Lista jest skrócona. Wszystkie {0} pliki i tak wchodzą do pakietu.",
+    "tooMany": "Folder zawiera więcej niż {0} plików. Zawęź go przed skanowaniem.",
+    "selectionTruncated": "Zaznaczenie jest za duże do skanowania. Zaznacz mniej elementów albo wyczyść zaznaczenie, aby skanować cały folder."
   }
 }

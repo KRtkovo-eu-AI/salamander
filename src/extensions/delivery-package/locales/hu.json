@@ -31,6 +31,11 @@
     "verifyMismatch": "Ezek a fájlok hiányoznak, vagy nem egyeznek:\n{0}",
     "close": "Bezárás",
     "save": "Mentés",
-    "build": "Összeállítás"
+    "build": "Összeállítás",
+    "summary": "Forrás: {0}\nCél: {1}\nFájlok: {2}. Problémák: {3}.",
+    "scanSummary": "Fájlok: {0}. Problémák: {1}.",
+    "moreItems": "A lista rövidített. Mind a {0} fájl így is a csomag része.",
+    "tooMany": "A mappa több mint {0} fájlt tartalmaz. A vizsgálat előtt szűkítse.",
+    "selectionTruncated": "A kijelölés túl nagy a vizsgálathoz. Jelöljön ki kevesebb elemet, vagy törölje a kijelölést a teljes mappa vizsgálatához."
   }
 }

@@ -31,6 +31,11 @@
     "verifyMismatch": "Disse filer mangler eller stemmer ikke overens:\n{0}",
     "close": "Luk",
     "save": "Gem",
-    "build": "Byg"
+    "build": "Byg",
+    "summary": "Kilde: {0}\nDestination: {1}\nFiler: {2}. Problemer: {3}.",
+    "scanSummary": "Filer: {0}. Problemer: {1}.",
+    "moreItems": "Listen er forkortet. Alle {0} filer er stadig en del af pakken.",
+    "tooMany": "Mappen indeholder mere end {0} filer. Begræns den, før du gennemsøger.",
+    "selectionTruncated": "Markeringen er for stor til at gennemsøge. Markér færre elementer, eller ryd markeringen for at gennemsøge hele mappen."
   }
 }

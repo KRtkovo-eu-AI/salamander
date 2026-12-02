@@ -31,6 +31,11 @@
     "verifyMismatch": "Šių failų trūksta arba jie neatitinka:\n{0}",
     "close": "Uždaryti",
     "save": "Įrašyti",
-    "build": "Kurti"
+    "build": "Kurti",
+    "summary": "Šaltinis: {0}\nPaskirtis: {1}\nFailai: {2}. Problemos: {3}.",
+    "scanSummary": "Failai: {0}. Problemos: {1}.",
+    "moreItems": "Sąrašas sutrumpintas. Visi {0} failai vis tiek priklauso paketui.",
+    "tooMany": "Aplanke yra daugiau nei {0} failų. Prieš tikrinant susiaurinkite jį.",
+    "selectionTruncated": "Žymėjimas per didelis tikrinimui. Pažymėkite mažiau elementų arba panaikinkite žymėjimą, kad patikrintumėte visą aplanką."
   }
 }

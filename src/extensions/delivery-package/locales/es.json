@@ -31,6 +31,11 @@
     "verifyMismatch": "Estos archivos faltan o no coinciden:\n{0}",
     "close": "Cerrar",
     "save": "Guardar",
-    "build": "Crear"
+    "build": "Crear",
+    "summary": "Origen: {0}\nDestino: {1}\nArchivos: {2}. Problemas: {3}.",
+    "scanSummary": "Archivos: {0}. Problemas: {1}.",
+    "moreItems": "Esta lista está abreviada. Los {0} archivos siguen formando parte del paquete.",
+    "tooMany": "La carpeta contiene más de {0} archivos. Redúzcala antes de analizarla.",
+    "selectionTruncated": "La selección es demasiado grande para analizarla. Seleccione menos elementos o quite la selección para analizar toda la carpeta."
   }
 }
