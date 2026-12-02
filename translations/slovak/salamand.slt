@@ -4513,7 +4513,7 @@ SLGINCOMPLETE,""
 15005,1,"%s voľného miesta (zastarané, aktualizované %s)"
 
 
-[STRINGTABLE 204]
+[STRINGTABLE 202]
 15006,1,"Nedokončená súborová operácia"
 15007,1,"Súborová operácia bola prerušená.\n\nČaká: %d\nOverené kópie, ktorých zdroj stále existuje: %d\nZlyhalo: %d\n\nNedokončený cieľ nie je dokončená operácia. Áno odoberie zdroje overených kópií. Nie ponechá všetky súbory bez zmeny a tento záznam zabudne."
 15008,1,"Cieľ nezodpovedá zdroju. Zdrojový súbor zostal zachovaný."

@@ -4513,7 +4513,7 @@ SLGINCOMPLETE,""
 15005,1,"%s ledigt (inakt. uppd. %s)"
 
 
-[STRINGTABLE 204]
+[STRINGTABLE 202]
 15006,1,"Ofullständig filåtgärd"
 15007,1,"En filåtgärd avbröts.\n\nVäntar: %d\nKontrollerade kopior vars källa fortfarande finns: %d\nMisslyckades: %d\n\nEtt ofullständigt mål är inte en slutförd åtgärd. Ja tar bort källorna till kontrollerade kopior. Nej lämnar alla filer oförändrade och glömmer den här posten."
 15008,1,"Målet stämmer inte med källan. Källfilen behölls."

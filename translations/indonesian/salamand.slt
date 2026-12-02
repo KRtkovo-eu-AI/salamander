@@ -4513,7 +4513,7 @@ SLGINCOMPLETE,""
 15005,1,"%s bebas (usang, baru %s)"
 
 
-[STRINGTABLE 204]
+[STRINGTABLE 202]
 15006,1,"Operasi berkas yang belum selesai"
 15007,1,"Operasi berkas terhenti.\n\nTertunda: %d\nSalinan terverifikasi yang sumbernya masih ada: %d\nGagal: %d\n\nTujuan yang belum selesai bukan operasi yang selesai. Ya menghapus sumber salinan yang terverifikasi. Tidak membiarkan semua berkas tetap dan melupakan catatan ini."
 15008,1,"Tujuan tidak cocok dengan sumber. Berkas sumber dipertahankan."

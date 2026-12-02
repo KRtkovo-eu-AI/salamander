@@ -4513,7 +4513,7 @@ SLGINCOMPLETE,""
 15005,1,"%s laisva (pasen., atn. %s)"
 
 
-[STRINGTABLE 204]
+[STRINGTABLE 202]
 15006,1,"Nebaigta failų operacija"
 15007,1,"Failų operacija buvo nutraukta.\n\nLaukia: %d\nPatikrintos kopijos, kurių šaltinis dar yra: %d\nNepavyko: %d\n\nNebaigta paskirties vieta nėra baigta operacija. Taip pašalina patikrintų kopijų šaltinius. Ne palieka visus failus nepakeistus ir pamiršta šį įrašą."
 15008,1,"Paskirties vieta neatitinka šaltinio. Šaltinio failas išsaugotas."

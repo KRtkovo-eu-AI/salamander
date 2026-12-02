@@ -4513,7 +4513,7 @@ SLGINCOMPLETE,""
 15005,1,"%s liber (neactualizat, actualizat %s)"
 
 
-[STRINGTABLE 204]
+[STRINGTABLE 202]
 15006,1,"Operațiune de fișiere neterminată"
 15007,1,"O operațiune de fișiere a fost întreruptă.\n\nÎn așteptare: %d\nCopii verificate a căror sursă încă există: %d\nEșuate: %d\n\nO destinație incompletă nu este o operațiune terminată. Da elimină sursele copiilor verificate. Nu lasă toate fișierele neschimbate și uită această înregistrare."
 15008,1,"Destinația nu corespunde sursei. Fișierul sursă a fost păstrat."

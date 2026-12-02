@@ -4513,7 +4513,7 @@ SLGINCOMPLETE,""
 15005,1,"%s slobodno (staro, ažur. %s)"
 
 
-[STRINGTABLE 204]
+[STRINGTABLE 202]
 15006,1,"Nedovršena datotečna operacija"
 15007,1,"Datotečna operacija je prekinuta.\n\nNa čekanju: %d\nProvjerene kopije čiji izvor još postoji: %d\nNeuspjelo: %d\n\nNedovršeno odredište nije dovršena operacija. Da uklanja izvore provjerenih kopija. Ne ostavlja sve datoteke nepromijenjenima i zaboravlja ovaj zapis."
 15008,1,"Odredište ne odgovara izvoru. Izvorna datoteka je zadržana."

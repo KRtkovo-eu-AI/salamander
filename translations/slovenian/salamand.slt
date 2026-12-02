@@ -4513,7 +4513,7 @@ SLGINCOMPLETE,""
 15005,1,"%s prosto (zastarelo, %s)"
 
 
-[STRINGTABLE 204]
+[STRINGTABLE 202]
 15006,1,"Nedokončana datotečna operacija"
 15007,1,"Datotečna operacija je bila prekinjena.\n\nV čakanju: %d\nPreverjene kopije, katerih vir še obstaja: %d\nNeuspešno: %d\n\nNedokončan cilj ni dokončana operacija. Da odstrani vire preverjenih kopij. Ne pusti vse datoteke nespremenjene in pozabi ta zapis."
 15008,1,"Cilj ne ustreza viru. Izvorna datoteka je ostala."

@@ -4513,7 +4513,7 @@ SLGINCOMPLETE,""
 15005,1,"Còn trống %s (chưa cập nhật, cập nhật lúc %s)"
 
 
-[STRINGTABLE 204]
+[STRINGTABLE 202]
 15006,1,"Thao tác tệp chưa hoàn tất"
 15007,1,"Một thao tác tệp đã bị gián đoạn.\n\nĐang chờ: %d\nBản sao đã kiểm tra và tệp nguồn vẫn còn: %d\nThất bại: %d\n\nĐích chưa hoàn tất không phải là thao tác đã xong. Có sẽ xóa nguồn của các bản sao đã kiểm tra. Không sẽ giữ mọi tệp nguyên trạng và quên bản ghi này."
 15008,1,"Đích không khớp với nguồn. Tệp nguồn được giữ lại."

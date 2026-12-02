@@ -4513,7 +4513,7 @@ SLGINCOMPLETE,""
 15005,1,"%s vrij (verouderd, bijgewerkt %s)"
 
 
-[STRINGTABLE 204]
+[STRINGTABLE 202]
 15006,1,"Onvoltooide bestandsbewerking"
 15007,1,"Een bestandsbewerking is onderbroken.\n\nIn behandeling: %d\nGecontroleerde kopieën waarvan de bron nog aanwezig is: %d\nMislukt: %d\n\nEen onvolledige bestemming is geen voltooide bewerking. Ja verwijdert de bronnen van gecontroleerde kopieën. Nee laat alle bestanden ongewijzigd en vergeet deze registratie."
 15008,1,"De bestemming komt niet overeen met de bron. Het bronbestand is behouden."

@@ -4513,7 +4513,7 @@ SLGINCOMPLETE,""
 15005,1,"%s liberi (não aggiornato, aggiornato %s)"
 
 
-[STRINGTABLE 204]
+[STRINGTABLE 202]
 15006,1,"Operação de arquivos incompleta"
 15007,1,"Uma operação de arquivos foi interrompida.\n\nPendentes: %d\nCópias verificadas cuja origem ainda existe: %d\nFalhas: %d\n\nUm destino incompleto não é uma operação concluída. Sim remove as origens das cópias verificadas. Não deixa todos os arquivos inalterados e esquece este registro."
 15008,1,"O destino não corresponde à origem. O arquivo de origem foi mantido."
