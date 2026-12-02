@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "WindowsScreensavers",
+  "name": "Windows Screensavers",
+  "version": "1.0.0",
+  "description": "Lists installed Windows screensavers and their preview and settings commands.",
+  "runtime": "PowerShell",
+  "entryPoint": "main.ps1",
+  "web": "https://samandarin.net/",
+  "security": {
+    "networkAccess": "no",
+    "externalProcesses": "yes",
+    "scriptExecution": "yes",
+    "activeWebContent": "no",
+    "elevation": "never"
+  },
+  "icon": "icon.svg",
+  "iconDark": "icon-dark.svg",
+  "capabilities": ["file-system", "panels.write"],
+  "events": [],
+  "commands": [{
+    "id": "WindowsScreensavers.open",
+    "title": "Open Windows Screensavers",
+    "path": "salamatrix:WindowsScreensavers!screensavers",
+    "menu": "none",
+    "toolbar": true,
+    "icon": "icon.svg",
+    "iconDark": "icon-dark.svg",
+    "requires": "any"
+  }],
+  "locales": {
+    "ar": "locales/ar.json", "bg": "locales/bg.json", "ca": "locales/ca.json",
+    "cs": "locales/cs.json", "da": "locales/da.json", "de": "locales/de.json",
+    "el": "locales/el.json", "en": "locales/en.json", "es": "locales/es.json",
+    "fi": "locales/fi.json", "fr": "locales/fr.json", "he": "locales/he.json",
+    "hr": "locales/hr.json", "hu": "locales/hu.json", "id": "locales/id.json",
+    "it": "locales/it.json", "ja": "locales/ja.json", "ko": "locales/ko.json",
+    "lt": "locales/lt.json", "nb": "locales/nb.json", "nl": "locales/nl.json",
+    "pl": "locales/pl.json", "pt": "locales/pt.json", "ro": "locales/ro.json",
+    "ru": "locales/ru.json", "sk": "locales/sk.json", "sl": "locales/sl.json",
+    "sv": "locales/sv.json", "tr": "locales/tr.json", "uk": "locales/uk.json",
+    "vi": "locales/vi.json", "zh-CN": "locales/zh-CN.json", "zh-TW": "locales/zh-TW.json"
+  },
+  "fileSystems": [{
+    "id": "screensavers",
+    "name": "Windows Screensavers",
+    "listHandler": "listScreensavers",
+    "icon": "icon.svg",
+    "iconDark": "icon-dark.svg",
+    "refreshIntervalMs": 0,
+    "columns": [
+      {"id": "path", "name": "Path", "description": "Screensaver executable", "width": 420}
+    ],
+    "actions": [
+      {"id": "preview", "title": "Preview", "handler": "preview", "default": true, "refresh": false},
+      {"id": "settings", "title": "Settings...", "handler": "settings", "itemIdPrefix": "scr-settings-", "refresh": false}
+    ]
+  }]
+}
