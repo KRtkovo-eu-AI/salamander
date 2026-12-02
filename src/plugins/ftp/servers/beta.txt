@@ -1,4 +1,3 @@
-
 This file contains a report about bug fixes and new features
 in Altap Salamander. Plus sign means new feature addition, 
 minus sign means a bug fix.
