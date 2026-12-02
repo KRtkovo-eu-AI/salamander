@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Open the WSL registry key outside the handle monitor. | The monitor tracks RegOpenKeyEx, and the wide call is not one of its methods. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Enumerate installed WSL distributions from the registry. | Change Drive can list distros and open their roots without starting them. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 
 #include "precomp.h"
@@ -141,7 +142,7 @@ BOOL EnumerateInstalledWslDistributions(std::vector<std::wstring>& names)
 {
     names.clear();
     HKEY root = NULL;
-    if (HANDLES_Q(RegOpenKeyExW(HKEY_CURRENT_USER, WslRegistryKey, 0, KEY_READ, &root)) != ERROR_SUCCESS)
+    if (NOHANDLES(RegOpenKeyExW(HKEY_CURRENT_USER, WslRegistryKey, 0, KEY_READ, &root)) != ERROR_SUCCESS)
         return TRUE;
 
     DWORD index = 0;
@@ -154,16 +155,16 @@ BOOL EnumerateInstalledWslDistributions(std::vector<std::wstring>& names)
             break;
         ++index;
         HKEY distro = NULL;
-        if (HANDLES_Q(RegOpenKeyExW(root, child, 0, KEY_READ, &distro)) != ERROR_SUCCESS)
+        if (NOHANDLES(RegOpenKeyExW(root, child, 0, KEY_READ, &distro)) != ERROR_SUCCESS)
             continue;
         std::wstring name;
         if (ReadInstalledState(distro) &&
             ReadRegistryString(distro, L"DistributionName", &name) &&
             IsSafeWslDistributionName(name.c_str()))
             names.push_back(name);
-        HANDLES(RegCloseKey(distro));
+        NOHANDLES(RegCloseKey(distro));
     }
-    HANDLES(RegCloseKey(root));
+    NOHANDLES(RegCloseKey(root));
 
     std::sort(names.begin(), names.end(), [](const std::wstring& left, const std::wstring& right) {
         return CompareStringW(LOCALE_USER_DEFAULT, NORM_IGNORECASE,

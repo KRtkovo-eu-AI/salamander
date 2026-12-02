@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Rewind both clone handles before returning failure. | A constant condition would be a warning, and the ordinary copy still starts at offset zero. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 | Grok 4.7 |
 // | 2026-12-02 | Clone same-volume ReFS file data before the byte copy. | Large copies can share extents and still fall back to the ordinary worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 | Grok 4.7 |
 
 #include "precomp.h"
@@ -57,6 +58,12 @@ BOOL Rewind(HANDLE source, HANDLE target)
     zero.QuadPart = 0;
     return SetFilePointerEx(source, zero, NULL, FILE_BEGIN) &&
            SetFilePointerEx(target, zero, NULL, FILE_BEGIN);
+}
+
+BOOL FailAndRewind(HANDLE source, HANDLE target)
+{
+    Rewind(source, target);
+    return FALSE;
 }
 
 BOOL Cancelled(BOOL (*isCancelled)(void*), void* context)
@@ -143,17 +150,17 @@ BOOL TryRefsBlockClone(HANDLE source, HANDLE target, unsigned __int64 fileSize,
         target == NULL || target == INVALID_HANDLE_VALUE || fileSize == 0)
         return FALSE;
     if (Cancelled(isCancelled, context) || !SameCloneVolume(source, target))
-        return Rewind(source, target) && FALSE;
+        return FailAndRewind(source, target);
     DWORD flags = 0;
     if (!GetVolumeInformationByHandleW(source, NULL, 0, NULL, NULL, &flags, NULL, 0) ||
         (flags & FILE_SUPPORTS_BLOCK_REFCOUNTING) == 0)
-        return Rewind(source, target) && FALSE;
+        return FailAndRewind(source, target);
     const DWORD cluster = ClusterBytes(source);
     if (cluster == 0)
-        return Rewind(source, target) && FALSE;
+        return FailAndRewind(source, target);
     const unsigned __int64 aligned = fileSize - (fileSize % cluster);
     if (aligned == 0)
-        return Rewind(source, target) && FALSE;
+        return FailAndRewind(source, target);
 
     LARGE_INTEGER end;
     end.QuadPart = static_cast<LONGLONG>(fileSize);
@@ -162,7 +169,7 @@ BOOL TryRefsBlockClone(HANDLE source, HANDLE target, unsigned __int64 fileSize,
     if (!SetFilePointerEx(target, end, NULL, FILE_BEGIN) || !SetEndOfFile(target) ||
         !SetFilePointerEx(target, zero, NULL, FILE_BEGIN) ||
         !SetFilePointerEx(source, zero, NULL, FILE_BEGIN))
-        return Rewind(source, target) && FALSE;
+        return FailAndRewind(source, target);
 
     SalDuplicateExtentsData request;
     memset(&request, 0, sizeof(request));
@@ -173,8 +180,8 @@ BOOL TryRefsBlockClone(HANDLE source, HANDLE target, unsigned __int64 fileSize,
         target, FSCTL_DUPLICATE_EXTENTS_TO_FILE, &request, sizeof(request),
         NULL, 0, &returned, NULL);
     if (!cloned || Cancelled(isCancelled, context))
-        return Rewind(source, target) && FALSE;
+        return FailAndRewind(source, target);
     if (aligned < fileSize && !CopyTail(source, target, aligned, fileSize))
-        return Rewind(source, target) && FALSE;
+        return FailAndRewind(source, target);
     return TRUE;
 }

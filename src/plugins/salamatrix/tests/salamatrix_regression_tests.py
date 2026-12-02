@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Accept a rewind helper after a failed ReFS clone. | The failure path still returns both handles to offset zero. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 | Grok 4.7 |
 # | 2026-12-02 | Guard ReFS cloning, the operation journal, and the three extensions. | Same-volume cloning, crash recovery, and localized packages stay tied to their tickets. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 https://github.com/KRtkovo-eu-AI/salamander/issues/880 https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
 # | 2026-12-02 | Guard WSL enumeration and explicit path operations. | Distro listing stays in the registry, and every runtime exposes the same path and icon methods. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-12-02 | Guard leading-space TC proxy registration labels. | Match and display the two proxy registrations in the supplied test installation. | | openrouter/openai/gpt-6-luna-pro |
@@ -3661,7 +3662,7 @@ def main() -> int:
         read("src/refsclone.cpp") + read("src/worker.cpp"),
         r"SameCloneVolume.*?dwVolumeSerialNumber.*?"
         r"DeviceIoControl\(\s*target, FSCTL_DUPLICATE_EXTENTS_TO_FILE.*?"
-        r"return Rewind\(source, target\).*?"
+        r"Rewind\(source, target\).*?return FALSE.*?"
         r"!copyAsEncrypted && !useSpeedLimit &&\s*TryRefsBlockClone",
         "ReFS cloning is not limited to the same volume or does not rewind after failure")
     require(
