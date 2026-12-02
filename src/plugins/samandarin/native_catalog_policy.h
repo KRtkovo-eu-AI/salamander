@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Preserve every installed TC proxy match in catalog expansion. | Each installed proxy instance needs its own updater row. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Match package type from catalog metadata and port proxy-name matching. | Official extension archives use plugin-prefixed filenames, and proxy rows must mirror the former C# matcher. | | openrouter/openai/gpt-6-luna-pro |
 #pragma once
 
@@ -73,5 +74,19 @@ inline bool IsTotalCommanderProxyDisplayName(const std::wstring& name)
             return true;
     }
     return false;
+}
+
+template <typename Range, typename Predicate, typename Callback>
+std::size_t ForEachMatchingPackage(const Range& packages, const Predicate& predicate,
+                                   const Callback& callback)
+{
+    std::size_t matches = 0;
+    for (const auto& package : packages)
+    {
+        if (!predicate(package)) continue;
+        callback(package);
+        ++matches;
+    }
+    return matches;
 }
 } // namespace SamandarinNative

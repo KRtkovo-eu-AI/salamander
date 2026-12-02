@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Capture installed packages on the UI thread for manual and scheduled checks. | Match the former C# scanner's host-thread behavior and retain every TC proxy instance. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Snapshot UI settings for periodic checks and refreshes. | Avoid host configuration calls from the native updater worker. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Keep Salamander configuration callbacks on the UI thread. | The host rejects configuration reads and writes from the updater worker. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-01 | Allow Check now callers to silence success and update dialogs. | Let settings refresh Last known release in place without consuming notification state. | | openrouter/openai/gpt-6-luna-pro |
@@ -64,6 +65,7 @@ struct WorkItem
     bool SettingsValid = false;
     NativeUpdateSettings Settings = {};
     std::vector<CatalogSource> CatalogSources;
+    std::vector<InstalledPackage> InstalledPackages;
     std::vector<PluginUpdateRow> Rows;
     std::vector<PluginUpdateRow> Packages;
     std::vector<std::wstring> WebUrls;
@@ -81,7 +83,7 @@ ULONGLONG gNextAutomaticCheckTick = 0;
 std::wstring gCurrentVersion;
 NativeUpdateSettings gSettingsSnapshot = {};
 bool gSettingsSnapshotValid = false;
-std::vector<CatalogSource> gCatalogSourcesSnapshot;
+bool gAutomaticCheckPending = false;
 std::deque<WorkItem> gWorkQueue;
 
 template <typename T, typename... Args>
@@ -305,6 +307,7 @@ void ScheduleNextAutomaticCheck(const NativeUpdateSettings& settings)
     AcquireSRWLockExclusive(&gWorkerLock);
     gSettingsSnapshot = settings;
     gSettingsSnapshotValid = true;
+    gAutomaticCheckPending = false;
     if (interval == 0)
     {
         gNextAutomaticCheckTick = 0;
@@ -330,13 +333,6 @@ void ScheduleNextAutomaticCheck(const NativeUpdateSettings& settings)
     if (wake != nullptr) SetEvent(wake);
 }
 
-void StoreCatalogSourcesSnapshot(const std::vector<CatalogSource>& sources)
-{
-    AcquireSRWLockExclusive(&gWorkerLock);
-    gCatalogSourcesSnapshot = sources;
-    ReleaseSRWLockExclusive(&gWorkerLock);
-}
-
 void AppendErrors(const std::vector<std::wstring>& errors, std::wstring* text)
 {
     if (text == nullptr) return;
@@ -360,7 +356,8 @@ void ProcessCheck(const WorkItem& work)
 
     std::vector<PluginUpdateRow> rows;
     std::vector<std::wstring> catalogErrors;
-    if (!IsStopping()) FetchPluginCatalog(work.CatalogSources, &rows, &catalogErrors, &gStopRequested);
+    if (!IsStopping()) FetchPluginCatalog(work.CatalogSources, work.InstalledPackages,
+                                          &rows, &catalogErrors, &gStopRequested);
     if (IsStopping()) return;
 
     NativeUpdateSettings settings = work.Settings;
@@ -425,7 +422,8 @@ void ProcessCatalog(const WorkItem& work)
     auto* completion = NewNoThrow<CatalogCompletion>();
     if (completion == nullptr) return;
     completion->Target = work.Target;
-    completion->Success = FetchPluginCatalog(work.CatalogSources, &completion->Rows,
+    completion->Success = FetchPluginCatalog(work.CatalogSources, work.InstalledPackages,
+                                             &completion->Rows,
                                              &completion->Errors, &gStopRequested);
     if (IsStopping())
     {
@@ -625,6 +623,7 @@ DWORD WINAPI WorkerThreadProc(void*)
     {
         WorkItem item;
         bool hasWork = false;
+        bool requestAutomaticCheck = false;
         DWORD waitMs = INFINITE;
         AcquireSRWLockExclusive(&gWorkerLock);
         if (gWorkerStopping)
@@ -643,13 +642,8 @@ DWORD WINAPI WorkerThreadProc(void*)
             const ULONGLONG now = GetTickCount64();
             if (now >= gNextAutomaticCheckTick)
             {
-                item.Type = WorkType::Check;
-                item.UserInitiated = false;
-                item.ShowIfCurrent = false;
-                item.SettingsValid = gSettingsSnapshotValid;
-                item.Settings = gSettingsSnapshot;
-                item.CatalogSources = gCatalogSourcesSnapshot;
-                hasWork = true;
+                gAutomaticCheckPending = true;
+                requestAutomaticCheck = true;
                 gNextAutomaticCheckTick = 0;
             }
             else
@@ -666,6 +660,19 @@ DWORD WINAPI WorkerThreadProc(void*)
             else if (item.Type == WorkType::Catalog) ProcessCatalog(item);
             else if (item.Type == WorkType::CatalogIcons) ProcessCatalogIcons(item);
             else ProcessInstall(item);
+            continue;
+        }
+        if (requestAutomaticCheck)
+        {
+            if (!IsStopping() && !NativeUi_PostAutomaticCheckRequest())
+            {
+                AcquireSRWLockExclusive(&gWorkerLock);
+                gAutomaticCheckPending = false;
+                if (!gWorkerStopping && !IsStopping() && gSettingsSnapshotValid &&
+                    FrequencyIntervalMs(gSettingsSnapshot.Frequency) != 0)
+                    gNextAutomaticCheckTick = GetTickCount64() + kMinimumCheckDelayMs;
+                ReleaseSRWLockExclusive(&gWorkerLock);
+            }
             continue;
         }
         if (gWorkerWakeEvent == nullptr) return 1;
@@ -726,6 +733,7 @@ bool QueueWork(WorkItem&& item, bool coalesceCatalog)
             if (queued.Type == WorkType::Catalog && queued.Target == item.Target)
             {
                 queued.CatalogSources = std::move(item.CatalogSources);
+                queued.InstalledPackages = std::move(item.InstalledPackages);
                 HANDLE wake = gWorkerWakeEvent;
                 ReleaseSRWLockExclusive(&gWorkerLock);
                 if (wake != nullptr) SetEvent(wake);
@@ -733,12 +741,49 @@ bool QueueWork(WorkItem&& item, bool coalesceCatalog)
             }
         }
     }
-    if (item.Type == WorkType::Check) gNextAutomaticCheckTick = 0;
+    if (item.Type == WorkType::Check)
+    {
+        gNextAutomaticCheckTick = 0;
+        gAutomaticCheckPending = false;
+    }
     gWorkQueue.push_back(std::move(item));
     HANDLE wake = gWorkerWakeEvent;
     ReleaseSRWLockExclusive(&gWorkerLock);
     if (wake != nullptr) SetEvent(wake);
     return true;
+}
+
+bool QueueCheck(HWND parent, bool userInitiated, bool showIfCurrent, bool showResultDialogs)
+{
+    if (NativeUpdater_IsProcessExiting()) return false;
+    NativeUpdateSettings settings = {};
+    if (!Samandarin_LoadSettings(&settings))
+    {
+        if (userInitiated) return false;
+        AcquireSRWLockShared(&gWorkerLock);
+        const bool settingsValid = gSettingsSnapshotValid;
+        settings = gSettingsSnapshot;
+        ReleaseSRWLockShared(&gWorkerLock);
+        if (!settingsValid)
+        {
+            settings.CheckOnStartup = TRUE;
+            settings.Frequency = static_cast<int>(NativeUpdateFrequency::Weekly);
+        }
+    }
+    std::vector<CatalogSource> sources = LoadCatalogSources();
+    ScheduleNextAutomaticCheck(settings);
+
+    WorkItem item;
+    item.Type = WorkType::Check;
+    item.Target = parent;
+    item.UserInitiated = userInitiated;
+    item.ShowIfCurrent = showIfCurrent;
+    item.ShowResultDialogs = showResultDialogs;
+    item.SettingsValid = true;
+    item.Settings = settings;
+    item.CatalogSources = std::move(sources);
+    item.InstalledPackages = CaptureInstalledPackages();
+    return QueueWork(std::move(item), false);
 }
 
 void StopWorker()
@@ -747,6 +792,7 @@ void StopWorker()
     InterlockedExchange(const_cast<LONG*>(&gCatalogIconCancelRequested), 1);
     AcquireSRWLockExclusive(&gWorkerLock);
     gWorkerStopping = true;
+    gAutomaticCheckPending = false;
     HANDLE wake = gWorkerWakeEvent;
     ReleaseSRWLockExclusive(&gWorkerLock);
     if (wake != nullptr) SetEvent(wake);
@@ -770,6 +816,7 @@ void CloseWorkerHandles()
     gWorkerWakeEvent = nullptr;
     gWorkQueue.clear();
     gNextAutomaticCheckTick = 0;
+    gAutomaticCheckPending = false;
     ReleaseSRWLockExclusive(&gWorkerLock);
     if (thread != nullptr) CloseHandle(thread);
     if (wake != nullptr) CloseHandle(wake);
@@ -814,6 +861,7 @@ void NativeUpdater_Initialize(HWND parent)
     AcquireSRWLockExclusive(&gWorkerLock);
     gWorkerStopping = false;
     gWorkQueue.clear();
+    gAutomaticCheckPending = false;
     ReleaseSRWLockExclusive(&gWorkerLock);
     if (!EnsureWorker())
     {
@@ -829,7 +877,6 @@ void NativeUpdater_Initialize(HWND parent)
         settings.Frequency = static_cast<int>(NativeUpdateFrequency::Weekly);
     }
     std::vector<CatalogSource> sources = LoadCatalogSources();
-    StoreCatalogSourcesSnapshot(sources);
     ScheduleNextAutomaticCheck(settings);
     WorkItem startup;
     startup.Type = WorkType::Check;
@@ -839,6 +886,7 @@ void NativeUpdater_Initialize(HWND parent)
     startup.SettingsValid = true;
     startup.Settings = settings;
     startup.CatalogSources = sources;
+    if (settings.CheckOnStartup) startup.InstalledPackages = CaptureInstalledPackages();
     if (settings.CheckOnStartup) QueueWork(std::move(startup), false);
 
     std::wstring installError;
@@ -907,22 +955,17 @@ BOOL NativeUpdater_ShowConfiguration(HWND parent)
 
 BOOL NativeUpdater_CheckNow(HWND parent, BOOL showResultDialogs)
 {
-    if (NativeUpdater_IsProcessExiting()) return FALSE;
-    NativeUpdateSettings settings = {};
-    if (!Samandarin_LoadSettings(&settings)) return FALSE;
-    std::vector<CatalogSource> sources = LoadCatalogSources();
-    StoreCatalogSourcesSnapshot(sources);
-    ScheduleNextAutomaticCheck(settings);
-    WorkItem item;
-    item.Type = WorkType::Check;
-    item.Target = parent;
-    item.UserInitiated = true;
-    item.ShowIfCurrent = showResultDialogs != FALSE;
-    item.ShowResultDialogs = showResultDialogs != FALSE;
-    item.SettingsValid = true;
-    item.Settings = settings;
-    item.CatalogSources = std::move(sources);
-    return QueueWork(std::move(item), false) ? TRUE : FALSE;
+    return QueueCheck(parent, true, showResultDialogs != FALSE,
+                      showResultDialogs != FALSE) ? TRUE : FALSE;
+}
+
+void NativeUpdater_QueueAutomaticCheck()
+{
+    AcquireSRWLockExclusive(&gWorkerLock);
+    const bool pending = gAutomaticCheckPending && !gWorkerStopping;
+    gAutomaticCheckPending = false;
+    ReleaseSRWLockExclusive(&gWorkerLock);
+    if (pending) (void)QueueCheck(nullptr, false, false, true);
 }
 
 BOOL NativeUpdater_ShowPluginUpdates(HWND parent)
@@ -953,11 +996,11 @@ void NativeUpdater_RequestCatalogRefresh(HWND target)
 {
     NativeUpdater_CancelCatalogIcons(target);
     std::vector<CatalogSource> sources = LoadCatalogSources();
-    StoreCatalogSourcesSnapshot(sources);
     WorkItem item;
     item.Type = WorkType::Catalog;
     item.Target = target;
     item.CatalogSources = std::move(sources);
+    item.InstalledPackages = CaptureInstalledPackages();
     QueueWork(std::move(item), true);
 }
 

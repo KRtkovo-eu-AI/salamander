@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Capture host plugin instances before dispatching catalog work. | Host enumeration runs on Salamander's UI thread and must retain each TC proxy instance. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Resolve package kind from catalog metadata and accept UI-captured source settings. | Repository extension archives can be named plugin_*.7z and the host settings API is main-thread-only. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-01 | Match extension grouping and keep every Total Commander proxy visible. | Preserve bundled demo rows and recognize proxy modules across architectures. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Retain installed and catalog icon sources and resolve relative catalog images. | Match the original updater dialog's icon selection and loading behavior. | | openrouter/openai/gpt-6-luna-pro |
@@ -39,16 +40,6 @@ const wchar_t* const kStablePluginSource = L"https://samandarin.krtkovo.eu/catal
 const wchar_t* const kStableExtensionSource = L"https://samandarin.krtkovo.eu/catalogs/extensions-stable.json";
 const wchar_t* const kUnofficialPluginSource = L"https://samandarin.krtkovo.eu/catalogs/plugins-unofficial.json";
 const wchar_t* const kExtensionRuntimeSource = L"https://samandarin.krtkovo.eu/catalogs/extension-runtimes.json";
-
-struct InstalledPackage
-{
-    std::wstring Id;
-    std::wstring Name;
-    std::wstring Version;
-    std::wstring IconPath;
-    std::wstring InstallDirectory;
-    PackageKind Kind = PackageKind::Unknown;
-};
 
 struct CatalogEntry
 {
@@ -902,6 +893,15 @@ bool CatalogSecurity::IsHigherRisk() const
            IsYes(ActiveWebContent) || IsYes(ExternalProcesses);
 }
 
+std::vector<InstalledPackage> CaptureInstalledPackages()
+{
+    std::vector<InstalledPackage> installed = ScanInstalledPlugins();
+    std::vector<InstalledPackage> extensions = ScanInstalledExtensions();
+    installed.insert(installed.end(), std::make_move_iterator(extensions.begin()),
+                     std::make_move_iterator(extensions.end()));
+    return installed;
+}
+
 std::wstring GetLocalizedString(int resourceId)
 {
     std::vector<wchar_t> buffer(4096, L'\0');
@@ -1048,6 +1048,7 @@ bool CanInstallPluginRow(const PluginUpdateRow& row)
 }
 
 bool FetchPluginCatalog(const std::vector<CatalogSource>& sources,
+                        const std::vector<InstalledPackage>& installed,
                         std::vector<PluginUpdateRow>* rows,
                         std::vector<std::wstring>* errors,
                         volatile LONG* cancelFlag)
@@ -1055,9 +1056,6 @@ bool FetchPluginCatalog(const std::vector<CatalogSource>& sources,
     if (rows == nullptr) return false;
     rows->clear();
     if (errors != nullptr) errors->clear();
-    std::vector<InstalledPackage> installed = ScanInstalledPlugins();
-    std::vector<InstalledPackage> extensions = ScanInstalledExtensions();
-    installed.insert(installed.end(), std::make_move_iterator(extensions.begin()), std::make_move_iterator(extensions.end()));
 
     std::vector<CatalogEntry> catalog;
     std::vector<std::wstring> sourceErrors;
@@ -1073,23 +1071,20 @@ bool FetchPluginCatalog(const std::vector<CatalogSource>& sources,
         if (cancelFlag != nullptr && InterlockedCompareExchange(const_cast<LONG*>(cancelFlag), 0, 0) != 0) return false;
     }
 
-    for (const InstalledPackage& package : installed)
-    {
-        bool matched = false;
-        for (const CatalogEntry& entry : catalog)
-        {
-            if (!IsCatalogMatch(entry, package)) continue;
-            rows->push_back(BuildCatalogRow(entry, &package));
-            matched = true;
-        }
-        if (!matched) rows->push_back(BuildNotInCatalogRow(package));
-    }
     for (const CatalogEntry& entry : catalog)
     {
-        const bool installedMatch = std::any_of(installed.begin(), installed.end(),
-                                                [&](const InstalledPackage& package)
-                                                { return IsCatalogMatch(entry, package); });
-        if (!installedMatch) rows->push_back(BuildCatalogRow(entry, nullptr));
+        const size_t installedMatches = ForEachMatchingPackage(
+            installed,
+            [&](const InstalledPackage& package) { return IsCatalogMatch(entry, package); },
+            [&](const InstalledPackage& package) { rows->push_back(BuildCatalogRow(entry, &package)); });
+        if (installedMatches == 0) rows->push_back(BuildCatalogRow(entry, nullptr));
+    }
+    for (const InstalledPackage& package : installed)
+    {
+        const bool catalogMatch = std::any_of(catalog.begin(), catalog.end(),
+                                              [&](const CatalogEntry& entry)
+                                              { return IsCatalogMatch(entry, package); });
+        if (!catalogMatch) rows->push_back(BuildNotInCatalogRow(package));
     }
     for (const std::wstring& sourceError : sourceErrors)
     {

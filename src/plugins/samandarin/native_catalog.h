@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Pass UI-captured installed packages into background catalog checks. | The former C# scanner enumerated each live plugin on the host thread. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Require caller-captured catalog sources for background catalog fetches. | Load configuration only on Salamander's main thread. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Preserve catalog and installed icon references in update rows. | Recreate the original plugin-image column and its catalog-image fallback. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Declare the trusted catalog policy for elevated installs. | Share the post-exit package validation contract. | | openrouter/openai/gpt-6-luna-pro |
@@ -30,6 +31,16 @@ struct CatalogSecurity
     std::wstring Elevation;
 
     bool IsHigherRisk() const;
+};
+
+struct InstalledPackage
+{
+    std::wstring Id;
+    std::wstring Name;
+    std::wstring Version;
+    std::wstring IconPath;
+    std::wstring InstallDirectory;
+    PackageKind Kind = PackageKind::Unknown;
 };
 
 struct PluginUpdateRow
@@ -68,7 +79,9 @@ struct CatalogSource
     bool Enabled = true;
 };
 
+std::vector<InstalledPackage> CaptureInstalledPackages();
 bool FetchPluginCatalog(const std::vector<CatalogSource>& sources,
+                        const std::vector<InstalledPackage>& installed,
                         std::vector<PluginUpdateRow>* rows,
                         std::vector<std::wstring>* errors,
                         volatile LONG* cancelFlag = nullptr);

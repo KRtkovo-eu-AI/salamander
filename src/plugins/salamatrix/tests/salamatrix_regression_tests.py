@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Guard UI-thread installed-plugin snapshots and updater icon/link rendering. | Prevent missing TC proxy instances and preserve the requested updates-dialog presentation. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-02 | Guard main-thread configuration persistence, package kind resolution, source checks, and PMv2 dialog creation. | Cover the updater failures reported after the native rewrite and issue #859. | https://github.com/KRtkovo-eu-AI/salamander/issues/859 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-01 | Guard configuration refresh, legacy catalog grouping and themed updater links. | Catch regressions in Check now state, bundled extensions, proxy rows and link interaction. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-28 | Protect native updater icon, link, and layout parity. | Prevent the replacement dialog from losing the original plugin artwork or row actions. | | openrouter/openai/gpt-6-luna-pro |
@@ -407,7 +408,7 @@ def main() -> int:
     require(
         samandarin_updater,
         r"ProcessCheck\(const WorkItem& work\).*?HttpGet\(kReleaseUrl.*?"
-        r"FetchPluginCatalog\(work\.CatalogSources, &rows.*?"
+        r"FetchPluginCatalog\(work\.CatalogSources, work\.InstalledPackages,\s*&rows.*?"
         r"completion->Settings = settings.*?NativeUi_PostCheckCompletion",
         "Samandarin release/catalog checks must use UI-captured settings and catalog sources")
     process_check = cpp_function(samandarin_updater, "void ProcessCheck(const WorkItem& work)")
@@ -415,10 +416,54 @@ def main() -> int:
         process_check,
         r"Samandarin_LoadSettings|Samandarin_SaveSettings|ScheduleNextAutomaticCheck",
         "the native worker must not call main-thread-only Salamander configuration APIs")
+    require_absent(
+        process_check,
+        r"CaptureInstalledPackages|ScanInstalledPlugins|ScanInstalledExtensions|Samandarin_ExportInstalled",
+        "the native worker must not enumerate live host plugins or extensions")
+    process_catalog = cpp_function(samandarin_updater, "void ProcessCatalog(const WorkItem& work)")
+    require(
+        process_catalog,
+        r"FetchPluginCatalog\(work\.CatalogSources, work\.InstalledPackages",
+        "background catalog refreshes must use the caller's installed-package snapshot")
     require(
         samandarin_updater,
-        r"item\.Settings = gSettingsSnapshot.*?item\.CatalogSources = gCatalogSourcesSnapshot",
-        "periodic checks must copy persisted settings and sources from the synchronized UI snapshot")
+        r"std::vector<InstalledPackage> InstalledPackages;.*?"
+        r"bool QueueCheck\(HWND parent, bool userInitiated, bool showIfCurrent, bool showResultDialogs\).*?"
+        r"CaptureInstalledPackages\(\).*?QueueWork",
+        "manual and automatic checks must capture live plugin instances before queuing worker work")
+    worker_thread = cpp_function(samandarin_updater, "DWORD WINAPI WorkerThreadProc(")
+    require(
+        worker_thread,
+        r"gAutomaticCheckPending = true.*?NativeUi_PostAutomaticCheckRequest",
+        "scheduled checks must request a fresh installed-package snapshot from the UI thread")
+    require_absent(
+        worker_thread,
+        r"CaptureInstalledPackages|ScanInstalledPlugins|ScanInstalledExtensions",
+        "the worker must not capture host package state for a scheduled check")
+    message_window = cpp_function(samandarin_ui, "LRESULT CALLBACK MessageWindowProc(")
+    require(
+        message_window,
+        r"WM_SAMANDARIN_AUTO_CHECK_REQUEST.*?NativeUpdater_QueueAutomaticCheck",
+        "scheduled checks must be queued from the hidden UI message window")
+    require(
+        samandarin_updater,
+        r"if \(pending\).*?QueueCheck\(nullptr, false, false, true\)",
+        "scheduled checks must still notify about newly published releases without showing an up-to-date modal")
+    for entry_point, description in (
+        ("void NativeUpdater_Initialize(", "startup checks"),
+        ("void NativeUpdater_RequestCatalogRefresh(", "catalog refreshes"),
+    ):
+        entry_body = cpp_function(samandarin_updater, entry_point)
+        require(
+            entry_body,
+            r"CaptureInstalledPackages\(\).*?QueueWork",
+            f"{description} must capture every live installed plugin before queuing")
+    require(
+        samandarin_updater,
+        r"bool QueueCheck\(HWND parent, bool userInitiated, bool showIfCurrent, bool showResultDialogs\).*?"
+        r"item\.Settings = settings.*?item\.CatalogSources = std::move\(sources\).*?"
+        r"item\.InstalledPackages = CaptureInstalledPackages\(\)",
+        "each scheduled check must capture current settings, sources, and installed plugins on the UI thread")
     require(
         samandarin_ui,
         r"void HandleCheckCompletion\(CheckCompletion\* completion\).*?"
@@ -427,10 +472,14 @@ def main() -> int:
         "check results must be merged and persisted from the host UI thread")
     require(
         samandarin_updater,
+        r"bool QueueCheck\(HWND parent, bool userInitiated, bool showIfCurrent, bool showResultDialogs\).*?"
+        r"item.ShowIfCurrent = showIfCurrent.*?item.ShowResultDialogs = showResultDialogs",
+        "The native updater does not preserve the caller's result-dialog policy in queued work")
+    require(
+        samandarin_updater,
         r"BOOL NativeUpdater_CheckNow\(HWND parent, BOOL showResultDialogs\).*?"
-        r"item.ShowIfCurrent = showResultDialogs != FALSE.*?"
-        r"item.ShowResultDialogs = showResultDialogs != FALSE",
-        "The native updater does not honor the caller's result-dialog policy")
+        r"QueueCheck\(parent, true, showResultDialogs != FALSE,\s*showResultDialogs != FALSE\)",
+        "the user-initiated Check now command does not route through the UI-thread snapshot path")
     require(
         samandarin_ui,
         r"if \(completion->ShowResultDialogs && completion->NotifyRelease\).*?"
@@ -465,8 +514,22 @@ def main() -> int:
     require(
         samandarin_ui,
         r"const int ids\[\] = \{0, IDS_PLUGIN_COL_SOURCE, IDS_PLUGIN_COL_NAME.*?"
-        r"LVIF_IMAGE.*?NativeUpdater_RequestCatalogIcons.*?RefreshCatalogImages",
-        "The native update list is missing its separate icon column or asynchronous image refresh")
+        r"item\.iImage = I_IMAGENONE",
+        "the native update list must leave the first-column icon for centered custom drawing")
+    require(
+        samandarin_ui,
+        r"NM_CUSTOMDRAW.*?CDDS_ITEMPOSTPAINT.*?DrawUpdatesListIcon.*?"
+        r"NativeUpdater_RequestCatalogIcons.*?RefreshCatalogImages",
+        "the native update list is missing custom centered icon drawing or asynchronous catalog-image refresh")
+    require(
+        samandarin_ui,
+        r"header->code == NM_CUSTOMDRAW.*?SetWindowLongPtrW\(dialog, DWLP_MSGRESULT.*?return TRUE",
+        "the dialog must return list-view custom-draw stages through DWLP_MSGRESULT")
+    require(
+        samandarin_ui,
+        r"cell\.left \+ \(\(cell\.right - cell\.left\) - imageWidth\) / 2.*?"
+        r"cell\.top \+ \(\(cell\.bottom - cell\.top\) - imageHeight\) / 2.*?ImageList_Draw",
+        "update icons must be drawn centered in the bounds of the first list column")
     require(
         samandarin_icons,
         r"GUID_WICPixelFormat32bppPBGRA.*?ImageList_Add.*?IDR_SAMANDARIN_DEFAULT_PLUGIN_IMAGE.*?"
@@ -479,10 +542,12 @@ def main() -> int:
         "The native updates window is missing its responsive layout or clickable detail links")
     require(
         samandarin_ui,
-        r"UpdatesLinkSubclassProc.*?message == WM_SETCURSOR.*?"
-        r"LoadCursorW\(nullptr, MAKEINTRESOURCEW\(32649\)\).*?"
-        r"SetWindowSubclass\(link, UpdatesLinkSubclassProc.*?dmlib::getLinkTextColor\(\)",
-        "Catalog links must use a hand cursor and darkmodelib's active hyperlink color")
+        r"COLORREF UpdatesLinkTextColor\(\).*?dmlib::getLinkTextColor\(\).*?"
+        r"RGB\(96, 205, 255\).*?UpdatesLinkSubclassProc.*?message == WM_PAINT.*?"
+        r"SetTextColor\(dc, UpdatesLinkTextColor\(\)\).*?DrawTextW.*?"
+        r"message == WM_SETCURSOR.*?LoadCursorW\(nullptr, MAKEINTRESOURCEW\(32649\)\).*?"
+        r"SetWindowSubclass\(link, UpdatesLinkSubclassProc",
+        "Catalog link labels must be explicitly painted with a distinct themed link color and hand cursor")
     require(
         samandarin_ui,
         r"CanInstallPluginRow\(row\).*?row\.InstallDirectory\.empty\(\).*?"
@@ -545,9 +610,10 @@ def main() -> int:
     require(
         samandarin_catalog,
         r"bool IsTotalCommanderProxyInstance.*?IsTotalCommanderProxyDisplayName\(plugin\.Name\).*?"
-        r"for \(const InstalledPackage& package : installed\).*?"
-        r"rows->push_back\(BuildCatalogRow\(entry, &package\)\)",
-        "The x-tc-proxy catalog entry must produce one named row for each matching TC proxy plugin")
+        r"ForEachMatchingPackage\(\s*installed.*?IsCatalogMatch\(entry, package\).*?"
+        r"rows->push_back\(BuildCatalogRow\(entry, &package\)\).*?"
+        r"installedMatches == 0\) rows->push_back\(BuildCatalogRow\(entry, nullptr\)\)",
+        "The x-tc-proxy catalog entry must produce one row per matching instance and one catalog-only row if none are installed")
     require(
         samandarin_catalog_policy,
         r"IsTotalCommanderProxyDisplayName.*?file\.find_first_of\(L\"\(\)\"\).*?"

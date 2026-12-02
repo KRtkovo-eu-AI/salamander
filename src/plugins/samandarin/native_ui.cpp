@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Paint updater links with the theme link color and center list icons. | Keep links visually distinct and align each row image within its dedicated column. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Create updater dialogs in PMv2 and scale fixed forms between monitors. | Prevent configuration buttons from clipping at non-96-DPI displays. | https://github.com/KRtkovo-eu-AI/salamander/issues/859 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Persist check results on the host UI thread and make silent checks truly silent. | Salamander configuration callbacks are main-thread-only, and configuration checks report inline. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-01 | Refresh release settings inline and make catalog links behave like theme-aware links. | Avoid the redundant Check now dialog and provide reliable hand cursors with the shared link palette. | | openrouter/openai/gpt-6-luna-pro |
@@ -36,6 +37,7 @@ constexpr UINT WM_SAMANDARIN_CATALOG_COMPLETE = WM_APP + 0x451;
 constexpr UINT WM_SAMANDARIN_INSTALL_COMPLETE = WM_APP + 0x452;
 constexpr UINT WM_SAMANDARIN_CONFIG_REFRESH = WM_APP + 0x453;
 constexpr UINT WM_SAMANDARIN_CATALOG_ICONS_COMPLETE = WM_APP + 0x454;
+constexpr UINT WM_SAMANDARIN_AUTO_CHECK_REQUEST = WM_APP + 0x455;
 const wchar_t* const kMessageWindowClass = L"OpenSamandarin.NativeUpdater.MessageWindow";
 
 constexpr int kColorItemForeground = 6;
@@ -187,6 +189,20 @@ void ConfigureDarkMode()
     gConfiguredBackground = background;
     gConfiguredForeground = foreground;
     gConfiguredDark = dark;
+}
+
+COLORREF UpdatesLinkTextColor()
+{
+    const COLORREF linkColor = dmlib::getLinkTextColor();
+    const COLORREF readableForeground =
+        gConfiguredBackground != CLR_INVALID && gConfiguredForeground != CLR_INVALID
+            ? DarkModeEnsureReadableForeground(gConfiguredForeground, gConfiguredBackground)
+            : CLR_INVALID;
+    if (linkColor != dmlib::getTextColor() && linkColor != gConfiguredForeground &&
+        linkColor != readableForeground)
+        return linkColor;
+
+    return gConfiguredDark ? RGB(96, 205, 255) : GetSysColor(COLOR_HOTLIGHT);
 }
 
 void ApplyDarkMode(HWND window)
@@ -849,13 +865,34 @@ void RefreshCatalogImages(HWND dialog, UpdatesDialogState* state)
     {
         const size_t rowIndex = state->VisibleRows[displayIndex];
         if (rowIndex >= state->Rows.size()) continue;
-        LVITEMW item = {};
-        item.mask = LVIF_IMAGE;
-        item.iItem = static_cast<int>(displayIndex);
-        item.iImage = PluginImageIndex(state, state->Rows[rowIndex]);
-        SendMessageW(list, LVM_SETITEMW, 0, reinterpret_cast<LPARAM>(&item));
+        (void)PluginImageIndex(state, state->Rows[rowIndex]);
     }
     InvalidateRect(list, nullptr, TRUE);
+}
+
+void DrawUpdatesListIcon(HWND list, UpdatesDialogState* state, const NMLVCUSTOMDRAW& draw)
+{
+    if (state == nullptr || state->ImageList == nullptr ||
+        draw.nmcd.dwItemSpec >= state->VisibleRows.size())
+        return;
+    const size_t displayIndex = static_cast<size_t>(draw.nmcd.dwItemSpec);
+    const size_t rowIndex = state->VisibleRows[displayIndex];
+    if (rowIndex >= state->Rows.size()) return;
+
+    const int imageIndex = PluginImageIndex(state, state->Rows[rowIndex]);
+    int imageWidth = 0;
+    int imageHeight = 0;
+    if (imageIndex < 0 || !ImageList_GetIconSize(state->ImageList, &imageWidth, &imageHeight)) return;
+
+    RECT cell = {};
+    cell.left = 0;
+    cell.top = LVIR_BOUNDS;
+    if (!SendMessageW(list, LVM_GETSUBITEMRECT, static_cast<WPARAM>(displayIndex),
+                      reinterpret_cast<LPARAM>(&cell)))
+        return;
+    const int x = cell.left + ((cell.right - cell.left) - imageWidth) / 2;
+    const int y = cell.top + ((cell.bottom - cell.top) - imageHeight) / 2;
+    ImageList_Draw(state->ImageList, imageIndex, draw.nmcd.hdc, x, y, ILD_TRANSPARENT);
 }
 
 void BindRows(HWND dialog, UpdatesDialogState* state)
@@ -922,7 +959,8 @@ void BindRows(HWND dialog, UpdatesDialogState* state)
         item.iItem = static_cast<int>(displayIndex);
         item.pszText = const_cast<wchar_t*>(first.c_str());
         item.lParam = static_cast<LPARAM>(rowIndex);
-        item.iImage = PluginImageIndex(state, row);
+        (void)PluginImageIndex(state, row);
+        item.iImage = I_IMAGENONE;
         const int inserted = static_cast<int>(SendMessageW(list, LVM_INSERTITEMW, 0, reinterpret_cast<LPARAM>(&item)));
         if (inserted < 0) continue;
         for (int column = 1; column < 7; ++column)
@@ -1247,6 +1285,42 @@ LRESULT CALLBACK UpdatesLinkSubclassProc(HWND link, UINT message, WPARAM wParam,
                                          UINT_PTR subclassId, DWORD_PTR reference)
 {
     (void)reference;
+    if (message == WM_ERASEBKGND) return TRUE;
+    if (message == WM_PAINT)
+    {
+        PAINTSTRUCT paint = {};
+        HDC dc = BeginPaint(link, &paint);
+        if (dc != nullptr)
+        {
+            RECT bounds = {};
+            GetClientRect(link, &bounds);
+            FillRect(dc, &bounds,
+                     gDialogBrush != nullptr ? gDialogBrush : GetSysColorBrush(COLOR_BTNFACE));
+
+            const int textLength = GetWindowTextLengthW(link);
+            std::wstring text(static_cast<size_t>((std::max)(0, textLength)) + 1, L'\0');
+            const int copied = textLength > 0
+                                   ? GetWindowTextW(link, text.data(), static_cast<int>(text.size()))
+                                   : 0;
+            text.resize(static_cast<size_t>((std::max)(0, copied)));
+
+            HFONT font = reinterpret_cast<HFONT>(SendMessageW(link, WM_GETFONT, 0, 0));
+            if (font == nullptr) font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
+            HGDIOBJ previousFont = font != nullptr ? SelectObject(dc, font) : nullptr;
+            const int previousBackgroundMode = SetBkMode(dc, TRANSPARENT);
+            const COLORREF previousTextColor = SetTextColor(dc, UpdatesLinkTextColor());
+            RECT textBounds = bounds;
+            textBounds.right = (std::max)(textBounds.left, textBounds.right - ScaleLogical(link, 2));
+            if (!text.empty())
+                DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &textBounds,
+                          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+            SetTextColor(dc, previousTextColor);
+            SetBkMode(dc, previousBackgroundMode);
+            if (previousFont != nullptr && previousFont != HGDI_ERROR) SelectObject(dc, previousFont);
+            EndPaint(link, &paint);
+        }
+        return 0;
+    }
     if (message == WM_SETCURSOR && GetWindowTextLengthW(link) > 0)
     {
         HCURSOR hand = LoadCursorW(nullptr, MAKEINTRESOURCEW(32649));
@@ -1266,7 +1340,11 @@ void SubclassUpdatesLinkLabels(HWND dialog)
     {
         HWND link = GetDlgItem(dialog, control);
         if (link != nullptr)
-            SetWindowSubclass(link, UpdatesLinkSubclassProc, static_cast<UINT_PTR>(control), 0);
+        {
+            const UINT_PTR subclassId = static_cast<UINT_PTR>(control);
+            RemoveWindowSubclass(link, UpdatesLinkSubclassProc, subclassId);
+            SetWindowSubclass(link, UpdatesLinkSubclassProc, subclassId, 0);
+        }
     }
 }
 
@@ -1323,7 +1401,6 @@ INT_PTR CALLBACK UpdatesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
         SetWindowTextW(dialog, String(IDS_PLUGIN_UPDATES_TITLE).c_str());
         SetUpdatesDialogIcon(dialog);
         SetUpdatesLinkFont(dialog, state);
-        SubclassUpdatesLinkLabels(dialog);
         SetText(dialog, IDC_UPDATES_DESCRIPTION, String(IDS_PLUGIN_UPDATES_DESCRIPTION));
         SetText(dialog, IDC_UPDATES_ONLY, String(IDS_PLUGIN_UPDATES_SHOW_ONLY));
         SetText(dialog, IDC_UPDATES_DETAIL_NAME_LABEL, String(IDS_PLUGIN_COL_NAME) + L":");
@@ -1348,6 +1425,7 @@ INT_PTR CALLBACK UpdatesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
         LayoutUpdatesDialog(dialog);
         AdjustListViewColumns(list);
         ApplyDarkMode(dialog);
+        SubclassUpdatesLinkLabels(dialog);
         DarkModeUpdateListViewColors(list,
                                      SalamanderGeneral != nullptr ? SalamanderGeneral->GetCurrentColor(kColorItemForeground) : GetSysColor(COLOR_WINDOWTEXT),
                                      SalamanderGeneral != nullptr ? SalamanderGeneral->GetCurrentColor(kColorItemBackground) : GetSysColor(COLOR_WINDOW),
@@ -1385,6 +1463,27 @@ INT_PTR CALLBACK UpdatesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
         const NMHDR* header = reinterpret_cast<const NMHDR*>(lParam);
         if (header->idFrom == IDC_UPDATES_LIST)
         {
+            if (header->code == NM_CUSTOMDRAW)
+            {
+                auto* draw = reinterpret_cast<NMLVCUSTOMDRAW*>(lParam);
+                LRESULT drawResult = CDRF_DODEFAULT;
+                switch (draw->nmcd.dwDrawStage)
+                {
+                case CDDS_PREPAINT:
+                    drawResult = CDRF_NOTIFYITEMDRAW;
+                    break;
+                case CDDS_ITEMPREPAINT:
+                    drawResult = CDRF_NOTIFYPOSTPAINT;
+                    break;
+                case CDDS_ITEMPOSTPAINT:
+                    DrawUpdatesListIcon(GetDlgItem(dialog, IDC_UPDATES_LIST), state, *draw);
+                    break;
+                default:
+                    break;
+                }
+                SetWindowLongPtrW(dialog, DWLP_MSGRESULT, static_cast<LONG_PTR>(drawResult));
+                return TRUE;
+            }
             if (header->code == LVN_ITEMCHANGED)
             {
                 UpdateSelectedDetails(dialog, state);
@@ -1547,6 +1646,9 @@ INT_PTR CALLBACK UpdatesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
     if (message == WM_THEMECHANGED || message == WM_SETTINGCHANGE)
     {
         ApplyDarkMode(dialog);
+        SubclassUpdatesLinkLabels(dialog);
+        for (int control : {IDC_UPDATES_DETAIL_HOMEPAGE, IDC_UPDATES_DETAIL_DOWNLOAD})
+            InvalidateRect(GetDlgItem(dialog, control), nullptr, TRUE);
         DarkModeUpdateListViewColors(GetDlgItem(dialog, IDC_UPDATES_LIST));
     }
     if (message == WM_CLOSE)
@@ -1560,7 +1662,7 @@ INT_PTR CALLBACK UpdatesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
          reinterpret_cast<HWND>(lParam) == GetDlgItem(dialog, IDC_UPDATES_DETAIL_DOWNLOAD)))
     {
         HDC dc = reinterpret_cast<HDC>(wParam);
-        SetTextColor(dc, dmlib::getLinkTextColor());
+        SetTextColor(dc, UpdatesLinkTextColor());
         SetBkMode(dc, TRANSPARENT);
         return reinterpret_cast<INT_PTR>(gDialogBrush != nullptr ? gDialogBrush : GetSysColorBrush(COLOR_BTNFACE));
     }
@@ -1840,6 +1942,11 @@ void HandleCheckCompletion(CheckCompletion* completion)
 
 LRESULT CALLBACK MessageWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 {
+    if (message == WM_SAMANDARIN_AUTO_CHECK_REQUEST)
+    {
+        NativeUpdater_QueueAutomaticCheck();
+        return 0;
+    }
     if (message == WM_SAMANDARIN_CHECK_COMPLETE)
     {
         std::unique_ptr<CheckCompletion> completion(reinterpret_cast<CheckCompletion*>(lParam));
@@ -2012,5 +2119,11 @@ void NativeUi_PostInstallCompletion(InstallCompletion* completion)
     if (completion == nullptr) return;
     if (window == nullptr || !PostMessageW(window, WM_SAMANDARIN_INSTALL_COMPLETE, 0, reinterpret_cast<LPARAM>(completion)))
         delete completion;
+}
+
+bool NativeUi_PostAutomaticCheckRequest()
+{
+    HWND window = NativeUi_GetMessageWindow();
+    return window != nullptr && PostMessageW(window, WM_SAMANDARIN_AUTO_CHECK_REQUEST, 0, 0) != FALSE;
 }
 } // namespace SamandarinNative

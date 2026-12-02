@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Route automatic checks through the UI thread for installed-package snapshots. | Preserve host enumeration and one-row-per-proxy behavior without worker-thread host calls. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Carry settings from the UI thread through native check completion. | Salamander configuration callbacks are main-thread-only. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-01 | Carry the caller's result-dialog policy through asynchronous checks. | Configuration checks update stored release state without opening success dialogs. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Add asynchronous catalog-icon worker handoff. | Keep image downloads off the dialog thread while restoring the original icon loading behavior. | | openrouter/openai/gpt-6-luna-pro |
@@ -65,11 +66,13 @@ void NativeUi_PostCheckCompletion(CheckCompletion* completion);
 void NativeUi_PostCatalogCompletion(CatalogCompletion* completion);
 void NativeUi_PostCatalogIcons(CatalogIconsCompletion* completion);
 void NativeUi_PostInstallCompletion(InstallCompletion* completion);
+bool NativeUi_PostAutomaticCheckRequest();
 } // namespace SamandarinNative
 
 namespace SamandarinNative
 {
 void NativeUpdater_RequestCatalogRefresh(HWND target);
+void NativeUpdater_QueueAutomaticCheck();
 void NativeUpdater_UpdateSettingsSnapshot(const NativeUpdateSettings& settings);
 void NativeUpdater_RequestCatalogIcons(HWND target, const std::vector<PluginUpdateRow>& rows);
 void NativeUpdater_CancelCatalogIcons(HWND target);
