@@ -1,0 +1,36 @@
+{
+  "name": "חבילת מסירה",
+  "description": "בודקת תיקייה מול מפרט לשימוש חוזר, בונה חבילת הכנה שנבדקה, וכותבת סכומי ביקורת שאפשר לאמת אחר כך.",
+  "commands": {
+    "DeliveryPackage.scan": "סריקת חבילת מסירה...",
+    "DeliveryPackage.build": "בניית חבילת מסירה...",
+    "DeliveryPackage.verify": "אימות חבילת מסירה",
+    "DeliveryPackage.editSpec": "עריכת מפרט המסירה..."
+  },
+  "strings": {
+    "title": "חבילת מסירה",
+    "specPrompt": "כלל אחד בכל שורה: name, output, pattern, required, unique או optional. אחרי pattern ניתן להוסיף פורמט שאינו חובה, לדוגמה: optional: *.pdf pdf",
+    "specSaved": "מפרט המסירה נשמר.",
+    "specInvalid": "המפרט אינו תקין ({0}).",
+    "needFolder": "פתח את תיקיית המקור בחלונית הפעילה.",
+    "scanTitle": "ממצאים",
+    "missing": "חסר: {0}",
+    "conflict": "התנגשות: {0}",
+    "nameRule": "כלל שם: {0}",
+    "formatRule": "כלל פורמט: {0}",
+    "ready": "קבצים שייכללו בחבילה",
+    "nothingToCopy": "המפרט לא בחר באף קובץ.",
+    "buildRefused": "החבילה לא נבנתה כי הסריקה מצאה בעיה.",
+    "pickFolder": "בחר את התיקייה שתכיל את החבילה",
+    "destinationExists": "תיקיית החבילה כבר מכילה קבצים. בחר מיקום אחר.",
+    "building": "מעתיק את {0}",
+    "incomplete": "החבילה לא הושלמה. רשימת התוכן לא נכתבה.",
+    "manifestWritten": "החבילה ורשימת סכומי הביקורת שלה נכתבו אל:\n{0}",
+    "verifyMissing": "CONTENTS.txt לא נמצא בתיקייה זו.",
+    "verifyOk": "כל קובץ ברשימה תואם לסכום הביקורת שלו.",
+    "verifyMismatch": "הקבצים האלה חסרים או לא תואמים:\n{0}",
+    "close": "סגירה",
+    "save": "שמירה",
+    "build": "בנייה"
+  }
+}

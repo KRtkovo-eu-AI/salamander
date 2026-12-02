@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Clone same-volume ReFS copies and journal each file. | Keep the ordinary copy loop as fallback and record an interrupted move before its source is removed. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-11-15 | Clarify protected worker fallback and dispatch. | Explain scoped retries and native operation handling. | #731 | GPT-6 |
 // | 2026-11-15 | Explain UAC paths in the native worker. | Document approval, handle ownership, and error boundaries. | #731 | GPT-6 |
 // | 2026-11-14 | Preserve native CopyAttrs handling on scoped file handles. | Reuse the F5 worker for attribute-aware copies. | #731 | GPT-6 |
@@ -140,6 +141,8 @@
 
 #include "cfgdlg.h"
 #include "worker.h"
+#include "opjournal.h"
+#include "refsclone.h"
 #include "workerpath.h"
 #include "filelock.h"
 #include "operationrecycle.h"
@@ -8448,6 +8451,50 @@ static BOOL ReturnCopyConflictChanged(HANDLE& input, CProgressDlgData& dialog)
     return TRUE;
 }
 
+static BOOL CopyCancelRequested(void* context)
+{
+    CProgressDlgData* dialog = static_cast<CProgressDlgData*>(context);
+    return dialog != NULL && dialog->CancelWorker != NULL && *dialog->CancelWorker;
+}
+
+static void JournalFileItem(const char* kind, COperation* operation, BOOL error)
+{
+    if (operation == NULL || operation->SourceName == NULL || operation->SourceName[0] == 0)
+        return;
+    const char* target = operation->TargetName != NULL ? operation->TargetName : "";
+    const char* state = OperationJournalCurrent(operation->SourceName, target);
+    if (state != NULL && strcmp(state, "pending") != 0)
+        return;
+    OperationJournalRecord(kind, operation->SourceName, target, error ? "failed" : "committed");
+}
+
+static BOOL CrossVolumeDestinationMatches(COperation* operation)
+{
+    if (operation == NULL || operation->SourceName == NULL || operation->TargetName == NULL)
+        return FALSE;
+    const std::wstring source = WorkerOperationPathW(
+        operation->SourceName, operation->SourceNameWValid ? operation->SourceNameW.c_str() : NULL);
+    const std::wstring target = WorkerOperationPathW(
+        operation->TargetName, operation->TargetNameWValid ? operation->TargetNameW.c_str() : NULL);
+    WIN32_FILE_ATTRIBUTE_DATA sourceInfo;
+    WIN32_FILE_ATTRIBUTE_DATA targetInfo;
+    if (source.empty() || target.empty() ||
+        !GetFileAttributesExW(source.c_str(), GetFileExInfoStandard, &sourceInfo) ||
+        !GetFileAttributesExW(target.c_str(), GetFileExInfoStandard, &targetInfo))
+        return FALSE;
+    if ((sourceInfo.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0 ||
+        (targetInfo.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
+        return FALSE;
+    ULARGE_INTEGER sourceSize;
+    ULARGE_INTEGER targetSize;
+    sourceSize.LowPart = sourceInfo.nFileSizeLow;
+    sourceSize.HighPart = sourceInfo.nFileSizeHigh;
+    targetSize.LowPart = targetInfo.nFileSizeLow;
+    targetSize.HighPart = targetInfo.nFileSizeHigh;
+    return sourceSize.QuadPart == targetSize.QuadPart &&
+           sourceSize.QuadPart == operation->FileSize.Value;
+}
+
 BOOL DoCopyFile(COperation* op, HWND hProgressDlg, void* buffer,
                 COperations* script, CQuadWord& totalDone,
                 DWORD clearReadonlyMask, BOOL* skip, BOOL lantasticCheck,
@@ -8928,12 +8975,31 @@ COPY_AGAIN:
                     BOOL copyError = FALSE;
                     BOOL skipCopy = FALSE;
                     BOOL copyAgain = FALSE;
+                    BOOL blockCloned = FALSE;
+                    BOOL useSpeedLimit = FALSE;
+                    DWORD speedLimit = 0;
+                    script->GetSpeedLimit(&useSpeedLimit, &speedLimit);
+                    if (!copyAsEncrypted && !useSpeedLimit &&
+                        TryRefsBlockClone(in, out, fileSize.Value, CopyCancelRequested, &dlgData))
+                    {
+                        blockCloned = TRUE;
+                        operationDone = fileSize;
+                        unsigned __int64 remaining = fileSize.Value;
+                        while (remaining > 0)
+                        {
+                            const DWORD chunk = remaining > 0x40000000 ? 0x40000000 : static_cast<DWORD>(remaining);
+                            script->AddBytesToSpeedMetersAndTFSandPS(chunk, FALSE, bufferSize, &limitBufferSize);
+                            remaining -= chunk;
+                        }
+                        SetProgressWithoutSuspend(hProgressDlg, CaclProg(operationDone, op->Size),
+                                                  CaclProg(totalDone + operationDone, script->TotalSize), dlgData);
+                    }
 #ifdef SAM_UAC_THIN_COPY_TEST
                     // Reuse is permitted only before the first transfer to
                     // this particular broker-created target.
                     thin.dataTransferStarted = true;
 #endif
-                    if (useAsyncAlg)
+                    if (!blockCloned && useAsyncAlg)
                     {
                         DoCopyFileLoopAsync(asyncPar, in, out, buffer, limitBufferSize, script, dlgData, wholeFileAllocated, op,
                                             totalDone, copyError, skipCopy, hProgressDlg, operationDone, fileSize,
@@ -8945,7 +9011,7 @@ COPY_AGAIN:
                         // NOTE: neither 'in' nor 'out' has the file pointer (SetFilePointer) positioned at the end of the file,
                         //       'out' has it set only when (copyError || skipCopy)
                     }
-                    else
+                    else if (!blockCloned)
                     {
                         DoCopyFileLoopOrig(in, out, buffer, limitBufferSize, script, dlgData, wholeFileAllocated, op,
                                            totalDone, copyError, skipCopy, hProgressDlg, operationDone, fileSize,
@@ -11063,6 +11129,21 @@ BOOL DoMoveFile(COperation* op, HWND hProgressDlg, void* buffer,
                                    dlgData, copyADS, copyAsEncrypted, TRUE, asyncPar, capture ? &receipt : nullptr);
         if (notError && !skip) // still need to clean up the file from the source
         {
+            // A cross-volume move keeps the source until the destination has the
+            // same size. An incomplete destination is not a successful move.
+            if (!CrossVolumeDestinationMatches(op))
+            {
+                OperationJournalRecord("move", op->SourceName, op->TargetName, "failed");
+                int mismatchAnswer = IDCANCEL;
+                char* mismatch[4];
+                mismatch[0] = (char*)&mismatchAnswer;
+                mismatch[1] = LoadStr(IDS_OPJOURNAL_DEST_TITLE);
+                mismatch[2] = op->TargetName;
+                mismatch[3] = LoadStr(IDS_OPJOURNAL_DEST_MISMATCH);
+                SendMessage(hProgressDlg, WM_USER_DIALOG, 0, (LPARAM)mismatch);
+                return FALSE;
+            }
+            OperationJournalRecord("move", op->SourceName, op->TargetName, "copied");
             const auto sourcePath = WorkerOperationPathW(op->SourceName, op->SourceNameWValid ? op->SourceNameW.c_str() : NULL);
             const bool verified = receipt.captured && receipt.source.serial != receipt.target.serial;
             // Overwrite Older did not previously use the receipt on the local
@@ -11071,6 +11152,7 @@ BOOL DoMoveFile(COperation* op, HWND hProgressDlg, void* buffer,
             if (!verifyLocalDeletion)
                 WorkerClearReadOnlyW(sourcePath);
             bool protectedCompletion = false;
+            bool sourceRemoved = false;
             while (1)
             {
                 DWORD err = ERROR_ACCESS_DENIED;
@@ -11082,7 +11164,10 @@ BOOL DoMoveFile(COperation* op, HWND hProgressDlg, void* buffer,
                     else
                         err = DeleteFileW(sourcePath.c_str()) ? ERROR_SUCCESS : GetLastError();
                     if (!err)
+                    {
+                        sourceRemoved = true;
                         break;
+                    }
                 }
                 {
                     WaitForSingleObject(dlgData.WorkerNotSuspended, INFINITE); // if we should be in suspend mode, wait ...
@@ -11133,6 +11218,8 @@ BOOL DoMoveFile(COperation* op, HWND hProgressDlg, void* buffer,
                     }
                 }
             }
+            if (sourceRemoved)
+                OperationJournalRecord("move", op->SourceName, op->TargetName, "committed");
         }
         return notError;
     }
@@ -13154,6 +13241,21 @@ static void UpdateParallelCopyProgress(CParallelCopyBatch* batch)
         SendMessage(batch->ProgressDialog, WM_USER_SETDIALOG, (WPARAM)&progress, 1);
 }
 
+struct ParallelCloneCancel
+{
+    CParallelCopyBatch* Batch;
+    CParallelCopyTask* Task;
+};
+
+static BOOL ParallelCloneCancelled(void* context)
+{
+    ParallelCloneCancel* cancel = static_cast<ParallelCloneCancel*>(context);
+    return cancel == NULL || cancel->Batch == NULL || cancel->Batch->DialogData == NULL ||
+           cancel->Batch->DialogData->CancelWorker == NULL ||
+           *cancel->Batch->DialogData->CancelWorker ||
+           (cancel->Task != NULL && InterlockedCompareExchange(&cancel->Task->Cancel, 0, 0) != 0);
+}
+
 static BOOL ParallelCopyFileW(CParallelCopyTask* task)
 {
     if (task == NULL || task->Batch == NULL)
@@ -13307,7 +13409,30 @@ static BOOL ParallelCopyFileW(CParallelCopyTask* task)
 
     BOOL success = TRUE;
     CQuadWord copied(0, 0);
-    while (success)
+    BOOL useSpeedLimit = FALSE;
+    DWORD speedLimit = 0;
+    batch->Script->GetSpeedLimit(&useSpeedLimit, &speedLimit);
+    ParallelCloneCancel cancelContext;
+    cancelContext.Batch = batch;
+    cancelContext.Task = task;
+    const BOOL blockCloned = !useSpeedLimit && task->Operation != NULL &&
+                             TryRefsBlockClone(input, output, task->Operation->FileSize.Value,
+                                               ParallelCloneCancelled, &cancelContext);
+    if (blockCloned)
+    {
+        copied = task->Operation->FileSize;
+        unsigned __int64 remaining = copied.Value;
+        while (remaining > 0)
+        {
+            const DWORD chunk = remaining > 0x40000000 ? 0x40000000 : static_cast<DWORD>(remaining);
+            batch->Script->AddParallelCopyBytes(chunk, bufferSize);
+            remaining -= chunk;
+        }
+        HANDLES(EnterCriticalSection(&batch->CS));
+        task->Progress = 999;
+        HANDLES(LeaveCriticalSection(&batch->CS));
+    }
+    while (success && !blockCloned)
     {
         while (WaitForSingleObject(batch->DialogData->WorkerNotSuspended, 100) == WAIT_TIMEOUT)
         {
@@ -13463,7 +13588,11 @@ BOOL COperations::IsParallelCopyDisabled()
 static DWORD WINAPI ParallelCopyThreadProc(LPVOID parameter)
 {
     CParallelCopyTask* task = (CParallelCopyTask*)parameter;
+    if (task->Operation != NULL)
+        OperationJournalRecord("copy", task->Operation->SourceName, task->Operation->TargetName, "pending");
     const BOOL success = ParallelCopyFileW(task);
+    if (task->Operation != NULL)
+        JournalFileItem("copy", task->Operation, !success);
     HANDLES(EnterCriticalSection(&task->Batch->CS));
     task->Success = success;
     task->Progress = success ? 1000 : task->Progress;
@@ -14765,12 +14894,14 @@ unsigned ThreadWorkerBody(void* parameter)
 
                 BOOL lantasticCheck = IsLantasticDrive(op->TargetName, lastLantasticCheckRoot, lastIsLantasticPath);
 
+                OperationJournalRecord("copy", op->SourceName, op->TargetName, "pending");
                 Error = !DoCopyFile(op, hProgressDlg, buffer, script, totalDone,
                                     clearReadonlyMask, NULL, lantasticCheck, mustDeleteFileBeforeOverwrite,
                                     allocWholeFileOnStart, dlgData,
                                     (op->OpFlags & OPFL_COPY_ADS) != 0,
                                     (op->OpFlags & OPFL_AS_ENCRYPTED) != 0,
                                     FALSE, asyncPar);
+                JournalFileItem("copy", op, Error);
                 break;
             }
 
@@ -14789,6 +14920,8 @@ unsigned ThreadWorkerBody(void* parameter)
                 BOOL ignInvalidName = op->Opcode == ocMoveDir && (op->OpFlags & OPFL_IGNORE_INVALID_NAME) != 0;
 
                 std::wstring sourceBeforeMove = GetParallelCopyPathW(op, TRUE);
+                OperationJournalRecord(op->Opcode == ocMoveDir ? "move-dir" : "move",
+                                       op->SourceName, op->TargetName, "pending");
                 Error = !DoMoveFile(op, hProgressDlg, buffer, script, totalDone,
                                     op->Opcode == ocMoveDir, clearReadonlyMask, &novellRenamePatch,
                                     lantasticCheck, mustDeleteFileBeforeOverwrite,
@@ -14802,6 +14935,7 @@ unsigned ThreadWorkerBody(void* parameter)
                     if (GetFileAttributesW(sourceBeforeMove.c_str()) != INVALID_FILE_ATTRIBUTES)
                         script->MarkConflictItemSkipped(i);
                 }
+                JournalFileItem(op->Opcode == ocMoveDir ? "move-dir" : "move", op, Error);
                 break;
             }
 
@@ -14952,6 +15086,8 @@ unsigned ThreadWorkerBody(void* parameter)
 
                 // Use a prepared protected identity when available; otherwise
                 // keep the original delete worker and its retry decisions.
+                if (op->Opcode == ocDeleteFile || op->Opcode == ocDeleteDir)
+                    OperationJournalRecord("delete", op->SourceName, "", "pending");
                 BOOL deletedOrSkipped = FALSE;
                 if (TryDeleteVerifiedLeaf(hProgressDlg, *op, *script, dlgData, deletedOrSkipped))
                 {
@@ -14961,6 +15097,7 @@ unsigned ThreadWorkerBody(void* parameter)
                         totalDone += op->Size;
                         SetProgress(hProgressDlg, 0, CaclProg(totalDone, script->TotalSize), dlgData);
                     }
+                    JournalFileItem("delete", op, Error);
                     break;
                 }
                 if (op->Opcode == ocDeleteFile)
@@ -14983,6 +15120,7 @@ unsigned ThreadWorkerBody(void* parameter)
                                                  script, totalDone, dlgData);
                     }
                 }
+                JournalFileItem("delete", op, Error);
                 break;
             }
 
@@ -15142,6 +15280,7 @@ unsigned ThreadWorkerBody(void* parameter)
     dlgData.TransferJobs.clear();
     if (script->CopySource)
         script->CopySource->Session.reset();
+    OperationJournalSeal();
     *dlgData.CancelWorker = Error;                  // if this was triggered by Cancel, make that obvious ...
     SendMessage(hProgressDlg, WM_COMMAND, IDOK, 0); // we're done ...
     WaitForSingleObject(wContinue, INFINITE);       // we need to stop the main thread

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-02 | Open the Tree View node menu for path operations. | A right-click uses the selected node instead of the panel selection. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-12-02 | Rebuild Tree View icons after a DPI change. | A new image list is filled with GetFileIcon instead of shell indexes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-28 | Enforce project-root navigation checks for disks, archives, and plugin filesystems. | Resolve destinations before transitions and keep path recovery inside restricted workspaces. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-27 | Probe unclassified ZIPs before shell execution. | Open supported ZIP contents in the panel on Enter or double-click even when the archive extension is missing from the runtime table. | https://github.com/KRtkovo-eu-AI/salamander/issues/873 | openrouter/openai/gpt-6-luna-pro |
@@ -36,6 +37,7 @@
 #include "execute.h"
 #include "plugins.h"
 #include "fileswnd.h"
+#include "pathops.h"
 #include "filesbox.h"
 #include "common/widepath.h"
 #include "common/zipread.h"
@@ -235,6 +237,11 @@ static LRESULT CALLBACK TreeViewSubclassProc(HWND hwnd, UINT message, WPARAM wPa
             RedrawWindow(parent, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
         return result;
     }
+
+    case WM_CONTEXTMENU:
+        if (SalShowTreeViewContextMenu(hwnd, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)))
+            return 0;
+        break;
 
     case WM_NCDESTROY:
         RemoveWindowSubclass(hwnd, TreeViewSubclassProc, subclassId);

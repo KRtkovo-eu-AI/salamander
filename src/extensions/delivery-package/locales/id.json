@@ -1,0 +1,36 @@
+{
+  "name": "Paket Penyerahan",
+  "description": "Memeriksa folder terhadap spesifikasi yang dapat digunakan kembali, membangun paket penyiapan yang sudah ditinjau, dan menulis jumlah periksa yang dapat diverifikasi nanti.",
+  "commands": {
+    "DeliveryPackage.scan": "Pindai paket penyerahan...",
+    "DeliveryPackage.build": "Bangun paket penyerahan...",
+    "DeliveryPackage.verify": "Verifikasi paket penyerahan",
+    "DeliveryPackage.editSpec": "Sunting spesifikasi penyerahan..."
+  },
+  "strings": {
+    "title": "Paket penyerahan",
+    "specPrompt": "Satu aturan per baris: name, output, pattern, required, unique, atau optional. Format yang tidak wajib dapat mengikuti pattern, contoh: optional: *.pdf pdf",
+    "specSaved": "Spesifikasi penyerahan disimpan.",
+    "specInvalid": "Spesifikasi tidak valid ({0}).",
+    "needFolder": "Buka folder sumber di panel aktif.",
+    "scanTitle": "Temuan",
+    "missing": "Hilang: {0}",
+    "conflict": "Konflik: {0}",
+    "nameRule": "Aturan nama: {0}",
+    "formatRule": "Aturan format: {0}",
+    "ready": "Berkas yang akan dikemas",
+    "nothingToCopy": "Spesifikasi tidak memilih berkas apa pun.",
+    "buildRefused": "Paket tidak dibuat karena pemindaian menemukan masalah.",
+    "pickFolder": "Pilih folder yang akan berisi paket",
+    "destinationExists": "Folder paket sudah berisi berkas. Pilih lokasi lain.",
+    "building": "Menyalin {0}",
+    "incomplete": "Paket tidak selesai. Daftar isi tidak ditulis.",
+    "manifestWritten": "Paket dan daftar jumlah periksanya ditulis ke:\n{0}",
+    "verifyMissing": "CONTENTS.txt tidak ditemukan di folder ini.",
+    "verifyOk": "Setiap berkas yang tercantum cocok dengan jumlah periksanya.",
+    "verifyMismatch": "Berkas berikut hilang atau tidak cocok:\n{0}",
+    "close": "Tutup",
+    "save": "Simpan",
+    "build": "Bangun"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "Plán priečinka",
+  "description": "Zobrazí náhľad nového usporiadania priečinka, vykoná posúdené presuny vstavanými súborovými operáciami a ponechá plán, ktorý možno po prerušení znova zosúladiť.",
+  "commands": {
+    "FolderPlan.preview": "Náhľad plánu priečinka...",
+    "FolderPlan.apply": "Použiť plán priečinka...",
+    "FolderPlan.reconcile": "Zosúladiť plán priečinka",
+    "FolderPlan.editRules": "Upraviť plán priečinka..."
+  },
+  "strings": {
+    "title": "Plán priečinka",
+    "rulesPrompt": "Na každom riadku jedno priradenie: pattern=folder. Súbor si ponechá svoj názov. Príklad: *.jpg=Photos",
+    "rulesSaved": "Plán priečinka bol uložený.",
+    "rulesInvalid": "Priradenie nie je platné. Skontrolujte riadok {0}.",
+    "needPanels": "Otvorte zdroj v aktívnom paneli a cieľ v druhom paneli.",
+    "samePlace": "Cieľ musí byť mimo zdrojový priečinok.",
+    "tooMany": "Zdroj obsahuje viac ako 1024 súborov. Pred plánovaním zvoľte menší priečinok.",
+    "noRules": "Najprv pridajte aspoň jedno platné priradenie.",
+    "noMatches": "Žiadny súbor sa nezhoduje s priradeniami.",
+    "previewIntro": "Skontrolujte každý presun skôr, ako sa niečo zmení. Prázdne zdrojové priečinky zostanú na svojom mieste.",
+    "conflict": "Konflikt",
+    "exists": "Cieľ už existuje",
+    "reversible": "Vratný",
+    "keepName": "Plánovaný presun",
+    "apply": "Použiť",
+    "planBusy": "Predchádzajúci plán má ešte rozpracovaný presun. Pred použitím ďalšieho plánu ho najprv zosúlaďte.",
+    "dirsFailed": "Cieľový priečinok sa nepodarilo vytvoriť. Žiadne súbory sa nepresunuli.",
+    "applyFailed": "Presun sa nespustil ({0}). Žiadny súbor nebol ohlásený ako presunutý.",
+    "applyStarted": "Vstavaný dialóg presunu sa spustil pre súbory ({0}). V pláne zostávajú cieľové skupiny ({1}). Keď sa presun skončí, plán zosúlaďte a potom ho znova použite pre ďalšiu skupinu. Prázdne priečinky sa neodstraňujú.",
+    "planMissing": "Nenašiel sa žiadny plán priečinka.",
+    "reconcileBody": "Presunuté: {0}\nZatiaľ čaká: {1}\nChýba: {2}\n\nPrázdne zdrojové priečinky neboli odstránené.",
+    "close": "Zavrieť",
+    "save": "Uložiť"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "Ordnerplan",
+  "description": "Zeigt eine Vorschau der Ordnerumordnung, führt die geprüften Verschiebungen mit den eingebauten Dateioperationen aus und behält einen Plan, der sich nach einer Unterbrechung abgleichen lässt.",
+  "commands": {
+    "FolderPlan.preview": "Ordnerplan-Vorschau...",
+    "FolderPlan.apply": "Ordnerplan anwenden...",
+    "FolderPlan.reconcile": "Ordnerplan abgleichen",
+    "FolderPlan.editRules": "Ordnerplan bearbeiten..."
+  },
+  "strings": {
+    "title": "Ordnerplan",
+    "rulesPrompt": "Eine Zuordnung je Zeile: pattern=folder. Die Datei behält ihren Namen. Beispiel: *.jpg=Photos",
+    "rulesSaved": "Der Ordnerplan wurde gespeichert.",
+    "rulesInvalid": "Eine Zuordnung ist ungültig. Prüfen Sie Zeile {0}.",
+    "needPanels": "Öffnen Sie die Quelle im aktiven Panel und das Ziel im anderen Panel.",
+    "samePlace": "Das Ziel muss außerhalb des Quellordners liegen.",
+    "tooMany": "Die Quelle enthält mehr als 1024 Dateien. Wählen Sie vor der Planung einen kleineren Ordner.",
+    "noRules": "Fügen Sie zuerst mindestens eine gültige Zuordnung hinzu.",
+    "noMatches": "Keine Datei entspricht den Zuordnungen.",
+    "previewIntro": "Prüfen Sie jede Verschiebung, bevor etwas geändert wird. Leere Quellordner bleiben bestehen.",
+    "conflict": "Konflikt",
+    "exists": "Ziel ist vorhanden",
+    "reversible": "Umkehrbar",
+    "keepName": "Geplante Verschiebung",
+    "apply": "Anwenden",
+    "planBusy": "Ein früherer Plan hat noch eine laufende Verschiebung. Gleichen Sie ihn ab, bevor Sie einen anderen Plan anwenden.",
+    "dirsFailed": "Ein Zielordner konnte nicht erstellt werden. Es wurden keine Dateien verschoben.",
+    "applyFailed": "Die Verschiebung wurde nicht gestartet ({0}). Es wurde keine Datei als verschoben gemeldet.",
+    "applyStarted": "Der eingebaute Dialog zum Verschieben wurde für {0} Dateien gestartet. Im Plan bleiben {1} Zielgruppen. Gleichen Sie den Plan ab, wenn das Verschieben fertig ist, und wenden Sie ihn danach erneut für die nächste Gruppe an. Leere Ordner werden nicht entfernt.",
+    "planMissing": "Es wurde kein Ordnerplan gefunden.",
+    "reconcileBody": "Verschoben: {0}\nNoch ausstehend: {1}\nFehlend: {2}\n\nLeere Quellordner wurden nicht entfernt.",
+    "close": "Schließen",
+    "save": "Speichern"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "Kế hoạch thư mục",
+  "description": "Xem trước việc sắp xếp lại thư mục, áp dụng các lần di chuyển đã rà soát bằng thao tác tệp tích hợp, và giữ một kế hoạch có thể đối soát sau khi bị gián đoạn.",
+  "commands": {
+    "FolderPlan.preview": "Xem trước kế hoạch thư mục...",
+    "FolderPlan.apply": "Áp dụng kế hoạch thư mục...",
+    "FolderPlan.reconcile": "Đối soát kế hoạch thư mục",
+    "FolderPlan.editRules": "Sửa kế hoạch thư mục..."
+  },
+  "strings": {
+    "title": "Kế hoạch thư mục",
+    "rulesPrompt": "Mỗi dòng một ánh xạ: pattern=folder. Tệp giữ nguyên tên. Ví dụ: *.jpg=Photos",
+    "rulesSaved": "Đã lưu kế hoạch thư mục.",
+    "rulesInvalid": "Một ánh xạ không hợp lệ. Hãy kiểm tra dòng {0}.",
+    "needPanels": "Hãy mở nguồn trong ngăn đang hoạt động và đích trong ngăn còn lại.",
+    "samePlace": "Đích phải nằm ngoài thư mục nguồn.",
+    "tooMany": "Nguồn chứa hơn 1024 tệp. Hãy thu hẹp thư mục trước khi lập kế hoạch.",
+    "noRules": "Hãy thêm ít nhất một ánh xạ hợp lệ trước.",
+    "noMatches": "Không có tệp nào khớp với các ánh xạ.",
+    "previewIntro": "Hãy rà soát mọi lần di chuyển trước khi có thay đổi. Các thư mục nguồn trống được giữ nguyên tại chỗ.",
+    "conflict": "Xung đột",
+    "exists": "Đích đã tồn tại",
+    "reversible": "Có thể đảo ngược",
+    "keepName": "Lần di chuyển đã lập kế hoạch",
+    "apply": "Áp dụng",
+    "planBusy": "Một kế hoạch trước đó vẫn còn lần di chuyển đang thực hiện. Hãy đối soát kế hoạch đó trước khi áp dụng kế hoạch khác.",
+    "dirsFailed": "Không thể tạo thư mục đích. Không có tệp nào được di chuyển.",
+    "applyFailed": "Lần di chuyển không bắt đầu ({0}). Không có tệp nào được báo là đã di chuyển.",
+    "applyStarted": "Hộp thoại di chuyển tích hợp đã bắt đầu cho {0} tệp. Kế hoạch còn {1} nhóm đích. Hãy đối soát sau khi việc di chuyển kết thúc, rồi áp dụng lại cho nhóm tiếp theo. Thư mục trống không bị xóa.",
+    "planMissing": "Không tìm thấy kế hoạch thư mục.",
+    "reconcileBody": "Đã chuyển: {0}\nVẫn đang chờ: {1}\nThiếu: {2}\n\nThư mục nguồn trống không bị xóa.",
+    "close": "Đóng",
+    "save": "Lưu"
+  }
+}

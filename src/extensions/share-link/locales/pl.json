@@ -1,0 +1,32 @@
+{
+  "name": "Link udostępniania",
+  "description": "Po potwierdzeniu wgrywa jeden plik do skonfigurowanej usługi HTTPS i pokazuje zwrócony link jako tekst oraz kod QR.",
+  "commands": {
+    "ShareLink.share": "Udostępnij plik...",
+    "ShareLink.configure": "Konfiguruj udostępnianie plików...",
+    "ShareLink.showQr": "Pokaż kod QR udostępniania"
+  },
+  "strings": {
+    "title": "Udostępnij plik",
+    "needFile": "Wybierz lub uaktywnij jeden plik do udostępnienia.",
+    "needOneFile": "Udostępniaj jeden plik naraz. Foldery i wiele plików nie są wgrywane.",
+    "foldersNotShared": "Foldery nie są wgrywane.",
+    "endpointPrompt": "Adres HTTPS usługi udostępniania",
+    "tokenPrompt": "Token Bearer. Pozostaw puste, jeśli usługa go nie wymaga.",
+    "endpointInvalid": "Usługa udostępniania musi mieć adres https.",
+    "confirm": "Wgrać ten plik?\n\nPlik:\n{0}\n\nUsługa:\n{1}\n\nPlik pozostanie na tym komputerze, dopóki nie potwierdzisz wgrania.",
+    "uploading": "Wgrywanie {0}",
+    "cancelled": "Wgrywanie zostało anulowane. Nie utworzono linku.",
+    "failedNoLink": "Wgrywanie nie powiodło się. Nie utworzono linku.\n\n{0}",
+    "responseNoLink": "Usługa nie zwróciła linku https. Nie utworzono linku.",
+    "success": "Plik został wgrany. Link jest pokazany poniżej, a także jako kod QR.",
+    "copied": "Link został skopiowany do schowka.",
+    "qrSaved": "Kod QR",
+    "qrFailed": "Nie można otworzyć kodu QR.\n\n{0}",
+    "qrTooLong": "Link jest zbyt długi, aby przedstawić go jako kod QR. Nadal można go skopiować.",
+    "close": "Zamknij",
+    "copyLink": "Kopiuj link",
+    "configureSaved": "Usługa udostępniania została zapisana w ustawieniach tego rozszerzenia.",
+    "lastMissing": "Nie ma jeszcze udostępnionego linku do pokazania."
+  }
+}

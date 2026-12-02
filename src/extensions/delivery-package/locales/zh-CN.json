@@ -1,0 +1,36 @@
+{
+  "name": "交付包",
+  "description": "按可重复使用的规范检查文件夹，生成经过复查的暂存包，并写入以后可以验证的校验和。",
+  "commands": {
+    "DeliveryPackage.scan": "扫描交付包...",
+    "DeliveryPackage.build": "构建交付包...",
+    "DeliveryPackage.verify": "验证交付包",
+    "DeliveryPackage.editSpec": "编辑交付规范..."
+  },
+  "strings": {
+    "title": "交付包",
+    "specPrompt": "每行一条规则：name、output、pattern、required、unique 或 optional。pattern 之后可以附带一个可选格式，例如：optional: *.pdf pdf",
+    "specSaved": "交付规范已保存。",
+    "specInvalid": "规范无效（{0}）。",
+    "needFolder": "请在活动面板中打开源文件夹。",
+    "scanTitle": "检查结果",
+    "missing": "缺少：{0}",
+    "conflict": "冲突：{0}",
+    "nameRule": "名称规则：{0}",
+    "formatRule": "格式规则：{0}",
+    "ready": "将要打包的文件",
+    "nothingToCopy": "规范没有选中任何文件。",
+    "buildRefused": "扫描发现了问题，因此没有生成该包。",
+    "pickFolder": "请选择用来存放该包的文件夹",
+    "destinationExists": "包文件夹里已经有文件。请另选一个位置。",
+    "building": "正在复制 {0}",
+    "incomplete": "包没有完成。没有写入内容清单。",
+    "manifestWritten": "包及其校验和清单已写入：\n{0}",
+    "verifyMissing": "在此文件夹中没有找到 CONTENTS.txt。",
+    "verifyOk": "列出的每个文件都与自己的校验和一致。",
+    "verifyMismatch": "以下文件缺失或内容不符：\n{0}",
+    "close": "关闭",
+    "save": "保存",
+    "build": "构建"
+  }
+}

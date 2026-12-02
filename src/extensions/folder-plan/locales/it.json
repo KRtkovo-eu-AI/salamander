@@ -1,0 +1,35 @@
+{
+  "name": "Piano della cartella",
+  "description": "Mostra un’anteprima della riorganizzazione di una cartella, applica gli spostamenti revisionati con le operazioni integrate sui file e conserva un piano che può essere riconciliato dopo un’interruzione.",
+  "commands": {
+    "FolderPlan.preview": "Anteprima del piano della cartella...",
+    "FolderPlan.apply": "Applica piano della cartella...",
+    "FolderPlan.reconcile": "Riconcilia piano della cartella",
+    "FolderPlan.editRules": "Modifica piano della cartella..."
+  },
+  "strings": {
+    "title": "Piano della cartella",
+    "rulesPrompt": "Un’associazione per riga: pattern=folder. Il file mantiene il proprio nome. Esempio: *.jpg=Photos",
+    "rulesSaved": "Il piano della cartella è stato salvato.",
+    "rulesInvalid": "Un’associazione non è valida. Controllare la riga {0}.",
+    "needPanels": "Aprire l’origine nel pannello attivo e la destinazione nell’altro pannello.",
+    "samePlace": "La destinazione deve trovarsi fuori dalla cartella di origine.",
+    "tooMany": "L’origine contiene più di 1024 file. Scegliere una cartella più piccola prima di pianificare.",
+    "noRules": "Aggiungere prima almeno un’associazione valida.",
+    "noMatches": "Nessun file corrisponde alle associazioni.",
+    "previewIntro": "Controllare ogni spostamento prima che venga modificato qualcosa. Le cartelle di origine vuote restano al loro posto.",
+    "conflict": "Conflitto",
+    "exists": "La destinazione esiste",
+    "reversible": "Reversibile",
+    "keepName": "Spostamento previsto",
+    "apply": "Applica",
+    "planBusy": "Un piano precedente ha ancora uno spostamento in corso. Riconciliarlo prima di applicarne un altro.",
+    "dirsFailed": "Non è stato possibile creare una cartella di destinazione. Nessun file è stato spostato.",
+    "applyFailed": "Lo spostamento non è stato avviato ({0}). Nessun file è stato segnalato come spostato.",
+    "applyStarted": "La finestra integrata di spostamento è partita per {0} file. Nel piano restano {1} gruppi di destinazione. Riconciliare il piano al termine dello spostamento e applicarlo di nuovo per il gruppo successivo. Le cartelle vuote non vengono rimosse.",
+    "planMissing": "Non è stato trovato alcun piano della cartella.",
+    "reconcileBody": "Spostati: {0}\nAncora in sospeso: {1}\nMancanti: {2}\n\nLe cartelle di origine vuote non sono state rimosse.",
+    "close": "Chiudi",
+    "save": "Salva"
+  }
+}

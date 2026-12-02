@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-02 | Offer recovery for an interrupted file operation. | The main window shows pending, verified, and failed items once. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Refresh drives when WSL distributions change and route tree file commands. | Install or removal updates the bars, and a focused tree uses the selected path. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-28 | Show a distinct briefcase badge for restricted project workspaces. | Separate workspace state from generic tab locking. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-28 | Add project-workspace tab actions and preserve their state through tab lifecycle operations. | Expose fixed-root navigation while keeping project settings independent from tab locking. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
@@ -79,6 +80,7 @@ void ReleaseDPIAwareWindowIcons(HWND hWindow);
 #include "drivelst.h"
 #include "wslnav.h"
 #include "pathops.h"
+#include "opjournal.h"
 #include "drivefreespace.h"
 #include "cache.h"
 #include "gui.h"
@@ -8239,6 +8241,8 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
 
         case CM_EDITPROPERTIES:
         {
+            if (SalTryTreeViewFileCommand(CM_EDITPROPERTIES))
+                return 0;
             if (EnablerFilesOnDisk)
             {
                 activePanel->UserWorkedOnThisPath = TRUE;
@@ -8355,6 +8359,8 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
 
         case CM_PROPERTIES:
         {
+            if (SalTryTreeViewFileCommand(CM_PROPERTIES))
+                return 0;
             if (EnablerShowProperties)
             {
                 activePanel->UserWorkedOnThisPath = TRUE;
@@ -8468,6 +8474,8 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
 
         case CM_CREATEDIR:
         {
+            if (SalTryTreeViewFileCommand(CM_CREATEDIR))
+                return 0;
             activePanel->UserWorkedOnThisPath = TRUE;
             activePanel->CreateDir(NULL);
             return 0;
@@ -11180,6 +11188,12 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
 
         if (active == WA_ACTIVE || active == WA_CLICKACTIVE)
         {
+            static BOOL offeredOperationRecovery = FALSE;
+            if (!offeredOperationRecovery)
+            {
+                offeredOperationRecovery = TRUE;
+                OperationJournalOfferRecovery(HWindow);
+            }
             if (!EditMode)
             {
                 if (DetachedPanels && LeftPanel != NULL)

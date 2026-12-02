@@ -1,0 +1,36 @@
+{
+  "name": "Paquet de livraison",
+  "description": "Vérifie un dossier d’après une spécification réutilisable, constitue un paquet de préparation contrôlé et écrit des sommes de contrôle qui pourront être vérifiées plus tard.",
+  "commands": {
+    "DeliveryPackage.scan": "Contrôler le paquet de livraison...",
+    "DeliveryPackage.build": "Créer le paquet de livraison...",
+    "DeliveryPackage.verify": "Vérifier le paquet de livraison",
+    "DeliveryPackage.editSpec": "Modifier la spécification de livraison..."
+  },
+  "strings": {
+    "title": "Paquet de livraison",
+    "specPrompt": "Une règle par ligne : name, output, pattern, required, unique ou optional. Un format facultatif suit le pattern, par exemple : optional: *.pdf pdf",
+    "specSaved": "La spécification de livraison a été enregistrée.",
+    "specInvalid": "La spécification n’est pas valide ({0}).",
+    "needFolder": "Ouvrez le dossier source dans le panneau actif.",
+    "scanTitle": "Constats",
+    "missing": "Manquant : {0}",
+    "conflict": "Conflit : {0}",
+    "nameRule": "Règle de nom : {0}",
+    "formatRule": "Règle de format : {0}",
+    "ready": "Fichiers qui seront inclus dans le paquet",
+    "nothingToCopy": "La spécification n’a sélectionné aucun fichier.",
+    "buildRefused": "Le paquet n’a pas été créé, car le contrôle a trouvé un problème.",
+    "pickFolder": "Choisissez le dossier qui contiendra le paquet",
+    "destinationExists": "Le dossier du paquet contient déjà des fichiers. Choisissez un autre emplacement.",
+    "building": "Copie de {0}",
+    "incomplete": "Le paquet n’a pas été terminé. Aucune liste du contenu n’a été écrite.",
+    "manifestWritten": "Le paquet et sa liste de sommes de contrôle ont été enregistrés dans :\n{0}",
+    "verifyMissing": "CONTENTS.txt est introuvable dans ce dossier.",
+    "verifyOk": "Chaque fichier indiqué correspond à sa somme de contrôle.",
+    "verifyMismatch": "Ces fichiers sont absents ou ne correspondent pas :\n{0}",
+    "close": "Fermer",
+    "save": "Enregistrer",
+    "build": "Créer"
+  }
+}

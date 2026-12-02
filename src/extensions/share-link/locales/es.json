@@ -1,0 +1,32 @@
+{
+  "name": "Enlace para compartir",
+  "description": "Tras la confirmación, sube un archivo a un servicio HTTPS configurado y muestra el enlace devuelto como texto y como código QR.",
+  "commands": {
+    "ShareLink.share": "Compartir archivo...",
+    "ShareLink.configure": "Configurar uso compartido de archivos...",
+    "ShareLink.showQr": "Mostrar código QR para compartir"
+  },
+  "strings": {
+    "title": "Compartir archivo",
+    "needFile": "Seleccione o enfoque un archivo para compartir.",
+    "needOneFile": "Comparta un solo archivo a la vez. Las carpetas y varios archivos no se suben.",
+    "foldersNotShared": "Las carpetas no se suben.",
+    "endpointPrompt": "Dirección HTTPS del servicio para compartir",
+    "tokenPrompt": "Token Bearer. Déjelo vacío si el servicio no lo requiere.",
+    "endpointInvalid": "El servicio para compartir debe ser una dirección https.",
+    "confirm": "¿Subir este archivo?\n\nArchivo:\n{0}\n\nServicio:\n{1}\n\nEl archivo permanece en este equipo hasta que confirme la subida.",
+    "uploading": "Subiendo {0}",
+    "cancelled": "La subida se canceló. No se creó ningún enlace.",
+    "failedNoLink": "La subida ha fallado. No se creó ningún enlace.\n\n{0}",
+    "responseNoLink": "El servicio no devolvió un enlace https. No se creó ningún enlace.",
+    "success": "El archivo se subió. El enlace se muestra abajo y como código QR.",
+    "copied": "El enlace se copió al portapapeles.",
+    "qrSaved": "Código QR",
+    "qrFailed": "No se pudo abrir el código QR.\n\n{0}",
+    "qrTooLong": "El enlace es demasiado largo para dibujarlo como código QR. Aun así se puede copiar.",
+    "close": "Cerrar",
+    "copyLink": "Copiar enlace",
+    "configureSaved": "El servicio para compartir se guardó en la configuración de esta extensión.",
+    "lastMissing": "Todavía no hay un enlace compartido que mostrar."
+  }
+}

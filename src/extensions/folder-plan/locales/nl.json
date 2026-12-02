@@ -1,0 +1,35 @@
+{
+  "name": "Mapplan",
+  "description": "Toont een voorbeeld van het herschikken van een map, voert de beoordeelde verplaatsingen uit met de ingebouwde bestandsbewerkingen en bewaart een plan dat na een onderbreking kan worden afgestemd.",
+  "commands": {
+    "FolderPlan.preview": "Voorbeeld van mapplan...",
+    "FolderPlan.apply": "Mapplan toepassen...",
+    "FolderPlan.reconcile": "Mapplan afstemmen",
+    "FolderPlan.editRules": "Mapplan bewerken..."
+  },
+  "strings": {
+    "title": "Mapplan",
+    "rulesPrompt": "Eén toewijzing per regel: pattern=folder. Het bestand behoudt zijn naam. Voorbeeld: *.jpg=Photos",
+    "rulesSaved": "Het mapplan is opgeslagen.",
+    "rulesInvalid": "Een toewijzing is ongeldig. Controleer regel {0}.",
+    "needPanels": "Open de bron in het actieve paneel en de bestemming in het andere paneel.",
+    "samePlace": "De bestemming moet buiten de bronmap liggen.",
+    "tooMany": "De bron bevat meer dan 1024 bestanden. Kies een kleinere map voordat u gaat plannen.",
+    "noRules": "Voeg eerst minstens één geldige toewijzing toe.",
+    "noMatches": "Geen bestand komt overeen met de toewijzingen.",
+    "previewIntro": "Controleer elke verplaatsing voordat er iets wordt gewijzigd. Lege bronmappen blijven staan.",
+    "conflict": "Conflict",
+    "exists": "Bestemming bestaat",
+    "reversible": "Omkeerbaar",
+    "keepName": "Geplande verplaatsing",
+    "apply": "Toepassen",
+    "planBusy": "Een eerder plan heeft nog een verplaatsing die bezig is. Stem het plan af voordat u een ander plan toepast.",
+    "dirsFailed": "Een doelmap kon niet worden gemaakt. Er zijn geen bestanden verplaatst.",
+    "applyFailed": "De verplaatsing is niet gestart ({0}). Er is geen bestand als verplaatst gemeld.",
+    "applyStarted": "Het ingebouwde verplaatsingsvenster is gestart voor {0} bestanden. In het plan blijven {1} bestemmingsgroepen. Stem het plan af wanneer het verplaatsen klaar is en pas het daarna opnieuw toe voor de volgende groep. Lege mappen worden niet verwijderd.",
+    "planMissing": "Er is geen mapplan gevonden.",
+    "reconcileBody": "Verplaatst: {0}\nNog in behandeling: {1}\nOntbreekt: {2}\n\nLege bronmappen zijn niet verwijderd.",
+    "close": "Sluiten",
+    "save": "Opslaan"
+  }
+}

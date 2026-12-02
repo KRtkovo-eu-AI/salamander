@@ -1,0 +1,36 @@
+{
+  "name": "Pakiet dostawy",
+  "description": "Sprawdza folder według specyfikacji do wielokrotnego użytku, tworzy przejrzany pakiet przygotowawczy i zapisuje sumy kontrolne, które można później sprawdzić.",
+  "commands": {
+    "DeliveryPackage.scan": "Sprawdź pakiet dostawy...",
+    "DeliveryPackage.build": "Zbuduj pakiet dostawy...",
+    "DeliveryPackage.verify": "Zweryfikuj pakiet dostawy",
+    "DeliveryPackage.editSpec": "Edytuj specyfikację dostawy..."
+  },
+  "strings": {
+    "title": "Pakiet dostawy",
+    "specPrompt": "Jedna reguła w wierszu: name, output, pattern, required, unique lub optional. Po pattern może następować opcjonalny format, na przykład: optional: *.pdf pdf",
+    "specSaved": "Specyfikacja dostawy została zapisana.",
+    "specInvalid": "Specyfikacja jest nieprawidłowa ({0}).",
+    "needFolder": "Otwórz folder źródłowy w aktywnym panelu.",
+    "scanTitle": "Ustalenia",
+    "missing": "Brakuje: {0}",
+    "conflict": "Konflikt: {0}",
+    "nameRule": "Reguła nazwy: {0}",
+    "formatRule": "Reguła formatu: {0}",
+    "ready": "Pliki, które trafią do pakietu",
+    "nothingToCopy": "Specyfikacja nie wybrała żadnych plików.",
+    "buildRefused": "Pakiet nie został utworzony, ponieważ sprawdzanie znalazło problem.",
+    "pickFolder": "Wybierz folder, który będzie zawierał pakiet",
+    "destinationExists": "Folder pakietu zawiera już pliki. Wybierz inne miejsce.",
+    "building": "Kopiowanie {0}",
+    "incomplete": "Pakiet nie został ukończony. Lista zawartości nie została zapisana.",
+    "manifestWritten": "Pakiet i lista sum kontrolnych zostały zapisane w:\n{0}",
+    "verifyMissing": "Nie znaleziono pliku CONTENTS.txt w tym folderze.",
+    "verifyOk": "Każdy wymieniony plik zgadza się ze swoją sumą kontrolną.",
+    "verifyMismatch": "Te pliki są nieobecne lub niezgodne:\n{0}",
+    "close": "Zamknij",
+    "save": "Zapisz",
+    "build": "Zbuduj"
+  }
+}

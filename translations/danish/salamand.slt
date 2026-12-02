@@ -4512,3 +4512,9 @@ SLGINCOMPLETE,""
 15004,1,"%s fri (cache, opdat. %s)"
 15005,1,"%s fri (forældet, opdat. %s)"
 
+
+[STRINGTABLE 204]
+15006,1,"Ufuldstændig filhandling"
+15007,1,"En filhandling blev afbrudt.\n\nAfventer: %d\nKontrollerede kopier, hvis kilde stadig findes: %d\nMislykkedes: %d\n\nEn ufuldstændig destination er ikke en fuldført handling. Ja fjerner kilderne til kontrollerede kopier. Nej lader alle filer være uændrede og glemmer denne post."
+15008,1,"Destinationen svarer ikke til kilden. Kildefilen blev beholdt."
+15009,1,"Flytningen blev ikke fuldført"

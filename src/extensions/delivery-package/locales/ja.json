@@ -1,0 +1,36 @@
+{
+  "name": "納品パッケージ",
+  "description": "再利用できる仕様に照らしてフォルダーを検査し、確認済みのステージング パッケージを作成し、後から検証できるチェックサムを書き出します。",
+  "commands": {
+    "DeliveryPackage.scan": "納品パッケージを検査...",
+    "DeliveryPackage.build": "納品パッケージを作成...",
+    "DeliveryPackage.verify": "納品パッケージを検証",
+    "DeliveryPackage.editSpec": "納品仕様を編集..."
+  },
+  "strings": {
+    "title": "納品パッケージ",
+    "specPrompt": "1 行に 1 つの規則: name、output、pattern、required、unique、または optional。pattern の後に形式を任意で続けられます。例: optional: *.pdf pdf",
+    "specSaved": "納品仕様を保存しました。",
+    "specInvalid": "仕様が正しくありません ({0})。",
+    "needFolder": "アクティブなパネルでソース フォルダーを開いてください。",
+    "scanTitle": "検出内容",
+    "missing": "見つかりません: {0}",
+    "conflict": "競合: {0}",
+    "nameRule": "名前の規則: {0}",
+    "formatRule": "形式の規則: {0}",
+    "ready": "パッケージに入るファイル",
+    "nothingToCopy": "仕様によってファイルが選択されませんでした。",
+    "buildRefused": "検査で問題が見つかったため、パッケージは作成されませんでした。",
+    "pickFolder": "パッケージを格納するフォルダーを選択してください",
+    "destinationExists": "パッケージ フォルダーには既にファイルがあります。別の場所を選択してください。",
+    "building": "{0} をコピーしています",
+    "incomplete": "パッケージは完了しませんでした。内容の一覧は書き出されませんでした。",
+    "manifestWritten": "パッケージとチェックサムの一覧を次の場所に書き出しました:\n{0}",
+    "verifyMissing": "このフォルダーに CONTENTS.txt が見つかりませんでした。",
+    "verifyOk": "一覧にあるすべてのファイルが、それぞれのチェックサムと一致します。",
+    "verifyMismatch": "次のファイルが見つからないか、一致しません:\n{0}",
+    "close": "閉じる",
+    "save": "保存",
+    "build": "作成"
+  }
+}

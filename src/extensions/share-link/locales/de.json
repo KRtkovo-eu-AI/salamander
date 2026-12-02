@@ -1,0 +1,32 @@
+{
+  "name": "Freigabelink",
+  "description": "Lädt nach Bestätigung eine Datei zu einem eingerichteten HTTPS-Dienst hoch und zeigt den zurückgegebenen Link als Text und als QR-Code.",
+  "commands": {
+    "ShareLink.share": "Datei freigeben...",
+    "ShareLink.configure": "Dateifreigabe einrichten...",
+    "ShareLink.showQr": "Freigabe-QR-Code anzeigen"
+  },
+  "strings": {
+    "title": "Datei freigeben",
+    "needFile": "Wählen oder fokussieren Sie eine Datei zum Freigeben.",
+    "needOneFile": "Geben Sie jeweils nur eine Datei frei. Ordner und mehrere Dateien werden nicht hochgeladen.",
+    "foldersNotShared": "Ordner werden nicht hochgeladen.",
+    "endpointPrompt": "HTTPS-Adresse des Freigabedienstes",
+    "tokenPrompt": "Bearer-Token. Lassen Sie dieses Feld leer, wenn der Dienst keinen verlangt.",
+    "endpointInvalid": "Der Freigabedienst muss eine https-Adresse sein.",
+    "confirm": "Diese Datei hochladen?\n\nDatei:\n{0}\n\nDienst:\n{1}\n\nDie Datei bleibt auf diesem Computer, bis Sie das Hochladen bestätigen.",
+    "uploading": "{0} wird hochgeladen",
+    "cancelled": "Das Hochladen wurde abgebrochen. Es wurde kein Link erstellt.",
+    "failedNoLink": "Das Hochladen ist fehlgeschlagen. Es wurde kein Link erstellt.\n\n{0}",
+    "responseNoLink": "Der Dienst hat keinen https-Link zurückgegeben. Es wurde kein Link erstellt.",
+    "success": "Die Datei wurde hochgeladen. Der Link wird unten und als QR-Code angezeigt.",
+    "copied": "Der Link wurde in die Zwischenablage kopiert.",
+    "qrSaved": "QR-Code",
+    "qrFailed": "Der QR-Code konnte nicht geöffnet werden.\n\n{0}",
+    "qrTooLong": "Der Link ist zu lang, um ihn als QR-Code zu zeichnen. Er kann weiterhin kopiert werden.",
+    "close": "Schließen",
+    "copyLink": "Link kopieren",
+    "configureSaved": "Der Freigabedienst wurde in den Einstellungen dieser Erweiterung gespeichert.",
+    "lastMissing": "Es gibt noch keinen Freigabelink zum Anzeigen."
+  }
+}

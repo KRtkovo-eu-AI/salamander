@@ -4512,3 +4512,9 @@ SLGINCOMPLETE,""
 15004,1,"%s szabad (gyorsítótárból, frissítve: %s)"
 15005,1,"%s szabad (elavult, frissítve: %s)"
 
+
+[STRINGTABLE 204]
+15006,1,"Befejezetlen fájlművelet"
+15007,1,"Egy fájlművelet megszakadt.\n\nFüggőben: %d\nEllenőrzött másolatok, amelyek forrása még megvan: %d\nSikertelen: %d\n\nA befejezetlen cél nem kész művelet. Az Igen eltávolítja az ellenőrzött másolatok forrásait. A Nem minden fájlt változatlanul hagy, és elfelejti ezt a bejegyzést."
+15008,1,"A cél nem egyezik a forrással. A forrásfájl megmaradt."
+15009,1,"Az áthelyezés nem fejeződött be"

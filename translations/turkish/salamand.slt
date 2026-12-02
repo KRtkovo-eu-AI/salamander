@@ -4512,3 +4512,9 @@ SLGINCOMPLETE,""
 15004,1,"%s boş (önbellek, güncel %s)"
 15005,1,"%s boş (eski, güncel %s)"
 
+
+[STRINGTABLE 204]
+15006,1,"Tamamlanmamış dosya işlemi"
+15007,1,"Bir dosya işlemi yarıda kaldı.\n\nBekleyen: %d\nKaynağı hâlâ duran doğrulanmış kopyalar: %d\nBaşarısız: %d\n\nTamamlanmamış bir hedef, tamamlanmış işlem değildir. Evet doğrulanmış kopyaların kaynaklarını kaldırır. Hayır tüm dosyaları olduğu gibi bırakır ve bu kaydı unutur."
+15008,1,"Hedef kaynakla eşleşmiyor. Kaynak dosya korundu."
+15009,1,"Taşıma tamamlanmadı"

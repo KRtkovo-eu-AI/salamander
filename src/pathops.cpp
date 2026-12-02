@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Open Tree View file commands from the node menu. | Copy, move, delete, rename, a new folder, and properties use the selected path. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-12-02 | Share native icon lookup and explicit-path file operations. | Salamatrix, Tree View, and plug-ins use one host implementation. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 
 #include "precomp.h"
@@ -16,6 +17,8 @@
 #include "operationrecycle.h"
 #include "salamand.h"
 #include "shellib.h"
+
+#include <shlobj.h>
 
 #include <vector>
 
@@ -807,7 +810,9 @@ BOOL SalTryTreeViewFileCommand(UINT command)
 {
     if (MainWindow == NULL ||
         (command != CM_COPYFILES && command != CM_MOVEFILES &&
-         command != CM_DELETEFILES && command != CM_RENAMEFILE))
+         command != CM_DELETEFILES && command != CM_RENAMEFILE &&
+         command != CM_CREATEDIR && command != CM_PROPERTIES &&
+         command != CM_EDITPROPERTIES))
         return FALSE;
     HWND focus = GetFocus();
     CFilesWindow* owner = NULL;
@@ -826,7 +831,45 @@ BOOL SalTryTreeViewFileCommand(UINT command)
         return TRUE;
     const wchar_t* paths[] = {path.c_str()};
     CSalamanderPathOperationResult operation;
-    if (command == CM_RENAMEFILE)
+    if (command == CM_PROPERTIES || command == CM_EDITPROPERTIES)
+    {
+        if (!SHObjectProperties(MainWindow->HWindow, SHOP_FILEPATH, path.c_str(), NULL))
+        {
+            DWORD error = GetLastError();
+            ShowPathError(error != 0 ? error : ERROR_GEN_FAILURE);
+        }
+        return TRUE;
+    }
+    if (command == CM_CREATEDIR)
+    {
+        std::wstring leaf;
+        const std::wstring parent = data->Type == tvntDirectory ? path : ParentDirectory(path, &leaf);
+        if (parent.empty())
+            return TRUE;
+        std::vector<char> buffer(SAL_MAX_PATH, 0);
+        CTruncatedString subject;
+        subject.SetW(L"%s", path.c_str());
+        char* history[1];
+        history[0] = NULL;
+        CCopyMoveDialog dialog(MainWindow->HWindow, &buffer[0], SAL_MAX_PATH,
+                               LoadStr(IDS_CREATEDIRECTORY_TITLE), &subject, IDD_RENAMEDIALOG,
+                               history, 0, FALSE);
+        if (dialog.Execute() != IDOK)
+            return TRUE;
+        const std::wstring chosen = Utf8ToWide(&buffer[0]);
+        if (!IsSafeLeafName(chosen))
+        {
+            SalMessageBox(MainWindow->HWindow, LoadStr(IDS_PATHOP_BADNAME),
+                          LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
+            return TRUE;
+        }
+        std::wstring created = parent;
+        if (created.empty() || (created.back() != L'\\' && created.back() != L'/'))
+            created += L'\\';
+        created += chosen;
+        SalCreateDirectoryPath(created.c_str(), &operation);
+    }
+    else if (command == CM_RENAMEFILE)
     {
         SalRenamePath(path.c_str(), NULL, &operation);
     }
@@ -852,5 +895,62 @@ BOOL SalTryTreeViewFileCommand(UINT command)
         SalMessageBox(owner->HWindow, LoadStr(IDS_PATHOP_BUSY),
                       LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
     }
+    return TRUE;
+}
+
+BOOL SalShowTreeViewContextMenu(HWND tree, int screenX, int screenY)
+{
+    if (tree == NULL || MainWindow == NULL)
+        return FALSE;
+    HTREEITEM item = NULL;
+    if (screenX == -1 && screenY == -1)
+    {
+        item = TreeView_GetSelection(tree);
+    }
+    else
+    {
+        POINT point;
+        point.x = screenX;
+        point.y = screenY;
+        ScreenToClient(tree, &point);
+        TVHITTESTINFO hit;
+        memset(&hit, 0, sizeof(hit));
+        hit.pt = point;
+        item = TreeView_HitTest(tree, &hit);
+        if (item == NULL || (hit.flags & (TVHT_ONITEMICON | TVHT_ONITEMLABEL | TVHT_ONITEM)) == 0)
+            return FALSE;
+        TreeView_SelectItem(tree, item);
+    }
+    if (item == NULL)
+        return FALSE;
+    HMENU menu = CreatePopupMenu();
+    if (menu == NULL)
+        return FALSE;
+    AppendMenu(menu, MF_STRING, CM_COPYFILES, LoadStr(IDS_TBTT_COPY));
+    AppendMenu(menu, MF_STRING, CM_MOVEFILES, LoadStr(IDS_TBTT_MOVE));
+    AppendMenu(menu, MF_STRING, CM_DELETEFILES, LoadStr(IDS_TBTT_DELETE));
+    AppendMenu(menu, MF_STRING, CM_RENAMEFILE, LoadStr(IDS_TBTT_QUICKRENAME));
+    AppendMenu(menu, MF_STRING, CM_CREATEDIR, LoadStr(IDS_TBTT_CREATEDIR));
+    AppendMenu(menu, MF_SEPARATOR, 0, NULL);
+    AppendMenu(menu, MF_STRING, CM_PROPERTIES, LoadStr(IDS_TBTT_PROPERTIES));
+    if (screenX == -1 && screenY == -1)
+    {
+        RECT rect;
+        if (TreeView_GetItemRect(tree, item, &rect, TRUE))
+        {
+            POINT origin;
+            origin.x = rect.left;
+            origin.y = rect.bottom;
+            ClientToScreen(tree, &origin);
+            screenX = origin.x;
+            screenY = origin.y;
+        }
+    }
+    SetFocus(tree);
+    const UINT command = static_cast<UINT>(TrackPopupMenu(
+        menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, screenX, screenY, 0, tree, NULL));
+    DestroyMenu(menu);
+    if (command != 0)
+        SalTryTreeViewFileCommand(command);
     return TRUE;
 }

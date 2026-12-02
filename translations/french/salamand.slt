@@ -4512,3 +4512,9 @@ SLGINCOMPLETE,""
 15004,1,"%s libres (en cache, mis à jour %s)"
 15005,1,"%s libres (périmés, mis à jour %s)"
 
+
+[STRINGTABLE 204]
+15006,1,"Opération de fichiers inachevée"
+15007,1,"Une opération de fichiers a été interrompue.\n\nEn attente : %d\nCopies vérifiées dont la source est encore présente : %d\nÉchecs : %d\n\nUne destination incomplète n'est pas une opération terminée. Oui retire les sources des copies vérifiées. Non laisse tous les fichiers inchangés et oublie cet enregistrement."
+15008,1,"La destination ne correspond pas à la source. Le fichier source a été conservé."
+15009,1,"Le déplacement n'a pas été terminé"

@@ -4555,3 +4555,9 @@ SLGINCOMPLETE,""
 15004,1,"%s volného místa (v mezipaměti, aktualizováno %s)"
 15005,1,"%s volného místa (zastaralé, aktualizováno %s)"
 
+
+[STRINGTABLE 204]
+15006,1,"Nedokončená souborová operace"
+15007,1,"Souborová operace byla přerušena.\n\nČeká: %d\nOvěřené kopie, jejichž zdroj stále existuje: %d\nSelhalo: %d\n\nNedokončený cíl není dokončená operace. Ano odebere zdroje ověřených kopií. Ne ponechá všechny soubory beze změny a tento záznam zapomene."
+15008,1,"Cíl neodpovídá zdroji. Zdrojový soubor zůstal zachován."
+15009,1,"Přesun nebyl dokončen"

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Guard ReFS cloning, the operation journal, and the three extensions. | Same-volume cloning, crash recovery, and localized packages stay tied to their tickets. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 https://github.com/KRtkovo-eu-AI/salamander/issues/880 https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
 # | 2026-12-02 | Guard WSL enumeration and explicit path operations. | Distro listing stays in the registry, and every runtime exposes the same path and icon methods. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-12-02 | Guard leading-space TC proxy registration labels. | Match and display the two proxy registrations in the supplied test installation. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-02 | Guard proxy matching from contaminating regular catalog rows. | Reproduce the reported list-wide duplicate proxy regression. | | openrouter/openai/gpt-6-luna-pro |
@@ -29,6 +30,8 @@
 """Fast source-level regression checks for Salamatrix integration contracts."""
 
 from pathlib import Path
+import hashlib
+import importlib.util
 import json
 import re
 import subprocess
@@ -3653,6 +3656,127 @@ def main() -> int:
         require(worker, pattern, relative + " is missing explicit path copy")
         require(worker, r"salamander\.icons\.lookup",
                 relative + " is missing icon lookup")
+
+    require(
+        read("src/refsclone.cpp") + read("src/worker.cpp"),
+        r"SameCloneVolume.*?dwVolumeSerialNumber.*?"
+        r"DeviceIoControl\(\s*target, FSCTL_DUPLICATE_EXTENTS_TO_FILE.*?"
+        r"return Rewind\(source, target\).*?"
+        r"!copyAsEncrypted && !useSpeedLimit &&\s*TryRefsBlockClone",
+        "ReFS cloning is not limited to the same volume or does not rewind after failure")
+    require(
+        read("src/worker.cpp"),
+        r'OperationJournalRecord\("move", op->SourceName, op->TargetName, "copied"\).*?'
+        r"DeleteFileW\(sourcePath\.c_str\(\)\).*?"
+        r'OperationJournalRecord\("move", op->SourceName, op->TargetName, "committed"\)',
+        "A cross-volume move deletes the source before the copy is recorded")
+    require(
+        read("src/fileswn2.cpp") + read("src/pathops.cpp") + read("src/mainwnd3.cpp"),
+        r"SalShowTreeViewContextMenu\(hwnd, GET_X_LPARAM\(lParam\), GET_Y_LPARAM\(lParam\)\).*?"
+        r"SalTryTreeViewFileCommand\(command\).*?"
+        r"SalTryTreeViewFileCommand\(CM_PROPERTIES\).*?"
+        r"SalTryTreeViewFileCommand\(CM_CREATEDIR\)",
+        "Tree View does not route its context menu through the focused path")
+    require(
+        read("src/opjournal.cpp"),
+        r'state == "pending" \|\| state == "copied" \|\| state == "failed"',
+        "Operation recovery does not treat an unfinished copy as unresolved")
+    for folder in (
+            "arabic", "bulgarian", "catalan", "chinesesimplified", "chinesetraditional",
+            "croatian", "czech", "danish", "dutch", "finnish", "french", "german",
+            "greek", "hebrew", "hungarian", "indonesian", "italian", "japanese",
+            "korean", "lithuanian", "norwegian", "polish", "portuguese", "romanian",
+            "russian", "slovak", "slovenian", "spanish", "swedish", "turkish",
+            "ukrainian", "vietnamese"):
+        translated = read(f"translations/{folder}/salamand.slt")
+        for string_id in ("15006", "15007", "15008", "15009"):
+            if f"{string_id},1,\"" not in translated:
+                raise AssertionError(f"{folder} is missing journal string {string_id}")
+        body = re.search(r'15007,1,"([^"]*)"', translated)
+        if body is None or body.group(1).count("%d") != 3:
+            raise AssertionError(f"{folder} journal prompt does not contain three counts")
+    packages = {
+        "share-link": ("sharelink", "Share Link", "powershellruntime"),
+        "delivery-package": ("deliverypackage", "Delivery Package", "powershellruntime"),
+        "folder-plan": ("folderplan", "Folder Plan", "powershellruntime"),
+    }
+    for package, (installer_id, title, runtime) in packages.items():
+        manifest = json.loads(read(f"src/extensions/{package}/extension.json"))
+        if manifest.get("schema") != 2 or manifest.get("runtime") != "PowerShell":
+            raise AssertionError(f"{package} is not a schema 2 PowerShell extension")
+        if set(manifest.get("locales", {})) != expected_locales:
+            raise AssertionError(f"{package} does not declare every supported locale")
+        for icon_name in (manifest.get("icon"), manifest.get("iconDark")):
+            icon_path = ROOT / "src/extensions" / package / str(icon_name)
+            if not icon_path.is_file() or "<svg" not in icon_path.read_text(encoding="utf-8"):
+                raise AssertionError(f"{package} is missing a light or dark SVG icon")
+        english = json.loads(read(f"src/extensions/{package}/locales/en.json"))
+        english_keys = set(english.get("strings", {}))
+        command_ids = {command.get("id") for command in manifest.get("commands", [])}
+        script = read(f"src/extensions/{package}/main.ps1")
+        used_keys = set(re.findall(r"\$[Ss]trings\.([A-Za-z]+)", script))
+        if not used_keys <= english_keys:
+            raise AssertionError(
+                f"{package} uses strings missing from English: {sorted(used_keys - english_keys)}")
+        for locale, relative in manifest["locales"].items():
+            localized = json.loads(read(f"src/extensions/{package}/" + relative))
+            if set(localized.get("commands", {})) != command_ids:
+                raise AssertionError(f"{package} commands are incomplete in {locale}")
+            if set(localized.get("strings", {})) != english_keys:
+                raise AssertionError(f"{package} strings differ from English in {locale}")
+            for key, value in localized.get("strings", {}).items():
+                if (re.findall(r"\{[0-9]+\}", value) !=
+                        re.findall(r"\{[0-9]+\}", english["strings"][key]) or
+                        value.count("\n") != english["strings"][key].count("\n")):
+                    raise AssertionError(
+                        f"{package} placeholder mismatch in {locale}:{key}")
+            if locale != "en" and localized.get("name") == english.get("name"):
+                raise AssertionError(f"{package} leaves its name in English for {locale}")
+        require(
+            setup,
+            rf"AddPlugin\('{installer_id}',\s*'{re.escape(title)}'",
+            f"x64 installer does not offer {title}")
+        require(
+            setup,
+            rf"extensions\\{re.escape(package)}.*?IsPluginSelected\('{installer_id}'\)",
+            f"x64 installer does not package {title}")
+        require(
+            setup,
+            rf"AddPluginDependency\('{installer_id}',\s*'{runtime}'\)",
+            f"x64 installer does not select the runtime for {title}")
+        require(
+            read("src/plugins/salamatrix/vcxproj/salamatrix.vcxproj"),
+            rf"extensions\\{re.escape(package)}",
+            f"Salamatrix build does not stage {title}")
+    require(
+        read("src/extensions/share-link/main.ps1"),
+        r"selectedCount.*?foldersNotShared.*?HttpWebRequest.*?"
+        r"Get-QrBitmap.*?yesNo.*?failedNoLink.*?responseNoLink",
+        "Share Link can upload more than one file or claim a link without a QR code")
+    require(
+        read("src/extensions/delivery-package/main.ps1"),
+        r"SHA256.*?sourceLength.*?WriteAllLines\(\(Join-Path \$destination 'CONTENTS\.txt'\)",
+        "Delivery Package writes its checksum list before the copied sizes match")
+    require(
+        read("src/extensions/folder-plan/main.ps1"),
+        r"Write-FolderPlan \$planPath \$plan.*?MovePaths\(.*?state = 'pending'",
+        "Folder Plan starts a move before its journal or forgets a move that did not start")
+    qr_spec = importlib.util.spec_from_file_location(
+        "share_link_qr", ROOT / "src/extensions/share-link/qr.py")
+    qr_module = importlib.util.module_from_spec(qr_spec)
+    qr_spec.loader.exec_module(qr_module)
+    qr_expected = {
+        ("A", 0): ("3f594cfc1843904d93447f4958be7aa4114f4062fecb67b78c5ea20479846f04", 1, 0, 21),
+        ("HELLO", 2): ("28bc72b3a74e226d925fc60e14807402ac1b5ae878e55637a20347d5a77284d4", 1, 2, 21),
+        ("https://example.com/a", None): (
+            "a4333f7db0bd1e57970ea6398e2f9d609b25b1af72d7557d09a777cb35d3c376", 2, 2, 25),
+    }
+    for (text, mask), (digest, version, used_mask, size) in qr_expected.items():
+        matrix, got_version, got_mask = qr_module.encode(text, mask)
+        bits = "".join("1" if cell else "0" for row in matrix for cell in row)
+        if (hashlib.sha256(bits.encode("ascii")).hexdigest() != digest or
+                got_version != version or got_mask != used_mask or len(matrix) != size):
+            raise AssertionError(f"QR matrix changed for {text!r} mask {mask}")
 
     generated_docs = subprocess.run(
         [sys.executable, "-B",

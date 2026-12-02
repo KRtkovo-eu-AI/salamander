@@ -1,0 +1,36 @@
+{
+  "name": "Paquete de entrega",
+  "description": "Comprueba una carpeta según una especificación reutilizable, crea un paquete de preparación revisado y escribe sumas de comprobación que se pueden verificar más adelante.",
+  "commands": {
+    "DeliveryPackage.scan": "Comprobar paquete de entrega...",
+    "DeliveryPackage.build": "Crear paquete de entrega...",
+    "DeliveryPackage.verify": "Verificar paquete de entrega",
+    "DeliveryPackage.editSpec": "Editar especificación de entrega..."
+  },
+  "strings": {
+    "title": "Paquete de entrega",
+    "specPrompt": "Una regla por línea: name, output, pattern, required, unique u optional. Tras pattern puede ir un formato opcional, por ejemplo: optional: *.pdf pdf",
+    "specSaved": "La especificación de entrega se guardó.",
+    "specInvalid": "La especificación no es válida ({0}).",
+    "needFolder": "Abra la carpeta de origen en el panel activo.",
+    "scanTitle": "Hallazgos",
+    "missing": "Falta: {0}",
+    "conflict": "Conflicto: {0}",
+    "nameRule": "Regla de nombre: {0}",
+    "formatRule": "Regla de formato: {0}",
+    "ready": "Archivos que se incluirán en el paquete",
+    "nothingToCopy": "La especificación no seleccionó ningún archivo.",
+    "buildRefused": "El paquete no se creó porque la comprobación encontró un problema.",
+    "pickFolder": "Elija la carpeta que contendrá el paquete",
+    "destinationExists": "La carpeta del paquete ya contiene archivos. Elija otra ubicación.",
+    "building": "Copiando {0}",
+    "incomplete": "El paquete no se terminó. No se escribió la lista de contenido.",
+    "manifestWritten": "El paquete y su lista de sumas de comprobación se guardaron en:\n{0}",
+    "verifyMissing": "No se encontró CONTENTS.txt en esta carpeta.",
+    "verifyOk": "Cada archivo de la lista coincide con su suma de comprobación.",
+    "verifyMismatch": "Estos archivos faltan o no coinciden:\n{0}",
+    "close": "Cerrar",
+    "save": "Guardar",
+    "build": "Crear"
+  }
+}

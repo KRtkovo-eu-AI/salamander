@@ -1,0 +1,36 @@
+{
+  "name": "Lieferpaket",
+  "description": "Prüft einen Ordner anhand einer wiederverwendbaren Spezifikation, erstellt ein geprüftes Bereitstellungspaket und schreibt Prüfsummen, die sich später prüfen lassen.",
+  "commands": {
+    "DeliveryPackage.scan": "Lieferpaket kontrollieren...",
+    "DeliveryPackage.build": "Lieferpaket erstellen...",
+    "DeliveryPackage.verify": "Lieferpaket verifizieren",
+    "DeliveryPackage.editSpec": "Lieferspezifikation bearbeiten..."
+  },
+  "strings": {
+    "title": "Lieferpaket",
+    "specPrompt": "Eine Regel je Zeile: name, output, pattern, required, unique oder optional. Auf pattern kann ein optionales Format folgen, zum Beispiel: optional: *.pdf pdf",
+    "specSaved": "Die Lieferspezifikation wurde gespeichert.",
+    "specInvalid": "Die Spezifikation ist ungültig ({0}).",
+    "needFolder": "Öffnen Sie den Quellordner im aktiven Panel.",
+    "scanTitle": "Feststellungen",
+    "missing": "Fehlt: {0}",
+    "conflict": "Konflikt: {0}",
+    "nameRule": "Namensregel: {0}",
+    "formatRule": "Formatregel: {0}",
+    "ready": "Dateien, die in das Paket aufgenommen werden",
+    "nothingToCopy": "Die Spezifikation hat keine Dateien ausgewählt.",
+    "buildRefused": "Das Paket wurde nicht erstellt, weil die Kontrolle ein Problem gefunden hat.",
+    "pickFolder": "Wählen Sie den Ordner, der das Paket enthalten soll",
+    "destinationExists": "Der Paketordner enthält bereits Dateien. Wählen Sie einen anderen Ort.",
+    "building": "{0} wird kopiert",
+    "incomplete": "Das Paket wurde nicht fertiggestellt. Es wurde keine Inhaltsliste geschrieben.",
+    "manifestWritten": "Das Paket und die Prüfsummenliste wurden hier gespeichert:\n{0}",
+    "verifyMissing": "CONTENTS.txt wurde in diesem Ordner nicht gefunden.",
+    "verifyOk": "Jede aufgeführte Datei stimmt mit ihrer Prüfsumme überein.",
+    "verifyMismatch": "Diese Dateien fehlen oder stimmen nicht überein:\n{0}",
+    "close": "Schließen",
+    "save": "Speichern",
+    "build": "Erstellen"
+  }
+}

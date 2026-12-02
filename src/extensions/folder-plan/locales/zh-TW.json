@@ -1,0 +1,35 @@
+{
+  "name": "資料夾計畫",
+  "description": "先預覽資料夾要如何重整，再透過內建的檔案操作套用已審閱的移動，並保留一份中斷後仍可核對的計畫。",
+  "commands": {
+    "FolderPlan.preview": "預覽資料夾計畫...",
+    "FolderPlan.apply": "套用資料夾計畫...",
+    "FolderPlan.reconcile": "核對資料夾計畫",
+    "FolderPlan.editRules": "編輯資料夾計畫..."
+  },
+  "strings": {
+    "title": "資料夾計畫",
+    "rulesPrompt": "每一行一組對應：pattern=folder。檔案會保留原本的名稱。範例：*.jpg=Photos",
+    "rulesSaved": "已儲存資料夾計畫。",
+    "rulesInvalid": "有一組對應無效。請檢查第 {0} 行。",
+    "needPanels": "請在作用中的面板開啟來源，並在另一個面板開啟目的地。",
+    "samePlace": "目的地必須在來源資料夾之外。",
+    "tooMany": "來源的檔案超過 1024 個。規劃前請先縮小資料夾範圍。",
+    "noRules": "請先新增至少一組有效的對應。",
+    "noMatches": "沒有檔案符合這些對應。",
+    "previewIntro": "在任何內容變更之前，請先審閱每一次移動。空白的來源資料夾會留在原處。",
+    "conflict": "衝突",
+    "exists": "目的地已存在",
+    "reversible": "可還原",
+    "keepName": "規劃的移動",
+    "apply": "套用",
+    "planBusy": "先前的計畫仍有移動正在進行。請先核對該計畫，再套用另一份。",
+    "dirsFailed": "無法建立目的地資料夾。沒有移動任何檔案。",
+    "applyFailed": "移動沒有開始（{0}）。沒有檔案被回報為已移動。",
+    "applyStarted": "已為 {0} 個檔案開啟內建的移動對話方塊。計畫中仍留有 {1} 個目的地群組。請在移動完成後先核對，再對下一組重新套用。不會刪除空白資料夾。",
+    "planMissing": "找不到資料夾計畫。",
+    "reconcileBody": "已搬移：{0}\n尚未處理：{1}\n遺失：{2}\n\n沒有刪除空白的來源資料夾。",
+    "close": "關閉",
+    "save": "儲存"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "分享連結",
+  "description": "將一份已確認的檔案上傳到已設定的 HTTPS 服務，再以文字和 QR 碼顯示傳回的連結。",
+  "commands": {
+    "ShareLink.share": "分享檔案...",
+    "ShareLink.configure": "設定檔案分享...",
+    "ShareLink.showQr": "顯示分享 QR 碼"
+  },
+  "strings": {
+    "title": "分享檔案",
+    "needFile": "請選取一個要分享的檔案，或將焦點放在該檔案上。",
+    "needOneFile": "一次只能分享一個檔案。資料夾和多個檔案不會上傳。",
+    "foldersNotShared": "不會上傳資料夾。",
+    "endpointPrompt": "分享服務的 HTTPS 位址",
+    "tokenPrompt": "Bearer 權杖。如果服務不需要權杖，請留空。",
+    "endpointInvalid": "分享服務必須是 https 位址。",
+    "confirm": "要上傳這個檔案嗎？\n\n檔案：\n{0}\n\n服務：\n{1}\n\n在您確認之前，檔案會留在這部電腦上。",
+    "uploading": "正在上傳 {0}",
+    "cancelled": "上傳已取消。沒有建立連結。",
+    "failedNoLink": "上傳失敗。沒有建立連結。\n\n{0}",
+    "responseNoLink": "服務沒有傳回 https 連結。沒有建立連結。",
+    "success": "檔案已上傳。連結會顯示在下方，也會以 QR 碼顯示。",
+    "copied": "連結已複製到剪貼簿。",
+    "qrSaved": "QR 碼",
+    "qrFailed": "無法開啟 QR 碼。\n\n{0}",
+    "qrTooLong": "連結太長，無法繪製成 QR 碼。仍可複製連結。",
+    "close": "關閉",
+    "copyLink": "複製連結",
+    "configureSaved": "分享服務已儲存到此擴充功能的設定中。",
+    "lastMissing": "還沒有可以顯示的分享連結。"
+  }
+}

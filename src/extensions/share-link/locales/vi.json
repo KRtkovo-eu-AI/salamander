@@ -1,0 +1,32 @@
+{
+  "name": "Liên kết chia sẻ",
+  "description": "Tải một tệp đã xác nhận lên dịch vụ HTTPS đã cấu hình, rồi hiển thị liên kết được trả về dưới dạng văn bản và mã QR.",
+  "commands": {
+    "ShareLink.share": "Chia sẻ tệp...",
+    "ShareLink.configure": "Cấu hình chia sẻ tệp...",
+    "ShareLink.showQr": "Hiển thị mã QR chia sẻ"
+  },
+  "strings": {
+    "title": "Chia sẻ tệp",
+    "needFile": "Hãy chọn một tệp để chia sẻ, hoặc đặt tiêu điểm vào tệp đó.",
+    "needOneFile": "Chỉ chia sẻ một tệp mỗi lần. Thư mục và nhiều tệp sẽ không được tải lên.",
+    "foldersNotShared": "Thư mục không được tải lên.",
+    "endpointPrompt": "Địa chỉ HTTPS của dịch vụ chia sẻ",
+    "tokenPrompt": "Mã thông báo Bearer. Hãy để trống nếu dịch vụ không yêu cầu mã thông báo.",
+    "endpointInvalid": "Dịch vụ chia sẻ phải là địa chỉ https.",
+    "confirm": "Tải tệp này lên?\n\nTệp:\n{0}\n\nDịch vụ:\n{1}\n\nTệp vẫn nằm trên máy tính này cho đến khi bạn xác nhận.",
+    "uploading": "Đang tải lên {0}",
+    "cancelled": "Đã hủy thao tác tải lên. Không có liên kết nào được tạo.",
+    "failedNoLink": "Tải lên không thành công. Không có liên kết nào được tạo.\n\n{0}",
+    "responseNoLink": "Dịch vụ không trả về liên kết https. Không có liên kết nào được tạo.",
+    "success": "Đã tải tệp lên. Liên kết được hiển thị bên dưới và dưới dạng mã QR.",
+    "copied": "Đã sao chép liên kết vào bảng tạm.",
+    "qrSaved": "Mã QR",
+    "qrFailed": "Không thể mở mã QR.\n\n{0}",
+    "qrTooLong": "Liên kết quá dài nên không vẽ được thành mã QR. Bạn vẫn có thể sao chép liên kết.",
+    "close": "Đóng",
+    "copyLink": "Sao chép liên kết",
+    "configureSaved": "Đã lưu dịch vụ chia sẻ trong cài đặt của tiện ích mở rộng này.",
+    "lastMissing": "Chưa có liên kết chia sẻ nào để hiển thị."
+  }
+}

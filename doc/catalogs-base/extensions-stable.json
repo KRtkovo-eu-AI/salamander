@@ -247,6 +247,69 @@
         "elevation": "never"
       },
       "packageSha256": "83E77A7EB252D21B3B2651FAD21F3D7B74531F2CD191D6CAD0828C4F57A65271"
+    },
+    {
+      "id": "share-link",
+      "name": {"english": "Share Link"},
+      "author": "Ondřej Kotas (KRtekTM)",
+      "description": {"english": "Uploads one confirmed file to a configured HTTPS service and shows the returned link as text and a QR code."},
+      "latestVersion": "1.0.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
+      "downloadPageUrl": "",
+      "dependencies": ["powershellruntime"],
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "packageType": "extension",
+      "security": {
+        "networkAccess": "yes",
+        "externalProcesses": "no",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
+        "elevation": "never"
+      },
+      "packageSha256": ""
+    },
+    {
+      "id": "delivery-package",
+      "name": {"english": "Delivery Package"},
+      "author": "Ondřej Kotas (KRtekTM)",
+      "description": {"english": "Checks a folder against a reusable specification, builds a reviewed staging package, and writes checksums that can be verified later."},
+      "latestVersion": "1.0.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
+      "downloadPageUrl": "",
+      "dependencies": ["powershellruntime"],
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "packageType": "extension",
+      "security": {
+        "networkAccess": "no",
+        "externalProcesses": "no",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
+        "elevation": "never"
+      },
+      "packageSha256": ""
+    },
+    {
+      "id": "folder-plan",
+      "name": {"english": "Folder Plan"},
+      "author": "Ondřej Kotas (KRtekTM)",
+      "description": {"english": "Previews a folder reorganization, applies the reviewed moves through native file operations, and keeps a plan that can be reconciled after an interruption."},
+      "latestVersion": "1.0.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
+      "downloadPageUrl": "",
+      "dependencies": ["powershellruntime"],
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "packageType": "extension",
+      "security": {
+        "networkAccess": "no",
+        "externalProcesses": "no",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
+        "elevation": "never"
+      },
+      "packageSha256": ""
     }
   ]
 }

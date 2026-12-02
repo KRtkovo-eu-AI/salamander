@@ -4512,3 +4512,9 @@ SLGINCOMPLETE,""
 15004,1,"%s vapaa (välim., päiv. %s)"
 15005,1,"%s vapaa (vanha, päiv. %s)"
 
+
+[STRINGTABLE 204]
+15006,1,"Keskeneräinen tiedostotoiminto"
+15007,1,"Tiedostotoiminto keskeytyi.\n\nOdottaa: %d\nTarkistetut kopiot, joiden lähde on yhä olemassa: %d\nEpäonnistui: %d\n\nKeskeneräinen kohde ei ole valmis toiminto. Kyllä poistaa tarkistettujen kopioiden lähteet. Ei jättää kaikki tiedostot ennalleen ja unohtaa tämän merkinnän."
+15008,1,"Kohde ei vastaa lähdettä. Lähdetiedosto säilytettiin."
+15009,1,"Siirto ei valmistunut"

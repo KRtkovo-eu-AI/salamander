@@ -1,0 +1,35 @@
+{
+  "name": "Folder Plan",
+  "description": "Previews a folder reorganization, applies the reviewed moves through native file operations, and keeps a plan that can be reconciled after an interruption.",
+  "commands": {
+    "FolderPlan.preview": "Preview folder plan...",
+    "FolderPlan.apply": "Apply folder plan...",
+    "FolderPlan.reconcile": "Reconcile folder plan",
+    "FolderPlan.editRules": "Edit folder plan..."
+  },
+  "strings": {
+    "title": "Folder plan",
+    "rulesPrompt": "One mapping per line: pattern=folder. The file keeps its name. Example: *.jpg=Photos",
+    "rulesSaved": "The folder plan was saved.",
+    "rulesInvalid": "A mapping is not valid. Check line {0}.",
+    "needPanels": "Open the source in the active panel and the destination in the other panel.",
+    "samePlace": "The destination must be outside the source folder.",
+    "tooMany": "The source contains more than 1024 files. Narrow the folder before planning.",
+    "noRules": "Add at least one valid mapping first.",
+    "noMatches": "No file matched the mappings.",
+    "previewIntro": "Review every move before anything is changed. Empty source folders are left in place.",
+    "conflict": "Conflict",
+    "exists": "Destination exists",
+    "reversible": "Reversible",
+    "keepName": "Planned move",
+    "apply": "Apply",
+    "planBusy": "A previous plan still has a move in progress. Reconcile it before applying another plan.",
+    "dirsFailed": "A destination folder could not be created. No files were moved.",
+    "applyFailed": "The move did not start ({0}). No file was reported as moved.",
+    "applyStarted": "The native move dialog started for {0} file(s). {1} destination group(s) remain in the plan. Reconcile after the move finishes, then apply again for the next group. Empty folders are not removed.",
+    "planMissing": "No folder plan was found.",
+    "reconcileBody": "Committed: {0}\nStill pending: {1}\nMissing: {2}\n\nEmpty source folders were not removed.",
+    "close": "Close",
+    "save": "Save"
+  }
+}
