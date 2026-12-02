@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Share Find and Refine read scopes across one consent. | Preserve exact selected roots and stop scope preparation on cancellation. | #731 | GPT-6 |
 // | 2026-11-15 | Retain large protected result identities for Refine. | Decouple identity capture from the viewer snapshot limit. | #731 | GPT-6 |
 // | 2026-11-15 | Clarify late Find consent accounting. | Distinguish the duplicate pass from the removed queue capacity. | #731 | GPT-6 |
@@ -68,7 +69,7 @@
 #include "md5.h"
 #include "common/widepath.h"
 #include "common/localizedtext.h"
-#include "uacbroker/f7pilot.h"
+#include "uacbroker/uacoperations.h"
 #include <array>
 #include <mutex>
 #include <optional>
@@ -903,7 +904,7 @@ BOOL CFindIgnore::Set(int index, BOOL enabled, const char* path)
 //
 
 constexpr size_t legacyFindProtectedScopes = 32; // only for historical carried incomplete results
-using FindProtectedSessions = std::vector<UacF7::ListingSession*>;
+using FindProtectedSessions = std::vector<Uac::ListingSession*>;
 
 enum class FindQueueResult { Added, Stopped, Limit, Failed, OutOfMemory };
 
@@ -973,7 +974,7 @@ struct FindConsent
 {
     CGrepData* data;
     const std::wstring& path;
-    UacF7::ListingSession& session;
+    Uac::ListingSession& session;
     FindConsentScope scope;
     DWORD result = ERROR_CANCELLED;
 
@@ -999,7 +1000,7 @@ struct FindConsent
 
 // Duplicate hashing can discover denied content after traversal has ended.
 // Prepare the actual search root so later eligible candidates share this grant.
-DWORD AuthorizeFindFile(CGrepData* data, const std::wstring& path, UacF7::ListingSession& session, bool recursive,
+DWORD AuthorizeFindFile(CGrepData* data, const std::wstring& path, Uac::ListingSession& session, bool recursive,
                         bool preparedSelection = false)
 {
     if (data->StopSearch)
@@ -1040,7 +1041,7 @@ public:
         }
     }
 
-    bool Match(CGrepData* data, UacF7::ListingSession& session, const std::wstring& path,
+    bool Match(CGrepData* data, Uac::ListingSession& session, const std::wstring& path,
                const std::string& display, const CQuadWord& size, DWORD& error)
     {
         return (requestedTags.empty() || MatchTags(data, session, path, size.Value, error)) &&
@@ -1051,16 +1052,16 @@ private:
     struct TagRead
     {
         CGrepData* data;
-        UacF7::ListingSession& session;
+        Uac::ListingSession& session;
     };
 
-    bool MatchContent(CGrepData* data, UacF7::ListingSession& session, const std::string& pathText, const CQuadWord& listedSize, DWORD& error)
+    bool MatchContent(CGrepData* data, Uac::ListingSession& session, const std::string& pathText, const CQuadWord& listedSize, DWORD& error)
     {
         if (content.empty())
         {
             try
             {
-                content.resize(4 * UacF7::archiveReadBlock);
+                content.resize(4 * Uac::archiveReadBlock);
             }
             catch (const std::bad_alloc&)
             {
@@ -1076,7 +1077,7 @@ private:
             const DWORD viewSize = static_cast<DWORD>(std::min<ULONGLONG>(content.size(), listedSize.Value - offset.Value));
             for (DWORD position = 0; position < viewSize && !error && !data->StopSearch;)
             {
-                const DWORD count = std::min<DWORD>(UacF7::archiveReadBlock, viewSize - position);
+                const DWORD count = std::min<DWORD>(Uac::archiveReadBlock, viewSize - position);
                 error = session.ReadContent(offset.Value + position, content.data() + position, count);
                 position += count;
             }
@@ -1097,12 +1098,12 @@ private:
         return request.data->StopSearch ? ERROR_CANCELLED : request.session.ReadContent(offset, output, bytes);
     }
 
-    bool MatchTags(CGrepData* data, UacF7::ListingSession& session, const std::wstring& filePath, ULONGLONG size, DWORD& error)
+    bool MatchTags(CGrepData* data, Uac::ListingSession& session, const std::wstring& filePath, ULONGLONG size, DWORD& error)
     {
         // Keep the property handler in the host: only its bounded stream reads
         // are serviced by the approved broker session.
         TagRead request{data, session};
-        auto* stream = CFindTagStream::Create(size, UacF7::archiveReadBlock, ReadTagBlock, &request);
+        auto* stream = CFindTagStream::Create(size, Uac::archiveReadBlock, ReadTagBlock, &request);
         if (!stream)
         {
             error = ERROR_NOT_ENOUGH_MEMORY;
@@ -1131,7 +1132,7 @@ public:
     // - setting the Group variable
     // - setting the Different flag
     void Examine(CGrepData* data, const FindProtectedSessions& protectedSessions, size_t remainingFileConsents,
-                 UacF7::ListingSession* preparedSelection);
+                 Uac::ListingSession* preparedSelection);
 protected:
     // compares two records using criteria byName, bySize and byMD5
     // byPath is a criterium with the lowest priority and is used only for clearer output
@@ -1166,8 +1167,8 @@ protected:
     // (then, the variable data->StopSearch is set to TRUE)
     BOOL GetMD5Digest(CGrepData* data, CFoundFilesData* file,
                       int* progress, CQuadWord* readSize, const CQuadWord* totalSize,
-                      UacF7::ListingSession* protectedSession, size_t& remainingFileConsents,
-                      ProtectedFindPredicates& predicates, UacF7::ListingSession& digestSession, bool preparedSelection);
+                      Uac::ListingSession* protectedSession, size_t& remainingFileConsents,
+                      ProtectedFindPredicates& predicates, Uac::ListingSession& digestSession, bool preparedSelection);
 };
 
 int CDuplicateCandidates::CompareFunc(CFoundFilesData* f1, CFoundFilesData* f2,
@@ -1272,8 +1273,8 @@ LABEL_QuickSort:
 
 #define DUPLICATES_BUFFER_SIZE 16384 // buffer size for MD5 calculation
 
-static bool FindListedIdentityMatches(const UacF7::MoveFileIdentity* identity,
-                                      const UacF7::ArchiveRevision& revision)
+static bool FindListedIdentityMatches(const Uac::MoveFileIdentity* identity,
+                                      const Uac::ArchiveRevision& revision)
 {
     return !identity || (revision.serial == identity->serial &&
         memcmp(revision.fileId, identity->id, sizeof(identity->id)) == 0);
@@ -1305,8 +1306,8 @@ static std::wstring FindSearchRootForFile(CGrepData* data, const std::wstring& f
 
 BOOL CDuplicateCandidates::GetMD5Digest(CGrepData* data, CFoundFilesData* file,
                                         int* progress, CQuadWord* readSize, const CQuadWord* totalSize,
-                                        UacF7::ListingSession* protectedSession, size_t& remainingFileConsents,
-                                        ProtectedFindPredicates& predicates, UacF7::ListingSession& digestSession,
+                                        Uac::ListingSession* protectedSession, size_t& remainingFileConsents,
+                                        ProtectedFindPredicates& predicates, Uac::ListingSession& digestSession,
                                         bool preparedSelection)
 {
     bool scoped = file->ProtectedScope != 0;
@@ -1318,7 +1319,7 @@ BOOL CDuplicateCandidates::GetMD5Digest(CGrepData* data, CFoundFilesData* file,
     ULONGLONG size = 0;
     FILE_BASIC_INFO initial{};
     bool opened = false;
-    UacF7::PreparedLeaf deniedFile;
+    Uac::PreparedLeaf deniedFile;
     bool verifyDeniedFile = false;
     if (!scoped)
     {
@@ -1387,7 +1388,7 @@ BOOL CDuplicateCandidates::GetMD5Digest(CGrepData* data, CFoundFilesData* file,
         // Check size and timestamp, and recheck any captured listing or local
         // identity, before applying predicates or hashing broker bytes.
         FILETIME modified{};
-        UacF7::ArchiveRevision revision{};
+        Uac::ArchiveRevision revision{};
         error = protectedSession ? protectedSession->OpenContent(fullPath, size, modified, revision) : ERROR_ACCESS_DENIED;
         opened = error == ERROR_SUCCESS;
         if (opened)
@@ -1566,7 +1567,7 @@ void CDuplicateCandidates::SetGroupByDifferentFlag()
 }
 
 void CDuplicateCandidates::Examine(CGrepData* data, const FindProtectedSessions& protectedSessions,
-                                   size_t remainingFileConsents, UacF7::ListingSession* preparedSelection)
+                                   size_t remainingFileConsents, Uac::ListingSession* preparedSelection)
 {
     if (Count == 0)
         return;
@@ -1577,7 +1578,7 @@ void CDuplicateCandidates::Examine(CGrepData* data, const FindProtectedSessions&
     BOOL byName = (data->FindDupFlags & FIND_DUPLICATES_NAME) != 0;
     BOOL bySize = (data->FindDupFlags & FIND_DUPLICATES_SIZE) != 0;
     const bool byContent = FindDuplicateContent(*data);
-    UacF7::ListingSession localDigestSession;
+    Uac::ListingSession localDigestSession;
     auto& digestSession = preparedSelection ? *preparedSelection : localDigestSession;
 
     // search completed, preparing results (MD5 computation may still follow)
@@ -2036,8 +2037,8 @@ BOOL AddFoundItem(const char* path, const char* name, DWORD sizeLow, DWORD sizeH
                   DWORD attr, const FILETIME* lastWrite, BOOL isDir, CGrepData* data,
                   CDuplicateCandidates* duplicateCandidates,
                   const wchar_t* pathW = nullptr, const wchar_t* nameW = nullptr,
-                  size_t protectedScope = 0, std::shared_ptr<const UacF7::PreparedLeaf> foundView = nullptr,
-                  bool protectedOrigin = false, std::shared_ptr<const UacF7::MoveFileIdentity> listedIdentity = nullptr)
+                  size_t protectedScope = 0, std::shared_ptr<const Uac::PreparedLeaf> foundView = nullptr,
+                  bool protectedOrigin = false, std::shared_ptr<const Uac::MoveFileIdentity> listedIdentity = nullptr)
 {
     if (duplicateCandidates != NULL && isDir) // directories are irrelevant to us when searching for duplicates
         return TRUE;
@@ -2128,7 +2129,7 @@ public:
     bool Prepare(CGrepData* search, std::wstring deniedPath, CMaskGroup* masksGroup,
                  BOOL recursive, int searchRootLength, const std::shared_ptr<CFindIgnore>& ignore,
                  size_t scope, const WIN32_FIND_DATAW* file, const std::wstring& searchRoot = {},
-                 std::shared_ptr<const UacF7::PreparedLeaf> known = {}, bool scopeRecursive = true)
+                 std::shared_ptr<const Uac::PreparedLeaf> known = {}, bool scopeRecursive = true)
     {
         path = std::move(deniedPath);
         singleFile = file != nullptr;
@@ -2181,7 +2182,7 @@ public:
         return true;
     }
 
-    bool Start(UacF7::ListingSession* selection = nullptr)
+    bool Start(Uac::ListingSession* selection = nullptr)
     {
         borrowedSession = selection;
         auto& approved = ActiveSession();
@@ -2193,7 +2194,7 @@ public:
         return launchThread != nullptr;
     }
 
-    UacF7::ListingSession* Finish(CDuplicateCandidates* candidates)
+    Uac::ListingSession* Finish(CDuplicateCandidates* candidates)
     {
         if (!launchThread && (data->StopSearch || !Start()))
         {
@@ -2225,7 +2226,7 @@ public:
         return Process(candidates);
     }
 
-    UacF7::ListingSession* FinishWithSession(UacF7::ListingSession& approved, CDuplicateCandidates* candidates)
+    Uac::ListingSession* FinishWithSession(Uac::ListingSession& approved, CDuplicateCandidates* candidates)
     {
         // A shared consent is not a global administrator grant: never process
         // a queued path that is outside the first session's approved scope.
@@ -2238,9 +2239,9 @@ public:
         return Process(candidates);
     }
 
-    UacF7::ListingSession& ActiveSession() { return borrowedSession ? *borrowedSession : session; }
+    Uac::ListingSession& ActiveSession() { return borrowedSession ? *borrowedSession : session; }
 
-    UacF7::ListingSession* Process(CDuplicateCandidates* candidates)
+    Uac::ListingSession* Process(CDuplicateCandidates* candidates)
     {
         data->SearchingText->Set(LoadStr(IDS_UAC_FIND_SCOPE));
         if (!candidates || !FindDuplicateContent(*data))
@@ -2284,7 +2285,7 @@ private:
     }
 
     bool MatchFile(const std::wstring& directory, const WIN32_FIND_DATAW& file, const CQuadWord& listedSize,
-                   const UacF7::MoveFileIdentity* listedIdentity = nullptr)
+                   const Uac::MoveFileIdentity* listedIdentity = nullptr)
     {
         std::wstring filePath = directory;
         SalPathAppendW(filePath, file.cFileName);
@@ -2293,7 +2294,7 @@ private:
 
         ULONGLONG size = 0;
         FILETIME modified{};
-        UacF7::ArchiveRevision revision{};
+        Uac::ArchiveRevision revision{};
         DWORD error = ActiveSession().OpenContent(filePath, size, modified, revision);
         if (error)
         {
@@ -2351,8 +2352,8 @@ private:
         if (data->StopSearch) return;
         if (IsIgnored(directory)) { Log(directory, ERROR_CANCELLED); return; }
         if (!CanContinue(directory)) return;
-        UacF7::MoveFileIdentity rootIdentity{};
-        UacF7::FindRootIdentity verified;
+        Uac::MoveFileIdentity rootIdentity{};
+        Uac::FindRootIdentity verified;
         const DWORD identityError = ActiveSession().CaptureFindRoot(directory, verified, data->StopEvent);
         if (identityError)
         {
@@ -2372,7 +2373,7 @@ private:
     }
 
     void ScanLegacy(const std::wstring& directory, unsigned depth, CDuplicateCandidates* candidates,
-                    const UacF7::MoveFileIdentity* expected = nullptr)
+                    const Uac::MoveFileIdentity* expected = nullptr)
     {
         if (data->StopSearch) return;
         if (IsIgnored(directory)) { Log(directory, ERROR_CANCELLED); return; }
@@ -2402,13 +2403,13 @@ private:
     }
 
     void ScanPaged(const std::wstring& directory, unsigned depth, CDuplicateCandidates* candidates,
-                   const UacF7::MoveFileIdentity& expected)
+                   const Uac::MoveFileIdentity& expected)
     {
         if (data->StopSearch) return;
         if (IsIgnored(directory)) { Log(directory, ERROR_CANCELLED); return; }
         if (!CanContinue(directory)) return;
         if (depth > 32) { data->IncompleteReasons |= FindIncompleteScanDepth; Log(directory, ERROR_BUFFER_OVERFLOW); return; }
-        UacF7::MoveFileIdentity actual{};
+        Uac::MoveFileIdentity actual{};
         ULONGLONG lease = 0;
         DWORD error = ActiveSession().OpenDirectoryCursor(directory, expected, actual, lease, data->StopEvent);
         if (error)
@@ -2423,7 +2424,7 @@ private:
         // broker cursor on every exit, including cancellation or read errors.
         struct CursorGuard
         {
-            UacF7::ListingSession& session;
+            Uac::ListingSession& session;
             ULONGLONG& lease;
             ~CursorGuard() { if (lease) session.CloseDirectoryCursor(lease); }
         } guard{ActiveSession(), lease};
@@ -2431,7 +2432,7 @@ private:
         bool publishedPage = false;
         while (!done && !data->StopSearch)
         {
-            std::vector<UacF7::PagedListingEntry> page;
+            std::vector<Uac::PagedListingEntry> page;
             error = ActiveSession().NextDirectoryPage(lease, page, done, data->StopEvent);
             if (!error && done) lease = 0;
             if (error)
@@ -2454,7 +2455,7 @@ private:
             {
                 if (!CanContinue(directory)) return;
                 const auto& file = row.data;
-                UacF7::MoveFileIdentity listed{};
+                Uac::MoveFileIdentity listed{};
                 listed.serial = actual.serial;
                 memcpy(listed.id, row.id, sizeof(listed.id));
                 AddCandidate(directory, file, candidates, &listed);
@@ -2475,7 +2476,7 @@ private:
     }
 
     bool MatchesCandidate(const std::wstring& directory, const WIN32_FIND_DATAW& file, CDuplicateCandidates* candidates,
-                          const UacF7::MoveFileIdentity* listedIdentity = nullptr)
+                          const Uac::MoveFileIdentity* listedIdentity = nullptr)
     {
         CQuadWord size(file.nFileSizeLow, file.nFileSizeHigh);
         const bool isDir = (file.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
@@ -2494,24 +2495,24 @@ private:
     }
 
     void PublishCandidate(const std::wstring& directory, const WIN32_FIND_DATAW& file, CDuplicateCandidates* candidates,
-                          const UacF7::MoveFileIdentity* listedIdentity = nullptr)
+                          const Uac::MoveFileIdentity* listedIdentity = nullptr)
     {
-        std::shared_ptr<const UacF7::MoveFileIdentity> duplicateIdentity;
+        std::shared_ptr<const Uac::MoveFileIdentity> duplicateIdentity;
         if (candidates && FindDuplicateContent(*data) && listedIdentity)
-            duplicateIdentity = std::make_shared<UacF7::MoveFileIdentity>(*listedIdentity);
+            duplicateIdentity = std::make_shared<Uac::MoveFileIdentity>(*listedIdentity);
         constexpr DWORD excluded = FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT |
                                    FILE_ATTRIBUTE_ENCRYPTED | FILE_ATTRIBUTE_OFFLINE;
         // Save the verified identity before the session closes for F3 and
         // Refine. Snapshot size is checked when F3 reads, not when Refine
         // captures an identity for streaming content.
-        std::shared_ptr<const UacF7::PreparedLeaf> foundView = singleFile ? knownFile : nullptr;
+        std::shared_ptr<const Uac::PreparedLeaf> foundView = singleFile ? knownFile : nullptr;
         if (!foundView && !(file.dwFileAttributes & excluded))
         {
             try
             {
                 std::wstring filePath = directory;
                 SalPathAppendW(filePath, file.cFileName);
-                auto identity = std::make_shared<UacF7::PreparedLeaf>();
+                auto identity = std::make_shared<Uac::PreparedLeaf>();
                 const bool prepared = singleFile ?
                     (ActiveSession().PrepareExactFindViewer(filePath, file.dwFileAttributes, *identity) ||
                      !ActiveSession().PrepareViewer(filePath, *identity, file.dwFileAttributes)) :
@@ -2531,7 +2532,7 @@ private:
     }
 
     void AddCandidate(const std::wstring& directory, const WIN32_FIND_DATAW& file, CDuplicateCandidates* candidates,
-                      const UacF7::MoveFileIdentity* listedIdentity = nullptr)
+                      const Uac::MoveFileIdentity* listedIdentity = nullptr)
     {
         if (MatchesCandidate(directory, file, candidates, listedIdentity))
             PublishCandidate(directory, file, candidates, listedIdentity);
@@ -2547,10 +2548,10 @@ private:
                 PublishCandidate(directory, fileEntry, candidates);
     }
 
-    UacF7::ListingSession session;
-    UacF7::ListingSession* borrowedSession = nullptr; // queue retains its owning request
-    UacF7::PreparedLeaf capturedFile;
-    std::shared_ptr<const UacF7::PreparedLeaf> knownFile;
+    Uac::ListingSession session;
+    Uac::ListingSession* borrowedSession = nullptr; // queue retains its owning request
+    Uac::PreparedLeaf capturedFile;
+    std::shared_ptr<const Uac::PreparedLeaf> knownFile;
     ProtectedFindPredicates predicates;
     std::wstring path;
     std::shared_ptr<CFindIgnore> ignoreSnapshot;
@@ -2579,7 +2580,7 @@ public:
     {
         try
         {
-            std::vector<std::unique_ptr<UacF7::ListingSession>> scopes;
+            std::vector<std::unique_ptr<Uac::ListingSession>> scopes;
             const bool content = search->Grep || search->Criteria.HasTags() || FindDuplicateContent(*search);
             for (int i = 0; i < search->Data->Count && !search->StopSearch; ++i)
             {
@@ -2587,7 +2588,7 @@ public:
                 std::wstring root = SalPathRemoveExtendedPrefixW(
                     SalMultiByteToWidePath(item->Dir.c_str(), IsValidPathUtf8Text(item->Dir.c_str()) ? CP_UTF8 : CP_ACP).c_str());
                 if (root.size() > 3 && root.back() == L'\\') root.pop_back();
-                auto scope = std::make_unique<UacF7::ListingSession>();
+                auto scope = std::make_unique<Uac::ListingSession>();
                 const bool ready = !root.empty() && (search->ProtectedRoot && root == search->ProtectedRoot->path ?
                     scope->PrepareFindRoot(*search->ProtectedRoot, content, item->IncludeSubDirs != FALSE) :
                     scope->PrepareFind(root, content, item->IncludeSubDirs != FALSE));
@@ -2605,14 +2606,14 @@ public:
     {
         try
         {
-            std::vector<std::unique_ptr<UacF7::ListingSession>> scopes;
+            std::vector<std::unique_ptr<Uac::ListingSession>> scopes;
             const int refineCount = search->FoundFilesListView->GetDataForRefineCount();
             for (int i = 0; i < refineCount && !search->StopSearch; ++i)
             {
                 const auto* item = search->FoundFilesListView->GetDataForRefine(i);
                 if (item->IsDir || (item->Attr & FILE_ATTRIBUTE_REPARSE_POINT)) continue;
                 const auto path = item->GetFullNameW();
-                auto scope = std::make_unique<UacF7::ListingSession>();
+                auto scope = std::make_unique<Uac::ListingSession>();
                 const bool ready = item->FoundView ? scope->PrepareFileFromView(path, *item->FoundView) :
                     !item->ProtectedOrigin && scope->PrepareFile(path);
                 if (ready) scopes.push_back(std::move(scope));
@@ -2674,14 +2675,14 @@ public:
     }
 
     bool HadProtectedRequests() const { return count != 0; }
-    UacF7::ListingSession* PreparedSelection() const { return selection.get(); }
+    Uac::ListingSession* PreparedSelection() const { return selection.get(); }
 
     const FindProtectedSessions& Finish(CDuplicateCandidates* candidates)
     {
         // Refusal or a lost session applies to the remaining requests; do not
         // restart the broker or turn a partial search into a complete result.
         DWORD batchFailure = ERROR_SUCCESS;
-        UacF7::ListingSession* approved = nullptr;
+        Uac::ListingSession* approved = nullptr;
         for (size_t i = 0; i < count; ++i)
         {
             if (batchFailure)
@@ -2706,16 +2707,16 @@ public:
     }
 
 private:
-    void PrepareSelection(std::vector<std::unique_ptr<UacF7::ListingSession>>&& scopes)
+    void PrepareSelection(std::vector<std::unique_ptr<Uac::ListingSession>>&& scopes)
     {
         if (scopes.empty()) return;
-        auto prepared = std::make_unique<UacF7::ListingSession>();
+        auto prepared = std::make_unique<Uac::ListingSession>();
         if (prepared->PrepareReadSelection(std::move(scopes))) selection = std::move(prepared);
     }
 
     FindQueueResult AddPath(CGrepData* search, std::wstring path, CMaskGroup* masks, BOOL recursive, int rootLength,
                  const std::shared_ptr<CFindIgnore>& ignore, const WIN32_FIND_DATAW* file, const std::wstring& searchRoot,
-                 std::shared_ptr<const UacF7::PreparedLeaf> known, bool scopeRecursive)
+                 std::shared_ptr<const Uac::PreparedLeaf> known, bool scopeRecursive)
     {
         if (search->StopSearch)
             return FindQueueResult::Stopped;
@@ -2775,7 +2776,7 @@ private:
         return FindQueueResult::Added;
     }
 
-    std::unique_ptr<UacF7::ListingSession> selection;
+    std::unique_ptr<Uac::ListingSession> selection;
     std::vector<std::unique_ptr<FindProtectedRequest>> requests;
     FindProtectedSessions sessions;
     std::vector<std::wstring> unavailableScopes;
@@ -3408,7 +3409,7 @@ DWORD WINAPI ThreadFindDialogMessageLoop(void* param)
 }
 
 BOOL OpenFindDialog(HWND hCenterAgainst, const char* initPath,
-                    std::shared_ptr<const UacF7::FindRootIdentity> protectedRoot)
+                    std::shared_ptr<const Uac::FindRootIdentity> protectedRoot)
 {
     CALL_STACK_MESSAGE3("OpenFindDialog(0x%p, %s)", hCenterAgainst, initPath);
 

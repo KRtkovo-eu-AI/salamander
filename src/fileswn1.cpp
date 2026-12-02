@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | 2026-11-28 | Confirm navigation leaving project roots and route Go to Root to the stored workspace root. | Keep project navigation independent of the general tab lock. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-26 | Generate history identities when constructing tabs. | Give intentional duplicates independent persistent identities. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-15 | Probe ordinary file operations with the existing folder worker. | Indicate denied access without changing files or treating a read grant as write authority. | #731 | GPT-6 |
 // | 2026-11-15 | Probe folder access off the UI thread. | Mark known denied local folders without changing panel or plugin identities. | #731 | GPT-6 |
@@ -176,7 +177,7 @@ DWORD WINAPI RunUacFolderProbe(void* argument)
                 paths.swap(state->pendingPaths);
             }
             // Match the eligibility of the actual broker without prompting.
-            if (!UacF7::CanOfferElevation()) continue;
+            if (!Uac::CanOfferElevation()) continue;
             std::wstring checkedParent;
             bool parentAllowed = false;
             DWORD parentDelete = ERROR_IO_PENDING, parentAddFile = ERROR_IO_PENDING;

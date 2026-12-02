@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Distinguish the integrated broker from the original handshake probe. | Keep historical diagnostic evidence from describing current application integration. | | GPT-6 |
 | 2026-11-14 | Describe protected executable-derived locations. | Allow fixed local locations without trusting writable ancestors. | #731 | GPT-6 |
 | 2026-11-09 | Document the checked ARM64 test entry points. | Keep cross-build evidence separate from native runtime evidence. | | GPT-6.1 Sol (Codex) |
 | 2026-11-09 | Document staging without a custom installer. | Keep UAC development separate from distribution changes. | | GPT-6.1 Sol (Codex) |
@@ -11,9 +12,15 @@
 | 2026-11-07 | Link the completed VM acceptance test. | Track the verified broker and host binaries. | | GPT-6.1 Sol (Codex) |
 -->
 
-# P2 UAC broker handshake
+# UAC broker and diagnostic handshake
 
-The solution builds two executables from uacbroker.cpp. The diagnostic host uacbrokerprobe.exe uses the asInvoker manifest. The separate uacbroker.exe uses requireAdministrator. Both use uiAccess=false, a static CRT and system-only dependent DLL lookup. The broker also restricts subsequent default DLL lookup to System32. The solution outputs both executables under output/uac/<configuration>_<platform> or the corresponding configured build root. This pair is staged by an administrator in the VM, separately from the application installer. The diagnostic host stands in for the future Samandarin integration.
+Open Samandarin normally runs without elevation and uses `uacbroker.exe` for supported operations requiring administrator access. The application and helper authenticate their connection and restrict requests to the approved operation scope. See the [administrator access guide](../../doc/uac-user-guide.md) for the user-facing behavior and the [implementation plan](../../doc/uac-implementation-plan.md) for current capabilities and known limitations.
+
+## Original P2 diagnostic handshake
+
+The following probe and its recorded results describe the original P2 diagnostic handshake, not the complete application integration or its current operation set.
+
+The solution builds two executables from uacbroker.cpp. The diagnostic host uacbrokerprobe.exe uses the asInvoker manifest. The separate uacbroker.exe uses requireAdministrator. Both use uiAccess=false, a static CRT and system-only dependent DLL lookup. The broker also restricts subsequent default DLL lookup to System32. The solution outputs both executables under output/uac/<configuration>_<platform> or the corresponding configured build root. This pair is staged by an administrator in the VM, separately from the application installer. The diagnostic host exercises the handshake independently of the integrated application.
 
 Place both matching binaries in the same protected directory on a fixed local drive. Each process derives that directory from its own executable path. The code rejects reparse points, unexpected ownership and ACL entries that grant mutation rights to untrusted principals on the directory, its ancestors or the relevant images; the volume root is checked for namespace replacement rights. Handles without delete sharing pin the checked directories throughout the handshake. The host holds the verified broker file without write or delete sharing through launch and handshake. The elevated process verifies the protected host image and checks that the pipe server is the same live process in the same Windows session. The host checks the client PID against the process handle returned by ShellExecuteExW and inspects its elevated identification token. Same-account and alternate-account elevation use the same checks. [Administrator Broker Model](https://learn.microsoft.com/en-us/windows/win32/secauthz/administrator-broker-model) · [Named pipe access](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights)
 
@@ -27,7 +34,7 @@ The host creates one local pipe instance with a fresh name and an explicit DACL.
 | uacbrokerprobe.exe --bad-version, approve | Exit 0 for the test, with authenticated helper exit 4 after the incompatible response. |
 | uacbrokerprobe.exe in the protected directory, cancel | Exit 2 and Windows error 1223. |
 
-The protected-path check assumes an administrator controls the staged package. Production signing, package installation, integration with the normal UI and authority for individual privileged operations are separate acceptance gates. The P2 diagnostic protocol has zero file capabilities.
+The protected-path check assumes an administrator controls the staged package. The P2 diagnostic protocol has zero file capabilities; its handshake result alone does not verify the application's privileged operations, packaging or signing.
 
 ## Local verification
 

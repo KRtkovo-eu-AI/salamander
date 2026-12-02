@@ -18,7 +18,7 @@ int wmain()
         FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
     FILE_ID_INFO targetId{};
     if (!target || !GetFileInformationByHandleEx(target.get(), FileIdInfo, &targetId, sizeof(targetId))) return 4;
-    UacF7::MoveFileIdentity expected{targetId.VolumeSerialNumber};
+    Uac::MoveFileIdentity expected{targetId.VolumeSerialNumber};
     std::memcpy(expected.id, targetId.FileId.Identifier, sizeof(expected.id));
     const auto smallPath = root.File(L"verified-\u6771");
     if (!CreateDirectoryW(smallPath.c_str(), nullptr) || !WriteByte(smallPath + L"\\\u65e5.txt", 9)) return 12;
@@ -47,7 +47,7 @@ int wmain()
     }
     {
         UacListing::PagedListingReply reply{};
-        std::vector<UacF7::PagedListingEntry> rows;
+        std::vector<Uac::PagedListingEntry> rows;
         const auto lockedPath = root.File(L"delete-locked");
         if (!CreateDirectoryW(lockedPath.c_str(), nullptr) || !WriteByte(lockedPath + L"\\readable.txt", 1)) return 15;
         auto deleteHandle = Adopt(CreateFileW(lockedPath.c_str(), DELETE | FILE_READ_ATTRIBUTES,
@@ -55,7 +55,7 @@ int wmain()
             FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
         FILE_ID_INFO lockedId{};
         if (!deleteHandle || !GetFileInformationByHandleEx(deleteHandle.get(), FileIdInfo, &lockedId, sizeof(lockedId))) return 16;
-        UacF7::MoveFileIdentity lockedExpected{lockedId.VolumeSerialNumber};
+        Uac::MoveFileIdentity lockedExpected{lockedId.VolumeSerialNumber};
         std::memcpy(lockedExpected.id, lockedId.FileId.Identifier, sizeof(lockedExpected.id));
         for (const auto scope : {Operation::List, Operation::FindList, Operation::FindContent})
         {
@@ -78,7 +78,7 @@ int wmain()
     }
     {
         UacListing::PagedListingReply reply{};
-        std::vector<UacF7::PagedListingEntry> rows;
+        std::vector<Uac::PagedListingEntry> rows;
         const auto parentPath = root.File(L"delete-locked-parent");
         const auto childPath = parentPath + L"\\child";
         if (!CreateDirectoryW(parentPath.c_str(), nullptr) || !CreateDirectoryW(childPath.c_str(), nullptr) ||
@@ -93,7 +93,7 @@ int wmain()
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
             FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
         if (!deleteHandle) return 19;
-        UacF7::MoveFileIdentity childExpected{childId.VolumeSerialNumber};
+        Uac::MoveFileIdentity childExpected{childId.VolumeSerialNumber};
         std::memcpy(childExpected.id, childId.FileId.Identifier, sizeof(childExpected.id));
         for (const auto scope : {Operation::List, Operation::FindList, Operation::FindContent})
         {
@@ -156,7 +156,7 @@ int wmain()
     {
         JobPipe panelJob;
         if (!panelJob.Open(nullptr, target.get(), Operation::List)) return 21;
-        UacF7::ListingSession panel;
+        Uac::ListingSession panel;
         panel.root = L"C:\\panel-root-fixture";
         panel.prepared.operation = Operation::List;
         panel.prepared.serial = targetId.VolumeSerialNumber;
@@ -173,7 +173,7 @@ int wmain()
     {
         JobPipe panelJob;
         if (!panelJob.Open(nullptr, root.handle.get(), Operation::List)) return 20;
-        UacF7::ListingSession panel;
+        Uac::ListingSession panel;
         panel.root = L"C:\\panel-fixture";
         panel.prepared.operation = Operation::List;
         panel.prepared.volume = root.identity.volume;
@@ -224,7 +224,7 @@ int wmain()
         if (!WriteByte(deepFile, 9)) return 24;
         JobPipe inventoryJob;
         if (!inventoryJob.Open(nullptr, target.get(), Operation::Inventory)) return 25;
-        UacF7::ListingSession session;
+        Uac::ListingSession session;
         session.root = L"C:\\inventory-fixture";
         session.prepared.operation = Operation::Inventory;
         session.prepared.serial = targetId.VolumeSerialNumber;
@@ -237,7 +237,7 @@ int wmain()
             if (++state.calls == 2) Sleep(5500);
             return true;
         };
-        UacF7::DirectoryInventory counts{};
+        Uac::DirectoryInventory counts{};
         std::wstring skipped;
         const ULONGLONG started = GetTickCount64();
         DWORD error = session.Inventory(session.root, counts, nullptr, &skipped, progress, &progressState);
@@ -245,7 +245,7 @@ int wmain()
                   !counts.firstOmission && skipped.empty() && progressState.calls > 2 &&
                   GetTickCount64() - started >= 5000 && session.IsOpen(),
               "actual scoped inventory survives delayed confirmation and counts beyond both limits");
-        UacF7::DirectorySizeDetails details{};
+        Uac::DirectorySizeDetails details{};
         counts = {};
         error = session.Inventory(session.root, counts, &details, &skipped, progress, &progressState);
         ULONGLONG total = 0;
@@ -262,7 +262,7 @@ int wmain()
         {
             JobPipe cancelledJob;
             if (!cancelledJob.Open(nullptr, target.get(), Operation::Inventory)) return 28;
-            UacF7::ListingSession retained;
+            Uac::ListingSession retained;
             retained.root = L"C:\\cancel-inventory-fixture";
             retained.prepared.operation = Operation::Inventory;
             retained.prepared.serial = targetId.VolumeSerialNumber;
@@ -271,14 +271,14 @@ int wmain()
             retained.publishedOpen.store(true);
             unsigned calls = 0;
             const auto cancel = [](void* context) -> bool { return ++*static_cast<unsigned*>(context) != 2; };
-            UacF7::DirectoryInventory cancelled{}; cancelled.bytes = 44; cancelled.files = 9;
-            UacF7::DirectorySizeDetails cancelledDetails{}; cancelledDetails.fileSizes.push_back(77);
+            Uac::DirectoryInventory cancelled{}; cancelled.bytes = 44; cancelled.files = 9;
+            Uac::DirectorySizeDetails cancelledDetails{}; cancelledDetails.fileSizes.push_back(77);
             std::wstring omitted = L"old";
             const DWORD cancelledError = retained.Inventory(retained.root, cancelled, &cancelledDetails,
                                                              &omitted, cancel, &calls);
             const bool intact = cancelledError == ERROR_CANCELLED && retained.IsOpen() &&
                                 !cancelled.bytes && !cancelled.files && cancelledDetails.fileSizes.empty() && omitted.empty();
-            UacF7::DirectoryInventory later{};
+            Uac::DirectoryInventory later{};
             const DWORD laterError = retained.Inventory(retained.root, later);
             Check(intact && !laterError && later.files == 4105 && later.directories == 40 && later.bytes == 4105 &&
                       retained.IsOpen(),
@@ -292,7 +292,7 @@ int wmain()
     }
     JobPipe job;
     if (!job.Open(nullptr, root.handle.get(), Operation::CompareList)) return 6;
-    std::vector<UacF7::PagedListingEntry> rows;
+    std::vector<Uac::PagedListingEntry> rows;
     UacListing::PagedListingReply reply{};
     auto wrong = expected;
     wrong.id[0] ^= 1;
@@ -315,7 +315,7 @@ int wmain()
     while (!complete && pages++ < 100)
     {
         if (!job.PageRequest(UacListing::PagedListingOp::Next, {}, nullptr, reply, rows) || reply.error ||
-            reply.count != rows.size() || rows.size() > UacF7::maxPagedListingEntries)
+            reply.count != rows.size() || rows.size() > Uac::maxPagedListingEntries)
         { pagesOk = false; break; }
         for (const auto& row : rows)
         {
@@ -335,7 +335,7 @@ int wmain()
           "closing one cursor prevents further reads and permits a new one");
     {
         JobPipe find;
-        UacF7::ArchiveRevision revision{};
+        Uac::ArchiveRevision revision{};
         const auto exactFile = Adopt(CreateFileW((targetPath + L"\\row-0001.txt").c_str(), FILE_READ_ATTRIBUTES,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
         FILE_ID_INFO fileId{};
@@ -360,7 +360,7 @@ int wmain()
         DWORD before = 0, during = 0, after = 0;
         GetProcessHandleCount(GetCurrentProcess(), &before);
         JobPipe many;
-        std::array<ULONGLONG, UacF7::maxPagedDirectoryCursors> tokens{};
+        std::array<ULONGLONG, Uac::maxPagedDirectoryCursors> tokens{};
         bool opened = many.Open(nullptr, root.handle.get(), Operation::FindContent);
         for (auto& token : tokens)
             opened = opened && many.PageRequest(UacListing::PagedListingOp::Open, L"paged-\u6771", &expected, reply, rows, &token) && !reply.error;
@@ -372,7 +372,7 @@ int wmain()
             many.PageRequest(UacListing::PagedListingOp::Next, {}, nullptr, reply, rows, &tokens[0]) && !reply.error && !rows.empty() &&
             many.OpenFindContent(L"paged-\u6771\\row-0001.txt") && many.Finish() == ERROR_BROKEN_PIPE;
         GetProcessHandleCount(GetCurrentProcess(), &after);
-        Check(interrupted && during >= before + UacF7::maxPagedDirectoryCursors && after <= before + 2,
+        Check(interrupted && during >= before + Uac::maxPagedDirectoryCursors && after <= before + 2,
               "all 33 open cursors are released when the pipe ends during content read");
     }
     {
@@ -381,7 +381,7 @@ int wmain()
         bool made = CreateDirectoryW(native.c_str(), nullptr) != FALSE;
         JobPipe nested;
         made = made && nested.Open(nullptr, root.handle.get(), Operation::FindContent);
-        std::array<ULONGLONG, UacF7::maxPagedDirectoryCursors> tokens{};
+        std::array<ULONGLONG, Uac::maxPagedDirectoryCursors> tokens{};
         for (size_t i = 0; made && i < tokens.size(); ++i)
         {
             if (i) { relative += L"\\d"; native += L"\\d"; made = CreateDirectoryW(native.c_str(), nullptr) != FALSE; }
@@ -390,7 +390,7 @@ int wmain()
                 FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
             FILE_ID_INFO id{};
             made = made && directory && GetFileInformationByHandleEx(directory.get(), FileIdInfo, &id, sizeof(id));
-            UacF7::MoveFileIdentity item{id.VolumeSerialNumber};
+            Uac::MoveFileIdentity item{id.VolumeSerialNumber};
             std::memcpy(item.id, id.FileId.Identifier, sizeof(item.id));
             made = made && nested.PageRequest(UacListing::PagedListingOp::Open, relative, &item, reply, rows, &tokens[i]) && !reply.error;
         }
@@ -423,7 +423,7 @@ int wmain()
         FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
     FILE_ID_INFO currentId{};
     if (!current || !GetFileInformationByHandleEx(current.get(), FileIdInfo, &currentId, sizeof(currentId))) return 11;
-    UacF7::MoveFileIdentity panelIdentity{currentId.VolumeSerialNumber};
+    Uac::MoveFileIdentity panelIdentity{currentId.VolumeSerialNumber};
     std::memcpy(panelIdentity.id, currentId.FileId.Identifier, sizeof(panelIdentity.id));
     JobPipe panel;
     Check(panel.Open(nullptr, root.handle.get(), Operation::List) &&

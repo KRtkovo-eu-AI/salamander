@@ -47,7 +47,7 @@ struct COperation
 };
 struct COperations {};
 struct CQuadWord {};
-namespace UacF7
+namespace Uac
 {
 struct TestRevision { DWORD attributes = 0; DWORD version = 0; };
 struct OverwriteApproval { TestRevision revision; bool captured = false; };
@@ -88,7 +88,7 @@ static LRESULT SendTestMessage(HWND owner, UINT message, WPARAM kind, LPARAM val
     return 0;
 }
 static bool ValidateInjectedTargetIdentity(COperation*, CProgressDlgData&) { return IdentityValid; }
-static bool PrepareWorkerOverwrite(const COperation&, COperations&, const CProgressDlgData&, UacF7::PreparedTransfer&)
+static bool PrepareWorkerOverwrite(const COperation&, COperations&, const CProgressDlgData&, Uac::PreparedTransfer&)
 {
     Events.emplace_back("prepare"); return PreparationAvailable;
 }
@@ -104,13 +104,13 @@ static HANDLE TestCreateFile(const wchar_t* path, DWORD, DWORD, void*, DWORD, DW
 }
 static BOOL TestClose(HANDLE) { return TRUE; }
 static void GetFileOverwriteInfo(char* text, size_t count, HANDLE, const char*, void*, void*) { strcpy_s(text, count, "metadata"); }
-static void GetOverwriteRevisionInfo(char* text, size_t count, const UacF7::TestRevision& revision)
+static void GetOverwriteRevisionInfo(char* text, size_t count, const Uac::TestRevision& revision)
 {
     Check(revision.version == CurrentRevision, "display the captured target revision");
     strcpy_s(text, count, "listed metadata");
 }
 static bool ExecuteWorkerTransfer(HWND, const COperation&, COperations&, CQuadWord&, CProgressDlgData&,
-                                  BOOL& success, UacF7::PreparedTransfer&, DWORD&, bool)
+                                  BOOL& success, Uac::PreparedTransfer&, DWORD&, bool)
 {
     ++Executions; Events.emplace_back("execute"); success = TRUE; return true;
 }
@@ -139,7 +139,7 @@ static bool ExistingMoveNeedsBroker(bool isMove, bool targetExists, const COpera
 static SourceOverwriteResult SingletonOutcome = SourceOverwriteResult::Unavailable;
 static bool SingletonTargetDenied = false, SingletonPreviousDecision = false;
 static SourceOverwriteResult TrySingleProbedOverwrite(HWND, const COperation&, COperations&,
-    CQuadWord&, CProgressDlgData&, UacF7::OverwriteApproval&, DWORD&, bool targetDenied,
+    CQuadWord&, CProgressDlgData&, Uac::OverwriteApproval&, DWORD&, bool targetDenied,
     bool previousUserDecision)
 {
     Events.emplace_back("singleton seam");
@@ -242,7 +242,7 @@ int main()
         "protected source retirement invokes the transaction without claiming the target is protected");
 
     COperations script; CQuadWord progress; DWORD error = 0;
-    Reset(); CProgressDlgData fresh; UacF7::OverwriteApproval approval;
+    Reset(); CProgressDlgData fresh; Uac::OverwriteApproval approval;
     Check(TryOverwriteDeniedSource(nullptr, operation, script, progress, fresh, approval, error) == Outcome::Finished &&
         Events == std::vector<std::string>{"prepare", "conflict", "hidden", "execute"} && approval.captured,
         "first replacement requires ordinary conflict then Hidden/System approval before elevation");

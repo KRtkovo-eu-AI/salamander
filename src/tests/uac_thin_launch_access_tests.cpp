@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <string>
 #include <vector>
-#define SAM_UAC_F7_HOST
+#define SAM_UAC_HOST
 #define SAM_UAC_THIN_COPY_TEST
 #include "../uacbroker/thin_launch_access_probe.h"
 

@@ -21,7 +21,7 @@
 #include <string>
 
 @@PHASE@@
-namespace UacF7 {
+namespace Uac {
 enum class ThinOpenKind { Source, TargetCreate, TargetRetry, TargetProbe, TargetOverwrite };
 enum class Operation { Copy };
 struct MoveFileIdentity { unsigned long long serial = 0; unsigned char id[16]{}; };
@@ -69,9 +69,9 @@ struct PreparedTransfer {
 constexpr DWORD OPFL_UAC_TRANSFER_SOURCE = 0x100;
 constexpr DWORD OPFL_UAC_TRANSFER_LISTED = 0x200;
 struct FakeSession { int closes = 0; };
-struct FakeOperation { DWORD OpFlags = 0; std::wstring SourceNameW, TargetNameW; const char* TargetName = ""; bool TargetNameWValid = true; struct { ULONGLONG Value = 0; } FileSize; UacF7::ArchiveRevision ScannedTargetRevision{}; };
+struct FakeOperation { DWORD OpFlags = 0; std::wstring SourceNameW, TargetNameW; const char* TargetName = ""; bool TargetNameWValid = true; struct { ULONGLONG Value = 0; } FileSize; Uac::ArchiveRevision ScannedTargetRevision{}; };
 struct FakeScript {};
-struct FakeListed { std::unique_ptr<UacF7::PreparedTransfer> Request; };
+struct FakeListed { std::unique_ptr<Uac::PreparedTransfer> Request; };
 static const FakeListed* ListedTransferSource(const FakeOperation&, const FakeScript&) { return nullptr; }
 struct FakeDialog { BOOL* CancelWorker = nullptr; HANDLE CancelWorkerEvent = nullptr, WorkerNotSuspended = nullptr; BOOL SkipAllFileOpenIn = FALSE, SkipAllFileOpenOut = FALSE; BOOL ConflictDecisionInjected = FALSE, InjectedTargetIdentityValid = FALSE; DWORD InjectedTargetVolumeSerial = 0; ULONGLONG InjectedTargetFileIndex = 0; };
 using COperation = FakeOperation;
@@ -82,15 +82,15 @@ struct CThinCopyWorker {
     FakeDialog dialog;
     FakeSession* session = nullptr;
     HANDLE* sourceHandle = nullptr;
-    std::unique_ptr<UacF7::PreparedTransfer> request;
-    UacF7::MoveFileIdentity earlierSource{}, target{};
+    std::unique_ptr<Uac::PreparedTransfer> request;
+    Uac::MoveFileIdentity earlierSource{}, target{};
     bool active = true, terminal = false, scanProbeError = false, earlierSourceRequired = false, earlierSourceKnown = false, sourceVerified = true;
     bool sourceContinuityLost = false, targetContinuityLost = false;
     bool scopeMayHaveStarted = false, targetKnown = false, suppressLocalCleanup = false;
     bool targetCreatedByBroker = false, nativeTargetOverwrite = false, nativeTargetCreated = false, cleanupUncertain = false;
     bool labSourceOpenDenied = false, labTargetOpenDenied = false;
     int openCalls = 0, refusedCleanup = 0;
-    UacF7::ThinOpenKind lastKind = UacF7::ThinOpenKind::Source;
+    Uac::ThinOpenKind lastKind = Uac::ThinOpenKind::Source;
     bool lastOverlapped = false;
     HANDLE opened = reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(17));
     DWORD openedError = ERROR_SUCCESS;
@@ -99,7 +99,7 @@ struct CThinCopyWorker {
     bool SourceContinuityAllowsElevation() const;
     bool TargetContinuityAllowsElevation() const;
     bool EnsurePrepared();
-    HANDLE Open(UacF7::ThinOpenKind kind, bool overlapped) {
+    HANDLE Open(Uac::ThinOpenKind kind, bool overlapped) {
         ++openCalls; lastKind = kind; lastOverlapped = overlapped;
         if (CancelBeforeElevation()) return INVALID_HANDLE_VALUE;
         if (!EnsurePrepared()) return INVALID_HANDLE_VALUE;
@@ -148,10 +148,10 @@ static BOOL ValidateInjectedTargetIdentity(COperation* operation, CProgressDlgDa
         HANDLE file = CreateFileW(operation->TargetNameW.c_str(), FILE_READ_ATTRIBUTES,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
         if (file == INVALID_HANDLE_VALUE) return FALSE;
-        UacF7::ArchiveRevision actual{};
-        const bool read = UacF7::CaptureOverwriteRevision(file, actual);
+        Uac::ArchiveRevision actual{};
+        const bool read = Uac::CaptureOverwriteRevision(file, actual);
         RealClose(file);
-        return read && UacF7::SameFileRevision(actual, operation->ScannedTargetRevision);
+        return read && Uac::SameFileRevision(actual, operation->ScannedTargetRevision);
     }
     return volume == dialog.InjectedTargetVolumeSerial && index == dialog.InjectedTargetFileIndex;
 }
@@ -166,11 +166,11 @@ static std::wstring WorkerOperationPathW(const char*, const wchar_t* value) { re
 @@LOCAL_RETRY@@
 static bool useRealLocalRetry = false;
 static HANDLE ThinCopyOpenRetry(CThinCopyWorker* context, bool overlapped) {
-    return context->Open(UacF7::ThinOpenKind::TargetRetry, overlapped);
+    return context->Open(Uac::ThinOpenKind::TargetRetry, overlapped);
 }
 static HANDLE ThinCopyOpenLocalRetry(CThinCopyWorker* context, bool overlapped) {
     if (useRealLocalRetry) return ActualThinCopyOpenLocalRetry(context, overlapped);
-    return context->Open(UacF7::ThinOpenKind::TargetRetry, overlapped);
+    return context->Open(Uac::ThinOpenKind::TargetRetry, overlapped);
 }
 @@MACROS@@
 static void Check(bool ok, const char* name, int& failures) {
@@ -230,7 +230,7 @@ int wmain(int argc, wchar_t** argv) {
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
         BY_HANDLE_FILE_INFORMATION info{};
         Check(observed != INVALID_HANDLE_VALUE && GetFileInformationByHandle(observed, &info) &&
-              UacF7::CaptureOverwriteRevision(observed, scan.operation.ScannedTargetRevision),
+              Uac::CaptureOverwriteRevision(observed, scan.operation.ScannedTargetRevision),
               "capture real Scan Ahead fixture metadata", failures);
         RealClose(observed);
         scan.dialog.InjectedTargetVolumeSerial = info.dwVolumeSerialNumber;
@@ -240,7 +240,7 @@ int wmain(int argc, wchar_t** argv) {
             scan.opened = CreateFileW(scan.operation.TargetNameW.c_str(), FILE_READ_ATTRIBUTES,
                 FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
             Check(ThinValidateInjectedTarget(&scan, &scan.operation, scan.dialog, legacy) && !scan.scanProbeError &&
-                  scan.lastKind == UacF7::ThinOpenKind::TargetProbe,
+                  scan.lastKind == Uac::ThinOpenKind::TargetProbe,
                   "denied Scan Ahead check uses approved metadata probe", failures);
             ++scan.dialog.InjectedTargetFileIndex;
             ++scan.operation.ScannedTargetRevision.size;
@@ -277,7 +277,7 @@ int wmain(int argc, wchar_t** argv) {
         SetLastError(ERROR_ACCESS_DENIED);
         const DWORD attributes = THIN_TARGET_ATTRIBUTES(&probe, INVALID_FILE_ATTRIBUTES, attempted);
         Check(attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_HIDDEN) &&
-              attempted && probe.openCalls == 1 && probe.lastKind == UacF7::ThinOpenKind::TargetProbe,
+              attempted && probe.openCalls == 1 && probe.lastKind == Uac::ThinOpenKind::TargetProbe,
               "metadata fallback returns hidden flag from target probe", failures);
         Check(SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL) != FALSE,
               "restore fixture attributes", failures);
@@ -330,18 +330,18 @@ int wmain(int argc, wchar_t** argv) {
         SetLastError(ERROR_ACCESS_DENIED);
         HANDLE output = THIN_OPEN_SOURCE(&source, INVALID_HANDLE_VALUE, false);
         Check(output == source.opened && source.openCalls == 1 &&
-              source.lastKind == UacF7::ThinOpenKind::Source && !source.terminal,
+              source.lastKind == Uac::ThinOpenKind::Source && !source.terminal,
               "target open Skip All does not suppress initial source elevation", failures);
         CThinCopyWorker target; target.dialog.CancelWorker = &cancelled; target.dialog.SkipAllFileOpenIn = TRUE;
         SetLastError(ERROR_ACCESS_DENIED);
         output = THIN_OPEN_TARGET_CREATE(&target, INVALID_HANDLE_VALUE, false);
         Check(output == target.opened && target.openCalls == 1 &&
-              target.lastKind == UacF7::ThinOpenKind::TargetCreate && !target.terminal,
+              target.lastKind == Uac::ThinOpenKind::TargetCreate && !target.terminal,
               "source open Skip All does not suppress initial target elevation", failures);
         SetLastError(ERROR_ACCESS_DENIED);
         output = THIN_OPEN_TARGET_OVERWRITE(&target, INVALID_HANDLE_VALUE, true);
         Check(output == target.opened && target.openCalls == 2 && target.lastOverlapped &&
-              target.lastKind == UacF7::ThinOpenKind::TargetOverwrite && !target.terminal,
+              target.lastKind == Uac::ThinOpenKind::TargetOverwrite && !target.terminal,
               "overwrite opens with the requested I/O mode", failures);
     }
     {
@@ -349,7 +349,7 @@ int wmain(int argc, wchar_t** argv) {
         SetLastError(ERROR_ACCESS_DENIED);
         HANDLE output = THIN_OPEN_SOURCE_RETRY(&source, INVALID_HANDLE_VALUE, true);
         Check(output == source.opened && source.openCalls == 1 &&
-              source.lastKind == UacF7::ThinOpenKind::Source && source.lastOverlapped && !source.terminal,
+              source.lastKind == Uac::ThinOpenKind::Source && source.lastOverlapped && !source.terminal,
               "read Retry is not suppressed by old open Skip All", failures);
     }
     {
@@ -357,7 +357,7 @@ int wmain(int argc, wchar_t** argv) {
         SetLastError(ERROR_ACCESS_DENIED);
         HANDLE output = THIN_OPEN_TARGET_PROBE(&probe, INVALID_HANDLE_VALUE);
         Check(output == probe.opened && probe.openCalls == 1 &&
-              probe.lastKind == UacF7::ThinOpenKind::TargetProbe && !probe.terminal,
+              probe.lastKind == Uac::ThinOpenKind::TargetProbe && !probe.terminal,
               "conflict probe is not suppressed by old open Skip All", failures);
     }
     for (bool brokerCreated : {false, true}) {
@@ -366,7 +366,7 @@ int wmain(int argc, wchar_t** argv) {
         SetLastError(ERROR_ACCESS_DENIED);
         HANDLE output = THIN_OPEN_TARGET_RETRY(&target, INVALID_HANDLE_VALUE, true);
         Check(output == target.opened && target.openCalls == 1 &&
-              target.lastKind == UacF7::ThinOpenKind::TargetRetry && target.lastOverlapped && !target.terminal,
+              target.lastKind == Uac::ThinOpenKind::TargetRetry && target.lastOverlapped && !target.terminal,
               brokerCreated ? "retained target Retry is not suppressed by open Skip All" :
                               "local target Retry is not suppressed by open Skip All", failures);
     }
@@ -464,11 +464,11 @@ int wmain(int argc, wchar_t** argv) {
         Check(THIN_OPEN_SOURCE_RETRY(&local, same, false) == same && !local.sourceContinuityLost &&
               local.earlierSourceKnown && local.earlierSource.id[0] == 1 && GetLastError() == ERROR_ALREADY_EXISTS,
               "later matching local Retry validates the original source", failures);
-        const int beforePrepare = UacF7::prepareCalls;
+        const int beforePrepare = Uac::prepareCalls;
         SetLastError(ERROR_ACCESS_DENIED);
         output = THIN_OPEN_TARGET_CREATE(&local, INVALID_HANDLE_VALUE, false);
         Check(output == local.opened && local.request && local.sourceVerified &&
-              UacF7::prepareCalls == beforePrepare + 1,
+              Uac::prepareCalls == beforePrepare + 1,
               "successful revalidation allows preparation after temporary query failure", failures);
     }
     {
@@ -484,15 +484,15 @@ int wmain(int argc, wchar_t** argv) {
               GetLastError() == ERROR_ALREADY_EXISTS,
               "matching later Retry cannot clear changed continuity", failures);
         SetLastError(ERROR_ACCESS_DENIED);
-        const int beforePrepare = UacF7::prepareCalls;
+        const int beforePrepare = Uac::prepareCalls;
         output = THIN_OPEN_TARGET_CREATE(&local, INVALID_HANDLE_VALUE, true);
         Check(output == INVALID_HANDLE_VALUE && GetLastError() == ERROR_FILE_INVALID &&
-              !local.request && !local.session && UacF7::prepareCalls == beforePrepare,
+              !local.request && !local.session && Uac::prepareCalls == beforePrepare,
               "changed continuity blocks later elevation before preparation", failures);
     }
     for (bool prepared : {false, true}) {
         CThinCopyWorker scoped; scoped.dialog.CancelWorker = &cancelled;
-        if (prepared) scoped.request = std::make_unique<UacF7::PreparedTransfer>();
+        if (prepared) scoped.request = std::make_unique<Uac::PreparedTransfer>();
         else scoped.session = &existing;
         scoped.RememberSource(original, true);
         const int beforeClose = closeCalls;
@@ -505,7 +505,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     for (bool prepared : {false, true}) {
         CThinCopyWorker scoped; scoped.dialog.CancelWorker = &cancelled;
-        if (prepared) scoped.request = std::make_unique<UacF7::PreparedTransfer>();
+        if (prepared) scoped.request = std::make_unique<Uac::PreparedTransfer>();
         else scoped.session = &existing;
         scoped.RememberSource(original, true);
         const int beforeClose = closeCalls;
@@ -515,14 +515,14 @@ int wmain(int argc, wchar_t** argv) {
               !scoped.sourceContinuityLost && scoped.earlierSourceKnown &&
               scoped.earlierSource.id[0] == 1 && closeCalls == beforeClose + 1,
               "failed source identity query reports its own error and preserves authority", failures);
-        scoped.request = std::make_unique<UacF7::PreparedTransfer>();
+        scoped.request = std::make_unique<Uac::PreparedTransfer>();
         output = THIN_OPEN_SOURCE_RETRY(&scoped, same, false);
         Check(output == same && scoped.sourceVerified && !scoped.sourceContinuityLost,
               "a subsequent matching source remains usable", failures);
     }
     {
         CThinCopyWorker prepared; prepared.dialog.CancelWorker = &cancelled;
-        prepared.request = std::make_unique<UacF7::PreparedTransfer>();
+        prepared.request = std::make_unique<Uac::PreparedTransfer>();
         const int beforeClose = closeCalls;
         SetLastError(ERROR_ALREADY_EXISTS);
         HANDLE output = THIN_OPEN_SOURCE(&prepared, changed, false);
@@ -533,47 +533,47 @@ int wmain(int argc, wchar_t** argv) {
     {
         CThinCopyWorker local; local.dialog.CancelWorker = &cancelled;
         HANDLE current = unavailable; local.sourceHandle = &current;
-        const int beforePrepare = UacF7::prepareCalls;
+        const int beforePrepare = Uac::prepareCalls;
         SetLastError(ERROR_SUCCESS);
         Check(!local.EnsurePrepared() && GetLastError() == ERROR_NOT_SUPPORTED &&
-              !local.sourceContinuityLost && !local.request && UacF7::prepareCalls == beforePrepare,
+              !local.sourceContinuityLost && !local.request && Uac::prepareCalls == beforePrepare,
               "unavailable live source query blocks only this preparation attempt", failures);
         current = same;
         Check(local.EnsurePrepared() && local.sourceVerified && local.earlierSourceKnown &&
-              !local.sourceContinuityLost && UacF7::prepareCalls == beforePrepare + 1,
+              !local.sourceContinuityLost && Uac::prepareCalls == beforePrepare + 1,
               "preparation recaptures the live source after temporary failure", failures);
     }
     {
         CThinCopyWorker prepared; prepared.dialog.CancelWorker = &cancelled;
-        prepared.request = std::make_unique<UacF7::PreparedTransfer>();
+        prepared.request = std::make_unique<Uac::PreparedTransfer>();
         prepared.RememberSource(original, true);
         HANDLE current = unavailable; prepared.sourceHandle = &current;
-        const int beforePrepare = UacF7::prepareCalls;
+        const int beforePrepare = Uac::prepareCalls;
         Check(!prepared.EnsurePrepared() && !prepared.sourceVerified && prepared.earlierSourceKnown &&
               prepared.earlierSource.id[0] == 1 && !prepared.sourceContinuityLost,
               "failed query keeps the approved source identity but blocks current handle", failures);
         current = same;
-        Check(prepared.EnsurePrepared() && prepared.sourceVerified && UacF7::prepareCalls == beforePrepare,
+        Check(prepared.EnsurePrepared() && prepared.sourceVerified && Uac::prepareCalls == beforePrepare,
               "existing request revalidates live source without expanding scope", failures);
     }
     {
         CThinCopyWorker local; local.dialog.CancelWorker = &cancelled;
         local.RememberSource(original, true);
-        UacF7::preparedSourceId = 2;
+        Uac::preparedSourceId = 2;
         SetLastError(ERROR_SUCCESS);
         Check(!local.EnsurePrepared() && GetLastError() == ERROR_FILE_INVALID &&
               local.sourceContinuityLost && !local.request,
               "prepared source mismatch permanently marks continuity loss", failures);
-        const int beforePrepare = UacF7::prepareCalls;
-        UacF7::preparedSourceId = 1;
+        const int beforePrepare = Uac::prepareCalls;
+        Uac::preparedSourceId = 1;
         SetLastError(ERROR_SUCCESS);
         Check(!local.EnsurePrepared() && GetLastError() == ERROR_FILE_INVALID &&
-              local.sourceContinuityLost && !local.request && UacF7::prepareCalls == beforePrepare,
+              local.sourceContinuityLost && !local.request && Uac::prepareCalls == beforePrepare,
               "matching identity later cannot clear preparation mismatch", failures);
     }
     {
         CThinCopyWorker prepared; prepared.dialog.CancelWorker = &cancelled;
-        prepared.request = std::make_unique<UacF7::PreparedTransfer>();
+        prepared.request = std::make_unique<Uac::PreparedTransfer>();
         prepared.sourceContinuityLost = true;
         SetLastError(ERROR_SUCCESS);
         Check(!prepared.EnsurePrepared() && GetLastError() == ERROR_FILE_INVALID,
@@ -581,19 +581,19 @@ int wmain(int argc, wchar_t** argv) {
     }
     for (bool missingIdentity : {false, true}) {
         CThinCopyWorker pending; pending.dialog.CancelWorker = &cancelled;
-        pending.request = std::make_unique<UacF7::PreparedTransfer>();
+        pending.request = std::make_unique<Uac::PreparedTransfer>();
         pending.session = &existing;
         pending.RememberTarget(original, true);
         const int beforeClose = closeCalls;
         HANDLE output = ThinCopyOpened(&pending, missingIdentity ? unavailable : changed,
-            UacF7::ThinOpenKind::TargetRetry, false, ThinOpenPhase::Retry);
+            Uac::ThinOpenKind::TargetRetry, false, ThinOpenPhase::Retry);
         Check(output == INVALID_HANDLE_VALUE && GetLastError() == static_cast<DWORD>(missingIdentity ? ERROR_NOT_SUPPORTED : ERROR_FILE_INVALID) &&
               pending.targetContinuityLost == !missingIdentity && pending.targetKnown &&
               pending.target.id[0] == 1 && pending.suppressLocalCleanup && closeCalls == beforeClose + 1,
               missingIdentity ? "unverifiable pending target is not returned" :
                                 "replacement pending target is not returned", failures);
         const int beforeSecondClose = closeCalls;
-        output = ThinCopyOpened(&pending, same, UacF7::ThinOpenKind::TargetRetry, false, ThinOpenPhase::Retry);
+        output = ThinCopyOpened(&pending, same, Uac::ThinOpenKind::TargetRetry, false, ThinOpenPhase::Retry);
         Check(missingIdentity ?
               output == same && !pending.targetContinuityLost && !pending.suppressLocalCleanup &&
                   closeCalls == beforeSecondClose :
@@ -611,25 +611,25 @@ int wmain(int argc, wchar_t** argv) {
     }
     for (bool started : {false, true}) {
         CThinCopyWorker target; target.dialog.CancelWorker = &cancelled;
-        target.request = std::make_unique<UacF7::PreparedTransfer>();
+        target.request = std::make_unique<Uac::PreparedTransfer>();
         target.session = &existing; target.scopeMayHaveStarted = started;
         target.RememberTarget(original, true);
         target.RememberTarget(unavailable, true);
         Check(target.targetKnown && target.target.id[0] == 1 && !target.targetContinuityLost &&
               target.suppressLocalCleanup, "failed target probe retains the original identity", failures);
-        HANDLE failed = ThinCopyOpened(&target, unavailable, UacF7::ThinOpenKind::TargetRetry, true, ThinOpenPhase::Retry);
+        HANDLE failed = ThinCopyOpened(&target, unavailable, Uac::ThinOpenKind::TargetRetry, true, ThinOpenPhase::Retry);
         Check(failed == INVALID_HANDLE_VALUE && GetLastError() == ERROR_NOT_SUPPORTED &&
               target.targetKnown && !target.targetContinuityLost && target.suppressLocalCleanup,
               started ? "started scope preserves target query error" : "prepared scope preserves target query error", failures);
-        HANDLE output = ThinCopyOpened(&target, same, UacF7::ThinOpenKind::TargetRetry, true, ThinOpenPhase::Retry);
+        HANDLE output = ThinCopyOpened(&target, same, Uac::ThinOpenKind::TargetRetry, true, ThinOpenPhase::Retry);
         Check(output == same && !target.suppressLocalCleanup && !target.targetContinuityLost,
               started ? "started scope can revalidate its target" : "prepared scope can revalidate its target", failures);
     }
     {
         CThinCopyWorker target; target.dialog.CancelWorker = &cancelled;
-        target.request = std::make_unique<UacF7::PreparedTransfer>();
+        target.request = std::make_unique<Uac::PreparedTransfer>();
         target.RememberTarget(unavailable, true);
-        HANDLE output = ThinCopyOpened(&target, same, UacF7::ThinOpenKind::TargetRetry, false, ThinOpenPhase::Retry);
+        HANDLE output = ThinCopyOpened(&target, same, Uac::ThinOpenKind::TargetRetry, false, ThinOpenPhase::Retry);
         Check(output == INVALID_HANDLE_VALUE && !target.targetKnown && !target.targetContinuityLost &&
               target.suppressLocalCleanup, "unknown original target cannot adopt a later pathname reopen", failures);
         target.RememberTarget(original, true); // still-owned original handle, not the rejected reopen
@@ -638,7 +638,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     for (bool uncertain : {false, true}) {
         CThinCopyWorker stopped; stopped.dialog.CancelWorker = &cancelled;
-        stopped.request = std::make_unique<UacF7::PreparedTransfer>();
+        stopped.request = std::make_unique<Uac::PreparedTransfer>();
         stopped.RememberSource(original, true);
         stopped.RememberTarget(original, true);
         stopped.RememberSource(unavailable, true);
@@ -652,35 +652,35 @@ int wmain(int argc, wchar_t** argv) {
     }
     {
         CThinCopyWorker observed; observed.dialog.CancelWorker = &cancelled;
-        observed.request = std::make_unique<UacF7::PreparedTransfer>();
+        observed.request = std::make_unique<Uac::PreparedTransfer>();
         observed.session = &existing;
         observed.RememberTarget(original, true);
         observed.RememberTarget(changed, true);
-        HANDLE output = ThinCopyOpened(&observed, changed, UacF7::ThinOpenKind::TargetRetry, false, ThinOpenPhase::Retry);
+        HANDLE output = ThinCopyOpened(&observed, changed, Uac::ThinOpenKind::TargetRetry, false, ThinOpenPhase::Retry);
         Check(output == INVALID_HANDLE_VALUE && GetLastError() == ERROR_FILE_INVALID &&
               observed.targetContinuityLost && observed.suppressLocalCleanup,
               "remembering a replacement cannot authorize its later reopen", failures);
     }
     {
         CThinCopyWorker scoped; scoped.dialog.CancelWorker = &cancelled;
-        scoped.request = std::make_unique<UacF7::PreparedTransfer>();
+        scoped.request = std::make_unique<Uac::PreparedTransfer>();
         scoped.session = &existing; scoped.scopeMayHaveStarted = true;
         scoped.RememberTarget(original, true);
-        HANDLE output = ThinCopyOpened(&scoped, changed, UacF7::ThinOpenKind::TargetRetry, false, ThinOpenPhase::Retry);
+        HANDLE output = ThinCopyOpened(&scoped, changed, Uac::ThinOpenKind::TargetRetry, false, ThinOpenPhase::Retry);
         Check(output == INVALID_HANDLE_VALUE && GetLastError() == ERROR_FILE_INVALID &&
               scoped.targetContinuityLost && scoped.suppressLocalCleanup,
               "scoped target mismatch marks continuity loss", failures);
-        output = ThinCopyOpened(&scoped, same, UacF7::ThinOpenKind::TargetRetry, false, ThinOpenPhase::Retry);
+        output = ThinCopyOpened(&scoped, same, Uac::ThinOpenKind::TargetRetry, false, ThinOpenPhase::Retry);
         Check(output == INVALID_HANDLE_VALUE && GetLastError() == ERROR_FILE_INVALID &&
               scoped.targetContinuityLost && scoped.suppressLocalCleanup,
               "scoped target cannot recover continuity after a mismatch", failures);
     }
     {
         CThinCopyWorker pending; pending.dialog.CancelWorker = &cancelled;
-        pending.request = std::make_unique<UacF7::PreparedTransfer>();
+        pending.request = std::make_unique<Uac::PreparedTransfer>();
         pending.session = &existing;
         pending.RememberTarget(original, true);
-        HANDLE output = ThinCopyOpened(&pending, same, UacF7::ThinOpenKind::TargetRetry, false, ThinOpenPhase::Retry);
+        HANDLE output = ThinCopyOpened(&pending, same, Uac::ThinOpenKind::TargetRetry, false, ThinOpenPhase::Retry);
         Check(output == same && !pending.targetContinuityLost && !pending.suppressLocalCleanup,
               "same pending target passes identity validation", failures);
         int localDeletes = 0;
@@ -689,7 +689,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     {
         CThinCopyWorker pending; pending.dialog.CancelWorker = &cancelled;
-        pending.request = std::make_unique<UacF7::PreparedTransfer>();
+        pending.request = std::make_unique<Uac::PreparedTransfer>();
         pending.session = &existing;
         pending.operation.TargetNameW = fixture + L"\\missing.txt";
         int localAttempts = 0; useRealLocalRetry = true;
@@ -704,7 +704,7 @@ int wmain(int argc, wchar_t** argv) {
         // Native Retry keeps the worker's OPEN_ALWAYS behavior for an ordinary
         // target even if the source uses an elevated session.
         CThinCopyWorker native; native.dialog.CancelWorker = &cancelled;
-        native.request = std::make_unique<UacF7::PreparedTransfer>();
+        native.request = std::make_unique<Uac::PreparedTransfer>();
         native.session = &existing; native.scopeMayHaveStarted = true;
         native.nativeTargetOverwrite = true;
         native.RememberTarget(original, true);
@@ -725,11 +725,11 @@ int wmain(int argc, wchar_t** argv) {
     }
     {
         CThinCopyWorker native; native.dialog.CancelWorker = &cancelled;
-        native.request = std::make_unique<UacF7::PreparedTransfer>();
+        native.request = std::make_unique<Uac::PreparedTransfer>();
         native.session = &existing; native.scopeMayHaveStarted = true;
         const std::wstring path = fixture + L"\\native-created-target.txt";
         HANDLE created = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
-        created = ThinCopyOpened(&native, created, UacF7::ThinOpenKind::TargetCreate, false, ThinOpenPhase::Initial);
+        created = ThinCopyOpened(&native, created, Uac::ThinOpenKind::TargetCreate, false, ThinOpenPhase::Initial);
         Check(created != INVALID_HANDLE_VALUE && native.NativeTarget() && !native.targetKnown && !native.openCalls,
               "locally created target remains native with elevated source session", failures);
         if (created != INVALID_HANDLE_VALUE) RealClose(created);
@@ -749,7 +749,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     {
         CThinCopyWorker pending; pending.dialog.CancelWorker = &cancelled;
-        pending.request = std::make_unique<UacF7::PreparedTransfer>();
+        pending.request = std::make_unique<Uac::PreparedTransfer>();
         pending.session = &existing; pending.targetKnown = true;
         pending.target.serial = 1; pending.target.id[0] = 2;
         pending.operation.TargetNameW = fixture + L"\\replacement.txt";
@@ -762,7 +762,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     // Real NTFS identities and fresh CreateFileW opens; only the one metadata
     // query is injected. This still does not run the complete copy worker.
-    UacF7::nativeIdentity = true;
+    Uac::nativeIdentity = true;
     const std::wstring parent = L"\\\\?\\" + fixture + L"\\" + std::wstring(110, L'x') + L"-東";
     const std::wstring deep = parent + L"\\" + std::wstring(110, L'y') + L"-日";
     if (!CreateDirectoryW(parent.c_str(), nullptr) || !CreateDirectoryW(deep.c_str(), nullptr)) return 5;
@@ -778,7 +778,7 @@ int wmain(int argc, wchar_t** argv) {
         CThinCopyWorker source;
         source.RememberSource(first, true);
         const auto expectedSource = source.earlierSource;
-        UacF7::failNativeCapture = true;
+        Uac::failNativeCapture = true;
         Check(!source.RememberSource(first, true) && source.earlierSourceKnown && !source.sourceContinuityLost &&
               source.earlierSource.serial == expectedSource.serial &&
               std::memcmp(source.earlierSource.id, expectedSource.id, sizeof(expectedSource.id)) == 0,
@@ -786,7 +786,7 @@ int wmain(int argc, wchar_t** argv) {
         Check(source.RememberSource(first, true) && !source.sourceContinuityLost,
               "live source is revalidated by a real NTFS identity query", failures);
         CThinCopyWorker target;
-        target.request = std::make_unique<UacF7::PreparedTransfer>();
+        target.request = std::make_unique<Uac::PreparedTransfer>();
         target.session = &existing; target.scopeMayHaveStarted = true;
         target.RememberTarget(first, true);
         const auto expectedTarget = target.target;
@@ -797,13 +797,13 @@ int wmain(int argc, wchar_t** argv) {
         };
         HANDLE retry = reopen();
         if (retry == INVALID_HANDLE_VALUE) return 9;
-        UacF7::failNativeCapture = true;
-        Check(ThinCopyOpened(&target, retry, UacF7::ThinOpenKind::TargetRetry, overlapped, ThinOpenPhase::Retry) ==
+        Uac::failNativeCapture = true;
+        Check(ThinCopyOpened(&target, retry, Uac::ThinOpenKind::TargetRetry, overlapped, ThinOpenPhase::Retry) ==
               INVALID_HANDLE_VALUE && !target.targetContinuityLost && target.targetKnown,
               "failed real target query closes the current reopen without losing its reference", failures);
         retry = reopen();
         if (retry == INVALID_HANDLE_VALUE) return 10; // previous rejected handle must be closed
-        Check(ThinCopyOpened(&target, retry, UacF7::ThinOpenKind::TargetRetry, overlapped, ThinOpenPhase::Retry) == retry &&
+        Check(ThinCopyOpened(&target, retry, Uac::ThinOpenKind::TargetRetry, overlapped, ThinOpenPhase::Retry) == retry &&
               !target.suppressLocalCleanup && target.target.serial == expectedTarget.serial &&
               std::memcmp(target.target.id, expectedTarget.id, sizeof(expectedTarget.id)) == 0,
               "fresh native target reopen succeeds after temporary query failure", failures);
@@ -814,7 +814,7 @@ int wmain(int argc, wchar_t** argv) {
         if (!WriteFile(replacement, &replacementByte, 1, &written, nullptr) || !RealClose(replacement)) return 13;
         retry = reopen();
         if (retry == INVALID_HANDLE_VALUE) return 14;
-        Check(ThinCopyOpened(&target, retry, UacF7::ThinOpenKind::TargetRetry, overlapped, ThinOpenPhase::Retry) ==
+        Check(ThinCopyOpened(&target, retry, Uac::ThinOpenKind::TargetRetry, overlapped, ThinOpenPhase::Retry) ==
               INVALID_HANDLE_VALUE && GetLastError() == ERROR_FILE_INVALID && target.targetContinuityLost &&
               target.suppressLocalCleanup && std::memcmp(target.target.id, expectedTarget.id, sizeof(expectedTarget.id)) == 0,
               "real replacement is rejected without replacing the original authority", failures);

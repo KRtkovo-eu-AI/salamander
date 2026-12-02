@@ -57,7 +57,7 @@ namespace UacListing
 constexpr DWORD inventoryRequest = 0x80000000, contentRequest = 0x20000000, leafIdentityRequest = 0x10000000;
 constexpr DWORD fileAllocationRequest = 0x00800000, pagedListingRequest = 0x00400000;
 }
-namespace UacF7
+namespace Uac
 {
 enum class Operation { FindList, FindContent, FindFlatList, FindFlatContent, FindFile, Inventory, FileAllocation };
 static bool IsFlatFindScope(Operation operation) { return operation == Operation::FindFlatList || operation == Operation::FindFlatContent; }
@@ -121,7 +121,7 @@ struct ListingSession
 static bool CanOfferElevation() { return offer; }
 }
 @@BATCH_SCOPE@@
-static int ConfirmProtectedSize(HWND, const std::wstring& path, UacF7::ListingSession& session, DWORD& error, bool exact = false)
+static int ConfirmProtectedSize(HWND, const std::wstring& path, Uac::ListingSession& session, DWORD& error, bool exact = false)
 {
     ++prompts;
     promptedPath = path;
@@ -169,7 +169,7 @@ public:
     HWND HWindow = nullptr;
     BOOL ErrListDirSkipAll = FALSE;
     DWORD controllerError = ERROR_SUCCESS;
-    std::unique_ptr<UacF7::ListingSession> ProtectedListing;
+    std::unique_ptr<Uac::ListingSession> ProtectedListing;
     int MeasureDirectory(COperations* script, CSizeScanScope* sizeScope, const std::wstring& requested)
     {
         const bool wideSizeScan = true, verifyListedAlias = false, firstLevelDir = true, onlySize = true;
@@ -227,10 +227,10 @@ static void Reset()
 int main()
 {
     {
-        UacF7::RoutingProbe selection;
-        auto broad = std::make_unique<UacF7::RoutingProbe>(); broad->root = L"C:\\scope"; broad->prepared.operation = UacF7::Operation::FindContent;
-        auto nested = std::make_unique<UacF7::RoutingProbe>(); nested->root = L"C:\\scope\\nested"; nested->prepared.operation = UacF7::Operation::FindContent;
-        auto exact = std::make_unique<UacF7::RoutingProbe>(); exact->root = L"C:\\scope\\nested\\file"; exact->prepared.operation = UacF7::Operation::FindFile;
+        Uac::RoutingProbe selection;
+        auto broad = std::make_unique<Uac::RoutingProbe>(); broad->root = L"C:\\scope"; broad->prepared.operation = Uac::Operation::FindContent;
+        auto nested = std::make_unique<Uac::RoutingProbe>(); nested->root = L"C:\\scope\\nested"; nested->prepared.operation = Uac::Operation::FindContent;
+        auto exact = std::make_unique<Uac::RoutingProbe>(); exact->root = L"C:\\scope\\nested\\file"; exact->prepared.operation = Uac::Operation::FindFile;
         selection.readScopes.push_back(std::move(broad)); selection.readScopes.push_back(std::move(nested)); selection.readScopes.push_back(std::move(exact));
         Check(selection.FindReadScope(L"C:\\scope\\nested\\child", UacListing::pagedListingRequest) == 1 &&
               selection.FindReadScope(L"C:\\scope\\nested\\file", UacListing::contentRequest) == 2 &&
@@ -268,15 +268,15 @@ int main()
               batch.Session.Selected.size() == batch.Selected.size() && sum.TotalSize.Value == 18,
               "skipped alias does not prevent one exact consent for eligible sibling folders");
     }
-    Check(UacF7::IsSkippableSizeBranchError(ERROR_ACCESS_DENIED) &&
-          UacF7::IsSkippableSizeBranchError(ERROR_SHARING_VIOLATION) &&
-          UacF7::IsSkippableSizeBranchError(ERROR_CRC) &&
-          UacF7::IsSkippableSizeBranchError(ERROR_REPARSE_TAG_INVALID),
+    Check(Uac::IsSkippableSizeBranchError(ERROR_ACCESS_DENIED) &&
+          Uac::IsSkippableSizeBranchError(ERROR_SHARING_VIOLATION) &&
+          Uac::IsSkippableSizeBranchError(ERROR_CRC) &&
+          Uac::IsSkippableSizeBranchError(ERROR_REPARSE_TAG_INVALID),
           "different branch failures can leave a partial result");
-    Check(!UacF7::IsSkippableSizeBranchError(ERROR_CANCELLED) &&
-          !UacF7::IsSkippableSizeBranchError(ERROR_BROKEN_PIPE) &&
-          !UacF7::IsSkippableSizeBranchError(ERROR_FILE_INVALID) &&
-          !UacF7::IsSkippableSizeBranchError(ERROR_TIMEOUT),
+    Check(!Uac::IsSkippableSizeBranchError(ERROR_CANCELLED) &&
+          !Uac::IsSkippableSizeBranchError(ERROR_BROKEN_PIPE) &&
+          !Uac::IsSkippableSizeBranchError(ERROR_FILE_INVALID) &&
+          !Uac::IsSkippableSizeBranchError(ERROR_TIMEOUT),
           "cancel, lost session, wrong identity and timeout are not branch failures");
     for (bool partialSelectedSize : {false, true})
     {
@@ -423,7 +423,7 @@ int main()
     }
     {
         Reset(); CFilesWindow panel; COperations sum;
-        panel.ProtectedListing = std::make_unique<UacF7::ListingSession>();
+        panel.ProtectedListing = std::make_unique<Uac::ListingSession>();
         panel.ProtectedListing->Root = L"C:\\scope"; panel.ProtectedListing->Open = true; brokerValue = 13;
         Check(panel.MeasureSelected(&sum, 2, L"one", L"C:\\scope\\one", 100, sparse) &&
               panel.MeasureSelected(&sum, 2, L"two", L"C:\\scope\\two", 200, sparse) &&
@@ -433,7 +433,7 @@ int main()
     }
     {
         Reset(); CFilesWindow panel; COperations sum;
-        panel.ProtectedListing = std::make_unique<UacF7::ListingSession>();
+        panel.ProtectedListing = std::make_unique<Uac::ListingSession>();
         panel.ProtectedListing->Root = L"C:\\scope"; panel.ProtectedListing->Open = true;
         panel.ProtectedListing->CloseDuringPrepare = true;
         Check(panel.MeasureSelected(&sum, 2, L"race", L"C:\\scope\\race", 100, sparse) &&
@@ -443,7 +443,7 @@ int main()
     }
     {
         Reset(); CFilesWindow panel; COperations sum; CSizeBatchConsent batch;
-        panel.ProtectedListing = std::make_unique<UacF7::ListingSession>();
+        panel.ProtectedListing = std::make_unique<Uac::ListingSession>();
         panel.ProtectedListing->Root = L"C:\\other"; panel.ProtectedListing->Open = true;
         batch.Selected = {{L"C:\\scope\\outside", false}, {L"C:\\scope\\second", false}};
         brokerValue = 13;
@@ -555,7 +555,7 @@ int main()
         Check(panel.MeasureDirectory(&sum, &second, second.Root + L"\\approved") == TRUE && prompts == 1 &&
               inventories == 1 && sum.TotalSize.Value == 8,
               "a previously approved scope remains usable after refusal elsewhere");
-        panel.ProtectedListing = std::make_unique<UacF7::ListingSession>();
+        panel.ProtectedListing = std::make_unique<Uac::ListingSession>();
         panel.ProtectedListing->Root = second.Root; panel.ProtectedListing->Open = true;
         Check(panel.MeasureDirectory(&sum, &second, second.Root + L"\\panel") == TRUE && prompts == 1 && inventories == 2,
               "the existing approved panel listing remains usable after refusal elsewhere");
@@ -625,7 +625,7 @@ int main()
         Reset(); CFilesWindow panel; COperations sum; CSizeBatchConsent batch;
         CSizeScanScope first, second; first.Batch = second.Batch = &batch;
         first.Root = L"C:\\scope\\first"; second.Root = L"C:\\scope\\second";
-        panel.ProtectedListing = std::make_unique<UacF7::ListingSession>();
+        panel.ProtectedListing = std::make_unique<Uac::ListingSession>();
         panel.ProtectedListing->Root = second.Root; panel.ProtectedListing->Open = true;
         g_startError = ERROR_CANCELLED;
         Check(panel.Measure(&sum, &first, L"first\\one", 10, sparse) && batch.ElevationDeclined,
@@ -656,7 +656,7 @@ int main()
               "Cancel aborts without contributing the unfinished item");
     }
     {
-        Reset(); CFilesWindow panel; COperations sum; CSizeScanScope scope; panel.ProtectedListing = std::make_unique<UacF7::ListingSession>();
+        Reset(); CFilesWindow panel; COperations sum; CSizeScanScope scope; panel.ProtectedListing = std::make_unique<Uac::ListingSession>();
         panel.ProtectedListing->Root = scope.Root; panel.ProtectedListing->Open = true; brokerValue = 17;
         Check(panel.Measure(&sum, &scope, L"listed", 100, sparse) && prompts == 0 && measurements == 1 && sum.CompressedSize.Value == 17,
               "an approved panel session is reused without another consent");
@@ -666,7 +666,7 @@ int main()
               "a disconnected panel session does not trigger a replacement consent");
     }
     {
-        Reset(); CFilesWindow panel; COperations sum; CSizeScanScope scope; panel.ProtectedListing = std::make_unique<UacF7::ListingSession>();
+        Reset(); CFilesWindow panel; COperations sum; CSizeScanScope scope; panel.ProtectedListing = std::make_unique<Uac::ListingSession>();
         panel.ProtectedListing->Root = scope.Root; panel.ProtectedListing->Open = true; prepareError = ERROR_FILE_INVALID;
         Check(panel.Measure(&sum, &scope, L"changed", 100, sparse) && prompts == 0 && measurements == 0 &&
               reportedError == ERROR_FILE_INVALID && sum.CountSizeCompressionUnavailable,

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-26 | Preserve working directory history when switching scope. | Keep the original cross-tab visit order and entries from closed tabs. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-26 | Capture the custom color when a source tab closes. | Preserve the history icon color across restarts. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-26 | Use persistent tab IDs and retain the final caption at close. | Keep history attribution after the source panel is gone. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
@@ -595,11 +596,11 @@ try
         SalMessageBox(main->HWindow, GetErrorText(error), LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
         return true;
     }
-    UacF7::PreparedTransfer request;
-    const UacF7::MoveFileIdentity fileId = workspace.Identity(), parentId = workspace.ParentIdentity();
+    Uac::PreparedTransfer request;
+    const Uac::MoveFileIdentity fileId = workspace.Identity(), parentId = workspace.ParentIdentity();
     // The list consists solely of the generated unnamed stream. Never carry a
     // stream that another same-user process attached to the temporary file.
-    if (!request.Prepare(workspace.Path(), target, workspace.Size(), UacF7::Operation::CopyIgnoreAds) ||
+    if (!request.Prepare(workspace.Path(), target, workspace.Size(), Uac::Operation::CopyIgnoreAds) ||
         !request.MatchesSourceIdentity(fileId, parentId) || !sourcePanel.IsCurrent(main))
         return false;
 
@@ -621,7 +622,7 @@ try
     if (!ConfirmProtectedRead(main->HWindow, IDS_MAKEFILELIST_OUTPUT, IDS_UAC_FILELIST_CREATE_CONFIRM, target))
         return true;
     if (!sourcePanel.IsCurrent(main)) return true;
-    const UacF7::Result result = request.Execute(main->HWindow);
+    const Uac::Result result = request.Execute(main->HWindow);
     if (result.unknown || result.error == ERROR_PARTIAL_COPY)
     {
         SalMessageBox(main->HWindow, LoadStr(IDS_UAC_DISK_RECOVERY_UNKNOWN), LoadStr(IDS_MAKEFILELIST_OUTPUT),

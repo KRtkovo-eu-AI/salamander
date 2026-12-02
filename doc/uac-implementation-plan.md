@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Record the shared UAC naming cleanup. | Separate current integration names and verification from historical pilots. | | GPT-6 |
 | 2026-11-16 | Integrate the 0.17 release branch. | Preserve UAC localization and identify the remaining viewer prompt discrepancy. | #731 | GPT-6 |
 | 2026-11-15 | Record the protected F3 test build. | Associate later user feedback with the verified deployed binaries. | #731 | GPT-6 |
 | 2026-11-15 | Remove the protected F3 snapshot limit. | Preserve verified read handles and bounded ZIP streaming. | #731 | GPT-6 |
@@ -657,6 +658,13 @@
 -->
 
 # Plán implementace podpory UAC v Open Samandarin
+
+## Sjednocení názvů UAC — 2. prosince 2026
+
+- **Implementováno:** sdílená hlavička `uacoperations.h`, namespace `Uac`, hostitelský přepínač a příznaky způsobilosti popisují současné použití. Název omezené kopírovací hranice se změnil bez změny její hodnoty nebo použití. Aktualizovány jsou i odkazy ve stávajících testech a současné návody; skutečné experimenty a historické záznamy zůstávají označené. Nezávislé porovnání produkčního diffu po normalizaci názvů ověřilo zachování vykonávaného kódu, hodnot protokolu a kontrol.
+- **Automaticky ověřeno:** Release x64 a Win32 sestavení hosta a brokeru; existující testy `worker_copy_path_contract_tests.py` (28 kontrol), `directory_size_cancel_tests.py` (362 kontrol v Debug i Release), `uac_directory_leaf_tests.py`, `uacbroker_transport_tests.py`, `find_search_schedule_contract_tests.py`, `find_protected_scan_incomplete_tests.py` (36 kontrol), `uac_paged_dispatch_tests.py`, `uac_consent_foreground_native_tests.py` (25 kontrol, stubs Windows), `uac_size_allocation_controller_tests.py` (84 kontrol) a `uac_transfer_prompt_worker_oom_tests.py` (23 kontrol). Testy proběhly neinteraktivně.
+- **Dřívější selhání testů:** `find_protected_provenance_tests.py` hlásí tři neúspěchy kolem staré hranice chráněného F3; `uac_single_worker_pipe_tests.py` nenajde očekávaný výřez workeru a `uac_thin_preprobe_retry_tests.py` má zastaralé náhrady. Stejná selhání byla reprodukována na nezměněném základu `f6c3d621` (ověřovací checkout se liší pouze metadaty brokeru). Nejsou považována za výsledek tohoto přejmenování a jejich oprava zůstává samostatná práce.
+- **Ruční ověření:** neprovedeno; systémové UAC, aplikace ani piloty nebyly spouštěny. Starší uživatelské a VM důkazy níže nadále platí pouze pro uvedená sestavení.
 
 ## Integrace upstreamu 0.17 — 16. listopadu 2026
 

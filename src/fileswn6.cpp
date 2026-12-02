@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | 2026-11-08 | Stop execution and editing of entries from a listing-only archive. | Require a future authorized extraction path. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Keep size scan cancellation available during broker progress. | Preserve normal wait-window behavior for large protected trees. | #731 | GPT-6 |
 // | 2026-11-15 | Check large protected size totals before merging. | Preserve the original worker's signed counters without overflow. | #731 | GPT-6 |
 // | 2026-11-15 | Share size consent across exactly selected files and trees. | Reuse one authenticated scope without authorizing siblings. | #731 | GPT-6 |
@@ -88,7 +89,7 @@
 #include "fileswnd.h"
 #include "dialogs.h"
 #include "worker.h"
-#include "uacbroker/f7pilot.h"
+#include "uacbroker/uacoperations.h"
 #include "uacbroker/compatjunction.h"
 #include "workerpath.h"
 #include "branch_view_text.h"
@@ -1383,8 +1384,8 @@ static bool SizeMayNeedProtectedAllocation(DWORD attributes, bool fileBasedCompr
 struct CSizeBatchConsent
 {
     bool ElevationDeclined = false;
-    std::vector<UacF7::SizeSelectionItem> Selected;
-    UacF7::ListingSession Session;
+    std::vector<Uac::SizeSelectionItem> Selected;
+    Uac::ListingSession Session;
     std::optional<DWORD> StartResult;
 };
 
@@ -1392,7 +1393,7 @@ struct CSizeBatchConsent
 struct CSizeScanScope
 {
     std::wstring Root;
-    UacF7::ListingSession Session;
+    Uac::ListingSession Session;
     std::optional<DWORD> StartResult;
     bool Scanned = false;
     bool ElevationDeclined = false;
@@ -1417,13 +1418,13 @@ static bool IsSizeSelectionFile(const CSizeBatchConsent& batch, const std::wstri
 
 // Capture a denied leaf through the live listing for the delete worker.
 // Record preparation failures rather than retrying an unverified name.
-static bool PrepareListedDeleteSource(COperations& script, UacF7::ListingSession& listing,
+static bool PrepareListedDeleteSource(COperations& script, Uac::ListingSession& listing,
                                       const std::wstring& path, DWORD attributes)
 {
     const bool directory = (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-    const bool plainDirectory = UacF7::IsEligibleDeleteDirectory(attributes);
+    const bool plainDirectory = Uac::IsEligibleDeleteDirectory(attributes);
     if (path.empty() || (script.PreparedDeleteRequest && path == script.PreparedDeletePath) ||
-        (!plainDirectory && !UacF7::IsEligibleDeleteFile(attributes) && !UacF7::IsEligibleDeleteLink(attributes, directory)))
+        (!plainDirectory && !Uac::IsEligibleDeleteFile(attributes) && !Uac::IsEligibleDeleteLink(attributes, directory)))
         return true;
 
     const auto& root = listing.GetRoot();
@@ -1438,7 +1439,7 @@ static bool PrepareListedDeleteSource(COperations& script, UacF7::ListingSession
 
     try
     {
-        auto request = std::make_unique<UacF7::PreparedLeaf>();
+        auto request = std::make_unique<Uac::PreparedLeaf>();
         const DWORD error = listing.IsOpen() ? listing.PrepareDeleteLeaf(path, attributes, *request) : ERROR_BROKEN_PIPE;
         if (!script.ProtectedFileSources)
             script.ProtectedFileSources.emplace();
@@ -1575,7 +1576,7 @@ BOOL CFilesWindow::BuildScriptMain(COperations* script, CActionType type,
 
     CPathBuffer sourcePathStorage(4 * SAL_MAX_PATH);
     char* sourcePath = sourcePathStorage.Data();
-    const bool permanentDelete = type == atDelete && script->AllowPermanentDeletePilot;
+    const bool permanentDelete = type == atDelete && script->AllowPermanentDeleteBroker;
     if (type == atCountSize || permanentDelete)
     {
         const auto widePath = GetPathW() && *GetPathW() ? std::wstring(GetPathW())
@@ -1825,7 +1826,7 @@ BOOL CFilesWindow::BuildScriptMain(COperations* script, CActionType type,
                     if (script->Count == firstItemOperation + 1)
                     {
                         auto& operation = script->At(firstItemOperation);
-                        const bool directoryDelete = type == atDelete && script->AllowPermanentDeletePilot &&
+                        const bool directoryDelete = type == atDelete && script->AllowPermanentDeleteBroker &&
                                                      (operation.Opcode == ocDeleteDirLink || operation.Opcode == ocDeleteDir);
                         const bool directoryMetadata = type == atChangeAttrs && !attrsData->SubDirs && !IsBranchView() &&
                                                        operation.Opcode == ocChangeAttrs;
@@ -1963,7 +1964,7 @@ BOOL CFilesWindow::BuildScriptMain(COperations* script, CActionType type,
                         itemTargetPath = (char*)branchTarget.c_str();
                     }
                     const DWORD itemFlags = srcAndTgtPathsFlags |
-                                            (script->AllowTransferPilot ? OPFL_UAC_TRANSFER_ELIGIBLE : 0);
+                                            (script->AllowTransferBroker ? OPFL_UAC_TRANSFER_ELIGIBLE : 0);
                     std::optional<CSizeScanScope> selectedSizeScope;
                     if (countSize)
                     {
@@ -2082,23 +2083,23 @@ void GetADSStreamsNames(char* listBuf, int bufSize, char* fileName, BOOL isDir)
 // Start the prepared session from the existing dialog for this operation.
 class CProtectedOperationConsentDialog : public CMessageBox
 {
-    UacF7::ListingSession* Session = nullptr;
-    UacF7::PreparedTransfer* Copy = nullptr;
-    UacF7::TransferJobSession* Job = nullptr;
+    Uac::ListingSession* Session = nullptr;
+    Uac::PreparedTransfer* Copy = nullptr;
+    Uac::TransferJobSession* Job = nullptr;
     bool Starting = false;
 
 public:
     DWORD Error = ERROR_CANCELLED;
 
     CProtectedOperationConsentDialog(HWND owner, DWORD flags, const char* message, const char* aliases,
-                                    UacF7::ListingSession& session)
+                                    Uac::ListingSession& session)
         : CMessageBox(owner, flags, LoadStr(IDS_UAC_INVENTORY_TITLE), message, NULL, NULL, NULL,
                       0, NULL, aliases, NULL, NULL), Session(&session)
     {
     }
 
     CProtectedOperationConsentDialog(HWND owner, DWORD flags, const char* message, const char* aliases,
-                                    UacF7::PreparedTransfer& copy, UacF7::TransferJobSession& job)
+                                    Uac::PreparedTransfer& copy, Uac::TransferJobSession& job)
         : CMessageBox(owner, flags, LoadStr(IDS_COPY), message, NULL, NULL, NULL,
                       0, NULL, aliases, NULL, NULL), Copy(&copy), Job(&job)
     {
@@ -2159,7 +2160,7 @@ static bool IsDanglingDirectoryLinkForSize(const char* path)
 }
 
 static int ConfirmProtectedSize(HWND owner, const std::wstring& path,
-                                UacF7::ListingSession& session, DWORD& error, bool exactFile = false)
+                                Uac::ListingSession& session, DWORD& error, bool exactFile = false)
 {
     std::string message = std::string(LoadStr(exactFile ? IDS_UAC_SIZE_FILE_CONFIRM : IDS_UAC_SIZE_CONFIRM)) + "\n\n" +
                                 SalWideToMultiBytePath(path.c_str(), CP_UTF8);
@@ -2180,7 +2181,7 @@ static int ConfirmProtectedSize(HWND owner, const std::wstring& path,
 
 // Feed verified protected entries back into the original operation planner rather than bypassing its decisions.
 static int ReadProtectedCopyDirectory(HWND owner, COperations& script, const std::wstring& path,
-                                       std::vector<UacF7::TreeCopySourceEntry>& rows, DWORD& error)
+                                       std::vector<Uac::TreeCopySourceEntry>& rows, DWORD& error)
 {
     if (!error)
         error = ERROR_NOT_SUPPORTED;
@@ -2193,8 +2194,8 @@ static int ReadProtectedCopyDirectory(HWND owner, COperations& script, const std
                              path.compare(0, plan.Root.size(), plan.Root) != 0))
         return IDRETRY;
     const auto key = SalPathAddExtendedPrefixIfNeededW(path);
-    std::unique_ptr<UacF7::PreparedLeaf> prepared;
-    UacF7::MoveFileIdentity identity{};
+    std::unique_ptr<Uac::PreparedLeaf> prepared;
+    Uac::MoveFileIdentity identity{};
     const COperations::ProtectedFileSource* reviewed = nullptr;
     if (script.ProtectedFileSources)
     {
@@ -2209,15 +2210,15 @@ static int ReadProtectedCopyDirectory(HWND owner, COperations& script, const std
     }
     else
     {
-        prepared = std::make_unique<UacF7::PreparedLeaf>();
+        prepared = std::make_unique<Uac::PreparedLeaf>();
         if (!prepared->PrepareCopyDirectory(path) || !prepared->CopyDirectoryIdentity(identity))
             return IDRETRY;
     }
 
     if (!plan.Session)
     {
-        UacF7::PreparedTransfer opening;
-        if (!UacF7::CanOfferElevation())
+        Uac::PreparedTransfer opening;
+        if (!Uac::CanOfferElevation())
             return IDRETRY;
         const auto target = SalPathAddExtendedPrefixIfNeededW(plan.Destination);
         const DWORD attributes = GetFileAttributesW(target.c_str());
@@ -2226,7 +2227,7 @@ static int ReadProtectedCopyDirectory(HWND owner, COperations& script, const std
                                              opening.PrepareTreeMerge(plan.Root, plan.Destination);
         if (!preparedScope)
             return IDRETRY;
-        auto job = std::make_unique<UacF7::TransferJobSession>();
+        auto job = std::make_unique<Uac::TransferJobSession>();
         int choice = IDOK;
         DWORD consentError = ERROR_SUCCESS;
         ShowSafeWaitWindow(FALSE);
@@ -2276,7 +2277,7 @@ static int ReadProtectedCopyDirectory(HWND owner, COperations& script, const std
     {
         std::wstring child = path;
         SalPathAppendW(child, row.data.cFileName);
-        auto source = std::make_unique<UacF7::PreparedLeaf>();
+        auto source = std::make_unique<Uac::PreparedLeaf>();
         const bool supported = plan.Session->PrepareTreeSource(relative, identity, row, *source);
         if (!supported)
             source.reset();
@@ -2307,7 +2308,7 @@ BOOL CFilesWindow::BuildScriptDir(COperations* script, CActionType type, char* s
     char* text = textBuffer.Data();
     char finalName[2 * MAX_PATH + 200];                                      // +200 is a reserve (Windows creates paths longer than MAX_PATH)
     BOOL sourcePathIsNet = (srcAndTgtPathsFlags & OPFL_SRCPATH_IS_NET) != 0; // valid only for atCopy and atMove
-    const bool verifyDelete = type == atDelete && script->AllowPermanentDeletePilot;
+    const bool verifyDelete = type == atDelete && script->AllowPermanentDeleteBroker;
     // Mark eligible tree entries so the worker can keep their transfer in the
     // approved tree job while preserving ordinary planner decisions.
     const bool copyTreeEntry = type == atCopy && script->AllowTreeTransfer;
@@ -2588,7 +2589,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                     free(op.SourceName);
                     goto _ERROR;
                 }
-                if (firstLevelDir && script->AllowTransferPilot && !script->CopyAttrs && !script->CopySecurity &&
+                if (firstLevelDir && script->AllowTransferBroker && !script->CopyAttrs && !script->CopySecurity &&
                     !(sourceDirAttr & FILE_ATTRIBUTE_REPARSE_POINT))
                 {
                     const auto source = SalMultiByteToWidePathUtf8OrAcp(sourcePath);
@@ -2993,7 +2994,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
             search = HANDLES_Q(FindFirstFile(sourcePath, &f));
         const DWORD listError = search == INVALID_HANDLE_VALUE ? GetLastError() : ERROR_SUCCESS;
         *st = 0; // remove "\\*"
-        std::vector<UacF7::TreeCopySourceEntry> copyRows;
+        std::vector<Uac::TreeCopySourceEntry> copyRows;
         bool copyListing = false;
         DWORD copyListError = listError;
         // A denied tree enumeration can use its prepared protected listing.
@@ -3050,7 +3051,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
             {
                 const auto path = sizePath();
                 // Prefer an existing panel or batch session; do not reprompt after refusal.
-                UacF7::ListingSession temporary;
+                Uac::ListingSession temporary;
                 auto* session = ProtectedListing && ProtectedListing->Contains(path) ? ProtectedListing.get() : nullptr;
                 const bool batchSelection = sizeScope && sizeScope->Batch && !sizeScope->Batch->Selected.empty();
                 auto* scopedSession = sizeScope ? (batchSelection ? &sizeScope->Batch->Session : &sizeScope->Session) : nullptr;
@@ -3059,7 +3060,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                 if (ownSession)
                     session = scopedSession;
                 const bool canElevate = !verifyListedAlias && !session && sizeScope && !sizeScope->WasElevationDeclined() &&
-                    (scopedSession->IsOpen() || UacF7::CanOfferElevation());
+                    (scopedSession->IsOpen() || Uac::CanOfferElevation());
                 const bool scoped = ownSession || (canElevate &&
                     (!scopedSession->GetRoot().empty() || (batchSelection ? scopedSession->PrepareSizeSelection(sizeScope->Batch->Selected) :
                                                                             scopedSession->PrepareInventory(sizeScope->Root))));
@@ -3104,8 +3105,8 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                             *startResult = inventoryError;
                     }
                     // A verified inventory can still contain omissions and a partial total.
-                    UacF7::DirectoryInventory inventory;
-                    UacF7::DirectorySizeDetails details;
+                    Uac::DirectoryInventory inventory;
+                    Uac::DirectorySizeDetails details;
                     std::wstring firstSkipped;
                     bool brokerRequested = false;
                     if (choice == IDOK && !inventoryError)
@@ -3151,7 +3152,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                             inventoryError = ERROR_ARITHMETIC_OVERFLOW;
                         // A live broker could not read this selected subtree.
                         // Continue the batch, while retaining the omission.
-                        if ((canRequest || batchSelection) && session->IsOpen() && UacF7::IsSkippableSizeBranchError(inventoryError))
+                        if ((canRequest || batchSelection) && session->IsOpen() && Uac::IsSkippableSizeBranchError(inventoryError))
                         {
                             inventory.firstOmission = inventoryError;
                             inventoryError = ERROR_SUCCESS;
@@ -3179,7 +3180,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                         *sourceEnd = 0;
                         if (targetEnd != NULL)
                             *targetEnd = 0;
-                        if (inventory.flags & UacF7::inventoryCompatibilityAlias)
+                        if (inventory.flags & Uac::inventoryCompatibilityAlias)
                         {
                             script->CountSizeAliasSkipped |= firstLevelDir != FALSE;
                             return TRUE;
@@ -3207,7 +3208,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                         if (!onlySize)
                         {
                             const auto merge = [](CQuadWord& total, ULONGLONG value, bool& unavailable) {
-                                if (value >= UacF7::unavailableSize - total.Value)
+                                if (value >= Uac::unavailableSize - total.Value)
                                     unavailable = true;
                                 else
                                     total.Value += value;
@@ -3227,11 +3228,11 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                 }
             }
             if (verifyDelete && err == ERROR_ACCESS_DENIED && !ErrListDirSkipAll &&
-                UacF7::IsEligibleDeleteDirectory(sourceDirAttr))
+                Uac::IsEligibleDeleteDirectory(sourceDirAttr))
             {
                 // No children were observed. The verified operation below can remove only
                 // an empty directory and must leave a nonempty, unreadable directory intact.
-                UacF7::PreparedLeaf candidate;
+                Uac::PreparedLeaf candidate;
                 const auto* listed = [&]() -> const COperations::ProtectedFileSource* {
                     if (!script->ProtectedFileSources)
                         return nullptr;
@@ -3872,11 +3873,11 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
             try
             {
                 DWORD error = ERROR_NOT_SUPPORTED;
-                std::unique_ptr<UacF7::PreparedLeaf> source;
-                if (script->AllowTransferPilot && !(op.OpFlags & OPFL_AS_ENCRYPTED) && !listedPath.empty())
+                std::unique_ptr<Uac::PreparedLeaf> source;
+                if (script->AllowTransferBroker && !(op.OpFlags & OPFL_AS_ENCRYPTED) && !listedPath.empty())
                 {
-                    source = std::make_unique<UacF7::PreparedLeaf>();
-                    const auto operation = UacF7::FileTransferOperation(op.Attr, type == atMove, script->CopyAttrs,
+                    source = std::make_unique<Uac::PreparedLeaf>();
+                    const auto operation = Uac::FileTransferOperation(op.Attr, type == atMove, script->CopyAttrs,
                                                                         script->IgnoreTransferAds, script->CopySecurity);
                     error = ProtectedListing->PrepareTransferSource(listedPath, op.Attr, operation, *source);
                     if (error)
@@ -4092,24 +4093,24 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                                 err = ERROR_INVALID_NAME;
                             const bool protectedCopy = type == atCopy &&
                                 (err == ERROR_ACCESS_DENIED ||
-                                 (UacF7::IsEncryptedCopyFile(op.Attr) && UacF7::IsEfsCopyFailure(op.Attr, err))) &&
-                                (UacF7::IsEligibleFileCopy(op.Attr, script->CopyAttrs, script->IgnoreTransferAds, script->CopySecurity)
+                                 (Uac::IsEncryptedCopyFile(op.Attr) && Uac::IsEfsCopyFailure(op.Attr, err))) &&
+                                (Uac::IsEligibleFileCopy(op.Attr, script->CopyAttrs, script->IgnoreTransferAds, script->CopySecurity)
 #if defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)
                                  || (script->CopyAttrs && !script->IgnoreTransferAds && !script->CopySecurity &&
-                                     UacF7::IsNativePlainCopyFile(op.Attr))
+                                     Uac::IsNativePlainCopyFile(op.Attr))
 #endif
                                 );
                             const bool protectedMove = type == atMove && err == ERROR_ACCESS_DENIED &&
                                 !(op.OpFlags & OPFL_AS_ENCRYPTED) &&
-                                UacF7::IsEligibleMoveFile(op.Attr, script->CopyAttrs, script->CopySecurity);
+                                Uac::IsEligibleMoveFile(op.Attr, script->CopyAttrs, script->CopySecurity);
                             // A relative Branch View target may be created by earlier script entries.
                             // The broker verifies an earlier worker-created parent or its own deferred target.
                             const bool ordinaryTarget = targetPathState == tpsNotEncryptedExisting ||
                                 ((IsBranchView() || script->DeferredTransferTarget) && targetPathState == tpsNotEncryptedNotExisting);
                             if ((protectedCopy || protectedMove) && (op.OpFlags & OPFL_UAC_TRANSFER_ELIGIBLE) &&
                                 !script->OverwriteOlder && ordinaryTarget &&
-                                op.FileSize.Value <= (protectedMove ? UacF7::maxCrossVolumeMoveBytes :
-                                    UacF7::IsEncryptedCopyFile(op.Attr) ? UacF7::maxPilotCopyBytes : UacF7::maxNativeCopyBytes))
+                                op.FileSize.Value <= (protectedMove ? Uac::maxCrossVolumeMoveBytes :
+                                    Uac::IsEncryptedCopyFile(op.Attr) ? Uac::maxBoundedCopyBytes : Uac::maxNativeCopyBytes))
                             {
                                 op.OpFlags |= OPFL_UAC_TRANSFER_SOURCE;
                                 goto ADS_DISCOVERY_COMPLETE;
@@ -4119,7 +4120,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                                 res = IDB_SKIP;
                             else
                             {
-                                const std::string message = type == atCopy && UacF7::IsEfsCopyFailure(op.Attr, err)
+                                const std::string message = type == atCopy && Uac::IsEfsCopyFailure(op.Attr, err)
                                                           ? LoadStr(IDS_UAC_COPY_EFS_UNSUPPORTED) : GetErrorText(err);
                                 res = (int)CFileErrorDlg(HWindow, LoadStr(IDS_ERROROPENINGFILE), op.SourceName, message.c_str()).Execute();
                             }
@@ -4181,7 +4182,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
     case atDelete:
     {
         op.Opcode = ocDeleteFile;
-        op.OpFlags = script->AllowPermanentDeletePilot && IsBranchView() ? OPFL_UAC_BRANCH_DELETE : 0;
+        op.OpFlags = script->AllowPermanentDeleteBroker && IsBranchView() ? OPFL_UAC_BRANCH_DELETE : 0;
         op.Size = DELETE_FILE_SIZE;
         op.Attr = sourceFileAttr;
         BOOL skip;
@@ -4232,7 +4233,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
             (sourceFileAttr & (FILE_ATTRIBUTE_COMPRESSED | FILE_ATTRIBUTE_SPARSE_FILE))) // if the file is compressed or sparse (sparse file)
         {
             ULONGLONG ordinarySize = 0;
-            err = UacF7::QueryCompressedSize([&](DWORD* high) { return GetCompressedFileSizeW(nameW.c_str(), high); }, ordinarySize);
+            err = Uac::QueryCompressedSize([&](DWORD* high) { return GetCompressedFileSizeW(nameW.c_str(), high); }, ordinarySize);
             if (!err)
                 s.SetUI64(ordinarySize);
             else
@@ -4241,7 +4242,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                 !(sourceFileAttr & FILE_ATTRIBUTE_REPARSE_POINT) && !script->SkipAllCountSizeErrors)
             {
                 const auto path = SalPathRemoveExtendedPrefixW(nameW.c_str());
-                UacF7::PreparedLeaf file;
+                Uac::PreparedLeaf file;
                 const auto* panelRoot = ProtectedListing ? &ProtectedListing->GetRoot() : nullptr;
                 // This lexical check only detects a lost session; authorization
                 // still requires the live pipe and the broker's identity checks.
@@ -4266,13 +4267,13 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                         file.PrepareView(nameW));
                     if (preparationError)
                         err = preparationError;
-                    UacF7::FileAllocationRequest identity{};
+                    Uac::FileAllocationRequest identity{};
                     if (prepared && file.CopyAllocationIdentity(fileSizeLoc.Value, sourceFileAttr, identity))
                     {
-                        UacF7::ListingSession* session = listed ? ProtectedListing.get() : nullptr;
+                        Uac::ListingSession* session = listed ? ProtectedListing.get() : nullptr;
                         if (!session && ownSession)
                             session = scopedSession;
-                        if (!session && !sizeScope->WasElevationDeclined() && UacF7::CanOfferElevation() &&
+                        if (!session && !sizeScope->WasElevationDeclined() && Uac::CanOfferElevation() &&
                             (!scopedSession->GetRoot().empty() ||
                              (batchSelection ? scopedSession->PrepareSizeSelection(sizeScope->Batch->Selected) :
                               sizeScope->ExactFile ? scopedSession->PrepareAllocationFile(sizeScope->Root, file) :

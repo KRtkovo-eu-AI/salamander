@@ -1,5 +1,7 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
+| 2026-12-02 | Clarify the protected tree copy comment. | Describe the current staging constraint without a pilot label. | | GPT-6 |
 | 2026-11-15 | Explain protected tree staging. | Document the existing rollback and publication boundary. | | GPT-6 |
 | 2026-11-09 | Report verified tree bytes. | Aggregate file progress against the captured manifest. | | GPT-6.1 Sol (Codex) |
 | 2026-11-08 | Cancel active protected transfers. | Keep the progress dialog responsive and wait for the actual broker outcome. | | GPT-6.1 Sol (Codex) |
@@ -137,7 +139,7 @@ inline DWORD RecoverStage(HANDLE journal, HANDLE target, const FILE_ID_INFO& tar
     UacListing::SubtreeManifest manifest;
     if ((error = UacListing::CaptureManifest(root.get(), deadline, manifest)) != ERROR_SUCCESS)
         return error;
-    if (manifest.entries.size() > maxTreeEntries || manifest.inventory.bytes > UacF7::maxPilotCopyBytes)
+    if (manifest.entries.size() > maxTreeEntries || manifest.inventory.bytes > Uac::maxBoundedCopyBytes)
         return ERROR_FILE_TOO_LARGE;
     std::vector<Handle> opened;
     opened.reserve(manifest.entries.size());
@@ -368,7 +370,7 @@ inline Result CopyVerifiedTree(HANDLE source, const UacDirectoryLeaf::ParentIden
         return {error};
     if (!SameParent(manifest.root, expectedSource))
         return {ERROR_FILE_INVALID};
-    if (manifest.entries.size() > maxTreeEntries || manifest.inventory.bytes > UacF7::maxPilotCopyBytes)
+    if (manifest.entries.size() > maxTreeEntries || manifest.inventory.bytes > Uac::maxBoundedCopyBytes)
         return {ERROR_FILE_TOO_LARGE};
     CopyProgress treeProgress{};
     if (progress)
@@ -495,7 +497,7 @@ inline Result CopyVerifiedTree(HANDLE source, const UacDirectoryLeaf::ParentIden
 }
 }
 
-// The first broker pilot supports only targets that already require high
+// This broker copy path supports only targets that already require high
 // integrity on newly created children. The destination handle needs READ_CONTROL.
 inline Result CopyVerifiedTree(HANDLE source, const UacDirectoryLeaf::ParentIdentity& expectedSource,
                                HANDLE target, const UacDirectoryLeaf::ParentIdentity& expectedTarget,

@@ -29,7 +29,7 @@ def main():
                           'class JobPipe\n{\npublic:\n    HANDLE DetachClientForPanel() { return server.release(); }\n', 1)
         job = ('#include <windows.h>\n#include <cstring>\n#include <atomic>\n#include <array>\n'
                '#include <mutex>\n#include <memory>\n#include <string>\n#include <string_view>\n#include <vector>\n'
-               '#define private public\n#include "' + (ROOT / 'src/uacbroker/f7pilot.h').as_posix() + '"\n#undef private\n') + job
+               '#define private public\n#include "' + (ROOT / 'src/uacbroker/uacoperations.h').as_posix() + '"\n#undef private\n') + job
         production = read('src/uacbroker/uacbroker.cpp')
         members = ('PreparedLeaf::~PreparedLeaf(', 'ListingSession::~ListingSession(',
                    'static DWORD LockListingForCall(', 'void ListingSession::Close(',
@@ -40,7 +40,7 @@ def main():
                    'DWORD ListingSession::List(', 'DWORD ListingSession::ListPanel(',
                    'DWORD ListingSession::OpenDirectoryCursor(', 'DWORD ListingSession::NextDirectoryPage(',
                    'DWORD ListingSession::CloseDirectoryCursor(')
-        client = 'namespace UacF7 {\n' + block(production, 'class ListingForegroundLock', ';') + '\n' + \
+        client = 'namespace Uac {\n' + block(production, 'class ListingForegroundLock', ';') + '\n' + \
                  '\n'.join(block(production, marker) for marker in members) + '\n}\n'
         fixture = (ROOT / 'src/tests/uac_paged_dispatch_tests.cpp.in').read_text(encoding='utf-8-sig')
         if fixture.count('@@JOB_FIXTURE@@') != 1:

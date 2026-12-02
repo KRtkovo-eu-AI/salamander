@@ -16,7 +16,7 @@
 #include <cstdio>
 #include <cstdlib>
 #define private public
-#include "@@INCLUDES@@/f7pilot.h"
+#include "@@INCLUDES@@/uacoperations.h"
 #undef private
 #include "@@INCLUDES@@/metadataleaf.h"
 #include "@@INCLUDES@@/deleteleaf.h"
@@ -46,12 +46,12 @@ struct InstallLocation {
     bool MatchesProcess(HANDLE, const wchar_t*) { return true; }
     bool OpenImage(const wchar_t*) { return true; }
 };
-using UacF7::Operation;
+using Uac::Operation;
 @@REQUEST_HEADER@@
 @@RENAME_KIND@@
 @@OPEN_ROOT@@
 @@OPEN_PARENT@@
-namespace UacF7 {
+namespace Uac {
 @@FOREGROUND_LOCK@@
 @@DESTRUCTOR@@
 ListingSession::~ListingSession() {}
@@ -128,7 +128,7 @@ int wmain(int argc, wchar_t** argv)
         const DWORD traversalError = deniedTraversal ? ERROR_SUCCESS : GetLastError();
         Check(readableParent && !deniedTraversal && traversalError == ERROR_ACCESS_DENIED,
               "the parent permits listing but denies explicit traversal");
-        UacF7::ListingSession directorySession;
+        Uac::ListingSession directorySession;
         Check(directorySession.PrepareDirectory(deniedChild, Operation::List) &&
               !std::memcmp(directorySession.prepared.fileId, childId.FileId.Identifier, sizeof(directorySession.prepared.fileId)),
               "protected directory identity is captured from a listable parent without traversal permission");
@@ -146,7 +146,7 @@ int wmain(int argc, wchar_t** argv)
     const auto deniedOpen = Adopt(CreateFileW(deniedFile.c_str(), FILE_READ_ATTRIBUTES,
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
     Check(!deniedOpen && GetLastError() == ERROR_ACCESS_DENIED, "file really denies ordinary metadata access");
-    UacF7::PreparedLeaf exact;
+    Uac::PreparedLeaf exact;
     Check(exact.PrepareTarget(deniedFile, Operation::FindFile, {}, nullptr) &&
           exact.operation == Operation::FindFile && exact.serial == fileId.VolumeSerialNumber &&
           !std::memcmp(exact.sourceId, &fileId.FileId, sizeof(exact.sourceId)),
@@ -155,8 +155,8 @@ int wmain(int argc, wchar_t** argv)
     const auto missingDirectory = root + L"\\size-missing";
     if (!CreateDirectoryW(sizeDirectory.c_str(), nullptr)) return 2;
     {
-        UacF7::ListingSession partial;
-        const std::vector<UacF7::SizeSelectionItem> items{
+        Uac::ListingSession partial;
+        const std::vector<Uac::SizeSelectionItem> items{
             {missingDirectory, true}, {sizeDirectory, true}, {deniedFile, false}};
         Check(partial.PrepareSizeSelection(items) && partial.GetRoot() == sizeDirectory &&
               partial.readScopes.size() == 2 && partial.readScopes[0]->root == sizeDirectory &&
@@ -168,22 +168,22 @@ int wmain(int argc, wchar_t** argv)
               !partial.ContainsPrepared(missingDirectory) && !partial.Contains(sizeDirectory) &&
               !std::memcmp(partial.readScopes[1]->prepared.sourceId, fileId.FileId.Identifier, sizeof(fileId.FileId)),
               "an unidentifiable selected item does not block exact prepared siblings or enter their consent");
-        UacF7::ListingSession empty;
+        Uac::ListingSession empty;
         Check(!empty.PrepareSizeSelection({{missingDirectory, true}}) && empty.GetRoot().empty() && empty.readScopes.empty(),
               "a selection without a captured identity never creates a broader scope");
-        UacF7::ListingSession missingFile;
+        Uac::ListingSession missingFile;
         Check(missingFile.PrepareSizeSelection({{root + L"\\missing-file", false}, {sizeDirectory, true}}) &&
               missingFile.readScopes.size() == 1 && missingFile.ContainsPrepared(sizeDirectory) &&
               !missingFile.ContainsPrepared(root + L"\\missing-file"),
               "an unidentifiable file does not exclude the next captured directory");
     }
-    UacF7::ListingSession exactSession;
-    UacF7::PreparedLeaf viewer;
+    Uac::ListingSession exactSession;
+    Uac::PreparedLeaf viewer;
     Check(exactSession.PrepareFile(deniedFile) && !exactSession.PrepareExactFindViewer(deniedFile, 0, viewer),
           "exact Find identity alone does not create a viewer before an authenticated session");
     // The transport/session is an explicit seam; preparation and identity conversion are production code.
     exactSession.pipe = reinterpret_cast<HANDLE>(1);
-    UacF7::PreparedLeaf wrongPath, excluded;
+    Uac::PreparedLeaf wrongPath, excluded;
     Check(!exactSession.PrepareExactFindViewer(root + L"\\other.txt", 0, wrongPath),
           "the exact conversion rejects another path");
     for (const DWORD flag : {FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
@@ -193,7 +193,7 @@ int wmain(int argc, wchar_t** argv)
               "the exact conversion rejects unsupported object attributes without publishing a request");
     for (int allocation = 0; allocation < 3; ++allocation)
     {
-        UacF7::PreparedLeaf outOfMemory;
+        Uac::PreparedLeaf outOfMemory;
         bool allocationThrew = false;
         try
         {
@@ -213,24 +213,24 @@ int wmain(int argc, wchar_t** argv)
           !std::memcmp(viewer.sourceId, exact.sourceId, sizeof(viewer.sourceId)) &&
           !exactSession.PrepareExactFindViewer(deniedFile, 0, viewer),
           "an approved exact Find produces a one-file View request with unchanged parent and source IDs");
-    UacF7::PreparedLeaf wrongScope;
+    Uac::PreparedLeaf wrongScope;
     exactSession.prepared.operation = Operation::FindContent;
     Check(!exactSession.PrepareExactFindViewer(deniedFile, 0, wrongScope),
           "a different operation cannot be converted into an exact Find viewer");
     exactSession.prepared.operation = Operation::FindFile;
     exactSession.pipe = nullptr;
-    UacF7::ListingSession selection;
-    auto otherMember = std::make_unique<UacF7::ListingSession>();
+    Uac::ListingSession selection;
+    auto otherMember = std::make_unique<Uac::ListingSession>();
     otherMember->root = root + L"\\other.txt";
     otherMember->prepared.operation = Operation::FindFile;
-    auto exactMember = std::make_unique<UacF7::ListingSession>();
+    auto exactMember = std::make_unique<Uac::ListingSession>();
     Check(exactMember->PrepareFile(deniedFile), "prepare the second exact member");
     selection.readScopes.push_back(std::move(otherMember));
     selection.readScopes.push_back(std::move(exactMember));
     selection.prepared.operation = Operation::ReadSelection;
     selection.root = root + L"\\other.txt";
     selection.pipe = reinterpret_cast<HANDLE>(1);
-    UacF7::PreparedLeaf selectedViewer, outsideViewer;
+    Uac::PreparedLeaf selectedViewer, outsideViewer;
     Check(selection.PrepareExactFindViewer(deniedFile, 0, selectedViewer) &&
           selectedViewer.serial == exact.serial && !std::memcmp(selectedViewer.sourceId, exact.sourceId, sizeof(exact.sourceId)) &&
           !selection.PrepareExactFindViewer(root + L"\\outside.txt", 0, outsideViewer),
@@ -277,7 +277,7 @@ int wmain(int argc, wchar_t** argv)
           GetTickCount64() + 5000, viewerSnapshot) == ERROR_FILE_INVALID && viewerSnapshot.empty(),
           "converted viewer identity rejects a same-name replacement even after the Find session closes");
     if (refused) CloseHandle(refused);
-    UacF7::PreparedLeaf absent;
+    Uac::PreparedLeaf absent;
     Check(!absent.PrepareTarget(root + L"\\absent-file", Operation::FindFile, {}, nullptr),
           "a missing file is not treated as a denied identity");
     const auto guardedParent = root + L"\\guard-parent";
@@ -289,7 +289,7 @@ int wmain(int argc, wchar_t** argv)
     FILE_ID_INFO guardedOriginal{};
     DeniedAttributes guardedAcl;
     if (!guardedAcl.Prepare(guardedFile, false, guardedOriginal)) return 2;
-    UacF7::PreparedLeaf guarded;
+    Uac::PreparedLeaf guarded;
     if (!guarded.PrepareTarget(guardedFile, Operation::FindFile, {}, nullptr) || !guardedAcl.Restore()) return 2;
     const auto movedParent = root + L"\\guard-parent-original";
     Check(MoveFileW(guardedParent.c_str(), movedParent.c_str()) != FALSE &&
@@ -320,7 +320,7 @@ int wmain(int argc, wchar_t** argv)
         FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
     Check(!deniedDirectoryOpen && GetLastError() == ERROR_ACCESS_DENIED,
           "directory really denies ordinary metadata access");
-    UacF7::PreparedLeaf subtree;
+    Uac::PreparedLeaf subtree;
     const auto listingMarker = deniedDirectory + L"\\" + std::wstring(UacListing::marker);
     Check(subtree.PrepareTarget(listingMarker, Operation::FindContent, {}, nullptr) &&
           subtree.operation == Operation::FindContent && subtree.serial == directoryId.VolumeSerialNumber &&
@@ -344,11 +344,11 @@ int wmain(int argc, wchar_t** argv)
     CopyMemory(&expectedDirectory.file.FileId, subtree.fileId, sizeof(subtree.fileId));
     Check(replacementDir && UacDirectoryLeaf::VerifyParent(replacementDir.get(), expectedDirectory) == ERROR_FILE_INVALID,
           "broker parent verification rejects the replaced FindContent root");
-    UacF7::PreparedLeaf absentDirectory;
+    Uac::PreparedLeaf absentDirectory;
     Check(!absentDirectory.PrepareTarget(root + L"\\absent-dir\\" + std::wstring(UacListing::marker),
                                         Operation::FindContent, {}, nullptr),
           "a missing directory is not treated as an access-denied root");
-    UacF7::PreparedLeaf junction;
+    Uac::PreparedLeaf junction;
     Check(!junction.PrepareTarget(root + L"\\junction\\" + std::wstring(UacListing::marker),
                                   Operation::FindContent, {}, nullptr),
           "FindContent preparation never follows an existing junction");

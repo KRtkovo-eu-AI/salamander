@@ -56,7 +56,7 @@ static BOOL TestRead(HANDLE h, LPVOID buffer, DWORD bytes, LPDWORD read, LPOVERL
 code += '\n#define OPFL_SRCPATH_IS_NET 1\n#define OPFL_TGTPATH_IS_NET 2\n#define IDB_IGNORE 1003\n#define IDB_IGNOREALL 1004\n'
 code += '\nstatic bool IsLockRecoveryError(DWORD) { return false; }\nstruct CFileLockRecoveryDialogData { int* result; const char* caption; const char* path; const char* error; const wchar_t* wide; };\nstatic void ThinCopyTestMarkWriteCompleted(bool) { ++writes; }\n'
 start = worker.index('enum CCopy_BlkState')
-end = worker.index('static UacF7::Result ExecuteWithNativeTransferProgress', start)
+end = worker.index('static Uac::Result ExecuteWithNativeTransferProgress', start)
 section = worker[start:end]
 begin = section.index('BOOL DisableLocalBuffering(')
 finish = section.index('BOOL CCopy_Context::StartReading(', begin)

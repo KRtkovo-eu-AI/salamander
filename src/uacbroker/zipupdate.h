@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Explain staged ZIP revision checks. | Document which archive version is authorized for replacement. | | GPT-6 |
 // | 2026-11-12 | Preserve replacement evidence on allocation failure. | Report uncertain publication without discarding its durable journal. | #731 | GPT-6 (Codex) |
 // | 2026-11-11 | Preserve legacy disk journals after interruption. | Avoid claiming security-descriptor recovery without durable proof. | #731 | GPT-6.1 Terra |
@@ -31,7 +32,7 @@ namespace UacZipUpdate
 {
 using Handle = std::unique_ptr<void, decltype(&CloseHandle)>;
 
-using Revision = UacF7::ArchiveRevision;
+using Revision = Uac::ArchiveRevision;
 enum class ReplacementKind { Zip, DiskCopy };
 
 inline FILE_ID_INFO RevisionIdentity(const Revision& revision)
@@ -210,7 +211,7 @@ inline DWORD DigestReplacement(HANDLE parent, std::wstring_view leaf, HANDLE fil
     std::vector<StreamHandle> named;
     if (includeNamed)
     {
-        if (const DWORD error = ReadDataStreams(file, inventory, UacF7::maxNativeCopyBytes))
+        if (const DWORD error = ReadDataStreams(file, inventory, Uac::maxNativeCopyBytes))
             return error;
         const auto identity = RevisionIdentity(revision);
         for (const auto& stream : inventory)
@@ -260,7 +261,7 @@ inline DWORD DigestReplacement(HANDLE parent, std::wstring_view leaf, HANDLE fil
                 return error;
         }
         std::vector<DataStream> current;
-        if (const DWORD error = ReadDataStreams(file, current, UacF7::maxNativeCopyBytes))
+        if (const DWORD error = ReadDataStreams(file, current, Uac::maxNativeCopyBytes))
             return error;
         if (current != inventory)
             return ERROR_FILE_INVALID;
@@ -278,9 +279,9 @@ inline DWORD ReadDiskReceipt(HANDLE parent, std::wstring_view leaf, HANDLE origi
 {
     FILE_BASIC_INFO basic{};
     const auto policy = namedBackup ? UacCopyLeaf::StreamPolicy::PreserveNamed : UacCopyLeaf::StreamPolicy::RequireDefault;
-    DWORD error = UacCopyLeaf::Detail::ReadPlainMetadata(original, basic, false, policy, UacF7::nativeCopyAttributes);
+    DWORD error = UacCopyLeaf::Detail::ReadPlainMetadata(original, basic, false, policy, Uac::nativeCopyAttributes);
     if (!error)
-        error = UacCopyLeaf::Detail::ReadPlainMetadata(replacement, basic, false, UacCopyLeaf::StreamPolicy::PreserveNamed, UacF7::nativeCopyAttributes);
+        error = UacCopyLeaf::Detail::ReadPlainMetadata(replacement, basic, false, UacCopyLeaf::StreamPolicy::PreserveNamed, Uac::nativeCopyAttributes);
     if (!error)
         error = ReadRevision(original, receipt.original);
     if (!error)
@@ -306,7 +307,7 @@ inline DWORD VerifyDiskReceipt(HANDLE parent, std::wstring_view leaf, HANDLE ori
         return error;
     BYTE actualDigest[sizeof(receipt.replacementDigest)]{};
     const auto policy = includeNamed ? UacCopyLeaf::StreamPolicy::PreserveNamed : UacCopyLeaf::StreamPolicy::RequireDefault;
-    if ((error = UacCopyLeaf::Detail::ReadPlainMetadata(replacement, basic, false, policy, UacF7::nativeCopyAttributes)) ||
+    if ((error = UacCopyLeaf::Detail::ReadPlainMetadata(replacement, basic, false, policy, Uac::nativeCopyAttributes)) ||
         (error = DigestReplacement(parent, leaf, replacement, receipt.replacement, includeNamed, actualDigest, connection, deadline)))
         return error;
     if (std::memcmp(actualDigest, receipt.replacementDigest, sizeof(actualDigest)) != 0)
@@ -314,7 +315,7 @@ inline DWORD VerifyDiskReceipt(HANDLE parent, std::wstring_view leaf, HANDLE ori
     const auto originalPolicy = originalDigest ? UacCopyLeaf::StreamPolicy::PreserveNamed
                                                : UacCopyLeaf::StreamPolicy::RequireDefault;
     if ((error = CheckRevision(replacement, receipt.replacement)) ||
-        (error = UacCopyLeaf::Detail::ReadPlainMetadata(original, basic, false, originalPolicy, UacF7::nativeCopyAttributes)))
+        (error = UacCopyLeaf::Detail::ReadPlainMetadata(original, basic, false, originalPolicy, Uac::nativeCopyAttributes)))
         return error;
     if (originalDigest)
     {
@@ -552,9 +553,9 @@ inline DWORD CopyIgnoredNamedStreamsToStage(HANDLE source, const Revision& expec
         return error;
     FILE_BASIC_INFO sourceBasic{}, stageBasic{};
     if ((error = ReadPlainMetadata(source, sourceBasic, false, StreamPolicy::IgnoreNamed,
-                                   UacF7::nativeCopyAttributes)) ||
+                                   Uac::nativeCopyAttributes)) ||
         (error = ReadPlainMetadata(stage, stageBasic, false, StreamPolicy::RequireDefault,
-                                   UacF7::nativeCopyAttributes)))
+                                   Uac::nativeCopyAttributes)))
         return error;
     LARGE_INTEGER stageLength{};
     if (!GetFileSizeEx(stage, &stageLength))
@@ -569,7 +570,7 @@ inline DWORD CopyIgnoredNamedStreamsToStage(HANDLE source, const Revision& expec
                           connection, deadline, false, 0, progress)) ||
         (error = CheckRevision(source, expectedSource)) ||
         (error = ReadPlainMetadata(stage, stageBasic, false, StreamPolicy::RequireDefault,
-                                   UacF7::nativeCopyAttributes)))
+                                   Uac::nativeCopyAttributes)))
         return error;
     return verify(stage, false) ? ERROR_SUCCESS : ERROR_ACCESS_DENIED;
 }
@@ -612,7 +613,7 @@ inline PublishResult Publish(HANDLE parent, const UacDirectoryLeaf::ParentIdenti
         using namespace UacCopyLeaf::Detail;
         std::vector<DataStream> streams;
         if ((error = CheckPlainStreamsAndEa(original.get(), false, UacCopyLeaf::StreamPolicy::PreserveNamed)) ||
-            (error = ReadDataStreams(original.get(), streams, UacF7::maxNativeCopyBytes)))
+            (error = ReadDataStreams(original.get(), streams, Uac::maxNativeCopyBytes)))
             return {error};
         namedBackup = streams.size() > 1;
         if (namedBackup)

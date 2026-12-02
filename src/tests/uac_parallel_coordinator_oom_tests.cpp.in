@@ -13,7 +13,7 @@
 
 #define HANDLES(x) (x)
 #define HANDLES_Q(x) (x)
-namespace UacF7 { struct ArchiveRevision { DWORD attributes = 0; }; }
+namespace Uac { struct ArchiveRevision { DWORD attributes = 0; }; }
 enum CCopyMoveItemState { cmisUnscanned, cmisReady, cmisBlocked, cmisConflict, cmisOverwrite, cmisSkip, cmisRunning, cmisDone, cmisSuppressed };
 enum CCopyMoveConflictDecision { cmcdNone, cmcdOverwrite, cmcdSkip };
 enum CCopyMoveConflictType { cmctNone, cmctDirectoryExists, cmctTypeMismatch, cmctFileExists };
@@ -36,7 +36,7 @@ struct COperation {
     DWORD ScannedTargetAttributes = 0, ScannedTargetVolumeSerial = 0;
     ULONGLONG ScannedTargetSize = 0, ScannedTargetFileIndex = 0;
     FILETIME ScannedTargetWriteTime{};
-    UacF7::ArchiveRevision ScannedTargetRevision{};
+    Uac::ArchiveRevision ScannedTargetRevision{};
     ULONGLONG ConflictGeneration = 1, ConflictLeaseGeneration = 0, ConflictLeaseToken = 0;
     ULONGLONG ConflictLeaseDependencyEpoch = 0;
 };
@@ -79,7 +79,7 @@ static std::wstring GetParallelCopyPathW(COperation*, BOOL)
     return FixturePath;
 }
 static std::wstring SalPathAddExtendedPrefixW(const wchar_t* path) { return path; }
-static void CaptureScannedOverwriteRevision(const std::wstring&, const BY_HANDLE_FILE_INFORMATION&, UacF7::ArchiveRevision&) {}
+static void CaptureScannedOverwriteRevision(const std::wstring&, const BY_HANDLE_FILE_INFORMATION&, Uac::ArchiveRevision&) {}
 
 @@LOCK@@
 @@PREPARED@@

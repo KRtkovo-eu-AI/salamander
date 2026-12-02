@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-11-15 | Define scoped viewer handle requests. | Reuse the authenticated panel session for large files. | #731 | GPT-6 |
 | 2026-11-15 | Share the compatibility alias check with streamed inventory. | Retain exact no-follow exclusions for large size scans. | #731 | GPT-6 |
 | 2026-11-15 | Scan large parent listings for file identities and revisions. | Preserve exact UAC authorization without rejecting large directories. | #731 | GPT-6 |
@@ -43,7 +44,7 @@
 
 #include "directoryleaf.h"
 #include "compatjunction.h"
-#include "f7pilot.h"
+#include "uacoperations.h"
 #include "renameleaf.h"
 #include <algorithm>
 #include <cstddef>
@@ -81,7 +82,7 @@ struct PagedListingReply
     DWORD count;
     DWORD done;
     DWORD reserved;
-    UacF7::MoveFileIdentity identity;
+    Uac::MoveFileIdentity identity;
 };
 static_assert(sizeof(PagedListingFrame) == 16);
 static_assert(sizeof(PagedListingReply) == 40);
@@ -98,46 +99,46 @@ constexpr ULONGLONG contentBudget = 64ULL * 1024 * 1024 * 1024;
 
 // A listing session grants only the request forms associated with its operation.
 // In particular, enumeration alone does not authorize file-content reads.
-inline bool ValidRequestScope(UacF7::Operation scope, DWORD pathLength, bool inventory, bool content)
+inline bool ValidRequestScope(Uac::Operation scope, DWORD pathLength, bool inventory, bool content)
 {
-    if (scope == UacF7::Operation::Inventory || scope == UacF7::Operation::InventorySelection)
+    if (scope == Uac::Operation::Inventory || scope == Uac::Operation::InventorySelection)
         return inventory && !content;
-    if (scope == UacF7::Operation::FileAllocation)
+    if (scope == Uac::Operation::FileAllocation)
         return false; // Exact allocation permits only its separately typed request.
-    if (scope == UacF7::Operation::FindList || scope == UacF7::Operation::FindFlatList)
+    if (scope == Uac::Operation::FindList || scope == Uac::Operation::FindFlatList)
         return !inventory && !content;
-    if (scope == UacF7::Operation::FindFlatContent)
+    if (scope == Uac::Operation::FindFlatContent)
         return !inventory && (!content || pathLength != 0);
-    if (scope == UacF7::Operation::FindFile)
+    if (scope == Uac::Operation::FindFile)
         return content && !inventory && pathLength == 0;
-    if (UacF7::IsComparisonScope(scope))
-        return !inventory && (!content || (scope == UacF7::Operation::CompareContent && pathLength != 0));
-    return !content || ((scope == UacF7::Operation::FindContent || scope == UacF7::Operation::FindFlatContent || scope == UacF7::Operation::List) && !inventory && pathLength != 0);
+    if (Uac::IsComparisonScope(scope))
+        return !inventory && (!content || (scope == Uac::Operation::CompareContent && pathLength != 0));
+    return !content || ((scope == Uac::Operation::FindContent || scope == Uac::Operation::FindFlatContent || scope == Uac::Operation::List) && !inventory && pathLength != 0);
 }
 
 // Root checks remain exclusive to CompareList; the Find roles can verify an
 // already-listed descendant without gaining a broader root-level operation.
-inline bool ValidVerifiedListingScope(UacF7::Operation scope, DWORD pathLength)
+inline bool ValidVerifiedListingScope(Uac::Operation scope, DWORD pathLength)
 {
-    return (UacF7::IsComparisonScope(scope) && (pathLength != 0 || scope == UacF7::Operation::CompareList)) ||
-           (pathLength != 0 && (scope == UacF7::Operation::List || scope == UacF7::Operation::FindList || scope == UacF7::Operation::FindContent));
+    return (Uac::IsComparisonScope(scope) && (pathLength != 0 || scope == Uac::Operation::CompareList)) ||
+           (pathLength != 0 && (scope == Uac::Operation::List || scope == Uac::Operation::FindList || scope == Uac::Operation::FindContent));
 }
 
-inline bool MatchesListingIdentity(const UacDirectoryLeaf::ParentIdentity& actual, const UacF7::MoveFileIdentity& expected)
+inline bool MatchesListingIdentity(const UacDirectoryLeaf::ParentIdentity& actual, const Uac::MoveFileIdentity& expected)
 {
     return actual.file.VolumeSerialNumber == expected.serial &&
            std::memcmp(actual.file.FileId.Identifier, expected.id, sizeof(expected.id)) == 0;
 }
 
-inline bool ValidAllocationScope(UacF7::Operation scope, DWORD pathLength)
+inline bool ValidAllocationScope(Uac::Operation scope, DWORD pathLength)
 {
-    return (pathLength == 0 && scope == UacF7::Operation::FileAllocation) ||
-           (pathLength != 0 && (scope == UacF7::Operation::List || scope == UacF7::Operation::Inventory || scope == UacF7::Operation::InventorySelection));
+    return (pathLength == 0 && scope == Uac::Operation::FileAllocation) ||
+           (pathLength != 0 && (scope == Uac::Operation::List || scope == Uac::Operation::Inventory || scope == Uac::Operation::InventorySelection));
 }
 
 // Match the opened object and the listed special-file properties before using
 // the filesystem allocation rather than its logical size.
-inline DWORD MeasureOpenedFileAllocation(HANDLE file, const UacF7::FileAllocationRequest& expected, ULONGLONG& bytes)
+inline DWORD MeasureOpenedFileAllocation(HANDLE file, const Uac::FileAllocationRequest& expected, ULONGLONG& bytes)
 {
     constexpr DWORD special = FILE_ATTRIBUTE_COMPRESSED | FILE_ATTRIBUTE_SPARSE_FILE;
     if (expected.reserved || !(expected.attributes & special) ||
@@ -167,7 +168,7 @@ inline DWORD MeasureOpenedFileAllocation(HANDLE file, const UacF7::FileAllocatio
 }
 
 inline DWORD MeasureFileAllocation(HANDLE root, std::wstring_view relative,
-                                   const UacF7::FileAllocationRequest& expected, ULONGLONG& bytes)
+                                   const Uac::FileAllocationRequest& expected, ULONGLONG& bytes)
 {
     const auto split = relative.find_last_of(L'\\');
     const auto parentPath = split == std::wstring_view::npos ? std::wstring_view{} : relative.substr(0, split);
@@ -339,12 +340,12 @@ inline DWORD CaptureChildDirectoryId(HANDLE parent, std::wstring_view child, FIL
 // still opens the child without following links and compares every field before
 // replacing it; a directory entry alone never authorizes a name-only overwrite.
 inline DWORD CaptureChildRevision(HANDLE parent, std::wstring_view child, ULONGLONG serial,
-                                  UacF7::ArchiveRevision& revision)
+                                  Uac::ArchiveRevision& revision)
 {
     if (!UacDirectoryLeaf::IsComponent(child))
         return ERROR_INVALID_NAME;
     bool found = false;
-    UacF7::ArchiveRevision candidate{};
+    Uac::ArchiveRevision candidate{};
     // Retain the same complete verification for overwrite decisions in large
     // parents without buffering their entries or accepting ambiguous names.
     const DWORD error = Detail::EnumerateRows(parent, true,
@@ -354,7 +355,7 @@ inline DWORD CaptureChildRevision(HANDLE parent, std::wstring_view child, ULONGL
             if (found)
                 return ERROR_DUP_NAME;
             if ((row.FileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
-                !UacF7::IsNativePlainCopyFile(row.FileAttributes))
+                !Uac::IsNativePlainCopyFile(row.FileAttributes))
                 return ERROR_NOT_SUPPORTED;
             candidate.serial = serial;
             std::memcpy(candidate.fileId, row.FileId.Identifier, sizeof(candidate.fileId));
@@ -399,7 +400,7 @@ inline DWORD Enumerate(HANDLE directory, std::vector<WIN32_FIND_DATAW>& entries)
     });
 }
 
-inline DWORD EnumerateTreeSource(HANDLE directory, std::vector<UacF7::TreeCopySourceEntry>& entries,
+inline DWORD EnumerateTreeSource(HANDLE directory, std::vector<Uac::TreeCopySourceEntry>& entries,
                                  ULONGLONG deadline)
 {
     return Detail::EnumerateRows(directory, true, [&](const FILE_ID_EXTD_DIR_INFO& row, std::wstring_view name) -> DWORD {
@@ -427,7 +428,7 @@ struct SubtreeManifest
 {
     UacDirectoryLeaf::ParentIdentity root;
     std::vector<ManifestEntry> entries;
-    UacF7::DirectoryInventory inventory{};
+    Uac::DirectoryInventory inventory{};
 };
 
 namespace Detail
@@ -439,7 +440,7 @@ inline bool SameId(const FILE_ID_128& first, const FILE_ID_128& second)
 
 struct SizeScan
 {
-    UacF7::DirectorySizeDetails& details;
+    Uac::DirectorySizeDetails& details;
     DWORD cluster = 0;
 };
 
@@ -461,7 +462,7 @@ inline DWORD MeasureFile(HANDLE parent, const ManifestEntry& entry, ULONGLONG se
         if (error || !GetFileInformationByHandleEx(file.get(), FileIdInfo, &identity, sizeof(identity)) ||
             !GetFileInformationByHandleEx(file.get(), FileAttributeTagInfo, &attributes, sizeof(attributes)) ||
             !GetFileInformationByHandleEx(file.get(), FileStandardInfo, &size, sizeof(size)))
-            stored = UacF7::unavailableSize;
+            stored = Uac::unavailableSize;
         else if (identity.VolumeSerialNumber != serial || !SameId(entry.id, identity.FileId) ||
                  (attributes.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) || size.Directory || size.DeletePending ||
                  (attributes.FileAttributes & special) != (entry.attributes & special) ||
@@ -469,21 +470,21 @@ inline DWORD MeasureFile(HANDLE parent, const ManifestEntry& entry, ULONGLONG se
             return ERROR_FILE_INVALID;
         else if (!GetFileInformationByHandleEx(file.get(), FileCompressionInfo, &compression, sizeof(compression)) ||
                  compression.CompressedFileSize.QuadPart < 0)
-            stored = UacF7::unavailableSize;
+            stored = Uac::unavailableSize;
         else
             stored = static_cast<ULONGLONG>(compression.CompressedFileSize.QuadPart);
     }
 
     auto& disk = scan.details.disk;
     const auto add = [](ULONGLONG& total, ULONGLONG value) {
-        if (value >= UacF7::unavailableSize - total)
-            total = UacF7::unavailableSize;
+        if (value >= Uac::unavailableSize - total)
+            total = Uac::unavailableSize;
         else
             total += value;
     };
     add(disk.compressed, stored);
-    if (!scan.cluster || stored == UacF7::unavailableSize)
-        disk.occupied = UacF7::unavailableSize;
+    if (!scan.cluster || stored == Uac::unavailableSize)
+        disk.occupied = Uac::unavailableSize;
     else
     {
         const ULONGLONG padding = (scan.cluster - stored % scan.cluster) % scan.cluster;
@@ -612,7 +613,7 @@ inline DWORD VerifyManifest(HANDLE directory, ULONGLONG deadline, const SubtreeM
 // alias is a zero-size exclusion only after rechecking its listing identity.
 template <typename BeforePage>
 DWORD CheckInventoryCompatibilityAlias(HANDLE root, std::wstring_view relative, ULONGLONG deadline,
-                                       DWORD opened, UacF7::DirectoryInventory& inventory, BeforePage&& beforePage)
+                                       DWORD opened, Uac::DirectoryInventory& inventory, BeforePage&& beforePage)
 {
     if (relative.empty()) return opened;
     HANDLE raw = nullptr;
@@ -640,7 +641,7 @@ DWORD CheckInventoryCompatibilityAlias(HANDLE root, std::wstring_view relative, 
     if (pulseError) return pulseError;
     if (listed != ERROR_NO_MORE_ITEMS || !alias)
         return opened;
-    inventory.flags = UacF7::inventoryCompatibilityAlias;
+    inventory.flags = Uac::inventoryCompatibilityAlias;
     return ERROR_SUCCESS;
 }
 }

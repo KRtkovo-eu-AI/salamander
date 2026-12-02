@@ -1,5 +1,7 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
+| 2026-12-02 | Clarify the protected copy security comment. | Describe the current access policy without a pilot label. | | GPT-6 |
 | 2026-11-15 | Clarify protected copy stream validation. | Document bounded inventory and verified stage writes. | #731 | GPT-6 |
 | 2026-11-15 | Explain protected copy lifetime and staging. | Document the broker's existing I/O and publication boundaries. | | GPT-6 |
 | 2026-11-11 | Keep verified move copies pending with their exact attributes and destination security. | Share read-only rollback and staged publication with F6 overwrite. | | GPT-6.1 Sol |
@@ -44,7 +46,7 @@
 #pragma once
 
 #include "renameleaf.h"
-#include "f7pilot.h"
+#include "uacoperations.h"
 #include "copytreeacl.h"
 #include <objbase.h>
 #include <winioctl.h>
@@ -96,7 +98,7 @@ inline DWORD CheckPlainStreamsAndEa(HANDLE file, bool directory, StreamPolicy po
 
 inline DWORD ReadPlainMetadata(HANDLE file, FILE_BASIC_INFO& basic, bool directory = false,
                               StreamPolicy policy = StreamPolicy::RequireDefault,
-                              DWORD allowedAttributes = UacF7::plainCopyAttributes, bool checkEa = true)
+                              DWORD allowedAttributes = Uac::plainCopyAttributes, bool checkEa = true)
 {
     if (!GetFileInformationByHandleEx(file, FileBasicInfo, &basic, sizeof(basic)))
         return GetLastError();
@@ -365,7 +367,7 @@ inline bool IsNamedDataStream(std::wstring_view suffix)
 
 // Validate the NTFS stream inventory and its total byte budget before the
 // broker opens named streams from the approved source.
-inline DWORD ReadDataStreams(HANDLE file, std::vector<DataStream>& streams, ULONGLONG maxBytes = UacF7::maxPilotCopyBytes)
+inline DWORD ReadDataStreams(HANDLE file, std::vector<DataStream>& streams, ULONGLONG maxBytes = Uac::maxBoundedCopyBytes)
 {
     constexpr size_t maxStreams = 64;
     constexpr size_t headerSize = offsetof(FILE_STREAM_INFO, StreamName);
@@ -439,10 +441,10 @@ inline DWORD OpenDataStream(HANDLE parent, std::wstring_view leaf, const DataStr
         return ERROR_FILE_INVALID;
     const DWORD attributes = basic.FileAttributes;
     const bool supported = nativeAttributes
-        ? UacF7::IsNativePlainCopyFile(attributes) || (preserveStorage &&
-            (UacF7::IsNativeDefaultCopyFile(attributes) || UacF7::IsNativeCompressedCopyFile(attributes)))
-        : UacF7::IsPlainCopyFile(attributes) || (preserveStorage &&
-            (UacF7::IsDefaultCopyFile(attributes) || UacF7::IsCompressedCopyFile(attributes)));
+        ? Uac::IsNativePlainCopyFile(attributes) || (preserveStorage &&
+            (Uac::IsNativeDefaultCopyFile(attributes) || Uac::IsNativeCompressedCopyFile(attributes)))
+        : Uac::IsPlainCopyFile(attributes) || (preserveStorage &&
+            (Uac::IsDefaultCopyFile(attributes) || Uac::IsCompressedCopyFile(attributes)));
     return supported ? ERROR_SUCCESS : ERROR_NOT_SUPPORTED;
 }
 
@@ -451,7 +453,7 @@ class CopySecuritySnapshot
 public:
     DWORD Read(HANDLE file)
     {
-        // The pilot copies discretionary access only. Refuse explicit security
+        // This copy path copies discretionary access only. Refuse explicit security
         // policy that could constrain access beyond the DACL.
         PSECURITY_DESCRIPTOR rawPolicy = nullptr;
         PACL policy = nullptr;
@@ -532,7 +534,7 @@ inline DWORD CopyOverwriteStreams(HANDLE source, const CopySourceLocation& locat
                                   HANDLE connection, ULONGLONG deadline, const CopyProgress* progress = nullptr)
 {
     std::vector<DataStream> inventory;
-    DWORD error = ReadDataStreams(source, inventory, UacF7::maxNativeCopyBytes);
+    DWORD error = ReadDataStreams(source, inventory, Uac::maxNativeCopyBytes);
     if (error)
         return error;
     const bool named = inventory.size() > 1;
@@ -575,8 +577,8 @@ inline DWORD CopyOverwriteStreams(HANDLE source, const CopySourceLocation& locat
     }
 
     std::vector<DataStream> current;
-    if ((error = ReadDataStreams(source, current, UacF7::maxNativeCopyBytes)) || current != inventory ||
-        (error = ReadDataStreams(stage, current, UacF7::maxNativeCopyBytes)) || current != inventory)
+    if ((error = ReadDataStreams(source, current, Uac::maxNativeCopyBytes)) || current != inventory ||
+        (error = ReadDataStreams(stage, current, Uac::maxNativeCopyBytes)) || current != inventory)
         return error ? error : ERROR_FILE_INVALID;
     return ERROR_SUCCESS;
 }
@@ -606,11 +608,11 @@ inline DWORD CopyOpenedFile(HANDLE source, HANDLE targetParent, std::wstring_vie
         return ERROR_INVALID_PARAMETER;
     if ((preserveCompression || copySecurity) && policy == StreamPolicy::IgnoreNamed)
         return ERROR_INVALID_PARAMETER;
-    DWORD allowedAttributes = UacF7::nativeCopyAttributes;
+    DWORD allowedAttributes = Uac::nativeCopyAttributes;
     if (preserveCompression)
-        allowedAttributes = UacF7::nativeCompressedCopyAttributes;
+        allowedAttributes = Uac::nativeCompressedCopyAttributes;
     else if (moveTarget)
-        allowedAttributes = UacF7::crossVolumeMoveAttributes;
+        allowedAttributes = Uac::crossVolumeMoveAttributes;
     else if (location && policy == StreamPolicy::PreserveNamed)
         allowedAttributes |= FILE_ATTRIBUTE_SPARSE_FILE;
     DWORD error = ReadPlainMetadata(source, basic, false, policy, allowedAttributes);
@@ -623,7 +625,7 @@ inline DWORD CopyOpenedFile(HANDLE source, HANDLE targetParent, std::wstring_vie
     USHORT format = COMPRESSION_FORMAT_NONE;
     if (preserveCompression)
     {
-        if (!UacF7::IsNativeCompressedCopyFile(basic.FileAttributes))
+        if (!Uac::IsNativeCompressedCopyFile(basic.FileAttributes))
             return ERROR_NOT_SUPPORTED;
         if ((error = ReadCompression(source, format)) != ERROR_SUCCESS)
             return error;
@@ -633,7 +635,7 @@ inline DWORD CopyOpenedFile(HANDLE source, HANDLE targetParent, std::wstring_vie
     LARGE_INTEGER size{};
     if (!GetFileSizeEx(source, &size))
         return GetLastError();
-    const ULONGLONG maxBytes = moveTarget ? UacF7::maxCrossVolumeMoveBytes : UacF7::maxNativeCopyBytes;
+    const ULONGLONG maxBytes = moveTarget ? Uac::maxCrossVolumeMoveBytes : Uac::maxNativeCopyBytes;
     if (size.QuadPart < 0 || static_cast<ULONGLONG>(size.QuadPart) > maxBytes)
         return ERROR_FILE_TOO_LARGE;
     if (expectedSize != MAXULONGLONG && static_cast<ULONGLONG>(size.QuadPart) != expectedSize)
@@ -702,8 +704,8 @@ inline DWORD CopyOpenedFile(HANDLE source, HANDLE targetParent, std::wstring_vie
         return GetLastError();
     if (targetBasic.FileAttributes & FILE_ATTRIBUTE_ENCRYPTED)
         return ERROR_FILE_ENCRYPTED;
-    if (!UacF7::IsPlainCopyFile(targetBasic.FileAttributes) &&
-        !(preserveCompression && UacF7::IsCompressedCopyFile(targetBasic.FileAttributes)))
+    if (!Uac::IsPlainCopyFile(targetBasic.FileAttributes) &&
+        !(preserveCompression && Uac::IsCompressedCopyFile(targetBasic.FileAttributes)))
         return ERROR_NOT_SUPPORTED;
     if (preserveCompression && (error = SetCompression(target.get(), format)) != ERROR_SUCCESS)
         return error;
@@ -726,7 +728,7 @@ inline DWORD CopyOpenedFile(HANDLE source, HANDLE targetParent, std::wstring_vie
             if (!GetFileInformationByHandleEx(input, FileBasicInfo, &streamBasic, sizeof(streamBasic)))
                 return GetLastError();
             const bool sparseStream = (streamBasic.FileAttributes & FILE_ATTRIBUTE_SPARSE_FILE) != 0;
-            if (!preserveStreamStorage && !UacF7::IsNativeDefaultCopyFile(streamBasic.FileAttributes))
+            if (!preserveStreamStorage && !Uac::IsNativeDefaultCopyFile(streamBasic.FileAttributes))
                 return ERROR_NOT_SUPPORTED;
             const bool verifyStorage = preserveStreamStorage || sparseStream;
             StreamHandle output(nullptr, CloseHandle);
@@ -871,7 +873,7 @@ inline DWORD PublishZipEntry(HANDLE parent, const UacDirectoryLeaf::ParentIdenti
                              std::wstring_view name, const BYTE* bytes, DWORD count, FILETIME modified,
                              HANDLE connection = nullptr, ULONGLONG deadline = MAXULONGLONG)
 {
-    if (!UacDirectoryLeaf::IsComponent(name) || count > UacF7::maxPilotCopyBytes)
+    if (!UacDirectoryLeaf::IsComponent(name) || count > Uac::maxBoundedCopyBytes)
         return ERROR_INVALID_PARAMETER;
     UacDirectoryLeaf::ParentIdentity actual;
     DWORD error = UacDirectoryLeaf::ReadParentIdentity(parent, actual);
@@ -892,7 +894,7 @@ inline DWORD PublishZipEntry(HANDLE parent, const UacDirectoryLeaf::ParentIdenti
         return GetLastError();
     if (basic.FileAttributes & FILE_ATTRIBUTE_ENCRYPTED)
         return ERROR_FILE_ENCRYPTED;
-    if (!UacF7::IsPlainCopyFile(basic.FileAttributes))
+    if (!Uac::IsPlainCopyFile(basic.FileAttributes))
         return ERROR_NOT_SUPPORTED;
     DWORD written = 0;
     if (count && !WriteFile(stage.get(), bytes, count, &written, nullptr))

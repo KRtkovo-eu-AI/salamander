@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Explain same-volume move publication. | Distinguish the verified rename from a cross-volume copy. | | GPT-6 |
 // | 2026-11-11 | Request target attribute writes only for read-only retirement. | Avoid unnecessary access denial for otherwise deletable ordinary targets. | #731 | GPT-6.1 Sol |
 // | 2026-11-11 | Share NTFS backup rename attribute normalization. | Recover a normal target when closing the renamed backup sets Archive. | #731 | GPT-6.1 Sol |
@@ -67,7 +68,7 @@ inline DWORD CheckFile(HANDLE file)
 {
     FILE_BASIC_INFO basic{};
     return UacCopyLeaf::Detail::ReadPlainMetadata(file, basic, false,
-        UacCopyLeaf::StreamPolicy::PreserveNamed, UacF7::nativeCopyAttributes);
+        UacCopyLeaf::StreamPolicy::PreserveNamed, Uac::nativeCopyAttributes);
 }
 
 inline DWORD CheckBackup(HANDLE parent, std::wstring_view name, HANDLE file,
@@ -84,7 +85,7 @@ inline DWORD CheckBackup(HANDLE parent, std::wstring_view name, HANDLE file,
         current.attributes != UacZipUpdate::Detail::AttributesAfterBackupRename(record.target.attributes, current.attributes))
         return ERROR_FILE_INVALID;
     std::vector<UacCopyLeaf::Detail::DataStream> streams;
-    if ((error = UacCopyLeaf::Detail::ReadDataStreams(file, streams, UacF7::maxNativeCopyBytes)))
+    if ((error = UacCopyLeaf::Detail::ReadDataStreams(file, streams, Uac::maxNativeCopyBytes)))
         return error;
     if (streams.size() > 1 && (!verify || !verify(file, false)))
         return ERROR_ACCESS_DENIED;
@@ -241,7 +242,7 @@ inline Result MoveSameVolume(HANDLE sourceParent, const ParentIdentity& expected
     const auto backupName = BackupName(record.nonce);
     if (backupName.empty()) return {ERROR_GEN_FAILURE};
     std::vector<UacCopyLeaf::Detail::DataStream> streams;
-    if ((error = UacCopyLeaf::Detail::ReadDataStreams(target.get(), streams, UacF7::maxNativeCopyBytes))) return {error};
+    if ((error = UacCopyLeaf::Detail::ReadDataStreams(target.get(), streams, Uac::maxNativeCopyBytes))) return {error};
     if (streams.size() > 1 && (!verify || !verify(target.get(), false))) return {ERROR_ACCESS_DENIED};
     if ((error = UacZipUpdate::Detail::DigestReplacement(targetParent, targetLeaf, target.get(), targetRevision,
             true, record.targetDigest, connection, deadline)) ||

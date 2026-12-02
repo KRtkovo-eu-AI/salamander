@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Preserve native viewer sharing for verified reads. | Keep exact identity and no-follow checks for long-lived handles. | #731 | GPT-6 |
 // | 2026-11-15 | Explain scoped viewer reads. | Document identity validation and snapshot limits. | #731 | GPT-6 |
 // | 2026-11-08 | Open a scoped content file relative to a verified directory. | Share read-only validation with the viewer and ZIP. | | GPT-6.1 Sol (Codex) |
@@ -8,7 +9,7 @@
 // | 2026-11-08 | Read one verified file into a bounded viewer snapshot. | Release the elevated file before the viewer opens. | | GPT-6.1 Sol (Codex) |
 #pragma once
 
-#include "f7pilot.h"
+#include "uacoperations.h"
 #include "renameleaf.h"
 #include <memory>
 #include <new>
@@ -106,7 +107,7 @@ inline DWORD ReadVerifiedSnapshot(HANDLE parent, const UacDirectoryLeaf::ParentI
         return error;
     const auto close = [](void* handle) { CloseHandle(handle); };
     const std::unique_ptr<void, decltype(close)> file(opened, close);
-    if (static_cast<ULONGLONG>(size.QuadPart) > UacF7::maxViewerSnapshotBytes)
+    if (static_cast<ULONGLONG>(size.QuadPart) > Uac::maxViewerSnapshotBytes)
         return ERROR_FILE_TOO_LARGE;
 
     std::vector<BYTE> complete;

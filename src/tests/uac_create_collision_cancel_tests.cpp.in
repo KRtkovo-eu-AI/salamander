@@ -12,7 +12,7 @@
 #include <optional>
 #include <string>
 
-namespace UacF7 {
+namespace Uac {
 struct MoveFileIdentity { unsigned long long serial = 0; unsigned char id[16]{}; };
 struct Result { DWORD error = 0; bool unknown = false; };
 struct TransferJobSession {
@@ -48,7 +48,7 @@ CQuadWord operator-(CQuadWord a, CQuadWord b) { a.Value -= b.Value; return a; }
 bool operator>(CQuadWord a, CQuadWord b) { return a.Value > b.Value; }
 const CQuadWord COPY_MIN_FILE_SIZE{};
 struct COperation { int Opcode = 1; DWORD OpFlags = 1, Attr = FILE_ATTRIBUTE_ARCHIVE; std::wstring SourceNameW = L"source", TargetNameW = L"target"; CQuadWord Size{}, FileSize{}; };
-struct CopySourceContext { bool ElevationDeclined = false; std::unique_ptr<UacF7::TransferJobSession> Session; };
+struct CopySourceContext { bool ElevationDeclined = false; std::unique_ptr<Uac::TransferJobSession> Session; };
 struct COperations {
     int Count = 1, CopyMoveConflictMode = 0;
     bool OverwriteOlder = false, CopySecurity = false, CopyAttrs = false;
@@ -56,13 +56,13 @@ struct COperations {
     CQuadWord TotalSize{};
     void AddBytesToTFSandSetProgressSize(CQuadWord, CQuadWord) {}
 };
-struct TreeMerge { UacF7::PreparedTransfer Request; std::string Source, Target; };
+struct TreeMerge { Uac::PreparedTransfer Request; std::string Source, Target; };
 struct CProgressDlgData {
     HANDLE WorkerNotSuspended = nullptr, CancelWorkerEvent = nullptr;
     BOOL* CancelWorker = nullptr;
     bool CnfrmFileOver = true, OverwriteAll = false, SkipAllOverwrite = false, ConflictDecisionInjected = false;
     BOOL ConflictTargetChanged = FALSE;
-    std::list<UacF7::TransferJobSession> TransferJobs;
+    std::list<Uac::TransferJobSession> TransferJobs;
     std::optional<TreeMerge> PendingTreeMerge;
 };
 constexpr int ocCopyFile = 1, CMCM_SCAN_AHEAD = 2;
@@ -81,8 +81,8 @@ int CaclProg(CQuadWord, CQuadWord) { return 0; }
 void SetProgress(HWND, int, int, CProgressDlgData&) {}
 static bool signalCancel = false;
 static DWORD forcedError = ERROR_FILE_EXISTS;
-static UacF7::Result ExecuteWithNativeTransferProgress(UacF7::PreparedTransfer&, HWND, HANDLE event,
-    UacF7::TransferJobSession*, const COperation&, COperations&, CProgressDlgData&, CQuadWord&)
+static Uac::Result ExecuteWithNativeTransferProgress(Uac::PreparedTransfer&, HWND, HANDLE event,
+    Uac::TransferJobSession*, const COperation&, COperations&, CProgressDlgData&, CQuadWord&)
 {
     if (signalCancel) SetEvent(event);
     return {forcedError, false};
@@ -102,9 +102,9 @@ int main()
             COperation op; COperations script; CProgressDlgData data;
             CopySourceContext source;
             data.WorkerNotSuspended = ready; data.CancelWorkerEvent = cancel; data.CancelWorker = &flag;
-            if (planned) { source.Session = std::make_unique<UacF7::TransferJobSession>(); script.CopySource = &source; }
+            if (planned) { source.Session = std::make_unique<Uac::TransferJobSession>(); script.CopySource = &source; }
             else data.TransferJobs.emplace_back();
-            UacF7::PreparedTransfer request; CreateOnlySourceReceipt receipt{}; CQuadWord total{}; DWORD error = 0;
+            Uac::PreparedTransfer request; CreateOnlySourceReceipt receipt{}; CQuadWord total{}; DWORD error = 0;
             signalCancel = cancelled != 0;
             const bool handled = ExecuteWorkerTransfer(nullptr, op, script, total, data, success, request, error, true, &receipt);
             const bool correct = cancelled ? handled && !success && error == ERROR_CANCELLED && !receipt.session &&

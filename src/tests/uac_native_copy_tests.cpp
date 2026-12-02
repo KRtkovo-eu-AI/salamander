@@ -108,7 +108,7 @@ bool AttributesMatch(const std::wstring& path, DWORD expected)
 bool AllowFixture(HANDLE, bool) { return true; }
 bool SelectionCases()
 {
-    using namespace UacF7;
+    using namespace Uac;
     const DWORD compressed = ordinaryAttributes | FILE_ATTRIBUTE_COMPRESSED;
     const DWORD sparse = ordinaryAttributes | FILE_ATTRIBUTE_SPARSE_FILE;
     Check(FileTransferOperation(compressed, false, true, false, true) == Operation::CopyCompressedSecurity &&
@@ -128,8 +128,8 @@ bool SelectionCases()
           IsEligibleTransferSource(ordinaryAttributes, Operation::Move) &&
           !IsEligibleTransferSource(FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_ARCHIVE, Operation::Copy) &&
           NativeCopyByteLimit(Operation::Copy) > (1ULL << 32) &&
-          NativeCopyByteLimit(Operation::CopyEncrypted) == maxPilotCopyBytes &&
-          NativeCopyByteLimit(Operation::WriteZipSelection) == maxPilotCopyBytes,
+          NativeCopyByteLimit(Operation::CopyEncrypted) == maxBoundedCopyBytes &&
+          NativeCopyByteLimit(Operation::WriteZipSelection) == maxBoundedCopyBytes,
           "admit ordinary read-only moves while retaining unsupported storage combinations and snapshot budgets");
     return failures == 0;
 }

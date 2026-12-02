@@ -29,7 +29,7 @@ def main():
     if '@PRODUCTION_SELECTION@' in generated:
         raise RuntimeError('selection extraction failed')
     worker = (ROOT / 'src/worker.cpp').read_text(encoding='utf-8-sig')
-    if worker.count('prompt.kind = UacF7::TransferPromptKind::ThinPlainCopy;') != 1:
+    if worker.count('prompt.kind = Uac::TransferPromptKind::ThinPlainCopy;') != 1:
         raise RuntimeError('thin prompt must be explicitly marked at exactly one call site')
     locales = {'arabic', 'bulgarian', 'chinesesimplified', 'chinesetraditional', 'croatian',
                'czech', 'dutch', 'french', 'german', 'greek', 'hebrew', 'hungarian',

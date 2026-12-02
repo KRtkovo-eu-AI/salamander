@@ -6,6 +6,7 @@
 // | 2026-11-15 | Expose a temporary ZIP viewer read handle. | Keep entry data outside the viewer memory budget. | #731 | GPT-6 |
 // | 2026-11-08 | Track protected archive mode on the panel. | Distinguish manual refresh from background refresh. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-26 | Add a persistent history identity to each tab. | Keep the process-local tab ID available for existing callers. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-15 | Track file access indicators with directory indicators. | Keep the background snapshot independent of plugin data. | #731 | GPT-6 |
 // | 2026-11-15 | Track asynchronous UAC folder indicators per panel. | Avoid filesystem access in the drawing path and preserve plugin ABI. | #731 | GPT-6 |
@@ -53,10 +54,10 @@ struct CExplorerPropertyCache;
 #include <vector>
 #include <memory>
 #include <unordered_map>
-#include "uacbroker/f7pilot.h"
+#include "uacbroker/uacoperations.h"
 
-BOOL ConfirmElevatedFileEdit(HWND owner, const std::wstring& document, const UacF7::ElevatedEditor& editor);
-void LaunchElevatedFileEdit(HWND owner, const std::wstring& document, const UacF7::ElevatedEditor& editor);
+BOOL ConfirmElevatedFileEdit(HWND owner, const std::wstring& document, const Uac::ElevatedEditor& editor);
+void LaunchElevatedFileEdit(HWND owner, const std::wstring& document, const Uac::ElevatedEditor& editor);
 #include "common/zipread.h"
 
 #ifndef SAL_MAX_PATH
@@ -826,7 +827,7 @@ struct CTreeViewAsyncLoadData
 struct CFileListExclusion
 {
     std::wstring Name;
-    UacF7::MoveFileIdentity Identity{};
+    Uac::MoveFileIdentity Identity{};
 };
 
 class CFilesWindow : public CFilesWindowAncestor
@@ -937,8 +938,8 @@ public:
     CBranchViewState* BranchView; // core-owned disk collection, NULL for ordinary panels
     // Each panel owns its scoped read sessions; a cancelled path change retains the previous listing.
     bool ProtectedZip = false;
-    std::unique_ptr<UacF7::ArchiveReadSession> ProtectedZipSession;
-    std::unique_ptr<UacF7::ListingSession> ProtectedListing;
+    std::unique_ptr<Uac::ArchiveReadSession> ProtectedZipSession;
+    std::unique_ptr<Uac::ListingSession> ProtectedListing;
     std::shared_ptr<CUacFolderProbeState> UacFolderProbe;
     std::unordered_map<std::wstring, unsigned> UacDeniedItems; // UI-thread snapshot; never part of plugin data
     ULONG_PTR UacFolderProbeRun = 0;

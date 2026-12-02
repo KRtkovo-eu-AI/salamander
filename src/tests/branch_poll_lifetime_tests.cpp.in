@@ -75,7 +75,7 @@ struct FakeFiles {
 };
 static void StartExplorerSortAsync(FakeFiles*, FakeFiles*, int) { ++sortCalls; }
 
-namespace UacF7 {
+namespace Uac {
 struct ListingSession {
     bool busy = false;
     bool Contains(const std::wstring&) { return true; }
@@ -124,7 +124,7 @@ struct CBranchViewState {
 struct CFilesWindow {
     HWND HWindow = nullptr;
     CBranchViewState* BranchView = nullptr;
-    std::shared_ptr<UacF7::ListingSession> ProtectedListing;
+    std::shared_ptr<Uac::ListingSession> ProtectedListing;
     FakeFiles* Files = nullptr;
     FakeFiles* Dirs = nullptr;
     CFilesWindow() : BranchView(new CBranchViewState), Files(new FakeFiles), Dirs(new FakeFiles) {
@@ -212,7 +212,7 @@ int main() {
     Reset();
     {
         auto* panel = Fixture();
-        panel->ProtectedListing = std::make_shared<UacF7::ListingSession>();
+        panel->ProtectedListing = std::make_shared<Uac::ListingSession>();
         panel->ProtectedListing->busy = true;
         panel->BranchView->Refresh.Cancel();
         panel->BranchView->Refresh.Request(GetTickCount64(), false);

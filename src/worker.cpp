@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
+// | 2026-12-02 | Clarify the scoped F5 overwrite comment. | Describe the active path without a historical pilot label. | | GPT-6 |
 // | 2026-11-15 | Clarify protected worker fallback and dispatch. | Explain scoped retries and native operation handling. | #731 | GPT-6 |
 // | 2026-11-15 | Explain UAC paths in the native worker. | Document approval, handle ownership, and error boundaries. | #731 | GPT-6 |
 // | 2026-11-14 | Preserve native CopyAttrs handling on scoped file handles. | Reuse the F5 worker for attribute-aware copies. | #731 | GPT-6 |
@@ -146,7 +148,7 @@
 
 #include <list>
 #include "common/widepath.h"
-#include "uacbroker/f7pilot.h"
+#include "uacbroker/uacoperations.h"
 
 #include <Aclapi.h>
 #include <Ntsecapi.h>
@@ -628,8 +630,8 @@ COperations::COperations(int base, int delta, char* waitInQueueSubject, char* wa
     BytesPerCluster = 0;
     ClearReadonlyMask = 0xFFFFFFFF;
     InvertRecycleBin = FALSE;
-    AllowPermanentDeletePilot = FALSE;
-    AllowTransferPilot = FALSE;
+    AllowPermanentDeleteBroker = FALSE;
+    AllowTransferBroker = FALSE;
     IgnoreTransferAds = FALSE;
     CanUseRecycleBin = TRUE;
     SameRootButDiffVolume = FALSE;
@@ -1419,7 +1421,7 @@ BOOL COperations::TransitionConflictItem(int index, CCopyMoveItemState from, CCo
 
 void COperations::PublishConflictScanResult(int index, CCopyMoveConflictType type, DWORD attributes,
                                             ULONGLONG size, const FILETIME& writeTime, DWORD volumeSerial,
-                                            ULONGLONG fileIndex, BOOL identityValid, BOOL existed, const UacF7::ArchiveRevision& revision)
+                                            ULONGLONG fileIndex, BOOL identityValid, BOOL existed, const Uac::ArchiveRevision& revision)
 {
     HANDLES(EnterCriticalSection(&ConflictCS));
     if (index >= 0 && index < Count)
@@ -1551,7 +1553,7 @@ BOOL COperations::ResolveConflictSnapshot(const CCopyMoveConflictDecisionSnapsho
         At(index).ScannedTargetAttributes == conflict.TargetAttributes &&
         At(index).ScannedTargetSize == conflict.TargetSize &&
         CompareFileTime(&At(index).ScannedTargetWriteTime, &conflict.TargetWriteTime) == 0 &&
-        UacF7::SameFileRevision(At(index).ScannedTargetRevision, conflict.TargetRevision);
+        Uac::SameFileRevision(At(index).ScannedTargetRevision, conflict.TargetRevision);
     if (valid)
         SetDeferredConflictDecisionLocked(index, decision, applyAll);
     HANDLES(LeaveCriticalSection(&ConflictCS));
@@ -1808,7 +1810,7 @@ void COperations::CompleteConflictItem(int index, BOOL skipped, int throughIndex
 // The ordinary scan may follow a link. Only capture a broker revision from
 // the exact, no-follow object, and bind it to the item the scan displayed.
 static void CaptureScannedOverwriteRevision(const std::wstring& path, const BY_HANDLE_FILE_INFORMATION& observed,
-                                            UacF7::ArchiveRevision& revision)
+                                            Uac::ArchiveRevision& revision)
 {
     HANDLE file = HANDLES_Q(CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
                                         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
@@ -1822,7 +1824,7 @@ static void CaptureScannedOverwriteRevision(const std::wstring& path, const BY_H
         current.dwFileAttributes == observed.dwFileAttributes &&
         current.nFileSizeHigh == observed.nFileSizeHigh && current.nFileSizeLow == observed.nFileSizeLow &&
         CompareFileTime(&current.ftLastWriteTime, &observed.ftLastWriteTime) == 0)
-        UacF7::CaptureOverwriteRevision(file, revision);
+        Uac::CaptureOverwriteRevision(file, revision);
     HANDLES(CloseHandle(file));
 }
 
@@ -1859,9 +1861,9 @@ BOOL COperations::RevalidateConflictItem(int index, CCopyMoveConflictType& confl
                 // injected Scan Ahead decision can reach a broker overwrite.
                 if (valid && op.ScannedTargetRevision.attributes)
                 {
-                    UacF7::ArchiveRevision current;
-                    valid = UacF7::CaptureOverwriteRevision(file, current) &&
-                            UacF7::SameFileRevision(op.ScannedTargetRevision, current);
+                    Uac::ArchiveRevision current;
+                    valid = Uac::CaptureOverwriteRevision(file, current) &&
+                            Uac::SameFileRevision(op.ScannedTargetRevision, current);
                 }
                 HANDLES(CloseHandle(file));
             }
@@ -1961,7 +1963,7 @@ void COperations::RequeueChangedConflictItem(int index)
     DWORD volumeSerial = 0;
     ULONGLONG fileIndex = 0;
     BOOL identityValid = FALSE;
-    UacF7::ArchiveRevision revision;
+    Uac::ArchiveRevision revision;
     HANDLE targetHandle = target.empty() ? INVALID_HANDLE_VALUE :
         HANDLES_Q(CreateFileW(target.c_str(), FILE_READ_ATTRIBUTES,
                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
@@ -2348,17 +2350,17 @@ struct CProgressDlgData
     HANDLE CancelWorkerEvent;
     // Keep approved helper jobs with this operation so compatible items reuse
     // the same scoped session and teardown closes every connection.
-    std::list<UacF7::TransferJobSession> TransferJobs;
+    std::list<Uac::TransferJobSession> TransferJobs;
 #ifdef SAM_UAC_THIN_COPY_TEST
     // The experimental handle transport stays out of the production build.
-    std::list<UacF7::ThinCopySession> ThinCopyJobs;
+    std::list<Uac::ThinCopySession> ThinCopyJobs;
     // Consent, not a broker job: valid only for the displayed exact batch
     // scope and consumed before attempting another broker launch.
-    std::optional<UacF7::TransferJobScope> PendingThinConsent;
+    std::optional<Uac::TransferJobScope> PendingThinConsent;
 #endif
     struct TreeMerge
     {
-        UacF7::PreparedTransfer Request;
+        Uac::PreparedTransfer Request;
         std::string Source, Target;
     };
     std::optional<TreeMerge> PendingTreeMerge;
@@ -2435,9 +2437,9 @@ enum class ThinOpenPhase { Initial, Retry, Probe };
 // A successful FILE_CREATE starts a new target lifetime even if this worker
 // previously transferred data before COPY_AGAIN. Retry and overwrite do not
 // establish the same fresh-object guarantee.
-static void ThinCopyAcceptedTarget(bool& transferStarted, UacF7::ThinOpenKind kind)
+static void ThinCopyAcceptedTarget(bool& transferStarted, Uac::ThinOpenKind kind)
 {
-    if (kind == UacF7::ThinOpenKind::TargetCreate)
+    if (kind == Uac::ThinOpenKind::TargetCreate)
         transferStarted = false;
 }
 
@@ -2450,13 +2452,13 @@ struct CThinCopyWorker
     CProgressDlgData& dialog;
     HWND progress;
     HANDLE* sourceHandle;
-    std::unique_ptr<UacF7::PreparedTransfer> request;
-    UacF7::ThinCopySession* session = nullptr;
-    UacF7::ThinCopySession plannedSession;
+    std::unique_ptr<Uac::PreparedTransfer> request;
+    Uac::ThinCopySession* session = nullptr;
+    Uac::ThinCopySession plannedSession;
     std::shared_ptr<COperations::ThinCopyPlanAnchor> claimedAnchor;
     bool plannedTaken = false;
     int exceptionsAtEntry = std::uncaught_exceptions();
-    UacF7::MoveFileIdentity target{}, earlierSource{};
+    Uac::MoveFileIdentity target{}, earlierSource{};
     bool active = false;
     bool earlierSourceRequired = false;
     bool earlierSourceKnown = false;
@@ -2552,11 +2554,11 @@ struct CThinCopyWorker
     bool SourceContinuityAllowsElevation() const;
     bool TargetContinuityAllowsElevation() const;
     bool EnsurePrepared();
-    HANDLE Open(UacF7::ThinOpenKind kind, bool overlapped);
+    HANDLE Open(Uac::ThinOpenKind kind, bool overlapped);
     bool CancelBeforeElevation();
     bool WaitBeforeElevation();
     DWORD WaitTransferResume() const;
-    HANDLE CancelReceivedHandle(UacF7::ThinOpenKind kind, HANDLE received, DWORD reason = ERROR_CANCELLED);
+    HANDLE CancelReceivedHandle(Uac::ThinOpenKind kind, HANDLE received, DWORD reason = ERROR_CANCELLED);
     bool RememberSource(HANDLE file, bool force = false);
     void RememberTarget(HANDLE file, bool force = false);
     bool ValidateRetriedTarget(HANDLE file);
@@ -2683,7 +2685,7 @@ bool CThinCopyWorker::WaitBeforeElevation()
     return true;
 }
 
-static HANDLE ThinCopyOpened(CThinCopyWorker* context, HANDLE local, UacF7::ThinOpenKind kind,
+static HANDLE ThinCopyOpened(CThinCopyWorker* context, HANDLE local, Uac::ThinOpenKind kind,
                              bool overlapped, ThinOpenPhase phase)
 {
     // LastError is part of the original worker's error flow, including a
@@ -2691,11 +2693,11 @@ static HANDLE ThinCopyOpened(CThinCopyWorker* context, HANDLE local, UacF7::Thin
     const DWORD error = GetLastError();
     if (!context)
         return local;
-    if (context->active && kind == UacF7::ThinOpenKind::TargetCreate)
+    if (context->active && kind == Uac::ThinOpenKind::TargetCreate)
         context->nativeTargetCreated = local != INVALID_HANDLE_VALUE;
     if (local != INVALID_HANDLE_VALUE)
     {
-        if (kind == UacF7::ThinOpenKind::Source)
+        if (kind == Uac::ThinOpenKind::Source)
         {
             // Keep the original identity even if a query temporarily fails.
             // Retry can query a fresh handle; it cannot adopt a replacement.
@@ -2711,9 +2713,9 @@ static HANDLE ThinCopyOpened(CThinCopyWorker* context, HANDLE local, UacF7::Thin
                 return INVALID_HANDLE_VALUE;
             }
         }
-        if (kind == UacF7::ThinOpenKind::TargetCreate)
+        if (kind == Uac::ThinOpenKind::TargetCreate)
             context->RememberTarget(local);
-        if (kind == UacF7::ThinOpenKind::TargetRetry && context->active && !context->Scoped())
+        if (kind == Uac::ThinOpenKind::TargetRetry && context->active && !context->Scoped())
         {
             if ((context->request || context->session) && !context->ValidateRetriedTarget(local))
             {
@@ -2724,7 +2726,7 @@ static HANDLE ThinCopyOpened(CThinCopyWorker* context, HANDLE local, UacF7::Thin
             }
             context->RememberTarget(local, true);
         }
-        if (kind == UacF7::ThinOpenKind::TargetRetry && context->Scoped() &&
+        if (kind == Uac::ThinOpenKind::TargetRetry && context->Scoped() &&
             !context->ValidateRetriedTarget(local))
         {
             const DWORD identityError = GetLastError();
@@ -2735,7 +2737,7 @@ static HANDLE ThinCopyOpened(CThinCopyWorker* context, HANDLE local, UacF7::Thin
         SetLastError(error);
         return local;
     }
-    const bool listedSource = kind == UacF7::ThinOpenKind::Source &&
+    const bool listedSource = kind == Uac::ThinOpenKind::Source &&
         (context->operation.OpFlags & OPFL_UAC_TRANSFER_SOURCE) &&
         (error == ERROR_PATH_NOT_FOUND || error == ERROR_FILE_NOT_FOUND);
     if (context->active && (error == ERROR_ACCESS_DENIED || listedSource))
@@ -2743,8 +2745,8 @@ static HANDLE ThinCopyOpened(CThinCopyWorker* context, HANDLE local, UacF7::Thin
         if (context->CancelBeforeElevation())
             return INVALID_HANDLE_VALUE;
         if (phase == ThinOpenPhase::Initial &&
-            ((kind == UacF7::ThinOpenKind::Source && context->dialog.SkipAllFileOpenIn) ||
-             ((kind == UacF7::ThinOpenKind::TargetCreate || kind == UacF7::ThinOpenKind::TargetOverwrite) && context->dialog.SkipAllFileOpenOut)))
+            ((kind == Uac::ThinOpenKind::Source && context->dialog.SkipAllFileOpenIn) ||
+             ((kind == Uac::ThinOpenKind::TargetCreate || kind == Uac::ThinOpenKind::TargetOverwrite) && context->dialog.SkipAllFileOpenOut)))
         {
             // Let the ordinary open-error handler account for this skipped
             // item. Do not close or alter an already approved batch session.
@@ -2752,7 +2754,7 @@ static HANDLE ThinCopyOpened(CThinCopyWorker* context, HANDLE local, UacF7::Thin
             return INVALID_HANDLE_VALUE;
         }
         HANDLE elevated = context->Open(kind, overlapped);
-        if (elevated != INVALID_HANDLE_VALUE && kind == UacF7::ThinOpenKind::Source)
+        if (elevated != INVALID_HANDLE_VALUE && kind == Uac::ThinOpenKind::Source)
         {
             const bool identified = context->RememberSource(elevated);
             if (!identified || !context->sourceVerified)
@@ -2763,7 +2765,7 @@ static HANDLE ThinCopyOpened(CThinCopyWorker* context, HANDLE local, UacF7::Thin
                 return INVALID_HANDLE_VALUE;
             }
         }
-        if (elevated != INVALID_HANDLE_VALUE && kind != UacF7::ThinOpenKind::TargetCreate)
+        if (elevated != INVALID_HANDLE_VALUE && kind != Uac::ThinOpenKind::TargetCreate)
         {
             const DWORD openError = GetLastError();
             HANDLES_ADD_EX(__otQuiet, TRUE, __htFile, __hoCreateFile, elevated, openError, TRUE);
@@ -2771,9 +2773,9 @@ static HANDLE ThinCopyOpened(CThinCopyWorker* context, HANDLE local, UacF7::Thin
         }
         if (elevated != INVALID_HANDLE_VALUE)
         {
-            if (kind == UacF7::ThinOpenKind::Source)
+            if (kind == Uac::ThinOpenKind::Source)
                 ThinCopyTestSignalPreserve(L"SAM_UAC_TEST_SOURCE_GRANTED_EVENT");
-            else if (kind == UacF7::ThinOpenKind::TargetCreate || kind == UacF7::ThinOpenKind::TargetOverwrite)
+            else if (kind == Uac::ThinOpenKind::TargetCreate || kind == Uac::ThinOpenKind::TargetOverwrite)
                 ThinCopyTestSignalPreserve(L"SAM_UAC_TEST_TARGET_GRANTED_EVENT");
         }
         return elevated;
@@ -2793,7 +2795,7 @@ static DWORD ThinCopyTargetAttributes(CThinCopyWorker* context, DWORD attributes
         return attributes;
     }
     attempted = true;
-    HANDLE probe = ThinCopyOpened(context, INVALID_HANDLE_VALUE, UacF7::ThinOpenKind::TargetProbe,
+    HANDLE probe = ThinCopyOpened(context, INVALID_HANDLE_VALUE, Uac::ThinOpenKind::TargetProbe,
                                   false, ThinOpenPhase::Probe);
     if (probe == INVALID_HANDLE_VALUE)
         return INVALID_FILE_ATTRIBUTES;
@@ -2807,7 +2809,7 @@ static DWORD ThinCopyTargetAttributes(CThinCopyWorker* context, DWORD attributes
 
 static HANDLE ThinCopyOpenRetry(CThinCopyWorker* context, bool overlapped)
 {
-    HANDLE file = context->Open(UacF7::ThinOpenKind::TargetRetry, overlapped);
+    HANDLE file = context->Open(Uac::ThinOpenKind::TargetRetry, overlapped);
     if (file != INVALID_HANDLE_VALUE)
     {
         const DWORD openError = GetLastError();
@@ -2900,23 +2902,23 @@ static HANDLE ThinCopyOpenLocalRetry(CThinCopyWorker* context, bool overlapped)
         HANDLES_Q(CreateFileW(WorkerOperationPathW(op.TargetName, op.TargetNameWValid ? op.TargetNameW.c_str() : NULL).c_str(),
                               GENERIC_WRITE | GENERIC_READ, 0, NULL, OPEN_EXISTING,
                               FILE_FLAG_SEQUENTIAL_SCAN | (overlapped ? FILE_FLAG_OVERLAPPED : 0), NULL)),
-        UacF7::ThinOpenKind::TargetRetry, overlapped, ThinOpenPhase::Retry);
+        Uac::ThinOpenKind::TargetRetry, overlapped, ThinOpenPhase::Retry);
 }
 
 #define THIN_REMEMBER_SOURCE(ctx, file) do { if (ctx) (ctx)->RememberSource((file), true); } while (0)
 #define THIN_SCOPED_TARGET(ctx) ((ctx)->ScopedTarget())
 #define THIN_REMEMBER_TARGET(ctx, file) do { if (ctx) (ctx)->RememberTarget((file), true); } while (0)
-#define THIN_OPEN_SOURCE(ctx, local, overlapped) ThinCopyOpened((ctx), ThinCopyTestDenyOpen((ctx), false) ? ThinCopyTestDeniedHandle() : (local), UacF7::ThinOpenKind::Source, (overlapped), ThinOpenPhase::Initial)
-#define THIN_OPEN_TARGET_CREATE(ctx, local, overlapped) ThinCopyOpened((ctx), (local), UacF7::ThinOpenKind::TargetCreate, (overlapped), ThinOpenPhase::Initial)
-#define THIN_OPEN_TARGET_OVERWRITE(ctx, local, overlapped) ThinCopyOpened((ctx), (local), UacF7::ThinOpenKind::TargetOverwrite, (overlapped), ThinOpenPhase::Initial)
-#define THIN_OPEN_SOURCE_RETRY(ctx, local, overlapped) ThinCopyOpened((ctx), ThinCopyTestDenyReopen((ctx), false) ? ThinCopyTestDeniedHandle() : (local), UacF7::ThinOpenKind::Source, (overlapped), ThinOpenPhase::Retry)
+#define THIN_OPEN_SOURCE(ctx, local, overlapped) ThinCopyOpened((ctx), ThinCopyTestDenyOpen((ctx), false) ? ThinCopyTestDeniedHandle() : (local), Uac::ThinOpenKind::Source, (overlapped), ThinOpenPhase::Initial)
+#define THIN_OPEN_TARGET_CREATE(ctx, local, overlapped) ThinCopyOpened((ctx), (local), Uac::ThinOpenKind::TargetCreate, (overlapped), ThinOpenPhase::Initial)
+#define THIN_OPEN_TARGET_OVERWRITE(ctx, local, overlapped) ThinCopyOpened((ctx), (local), Uac::ThinOpenKind::TargetOverwrite, (overlapped), ThinOpenPhase::Initial)
+#define THIN_OPEN_SOURCE_RETRY(ctx, local, overlapped) ThinCopyOpened((ctx), ThinCopyTestDenyReopen((ctx), false) ? ThinCopyTestDeniedHandle() : (local), Uac::ThinOpenKind::Source, (overlapped), ThinOpenPhase::Retry)
 #define THIN_OPEN_TARGET_RETRY(ctx, local, overlapped) \
     ((ctx) && (ctx)->NativeTarget() ? (local) : \
     ((ctx) && (ctx)->targetCreatedByBroker ? \
         ThinCopyOpenRetry((ctx), (overlapped)) : \
         ((ctx) && ((ctx)->request || (ctx)->session) ? ThinCopyOpenLocalRetry((ctx), (overlapped)) : \
-        ThinCopyOpened((ctx), ThinCopyTestDenyReopen((ctx), true) ? ThinCopyTestDeniedHandle() : (local), UacF7::ThinOpenKind::TargetRetry, (overlapped), ThinOpenPhase::Retry))))
-#define THIN_OPEN_TARGET_PROBE(ctx, local) ThinCopyOpened((ctx), (local), UacF7::ThinOpenKind::TargetProbe, false, ThinOpenPhase::Probe)
+        ThinCopyOpened((ctx), ThinCopyTestDenyReopen((ctx), true) ? ThinCopyTestDeniedHandle() : (local), Uac::ThinOpenKind::TargetRetry, (overlapped), ThinOpenPhase::Retry))))
+#define THIN_OPEN_TARGET_PROBE(ctx, local) ThinCopyOpened((ctx), (local), Uac::ThinOpenKind::TargetProbe, false, ThinOpenPhase::Probe)
 #define THIN_TARGET_ATTRIBUTES(ctx, local, attempted) ThinCopyTargetAttributes((ctx), (local), (attempted))
 #define THIN_DELETE_TARGET(ctx, local) \
     ((ctx) && (ctx)->NativeTarget() ? (local) : \
@@ -2967,7 +2969,7 @@ static BOOL ThinValidateInjectedTarget(CThinCopyWorker* thin, COperation* operat
         if (GetLastError() != ERROR_ACCESS_DENIED || !thin || !thin->active) return FALSE;
     }
     SetLastError(ERROR_ACCESS_DENIED);
-    HANDLE probe = ThinCopyOpened(thin, INVALID_HANDLE_VALUE, UacF7::ThinOpenKind::TargetProbe,
+    HANDLE probe = ThinCopyOpened(thin, INVALID_HANDLE_VALUE, Uac::ThinOpenKind::TargetProbe,
                                   false, ThinOpenPhase::Probe);
     if (probe == INVALID_HANDLE_VALUE)
     {
@@ -2983,9 +2985,9 @@ static BOOL ThinValidateInjectedTarget(CThinCopyWorker* thin, COperation* operat
     bool matches = false, read = false;
     if (!legacyOnly && operation->ScannedTargetRevision.attributes)
     {
-        UacF7::ArchiveRevision current{};
-        read = UacF7::CaptureOverwriteRevision(probe, current);
-        matches = read && UacF7::SameFileRevision(operation->ScannedTargetRevision, current);
+        Uac::ArchiveRevision current{};
+        read = Uac::CaptureOverwriteRevision(probe, current);
+        matches = read && Uac::SameFileRevision(operation->ScannedTargetRevision, current);
     }
     else
     {
@@ -3194,7 +3196,7 @@ void GetFileOverwriteInfo(char* buff, int buffLen, HANDLE file, const char* file
 // A parent listing can provide a complete approved revision even when opening
 // the child for attributes is denied. Show those same facts in the native
 // overwrite dialog; the broker independently rechecks the revision.
-static void GetOverwriteRevisionInfo(char* buff, int buffLen, const UacF7::ArchiveRevision& revision)
+static void GetOverwriteRevisionInfo(char* buff, int buffLen, const Uac::ArchiveRevision& revision)
 {
     ULARGE_INTEGER value{};
     value.QuadPart = static_cast<ULONGLONG>(revision.modified);
@@ -5275,15 +5277,15 @@ static void ThinCopyTestSignalPreserve(const wchar_t* variable)
 
 // Test-only scheduling window: the real UI may cancel before the worker
 // takes ownership. Never wait indefinitely or ignore its cancel event.
-static void ThinCopyTestHandleGate(UacF7::ThinOpenKind kind, HANDLE cancel)
+static void ThinCopyTestHandleGate(Uac::ThinOpenKind kind, HANDLE cancel)
 {
     wchar_t role[16]{};
     const DWORD roleLength = GetEnvironmentVariableW(L"SAM_UAC_TEST_HANDLE_ROLE", role, _countof(role));
     if (!roleLength || roleLength >= _countof(role))
         return;
-    const bool matches = kind == UacF7::ThinOpenKind::Source ? _wcsicmp(role, L"source") == 0 :
-        (kind == UacF7::ThinOpenKind::TargetCreate || kind == UacF7::ThinOpenKind::TargetRetry || kind == UacF7::ThinOpenKind::TargetReopenWrite ||
-         kind == UacF7::ThinOpenKind::TargetOverwrite) &&
+    const bool matches = kind == Uac::ThinOpenKind::Source ? _wcsicmp(role, L"source") == 0 :
+        (kind == Uac::ThinOpenKind::TargetCreate || kind == Uac::ThinOpenKind::TargetRetry || kind == Uac::ThinOpenKind::TargetReopenWrite ||
+         kind == Uac::ThinOpenKind::TargetOverwrite) &&
         _wcsicmp(role, L"target") == 0;
     if (!matches)
         return;
@@ -7203,8 +7205,8 @@ void DoCopyFileLoopAsync(CAsyncCopyParams* asyncPar, HANDLE& in, HANDLE& out, vo
 
 // Broker transfers report through the existing progress dialog so cancellation
 // and visible progress remain coordinated with the native worker.
-static UacF7::Result ExecuteWithNativeTransferProgress(const UacF7::PreparedTransfer& request, HWND progress,
-                                                       HANDLE cancel, UacF7::TransferJobSession* job,
+static Uac::Result ExecuteWithNativeTransferProgress(const Uac::PreparedTransfer& request, HWND progress,
+                                                       HANDLE cancel, Uac::TransferJobSession* job,
                                                        const COperation& op, COperations& script,
                                                        CProgressDlgData& dlgData, const CQuadWord& totalDone)
 {
@@ -7265,8 +7267,8 @@ static UacF7::Result ExecuteWithNativeTransferProgress(const UacF7::PreparedTran
 
 struct CreateOnlySourceReceipt
 {
-    UacF7::MoveFileIdentity source{}, parent{};
-    UacF7::TransferJobSession* session = nullptr;
+    Uac::MoveFileIdentity source{}, parent{};
+    Uac::TransferJobSession* session = nullptr;
     ULONGLONG opening = 0;
 };
 
@@ -7274,7 +7276,7 @@ struct CreateOnlySourceReceipt
 // the operation script, rather than granting the whole application elevation.
 static bool ExecuteWorkerTransfer(HWND progress, const COperation& op, COperations& script,
                                   CQuadWord& totalDone, CProgressDlgData& dlgData, BOOL& success,
-                                  UacF7::PreparedTransfer& request, DWORD& error, bool targetDenied = false,
+                                  Uac::PreparedTransfer& request, DWORD& error, bool targetDenied = false,
                                   CreateOnlySourceReceipt* receipt = nullptr)
 {
     if (receipt) *receipt = {};
@@ -7294,7 +7296,7 @@ static bool ExecuteWorkerTransfer(HWND progress, const COperation& op, COperatio
     const bool singleProbeJob = script.Count == 1 && op.Opcode == ocCopyFile &&
         (op.OpFlags & OPFL_UAC_TRANSFER_ELIGIBLE) && !(op.OpFlags & OPFL_AS_ENCRYPTED) &&
         !(op.Attr & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) &&
-        UacF7::IsNativePlainCopyFile(op.Attr) && !request.IsOverwrite() && !request.IsTree() &&
+        Uac::IsNativePlainCopyFile(op.Attr) && !request.IsOverwrite() && !request.IsTree() &&
         !request.IsDirectoryCopyEntry() && !request.PreservesSecurity() && !request.PreservesCompression() &&
         !request.PreservesEncryption() && !script.OverwriteOlder && !script.CopySecurity && !script.CopyAttrs &&
         script.CopyMoveConflictMode != CMCM_SCAN_AHEAD && dlgData.CnfrmFileOver &&
@@ -7317,7 +7319,7 @@ static bool ExecuteWorkerTransfer(HWND progress, const COperation& op, COperatio
         return false; // Descendants cannot widen the tree or reopen an ended session.
     if (!planned && existing == jobs.end())
     {
-        UacF7::TransferPrompt prompt{merge ? pending->Request : request,
+        Uac::TransferPrompt prompt{merge ? pending->Request : request,
             merge ? pending->Source.c_str() : sourceText.c_str(),
             merge ? pending->Target.c_str() : targetText.c_str(), !merge && targetDenied};
         SendMessage(progress, WM_USER_DIALOG, WORKER_DIALOG_UAC_TRANSFER, reinterpret_cast<LPARAM>(&prompt));
@@ -7369,7 +7371,7 @@ static bool ExecuteWorkerTransfer(HWND progress, const COperation& op, COperatio
             // Opening scope makes no filesystem changes. Never launch an item
             // separately if that session did not open or does not contain it.
             if (opened.error || opened.unknown || !request.IsInJob(*existing))
-                return UacF7::Result{opened.error ? opened.error : ERROR_BROKEN_PIPE, false};
+                return Uac::Result{opened.error ? opened.error : ERROR_BROKEN_PIPE, false};
         }
         return ExecuteWithNativeTransferProgress(request, progress, cancel,
             planned ? planned : existing != jobs.end() ? &*existing : nullptr, op, script, dlgData, totalDone);
@@ -7456,8 +7458,8 @@ bool CThinCopyWorker::Configure(bool isMove, bool copyADS, bool encrypted)
         !script.IgnoreTransferAds && !script.OverwriteOlder && !script.DeferredTransferTarget &&
         (operation.OpFlags & OPFL_UAC_TRANSFER_ELIGIBLE) &&
         !(operation.OpFlags & OPFL_AS_ENCRYPTED) && operation.SourceNameWValid &&
-        operation.TargetNameWValid && (UacF7::IsNativePlainCopyFile(operation.Attr) ||
-            (script.CopyAttrs && UacF7::IsNativeCompressedCopyFile(operation.Attr))) &&
+        operation.TargetNameWValid && (Uac::IsNativePlainCopyFile(operation.Attr) ||
+            (script.CopyAttrs && Uac::IsNativeCompressedCopyFile(operation.Attr))) &&
         !(script.CopySource && script.CopySource->ElevationDeclined);
     return active;
 }
@@ -7506,16 +7508,16 @@ bool CThinCopyWorker::EnsurePrepared()
             SetLastError(ERROR_FILE_INVALID);
             return false;
         }
-        auto candidate = std::make_unique<UacF7::PreparedTransfer>();
+        auto candidate = std::make_unique<Uac::PreparedTransfer>();
         if (!candidate->Prepare(operation.SourceNameW, operation.TargetNameW, operation.FileSize.Value,
-                                UacF7::Operation::Copy, listed ? listed->Request.get() : nullptr, nullptr))
+                                Uac::Operation::Copy, listed ? listed->Request.get() : nullptr, nullptr))
         {
             SetLastError(ERROR_FILE_INVALID);
             return false;
         }
         if (earlierSourceKnown)
         {
-            UacF7::MoveFileIdentity expected{}, parent{};
+            Uac::MoveFileIdentity expected{}, parent{};
             candidate->SourceIdentities(expected, parent);
             sourceVerified = earlierSource.serial == expected.serial &&
                              std::memcmp(earlierSource.id, expected.id, sizeof(expected.id)) == 0;
@@ -7537,7 +7539,7 @@ bool CThinCopyWorker::EnsurePrepared()
     }
 }
 
-HANDLE CThinCopyWorker::Open(UacF7::ThinOpenKind kind, bool overlapped)
+HANDLE CThinCopyWorker::Open(Uac::ThinOpenKind kind, bool overlapped)
 {
     if (!active || terminal)
     {
@@ -7556,13 +7558,13 @@ HANDLE CThinCopyWorker::Open(UacF7::ThinOpenKind kind, bool overlapped)
     }
     // The source handle observed by the worker must be the exact object in
     // the request, including when an overwrite dialog temporarily closed it.
-    if (kind != UacF7::ThinOpenKind::Source &&
+    if (kind != Uac::ThinOpenKind::Source &&
         (!sourceVerified || !sourceHandle || !*sourceHandle || *sourceHandle == INVALID_HANDLE_VALUE))
     {
         SetLastError(ERROR_FILE_INVALID);
         return INVALID_HANDLE_VALUE;
     }
-    if (kind == UacF7::ThinOpenKind::TargetRetry && !targetKnown)
+    if (kind == Uac::ThinOpenKind::TargetRetry && !targetKnown)
     {
         SetLastError(ERROR_FILE_INVALID);
         return INVALID_HANDLE_VALUE;
@@ -7603,7 +7605,7 @@ HANDLE CThinCopyWorker::Open(UacF7::ThinOpenKind kind, bool overlapped)
         try
         {
             it = std::find_if(sessions.begin(), sessions.end(),
-                [&](const UacF7::ThinCopySession& item) { return item.IsOpen() && item.Matches(*request); });
+                [&](const Uac::ThinCopySession& item) { return item.IsOpen() && item.Matches(*request); });
         }
         catch (const std::bad_alloc&)
         {
@@ -7652,9 +7654,9 @@ HANDLE CThinCopyWorker::Open(UacF7::ThinOpenKind kind, bool overlapped)
                             SalPathRemoveExtendedPrefixW(operation.SourceNameW.c_str()).c_str(), CP_UTF8);
                         const auto targetPath = SalWideToMultiBytePath(
                             SalPathRemoveExtendedPrefixW(operation.TargetNameW.c_str()).c_str(), CP_UTF8);
-                        UacF7::TransferPrompt prompt{*request, source.c_str(), targetPath.c_str(),
-                            kind != UacF7::ThinOpenKind::Source};
-                        prompt.kind = UacF7::TransferPromptKind::ThinPlainCopy;
+                        Uac::TransferPrompt prompt{*request, source.c_str(), targetPath.c_str(),
+                            kind != Uac::ThinOpenKind::Source};
+                        prompt.kind = Uac::TransferPromptKind::ThinPlainCopy;
                         SendMessage(progress, WM_USER_DIALOG, WORKER_DIALOG_UAC_TRANSFER,
                                     reinterpret_cast<LPARAM>(&prompt));
                         if (CancelBeforeElevation())
@@ -7716,7 +7718,7 @@ HANDLE CThinCopyWorker::Open(UacF7::ThinOpenKind kind, bool overlapped)
     // Do not start the broker until the worker is resumed and not cancelled.
     if (!WaitBeforeElevation())
         return INVALID_HANDLE_VALUE;
-    const HANDLE openedSource = kind == UacF7::ThinOpenKind::Source
+    const HANDLE openedSource = kind == Uac::ThinOpenKind::Source
         ? INVALID_HANDLE_VALUE : *sourceHandle;
     const bool hadStarted = scopeMayHaveStarted;
     // From this point on a launch may have happened. A matching approval can
@@ -7724,35 +7726,35 @@ HANDLE CThinCopyWorker::Open(UacF7::ThinOpenKind kind, bool overlapped)
     dialog.PendingThinConsent.reset();
     scopeMayHaveStarted = true;
     pendingConsent = false;
-    UacF7::ThinScanEvidence scan{};
-    const bool scanOverwrite = kind == UacF7::ThinOpenKind::TargetOverwrite &&
+    Uac::ThinScanEvidence scan{};
+    const bool scanOverwrite = kind == Uac::ThinOpenKind::TargetOverwrite &&
                                dialog.ConflictDecisionInjected && dialog.InjectedTargetIdentityValid;
     if (scanOverwrite)
     {
         if (operation.ScannedTargetRevision.attributes)
         {
-            scan.kind = UacF7::ThinScanEvidence::Kind::Revision;
+            scan.kind = Uac::ThinScanEvidence::Kind::Revision;
             scan.revision = operation.ScannedTargetRevision;
         }
         else
         {
-            scan.kind = UacF7::ThinScanEvidence::Kind::LegacyIdentity;
+            scan.kind = Uac::ThinScanEvidence::Kind::LegacyIdentity;
             scan.legacyVolume = dialog.InjectedTargetVolumeSerial;
             scan.legacyIndex = dialog.InjectedTargetFileIndex;
         }
     }
-    const bool copyAttrsOpen = script.CopyAttrs && (kind == UacF7::ThinOpenKind::TargetCreate ||
-                                                     kind == UacF7::ThinOpenKind::TargetOverwrite);
+    const bool copyAttrsOpen = script.CopyAttrs && (kind == Uac::ThinOpenKind::TargetCreate ||
+                                                     kind == Uac::ThinOpenKind::TargetOverwrite);
     auto result = session->Open(progress, *request, kind, overlapped, copyAttrsOpen,
-        (kind == UacF7::ThinOpenKind::TargetRetry || kind == UacF7::ThinOpenKind::TargetReopenWrite) ? &target : nullptr,
-        UacF7::ThinOpenedSource{openedSource}, UacF7::ThinCancelEvent{dialog.CancelWorkerEvent},
+        (kind == Uac::ThinOpenKind::TargetRetry || kind == Uac::ThinOpenKind::TargetReopenWrite) ? &target : nullptr,
+        Uac::ThinOpenedSource{openedSource}, Uac::ThinCancelEvent{dialog.CancelWorkerEvent},
         scanOverwrite ? &scan : nullptr);
     // Native CREATE_NEW retries without read access when it was requested
     // only for attributes. Do not retry a declined or uncertain request.
-    if (copyAttrsOpen && kind == UacF7::ThinOpenKind::TargetCreate &&
+    if (copyAttrsOpen && kind == Uac::ThinOpenKind::TargetCreate &&
         result.error == ERROR_ACCESS_DENIED && !result.unknown && !result.declined && session->IsOpen())
         result = session->Open(progress, *request, kind, overlapped, false, nullptr,
-            UacF7::ThinOpenedSource{openedSource}, UacF7::ThinCancelEvent{dialog.CancelWorkerEvent}, nullptr);
+            Uac::ThinOpenedSource{openedSource}, Uac::ThinCancelEvent{dialog.CancelWorkerEvent}, nullptr);
     if (!hadStarted && !brokerHandleDelivered && !targetCreatedByBroker &&
         result.preProbeFailure && result.error != ERROR_SUCCESS && result.error != ERROR_CANCELLED &&
         result.file == INVALID_HANDLE_VALUE &&
@@ -7802,15 +7804,15 @@ HANDLE CThinCopyWorker::Open(UacF7::ThinOpenKind kind, bool overlapped)
         return INVALID_HANDLE_VALUE;
     }
     brokerHandleDelivered = true;
-    if (kind == UacF7::ThinOpenKind::TargetCreate || kind == UacF7::ThinOpenKind::TargetRetry || kind == UacF7::ThinOpenKind::TargetReopenWrite ||
-        kind == UacF7::ThinOpenKind::TargetOverwrite)
+    if (kind == Uac::ThinOpenKind::TargetCreate || kind == Uac::ThinOpenKind::TargetRetry || kind == Uac::ThinOpenKind::TargetReopenWrite ||
+        kind == Uac::ThinOpenKind::TargetOverwrite)
     {
         // The broker returns the created target identity or the same
         // previously recorded identity after a successful reopen.
         target = result.targetIdentity;
         targetKnown = true;
         targetCreatedByBroker = true;
-        if (kind == UacF7::ThinOpenKind::TargetOverwrite)
+        if (kind == Uac::ThinOpenKind::TargetOverwrite)
             nativeTargetOverwrite = false;
     }
     // A valid handle may arrive while cancellation is being signalled. Until
@@ -7829,7 +7831,7 @@ HANDLE CThinCopyWorker::Open(UacF7::ThinOpenKind kind, bool overlapped)
     return result.file;
 }
 
-HANDLE CThinCopyWorker::CancelReceivedHandle(UacF7::ThinOpenKind kind, HANDLE received, DWORD reason)
+HANDLE CThinCopyWorker::CancelReceivedHandle(Uac::ThinOpenKind kind, HANDLE received, DWORD reason)
 {
     // This handle has not yet been registered with HANDLES. Close it exactly
     // once before deciding whether it was the worker's target itself.
@@ -7840,9 +7842,9 @@ HANDLE CThinCopyWorker::CancelReceivedHandle(UacF7::ThinOpenKind kind, HANDLE re
         SetLastError(ERROR_PARTIAL_COPY);
         return INVALID_HANDLE_VALUE;
     }
-    const bool receivedWasTarget = kind == UacF7::ThinOpenKind::TargetCreate ||
-                                   kind == UacF7::ThinOpenKind::TargetRetry || kind == UacF7::ThinOpenKind::TargetReopenWrite ||
-                                   kind == UacF7::ThinOpenKind::TargetOverwrite;
+    const bool receivedWasTarget = kind == Uac::ThinOpenKind::TargetCreate ||
+                                   kind == Uac::ThinOpenKind::TargetRetry || kind == Uac::ThinOpenKind::TargetReopenWrite ||
+                                   kind == Uac::ThinOpenKind::TargetOverwrite;
     // During a source reopen, or metadata probe, the copy worker can still
     // own an exclusive writable output. Its COPY_ERROR path must close it and
     // then perform the identity-bound cleanup; do not race that live handle.
@@ -7859,8 +7861,8 @@ bool CThinCopyWorker::RememberSource(HANDLE file, bool force)
         return !sourceContinuityLost;
     if (force)
         earlierSourceRequired = true;
-    UacF7::MoveFileIdentity actual{};
-    if (!UacF7::CaptureMoveFileIdentity(file, actual))
+    Uac::MoveFileIdentity actual{};
+    if (!Uac::CaptureMoveFileIdentity(file, actual))
         return false;
     if (earlierSourceKnown && (actual.serial != earlierSource.serial ||
         std::memcmp(actual.id, earlierSource.id, sizeof(actual.id)) != 0))
@@ -7874,7 +7876,7 @@ bool CThinCopyWorker::RememberSource(HANDLE file, bool force)
     earlierSourceKnown = true;
     if (!request)
         return true;
-    UacF7::MoveFileIdentity expected{}, parent{};
+    Uac::MoveFileIdentity expected{}, parent{};
     request->SourceIdentities(expected, parent);
     sourceVerified = earlierSource.serial == expected.serial &&
                      std::memcmp(earlierSource.id, expected.id, sizeof(expected.id)) == 0;
@@ -7891,8 +7893,8 @@ void CThinCopyWorker::RememberTarget(HANDLE file, bool force)
     if (active && file && file != INVALID_HANDLE_VALUE && !targetCreatedByBroker && !NativeTarget() &&
         (force || request))
     {
-        UacF7::MoveFileIdentity actual{};
-        if (!UacF7::CaptureMoveFileIdentity(file, actual))
+        Uac::MoveFileIdentity actual{};
+        if (!Uac::CaptureMoveFileIdentity(file, actual))
         {
             if (request || session) suppressLocalCleanup = true;
             return; // keep the last verified identity, never an empty result
@@ -7913,14 +7915,14 @@ void CThinCopyWorker::RememberTarget(HANDLE file, bool force)
 
 bool CThinCopyWorker::ValidateRetriedTarget(HANDLE file)
 {
-    UacF7::MoveFileIdentity actual{};
+    Uac::MoveFileIdentity actual{};
     if (!targetKnown)
     {
         suppressLocalCleanup = true;
         SetLastError(ERROR_FILE_INVALID);
         return false;
     }
-    if (!UacF7::CaptureMoveFileIdentity(file, actual))
+    if (!Uac::CaptureMoveFileIdentity(file, actual))
     {
         suppressLocalCleanup = true;
         return false; // Retry may still prove the unchanged recorded object
@@ -8041,15 +8043,15 @@ static bool TryTransferWithBroker(HWND progress, const COperation& op, COperatio
     const bool eligibleMove = directory
         ? (op.Attr & FILE_ATTRIBUTE_DIRECTORY) && !(op.Attr & FILE_ATTRIBUTE_REPARSE_POINT) &&
               !script.CopyAttrs && !script.CopySecurity
-        : UacF7::IsEligibleMoveFile(op.Attr, script.CopyAttrs, script.CopySecurity);
-    const bool encrypted = !moving && UacF7::IsEncryptedCopyFile(op.Attr);
+        : Uac::IsEligibleMoveFile(op.Attr, script.CopyAttrs, script.CopySecurity);
+    const bool encrypted = !moving && Uac::IsEncryptedCopyFile(op.Attr);
     if (!(op.OpFlags & OPFL_UAC_TRANSFER_ELIGIBLE) || script.OverwriteOlder || dlgData.ConflictDecisionInjected ||
         ((op.OpFlags & OPFL_AS_ENCRYPTED) != 0 && !encrypted) ||
         !op.SourceNameWValid || !op.TargetNameWValid ||
         (directoryCopy ? (op.Attr != FILE_ATTRIBUTE_DIRECTORY || (op.OpFlags & OPFL_COPY_ADS)) :
          moving ? !eligibleMove
-                : (!UacF7::IsEligibleFileCopy(op.Attr, script.CopyAttrs, script.IgnoreTransferAds, script.CopySecurity) ||
-                   op.FileSize.Value > (encrypted ? UacF7::maxPilotCopyBytes : UacF7::maxNativeCopyBytes))))
+                : (!Uac::IsEligibleFileCopy(op.Attr, script.CopyAttrs, script.IgnoreTransferAds, script.CopySecurity) ||
+                   op.FileSize.Value > (encrypted ? Uac::maxBoundedCopyBytes : Uac::maxNativeCopyBytes))))
         return false;
 
     BOOL limited = FALSE;
@@ -8058,7 +8060,7 @@ static bool TryTransferWithBroker(HWND progress, const COperation& op, COperatio
     if (limited)
         return false;
 
-    const UacF7::PreparedLeaf* listedSource = nullptr;
+    const Uac::PreparedLeaf* listedSource = nullptr;
     if (op.OpFlags & OPFL_UAC_TRANSFER_LISTED)
     {
         const auto* listed = ListedTransferSource(op, script);
@@ -8086,17 +8088,17 @@ static bool TryTransferWithBroker(HWND progress, const COperation& op, COperatio
             return false;
     }
 
-    auto operation = UacF7::FileTransferOperation(op.Attr, moving, script.CopyAttrs,
+    auto operation = Uac::FileTransferOperation(op.Attr, moving, script.CopyAttrs,
                                                  script.IgnoreTransferAds, script.CopySecurity);
     if (directoryCopy)
-        operation = UacF7::Operation::CopyDirectoryEntry;
+        operation = Uac::Operation::CopyDirectoryEntry;
     else if (directory)
-        operation = UacF7::Operation::MoveDirectory;
-    UacF7::PreparedTransfer request;
+        operation = Uac::Operation::MoveDirectory;
+    Uac::PreparedTransfer request;
     const ULONGLONG expectedSize = directoryCopy ? 0 : op.FileSize.Value;
     if (!request.Prepare(op.SourceNameW, op.TargetNameW, expectedSize, operation, listedSource, deferred) ||
         (moving && !directory && !request.IsCrossVolumeMove() && !listedSource &&
-         !UacF7::IsNativePlainCopyFile(op.Attr)))
+         !Uac::IsNativePlainCopyFile(op.Attr)))
     {
         if (listedSource || deferred)
             error = ERROR_NOT_SUPPORTED;
@@ -8115,7 +8117,7 @@ static bool TryTransferWithBroker(HWND progress, const COperation& op, COperatio
 // Capture the target for the native conflict decision before asking a broker
 // to replace it; access approval is not itself an overwrite confirmation.
 static bool PrepareWorkerOverwrite(const COperation& op, COperations& script,
-                                   const CProgressDlgData& dlgData, UacF7::PreparedTransfer& request)
+                                   const CProgressDlgData& dlgData, Uac::PreparedTransfer& request)
 {
     if ((op.Opcode != ocCopyFile && op.Opcode != ocMoveFile) || !(op.OpFlags & OPFL_UAC_TRANSFER_ELIGIBLE) ||
         script.OverwriteOlder || script.CopySecurity || script.CopyAttrs ||
@@ -8123,7 +8125,7 @@ static bool PrepareWorkerOverwrite(const COperation& op, COperations& script,
         (dlgData.ConflictDecisionInjected &&
          (dlgData.InjectedConflictType != cmctFileExists || !op.ScannedTargetRevision.attributes)) ||
         !op.SourceNameWValid || !op.TargetNameWValid ||
-        (op.OpFlags & OPFL_AS_ENCRYPTED) || !UacF7::IsNativePlainCopyFile(op.Attr))
+        (op.OpFlags & OPFL_AS_ENCRYPTED) || !Uac::IsNativePlainCopyFile(op.Attr))
         return false;
     BOOL limited = FALSE;
     DWORD limit = 0;
@@ -8135,12 +8137,12 @@ static bool PrepareWorkerOverwrite(const COperation& op, COperations& script,
                                                  listed ? listed->Request.get() : nullptr, op.Opcode == ocMoveFile,
                                                  script.IgnoreTransferAds != FALSE) &&
            (!dlgData.ConflictDecisionInjected ||
-            UacF7::SameFileRevision(op.ScannedTargetRevision, request.Approval().revision));
+            Uac::SameFileRevision(op.ScannedTargetRevision, request.Approval().revision));
 }
 
 enum class SourceOverwriteResult { Unavailable, Failed, Finished, Skipped, Cancelled };
 
-// Narrow pilot: one ordinary F5 item, no scan-ahead or operation-wide
+// This path handles one ordinary F5 item, with no scan-ahead or operation-wide
 // decisions. The broker observes the exact target before the native choice.
 struct SingleProbedOverwritePrompt
 {
@@ -8151,10 +8153,10 @@ struct SingleProbedOverwritePrompt
     DWORD waitError = ERROR_SUCCESS;
 };
 
-static UacF7::ProbedOverwriteDecision PromptSingleProbedOverwrite(void* raw, const UacF7::OverwriteProbeReply& reply)
+static Uac::ProbedOverwriteDecision PromptSingleProbedOverwrite(void* raw, const Uac::OverwriteProbeReply& reply)
 {
     auto& context = *static_cast<SingleProbedOverwritePrompt*>(raw);
-    using Decision = UacF7::ProbedOverwriteDecision;
+    using Decision = Uac::ProbedOverwriteDecision;
     if (*context.cancel) return Decision::Cancel;
     if (!IsWindow(context.window)) return Decision::Disconnected;
     if (reply.target.attributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_READONLY))
@@ -8190,7 +8192,7 @@ static UacF7::ProbedOverwriteDecision PromptSingleProbedOverwrite(void* raw, con
 
 static SourceOverwriteResult TrySingleProbedOverwrite(HWND progress, COperation& op, COperations& script,
                                                        CQuadWord& totalDone, CProgressDlgData& data,
-                                                       const UacF7::OverwriteApproval& prior, DWORD& error,
+                                                       const Uac::OverwriteApproval& prior, DWORD& error,
                                                        bool targetDenied, bool previousUserDecision, const CreateOnlySourceReceipt* receipt = nullptr)
 {
     using Outcome = SourceOverwriteResult;
@@ -8200,7 +8202,7 @@ static SourceOverwriteResult TrySingleProbedOverwrite(HWND progress, COperation&
         !op.SourceNameWValid || !op.TargetNameWValid || script.OverwriteOlder || script.CopySecurity || script.CopyAttrs ||
         data.OverwriteAll || data.SkipAllOverwrite || data.OverwriteHiddenAll || data.SkipAllSystemOrHidden ||
         (op.Attr & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) || (op.OpFlags & OPFL_AS_ENCRYPTED) ||
-        !UacF7::IsNativePlainCopyFile(op.Attr)) return Outcome::Unavailable;
+        !Uac::IsNativePlainCopyFile(op.Attr)) return Outcome::Unavailable;
     HANDLE waits[2] = {data.CancelWorkerEvent, data.WorkerNotSuspended};
     const DWORD waitResult = WaitForMultipleObjects(2, waits, FALSE, INFINITE);
     if (waitResult == WAIT_OBJECT_0 || *data.CancelWorker) { error = ERROR_CANCELLED; return Outcome::Cancelled; }
@@ -8212,7 +8214,7 @@ static SourceOverwriteResult TrySingleProbedOverwrite(HWND progress, COperation&
     if ((op.OpFlags & OPFL_UAC_TRANSFER_LISTED) && (!listed || !listed->Request)) return Outcome::Unavailable;
     try
     {
-        UacF7::PreparedTransfer request;
+        Uac::PreparedTransfer request;
         if (!request.PrepareOverwriteProbe(op.SourceNameW, op.TargetNameW, op.FileSize.Value,
                                            listed ? listed->Request.get() : nullptr, script.IgnoreTransferAds != FALSE))
         {
@@ -8244,7 +8246,7 @@ static SourceOverwriteResult TrySingleProbedOverwrite(HWND progress, COperation&
         const auto targetText = SalWideToMultiBytePath(targetDisplay.c_str(), CP_UTF8);
         if (!planned && existing == jobs.end())
         {
-            UacF7::TransferPrompt consent{request, sourceText.c_str(), targetText.c_str(), true};
+            Uac::TransferPrompt consent{request, sourceText.c_str(), targetText.c_str(), true};
             SendMessage(progress, WM_USER_DIALOG, WORKER_DIALOG_UAC_TRANSFER, reinterpret_cast<LPARAM>(&consent));
             if (*data.CancelWorker)
             { error = ERROR_CANCELLED; return Outcome::Cancelled; }
@@ -8297,16 +8299,16 @@ static SourceOverwriteResult TrySingleProbedOverwrite(HWND progress, COperation&
             SendMessage(progress, WM_USER_DIALOG, WORKER_DIALOG_UAC_DISK_RECOVERY_UNKNOWN, FALSE);
             return Outcome::Cancelled;
         }
-        if (outcome.decision == UacF7::ProbedOverwriteDecision::Unavailable && !outcome.transfer.error)
+        if (outcome.decision == Uac::ProbedOverwriteDecision::Unavailable && !outcome.transfer.error)
             return Outcome::Unavailable;
-        if (outcome.decision == UacF7::ProbedOverwriteDecision::Skip && !outcome.transfer.error)
+        if (outcome.decision == Uac::ProbedOverwriteDecision::Skip && !outcome.transfer.error)
             return Outcome::Skipped;
         if (outcome.transfer.error)
         {
             error = prompt.waitError ? prompt.waitError : outcome.transfer.error;
             return error == ERROR_CANCELLED ? Outcome::Cancelled : Outcome::Failed;
         }
-        if (outcome.decision != UacF7::ProbedOverwriteDecision::Yes) return Outcome::Cancelled;
+        if (outcome.decision != Uac::ProbedOverwriteDecision::Yes) return Outcome::Cancelled;
         totalDone += op.Size;
         const CQuadWord mainWork = max(op.FileSize, COPY_MIN_FILE_SIZE);
         const CQuadWord namedBytes = (op.OpFlags & OPFL_COPY_ADS) != 0 && op.Size > mainWork ? op.Size - mainWork : CQuadWord(0, 0);
@@ -8348,7 +8350,7 @@ static SourceOverwriteResult ConfirmBrokerOverwriteAttributes(HWND progress, con
 // only an identity-bound approved replacement is passed to the helper.
 static SourceOverwriteResult TryOverwriteDeniedSource(HWND progress, COperation& op, COperations& script,
                                                       CQuadWord& totalDone, CProgressDlgData& dlgData,
-                                                      UacF7::OverwriteApproval& approval, DWORD& error, bool targetDenied = false,
+                                                      Uac::OverwriteApproval& approval, DWORD& error, bool targetDenied = false,
                                                       bool previousUserDecision = false)
 {
     using Outcome = SourceOverwriteResult;
@@ -8361,7 +8363,7 @@ static SourceOverwriteResult TryOverwriteDeniedSource(HWND progress, COperation&
         return Outcome::Finished; // The coordinator requeues this item without advancing progress.
     }
 
-    UacF7::PreparedTransfer overwrite;
+    Uac::PreparedTransfer overwrite;
     if (!PrepareWorkerOverwrite(op, script, dlgData, overwrite))
         return TrySingleProbedOverwrite(progress, op, script, totalDone, dlgData, approval, error, targetDenied, previousUserDecision);
     if (!dlgData.ConflictDecisionInjected && dlgData.SkipAllOverwrite)
@@ -8430,7 +8432,7 @@ static SourceOverwriteResult TryOverwriteDeniedSource(HWND progress, COperation&
 
 struct MoveCopyReceipt
 {
-    UacF7::MoveFileIdentity source{}, target{};
+    Uac::MoveFileIdentity source{}, target{};
     bool sourceCaptured = false;
     bool captured = false;
 };
@@ -8476,7 +8478,7 @@ BOOL DoCopyFile(COperation* op, HWND hProgressDlg, void* buffer,
 #else
     const bool originalTransfer = true;
 #endif
-    UacF7::OverwriteApproval approvedOverwrite{};
+    Uac::OverwriteApproval approvedOverwrite{};
     CreateOnlySourceReceipt createOnlyReceipt{};
     bool previousNativeOverwriteConfirmed = false;
     // The source may already be known only through a protected panel, or the
@@ -8739,7 +8741,7 @@ COPY_AGAIN:
                     // Only a denied destination enters the scoped helper path;
                     // all other open failures retain the native error handling.
                     if (originalTransfer && out == INVALID_HANDLE_VALUE && !invalidTgtName &&
-                        (!copyAsEncrypted || UacF7::IsEncryptedCopyFile(op->Attr)) &&
+                        (!copyAsEncrypted || Uac::IsEncryptedCopyFile(op->Attr)) &&
                         !dlgData.SkipAllFileOpenOut && GetLastError() == ERROR_ACCESS_DENIED)
                     {
                         BOOL success = FALSE;
@@ -9146,7 +9148,7 @@ COPY_AGAIN:
                     }
 
                     if (moveReceipt)
-                        moveReceipt->sourceCaptured = UacF7::CaptureMoveFileIdentity(in, moveReceipt->source, true);
+                        moveReceipt->sourceCaptured = Uac::CaptureMoveFileIdentity(in, moveReceipt->source, true);
                     HANDLES(CloseHandle(in));
                     in = NULL;
 
@@ -9251,7 +9253,7 @@ COPY_AGAIN:
                         // prove a deliberately ignored timestamp outcome.
                         if (moveReceipt && moveReceipt->sourceCaptured &&
                             (!script->OverwriteOlder || (!ignoreGetFileTimeErr && !ignoreSetFileTimeErr)))
-                            moveReceipt->captured = UacF7::CaptureMoveFileIdentity(out, moveReceipt->target, true);
+                            moveReceipt->captured = Uac::CaptureMoveFileIdentity(out, moveReceipt->target, true);
 #ifdef SAM_UAC_THIN_COPY_TEST
                         if (!thin.CheckCompletionConnection(IDS_ERRORCHANGINGATTRS))
                             goto COPY_ERROR;
@@ -9493,7 +9495,7 @@ COPY_AGAIN:
                         if (invalidTgtName)
                             err = ERROR_INVALID_NAME;
                         BOOL errDeletingFile = FALSE;
-                        UacF7::PreparedTransfer overwrite;
+                        Uac::PreparedTransfer overwrite;
                         const bool targetExists = err == ERROR_FILE_EXISTS || err == ERROR_ALREADY_EXISTS;
                         // A broker copy to a free name never authorizes a newly found target.
                         const bool brokerTargetAppeared = transferError && targetExists && !isMove && in != INVALID_HANDLE_VALUE;
@@ -10128,7 +10130,7 @@ COPY_AGAIN:
                                                 HANDLES(CloseHandle(in));
                                                 return FALSE;
                                             }
-                                            out = thin.Open(UacF7::ThinOpenKind::TargetReopenWrite, asyncPar->UseAsyncAlg != FALSE);
+                                            out = thin.Open(Uac::ThinOpenKind::TargetReopenWrite, asyncPar->UseAsyncAlg != FALSE);
                                             if (out != INVALID_HANDLE_VALUE)
                                             {
                                                 const DWORD openError = GetLastError();
@@ -10253,7 +10255,7 @@ COPY_AGAIN:
                             std::wstring lockPath = WorkerOperationPathW(op->TargetName, op->TargetNameWValid ? op->TargetNameW.c_str() : NULL);
                             char* caption = LoadStr(errDeletingFile ? IDS_ERRORDELETINGFILE : IDS_ERROROPENINGFILE);
                             const DWORD encryption = op->Attr | (copyAsEncrypted ? FILE_ATTRIBUTE_ENCRYPTED : 0);
-                            const bool efsUnsupported = !isMove && !errDeletingFile && UacF7::IsEfsCopyFailure(encryption, err);
+                            const bool efsUnsupported = !isMove && !errDeletingFile && Uac::IsEfsCopyFailure(encryption, err);
                             if (!efsUnsupported && IsLockRecoveryError(err))
                             {
                                 CFileLockRecoveryDialogData data = { &ret, caption, op->TargetName,
@@ -10305,7 +10307,7 @@ COPY_AGAIN:
 #endif
             if (originalTransfer && !invalidTgtName && !dlgData.SkipAllFileOpenIn &&
                 ((!copyAsEncrypted && err == ERROR_ACCESS_DENIED) ||
-                 (!isMove && UacF7::IsEncryptedCopyFile(op->Attr) && UacF7::IsEfsCopyFailure(op->Attr, err))))
+                 (!isMove && Uac::IsEncryptedCopyFile(op->Attr) && Uac::IsEfsCopyFailure(op->Attr, err))))
             {
                 const auto outcome = !copyAsEncrypted
                     ? TryOverwriteDeniedSource(hProgressDlg, *op, *script, totalDone, dlgData, approvedOverwrite, err)
@@ -10336,7 +10338,7 @@ COPY_AGAIN:
             {
                 char* data[4];
                 data[0] = (char*)&ret;
-                std::string message = !isMove && UacF7::IsEfsCopyFailure(op->Attr, err)
+                std::string message = !isMove && Uac::IsEfsCopyFailure(op->Attr, err)
                                           ? LoadStr(IDS_UAC_COPY_EFS_UNSUPPORTED) : GetErrorText(err);
                 data[1] = LoadStr(IDS_ERROROPENINGFILE);
                 data[2] = op->SourceName;
@@ -10409,7 +10411,7 @@ BOOL DoMoveFile(COperation* op, HWND hProgressDlg, void* buffer,
         MakeCopyWithBackslashIfNeeded(targetNameMvDir, targetNameMvDirCopy);
 
         int autoRetryAttempts = 0;
-        UacF7::OverwriteApproval approvedMoveOverwrite{};
+        Uac::OverwriteApproval approvedMoveOverwrite{};
         CSrcSecurity srcSecurity;
         BOOL srcSecurityErr = FALSE;
         if (!invalidName && script->CopySecurity) // should we copy NTFS security permissions?
@@ -10891,7 +10893,7 @@ BOOL DoMoveFile(COperation* op, HWND hProgressDlg, void* buffer,
                         dlgData.ConflictTargetChanged = TRUE;
                         return TRUE;
                     }
-                    UacF7::PreparedTransfer moveOverwrite;
+                    Uac::PreparedTransfer moveOverwrite;
                     if (PrepareWorkerOverwrite(*op, *script, dlgData, moveOverwrite))
                         approvedMoveOverwrite = moveOverwrite.Approval();
                     WorkerClearReadOnlyW(WorkerOperationPathW(op->TargetName, op->TargetNameWValid ? op->TargetNameW.c_str() : NULL), attr); // make sure it can be deleted ...
@@ -11025,7 +11027,7 @@ BOOL DoMoveFile(COperation* op, HWND hProgressDlg, void* buffer,
             !dlgData.SkipAllMoveErrors)
         {
             DWORD error = ERROR_ACCESS_DENIED;
-            UacF7::OverwriteApproval approval{};
+            Uac::OverwriteApproval approval{};
             const auto outcome = TryOverwriteDeniedSource(hProgressDlg, *op, *script, totalDone, dlgData, approval, error);
             if (outcome == SourceOverwriteResult::Finished || outcome == SourceOverwriteResult::Cancelled)
                 return outcome == SourceOverwriteResult::Finished;
@@ -11053,8 +11055,8 @@ BOOL DoMoveFile(COperation* op, HWND hProgressDlg, void* buffer,
         const bool capture = (op->OpFlags & OPFL_UAC_TRANSFER_ELIGIBLE) && !script->CopyAttrs && !script->CopySecurity &&
                              !copyADS && !copyAsEncrypted &&
                              !(op->OpFlags & (OPFL_SRCPATH_IS_NET | OPFL_TGTPATH_IS_NET)) &&
-                             op->SourceNameWValid && op->TargetNameWValid && UacF7::IsPlainDeleteFile(op->Attr) &&
-                             op->FileSize.Value <= UacF7::maxCrossVolumeMoveBytes;
+                             op->SourceNameWValid && op->TargetNameWValid && Uac::IsPlainDeleteFile(op->Attr) &&
+                             op->FileSize.Value <= Uac::maxCrossVolumeMoveBytes;
         BOOL notError = DoCopyFile(op, hProgressDlg, buffer, script, totalDone,
                                    clearReadonlyMask, &skip, lantasticCheck,
                                    mustDeleteFileBeforeOverwrite, allocWholeFileOnStart,
@@ -11075,7 +11077,7 @@ BOOL DoMoveFile(COperation* op, HWND hProgressDlg, void* buffer,
                 if (!protectedCompletion)
                 {
                     if (verifyLocalDeletion)
-                        err = UacF7::DeleteCopiedMoveSource(sourcePath, WorkerOperationPathW(op->TargetName, op->TargetNameW.c_str()),
+                        err = Uac::DeleteCopiedMoveSource(sourcePath, WorkerOperationPathW(op->TargetName, op->TargetNameW.c_str()),
                                                             receipt.source, receipt.target);
                     else
                         err = DeleteFileW(sourcePath.c_str()) ? ERROR_SUCCESS : GetLastError();
@@ -11092,7 +11094,7 @@ BOOL DoMoveFile(COperation* op, HWND hProgressDlg, void* buffer,
 
                     if (err == ERROR_ACCESS_DENIED && receipt.captured)
                     {
-                        UacF7::PreparedTransfer request;
+                        Uac::PreparedTransfer request;
                         if (request.PrepareMoveCompletion(op->SourceNameW, op->TargetNameW, op->FileSize.Value,
                                                           receipt.source, receipt.target))
                         {
@@ -11803,7 +11805,7 @@ BOOL DoDeleteDir(HWND hProgressDlg, char* name, const CQuadWord& size, COperatio
 
     // if the path ends with a space/dot, we must append '\\'; otherwise SetFileAttributes
     // and RemoveDirectory trim the spaces/dots and operate on a different path
-    const bool exactDelete = script->AllowPermanentDeletePilot && dontUseRecycleBin && operation.SourceNameWValid;
+    const bool exactDelete = script->AllowPermanentDeleteBroker && dontUseRecycleBin && operation.SourceNameWValid;
     const auto exactName = exactDelete ? WorkerOperationPathW(name, operation.SourceNameW.c_str()) : std::wstring{};
     const char* nameRmDir = name;
     char nameRmDirCopy[3 * MAX_PATH];
@@ -12652,7 +12654,7 @@ static LONGLONG MetadataFileTime(const FILETIME& time)
 
 // Metadata and delete retries use a prepared object identity so an accepted
 // dialog cannot silently act on a different entry that replaced the selection.
-static BOOL ExecuteVerifiedWorkerLeaf(HWND progress, const COperation& op, const UacF7::PreparedLeaf* request,
+static BOOL ExecuteVerifiedWorkerLeaf(HWND progress, const COperation& op, const Uac::PreparedLeaf* request,
                                       CProgressDlgData& dlgData, WPARAM promptKind, int errorTitle,
                                       bool shieldedOk = false, bool* nonEmptyDirectory = nullptr,
                                       DWORD preparationError = ERROR_SUCCESS)
@@ -12672,7 +12674,7 @@ static BOOL ExecuteVerifiedWorkerLeaf(HWND progress, const COperation& op, const
             const std::wstring display = SalPathRemoveExtendedPrefixW(op.SourceNameW.c_str());
             const std::string path = SalWideToMultiBytePath(display.c_str(), CP_UTF8);
             const bool acceptedShield = shieldedOk;
-            UacF7::LeafPrompt prompt{*request, path.c_str(), shieldedOk};
+            Uac::LeafPrompt prompt{*request, path.c_str(), shieldedOk};
             prompt.retryDeclined = retryDeclined;
             shieldedOk = false;
             SendMessage(progress, WM_USER_DIALOG, promptKind, reinterpret_cast<LPARAM>(&prompt));
@@ -12711,7 +12713,7 @@ static bool TryDeleteVerifiedLeaf(HWND progress, const COperation& op, COperatio
     // Recheck the worker's actual policy in case it changed after building the script.
     const bool permanent = (dlgData.UseRecycleBin == 0 && !script.InvertRecycleBin) ||
                            ((dlgData.UseRecycleBin == 1 || dlgData.UseRecycleBin == 2) && script.InvertRecycleBin);
-    if (!script.AllowPermanentDeletePilot || !permanent || !op.SourceNameWValid ||
+    if (!script.AllowPermanentDeleteBroker || !permanent || !op.SourceNameWValid ||
         FileNameIsInvalid(op.SourceName, TRUE))
         return false;
 
@@ -12729,8 +12731,8 @@ static bool TryDeleteVerifiedLeaf(HWND progress, const COperation& op, COperatio
     }
     if (op.Opcode == ocDeleteDir && !selected && !listed && !accessDenied)
         return false; // keep the ordinary RemoveDirectory path and its retry behavior
-    UacF7::PreparedLeaf localRequest;
-    const UacF7::PreparedLeaf* request = script.PreparedDeleteRequest.get();
+    Uac::PreparedLeaf localRequest;
+    const Uac::PreparedLeaf* request = script.PreparedDeleteRequest.get();
     bool shielded = false;
     DWORD preparationError = ERROR_SUCCESS;
     if (selected)
@@ -12779,20 +12781,20 @@ static bool TryDeleteVerifiedLeaf(HWND progress, const COperation& op, COperatio
 }
 
 bool BuildBasicMetadataChange(DWORD expected, DWORD desired, const CChangeAttrsData& input,
-                              UacF7::MetadataChange& change)
+                              Uac::MetadataChange& change)
 {
-    constexpr DWORD allowed = UacF7::basicAttributes | FILE_ATTRIBUTE_NORMAL | FILE_ATTRIBUTE_DIRECTORY;
-    const bool specialTimes = input.AllowSpecialMetadataTimes && UacF7::IsSpecialTimestampFile(expected) &&
+    constexpr DWORD allowed = Uac::basicAttributes | FILE_ATTRIBUTE_NORMAL | FILE_ATTRIBUTE_DIRECTORY;
+    const bool specialTimes = input.AllowSpecialMetadataTimes && Uac::IsSpecialTimestampFile(expected) &&
         expected == desired && !input.BasicMetadataSet && !input.BasicMetadataClear &&
         (input.ChangeTimeCreated || input.ChangeTimeAccessed || input.ChangeTimeModified);
-    if (!input.AllowBasicMetadataPilot || (!specialTimes && ((expected | desired) & ~allowed) != 0) ||
+    if (!input.AllowBasicMetadataBroker || (!specialTimes && ((expected | desired) & ~allowed) != 0) ||
         ((expected ^ desired) & FILE_ATTRIBUTE_DIRECTORY) != 0)
         return false;
 
     change = {};
     change.expectedAttributes = expected;
-    const DWORD desiredBasic = desired & UacF7::basicAttributes;
-    if (desiredBasic != (expected & UacF7::basicAttributes))
+    const DWORD desiredBasic = desired & Uac::basicAttributes;
+    if (desiredBasic != (expected & Uac::basicAttributes))
         change.attributes = desiredBasic ? desiredBasic : FILE_ATTRIBUTE_NORMAL;
     if (input.ChangeTimeCreated)
         change.created = MetadataFileTime(input.TimeCreated);
@@ -12809,9 +12811,9 @@ bool BuildBasicMetadataChange(DWORD expected, DWORD desired, const CChangeAttrsD
 // Only eligible basic attributes and times are retried through the helper;
 // unsupported metadata remains on the original error and retry path.
 static bool TryChangeBasicMetadata(HWND progress, COperation& op, const CChangeAttrsData& input,
-                                   CProgressDlgData& dlgData, BOOL& success, UacF7::PreparedLeaf* protectedRequest)
+                                   CProgressDlgData& dlgData, BOOL& success, Uac::PreparedLeaf* protectedRequest)
 {
-    UacF7::MetadataChange change{};
+    Uac::MetadataChange change{};
     const DWORD desired = static_cast<DWORD>(reinterpret_cast<DWORD_PTR>(op.TargetName));
     if (!op.SourceNameWValid || !BuildBasicMetadataChange(op.Attr, desired, input, change))
     {
@@ -12827,7 +12829,7 @@ static bool TryChangeBasicMetadata(HWND progress, COperation& op, const CChangeA
         return true;
     }
 
-    UacF7::PreparedLeaf request;
+    Uac::PreparedLeaf request;
     if (!request.PrepareMetadata(op.SourceNameW, change, {input.BasicMetadataSet, input.BasicMetadataClear}))
         return false;
     success = ExecuteVerifiedWorkerLeaf(progress, op, &request, dlgData,
@@ -13495,10 +13497,10 @@ static BOOL ValidateInjectedTargetIdentity(COperation* operation, CProgressDlgDa
                                             OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
         if (file == INVALID_HANDLE_VALUE)
             return FALSE;
-        UacF7::ArchiveRevision current;
-        const bool captured = UacF7::CaptureOverwriteRevision(file, current);
+        Uac::ArchiveRevision current;
+        const bool captured = Uac::CaptureOverwriteRevision(file, current);
         const DWORD error = captured ? ERROR_SUCCESS : GetLastError();
-        const bool matches = captured && UacF7::SameFileRevision(operation->ScannedTargetRevision, current);
+        const bool matches = captured && Uac::SameFileRevision(operation->ScannedTargetRevision, current);
         HANDLES(CloseHandle(file));
         if (!captured) SetLastError(error ? error : ERROR_GEN_FAILURE);
         else if (!matches) SetLastError(ERROR_FILE_INVALID);
@@ -14408,7 +14410,7 @@ static DWORD WINAPI ConflictScannerBody(void* parameter)
         DWORD attributes = INVALID_FILE_ATTRIBUTES, volumeSerial = 0;
         ULONGLONG size = 0, fileIndex = 0;
         FILETIME writeTime = {};
-        UacF7::ArchiveRevision revision;
+        Uac::ArchiveRevision revision;
         BOOL inspect = op->Opcode == ocCopyFile || op->Opcode == ocMoveFile ||
                        op->Opcode == ocCreateDir;
         if (inspect)
@@ -14709,7 +14711,7 @@ unsigned ThreadWorkerBody(void* parameter)
                 pd.Target = op->TargetName;
                 SetProgressDialog(hProgressDlg, &pd, dlgData);
 
-                UacF7::TransferPrompt prompt{*script->ProtectedTreeTransfer, op->SourceName, op->TargetName, true};
+                Uac::TransferPrompt prompt{*script->ProtectedTreeTransfer, op->SourceName, op->TargetName, true};
                 SendMessage(hProgressDlg, WM_USER_DIALOG, WORKER_DIALOG_UAC_TRANSFER, reinterpret_cast<LPARAM>(&prompt));
                 const DWORD promptWait = WaitForSingleObject(cancelWorkerEvent, 0);
                 DWORD promptWaitError = promptWait == WAIT_FAILED ? GetLastError() : ERROR_INVALID_HANDLE;

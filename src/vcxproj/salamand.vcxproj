@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-11-28 | Include project-workspace path helpers in the core project. | Keep the shared containment implementation visible alongside panel path code. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 | 2026-11-26 | Clear stale installer manifest before runtime-only host staging. | A previous full staging can leave managed-plugin-files.txt that blocks the host build. | | nvidia/nemotron-3.5-super-vl:free |
 | 2026-11-25 | Stage host runtime files without waiting for plug-in binaries. | Keep the TargetDir fix and skip installer inventory during the host build. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
@@ -547,7 +548,7 @@
     </ClCompile>
     <ClCompile Include="..\uacbroker\uacbroker.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <PreprocessorDefinitions>SAM_UAC_F7_HOST;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>SAM_UAC_HOST;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
     <ClCompile Include="..\uacfilelist.cpp">

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-29 | Carry the F7 panel context into evaluation. | Share the same context with the preview and confirmation. | | GPT-6.2-sol |
 // | 2026-11-29 | Add a dedicated variable button to F7. | Reuse the shared dialog resource with a small arrow button. | | GPT-6.2-sol |
 // | 2026-11-29 | Track the conditional F7 preview row. | Resize only the disk directory dialog when a template is present. | | GPT-6.2-sol |
@@ -41,7 +42,7 @@
 #include "filelock.h"
 
 #include "plugins/salamatrix/salamatrix_extensions.h"
-#include "uacbroker/f7pilot.h"
+#include "uacbroker/uacoperations.h"
 
 // Shows one dialog for extensions whose Salamatrix runtime provider or
 // interpreter is missing. A NULL extension id reports every such extension.
@@ -310,7 +311,7 @@ private:
     BOOL CompressedDirty;
     BOOL EncryptedDirty;
 
-    bool (*ElevationShieldProbe)(DWORD, DWORD, const UacF7::MetadataChange&, void*) = nullptr;
+    bool (*ElevationShieldProbe)(DWORD, DWORD, const Uac::MetadataChange&, void*) = nullptr;
     void* ElevationShieldContext = nullptr;
     bool ElevationShieldShown = false;
     bool ElevationShieldAccepted = false;
@@ -347,7 +348,7 @@ public:
     }
 
     // Indeterminate attributes are absent from both masks. The change carries only selected timestamps.
-    void SetElevationShieldProbe(bool (*probe)(DWORD set, DWORD clear, const UacF7::MetadataChange& times, void*),
+    void SetElevationShieldProbe(bool (*probe)(DWORD set, DWORD clear, const Uac::MetadataChange& times, void*),
                                  void* context)
     {
         ElevationShieldProbe = probe;
@@ -454,8 +455,8 @@ class CProgressDialog : public CCommonDialog
 {
     friend class CConflictPromptPresentationGuard;
     // Approved sessions and refusals belong to this operation, not to the application globally.
-    std::list<UacF7::TransferJobSession> TransferJobs;
-    std::vector<UacF7::TransferJobScope> DeclinedDeleteScopes;
+    std::list<Uac::TransferJobSession> TransferJobs;
+    std::vector<Uac::TransferJobScope> DeclinedDeleteScopes;
 
 public:
     CProgressDialog(HWND parent, COperations* script, const char* caption,

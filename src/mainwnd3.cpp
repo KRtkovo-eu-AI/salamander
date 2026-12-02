@@ -5,6 +5,7 @@
 // | 2026-11-28 | Add project-workspace tab actions and preserve their state through tab lifecycle operations. | Expose fixed-root navigation while keeping project settings independent from tab locking. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Route explicit Refresh to protected archives. | Leave background refresh noninteractive. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-29 | Dispatch FS viewer enumeration on the main thread. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
 // | 2026-11-27 | Use the named Internal Viewer configuration entry point. | Avoid coupling viewer navigation to a reassigned numeric page mode. | https://github.com/KRtkovo-eu-AI/salamander/issues/861 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-26 | Activate the live source of a working directory history entry. | Select the correct tab even across panels and detached windows. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
@@ -9077,7 +9078,7 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
                 sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
                 // Associate Windows consent with the invoking window so a
                 // cancelled elevation can restore that window's foreground.
-                const UacF7::ConsentForeground foreground(HWindow);
+                const Uac::ConsentForeground foreground(HWindow);
                 sei.hwnd = foreground.Owner();
                 sei.lpVerb = "runas";
                 sei.lpFile = elevatedApplication;

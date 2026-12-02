@@ -13,6 +13,7 @@
 // | 2026-11-07 | Offer one-file broker rename in the shared panel rename path. | Keep ordinary rename and overwrite semantics while adding explicit consent. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-07 | Connect native F7 to the protected mkdir pilot. | Offer elevation only for a verified existing parent. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-29 | Capture panel context when F7 opens. | Use the active directory, other panel and focused item for template values. | | GPT-6.2-sol |
 // | 2026-11-29 | Open the disk F7 dialog with a variable button. | Keep disk creation wired to the dedicated F7 dialog. | | GPT-6.2-sol |
 // | 2026-11-29 | Pass expanded F7 names to disk creation. | Preserve templates on retry and check elevation against the expanded parent. | | GPT-6.2-sol |
@@ -59,7 +60,7 @@
 
 #include <algorithm>
 #include "fileactionpath.h"
-#include "uacbroker/f7pilot.h"
+#include "uacbroker/uacoperations.h"
 
 #include <new>
 #include <functional>
@@ -1354,32 +1355,32 @@ struct MetadataElevationPreview
     bool protectedScope = false;
     const CChangeAttrDialog* dialog = nullptr;
 
-    static bool Check(DWORD set, DWORD clear, const UacF7::MetadataChange& times, void* context)
+    static bool Check(DWORD set, DWORD clear, const Uac::MetadataChange& times, void* context)
     {
         const auto& preview = *static_cast<MetadataElevationPreview*>(context);
-        constexpr DWORD allowed = UacF7::basicAttributes | FILE_ATTRIBUTE_NORMAL | FILE_ATTRIBUTE_DIRECTORY;
+        constexpr DWORD allowed = Uac::basicAttributes | FILE_ATTRIBUTE_NORMAL | FILE_ATTRIBUTE_DIRECTORY;
         const DWORD desired = (preview.attributes & ~clear) | set;
-        const bool specialTimes = UacF7::IsSpecialTimestampFile(preview.attributes) && preview.dialog &&
+        const bool specialTimes = Uac::IsSpecialTimestampFile(preview.attributes) && preview.dialog &&
             !preview.dialog->AnyAttributeEdited() && desired == preview.attributes &&
             (times.created || times.accessed || times.modified);
         if (preview.path.empty() || (!specialTimes && ((preview.attributes | desired) & ~allowed) != 0))
             return false;
-        UacF7::MetadataChange change = times;
+        Uac::MetadataChange change = times;
         change.expectedAttributes = preview.attributes;
-        const DWORD basic = desired & UacF7::basicAttributes;
-        if (basic != (preview.attributes & UacF7::basicAttributes))
+        const DWORD basic = desired & Uac::basicAttributes;
+        if (basic != (preview.attributes & Uac::basicAttributes))
             change.attributes = basic ? basic : FILE_ATTRIBUTE_NORMAL;
         if (!(change.attributes || change.created || change.accessed || change.modified))
             return false;
         if (ProbeLocalElevationAccess(preview.path, FILE_WRITE_ATTRIBUTES,
                                        (preview.attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) != ERROR_ACCESS_DENIED ||
-            !UacF7::CanOfferElevation())
+            !Uac::CanOfferElevation())
             return false;
         // A normal item must also pass the same identity preparation as the worker.
         // A protected item is prepared through its existing listing only after OK.
-        UacF7::PreparedLeaf request;
-        const UacF7::MetadataJobPolicy policy = specialTimes ? UacF7::MetadataJobPolicy{} :
-            UacF7::MetadataJobPolicy{set & UacF7::basicAttributes, clear & UacF7::basicAttributes};
+        Uac::PreparedLeaf request;
+        const Uac::MetadataJobPolicy policy = specialTimes ? Uac::MetadataJobPolicy{} :
+            Uac::MetadataJobPolicy{set & Uac::basicAttributes, clear & Uac::basicAttributes};
         if (!preview.protectedScope && !request.PrepareMetadata(preview.path, change, policy))
             return false;
         return true;
@@ -1629,7 +1630,7 @@ void CFilesWindow::ChangeAttr(BOOL setCompress, BOOL compressed, BOOL setEncrypt
 
                 // The protected shortcut supports one nonrecursive metadata change.
                 // Recheck the selected row after the dialog has pumped messages.
-                constexpr DWORD metadataAttributes = UacF7::basicAttributes | FILE_ATTRIBUTE_NORMAL | FILE_ATTRIBUTE_DIRECTORY;
+                constexpr DWORD metadataAttributes = Uac::basicAttributes | FILE_ATTRIBUTE_NORMAL | FILE_ATTRIBUTE_DIRECTORY;
                 const bool basicChanged =
                     (chDlg.Archive != 2 && chDlg.Archive != !!(attr & FILE_ATTRIBUTE_ARCHIVE)) ||
                     (chDlg.ReadOnly != 2 && chDlg.ReadOnly != !!(attr & FILE_ATTRIBUTE_READONLY)) ||
@@ -1642,7 +1643,7 @@ void CFilesWindow::ChangeAttr(BOOL setCompress, BOOL compressed, BOOL setEncrypt
                     (basicChanged || chDlg.ChangeTimeCreated || chDlg.ChangeTimeAccessed || chDlg.ChangeTimeModified);
                 const bool singleSpecialTimes = !metadataPreview.path.empty() && !setCompress && !setEncryption &&
                     !chDlg.RecurseSubDirs && !chDlg.AnyAttributeEdited() &&
-                    UacF7::IsSpecialTimestampFile(metadataPreview.attributes) &&
+                    Uac::IsSpecialTimestampFile(metadataPreview.attributes) &&
                     (chDlg.ChangeTimeCreated || chDlg.ChangeTimeAccessed || chDlg.ChangeTimeModified);
                 bool protectedMetadata = metadataPreview.protectedScope && (singleBasicMetadata || singleSpecialTimes);
                 if (protectedMetadata)
@@ -1667,7 +1668,7 @@ void CFilesWindow::ChangeAttr(BOOL setCompress, BOOL compressed, BOOL setEncrypt
                 }
 
                 CChangeAttrsData dlgData{};
-                dlgData.AllowBasicMetadataPilot = !setCompress && !setEncryption && !chDlg.RecurseSubDirs &&
+                dlgData.AllowBasicMetadataBroker = !setCompress && !setEncryption && !chDlg.RecurseSubDirs &&
                                                   (!branchAttributes || singleBasicMetadata || singleSpecialTimes);
                 dlgData.AllowSpecialMetadataTimes = singleSpecialTimes;
                 dlgData.ChangeTimeModified = chDlg.ChangeTimeModified;
@@ -1810,17 +1811,17 @@ void CFilesWindow::ChangeAttr(BOOL setCompress, BOOL compressed, BOOL setEncrypt
                         dlgData.ChangeEncryption = TRUE;
                     }
 
-                    dlgData.BasicMetadataSet = attrsData.AttrOr & UacF7::basicAttributes;
-                    dlgData.BasicMetadataClear = ~attrsData.AttrAnd & ~attrsData.AttrOr & UacF7::basicAttributes;
+                    dlgData.BasicMetadataSet = attrsData.AttrOr & Uac::basicAttributes;
+                    dlgData.BasicMetadataClear = ~attrsData.AttrAnd & ~attrsData.AttrOr & Uac::basicAttributes;
                     if (singleSpecialTimes)
                         dlgData.BasicMetadataSet = dlgData.BasicMetadataClear = 0;
 
                     // Carry shielded OK and the exact metadata policy into the worker request.
-                    const bool shieldedOk = dlgData.AllowBasicMetadataPilot && chDlg.AcceptedShieldedOk();
+                    const bool shieldedOk = dlgData.AllowBasicMetadataBroker && chDlg.AcceptedShieldedOk();
                     DWORD metadataPreparationError = ERROR_SUCCESS;
                     if (protectedMetadata || shieldedOk)
                     {
-                        UacF7::MetadataChange change{};
+                        Uac::MetadataChange change{};
                         const DWORD desired = (metadataPreview.attributes & attrsData.AttrAnd) | attrsData.AttrOr;
                         if (!BuildBasicMetadataChange(metadataPreview.attributes, desired, dlgData, change))
                             metadataPreparationError = ERROR_INVALID_DATA;
@@ -1830,7 +1831,7 @@ void CFilesWindow::ChangeAttr(BOOL setCompress, BOOL compressed, BOOL setEncrypt
 #undef new
 #define RESTORE_NEW_PROTECTED_METADATA_REQUEST
 #endif
-                            script->ProtectedMetadataRequest.reset(new (std::nothrow) UacF7::PreparedLeaf);
+                            script->ProtectedMetadataRequest.reset(new (std::nothrow) Uac::PreparedLeaf);
 #ifdef RESTORE_NEW_PROTECTED_METADATA_REQUEST
 #define new new (_NORMAL_BLOCK, __FILE__, __LINE__)
 #undef RESTORE_NEW_PROTECTED_METADATA_REQUEST
@@ -1839,7 +1840,7 @@ void CFilesWindow::ChangeAttr(BOOL setCompress, BOOL compressed, BOOL setEncrypt
                                 metadataPreparationError = ERROR_NOT_ENOUGH_MEMORY;
                             else
                             {
-                                const UacF7::MetadataJobPolicy policy{dlgData.BasicMetadataSet, dlgData.BasicMetadataClear};
+                                const Uac::MetadataJobPolicy policy{dlgData.BasicMetadataSet, dlgData.BasicMetadataClear};
                                 if (protectedMetadata)
                                 {
                                     if (!ProtectedListing || !ProtectedListing->IsOpen() ||
@@ -1973,7 +1974,7 @@ void CFilesWindow::FindFile()
 {
     CALL_STACK_MESSAGE1("CFilesWindow::FindFile()");
     // Bind Find to the approved panel root before opening its dialog.
-    std::shared_ptr<const UacF7::FindRootIdentity> protectedRoot;
+    std::shared_ptr<const Uac::FindRootIdentity> protectedRoot;
     if (Is(ptDisk))
     {
         if (ProtectedListing)
@@ -1983,7 +1984,7 @@ void CFilesWindow::FindFile()
                 const auto path = SalPathRemoveExtendedPrefixW(GetPathW());
                 if (ProtectedListing->Contains(path))
                 {
-                    auto identity = std::make_shared<UacF7::FindRootIdentity>();
+                    auto identity = std::make_shared<Uac::FindRootIdentity>();
                     const DWORD error = ProtectedListing->CaptureFindRoot(path, *identity);
                     if (error)
                     {
@@ -2328,11 +2329,11 @@ void CFilesWindow::ViewFile(char* name, BOOL altView, DWORD handlerID, int enumF
 
 // A Find result with a captured identity must never fall back to a path-only open.
 static bool PrepareProtectedViewerRead(HWND parent, const std::wstring* candidate,
-                                           UacF7::ListingSession* protectedListing,
-                                           const UacF7::PreparedLeaf* foundView,
+                                           Uac::ListingSession* protectedListing,
+                                           const Uac::PreparedLeaf* foundView,
                                            ViewerReadHandle& readHandle, bool& readable,
                                            int& enumFileNamesSourceUID, int& enumFileNamesLastFileIndex,
-                                           const UacF7::PreparedLeaf* panelView = nullptr,
+                                           const Uac::PreparedLeaf* panelView = nullptr,
                                            bool (*panelStillCurrent)(void*) = nullptr, void* panelContext = nullptr)
 {
     const bool eligible = candidate && candidate->size() > 3 && (*candidate)[1] == L':' &&
@@ -2345,11 +2346,11 @@ static bool PrepareProtectedViewerRead(HWND parent, const std::wstring* candidat
         return foundView == nullptr && panelView == nullptr;
     }
 
-    UacF7::PreparedLeaf request;
+    Uac::PreparedLeaf request;
     // Once a protected identity has been captured it must not be bypassed by
     // reopening a now-readable same-name replacement. Readable panel files
     // use the ordinary path before such a capture is attempted.
-    const UacF7::PreparedLeaf* prepared = foundView ? foundView : panelView;
+    const Uac::PreparedLeaf* prepared = foundView ? foundView : panelView;
     if (!prepared)
     {
         const std::wstring ioName = SalPathAddExtendedPrefixW(candidate->c_str());
@@ -2415,7 +2416,7 @@ static bool PrepareProtectedViewerRead(HWND parent, const std::wstring* candidat
         if (panelStillCurrent && !panelStillCurrent(panelContext))
             return false;
         HANDLE opened = nullptr;
-        const UacF7::Result result = prepared->OpenViewerRead(parent, opened);
+        const Uac::Result result = prepared->OpenViewerRead(parent, opened);
         if (opened == INVALID_HANDLE_VALUE) opened = nullptr;
         readHandle.reset(opened);
         if (panelStillCurrent && !panelStillCurrent(panelContext))
@@ -2529,8 +2530,8 @@ static bool BranchViewerAllowed(int viewerType, bool explicitHandler, const CPlu
 BOOL ViewFileInt(HWND parent, const char* name, BOOL altView, DWORD handlerID, BOOL returnLock,
                  HANDLE& lock, BOOL& lockOwner, BOOL addToHistory, int enumFileNamesSourceUID,
                  int enumFileNamesLastFileIndex, BOOL fromBranchView, const std::wstring* protectedCandidate,
-                 UacF7::ListingSession* protectedListing, const UacF7::PreparedLeaf* foundView, bool deniedParent,
-                 const UacF7::PreparedLeaf* panelView, bool (*panelStillCurrent)(void*), void* panelContext)
+                 Uac::ListingSession* protectedListing, const Uac::PreparedLeaf* foundView, bool deniedParent,
+                 const Uac::PreparedLeaf* panelView, bool (*panelStillCurrent)(void*), void* panelContext)
 {
     BOOL success = FALSE;
     lock = NULL;
@@ -2880,13 +2881,13 @@ static bool NeedsAdministratorForEdit(const std::wstring& path)
 }
 
 // External editors require separate consent; a panel read session is not transferred.
-BOOL ConfirmElevatedFileEdit(HWND owner, const std::wstring& document, const UacF7::ElevatedEditor& editor)
+BOOL ConfirmElevatedFileEdit(HWND owner, const std::wstring& document, const Uac::ElevatedEditor& editor)
 {
     const std::wstring details = document + L"\n\n" + editor.GetExecutable();
     return ConfirmProtectedRead(owner, IDS_UAC_EDIT_ADMIN_TITLE, IDS_UAC_EDIT_ADMIN_CONFIRM, details);
 }
 
-void LaunchElevatedFileEdit(HWND owner, const std::wstring& document, const UacF7::ElevatedEditor& editor)
+void LaunchElevatedFileEdit(HWND owner, const std::wstring& document, const Uac::ElevatedEditor& editor)
 {
     const DWORD error = editor.Launch(owner, document);
     if (error && error != ERROR_CANCELLED)
@@ -3089,7 +3090,7 @@ void CFilesWindow::EditFile(char* name, DWORD handlerID, COpenEditorData* found)
 
             if (NeedsAdministratorForEdit(protectedCandidate))
             {
-                UacF7::ElevatedEditor panelEditor;
+                Uac::ElevatedEditor panelEditor;
                 auto& elevated = found ? found->Editor : panelEditor;
                 const bool ready = elevated.Prepare(Salamander::ViewerPaths::Decode(expCommand.Data()));
                 if (found)
@@ -3521,7 +3522,7 @@ void CFilesWindow::OnViewFileWith(int index)
                             FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
                         const DWORD localError = local == INVALID_HANDLE_VALUE ? GetLastError() : ERROR_SUCCESS;
                         if (local != INVALID_HANDLE_VALUE) HANDLES(CloseHandle(local));
-                        UacF7::PreparedLeaf prepared;
+                        Uac::PreparedLeaf prepared;
                         const DWORD error = localError == ERROR_ACCESS_DENIED ?
                             ProtectedListing->PrepareViewer(path, prepared, file.Attr) : ERROR_SUCCESS;
                         if (guard.IsCurrent())
@@ -3950,7 +3951,7 @@ void CFilesWindow::CreateDir(CFilesWindow* target)
                         templateContext);
         std::string submittedTemplate;
         MkdirElevationPreview preview{templateContext, {}, false};
-        if (UacF7::CanOfferElevation())
+        if (Uac::CanOfferElevation())
             dlg.SetElevationShieldProbe(MkdirElevationPreview::Check, &preview);
 
     CREATE_AGAIN:
@@ -4076,7 +4077,7 @@ void CFilesWindow::CreateDir(CFilesWindow* target)
                     if (!result.Created && result.Error == ERROR_ACCESS_DENIED && !createdParent)
                     {
                         // Prepare the exact parent and leaf before privileged creation.
-                        UacF7::PreparedLeaf request;
+                        Uac::PreparedLeaf request;
                         const bool prepared = inProtectedListing ?
                             (ProtectedListing && ProtectedListing->PrepareMkdir(listedPath, request) == ERROR_SUCCESS) :
                             request.Prepare(pathW);
@@ -4519,7 +4520,7 @@ void CFilesWindow::RenameFileInternalW(CFileData* f, const std::wstring& newName
     if (err == ERROR_ACCESS_DENIED && (!isDir || link || directoryRename))
     {
         // Bind rename consent to the selected item, not an unverified path.
-        UacF7::PreparedLeaf request;
+        Uac::PreparedLeaf request;
         bool prepared = false;
         const std::wstring listedSource = SalPathRemoveExtendedPrefixW(srcPath.c_str());
         if (!link && ProtectedListing && ProtectedListing->Contains(listedSource))
@@ -5024,7 +5025,7 @@ void CFilesWindow::RenameFile(int specialIndex)
 
             // Probe the selected object and its parent before showing the rename dialog's shield.
             std::wstring shieldedSource;
-            if ((f->Attr & FILE_ATTRIBUTE_REPARSE_POINT) == 0 && UacF7::CanOfferElevation())
+            if ((f->Attr & FILE_ATTRIBUTE_REPARSE_POINT) == 0 && Uac::CanOfferElevation())
             {
                 std::wstring source = GetItemFullPathW(*f);
                 const DWORD sourceAccess = ProbeLocalElevationAccess(source, DELETE, isDir != FALSE);

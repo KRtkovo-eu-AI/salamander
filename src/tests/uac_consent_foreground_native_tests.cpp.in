@@ -72,7 +72,7 @@ static LRESULT sendTimeout(HWND h, UINT m, WPARAM w, LPARAM l, UINT flags, UINT 
 #define PostMessageW post
 
 @@IS_OWNED@@
-namespace UacF7 {
+namespace Uac {
 @@CLASS@@
 @@METHODS@@
 }
@@ -80,7 +80,7 @@ namespace UacF7 {
 #include "uac_thin_foreground.h"
 static bool ThinConsentReturned=false;
 static BOOL runThinHandler(HWND HWindow, WPARAM wParam, LPARAM lParam) {
-    switch (UacF7::restoreThinProgressForegroundMessage) {
+    switch (Uac::restoreThinProgressForegroundMessage) {
 @@THIN_HANDLER@@
     }
     return FALSE;
@@ -100,78 +100,78 @@ static void reset() {
 #endif
 }
 static void add(HWND h, DWORD pid, DWORD tid) { FakeWindow w; w.pid=pid; w.thread=tid; windows[h]=w; }
-static void deliver() { UacF7::RestoreConsentForeground(postedOwner, reinterpret_cast<HWND>(postedForeground), static_cast<DWORD>(postedInput)); }
+static void deliver() { Uac::RestoreConsentForeground(postedOwner, reinterpret_cast<HWND>(postedForeground), static_cast<DWORD>(postedInput)); }
 int main() {
     const HWND progress=window(1), other=window(2), popup=window(3), mainWindow=window(4);
     reset(); add(progress,10,1); add(other,11,8); gForeground=progress;
-    { UacF7::ConsentForeground c(progress); gForeground=other; c.Restore(); }
+    { Uac::ConsentForeground c(progress); gForeground=other; c.Restore(); }
     expect(activateCount==1 && activated==progress, "same-thread consent restores original progress when no input intervened");
     reset(); add(progress,10,1); add(other,11,8); add(popup,10,1); windows[popup].owner=progress; windows[progress].popup=popup; gForeground=progress;
-    { UacF7::ConsentForeground c(progress); gForeground=other; c.Restore(); }
+    { Uac::ConsentForeground c(progress); gForeground=other; c.Restore(); }
     expect(activateCount==1 && activated==popup, "active owned modal dialog has priority over owner");
     reset(); add(progress,10,1); add(other,11,8); gForeground=other;
-    { UacF7::ConsentForeground c(progress); c.Restore(); }
+    { Uac::ConsentForeground c(progress); c.Restore(); }
     expect(activateCount==0 && postCount==0, "unrelated foreground before consent is never stolen");
     reset(); add(progress,10,2); add(other,11,8); gForeground=progress;
-    { UacF7::ConsentForeground c(progress); gForeground=other; c.Restore(); }
+    { Uac::ConsentForeground c(progress); gForeground=other; c.Restore(); }
     expect(postCount==1 && postedOwner==progress && activateCount==0, "cross-thread restore schedules only to owner");
     currentThread=2; deliver();
     expect(activateCount==1 && activated==progress, "unchanged foreground and input permit queued restore");
     reset(); add(progress,10,2); add(other,11,8); add(mainWindow,10,2); gForeground=progress;
-    { UacF7::ConsentForeground c(progress); gForeground=other; c.Restore(); }
+    { Uac::ConsentForeground c(progress); gForeground=other; c.Restore(); }
     currentThread=2; gForeground=mainWindow; deliver();
     expect(activateCount==0, "changed foreground before queued delivery is respected");
     reset(); add(progress,10,2); add(other,11,8); gForeground=progress;
-    { UacF7::ConsentForeground c(progress); gForeground=other; c.Restore(); }
+    { Uac::ConsentForeground c(progress); gForeground=other; c.Restore(); }
     currentThread=2; ++inputTime; deliver();
     expect(activateCount==0, "new user input before queued delivery prevents focus theft");
     reset(); add(progress,10,2); add(other,11,8); gForeground=progress;
-    { UacF7::ConsentForeground c(progress); gForeground=other; c.Restore(); }
+    { Uac::ConsentForeground c(progress); gForeground=other; c.Restore(); }
     currentThread=2; windows.erase(progress); deliver();
     expect(activateCount==0, "destroyed progress window cannot be activated by stale queued delivery");
     reset(); add(progress,10,1); add(other,11,8); gForeground=progress;
-    { UacF7::ConsentForeground c(progress); gForeground=other; windows[progress].visible=false; c.Restore(); }
+    { Uac::ConsentForeground c(progress); gForeground=other; windows[progress].visible=false; c.Restore(); }
     expect(activateCount==0, "hidden progress window is not activated");
     reset(); add(progress,10,1); add(other,11,8); gForeground=progress;
-    { UacF7::ConsentForeground c(progress); gForeground=other; windows[progress].iconic=true; c.Restore(); }
+    { Uac::ConsentForeground c(progress); gForeground=other; windows[progress].iconic=true; c.Restore(); }
     expect(activateCount==0, "minimized progress window is not activated");
     reset(); add(progress,10,1); add(other,11,8); gForeground=progress;
-    { UacF7::ConsentForeground c(progress); gForeground=other; windows[progress].enabled=false; c.Restore(); }
+    { Uac::ConsentForeground c(progress); gForeground=other; windows[progress].enabled=false; c.Restore(); }
     expect(activateCount==0, "disabled owner without an enabled popup is not activated");
     reset(); add(progress,10,1); add(other,11,8); gForeground=progress;
-    { UacF7::ConsentForeground c(progress); gForeground=other; inputWorks=false; c.Restore(); }
+    { Uac::ConsentForeground c(progress); gForeground=other; inputWorks=false; c.Restore(); }
     expect(activateCount==0 && postCount==0, "unavailable last-input information fails closed");
 #ifdef HAS_THIN_FOCUS
     reset(); add(progress,10,1); add(other,11,8); gForeground=progress;
-    { UacF7::ConsentForeground c(progress); gForeground=other; c.RestoreThinProgress(); }
-    expect(sendCount==1 && timeoutSendCount==0 && postCount==0 && sentOwner==progress && sentMessage==UacF7::restoreThinProgressForegroundMessage,
+    { Uac::ConsentForeground c(progress); gForeground=other; c.RestoreThinProgress(); }
+    expect(sendCount==1 && timeoutSendCount==0 && postCount==0 && sentOwner==progress && sentMessage==Uac::restoreThinProgressForegroundMessage,
            "same-thread thin restore uses direct synchronous delivery only");
     reset(); add(progress,10,2); add(other,11,8); gForeground=progress;
-    { UacF7::ConsentForeground c(progress); gForeground=other; c.RestoreThinProgress(); }
-    expect(timeoutSendCount==1 && sendCount==0 && postCount==0 && sentOwner==progress && sentMessage==UacF7::restoreThinProgressForegroundMessage && timeoutValue>0 && timeoutValue<=1000 && (timeoutFlags & SMTO_ABORTIFHUNG),
+    { Uac::ConsentForeground c(progress); gForeground=other; c.RestoreThinProgress(); }
+    expect(timeoutSendCount==1 && sendCount==0 && postCount==0 && sentOwner==progress && sentMessage==Uac::restoreThinProgressForegroundMessage && timeoutValue>0 && timeoutValue<=1000 && (timeoutFlags & SMTO_ABORTIFHUNG),
            "cross-thread thin restore uses one bounded synchronous delivery");
     expect(reinterpret_cast<HWND>(sentForeground)==other && static_cast<DWORD>(sentInput)==100,
            "thin delivery carries observed foreground and input timestamp");
     reset(); add(progress,10,2); add(other,11,8); gForeground=progress; sendWorks=false;
-    { UacF7::ConsentForeground c(progress); gForeground=other; c.RestoreThinProgress(); }
+    { Uac::ConsentForeground c(progress); gForeground=other; c.RestoreThinProgress(); }
     expect(timeoutSendCount==1 && postCount==0 && activateCount==0,
            "timed out delivery does not post an unguarded fallback");
     reset(); add(progress,10,2); add(other,11,8); gForeground=progress;
-    { UacF7::ConsentForeground c(progress); windows.erase(progress); gForeground=other; c.RestoreThinProgress(); }
+    { Uac::ConsentForeground c(progress); windows.erase(progress); gForeground=other; c.RestoreThinProgress(); }
     expect(timeoutSendCount==0 && postCount==0 && sendCount==0,
            "destroyed progress is not sent a restoration request");
     reset(); add(progress,10,2); add(other,11,8); gForeground=other;
-    { UacF7::ConsentForeground c(progress); c.RestoreThinProgress(); }
+    { Uac::ConsentForeground c(progress); c.RestoreThinProgress(); }
     expect(timeoutSendCount==0 && postCount==0 && sendCount==0,
            "background app does not request thin restoration");
 #endif
 #ifdef HAS_THIN_FOCUS
     reset(); add(progress,10,2); add(mainWindow,10,2); add(other,11,8); gForeground=progress;
-    { UacF7::ConsentForeground c(progress); gForeground=mainWindow; c.RestoreThinProgress(); }
+    { Uac::ConsentForeground c(progress); gForeground=mainWindow; c.RestoreThinProgress(); }
     expect(timeoutSendCount==0 && sendCount==0 && postCount==0,
            "another active window in the same process is not displaced");
     reset(); add(progress,10,2); add(popup,10,2); windows[popup].owner=progress; gForeground=progress;
-    { UacF7::ConsentForeground c(progress); gForeground=popup; c.RestoreThinProgress(); }
+    { Uac::ConsentForeground c(progress); gForeground=popup; c.RestoreThinProgress(); }
     expect(timeoutSendCount==0 && sendCount==0 && postCount==0,
            "active same-process modal popup is not displaced");
     reset(); add(progress,10,1); add(other,11,8); gForeground=other;

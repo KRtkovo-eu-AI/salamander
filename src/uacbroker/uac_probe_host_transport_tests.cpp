@@ -5,7 +5,7 @@
 // Executes the host transport on a real local pipe. The peer is a test double;
 // installation checks, broker dispatcher, authentication, UAC and UI are not exercised.
 
-#define SAM_UAC_F7_HOST
+#define SAM_UAC_HOST
 #include "uacbroker.cpp"
 #include <thread>
 
@@ -15,8 +15,8 @@ enum class Scenario { DropStatus, DropReply, ShortReply, BadVersion, BadIdentity
 
 struct Outcome
 {
-    UacF7::Result result{};
-    UacF7::OverwriteProbeReply reply{};
+    Uac::Result result{};
+    Uac::OverwriteProbeReply reply{};
     DWORD peerError = ERROR_SUCCESS;
     bool receivedRequest = false;
     bool receivedNonce = false;
@@ -39,7 +39,7 @@ bool Run(Scenario scenario, Outcome& outcome)
     header.serial = 7; header.targetSerial = 9; header.copySize = 3;
     header.parentId.Identifier[0] = 1; header.sourceId.Identifier[0] = 2; header.targetParentId.Identifier[0] = 3;
     std::wstring payload = L"read-only-fixture";
-    UacF7::ArchiveRevision target{};
+    Uac::ArchiveRevision target{};
     target.serial = 9; target.fileId[0] = 4; target.size = 8; target.attributes = FILE_ATTRIBUTE_ARCHIVE;
     GUID nonce{}; nonce.Data1 = 11;
 
@@ -54,7 +54,7 @@ bool Run(Scenario scenario, Outcome& outcome)
         outcome.receivedRequest = request.operation == header.operation && body == payload;
         if (scenario == Scenario::CommitDrop)
         {
-            UacF7::ArchiveRevision received{};
+            Uac::ArchiveRevision received{};
             GUID receivedNonce{};
             outcome.peerError = TransferRequest(peer.get(), &received, sizeof(received), false, deadline);
             if (!outcome.peerError) outcome.peerError = TransferRequest(peer.get(), &receivedNonce, sizeof(receivedNonce), false, deadline);
@@ -66,7 +66,7 @@ bool Run(Scenario scenario, Outcome& outcome)
         DWORD status = scenario == Scenario::Failure ? ERROR_ACCESS_DENIED : ERROR_SUCCESS;
         outcome.peerError = TransferRequest(peer.get(), &status, sizeof(status), true, deadline);
         if (outcome.peerError || scenario == Scenario::DropReply) { peer.reset(); return; }
-        UacF7::OverwriteProbeReply reply{};
+        Uac::OverwriteProbeReply reply{};
         if (status == ERROR_SUCCESS)
         {
             reply.present = 1; reply.nonce = nonce;
@@ -87,10 +87,10 @@ bool Run(Scenario scenario, Outcome& outcome)
     });
     HANDLE connection = server.release();
     if (scenario == Scenario::CommitDrop)
-        outcome.result = UacF7::RepeatTransferJob(connection, header, payload, &target, sizeof(target),
+        outcome.result = Uac::RepeatTransferJob(connection, header, payload, &target, sizeof(target),
                                                    nullptr, nullptr, nullptr, nullptr, nullptr, &nonce);
     else
-        outcome.result = UacF7::RepeatTransferJob(connection, header, payload, nullptr, 0,
+        outcome.result = Uac::RepeatTransferJob(connection, header, payload, nullptr, 0,
                                                    nullptr, nullptr, nullptr, nullptr, &outcome.reply);
     outcome.open = connection != nullptr;
     if (connection) CloseHandle(connection);
@@ -111,10 +111,10 @@ bool RunPrecancelled()
     if (!peer || !cancel || Connect(server.get(), GetTickCount64() + timeoutMs)) return false;
     RequestHeader header{}; header.operation = Operation::CopyOverwrite;
     std::wstring payload = L"precancelled";
-    UacF7::ArchiveRevision target{};
+    Uac::ArchiveRevision target{};
     GUID nonce{}; nonce.Data1 = 11;
     HANDLE connection = server.release();
-    const auto result = UacF7::RepeatTransferJob(connection, header, payload, &target, sizeof(target),
+    const auto result = Uac::RepeatTransferJob(connection, header, payload, &target, sizeof(target),
                                                   nullptr, cancel.get(), nullptr, nullptr, nullptr, &nonce);
     DWORD available = 0;
     const BOOL peek = PeekNamedPipe(peer.get(), nullptr, 0, nullptr, &available, nullptr);

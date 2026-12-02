@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-11-15 | Explain verified privileged deletion. | Document object identity and cleanup boundaries. | #731 | GPT-6 |
 | 2026-11-11 | Retire a read-only copied source only while its exact destination is pinned. | Keep F6 receipt identity checks and avoid clearing source attributes. | | GPT-6.1 Sol |
 | 2026-11-11 | Delete verified objects with common attributes without clearing ReadOnly. | Use atomic disposition and retain strict copied-source retirement. | #731 | GPT-6.1 Sol |
@@ -13,7 +14,7 @@
 */
 #pragma once
 
-#include "f7pilot.h"
+#include "uacoperations.h"
 #include "renameleaf.h"
 
 #include <memory>
@@ -22,11 +23,11 @@ namespace UacDeleteLeaf
 {
 // A reparse entry is detached only through its supported link-specific operation;
 // its target is never substituted for the selected leaf.
-inline UacF7::Operation LinkOperation(DWORD attributes, DWORD tag)
+inline Uac::Operation LinkOperation(DWORD attributes, DWORD tag)
 {
-    using UacF7::Operation;
+    using Uac::Operation;
     const bool directory = (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-    if (!UacF7::IsEligibleDeleteLink(attributes, directory))
+    if (!Uac::IsEligibleDeleteLink(attributes, directory))
         return Operation::Delete; // Unsupported as a link.
     if (tag == IO_REPARSE_TAG_SYMLINK)
         return directory ? Operation::DeleteDirectorySymlink : Operation::DeleteSymlink;
@@ -35,41 +36,41 @@ inline UacF7::Operation LinkOperation(DWORD attributes, DWORD tag)
     return Operation::Delete;
 }
 
-inline UacRenameLeaf::MoveKind SourceKind(UacF7::Operation operation)
+inline UacRenameLeaf::MoveKind SourceKind(Uac::Operation operation)
 {
-    if (operation == UacF7::Operation::DeleteDirectory)
+    if (operation == Uac::Operation::DeleteDirectory)
         return UacRenameLeaf::MoveKind::RenameDirectory;
-    if (operation == UacF7::Operation::DeleteJunction)
+    if (operation == Uac::Operation::DeleteJunction)
         return UacRenameLeaf::MoveKind::RenameJunction;
-    if (operation == UacF7::Operation::DeleteDirectorySymlink)
+    if (operation == Uac::Operation::DeleteDirectorySymlink)
         return UacRenameLeaf::MoveKind::RenameDirectorySymlink;
-    if (operation == UacF7::Operation::DeleteSymlink)
+    if (operation == Uac::Operation::DeleteSymlink)
         return UacRenameLeaf::MoveKind::RenameSymlink;
     return UacRenameLeaf::MoveKind::RenameFile;
 }
 
-inline DWORD CheckAttributes(HANDLE file, UacF7::Operation operation, DWORD* actualAttributes = nullptr)
+inline DWORD CheckAttributes(HANDLE file, Uac::Operation operation, DWORD* actualAttributes = nullptr)
 {
     FILE_ATTRIBUTE_TAG_INFO attributes{};
     if (!GetFileInformationByHandleEx(file, FileAttributeTagInfo, &attributes, sizeof(attributes)))
         return GetLastError();
     if (actualAttributes)
         *actualAttributes = attributes.FileAttributes;
-    if (operation == UacF7::Operation::DeleteDirectory)
-        return UacF7::IsEligibleDeleteDirectory(attributes.FileAttributes) ? ERROR_SUCCESS : ERROR_NOT_SUPPORTED;
-    const bool link = operation != UacF7::Operation::Delete;
-    const bool junction = operation == UacF7::Operation::DeleteJunction;
+    if (operation == Uac::Operation::DeleteDirectory)
+        return Uac::IsEligibleDeleteDirectory(attributes.FileAttributes) ? ERROR_SUCCESS : ERROR_NOT_SUPPORTED;
+    const bool link = operation != Uac::Operation::Delete;
+    const bool junction = operation == Uac::Operation::DeleteJunction;
     const DWORD expectedTag = junction ? IO_REPARSE_TAG_MOUNT_POINT : IO_REPARSE_TAG_SYMLINK;
     if (link && attributes.ReparseTag != expectedTag)
         return ERROR_REPARSE_TAG_INVALID;
     const bool directory = UacRenameLeaf::IsDirectory(SourceKind(operation));
-    const bool supported = link ? UacF7::IsEligibleDeleteLink(attributes.FileAttributes, directory)
-                                : UacF7::IsEligibleDeleteFile(attributes.FileAttributes);
+    const bool supported = link ? Uac::IsEligibleDeleteLink(attributes.FileAttributes, directory)
+                                : Uac::IsEligibleDeleteFile(attributes.FileAttributes);
     return supported ? ERROR_SUCCESS : ERROR_NOT_SUPPORTED;
 }
 
 inline DWORD ValidateOpenedLeaf(HANDLE file, const FILE_ID_INFO& expectedSource,
-                                 UacF7::Operation operation, DWORD& attributes)
+                                 Uac::Operation operation, DWORD& attributes)
 {
     FILE_ID_INFO actualSource{};
     DWORD error = UacRenameLeaf::Detail::ReadSourceIdentity(file, actualSource, SourceKind(operation));
@@ -78,7 +79,7 @@ inline DWORD ValidateOpenedLeaf(HANDLE file, const FILE_ID_INFO& expectedSource,
     return error ? error : CheckAttributes(file, operation, &attributes);
 }
 
-inline DWORD DeleteOpenedLeaf(HANDLE file, const FILE_ID_INFO& expectedSource, UacF7::Operation operation,
+inline DWORD DeleteOpenedLeaf(HANDLE file, const FILE_ID_INFO& expectedSource, Uac::Operation operation,
                                bool copiedSource = false)
 {
     DWORD attributes = 0;
@@ -86,7 +87,7 @@ inline DWORD DeleteOpenedLeaf(HANDLE file, const FILE_ID_INFO& expectedSource, U
     if (error)
         return error;
     // F6 source retirement keeps its existing receipt and representation contract.
-    if (copiedSource && !UacF7::IsNativePlainCopyFile(attributes))
+    if (copiedSource && !Uac::IsNativePlainCopyFile(attributes))
         return ERROR_NOT_SUPPORTED;
     // Detach the verified name on close even while the host retains its identity handle.
     // The atomic flag avoids clearing ReadOnly on cancellation or a failed unlink.
@@ -127,7 +128,7 @@ inline DWORD DeleteCopiedSource(const std::wstring& source, const std::wstring& 
     }
     std::unique_ptr<void, decltype(&CloseHandle)> sourceHandle(input, CloseHandle);
     DWORD attributes = 0;
-    error = ValidateOpenedLeaf(input, expectedSource, UacF7::Operation::Delete, attributes);
+    error = ValidateOpenedLeaf(input, expectedSource, Uac::Operation::Delete, attributes);
     if (error)
         return error;
     if (attributes & FILE_ATTRIBUTE_READONLY)
@@ -139,16 +140,16 @@ inline DWORD DeleteCopiedSource(const std::wstring& source, const std::wstring& 
             return GetLastError();
         sourceHandle.reset(input);
     }
-    return DeleteOpenedLeaf(sourceHandle.get(), expectedSource, UacF7::Operation::Delete, true);
+    return DeleteOpenedLeaf(sourceHandle.get(), expectedSource, Uac::Operation::Delete, true);
 }
 
 // Confirm the approved parent, then open and delete the named leaf by handle.
 // Recursive traversal and user confirmations remain the worker's responsibility.
 inline DWORD DeleteVerifiedLeaf(HANDLE parent, const UacDirectoryLeaf::ParentIdentity& expectedParent,
                                 const FILE_ID_INFO& expectedSource, std::wstring_view leaf,
-                                UacF7::Operation operation = UacF7::Operation::Delete)
+                                Uac::Operation operation = Uac::Operation::Delete)
 {
-    if (!UacF7::IsLeafDelete(operation))
+    if (!Uac::IsLeafDelete(operation))
         return ERROR_INVALID_PARAMETER;
     if (!UacDirectoryLeaf::IsComponent(leaf))
         return ERROR_INVALID_NAME;

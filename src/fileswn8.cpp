@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Explain protected file-operation handoff. | Document recycle identity, scoped transfer and partial-size reporting. | #731 | GPT-6 |
 // | 2026-11-15 | Explain protected transfer previews and incomplete sizes. | Keep consent and reporting tied to the active operation. | #731 | GPT-6 |
 // | 2026-11-15 | Explain denied size scans and total partial selections. | Report administrator denials and preserve lower-bound sums. | #731 | GPT-6 |
@@ -196,9 +197,9 @@ static HRESULT RetryProtectedRecycle(HWND owner, const std::wstring& path, const
     if (!CanRequestSameAccountRecycle())
         return denied;
     const auto sid = CurrentSid();
-    UacF7::MoveFileIdentity expected{original.id.VolumeSerialNumber};
+    Uac::MoveFileIdentity expected{original.id.VolumeSerialNumber};
     std::copy_n(original.id.FileId, sizeof(expected.id), expected.id);
-    UacF7::ProtectedRecycleSource source;
+    Uac::ProtectedRecycleSource source;
     if (sid.empty() || !source.Prepare(path, expected) || !original.StillAtOriginalPath(path))
         return denied;
     if (!ConfirmProtectedRead(owner, IDS_ERRORTITLE, IDS_UAC_RECYCLE_CONFIRM, shellPath))
@@ -209,7 +210,7 @@ static HRESULT RetryProtectedRecycle(HWND owner, const std::wstring& path, const
     if (!CanRequestSameAccountRecycle())
         return denied;
     OperationRecycleProgress progress(true, &original, CanRequestSameAccountRecycle);
-    const UacF7::ConsentForeground foreground(owner);
+    const Uac::ConsentForeground foreground(owner);
     const auto result = RunSingleRecycleOperation(owner, shellPath, progress, true);
     foreground.Restore();
     return original.CompleteRecycle(path, progress.Receipt(), sid, result);
@@ -412,7 +413,7 @@ struct TransferElevationPreview
     const wchar_t* basePath;
     std::wstring treeSource;
     std::wstring checkedText;
-    std::optional<UacF7::MoveFileIdentity> identity;
+    std::optional<Uac::MoveFileIdentity> identity;
     std::wstring deferredDirectory;
     bool canDeferDirectory = false;
     bool moveDirectories = false;
@@ -461,12 +462,12 @@ struct TransferElevationPreview
                 createAccess = ProbeLocalElevationAccess(ancestor, FILE_ADD_SUBDIRECTORY, true);
             } while (createAccess == ERROR_FILE_NOT_FOUND || createAccess == ERROR_PATH_NOT_FOUND);
 
-            UacF7::DeferredTransferTarget target;
+            Uac::DeferredTransferTarget target;
             const size_t length = ancestor.size() + (ancestor.back() == L'\\' ? 0 : 1);
             const auto source = preview.moveDirectories ? SalWideToMultiBytePath(preview.basePath, CP_UTF8) : std::string{};
             if (createAccess != ERROR_ACCESS_DENIED ||
                 (preview.moveDirectories && (source.empty() || !CanMoveDirectoryToParent(source.c_str(), ancestor))) ||
-                !UacF7::PreparedTransfer::CaptureDeferredTarget(directory, length, target))
+                !Uac::PreparedTransfer::CaptureDeferredTarget(directory, length, target))
                 return false;
             preview.identity = target.identity;
             preview.deferredDirectory = std::move(directory);
@@ -481,12 +482,12 @@ struct TransferElevationPreview
                 return false;
         }
 
-        UacF7::MoveFileIdentity identity{};
-        if (!UacF7::PreparedLeaf::CaptureCreateParentIdentity(directory, identity))
+        Uac::MoveFileIdentity identity{};
+        if (!Uac::PreparedLeaf::CaptureCreateParentIdentity(directory, identity))
             return false;
         if (!preview.treeSource.empty())
         {
-            UacF7::PreparedTransfer tree;
+            Uac::PreparedTransfer tree;
             std::wstring destination;
             if (!tree.PrepareTree(preview.treeSource, directory, destination))
             {
@@ -498,7 +499,7 @@ struct TransferElevationPreview
                 destination += SalPathFindFileNameW(preview.treeSource.c_str());
                 if (GetFileAttributesW(SalPathAddExtendedPrefixW(destination.c_str()).c_str()) != INVALID_FILE_ATTRIBUTES ||
                     GetLastError() != ERROR_FILE_NOT_FOUND ||
-                    !tree.Prepare(preview.treeSource, destination, 0, UacF7::Operation::CopyDirectoryEntry))
+                    !tree.Prepare(preview.treeSource, destination, 0, Uac::Operation::CopyDirectoryEntry))
                     return false;
             }
         }
@@ -509,7 +510,7 @@ struct TransferElevationPreview
 
 struct DeferredTransferContext
 {
-    std::optional<UacF7::DeferredTransferTarget>& result;
+    std::optional<Uac::DeferredTransferTarget>& result;
     const char* directoryMoveSource;
 };
 
@@ -525,18 +526,18 @@ static bool DeferProtectedTransferTarget(void* context, const char* path, size_t
     const auto wideAncestor = SalMultiByteToWidePath(ancestor.c_str(), codePage);
     if (wideAncestor.empty() || directory.compare(0, wideAncestor.size(), wideAncestor) != 0)
         return false;
-    UacF7::DeferredTransferTarget target;
-    if (!UacF7::PreparedTransfer::CaptureDeferredTarget(std::move(directory), wideAncestor.size(), target) ||
+    Uac::DeferredTransferTarget target;
+    if (!Uac::PreparedTransfer::CaptureDeferredTarget(std::move(directory), wideAncestor.size(), target) ||
         (state.directoryMoveSource && !CanMoveDirectoryToParent(state.directoryMoveSource, target.ancestor)))
         return false;
     state.result = std::move(target);
     return true;
 }
 
-static bool StartProtectedTreeCopy(std::unique_ptr<UacF7::PreparedTransfer> request,
+static bool StartProtectedTreeCopy(std::unique_ptr<Uac::PreparedTransfer> request,
                                    const std::wstring& source, const std::wstring& destination,
                                    const std::wstring& targetDirectory,
-                                   const std::optional<UacF7::MoveFileIdentity>& shieldedTarget)
+                                   const std::optional<Uac::MoveFileIdentity>& shieldedTarget)
 {
     const auto sourceText = SalWideToMultiBytePath(SalPathRemoveExtendedPrefixW(source.c_str()).c_str(), CP_UTF8);
     const auto targetText = SalWideToMultiBytePath(destination.c_str(), CP_UTF8);
@@ -626,15 +627,15 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
             const auto path = SalPathRemoveExtendedPrefixW(GetItemFullPathW(Dirs->At(index)).c_str());
             if (ProtectedListing->Contains(path))
             {
-                UacF7::DirectoryInventory inventory;
-                UacF7::DirectorySizeDetails details;
+                Uac::DirectoryInventory inventory;
+                Uac::DirectorySizeDetails details;
                 std::wstring firstSkipped;
                 const DWORD error = ProtectedListing->Inventory(path, inventory, &details, &firstSkipped);
                 if (error)
                 {
                     ShowSizeInventoryIncomplete(HWindow, path, error, ProtectedListing->IsOpen());
                 }
-                else if (inventory.flags & UacF7::inventoryCompatibilityAlias)
+                else if (inventory.flags & Uac::inventoryCompatibilityAlias)
                     SalMessageBox(HWindow, LoadStr(IDS_UAC_SIZE_COMPAT_ALIAS), LoadStr(IDS_UAC_INVENTORY_TITLE),
                                   MB_OK | MB_ICONINFORMATION);
                 else
@@ -1037,19 +1038,19 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
         // Preview only the directly selected item for the confirmation shield.
         // Descendants are handled during the normal recursive operation.
         const bool permanentDelete = type == atDelete && recycle == 0 && canUseRecycleBin;
-        std::unique_ptr<UacF7::PreparedLeaf> preparedDelete;
+        std::unique_ptr<Uac::PreparedLeaf> preparedDelete;
         std::wstring preparedDeletePath;
         DWORD preparedDeleteAttrs = INVALID_FILE_ATTRIBUTES;
         bool shieldDeleteYes = false;
         bool deleteShieldAccepted = false;
         if (permanentDelete && count <= 1 && f != nullptr &&
             (!IsBranchView() || GetBranchViewFileByCacheKey(GetItemCacheKeyPtr(*f)) == f) &&
-            (Configuration.CnfrmFileDirDel || protectedDeleteSource()) && UacF7::CanOfferElevation())
+            (Configuration.CnfrmFileDirDel || protectedDeleteSource()) && Uac::CanOfferElevation())
         {
             const DWORD attributes = f->Attr;
             const bool directory = (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-            if (UacF7::IsEligibleDeleteFile(attributes) || UacF7::IsEligibleDeleteDirectory(attributes) ||
-                UacF7::IsEligibleDeleteLink(attributes, directory))
+            if (Uac::IsEligibleDeleteFile(attributes) || Uac::IsEligibleDeleteDirectory(attributes) ||
+                Uac::IsEligibleDeleteLink(attributes, directory))
             {
                 const std::wstring selectedPath = SalPathRemoveExtendedPrefixW(GetItemFullPathW(*f).c_str());
                 const bool inListing = protectedDeleteSource() && ProtectedListing->Contains(selectedPath);
@@ -1061,7 +1062,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
 #undef new
 #define RESTORE_NEW_DIRECT_DELETE_REQUEST
 #endif
-                    preparedDelete.reset(new (std::nothrow) UacF7::PreparedLeaf);
+                    preparedDelete.reset(new (std::nothrow) Uac::PreparedLeaf);
 #ifdef RESTORE_NEW_DIRECT_DELETE_REQUEST
 #define new new (_NORMAL_BLOCK, __FILE__, __LINE__)
 #undef RESTORE_NEW_DIRECT_DELETE_REQUEST
@@ -1175,8 +1176,8 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
         char* mask = NULL;
         // Retain the exact target selected by the shield preview and any
         // missing suffix that must be created by the scoped transfer.
-        std::optional<UacF7::MoveFileIdentity> shieldedTransferTarget;
-        std::optional<UacF7::DeferredTransferTarget> deferredTransferTarget;
+        std::optional<Uac::MoveFileIdentity> shieldedTransferTarget;
+        std::optional<Uac::DeferredTransferTarget> deferredTransferTarget;
         switch (type)
         {
         case atCopy:
@@ -1232,7 +1233,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                                                changeTargetRequested != NULL && !copyToSelectedDirs,
                                                IsBranchView() ? &keepBranchPaths : NULL);
                 if (localTransfer && (filesOnly || preview.moveDirectories || !preview.treeSource.empty()) &&
-                    UacF7::CanOfferElevation())
+                    Uac::CanOfferElevation())
                     dialog.SetElevationShieldProbe(TransferElevationPreview::Check, &preview);
                 res = static_cast<int>(dialog.Execute());
                 if (res == IDOK && dialog.WasElevationShieldShown() &&
@@ -1300,7 +1301,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                             entered = SalMultiByteToWidePath(path, CP_ACP);
 #pragma push_macro("new")
 #undef new
-                        std::unique_ptr<UacF7::PreparedTransfer> request(new (std::nothrow) UacF7::PreparedTransfer);
+                        std::unique_ptr<Uac::PreparedTransfer> request(new (std::nothrow) Uac::PreparedTransfer);
 #pragma pop_macro("new")
                         std::wstring destination;
                         if (request && request->PrepareTree(source, entered, destination))
@@ -1369,7 +1370,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                         const bool deferMissingTarget = watchDiskTarget && !IsBranchView() && !target->IsBranchView() &&
                             !copyToSelectedDirs && (filesOnly || deferDirectoryMove) &&
                             conflictMode == CMCM_CURRENT && !criteria.OverwriteOlder &&
-                            !criteria.UseSpeedLimit && UacF7::CanOfferElevation();
+                            !criteria.UseSpeedLimit && Uac::CanOfferElevation();
                         DeferredTransferContext deferContext{deferredTransferTarget,
                             deferDirectoryMove ? sourceDirectory.c_str() : nullptr};
                         if (SalSplitWindowsPath(HWindow, LoadStr(type == atCopy ? IDS_COPY : IDS_MOVE),
@@ -1978,17 +1979,17 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
 
                     script->InvertRecycleBin = invertRecycleBin;
                     script->CanUseRecycleBin = canUseRecycleBin;
-                    script->AllowPermanentDeletePilot = permanentDelete;
+                    script->AllowPermanentDeleteBroker = permanentDelete;
                     // Carry the prepared request and confirmed scope into the script.
                     script->PreparedDeleteRequest = std::move(preparedDelete);
                     script->PreparedDeletePath = std::move(preparedDeletePath);
                     script->PreparedDeleteAttrs = preparedDeleteAttrs;
                     script->DeleteShieldAccepted = deleteShieldAccepted;
 
-                    script->AllowTransferPilot = (type == atCopy || type == atMove) && watchDiskTarget && !copyToSelectedDirs &&
+                    script->AllowTransferBroker = (type == atCopy || type == atMove) && watchDiskTarget && !copyToSelectedDirs &&
                                              !target->IsBranchView() &&
                                              (conflictMode == CMCM_CURRENT || conflictMode == CMCM_SCAN_AHEAD);
-                    script->AllowTreeTransfer = type == atCopy && script->AllowTransferPilot && !IsBranchView() &&
+                    script->AllowTreeTransfer = type == atCopy && script->AllowTransferBroker && !IsBranchView() &&
                         !ProtectedListing && f && f->Attr == FILE_ATTRIBUTE_DIRECTORY && count <= 1 &&
                         conflictMode == CMCM_CURRENT && !criteriaPtr && (!mask || strcmp(mask, "*.*") == 0);
                     script->TransferFromProtectedListing = protectedTransferSource;

@@ -37,7 +37,7 @@ def main():
         'SCAN': scan,
         'SCAN_PAGED': paged,
         'SCAN_LEGACY': block(source, 'void ScanLegacy(const std::wstring& directory, unsigned depth'),
-        'FINISH': block(source, 'UacF7::ListingSession* Finish(CDuplicateCandidates* candidates)'),
+        'FINISH': block(source, 'Uac::ListingSession* Finish(CDuplicateCandidates* candidates)'),
         'MATCH_FILE': block(source, 'bool MatchFile(const std::wstring& directory, const WIN32_FIND_DATAW& file'),
         'IDENTITY_MATCH': block(source, 'static bool FindListedIdentityMatches('),
     }.items():

@@ -47,7 +47,7 @@ def main():
         test_source = Path(temp) / 'test.cpp'
         test_source.write_text(code, encoding='utf-8')
         executable = Path(temp) / 'test.exe'
-        built = run([compiler, '/nologo', '/std:c++17', '/EHsc', '/W4', '/WX', '/DSAM_UAC_F7_HOST',
+        built = run([compiler, '/nologo', '/std:c++17', '/EHsc', '/W4', '/WX', '/DSAM_UAC_HOST',
                      '/DSAM_UAC_THIN_COPY_TEST', *flags, str(test_source), '/Fe:' + str(executable)],
                     cwd=temp, env=env, timeout=60)
         if built.returncode:
