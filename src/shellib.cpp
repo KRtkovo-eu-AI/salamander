@@ -4,7 +4,6 @@
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-10 | Keep staged clipboard sources alive for async pastes. | A queued copy must retain its source temp directory if clipboard contents change. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
 // | 2026-11-05 | Survive faulty shell extension SEH in background/New menus. | Right-click empty panel space must not terminate on a bad extension. | https://github.com/KRtkovo-eu-AI/salamander/issues/773 | Composer |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

@@ -8,7 +8,6 @@
 // | 2026-11-10 | Retain staged clipboard files until archive/FS paste completes. | Clipboard lifetime can end before queued archive or plugin FS uploads read their sources. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
 // | 2026-11-10 | Recognize this instance's archive clipboard data through OLE proxies. | Private marker formats can be hidden, which sent Ctrl+V through the fake directory path. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
 // | 2026-11-05 | Survive faulty shell extension SEH in SafeInvokeCommand. | Shell InvokeCommand failures must degrade instead of terminating. | https://github.com/KRtkovo-eu-AI/salamander/issues/773 | Composer |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 #include "branchdroptarget.h"

@@ -4,7 +4,6 @@
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-26 | Render per-menu color variants of toolbar artwork. | Retain existing shape geometry and alpha blending. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-05 | Supersample SVG icon bitmaps and keep a single premul BGRA pass. | FS-panel SVG icons looked muddy and lost detail after a second premultiply, especially at 16px. | | Composer |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

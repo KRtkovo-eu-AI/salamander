@@ -1,7 +1,6 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
-
 /*
 | Date | Summary | Reason | Ticket | Model |
 | 2026-11-15 | Explain protected listing rendering. | Document the independent shield and scoped path highlight. | #731 | GPT-6 |

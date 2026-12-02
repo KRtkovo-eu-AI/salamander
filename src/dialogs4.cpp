@@ -14,7 +14,6 @@
 // | 2026-11-08 | Restore the Internal Viewer configuration entry. | Keep the existing viewer settings accessible while leaving obsolete association pages hidden. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | OpenAI GPT-5.6 Luna Pro |
 // | 2026-11-08 | Register the canonical file-association page. | Make the new association editor the visible configuration entry point instead of the legacy pages. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | OpenAI GPT-5.6 Luna Pro |
 // | 2026-11-07 | Paint grouped property headers in ListView postpaint. | Preserve dark group headers after removing unsafe post-WM_PAINT client overpainting. | | GPT-5.6 Luna Pro |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

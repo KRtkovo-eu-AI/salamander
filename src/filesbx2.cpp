@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-12 | Keep the panel header visible during listing replacement. | Prevent nested header paints from exposing the temporary empty listing. | | openai/gpt-6-luna-pro |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

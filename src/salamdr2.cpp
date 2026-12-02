@@ -6,7 +6,6 @@
 // | 2026-11-12 | Return localized narrow strings as UTF-8. | Keep resource text consistent with UTF-8-aware UI rendering across Windows locales. | | openai/gpt-6-luna-pro |
 // | 2026-11-09 | Preserve plugin viewer registrations while loading legacy settings. | Plugin Connect runs before persisted viewer rows are loaded, so replacing the table could hide first-start associations. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | OpenAI GPT-5.6 Luna Pro |
 // | 2026-11-04 | Initialize English language metadata without a separate english.slg file. | English UI is embedded in host binaries; other languages come from langpack.dll. | | Composer |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

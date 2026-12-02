@@ -9,7 +9,6 @@
 // | 2026-11-26 | Store a durable origin and caption with working directory visits. | Associate provenance with the same item through loading and history copies. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-26 | Track the source tab of a working directory visit. | Carry provenance through history items. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-26 | Remember which file contains a language. | Select Language was still showing a per-language .slg path. | https://github.com/KRtkovo-eu-AI/salamander/issues/857 | Grok 4.7 |
-// CommentsTranslationProject: TRANSLATED
 
 #pragma once
 

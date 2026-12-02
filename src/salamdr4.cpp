@@ -7,7 +7,6 @@
 // | 2026-11-10 | Show partial directory sizes as lower bounds. | Distinguish incomplete totals from complete sizes in the panel. | #731 | GPT-6.1 Sol |
 // | 2026-11-08 | Read file keywords through a stream-capable Windows property handler. | Keep the same tag semantics for the protected and ordinary paths. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-12 | Keep panels visible during history launches. | Parent the transparent shell helper beside the owner-drawn list instead of over it. | | openai/gpt-6-luna-pro |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 #include <propsys.h>

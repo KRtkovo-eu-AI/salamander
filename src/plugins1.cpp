@@ -14,7 +14,6 @@
 // | 2026-11-04 | Use a literal format string when expanding plugin language errors. | CodeQL rejects LoadStr() as a non-constant printf format. | | Composer |
 // | 2026-11-04 | Load plug-in languages from host English, langpack.dll, then .slg. | Official languages ship in one pack; .slg remains for legacy/3rd-party plug-ins. | | Composer |
 // | 2026-11-04 | Keep plug-in DLLs mapped until every plug-in Release returns. | Unloading a runtime plug-in before Salamatrix joins its pump thread crashes on exit. | https://github.com/KRtkovo-eu-AI/salamander/issues/770 https://github.com/KRtkovo-eu-AI/salamander/issues/750 | Grok 4.7 |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-10 | Support staged-file clipboard objects. | Archive and plugin FS copy must work without the shell extension fake-directory protocol. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
-// CommentsTranslationProject: TRANSLATED
 
 #pragma once
 

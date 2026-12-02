@@ -7,7 +7,6 @@
 // | 2026-11-15 | Explain partial size in tile views. | Distinguish skipped protected branches from complete totals. | #731 | GPT-6 |
 // | 2026-11-11 | Render the private disk size marker in tiles. | Keep plugin and archive size behavior unchanged. | #731 | GPT-6.1 Sol |
 // | 2026-11-10 | Show a lower bound in the disk thumbnail view. | Preserve a visibly partial directory total. | #731 | GPT-6.1 Sol |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 #include "common/widepath.h"

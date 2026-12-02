@@ -29,7 +29,6 @@
 // | 2026-11-08 | Show provenance and support adding multiple canonical rows. | Make defaults, legacy conflicts, and user overrides visible while allowing the editor to build a complete association list. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | OpenAI GPT-5.6 Luna Pro |
 // | 2026-11-08 | Keep canonical association edits transactional until OK. | Prevent page validation followed by Cancel from publishing changes to the live runtime. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | OpenAI GPT-5.6 Luna Pro |
 // | 2026-11-08 | Add the canonical file-association configuration page. | Replace the legacy viewer/editor pages with one editable, provenance-aware association surface. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | OpenAI GPT-5.6 Luna Pro |
-// CommentsTranslationProject: TRANSLATED
 
 #pragma once
 

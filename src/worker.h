@@ -52,7 +52,6 @@
 // | 2026-11-07 | Mark eligible basic metadata operations and define their UI message. | Keep the broker pilot scoped to a single regular file. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-08 | Mark one-file F5 requests and deferred source discovery. | Keep other copy and move paths on their normal route. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-08 | Share the one-file transfer flag between F5 and F6. | Use the same worker consent path. | | GPT-6.1 Sol (Codex) |
-// CommentsTranslationProject: TRANSLATED
 
 #pragma once
 

@@ -12,7 +12,6 @@
 // | 2026-11-06 | Combine native exit readiness with deferred module unload. | Preserve managed callback gates and runtime-provider mapping during upstream integration. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
 // | 2026-11-04 | Keep plug-in DLLs mapped until every plug-in Release returns. | Unloading a runtime plug-in before Salamatrix joins its pump thread crashes on exit. | https://github.com/KRtkovo-eu-AI/salamander/issues/770 https://github.com/KRtkovo-eu-AI/salamander/issues/750 | Grok 4.7 |
 // | 2026-11-04 | Return a panel operations object to plug-ins. | Portable Devices needs Salamander's standard progress dialog. | | Grok 4.7 |
-// CommentsTranslationProject: TRANSLATED
 
 #pragma once
 

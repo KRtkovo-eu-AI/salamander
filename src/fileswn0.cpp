@@ -10,7 +10,6 @@
 // | 2026-11-10 | Retain the partial size marker on a refresh. | Preserve a visibly partial directory total. | #731 | GPT-6.1 Sol |
 // | 2026-11-12 | Preserve the panel frame while refreshing a directory listing. | Prevent activation refresh from briefly painting its temporary empty listing. | | openai/gpt-6-luna-pro |
 // | 2026-11-05 | Survive faulty shell extension SEH in panel menu messages. | New submenu and ContextMenu HandleMenuMsg must not terminate Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/773 | Composer |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 #include "branch_view.h"

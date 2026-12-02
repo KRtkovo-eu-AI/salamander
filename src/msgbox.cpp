@@ -6,7 +6,6 @@
 // | 2026-11-09 | Scroll oversized administrator prompts. | Keep the complete path and Cancel within reach. | | Codex |
 // | 2026-11-09 | Keep explicit message-box line breaks when sizing and drawing. | Display the complete UAC destination path. | | Codex |
 // | 2026-11-07 | Put the UAC shield on the explicit OK button when requested. | Allow Cancel to retain default focus. | | GPT-6.1 Sol (Codex) |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

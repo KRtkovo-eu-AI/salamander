@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-28 | Restrict disabled-overlay blending to dirty pixels. | Repeated partial paints were dimming untouched icon-overlay rows multiple times. | https://github.com/KRtkovo-eu-AI/salamander/issues/863 | openrouter/openai/gpt-6-luna-pro |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

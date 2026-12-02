@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-05 | Build SVG HICONs with straight alpha and a real AND mask. | Premultiplied color + empty mask caused muddy FS-panel SVG icons. | | Composer |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

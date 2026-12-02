@@ -5,7 +5,6 @@
 // | 2026-11-14 | Isolate File Associations targets from grouped archive formats. | Make exact per-extension Pack/Unpack overrides win without changing sibling extensions. |  | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-07 | Persist and honor user-owned archive-association extensions. | Keep automatic plugin migrations from overwriting Configuration assignments. | https://github.com/KRtkovo-eu-AI/salamander/issues/748 | OpenAI GPT-5.6 Luna Pro |
 // | 2026-11-05 | Add EnsureExtensionsForPlugin for TAR-family archive association repair. | Restoring .tgz/.tar.gz panel ownership after imported association corruption. | https://github.com/KRtkovo-eu-AI/salamander/issues/748 | Composer |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 
