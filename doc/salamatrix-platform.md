@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Name the icons capability. | Path icon lookup is a declared host surface. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
 -->
 # Salamatrix Platform Foundation
@@ -1012,7 +1013,7 @@ MVP `requires` values map to Salamander menu event masks as follows:
 
 When a manifest declares a non-empty `capabilities` array, Automation also
 enforces the list at the persistent SMX1 host boundary. Calls are grouped into
-`panels.read`, `panels.write`, `ui.dialogs`, `commands`, `file-operations`, `storage`,
+`panels.read`, `panels.write`, `ui.dialogs`, `commands`, `file-operations`, `icons`, `storage`,
 `events`, and `ai`; a denied call returns a structured `capability denied`
 error. Persistent runtime event frames use a bounded session queue so host
 callbacks do not synchronously block the Salamander UI on a worker pipe.

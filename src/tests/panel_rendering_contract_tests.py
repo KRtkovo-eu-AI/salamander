@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Require Tree View icons from GetFileIcon. | DPI refresh must not copy the process-wide shell image list. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-11-28 | Guard custom tabs and disabled icon-overlay painting. | Prevent a native tab frame from lingering and avoid compounding dim overlays during partial paints. | https://github.com/KRtkovo-eu-AI/salamander/issues/858, https://github.com/KRtkovo-eu-AI/salamander/issues/863 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-26 | Guard custom tab rendering during a dark-mode refresh. | Catch a second dark-mode pass taking over the panel tabs at startup. | | GPT-6 |
 # | 2026-11-12 | Keep file panels visible during shell launches and listing replacement. | Guard shell-helper parenting and refresh paint suppression against regression. | | openai/gpt-6-luna-pro |
@@ -632,17 +633,22 @@ def main() -> int:
         fileswnd2,
         re.DOTALL | re.MULTILINE,
     )
+    tree_icons = re.search(
+        r"static int AddTreeViewFileIcon\(.*?void RebuildTreeViewFileIcons\(HWND hTreeView\)\n\{.*?\n\}",
+        fileswnd,
+        re.DOTALL,
+    )
     if (
         tree_dpi_refresh is None
         or "ImageList_GetImageCount(systemImageList)" in tree_dpi_refresh.group(0)
-        or "RefreshTreeViewImageList(HTreeView, systemImageList);"
-        not in tree_dpi_refresh.group(0)
-        or "ImageList_SetImageCount(targetImageList, imageIndex + 1)" not in fileswnd
-        or "ImageList_GetImageCount(targetImageList) > imageIndex" in fileswnd
-        or "leaves those slots rendered\n    // as black squares" not in fileswnd
-        or "Copy only the shell" not in fileswnd
+        or "SHGetFileInfo" in tree_dpi_refresh.group(0)
+        or "RebuildTreeViewFileIcons(HTreeView);" not in tree_dpi_refresh.group(0)
+        or tree_icons is None
+        or "GetFileIcon(" not in tree_icons.group(0)
+        or "ImageList_AddIcon(images, icon)" not in tree_icons.group(0)
+        or "SHGFI_SYSICONINDEX" in tree_icons.group(0)
     ):
-        print("Tree View DPI images must be copied lazily instead of freezing first reveal")
+        print("Tree View icons must be resolved with GetFileIcon into a private image list")
         return 1
     if (
         "PopulateTreeViewItem(hCurrent, FALSE, TRUE, sourcePath);" not in fileswnd

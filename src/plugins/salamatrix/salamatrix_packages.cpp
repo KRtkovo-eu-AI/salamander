@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Dispatch explicit path operations and native icon lookup. | Extensions can copy, move, delete, rename, create directories, and request PNG icons by path. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-27 | Preserve extension dropdowns in Change Drive. | Keep package commands grouped like Extension Bar while retaining every unique action. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Add a real icon-bearing Change Drive submenu. | The existing context menu is separate; the cascade must union plugin-menu and Extension Bar actions. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Use supported flags when tracking extension menus. | Salamander's popup defaults are already left/top aligned; the old no-op constants are not defined by the GUI API. | | openrouter/openai/gpt-6-luna-pro |
@@ -235,6 +236,8 @@ static const char* RuntimeCapabilityForMethod(const std::string& method)
         return "ai";
     if (StartsWith(method, "salamander.commands."))
         return "commands";
+    if (StartsWith(method, "salamander.icons."))
+        return "icons";
     if (StartsWith(method, "salamander.fileOperations."))
         return "file-operations";
     if (StartsWith(method, "salamander.storage."))
@@ -5123,6 +5126,104 @@ BOOL WINAPI PackageManager::RuntimeEventCallback(
         frame.c_str(), static_cast<DWORD>(frame.size()));
 }
 
+static void SkipJsonSpace(const std::string& text, size_t* position)
+{
+    while (*position < text.size() &&
+           (text[*position] == ' ' || text[*position] == '\t' ||
+            text[*position] == '\r' || text[*position] == '\n'))
+        ++(*position);
+}
+
+static BOOL CollectUtf8Values(const char* payload, const char* arrayName,
+                              const char* singleName, int limit,
+                              std::vector<std::string>* values, BOOL* tooMany)
+{
+    if (values == NULL || tooMany == NULL)
+        return FALSE;
+    values->clear();
+    *tooMany = FALSE;
+    std::string raw;
+    if (!Runtime::Protocol::Json::FindRawMember(payload, arrayName, &raw) &&
+        (singleName == NULL ||
+         !Runtime::Protocol::Json::FindRawMember(payload, singleName, &raw)))
+        return FALSE;
+    size_t position = 0;
+    SkipJsonSpace(raw, &position);
+    if (position < raw.size() && raw[position] == '"')
+    {
+        std::string value;
+        if (!Runtime::Protocol::Json::ReadString(raw, &position, &value) || value.empty())
+            return FALSE;
+        values->push_back(value);
+        return TRUE;
+    }
+    if (position >= raw.size() || raw[position] != '[')
+        return FALSE;
+    ++position;
+    SkipJsonSpace(raw, &position);
+    if (position < raw.size() && raw[position] == ']')
+        return FALSE;
+    while (position < raw.size())
+    {
+        SkipJsonSpace(raw, &position);
+        std::string value;
+        if (position >= raw.size() || raw[position] != '"' ||
+            !Runtime::Protocol::Json::ReadString(raw, &position, &value) ||
+            value.empty())
+            return FALSE;
+        values->push_back(value);
+        if (static_cast<int>(values->size()) > limit)
+        {
+            *tooMany = TRUE;
+            return FALSE;
+        }
+        SkipJsonSpace(raw, &position);
+        if (position < raw.size() && raw[position] == ',')
+        {
+            ++position;
+            continue;
+        }
+        return position < raw.size() && raw[position] == ']';
+    }
+    return FALSE;
+}
+
+static BOOL Utf8ValuesToWide(const std::vector<std::string>& values,
+                             std::vector<std::wstring>* wide)
+{
+    wide->clear();
+    wide->reserve(values.size());
+    for (size_t index = 0; index < values.size(); ++index)
+    {
+        std::wstring item;
+        if (!PackageManager::ToWide(values[index], &item) || item.empty())
+            return FALSE;
+        wide->push_back(item);
+    }
+    return TRUE;
+}
+
+static const char* PathOperationName(int code)
+{
+    if (code == SAL_PATHOP_OK)
+        return "ok";
+    if (code == SAL_PATHOP_CANCEL)
+        return "cancel";
+    if (code == SAL_PATHOP_NOT_AVAILABLE)
+        return "not_available";
+    return "error";
+}
+
+static std::string PathOperationJson(const CSalamanderPathOperationResult& operation)
+{
+    return std::string("{\"ok\":") +
+           (operation.Code == SAL_PATHOP_OK ? "true" : "false") +
+           ",\"result\":\"" + PathOperationName(operation.Code) +
+           "\",\"started\":" + (operation.Started ? "true" : "false") +
+           ",\"accepted\":" + std::to_string(operation.Accepted) +
+           ",\"rejected\":" + std::to_string(operation.Rejected) + "}";
+}
+
 BOOL WINAPI PackageManager::HostDispatch(
     void* context, Runtime::Protocol::MessageType type, ULONGLONG requestId,
     const char* payloadJson, char* resultJson, DWORD resultCapacity, DWORD* resultLength)
@@ -5138,7 +5239,7 @@ BOOL WINAPI PackageManager::HostDispatch(
     PackageManager* owner = package->Owner;
     if (type == Runtime::Protocol::MessageHello)
         return CopyResult(
-            "{\"ok\":true,\"protocol\":1,\"services\":[\"commands\",\"fileOperations\",\"fileSystem\",\"sides\",\"storage\",\"ui\",\"events\",\"runtimes\"]}",
+            "{\"ok\":true,\"protocol\":1,\"services\":[\"commands\",\"fileOperations\",\"icons\",\"fileSystem\",\"sides\",\"storage\",\"ui\",\"events\",\"runtimes\"]}",
             resultJson, resultCapacity, resultLength);
     if (type != Runtime::Protocol::MessageCall)
         return FALSE;
@@ -5171,7 +5272,12 @@ BOOL WINAPI PackageManager::HostDispatch(
             method == "salamander.ui.fileProperties" ||
             method == "salamander.ui.messageBox" ||
             method == "salamander.ui.pickFile" ||
-            method == "salamander.ui.pickFolder";
+            method == "salamander.ui.pickFolder" ||
+            method == "salamander.fileOperations.copyPaths" ||
+            method == "salamander.fileOperations.movePaths" ||
+            method == "salamander.fileOperations.deletePaths" ||
+            method == "salamander.fileOperations.renamePath" ||
+            method == "salamander.fileOperations.createDirectoryPath";
         return owner->General->InvokeOnMainThread(
             HostDispatchOnMainThread, &call,
             interactiveModalCall ? INFINITE : 120000);
@@ -5688,6 +5794,148 @@ BOOL WINAPI PackageManager::HostDispatch(
         return CopyResult(
             "{\"ok\":true,\"updated\":true}",
             resultJson, resultCapacity, resultLength);
+    }
+    if (method == "salamander.icons.lookup")
+    {
+        if (owner->General == NULL)
+            return CopyResult(
+                "{\"ok\":false,\"error\":\"not_available\",\"result\":\"not_available\"}",
+                resultJson, resultCapacity, resultLength);
+        std::vector<std::string> paths;
+        BOOL tooMany = FALSE;
+        if (!CollectUtf8Values(payloadJson, "paths", "path", 16, &paths, &tooMany))
+        {
+            return CopyResult(
+                tooMany
+                    ? "{\"ok\":false,\"error\":\"icon batch is limited to 16 paths\",\"result\":\"error\"}"
+                    : "{\"ok\":false,\"error\":\"paths are required\",\"result\":\"error\"}",
+                resultJson, resultCapacity, resultLength);
+        }
+        int size = 16;
+        Runtime::Protocol::Json::FindIntegerMember(payloadJson, "size", &size);
+        if (size != 16 && size != 32 && size != 48)
+            size = 16;
+        BOOL fallback = TRUE;
+        BOOL directory = FALSE;
+        Runtime::Protocol::Json::FindBoolMember(payloadJson, "fallback", &fallback);
+        Runtime::Protocol::Json::FindBoolMember(payloadJson, "directory", &directory);
+        std::string response = "{\"ok\":true,\"icons\":[";
+        for (size_t index = 0; index < paths.size(); ++index)
+        {
+            BYTE* png = NULL;
+            DWORD pngSize = 0;
+            int width = 0;
+            int height = 0;
+            BOOL usedFallback = FALSE;
+            const BOOL found = owner->General->LookupFileIconPng(
+                paths[index].c_str(), size, fallback, directory,
+                &png, &pngSize, &width, &height, &usedFallback);
+            if (index != 0)
+                response += ",";
+            response += std::string("{\"path\":\"") + JsonEscape(paths[index].c_str()) +
+                        "\",\"ok\":" + (found && png != NULL ? "true" : "false");
+            if (found && png != NULL && pngSize > 0)
+            {
+                std::vector<unsigned char> bytes(png, png + pngSize);
+                response += std::string(",\"png\":\"") + Base64Encode(bytes) +
+                            "\",\"width\":" + std::to_string(width) +
+                            ",\"height\":" + std::to_string(height) +
+                            ",\"fallback\":" + (usedFallback ? "true" : "false");
+            }
+            response += "}";
+            if (png != NULL)
+                free(png);
+        }
+        response += "]}";
+        return CopyResult(response, resultJson, resultCapacity, resultLength);
+    }
+    if (method == "salamander.fileOperations.copyPaths" ||
+        method == "salamander.fileOperations.movePaths" ||
+        method == "salamander.fileOperations.deletePaths" ||
+        method == "salamander.fileOperations.renamePath" ||
+        method == "salamander.fileOperations.createDirectoryPath")
+    {
+        if (owner->General == NULL)
+            return CopyResult(
+                "{\"ok\":false,\"result\":\"not_available\",\"started\":false,\"accepted\":0,\"rejected\":0}",
+                resultJson, resultCapacity, resultLength);
+        std::vector<std::string> utf8Paths;
+        BOOL tooMany = FALSE;
+        if (!CollectUtf8Values(payloadJson, "paths", "path", 1024, &utf8Paths, &tooMany))
+        {
+            return CopyResult(
+                tooMany
+                    ? "{\"ok\":false,\"result\":\"error\",\"error\":\"path list is limited to 1024 paths\",\"started\":false,\"accepted\":0,\"rejected\":0}"
+                    : "{\"ok\":false,\"result\":\"error\",\"error\":\"paths are required\",\"started\":false,\"accepted\":0,\"rejected\":0}",
+                resultJson, resultCapacity, resultLength);
+        }
+        std::vector<std::wstring> widePaths;
+        if (!Utf8ValuesToWide(utf8Paths, &widePaths))
+            return CopyResult(
+                "{\"ok\":false,\"result\":\"error\",\"error\":\"path is not valid UTF-8\",\"started\":false,\"accepted\":0,\"rejected\":0}",
+                resultJson, resultCapacity, resultLength);
+        if ((method == "salamander.fileOperations.renamePath" ||
+             method == "salamander.fileOperations.createDirectoryPath") &&
+            widePaths.size() != 1)
+        {
+            return CopyResult(
+                "{\"ok\":false,\"result\":\"error\",\"error\":\"one path is required\",\"started\":false,\"accepted\":0,\"rejected\":0}",
+                resultJson, resultCapacity, resultLength);
+        }
+        std::vector<const wchar_t*> pathPointers(widePaths.size());
+        for (size_t index = 0; index < widePaths.size(); ++index)
+            pathPointers[index] = widePaths[index].c_str();
+        CSalamanderPathOperationResult operation;
+        memset(&operation, 0, sizeof(operation));
+        operation.Code = SAL_PATHOP_ERROR;
+        if (method == "salamander.fileOperations.copyPaths" ||
+            method == "salamander.fileOperations.movePaths")
+        {
+            std::string destinationUtf8;
+            std::wstring destination;
+            if (!Runtime::Protocol::Json::FindStringMember(
+                    payloadJson, "destination", &destinationUtf8) ||
+                destinationUtf8.empty() ||
+                !PackageManager::ToWide(destinationUtf8, &destination))
+            {
+                return CopyResult(
+                    "{\"ok\":false,\"result\":\"error\",\"error\":\"destination is required\",\"started\":false,\"accepted\":0,\"rejected\":0}",
+                    resultJson, resultCapacity, resultLength);
+            }
+            owner->General->CopyMovePaths(
+                method == "salamander.fileOperations.copyPaths",
+                &pathPointers[0], static_cast<int>(pathPointers.size()),
+                destination.c_str(), &operation);
+        }
+        else if (method == "salamander.fileOperations.deletePaths")
+        {
+            BOOL permanent = FALSE;
+            Runtime::Protocol::Json::FindBoolMember(payloadJson, "permanent", &permanent);
+            owner->General->DeletePaths(
+                &pathPointers[0], static_cast<int>(pathPointers.size()),
+                permanent, &operation);
+        }
+        else if (method == "salamander.fileOperations.renamePath")
+        {
+            std::string newNameUtf8;
+            std::wstring newName;
+            const wchar_t* newNamePointer = NULL;
+            if (Runtime::Protocol::Json::FindStringMember(
+                    payloadJson, "newName", &newNameUtf8) &&
+                !newNameUtf8.empty())
+            {
+                if (!PackageManager::ToWide(newNameUtf8, &newName))
+                    return CopyResult(
+                        "{\"ok\":false,\"result\":\"error\",\"error\":\"new name is not valid UTF-8\",\"started\":false,\"accepted\":0,\"rejected\":0}",
+                        resultJson, resultCapacity, resultLength);
+                newNamePointer = newName.c_str();
+            }
+            owner->General->RenamePath(widePaths[0].c_str(), newNamePointer, &operation);
+        }
+        else
+            owner->General->CreateDirectoryPath(widePaths[0].c_str(), &operation);
+        return CopyResult(
+            PathOperationJson(operation), resultJson, resultCapacity, resultLength);
     }
     if (method == "salamander.fileOperations.rename" ||
         method == "salamander.fileOperations.copy" ||

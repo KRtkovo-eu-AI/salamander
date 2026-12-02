@@ -23,6 +23,7 @@
 // | 2026-11-07 | Reserve the elevation confirmation for rename. | Prompt with the source and destination paths. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-07 | Reserve F7 elevation message IDs. | Localize consent and uncertain-result handling. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Reserve path-operation messages for tree and explicit paths. | Explain a busy operation, a non-disk target, and an invalid new name. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-29 | Reserve labels for the expanded F7 variable menu. | Localize groups, variables and numbering errors. | | GPT-6.2-sol |
 // | 2026-11-29 | Reserve the F7 variable button tooltip. | Identify the arrow button in each language. | | GPT-6.2-sol |
 // | 2026-11-29 | Reserve inline F7 preview text. | Keep the preview localizable. | | GPT-6.2-sol |
@@ -3464,5 +3465,8 @@
 #define IDS_MKDIR_SEQUENCE                           14759
 #define IDS_MKDIR_SEQUENCE_ERROR                     14760
 #define IDS_MKDIR_SEQUENCE_POSITION                  14761
+#define IDS_PATHOP_BUSY                              14762
+#define IDS_PATHOP_NOTDISK                           14763
+#define IDS_PATHOP_BADNAME                           14764
 
 #endif // __TEXTS_RH2

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Keep WSL distributions off the Drive Bar until requested. | The Change Drive menu lists them without adding bar buttons by default. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-27 | Route the viewer's Configuration command to Internal Viewer settings. | Keep it out of the File Associations page after the tree moved. | https://github.com/KRtkovo-eu-AI/salamander/issues/861 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-26 | Enable and expose colored working directory history icons. | Allow users to switch between colored and standard icons. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-09 | Default Change Drive menu to show Plugin items first. | Preserve the current block order unless the user chooses Hot Paths first. | https://github.com/KRtkovo-eu-AI/salamander/issues/772 | GPT-6 (Codex) |
@@ -827,6 +828,7 @@ CConfiguration::CConfiguration()
     ChangeDriveShowNet = TRUE;
     ChangeDriveCloudStorage = TRUE;
     ChangeDriveHotPathsFirst = FALSE;
+    ChangeDriveShowWslDriveBar = FALSE;
 
     MenuIndex = 0;
     MenuBreak = TRUE;

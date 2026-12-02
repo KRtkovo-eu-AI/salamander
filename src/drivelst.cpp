@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | List installed WSL distributions in Change Drive. | Open \\wsl.localhost roots from the menu and optional Drive Bar without starting a distro to enumerate it. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-27 | Nest extension menus and preserve Change Drive actions. | Keep command routing valid, move the API separator, and retain the parent drive action on click. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Attach and dispatch the Salamatrix Change Drive cascade. | Use a real submenu, retain its icons through tracking, and route commands through the plugin menu dispatcher. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-09 | Allow Hot Paths to precede plug-in items in Change Drive. | Reorder the two menu blocks when configured while preserving the default order and Drive Bar behavior. | https://github.com/KRtkovo-eu-AI/salamander/issues/772 | GPT-6 (Codex) |
@@ -12,6 +13,7 @@
 
 #include "menu.h"
 #include "drivelst.h"
+#include "wslnav.h"
 #include "drivefreespace.h"
 #include "drivefreespace_text.h"
 
@@ -1087,6 +1089,7 @@ CDrivesList::CDrivesList(CFilesWindow* filesWindow, const char* currentPath,
     FromContextMenu = fromContextMenu;
     CachedDrivesMask = 0;
     CachedCloudStoragesMask = 0;
+    CachedWslSignature = NULL;
 
     // standardne nejde o post-cmd, proto nulujeme
     *PostCmd = 0;
@@ -1901,6 +1904,86 @@ void CDrivesList::AddToDrives(CDriveData& drv, int textResId, char hotkey, CDriv
     Drives->Add(drv);
 }
 
+static HICON LoadWslDistributionIcon(int iconSize)
+{
+    SHFILEINFOW info;
+    memset(&info, 0, sizeof(info));
+    // USEFILEATTRIBUTES keeps this on a generic folder icon. Opening
+    // \\wsl.localhost here would start the distribution just to paint a menu.
+    if (SHGetFileInfoW(L"wsl-distribution", FILE_ATTRIBUTE_DIRECTORY, &info, sizeof(info),
+                       SHGFI_ICON | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES) != 0 &&
+        info.hIcon != NULL)
+    {
+        HANDLES_ADD(__htIcon, __hoLoadImage, info.hIcon);
+        return info.hIcon;
+    }
+    return SalLoadIcon(ImageResDLL, 112, iconSize);
+}
+
+static std::string WslWideToUtf8(const std::wstring& text)
+{
+    if (text.empty())
+        return std::string();
+    const int count = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, NULL, 0, NULL, NULL);
+    if (count <= 1)
+        return std::string();
+    std::string utf8(static_cast<size_t>(count - 1), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, &utf8[0], count, NULL, NULL);
+    return utf8;
+}
+
+void CDrivesList::AddWslDistributions(CDriveData& drv, BOOL getGrayIcons, BOOL forDriveBar)
+{
+    if (CachedWslSignature != NULL)
+        free(CachedWslSignature);
+    CachedWslSignature = BuildWslDistributionSignatureAlloc();
+    if (forDriveBar && !Configuration.ChangeDriveShowWslDriveBar)
+        return;
+
+    std::vector<std::wstring> names;
+    EnumerateInstalledWslDistributions(names);
+    if (names.empty())
+        return;
+
+    CDriveData separator;
+    ZeroMemory(&separator, sizeof(separator));
+    separator.DriveType = drvtSeparator;
+    if (Drives->Count > 0 && !IsLastItemSeparator())
+        Drives->Add(separator);
+
+    const int iconSize = GetIconSizeForSystemDPI(ICONSIZE_16);
+    for (size_t index = 0; index < names.size(); ++index)
+    {
+        const std::string unc = WslWideToUtf8(WslDistributionUncRoot(names[index].c_str()));
+        std::string caption = WslWideToUtf8(names[index]);
+        if (unc.empty() || caption.empty())
+            continue;
+        std::string escaped;
+        escaped.reserve(caption.size() + 4);
+        for (size_t character = 0; character < caption.size(); ++character)
+        {
+            if (caption[character] == '&')
+                escaped.push_back('&');
+            escaped.push_back(caption[character]);
+        }
+        drv.MountPointPath = DupStr(unc.c_str());
+        if (drv.MountPointPath == NULL)
+        {
+            TRACE_E(LOW_MEMORY);
+            continue;
+        }
+        HICON icon = LoadWslDistributionIcon(iconSize);
+        if (icon == NULL)
+        {
+            free(drv.MountPointPath);
+            drv.MountPointPath = NULL;
+            continue;
+        }
+        AddToDrives(drv, 0, 0, drvtWsl, getGrayIcons, icon, TRUE, escaped.c_str());
+        drv.MountPointPath = NULL;
+    }
+}
+
 BOOL CDrivesList::BuildData(BOOL noTimeout, TDirectArray<CDriveData>* copyDrives,
                             DWORD copyCachedDrivesMask, BOOL getGrayIcons, BOOL forDriveBar)
 {
@@ -2455,6 +2538,8 @@ BOOL CDrivesList::BuildData(BOOL noTimeout, TDirectArray<CDriveData>* copyDrives
             delete sqlite3_Dyn_InOut; // release sqlite.dll which is no longer needed
     }
 
+    AddWslDistributions(drv, getGrayIcons, forDriveBar);
+
     // adding Network Neighborhood
     CPluginData* nethoodPlugin = NULL;
     BOOL existsNethoodPlugin = Plugins.GetFirstNethoodPluginFSName(NULL, &nethoodPlugin);
@@ -2500,10 +2585,23 @@ BOOL CDrivesList::BuildData(BOOL noTimeout, TDirectArray<CDriveData>* copyDrives
     {
         if (CurrentPath[0] != 0) // only if we have a path (it's not ptPluginFS)
         {
-            if (currentDiskIndex != -1)
-                FocusIndex = currentDiskIndex;
-            if (FocusIndex == -1 && neighborhoodIndex != -1)
-                FocusIndex = neighborhoodIndex;
+        int wslIndex = -1;
+        for (int wslItem = 0; wslItem < Drives->Count; ++wslItem)
+        {
+            CDriveData* wslDrive = &Drives->At(wslItem);
+            if (wslDrive->DriveType == drvtWsl &&
+                WslUncMatchesPanelPath(CurrentPath, wslDrive->MountPointPath))
+            {
+                wslIndex = wslItem;
+                break;
+            }
+        }
+        if (wslIndex != -1)
+            FocusIndex = wslIndex;
+        else if (currentDiskIndex != -1)
+            FocusIndex = currentDiskIndex;
+        else if (neighborhoodIndex != -1)
+            FocusIndex = neighborhoodIndex;
         }
     }
 
@@ -2597,7 +2695,8 @@ void CDrivesList::DestroyDrives(TDirectArray<CDriveData>* drives)
         {
             if (drives->At(i).DriveText != NULL)
                 free(drives->At(i).DriveText);
-            if (drives->At(i).DriveType == drvtMountPoint && drives->At(i).MountPointPath != NULL)
+            if ((drives->At(i).DriveType == drvtMountPoint || drives->At(i).DriveType == drvtWsl) &&
+                drives->At(i).MountPointPath != NULL)
             {
                 free(drives->At(i).MountPointPath);
                 drives->At(i).MountPointPath = NULL;
@@ -2882,6 +2981,8 @@ void CDrivesList::ReleasePluginMenuResources()
 CDrivesList::~CDrivesList()
 {
     ReleasePluginMenuResources();
+    if (CachedWslSignature != NULL)
+        free(CachedWslSignature);
     delete Drives;
     Drives = NULL;
 }
@@ -3017,6 +3118,7 @@ BOOL CDrivesList::ExecuteItem(int index, HWND hwnd, const RECT* exclude, BOOL* f
     }
 
     case drvtMountPoint:
+    case drvtWsl:
     {
         if (item->MountPointPath == NULL)
             ret = FALSE;
@@ -3206,6 +3308,7 @@ BOOL IncludeDriveInDriveBar(CDriveTypeEnum dt)
     case drvtMountPoint:
     case drvtNeighborhood:
     case drvtPluginCmd:
+    case drvtWsl:
         return TRUE;
     }
     return FALSE; // we don't want fs, ...
@@ -3255,7 +3358,7 @@ BOOL CDrivesList::FillDriveBar(CDriveBar* driveBar, BOOL bar2)
         {
             tii.Mask |= TLBI_MASK_TEXT;
             tii.Style |= TLBI_STYLE_SHOWTEXT;
-            if (item->DriveType == drvtMountPoint)
+            if (item->DriveType == drvtMountPoint || item->DriveType == drvtWsl)
             {
                 const char* text = item->DriveText;
                 if (*text == '\t')
@@ -3406,6 +3509,13 @@ BOOL CDrivesList::GetDriveBarToolTip(int index, char* text)
     {
         if (item->MountPointPath != NULL)
             lstrcpyn(text, item->MountPointPath, TOOLTIP_TEXT_MAX);
+        break;
+    }
+
+    case drvtWsl:
+    {
+        if (item->MountPointPath != NULL)
+            CopyStringTruncateUtf8(text, TOOLTIP_TEXT_MAX, item->MountPointPath);
         break;
     }
 
@@ -3685,8 +3795,10 @@ BOOL CDrivesList::OnContextMenu(BOOL posByMouse, int itemIndex, int panel, const
     case drvtOneDrive:
     case drvtOneDriveBus:
     case drvtOneDriveMenu:
+    case drvtWsl:
     {
-        // for user folders, Network, As Other Panel and Cloud Storages we can't do context menu
+        // A shell context menu on a WSL root would open \\wsl.localhost and start
+        // the distribution. User folders, Network, and cloud storage stay quiet too.
         return FALSE;
     }
 
@@ -3933,6 +4045,17 @@ BOOL CDrivesList::FindPanelPathIndex(CFilesWindow* panel, DWORD* index)
         {
             if (path[2] == '.' && path[3] == '\\' && path[4] != 0 && path[5] == ':')
                 return FALSE; // "\\.\C:\" type path
+            int wslItem;
+            for (wslItem = 0; wslItem < Drives->Count; wslItem++)
+            {
+                CDriveData* wslDrive = &Drives->At(wslItem);
+                if (wslDrive->DriveType == drvtWsl &&
+                    WslUncMatchesPanelPath(path, wslDrive->MountPointPath))
+                {
+                    *index = wslItem;
+                    return TRUE;
+                }
+            }
             CPluginData* nethoodPlugin = NULL;
             Plugins.GetFirstNethoodPluginFSName(NULL, &nethoodPlugin);
             int i;
@@ -4005,4 +4128,10 @@ DWORD
 CDrivesList::GetCachedCloudStoragesMask()
 {
     return CachedCloudStoragesMask;
+}
+
+const char*
+CDrivesList::GetCachedWslSignature()
+{
+    return CachedWslSignature != NULL ? CachedWslSignature : "";
 }

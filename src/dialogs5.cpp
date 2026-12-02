@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Save the WSL Drive Bar checkbox and refresh the bars. | Turning the option on or off updates the buttons immediately. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-27 | Delete selected file-association patterns as complete rows. | Confirm and remove every action for selected patterns while preserving Set Unassigned for individual targets. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Make Add reliably start a blank custom-handler draft. | Clear the list selection before committing draft state and clearing its fields. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Add creation and safe confirmed deletion for custom handlers. | Manage viewer/editor handlers directly from their detail pages without orphaning File Associations. | | openrouter/openai/gpt-6-luna-pro |
@@ -9875,6 +9876,7 @@ void CCfgPageChangeDrive::Transfer(CTransferInfo& ti)
     int oldChangeDriveMountFoldersDriveBar = Configuration.ChangeDriveMountFoldersDriveBar;
     int oldChangeDriveShowWindowsSandbox = Configuration.ChangeDriveShowWindowsSandbox;
     int oldChangeDriveHotPathsFirst = Configuration.ChangeDriveHotPathsFirst;
+    int oldChangeDriveShowWslDriveBar = Configuration.ChangeDriveShowWslDriveBar;
 
     if (Configuration.ChangeDriveMountFoldersMode == MOUNTED_VOLUME_PATH_MODE_NONE)
         Configuration.ChangeDriveMountFoldersName = TRUE;
@@ -9891,6 +9893,7 @@ void CCfgPageChangeDrive::Transfer(CTransferInfo& ti)
     ti.CheckBox(IDC_CHD_SHOWPICTURES, Configuration.ChangeDriveShowPictures);
     ti.CheckBox(IDC_CHD_SHOWVIDEOS, Configuration.ChangeDriveShowVideos);
     ti.CheckBox(IDC_CHD_SHOWANOTHER, Configuration.ChangeDriveShowAnother);
+    ti.CheckBox(IDC_CHD_SHOWWSLDRIVEBAR, Configuration.ChangeDriveShowWslDriveBar);
     ti.CheckBox(IDC_CHD_SHOWNET, Configuration.ChangeDriveShowNet);
     ti.CheckBox(IDC_CHD_SHOWCLOUDSTORAGE, Configuration.ChangeDriveCloudStorage);
 
@@ -9942,7 +9945,8 @@ void CCfgPageChangeDrive::Transfer(CTransferInfo& ti)
             oldChangeDriveMountFoldersName != Configuration.ChangeDriveMountFoldersName ||
             oldChangeDriveMountFoldersDriveBar != Configuration.ChangeDriveMountFoldersDriveBar ||
             oldChangeDriveShowWindowsSandbox != Configuration.ChangeDriveShowWindowsSandbox ||
-            oldChangeDriveHotPathsFirst != Configuration.ChangeDriveHotPathsFirst)
+            oldChangeDriveHotPathsFirst != Configuration.ChangeDriveHotPathsFirst ||
+            oldChangeDriveShowWslDriveBar != Configuration.ChangeDriveShowWslDriveBar)
         {
             PostMessage(MainWindow->HWindow, WM_USER_DRIVES_CHANGE, 0, 0);
         }

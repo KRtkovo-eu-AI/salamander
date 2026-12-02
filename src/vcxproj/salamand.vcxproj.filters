@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Show WSL navigation and explicit-path file operations in the project filters. | Keep the new host sources discoverable beside the drive list and icon code. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 | 2026-11-28 | Show project-workspace path helpers in the core project filters. | Keep the shared containment implementation discoverable with the main application headers. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 | 2026-11-09 | Show the file-lock recovery helper in project filters. | Keep the new core operation support visible in Visual Studio. | https://github.com/KRtkovo-eu-AI/salamander/issues/836 | GPT-6 (Codex) |
 | 2026-11-07 | Include the Find UI Automation provider. | Build the virtualized result view. | https://github.com/KRtkovo-eu-AI/salamander/issues/819 | GPT-6 (Codex) |
@@ -210,6 +211,12 @@
       <Filter>cpp</Filter>
     </ClCompile>
     <ClCompile Include="..\geticon.cpp">
+      <Filter>cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\pathops.cpp">
+      <Filter>cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\wslnav.cpp">
       <Filter>cpp</Filter>
     </ClCompile>
     <ClCompile Include="..\gui.cpp">

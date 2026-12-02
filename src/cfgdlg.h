@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Store whether WSL distributions appear on the Drive Bar. | Change Drive always lists them; the bar stays optional. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-27 | Track custom-handler creation mode and actions. | Keep Add New separate from edits and expose delete-button behavior. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Name the Internal Viewer configuration route and page. | Keep its menu link separate from File Associations after the tree was reorganized. | https://github.com/KRtkovo-eu-AI/salamander/issues/861 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-26 | Store the choice to display colored working directory history icons. | Keep the setting independent of history storage. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
@@ -531,6 +532,7 @@ struct CConfiguration
     int ChangeDriveShowNet;       // display the Network item
     int ChangeDriveCloudStorage;  // display items for cloud storage (Google Drive, etc.)
     int ChangeDriveHotPathsFirst; // display Hot Paths before plug-in items in the Change Drive menu
+    int ChangeDriveShowWslDriveBar; // display installed WSL distributions on the Drive Bar
 
     // Packers / Unpackers
     int UseAnotherPanelForPack;

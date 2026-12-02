@@ -1,5 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Open Salamander Authors
+# SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
+# | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Expose path file operations and icon lookup. | The automation Python worker stays equivalent to the runtime worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 """Small standard-library Salamatrix worker for Python extensions.
 
 The host starts this file instead of the extension entry point for persistent
@@ -217,6 +220,51 @@ class _FileOperations:
 
     def properties(self) -> str:
         return self._run("properties")
+
+    @staticmethod
+    def _paths(paths: Any) -> list[str]:
+        if isinstance(paths, str):
+            return [paths]
+        return [str(path) for path in paths]
+
+    def copy_paths(self, paths: Any, destination: str) -> dict:
+        return self._transport.call(
+            "salamander.fileOperations.copyPaths",
+            paths=self._paths(paths), destination=destination)
+
+    def move_paths(self, paths: Any, destination: str) -> dict:
+        return self._transport.call(
+            "salamander.fileOperations.movePaths",
+            paths=self._paths(paths), destination=destination)
+
+    def delete_paths(self, paths: Any, permanent: bool = False) -> dict:
+        return self._transport.call(
+            "salamander.fileOperations.deletePaths",
+            paths=self._paths(paths), permanent=bool(permanent))
+
+    def rename_path(self, path: str, new_name: Optional[str] = None) -> dict:
+        payload: dict[str, Any] = {"path": path}
+        if new_name is not None:
+            payload["newName"] = new_name
+        return self._transport.call(
+            "salamander.fileOperations.renamePath", **payload)
+
+    def create_directory_path(self, path: str) -> dict:
+        return self._transport.call(
+            "salamander.fileOperations.createDirectoryPath", path=path)
+
+
+class _Icons:
+    def __init__(self, transport: _Transport) -> None:
+        self._transport = transport
+
+    def lookup(self, paths: Any, size: int = 16, fallback: bool = True) -> dict:
+        payload: dict[str, Any] = {"size": int(size), "fallback": bool(fallback)}
+        if isinstance(paths, str):
+            payload["path"] = paths
+        else:
+            payload["paths"] = [str(path) for path in paths]
+        return self._transport.call("salamander.icons.lookup", **payload)
 
 
 class _Sides:
@@ -777,6 +825,7 @@ class _Salamander:
         self.commands = _Commands(transport)
         self.storage = _Storage(transport)
         self.file_operations = _FileOperations(transport)
+        self.icons = _Icons(transport)
         self.file_system = _FileSystem(transport)
         self.sides = _Sides(transport)
         self.ui = _UI(transport)

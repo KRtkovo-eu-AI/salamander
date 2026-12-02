@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-02 | Refresh drives when WSL distributions change and route tree file commands. | Install or removal updates the bars, and a focused tree uses the selected path. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-28 | Show a distinct briefcase badge for restricted project workspaces. | Separate workspace state from generic tab locking. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-28 | Add project-workspace tab actions and preserve their state through tab lifecycle operations. | Expose fixed-root navigation while keeping project settings independent from tab locking. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Route explicit Refresh to protected archives. | Leave background refresh noninteractive. | | GPT-6.1 Sol (Codex) |
@@ -76,6 +77,8 @@ void ReleaseDPIAwareWindowIcons(HWND hWindow);
 #include "pack.h"
 #include "filesbox.h"
 #include "drivelst.h"
+#include "wslnav.h"
+#include "pathops.h"
 #include "drivefreespace.h"
 #include "cache.h"
 #include "gui.h"
@@ -3948,10 +3951,13 @@ void CMainWindow::RebuildDriveBarsIfNeeded(BOOL useDrivesMask, DWORD drivesMask,
         }
 
         CDriveBar* copyDrivesListFrom = NULL;
+        char* liveWslSignature = BuildWslDistributionSignatureAlloc();
+        const char* liveWsl = liveWslSignature != NULL ? liveWslSignature : "";
         if (DriveBar != NULL && DriveBar->HWindow != NULL)
         {
             if (DriveBar->GetCachedDrivesMask() != drivesMask ||
-                checkCloudStorages && DriveBar->GetCachedCloudStoragesMask() != cloudStoragesMask)
+                checkCloudStorages && DriveBar->GetCachedCloudStoragesMask() != cloudStoragesMask ||
+                strcmp(DriveBar->GetCachedWslSignature(), liveWsl) != 0)
             {
                 // notifications about drive changes or cloud storage availability do not work; rebuild the drive bar manually
                 TRACE_I("Forced drives rebuild for DriveBar!");
@@ -3962,13 +3968,16 @@ void CMainWindow::RebuildDriveBarsIfNeeded(BOOL useDrivesMask, DWORD drivesMask,
         if (DriveBar2 != NULL && DriveBar2->HWindow != NULL)
         {
             if (DriveBar2->GetCachedDrivesMask() != drivesMask ||
-                checkCloudStorages && DriveBar2->GetCachedCloudStoragesMask() != cloudStoragesMask)
+                checkCloudStorages && DriveBar2->GetCachedCloudStoragesMask() != cloudStoragesMask ||
+                strcmp(DriveBar2->GetCachedWslSignature(), liveWsl) != 0)
             {
                 // notifications about drive changes or cloud storage availability do not work; rebuild the drive bar manually
                 TRACE_I("Forced drives rebuild for DriveBar2!");
                 DriveBar2->RebuildDrives(copyDrivesListFrom);
             }
         }
+        if (liveWslSignature != NULL)
+            free(liveWslSignature);
     }
 }
 
@@ -8046,6 +8055,9 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
         case CM_CHANGECASE:         // change case in names
         {
             UINT command = LOWORD(wParam);
+            if ((command == CM_COPYFILES || command == CM_MOVEFILES || command == CM_DELETEFILES) &&
+                SalTryTreeViewFileCommand(command))
+                return 0;
             if (((command == CM_COPYTOSELECTEDDIRS || command == CM_COPYFILES) && !EnablerFilesCopy) ||
                 (command == CM_MOVEFILES && !EnablerFilesMove) ||
                 (command == CM_DELETEFILES && !EnablerFilesDelete) ||
@@ -8207,6 +8219,8 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
 
         case CM_RENAMEFILE:
         {
+            if (SalTryTreeViewFileCommand(CM_RENAMEFILE))
+                return 0;
             activePanel->UserWorkedOnThisPath = TRUE;
             activePanel->RenameFile();
             return 0;
@@ -11455,6 +11469,8 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
         {
             PostMessage(HWindow, WM_USER_DRIVES_CHANGE, 0, 0);
         }
+        if (WslDistributionSignatureChanged())
+            PostMessage(HWindow, WM_USER_DRIVES_CHANGE, 0, 0);
 
         SetCursor(oldCur);
         return 0;

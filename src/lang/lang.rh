@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Reserve the WSL Drive Bar checkbox identifier. | The Change Drive page can address the new option. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-27 | Reserve custom-handler action control IDs. | Keep create and delete buttons addressable on both handler pages. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-26 | Reserve the original-tab history action string ID. | Localize the right-side working directory action. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-26 | Reserve the colored history icons control ID. | Keep the new option available to localized resources. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
@@ -964,6 +965,7 @@
 
 #define IDC_BRANCH_KEEP_PATHS            14510
 #define IDC_BRANCH_RELATIVE_PATHS        14528
+#define IDC_CHD_SHOWWSLDRIVEBAR          14529
 
 // Next default values for new objects
 // 

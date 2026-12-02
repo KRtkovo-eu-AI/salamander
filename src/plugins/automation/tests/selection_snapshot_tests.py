@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Salamander Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
+# | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Expect runtime replies to use the frame limit. | Icon batches no longer fit in a 64 KiB buffer. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 """Exercise actual Automation/Salamatrix immutable selection consumers and all five worker forwarding contracts."""
 import argparse
 import json
@@ -120,7 +122,7 @@ def main():
         for language, path in workers.items():
             worker = read("src/plugins/" + path)
             provider = path.split("/")[0]
-            assert "std::vector<char> response(65536)" in read("src/plugins/" + provider + "/" + provider + ".cpp")
+            assert "std::vector<char> response(Salamatrix::Runtime::Protocol::MaxFrameBytes)" in read("src/plugins/" + provider + "/" + provider + ".cpp")
             assert "salamander.sides.context" in worker, language + " lacks shared context dispatch"
             assert re.search(r"(?:hostCall|host_call|Invoke-Host|client->call|_transport\.call)\([^\n]*[\"']salamander\.sides\.context[\"']|Invoke-Host\s+-Method\s+[\"']salamander\.sides\.context[\"']", worker), language + " no longer forwards context"
         print("Shared context forwarding: 5/5 provider contracts passed", flush=True)

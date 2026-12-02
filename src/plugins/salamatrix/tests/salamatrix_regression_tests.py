@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Guard WSL enumeration and explicit path operations. | Distro listing stays in the registry, and every runtime exposes the same path and icon methods. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-12-02 | Guard leading-space TC proxy registration labels. | Match and display the two proxy registrations in the supplied test installation. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-02 | Guard proxy matching from contaminating regular catalog rows. | Reproduce the reported list-wide duplicate proxy regression. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-02 | Guard against generic proxy-wrapper rows without TC module names. | Enforce the requested name format for every installed proxy entry. | | openrouter/openai/gpt-6-luna-pro |
@@ -3589,6 +3590,69 @@ def main() -> int:
     require(plugins2, r"SupportDynMenuExt.*?BuildMenu", "dynamic menu rebuild path is missing")
     require(salamatrix, r"CPluginInterface::Connect.*?SalamatrixPackages->Refresh\(\)",
             "Salamatrix Connect does not re-evaluate package runtime states")
+
+    wsl = read("src/wslnav.cpp")
+    require(wsl, r"Lxss", "WSL enumeration does not read the Lxss registry key")
+    require(wsl, r"RegEnumKeyExW", "WSL enumeration does not walk registry subkeys")
+    require(wsl, r"DistributionName", "WSL enumeration does not read DistributionName")
+    require(wsl, r"\bState\b", "WSL enumeration does not read the distribution State")
+    require(wsl, r"wsl\.localhost", "WSL roots are not \\wsl.localhost paths")
+    require_absent(wsl, r"wsl\.exe|CreateProcess|CreateFile",
+                   "WSL enumeration starts a distribution or opens its filesystem")
+    require(read("src/drivelst.h"), r"drvtWsl", "Change Drive has no WSL drive type")
+    require(read("src/drivelst.cpp"), r"AddWslDistributions",
+            "Change Drive does not add installed distributions")
+    sdk_order = (r"GetSalamanderForOperations\(HWND panel\).*?"
+                 r"LookupFileIconPng\(.*?CopyMovePaths\(.*?DeletePaths\(.*?"
+                 r"RenamePath\(.*?CreateDirectoryPath\(")
+    require(read("src/plugins/shared/spl_gen.h"), sdk_order,
+            "SDK path methods are not appended after GetSalamanderForOperations")
+    require(read("src/plugins.h"), sdk_order,
+            "Concrete SDK path methods do not follow the abstract order")
+    packages = read("src/plugins/salamatrix/salamatrix_packages.cpp")
+    require(packages, r"salamander\.icons\.lookup", "Host does not dispatch icon lookup")
+    require(packages, r"salamander\.fileOperations\.copyPaths",
+            "Host does not dispatch explicit path copy")
+    require(packages, r'return "icons"', "Icon calls do not require the icons capability")
+    require(read("src/plugins/salamatrix/salamatrix_ai.h"), r'"icons"',
+            "The assistant contract does not know the icons capability")
+    require(read("doc/salamatrix-automation-api.md"), r"copyPaths",
+            "The automation API does not document copyPaths")
+    require(read("src/pathops.cpp"), r"137, 80, 78, 71",
+            "Icon PNG output does not start with the PNG signature")
+    require(read("src/fileswn1.cpp"), r"GetFileIcon\(",
+            "Tree View does not resolve icons with GetFileIcon")
+    for provider in ("javascriptruntime", "pythonruntime", "powershellruntime",
+                     "phpruntime", "luaruntime"):
+        require(read(f"src/plugins/{provider}/{provider}.cpp"),
+                r"response\(Salamatrix::Runtime::Protocol::MaxFrameBytes\)",
+                provider + " still uses a reply buffer smaller than one icon batch")
+    require(read("src/plugins/automation/salamatrixbridge.cpp"),
+            r"response\(Salamatrix::Runtime::Protocol::MaxFrameBytes\)",
+            "Automation bridge still uses a reply buffer smaller than one icon batch")
+    worker_methods = {
+        "src/plugins/javascriptruntime/runtime/salamatrix_worker.mjs":
+            r"copyPaths",
+        "src/plugins/pythonruntime/runtime/salamatrix_worker.py":
+            r"copy_paths",
+        "src/plugins/powershellruntime/runtime/salamatrix_worker.ps1":
+            r"CopyPaths",
+        "src/plugins/phpruntime/runtime/salamatrix_worker.php":
+            r"copyPaths",
+        "src/plugins/luaruntime/runtime/salamatrix_worker.lua":
+            r"copy_paths",
+        "src/plugins/automation/runtime/salamatrix_worker.py":
+            r"copy_paths",
+        "src/plugins/automation/runtime/salamatrix_worker.ps1":
+            r"CopyPaths",
+        "src/plugins/automation/runtime/salamatrix_worker.php":
+            r"copyPaths",
+    }
+    for relative, pattern in worker_methods.items():
+        worker = read(relative)
+        require(worker, pattern, relative + " is missing explicit path copy")
+        require(worker, r"salamander\.icons\.lookup",
+                relative + " is missing icon lookup")
 
     generated_docs = subprocess.run(
         [sys.executable, "-B",

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Append icon lookup and explicit-path file operations. | Keep the plug-in vtable prefix and share the native host implementation. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-28 | Resume the Samandarin worker after an aborted global unload. | A preflight pause must not leave the updater idle when another plugin refuses to close. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-29 | Expose source-aware viewer launch internally. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
 // | 2026-11-27 | Expose a narrow menu-state refresh for plugin-owned cascades. | Callers need current event masks without accessing CPlugins' protected cache implementation. | | openrouter/openai/gpt-6-luna-pro |
@@ -2441,6 +2442,19 @@ public:
         const char* stableId, const char* name,
         const char* description);
     virtual CSalamanderForOperationsAbstract* WINAPI GetSalamanderForOperations(HWND panel);
+    virtual BOOL WINAPI LookupFileIconPng(const char* path, int sizePixels,
+                                          BOOL fallbackToDefault, BOOL directoryHint,
+                                          BYTE** pngBytes, DWORD* pngSize,
+                                          int* width, int* height, BOOL* usedFallback);
+    virtual void WINAPI CopyMovePaths(BOOL copy, const wchar_t* const* paths, int pathCount,
+                                      const wchar_t* destination,
+                                      CSalamanderPathOperationResult* result);
+    virtual void WINAPI DeletePaths(const wchar_t* const* paths, int pathCount, BOOL permanent,
+                                    CSalamanderPathOperationResult* result);
+    virtual void WINAPI RenamePath(const wchar_t* path, const wchar_t* newName,
+                                   CSalamanderPathOperationResult* result);
+    virtual void WINAPI CreateDirectoryPath(const wchar_t* path,
+                                            CSalamanderPathOperationResult* result);
 };
 
 //

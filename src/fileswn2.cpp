@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-02 | Rebuild Tree View icons after a DPI change. | A new image list is filled with GetFileIcon instead of shell indexes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-28 | Enforce project-root navigation checks for disks, archives, and plugin filesystems. | Resolve destinations before transitions and keep path recovery inside restricted workspaces. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-27 | Probe unclassified ZIPs before shell execution. | Open supported ZIP contents in the panel on Enter or double-click even when the archive extension is missing from the runtime table. | https://github.com/KRtkovo-eu-AI/salamander/issues/873 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-15 | Stream protected ZIP viewer entries to an ephemeral read handle. | Remove the whole-entry memory limit while keeping ZIP validation. | #731 | GPT-6 |
@@ -2535,35 +2536,20 @@ void CFilesWindow::RefreshTreeViewDPI()
 {
     if (HTreeView != NULL)
     {
-        // Shell's shared small system image list can keep the primary/high-DPI
-        // pixel size even when this window moves back to a 96-DPI monitor.
-        // Preserve its indices in a list owned by this panel at the exact
-        // per-window size.  The shell list may contain thousands of entries;
-        // copying all of them here used to freeze the UI on the first reveal
-        // of a collapsed auto-hide tree.  Only indices referenced by existing
-        // and newly inserted tree items are copied.
+        // The panel owns a DPI-sized image list.  Do not attach or copy the
+        // process-wide shell list: it can contain thousands of entries and
+        // its indexes are not the indexes stored on tree items.  Existing
+        // nodes are resolved again with GetFileIcon into the new list.
         TreeView_SetImageList(HTreeView, NULL, TVSIL_NORMAL);
-        SHFILEINFO sfi;
-        memset(&sfi, 0, sizeof(sfi));
-        HIMAGELIST systemImageList = (HIMAGELIST)SHGetFileInfo(
-            "C:\\", FILE_ATTRIBUTE_DIRECTORY, &sfi, sizeof(sfi),
-            SHGFI_SYSICONINDEX | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES);
-        HIMAGELIST newImageList = NULL;
-        if (systemImageList != NULL)
-        {
-            int iconSize = GetIconSize(ICONSIZE_16);
-            newImageList = ImageList_Create(iconSize, iconSize, ILC_COLOR32 | ILC_MASK,
-                                            1, 16);
-            if (newImageList != NULL)
-                ImageList_SetBkColor(newImageList, CLR_NONE);
-        }
+        int iconSize = GetIconSize(ICONSIZE_16);
+        HIMAGELIST newImageList = ImageList_Create(iconSize, iconSize, ILC_COLOR32 | ILC_MASK,
+                                                   1, 16);
         if (newImageList != NULL)
         {
+            ImageList_SetBkColor(newImageList, CLR_NONE);
             TreeView_SetImageList(HTreeView, newImageList, TVSIL_NORMAL);
-            RefreshTreeViewImageList(HTreeView, systemImageList);
+            RebuildTreeViewFileIcons(HTreeView);
         }
-        else if (systemImageList != NULL)
-            TreeView_SetImageList(HTreeView, systemImageList, TVSIL_NORMAL);
         if (HTreeDPIImageList != NULL)
             ImageList_Destroy(HTreeDPIImageList);
         HTreeDPIImageList = newImageList;

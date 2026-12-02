@@ -1,4 +1,5 @@
 ﻿// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Add the WSL Drive Bar checkbox. | Users can show installed distributions on the bar without a menu option. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-27 | Preserve Save alignment beside custom-handler actions. | Keep Add New and Delete equal-width on the left while retaining Save's original size and right alignment. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Add Add New Handler and Delete Handler controls. | Provide create/delete actions beside Save on both custom-handler pages. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-26 | Add the working directory history action text. | Name the action that opens a path in its original tab. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
@@ -2332,6 +2333,8 @@ BEGIN
     CONTROL         "&Videos",IDC_CHD_SHOWVIDEOS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,197,202,50,12
     CONTROL         "As &Other Panel (only in Change Drive menu)",IDC_CHD_SHOWANOTHER,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,9,215,161,12
+    CONTROL         "WSL in Drive &bar",IDC_CHD_SHOWWSLDRIVEBAR,
+                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,175,215,116,12
     LTEXT           "Show first in Change Drive menu:",IDC_CHD_BLOCKORDER_LABEL,1,235,150,8
     COMBOBOX        IDC_CHD_BLOCKORDER,155,232,131,40,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT           "How to change visibility of ",IDC_STATIC_6,1,252,91,8
