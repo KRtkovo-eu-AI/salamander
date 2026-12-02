@@ -7,6 +7,7 @@
 # | 2026-12-02 | Keep the recovery prompt off a runtime format string. | Localized counts are substituted directly, and sprintf formats only a literal number. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-12-02 | Accept a rewind helper after a failed ReFS clone. | The failure path still returns both handles to offset zero. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 | Grok 4.7 |
 # | 2026-12-02 | Guard ReFS cloning, the operation journal, and the three extensions. | Same-volume cloning, crash recovery, and localized packages stay tied to their tickets. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 https://github.com/KRtkovo-eu-AI/salamander/issues/880 https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
+# | 2026-12-02 | Guard the optional WSL block and its menu order. | The checkbox covers the menu and the bar, and an empty block does not add a separator. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 # | 2026-12-02 | Guard WSL enumeration and explicit path operations. | Distro listing stays in the registry, and every runtime exposes the same path and icon methods. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-12-02 | Guard leading-space TC proxy registration labels. | Match and display the two proxy registrations in the supplied test installation. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-02 | Guard proxy matching from contaminating regular catalog rows. | Reproduce the reported list-wide duplicate proxy regression. | | openrouter/openai/gpt-6-luna-pro |
@@ -3611,6 +3612,22 @@ def main() -> int:
     require(read("src/drivelst.h"), r"drvtWsl", "Change Drive has no WSL drive type")
     require(read("src/drivelst.cpp"), r"AddWslDistributions",
             "Change Drive does not add installed distributions")
+    require(read("src/wslnav.h"), r"IsWslAvailable",
+            "Configuration cannot ask whether WSL is installed")
+    require(read("src/drivelst.cpp"),
+            r"if \(!Configuration\.ChangeDriveShowWslDriveBar\)\s*return;",
+            "WSL entries are still added when the checkbox is off")
+    require(read("src/drivelst.cpp"), r"separatorPending",
+            "An empty WSL block can still insert a separator")
+    require(read("src/drivelst.cpp"), r"ChangeDriveBlockOrder",
+            "Change Drive ignores the saved block order")
+    require(read("src/dialogs5.cpp"),
+            r"TLBHDRMASK_TOP \| TLBHDRMASK_UP \| TLBHDRMASK_DOWN \| TLBHDRMASK_BOTTOM",
+            "The Change Drive order list has no move-to-end toolbar")
+    require(read("src/lang/texts.rc2"), r"Windows Subsystem for &Linux",
+            "The WSL checkbox has no localized name")
+    require(read("src/lang/texts.rc2"), r"Windows Subsystem for Linux was not found\.",
+            "A missing WSL installation has no tooltip text")
     sdk_order = (r"GetSalamanderForOperations\(HWND panel\).*?"
                  r"LookupFileIconPng\(.*?CopyMovePaths\(.*?DeletePaths\(.*?"
                  r"RenamePath\(.*?CreateDirectoryPath\(")
@@ -3764,14 +3781,21 @@ def main() -> int:
             "russian", "slovak", "slovenian", "spanish", "swedish", "turkish",
             "ukrainian", "vietnamese"):
         translated = read(f"translations/{folder}/salamand.slt")
-        for string_id in ("15006", "15007", "15008", "15009", "15010"):
+        for string_id in ("15006", "15007", "15008", "15009", "15010",
+                          "15011", "15012", "15013"):
             if f"{string_id},1,\"" not in translated:
-                raise AssertionError(f"{folder} is missing journal string {string_id}")
+                raise AssertionError(f"{folder} is missing string {string_id}")
         body = re.search(r'15007,1,"([^"]*)"', translated)
         if body is None or body.group(1).count("%d") != 3:
             raise AssertionError(f"{folder} journal prompt does not contain three counts")
         if '1877,1,68,294,24,1,"' not in translated:
             raise AssertionError(f"{folder} File Operations page is missing the recovery checkbox")
+        dialog = translated.find("[DIALOG 1085]")
+        dialog_end = translated.find("\n[", dialog + 10) if dialog >= 0 else -1
+        page = translated[dialog:dialog_end] if dialog >= 0 and dialog_end > dialog else ""
+        if ("299,318,1,\"" not in page or "1107,1,264,294,40,1," not in page or
+                "1158,1,164,294,82,1,\"" not in page):
+            raise AssertionError(f"{folder} Change Drive page does not fit the order list")
     packages = {
         "share-link": ("sharelink", "Share Link", "powershellruntime"),
         "delivery-package": ("deliverypackage", "Delivery Package", "powershellruntime"),

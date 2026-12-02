@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Place the WSL block by the Change Drive order. | The checkbox gates the menu and the bar, and an empty block adds no separator. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | List installed WSL distributions in Change Drive. | Open \\wsl.localhost roots from the menu and optional Drive Bar without starting a distro to enumerate it. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-27 | Nest extension menus and preserve Change Drive actions. | Keep command routing valid, move the API separator, and retain the parent drive action on click. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Attach and dispatch the Salamatrix Change Drive cascade. | Use a real submenu, retain its icons through tracking, and route commands through the plugin menu dispatcher. | | openrouter/openai/gpt-6-luna-pro |
@@ -1937,7 +1938,8 @@ void CDrivesList::AddWslDistributions(CDriveData& drv, BOOL getGrayIcons, BOOL f
     if (CachedWslSignature != NULL)
         free(CachedWslSignature);
     CachedWslSignature = BuildWslDistributionSignatureAlloc();
-    if (forDriveBar && !Configuration.ChangeDriveShowWslDriveBar)
+    (void)forDriveBar;
+    if (!Configuration.ChangeDriveShowWslDriveBar)
         return;
 
     std::vector<std::wstring> names;
@@ -1948,8 +1950,9 @@ void CDrivesList::AddWslDistributions(CDriveData& drv, BOOL getGrayIcons, BOOL f
     CDriveData separator;
     ZeroMemory(&separator, sizeof(separator));
     separator.DriveType = drvtSeparator;
-    if (Drives->Count > 0 && !IsLastItemSeparator())
-        Drives->Add(separator);
+    // Add the separator only with the first real distribution. An empty block
+    // must not leave a blank line in the menu.
+    BOOL separatorPending = Drives->Count > 0 && !IsLastItemSeparator();
 
     const int iconSize = GetIconSizeForSystemDPI(ICONSIZE_16);
     for (size_t index = 0; index < names.size(); ++index)
@@ -1978,6 +1981,11 @@ void CDrivesList::AddWslDistributions(CDriveData& drv, BOOL getGrayIcons, BOOL f
             free(drv.MountPointPath);
             drv.MountPointPath = NULL;
             continue;
+        }
+        if (separatorPending)
+        {
+            Drives->Add(separator);
+            separatorPending = FALSE;
         }
         AddToDrives(drv, 0, 0, drvtWsl, getGrayIcons, icon, TRUE, escaped.c_str());
         drv.MountPointPath = NULL;
@@ -2060,8 +2068,6 @@ BOOL CDrivesList::BuildData(BOOL noTimeout, TDirectArray<CDriveData>* copyDrives
         }
         return TRUE;
     };
-
-    BOOL hotPathsAdded = FALSE;
 
     if (copyDrives != NULL) // optimization: data is just copied (e.g. it's the second Drives Bar, so we copy the data from the first Drives Bar, for which we got it from the system a few ms ago)
     {
@@ -2328,15 +2334,9 @@ BOOL CDrivesList::BuildData(BOOL noTimeout, TDirectArray<CDriveData>* copyDrives
             Drives->Insert(firstMountPointIndex, drvSeparator);
     }
 
-    if (!forDriveBar && Configuration.ChangeDriveHotPathsFirst)
+    const int drivesBeforeMenuBlocks = Drives->Count;
+    auto addPluginBlock = [&](BOOL insertWslForDriveBar) -> BOOL
     {
-        if (!addHotPaths())
-            return FALSE;
-        hotPathsAdded = TRUE;
-        if (hasHotPaths && Drives->Count > 0 && !IsLastItemSeparator())
-            Drives->Add(drvSeparator);
-    }
-
     // we will add disconnected and active FS
     drv.Accessible = FALSE;
     drv.Shared = FALSE;
@@ -2538,7 +2538,10 @@ BOOL CDrivesList::BuildData(BOOL noTimeout, TDirectArray<CDriveData>* copyDrives
             delete sqlite3_Dyn_InOut; // release sqlite.dll which is no longer needed
     }
 
-    AddWslDistributions(drv, getGrayIcons, forDriveBar);
+    // The Drive Bar keeps distributions beside the other extra buttons.
+    // The Change Drive menu inserts them later, as their own ordered block.
+    if (insertWslForDriveBar)
+        AddWslDistributions(drv, getGrayIcons, TRUE);
 
     // adding Network Neighborhood
     CPluginData* nethoodPlugin = NULL;
@@ -2669,10 +2672,41 @@ BOOL CDrivesList::BuildData(BOOL noTimeout, TDirectArray<CDriveData>* copyDrives
             return FALSE;
         }
     }
+    return TRUE;
+    };
 
-    // Load Hot Paths after plug-in items by default; menu ordering does not affect the Drive Bar.
-    if (!hotPathsAdded && !addHotPaths())
-        return FALSE;
+    if (forDriveBar)
+    {
+        // Drive Bar buttons stay in their historical places. Menu ordering does not move them.
+        if (!addPluginBlock(TRUE))
+            return FALSE;
+        if (!addHotPaths())
+            return FALSE;
+    }
+    else
+    {
+        Configuration.NormalizeChangeDriveBlockOrder();
+        const char* blockOrder = Configuration.ChangeDriveBlockOrder;
+        for (const char* block = blockOrder; *block != 0; ++block)
+        {
+            if (*block == 'p')
+            {
+                // A preceding Hot Path or WSL block needs a separator before plug-in items.
+                // The default order starts with plug-ins, so drives stay directly above them.
+                if (Drives->Count > drivesBeforeMenuBlocks && !IsLastItemSeparator())
+                    Drives->Add(drvSeparator);
+                if (!addPluginBlock(FALSE))
+                    return FALSE;
+            }
+            else if (*block == 'h')
+            {
+                if (!addHotPaths())
+                    return FALSE;
+            }
+            else if (*block == 'w')
+                AddWslDistributions(drv, getGrayIcons, FALSE);
+        }
+    }
 
     // we don't want a separator at the end
     if (Drives->Count > 0 && IsLastItemSeparator())

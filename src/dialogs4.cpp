@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Default the Change Drive block order to plug-ins, Hot Paths, WSL. | WSL stays at the end until the user moves that block. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Forget an old operation journal when recovery is enabled. | Turning the option on must not offer an operation from before it was enabled. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Add the interrupted-operation checkbox. | Recovery stays off until the user enables it on File Operations. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Keep WSL distributions off the Drive Bar until requested. | The Change Drive menu lists them without adding bar buttons by default. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
@@ -832,6 +833,7 @@ CConfiguration::CConfiguration()
     ChangeDriveShowNet = TRUE;
     ChangeDriveCloudStorage = TRUE;
     ChangeDriveHotPathsFirst = FALSE;
+    lstrcpyn(ChangeDriveBlockOrder, "phw", sizeof(ChangeDriveBlockOrder));
     ChangeDriveShowWslDriveBar = FALSE;
 
     MenuIndex = 0;
@@ -939,6 +941,41 @@ CConfiguration::CConfiguration()
 #ifndef _WIN64
     AddX86OnlyPlugins = FALSE; // FIXME_X64_WINSCP
 #endif                         // _WIN64
+}
+
+void CConfiguration::NormalizeChangeDriveBlockOrder()
+{
+    const char required[] = "phw";
+    BOOL seen[3];
+    seen[0] = seen[1] = seen[2] = FALSE;
+    char normalized[4];
+    int count = 0;
+    if (ChangeDriveBlockOrder[0] == 0)
+        lstrcpyn(normalized, ChangeDriveHotPathsFirst ? "hpw" : "phw", sizeof(normalized));
+    else
+    {
+        for (const char* cursor = ChangeDriveBlockOrder; *cursor != 0 && count < 3; ++cursor)
+        {
+            const char* found = strchr(required, *cursor);
+            if (found == NULL)
+                continue;
+            const int index = (int)(found - required);
+            if (seen[index])
+                continue;
+            seen[index] = TRUE;
+            normalized[count++] = *cursor;
+        }
+        for (int index = 0; index < 3; ++index)
+        {
+            if (!seen[index])
+                normalized[count++] = required[index];
+        }
+        normalized[count] = 0;
+    }
+    lstrcpyn(ChangeDriveBlockOrder, normalized, sizeof(ChangeDriveBlockOrder));
+    const char* hotPaths = strchr(ChangeDriveBlockOrder, 'h');
+    const char* plugins = strchr(ChangeDriveBlockOrder, 'p');
+    ChangeDriveHotPathsFirst = hotPaths != NULL && plugins != NULL && hotPaths < plugins;
 }
 
 CConfiguration::~CConfiguration()

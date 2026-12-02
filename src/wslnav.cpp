@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Detect WSL from the Lxss registry key. | Availability must not start a distribution or open its filesystem. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Open the WSL registry key outside the handle monitor. | The monitor tracks RegOpenKeyEx, and the wide call is not one of its methods. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Enumerate installed WSL distributions from the registry. | Change Drive can list distros and open their roots without starting them. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 
@@ -111,6 +112,22 @@ BOOL ReadInstalledState(HKEY key)
 }
 
 } // namespace
+
+BOOL IsWslAvailable()
+{
+    HKEY key = NULL;
+    if (NOHANDLES(RegOpenKeyExW(HKEY_CURRENT_USER, WslRegistryKey, 0, KEY_READ, &key)) == ERROR_SUCCESS)
+    {
+        NOHANDLES(RegCloseKey(key));
+        return TRUE;
+    }
+    if (NOHANDLES(RegOpenKeyExW(HKEY_LOCAL_MACHINE, WslRegistryKey, 0, KEY_READ, &key)) == ERROR_SUCCESS)
+    {
+        NOHANDLES(RegCloseKey(key));
+        return TRUE;
+    }
+    return FALSE;
+}
 
 BOOL IsSafeWslDistributionName(const wchar_t* name)
 {

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-02 | Persist the Change Drive block order. | Plugin items, Hot Paths, and WSL keep the arrangement chosen in Configuration. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Persist the interrupted-operation option. | An existing configuration keeps recovery off until the user enables it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Queue operation recovery after the first visible frame. | The prompt appears over the main window instead of before it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Persist the WSL Drive Bar option. | The checkbox survives a restart and defaults to hidden. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
@@ -1377,6 +1378,7 @@ const char* CONFIG_CHD_SHOWANOTHER = "Change Drive Show Another";
 const char* CONFIG_CHD_SHOWCLOUDSTOR = "Change Drive Show Cloud Storages";
 const char* CONFIG_CHD_SHOWNET = "Change Drive Network";
 const char* CONFIG_CHD_HOTPATHSFIRST = "Change Drive Hot Paths First";
+const char* CONFIG_CHD_BLOCKORDER = "Change Drive Block Order";
 const char* CONFIG_CHD_SHOWWSLDRIVEBAR = "Change Drive Show WSL Drive Bar";
 const char* CONFIG_CURRRENTTIPINDEX = "Current Tip Index";
 const char* CONFIG_SEARCHFILECONTENT = "Search File Content";
@@ -3776,6 +3778,9 @@ void CMainWindow::SaveConfig(HWND parent, BOOL showConfigFileSaveError)
                          &Configuration.ChangeDriveShowNet, sizeof(DWORD));
                 SetValue(actKey, CONFIG_CHD_HOTPATHSFIRST, REG_DWORD,
                          &Configuration.ChangeDriveHotPathsFirst, sizeof(DWORD));
+                Configuration.NormalizeChangeDriveBlockOrder();
+                SetValue(actKey, CONFIG_CHD_BLOCKORDER, REG_SZ,
+                         Configuration.ChangeDriveBlockOrder, -1);
                 SetValue(actKey, CONFIG_CHD_SHOWWSLDRIVEBAR, REG_DWORD,
                          &Configuration.ChangeDriveShowWslDriveBar, sizeof(DWORD));
                 SetValue(actKey, CONFIG_SEARCHFILECONTENT, REG_DWORD,
@@ -6023,6 +6028,10 @@ BOOL CMainWindow::LoadConfig(BOOL importingOldConfig, const CCommandLineParams* 
                 Configuration.ChangeDriveHotPathsFirst = FALSE;
             if (Configuration.ChangeDriveShowWslDriveBar != FALSE && Configuration.ChangeDriveShowWslDriveBar != TRUE)
                 Configuration.ChangeDriveShowWslDriveBar = FALSE;
+            Configuration.ChangeDriveBlockOrder[0] = 0;
+            GetValue(actKey, CONFIG_CHD_BLOCKORDER, REG_SZ,
+                     Configuration.ChangeDriveBlockOrder, sizeof(Configuration.ChangeDriveBlockOrder));
+            Configuration.NormalizeChangeDriveBlockOrder();
             GetValue(actKey, CONFIG_SEARCHFILECONTENT, REG_DWORD,
                      &Configuration.SearchFileContent, sizeof(DWORD));
             GetValue(actKey, CONFIG_LASTPLUGINVER, REG_DWORD,

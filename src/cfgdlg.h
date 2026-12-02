@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Store the Change Drive block order, including WSL. | Plugin items, Hot Paths, and WSL can be arranged by the user. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Store the interrupted-operation recovery choice. | The journal stays off until File Operations enables it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Store whether WSL distributions appear on the Drive Bar. | Change Drive always lists them; the bar stays optional. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-27 | Track custom-handler creation mode and actions. | Keep Add New separate from edits and expose delete-button behavior. | | openrouter/openai/gpt-6-luna-pro |
@@ -533,8 +534,9 @@ struct CConfiguration
     int ChangeDriveShowAnother;   // display the Another panel path item
     int ChangeDriveShowNet;       // display the Network item
     int ChangeDriveCloudStorage;  // display items for cloud storage (Google Drive, etc.)
-    int ChangeDriveHotPathsFirst; // display Hot Paths before plug-in items in the Change Drive menu
-    int ChangeDriveShowWslDriveBar; // display installed WSL distributions on the Drive Bar
+    int ChangeDriveHotPathsFirst; // derived: Hot Paths appear before plug-in items
+    char ChangeDriveBlockOrder[8]; // permutation of 'p' plug-ins, 'h' Hot Paths, 'w' WSL
+    int ChangeDriveShowWslDriveBar; // display installed WSL distributions in Change Drive and on the Drive Bar
 
     // Packers / Unpackers
     int UseAnotherPanelForPack;
@@ -568,6 +570,8 @@ struct CConfiguration
 
     CConfiguration();
     ~CConfiguration();
+
+    void NormalizeChangeDriveBlockOrder(); // repair the order and keep HotPathsFirst in agreement
 
     void ClearHistory(); // clears all stored histories
 
@@ -1506,6 +1510,8 @@ class CCfgPageChangeDrive : public CCommonPropSheetPage
 {
 protected:
     SIZE CharSize;
+    HWND HBlockList;
+    CToolbarHeader* BlockHeader;
 
 public:
     CCfgPageChangeDrive();
@@ -1518,6 +1524,10 @@ protected:
     void InitList(int resID); // setup listbox
     void EnableMountFolderControls();
     void ApplyMountFoldersCaptionFontAndSize();
+    void FillBlockOrderList();
+    void EnableBlockOrderButtons();
+    void MoveBlockOrder(BOOL up, BOOL toEnd);
+    void ReadBlockOrder(char* order, int orderChars);
 
     virtual INT_PTR DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam);
 };
