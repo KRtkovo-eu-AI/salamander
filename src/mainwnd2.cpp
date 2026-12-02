@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-02 | Queue operation recovery after the first visible frame. | The prompt appears over the main window instead of before it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Persist the WSL Drive Bar option. | The checkbox survives a restart and defaults to hidden. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-28 | Persist project roots and Unicode workspace titles with every panel tab. | Restore navigation boundaries and names across restarts without narrowing long UTF-16 paths. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | Date | Summary | Reason | Ticket | Model |
@@ -7070,4 +7071,5 @@ void CMainWindow::FinishStartupWindowReveal()
     }
 
     SplashScreenCloseIfExist();
+    PostMessage(HWindow, WM_USER_OPERATIONRECOVERY, 0, 0);
 }

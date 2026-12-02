@@ -4559,6 +4559,6 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Onvoltooide bestandsbewerking"
-15007,1,"Een bestandsbewerking is onderbroken.\n\nIn behandeling: %d\nGecontroleerde kopieën waarvan de bron nog aanwezig is: %d\nMislukt: %d\n\nEen onvolledige bestemming is geen voltooide bewerking. Ja verwijdert de bronnen van gecontroleerde kopieën. Nee laat alle bestanden ongewijzigd en vergeet deze registratie."
+15007,1,"Een bestandsbewerking is onderbroken.\n\nIn behandeling: %d\nGecontroleerde kopieën waarvan de bron nog aanwezig is: %d\nMislukt: %d\n\nJa voltooit onderbroken kopieën en verplaatsingen en verwijdert de bronnen van gecontroleerde kopieën. Een ander bestaand bestand blijft staan. Nee laat alle bestanden ongewijzigd en vergeet deze registratie."
 15008,1,"De bestemming komt niet overeen met de bron. Het bronbestand is behouden."
 15009,1,"Verplaatsen is niet voltooid"

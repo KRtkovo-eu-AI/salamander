@@ -4559,6 +4559,6 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Niedokończona operacja na plikach"
-15007,1,"Operacja na plikach została przerwana.\n\nOczekujące: %d\nSprawdzone kopie, których źródło nadal istnieje: %d\nNieudane: %d\n\nNieukończone miejsce docelowe nie jest zakończoną operacją. Tak usuwa źródła sprawdzonych kopii. Nie pozostawia wszystkich plików bez zmian i zapomina ten zapis."
+15007,1,"Operacja na plikach została przerwana.\n\nOczekujące: %d\nSprawdzone kopie, których źródło nadal istnieje: %d\nNieudane: %d\n\nTak dokańcza przerwane kopiowanie i przenoszenie oraz usuwa źródła sprawdzonych kopii. Inny istniejący plik pozostaje na miejscu. Nie pozostawia wszystkich plików bez zmian i zapomina ten zapis."
 15008,1,"Miejsce docelowe nie odpowiada źródłu. Plik źródłowy został zachowany."
 15009,1,"Przenoszenie nie zostało zakończone"

@@ -4559,6 +4559,6 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Operațiune de fișiere neterminată"
-15007,1,"O operațiune de fișiere a fost întreruptă.\n\nÎn așteptare: %d\nCopii verificate a căror sursă încă există: %d\nEșuate: %d\n\nO destinație incompletă nu este o operațiune terminată. Da elimină sursele copiilor verificate. Nu lasă toate fișierele neschimbate și uită această înregistrare."
+15007,1,"O operațiune de fișiere a fost întreruptă.\n\nÎn așteptare: %d\nCopii verificate a căror sursă încă există: %d\nEșuate: %d\n\nDa termină copierile și mutările întrerupte și elimină sursele copiilor verificate. Un alt fișier existent rămâne pe loc. Nu lasă toate fișierele neschimbate și uită această înregistrare."
 15008,1,"Destinația nu corespunde sursei. Fișierul sursă a fost păstrat."
 15009,1,"Mutarea nu a fost finalizată"

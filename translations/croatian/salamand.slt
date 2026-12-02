@@ -4559,6 +4559,6 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Nedovršena datotečna operacija"
-15007,1,"Datotečna operacija je prekinuta.\n\nNa čekanju: %d\nProvjerene kopije čiji izvor još postoji: %d\nNeuspjelo: %d\n\nNedovršeno odredište nije dovršena operacija. Da uklanja izvore provjerenih kopija. Ne ostavlja sve datoteke nepromijenjenima i zaboravlja ovaj zapis."
+15007,1,"Datotečna operacija je prekinuta.\n\nNa čekanju: %d\nProvjerene kopije čiji izvor još postoji: %d\nNeuspjelo: %d\n\nDa dovršava prekinuta kopiranja i premještanja i uklanja izvore provjerenih kopija. Druga postojeća datoteka ostaje na mjestu. Ne ostavlja sve datoteke nepromijenjenima i zaboravlja ovaj zapis."
 15008,1,"Odredište ne odgovara izvoru. Izvorna datoteka je zadržana."
 15009,1,"Premještanje nije dovršeno"

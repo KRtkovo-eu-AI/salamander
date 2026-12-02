@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Require a visible Yes/No recovery prompt that can resume. | A new configuration drops the old journal, and Yes starts the interrupted copy. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-12-02 | Require compact extension dialogs and a typed multiline editor. | The three packages place controls explicitly, and Enter inserts a line. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
 # | 2026-12-02 | Keep the recovery prompt off a runtime format string. | Localized counts are substituted directly, and sprintf formats only a literal number. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-12-02 | Accept a rewind helper after a failed ReFS clone. | The failure path still returns both handles to offset zero. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 | Grok 4.7 |
@@ -3688,6 +3689,15 @@ def main() -> int:
         read("src/opjournal.cpp"),
         r'sprintf_s\(number, "%d", values\[used\]\)',
         "Recovery counts are not formatted from a literal")
+    require(
+        read("src/opjournal.cpp") + read("src/mainwnd3.cpp") + read("src/salamdr1.cpp"),
+        r"SalCopyMovePaths.*?SAL_PATHOP_CANCEL.*?MB_YESNO \| MB_ICONWARNING.*?"
+        r"WM_USER_OPERATIONRECOVERY.*?OperationJournalDiscard",
+        "Interrupted-operation recovery does not offer Yes/No, resume, or a clean first start")
+    require_absent(
+        read("src/opjournal.cpp"),
+        r"copied > 0 \? MB_YESNO",
+        "Recovery still hides Yes and No when no verified copy remains")
     require_absent(
         read("src/opjournal.cpp"),
         r"sprintf_s\([^;\n]*LoadStr",

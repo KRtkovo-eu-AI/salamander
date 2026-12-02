@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-02 | Show operation recovery after the main window. | The prompt no longer opens while startup is still hidden. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Offer recovery for an interrupted file operation. | The main window shows pending, verified, and failed items once. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Refresh drives when WSL distributions change and route tree file commands. | Install or removal updates the bars, and a focused tree uses the selected path. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-28 | Show a distinct briefcase badge for restricted project workspaces. | Separate workspace state from generic tab locking. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
@@ -4670,6 +4671,9 @@ static bool BranchReadOnlyCommandAllowed(UINT command)
         return false;
     }
 }
+
+static BOOL OperationRecoveryOffered = FALSE;
+static BOOL OperationRecoveryWhenVisible = FALSE;
 
 LRESULT
 CMainWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -11171,9 +11175,27 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
         break;
     }
 
+    case WM_USER_OPERATIONRECOVERY:
+    {
+        if (OperationRecoveryOffered)
+            return 0;
+        if (!IsWindowVisible(HWindow) || IsIconic(HWindow))
+        {
+            OperationRecoveryWhenVisible = TRUE;
+            return 0;
+        }
+        OperationRecoveryOffered = TRUE;
+        OperationRecoveryWhenVisible = FALSE;
+        OperationJournalOfferRecovery(HWindow);
+        return 0;
+    }
+
     case WM_ACTIVATE:
     {
         int active = LOWORD(wParam);
+        if (OperationRecoveryWhenVisible && active != WA_INACTIVE &&
+            IsWindowVisible(HWindow) && !IsIconic(HWindow))
+            PostMessage(HWindow, WM_USER_OPERATIONRECOVERY, 0, 0);
         if (active == WA_INACTIVE)
             CacheNextSetFocus = TRUE; // for a smooth switch to Salamander; otherwise focus would be drawn aggressively (like old versions)
         else
@@ -11188,12 +11210,6 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
 
         if (active == WA_ACTIVE || active == WA_CLICKACTIVE)
         {
-            static BOOL offeredOperationRecovery = FALSE;
-            if (!offeredOperationRecovery)
-            {
-                offeredOperationRecovery = TRUE;
-                OperationJournalOfferRecovery(HWindow);
-            }
             if (!EditMode)
             {
                 if (DetachedPanels && LeftPanel != NULL)

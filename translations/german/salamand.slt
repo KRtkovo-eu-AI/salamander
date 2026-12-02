@@ -4559,6 +4559,6 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Unvollständiger Dateivorgang"
-15007,1,"Ein Dateivorgang wurde unterbrochen.\n\nAusstehend: %d\nGeprüfte Kopien, deren Quelle noch vorhanden ist: %d\nFehlgeschlagen: %d\n\nEin unvollständiges Ziel ist kein abgeschlossener Vorgang. Ja entfernt die Quellen geprüfter Kopien. Nein lässt alle Dateien unverändert und vergisst diesen Eintrag."
+15007,1,"Ein Dateivorgang wurde unterbrochen.\n\nAusstehend: %d\nGeprüfte Kopien, deren Quelle noch vorhanden ist: %d\nFehlgeschlagen: %d\n\nJa schließt unterbrochene Kopien und Verschiebungen ab und entfernt die Quellen geprüfter Kopien. Eine andere vorhandene Datei bleibt liegen. Nein lässt alle Dateien unverändert und vergisst diesen Eintrag."
 15008,1,"Das Ziel entspricht nicht der Quelle. Die Quelldatei wurde behalten."
 15009,1,"Verschieben wurde nicht abgeschlossen"

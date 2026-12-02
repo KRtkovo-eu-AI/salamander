@@ -4559,6 +4559,6 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Operació de fitxers incompleta"
-15007,1,"Una operació de fitxers s'ha interromput.\n\nPendents: %d\nCòpies verificades l'origen de les quals encara existeix: %d\nFallides: %d\n\nUna destinació incompleta no és una operació acabada. Sí elimina els orígens de les còpies verificades. No deixa tots els fitxers sense canvis i oblida aquest registre."
+15007,1,"Una operació de fitxers s'ha interromput.\n\nPendents: %d\nCòpies verificades l'origen de les quals encara existeix: %d\nFallides: %d\n\nSí acaba les còpies i els moviments interromputs i treu els orígens de les còpies verificades. Un altre fitxer existent es deixa al seu lloc. No deixa tots els fitxers sense canvis i oblida aquest registre."
 15008,1,"La destinació no coincideix amb l'origen. El fitxer d'origen s'ha conservat."
 15009,1,"El trasllat no s'ha completat"

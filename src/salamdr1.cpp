@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Drop a leftover operation journal on a new configuration. | The first start with default settings does not offer recovery for an older profile. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-11-12 | Allow manual thin F5 pilot to use the existing test profile. | Run the protected-installation prototype without the automated private-hive fixture. | #731 | GPT-6 |
 // | 2026-11-12 | Isolate acceptance-test HKCU before application startup. | Avoid touching a user's configuration in the test-only host. | #731 | GPT-6 |
 // | 2026-11-07 | Defer the periodic Debug heap walk for large Find result sets. | Keep both Find and its worker responsive during large searches. | https://github.com/KRtkovo-eu-AI/salamander/issues/819 | GPT-6 (Codex) |
@@ -33,6 +34,7 @@
 #include "plugins.h"
 #include "fileswnd.h"
 #include "mainwnd.h"
+#include "opjournal.h"
 #include "shellib.h"
 #include "worker.h"
 #include "snooper.h"
@@ -5658,6 +5660,7 @@ FIND_NEW_SLG_FILE:
                                               currentCfgDoesNotExist;
                 if (!MainWindow->LoadConfig(currentCfgDoesNotExist, !importCfgFromFileWasSkipped ? &cmdLineParams : NULL))
                 {
+                    OperationJournalDiscard();
                     setActivePanelAndPanelPaths = TRUE;
                     UpdateDefaultColors(CurrentColors, MainWindow->HighlightMasks, FALSE, TRUE);
                     Plugins.CheckData();

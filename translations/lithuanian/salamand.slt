@@ -4559,6 +4559,6 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Nebaigta failų operacija"
-15007,1,"Failų operacija buvo nutraukta.\n\nLaukia: %d\nPatikrintos kopijos, kurių šaltinis dar yra: %d\nNepavyko: %d\n\nNebaigta paskirties vieta nėra baigta operacija. Taip pašalina patikrintų kopijų šaltinius. Ne palieka visus failus nepakeistus ir pamiršta šį įrašą."
+15007,1,"Failų operacija buvo nutraukta.\n\nLaukia: %d\nPatikrintos kopijos, kurių šaltinis dar yra: %d\nNepavyko: %d\n\nTaip užbaigia nutrauktus kopijavimus ir perkėlimus ir pašalina patikrintų kopijų šaltinius. Kitas esamas failas lieka vietoje. Ne palieka visus failus nepakeistus ir pamiršta šį įrašą."
 15008,1,"Paskirties vieta neatitinka šaltinio. Šaltinio failas išsaugotas."
 15009,1,"Perkėlimas nebaigtas"

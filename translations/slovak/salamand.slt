@@ -4559,6 +4559,6 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Nedokončená súborová operácia"
-15007,1,"Súborová operácia bola prerušená.\n\nČaká: %d\nOverené kópie, ktorých zdroj stále existuje: %d\nZlyhalo: %d\n\nNedokončený cieľ nie je dokončená operácia. Áno odoberie zdroje overených kópií. Nie ponechá všetky súbory bez zmeny a tento záznam zabudne."
+15007,1,"Súborová operácia bola prerušená.\n\nČaká: %d\nOverené kópie, ktorých zdroj stále existuje: %d\nZlyhalo: %d\n\nÁno dokončí prerušené kopírovanie a presuny a odoberie zdroje overených kópií. Iný existujúci súbor zostane na mieste. Nie ponechá všetky súbory bez zmeny a tento záznam zabudne."
 15008,1,"Cieľ nezodpovedá zdroju. Zdrojový súbor zostal zachovaný."
 15009,1,"Presun nebol dokončený"

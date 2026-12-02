@@ -4559,6 +4559,6 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Keskeneräinen tiedostotoiminto"
-15007,1,"Tiedostotoiminto keskeytyi.\n\nOdottaa: %d\nTarkistetut kopiot, joiden lähde on yhä olemassa: %d\nEpäonnistui: %d\n\nKeskeneräinen kohde ei ole valmis toiminto. Kyllä poistaa tarkistettujen kopioiden lähteet. Ei jättää kaikki tiedostot ennalleen ja unohtaa tämän merkinnän."
+15007,1,"Tiedostotoiminto keskeytyi.\n\nOdottaa: %d\nTarkistetut kopiot, joiden lähde on yhä olemassa: %d\nEpäonnistui: %d\n\nKyllä viimeistelee keskeytyneet kopioinnit ja siirrot ja poistaa tarkistettujen kopioiden lähteet. Muu olemassa oleva tiedosto jätetään paikalleen. Ei jättää kaikki tiedostot ennalleen ja unohtaa tämän merkinnän."
 15008,1,"Kohde ei vastaa lähdettä. Lähdetiedosto säilytettiin."
 15009,1,"Siirto ei valmistunut"

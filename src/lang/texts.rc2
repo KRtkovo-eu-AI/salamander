@@ -1,4 +1,5 @@
 ﻿// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Describe Yes as finishing the interrupted copy. | The recovery prompt no longer tells the user to press Yes when the dialog has only OK. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Localize interrupted-operation recovery. | The prompt names pending, verified, and failed items. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Localize explicit path-operation failures. | Tree View and Salamatrix report a busy operation, a non-disk panel, and a bad name. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-29 | Add the F7 template error strings. | Explain invalid variable syntax and unavailable values. | | GPT-6.2-sol |
@@ -2711,7 +2712,7 @@ STRINGTABLE
  IDS_PATHOP_NOTDISK, "The other panel does not show a disk path."
  IDS_PATHOP_BADNAME, "The name cannot contain a path separator."
  IDS_OPJOURNAL_TITLE, "Incomplete file operation"
- IDS_OPJOURNAL_BODY, "A file operation was interrupted.\n\nPending: %d\nVerified copies whose sources are still present: %d\nFailed: %d\n\nAn incomplete destination is not a completed operation. Choose Yes to remove sources of verified copies. Choose No to leave every file unchanged and forget this record."
+ IDS_OPJOURNAL_BODY, "A file operation was interrupted.\n\nPending: %d\nVerified copies whose sources are still present: %d\nFailed: %d\n\nYes finishes interrupted copies and moves and removes sources of verified copies. A different existing file is left in place. No leaves every file unchanged and forgets this record."
  IDS_OPJOURNAL_DEST_MISMATCH, "The destination does not match the source. The source file was kept."
  IDS_OPJOURNAL_DEST_TITLE, "Move was not completed"
 }

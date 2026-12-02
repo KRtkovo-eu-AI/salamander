@@ -4559,6 +4559,6 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Ufullstendig filoperasjon"
-15007,1,"En filoperasjon ble avbrutt.\n\nVenter: %d\nKontrollerte kopier der kilden fortsatt finnes: %d\nMislyktes: %d\n\nEt ufullstendig mål er ikke en fullført operasjon. Ja fjerner kildene til kontrollerte kopier. Nei lar alle filer være uendret og glemmer denne posten."
+15007,1,"En filoperasjon ble avbrutt.\n\nVenter: %d\nKontrollerte kopier der kilden fortsatt finnes: %d\nMislyktes: %d\n\nJa fullfører avbrutte kopieringer og flyttinger og fjerner kildene til kontrollerte kopier. En annen eksisterende fil blir liggende. Nei lar alle filer være uendret og glemmer denne posten."
 15008,1,"Målet samsvarer ikke med kilden. Kildefilen ble beholdt."
 15009,1,"Flyttingen ble ikke fullført"

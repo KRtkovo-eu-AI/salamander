@@ -4559,6 +4559,6 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Opération de fichiers inachevée"
-15007,1,"Une opération de fichiers a été interrompue.\n\nEn attente : %d\nCopies vérifiées dont la source est encore présente : %d\nÉchecs : %d\n\nUne destination incomplète n'est pas une opération terminée. Oui retire les sources des copies vérifiées. Non laisse tous les fichiers inchangés et oublie cet enregistrement."
+15007,1,"Une opération de fichiers a été interrompue.\n\nEn attente : %d\nCopies vérifiées dont la source est encore présente : %d\nÉchecs : %d\n\nOui termine les copies et déplacements interrompus et retire les sources des copies vérifiées. Un autre fichier existant est laissé en place. Non laisse tous les fichiers inchangés et oublie cet enregistrement."
 15008,1,"La destination ne correspond pas à la source. Le fichier source a été conservé."
 15009,1,"Le déplacement n'a pas été terminé"

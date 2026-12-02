@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Resume an interrupted copy from the journal. | Yes finishes the recorded files, and a new configuration does not inherit an old journal. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Record file-operation intent and completion. | An interrupted copy, move, or delete can be shown and reconciled. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 
 #pragma once
@@ -18,6 +19,11 @@ const char* OperationJournalCurrent(const char* source, const char* target);
 // keeps the file for the next start.
 void OperationJournalSeal();
 
-// Shows the interrupted operation and offers to remove sources of verified
-// copies or to leave every file unchanged.
+// Removes the journal without prompting. A new configuration must not show a
+// recovery left behind by an earlier profile.
+void OperationJournalDiscard();
+
+// Shows the interrupted operation after the main window is visible. Yes
+// finishes recorded copies and moves and removes sources of verified copies.
+// No leaves every file unchanged and forgets the record.
 void OperationJournalOfferRecovery(HWND parent);

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Finish interrupted copies from the recovery prompt. | Yes and No match the text, and a stale journal does not open on a new configuration. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Fill the recovery prompt without a runtime format string. | The localized text stays translatable, and sprintf only formats a literal number. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Persist copy, move, and delete progress. | A crash can show what finished and can remove only a verified move source. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 
@@ -10,6 +11,7 @@
 
 #include "common/widepath.h"
 #include "consts.h"
+#include "pathops.h"
 
 #include <map>
 #include <string>
@@ -176,19 +178,194 @@ std::wstring WideOperationPath(const std::string& text)
     return SalPathAddExtendedPrefixW(wide.c_str());
 }
 
+BOOL FileSize(const std::wstring& path, unsigned long long* size, bool* directory)
+{
+    WIN32_FILE_ATTRIBUTE_DATA info;
+    if (path.empty() || size == NULL || directory == NULL ||
+        !GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &info))
+        return FALSE;
+    *directory = (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    *size = (static_cast<unsigned long long>(info.nFileSizeHigh) << 32) | info.nFileSizeLow;
+    return TRUE;
+}
+
 BOOL MatchingFiles(const std::wstring& source, const std::wstring& target)
 {
-    WIN32_FILE_ATTRIBUTE_DATA sourceInfo;
-    WIN32_FILE_ATTRIBUTE_DATA targetInfo;
-    if (source.empty() || target.empty() ||
-        !GetFileAttributesExW(source.c_str(), GetFileExInfoStandard, &sourceInfo) ||
-        !GetFileAttributesExW(target.c_str(), GetFileExInfoStandard, &targetInfo))
+    unsigned long long sourceSize = 0;
+    unsigned long long targetSize = 0;
+    bool sourceDirectory = false;
+    bool targetDirectory = false;
+    if (!FileSize(source, &sourceSize, &sourceDirectory) ||
+        !FileSize(target, &targetSize, &targetDirectory))
         return FALSE;
-    if ((sourceInfo.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0 ||
-        (targetInfo.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
+    if (sourceDirectory || targetDirectory)
         return FALSE;
-    return sourceInfo.nFileSizeLow == targetInfo.nFileSizeLow &&
-           sourceInfo.nFileSizeHigh == targetInfo.nFileSizeHigh;
+    return sourceSize == targetSize;
+}
+
+void ClearReadOnly(const std::wstring& path)
+{
+    const DWORD attributes = GetFileAttributesW(path.c_str());
+    if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_READONLY) != 0)
+        SetFileAttributesW(path.c_str(), attributes & ~FILE_ATTRIBUTE_READONLY);
+}
+
+std::wstring PathLeaf(const std::wstring& path)
+{
+    const size_t slash = path.find_last_of(L"\\/");
+    if (slash == std::wstring::npos)
+        return path;
+    return path.substr(slash + 1);
+}
+
+std::wstring ParentDirectory(const std::wstring& path)
+{
+    const size_t slash = path.find_last_of(L"\\/");
+    if (slash == std::wstring::npos || slash == 0)
+        return std::wstring();
+    // \\?\C:\name keeps the drive root, including the trailing separator.
+    if (path.compare(0, 4, L"\\\\?\\") == 0 && slash == 6 && path.size() > 6 && path[5] == L':')
+        return path.substr(0, slash + 1);
+    if (slash == 2 && path[1] == L':')
+        return path.substr(0, slash + 1);
+    return path.substr(0, slash);
+}
+
+BOOL EnsureDirectoryTree(const std::wstring& directory)
+{
+    if (directory.empty())
+        return FALSE;
+    const DWORD existing = GetFileAttributesW(directory.c_str());
+    if (existing != INVALID_FILE_ATTRIBUTES)
+        return (existing & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    size_t start = 0;
+    if (directory.size() >= 4 && directory.compare(0, 4, L"\\\\?\\") == 0)
+        start = directory.compare(4, 4, L"UNC\\") == 0 ? 8 : 4;
+    for (size_t index = start; index < directory.size(); ++index)
+    {
+        if (directory[index] != L'\\' && directory[index] != L'/')
+            continue;
+        if (index <= start)
+            continue;
+        const std::wstring part = directory.substr(0, index);
+        if (part.size() == 2 && part[1] == L':')
+            continue;
+        CreateDirectoryW(part.c_str(), NULL);
+    }
+    if (CreateDirectoryW(directory.c_str(), NULL))
+        return TRUE;
+    const DWORD attributes = GetFileAttributesW(directory.c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
+DWORD CALLBACK ResumeCopyProgress(LARGE_INTEGER, LARGE_INTEGER, LARGE_INTEGER, LARGE_INTEGER,
+                                  DWORD, DWORD, HANDLE, HANDLE, LPVOID)
+{
+    return UserWantsToCancelSafeWaitWindow() ? PROGRESS_CANCEL : PROGRESS_CONTINUE;
+}
+
+BOOL ResumeInterruptedFile(bool move, const std::wstring& source, const std::wstring& target)
+{
+    unsigned long long sourceSize = 0;
+    unsigned long long targetSize = 0;
+    bool sourceDirectory = false;
+    bool targetDirectory = false;
+    const BOOL sourceExists = FileSize(source, &sourceSize, &sourceDirectory);
+    const BOOL targetExists = FileSize(target, &targetSize, &targetDirectory);
+    if (!sourceExists)
+        return FALSE;
+    if (sourceDirectory)
+    {
+        if (targetExists)
+            return FALSE;
+        return MoveFileExW(source.c_str(), target.c_str(),
+                           MOVEFILE_COPY_ALLOWED | MOVEFILE_WRITE_THROUGH);
+    }
+    if (targetExists && targetDirectory)
+        return FALSE;
+    // A larger file was not created by this interrupted copy. A same-sized file
+    // can be the preallocated destination of a killed copy, so it is written again.
+    if (targetExists && targetSize > sourceSize)
+        return FALSE;
+    if (targetExists && targetSize < sourceSize)
+    {
+        ClearReadOnly(target);
+        if (!DeleteFileW(target.c_str()))
+            return FALSE;
+    }
+    else if (targetExists)
+        ClearReadOnly(target);
+    const std::wstring parent = ParentDirectory(target);
+    if (!parent.empty() && !EnsureDirectoryTree(parent))
+        return FALSE;
+    if (move && !targetExists)
+    {
+        if (MoveFileExW(source.c_str(), target.c_str(),
+                        MOVEFILE_COPY_ALLOWED | MOVEFILE_WRITE_THROUGH))
+            return TRUE;
+    }
+    if (!CopyFileExW(source.c_str(), target.c_str(), ResumeCopyProgress, NULL, NULL, 0))
+        return FALSE;
+    if (!MatchingFiles(source, target))
+        return FALSE;
+    if (!move)
+        return TRUE;
+    ClearReadOnly(source);
+    return DeleteFileW(source.c_str());
+}
+
+struct ResumeItem
+{
+    std::string Key;
+    std::wstring Source;
+    std::wstring Target;
+    bool Move;
+};
+
+BOOL SameLeaf(const std::wstring& left, const std::wstring& right)
+{
+    return CompareStringOrdinal(left.c_str(), -1, right.c_str(), -1, TRUE) == CSTR_EQUAL;
+}
+
+std::wstring WithoutExtendedPrefix(const std::wstring& path)
+{
+    if (path.compare(0, 4, L"\\\\?\\") != 0)
+        return path;
+    if (path.compare(4, 4, L"UNC\\") == 0)
+        return L"\\\\" + path.substr(8);
+    return path.substr(4);
+}
+
+// 1: the native progress dialog is running. -1: the user declined that dialog.
+// 0: the native dialog did not start, so the caller finishes the files itself.
+int StartNativeResume(const std::vector<ResumeItem>& items)
+{
+    if (items.empty() || items.size() > 1024)
+        return 0;
+    const bool move = items[0].Move;
+    const std::wstring directory = WithoutExtendedPrefix(ParentDirectory(items[0].Target));
+    if (directory.empty())
+        return 0;
+    std::vector<std::wstring> sources;
+    sources.reserve(items.size());
+    for (size_t index = 0; index < items.size(); ++index)
+    {
+        if (items[index].Move != move ||
+            WithoutExtendedPrefix(ParentDirectory(items[index].Target)) != directory ||
+            !SameLeaf(PathLeaf(items[index].Source), PathLeaf(items[index].Target)))
+            return 0;
+        sources.push_back(WithoutExtendedPrefix(items[index].Source));
+    }
+    std::vector<const wchar_t*> pointers(sources.size(), NULL);
+    for (size_t index = 0; index < sources.size(); ++index)
+        pointers[index] = sources[index].c_str();
+    CSalamanderPathOperationResult result;
+    memset(&result, 0, sizeof(result));
+    SalCopyMovePaths(move ? FALSE : TRUE, pointers.empty() ? NULL : &pointers[0],
+                     static_cast<int>(pointers.size()), directory.c_str(), &result);
+    if (result.Code == SAL_PATHOP_CANCEL)
+        return -1;
+    return result.Started ? 1 : 0;
 }
 
 std::string FormatThreeCounts(const char* format, int first, int second, int third)
@@ -230,9 +407,9 @@ std::string FormatThreeCounts(const char* format, int first, int second, int thi
     sprintf_s(fallback,
               "A file operation was interrupted.\n\nPending: %d\n"
               "Verified copies whose sources are still present: %d\nFailed: %d\n\n"
-              "An incomplete destination is not a completed operation. "
-              "Choose Yes to remove sources of verified copies. "
-              "Choose No to leave every file unchanged and forget this record.",
+              "Yes finishes interrupted copies and moves and removes sources of verified copies. "
+              "A different existing file is left in place. "
+              "No leaves every file unchanged and forgets this record.",
               first, second, third);
     return fallback;
 }
@@ -301,24 +478,68 @@ void OperationJournalSeal()
     LeaveCriticalSection(&JournalLock);
 }
 
+void RememberLocked(JournalItem item)
+{
+    const std::string line = item.Kind + "\t" + item.State + "\t" + item.Source + "\t" + item.Target + "\n";
+    if (AppendLine(line))
+        JournalItems[ItemKey(item.Source, item.Target)] = item;
+}
+
+bool SourceStillExists(const JournalItem& item)
+{
+    unsigned long long size = 0;
+    bool directory = false;
+    return FileSize(WideOperationPath(item.Source), &size, &directory) == TRUE;
+}
+
+void OperationJournalDiscard()
+{
+    LockJournal();
+    EnsureLoaded();
+    DeleteJournalFile();
+    JournalLoaded = true;
+    LeaveCriticalSection(&JournalLock);
+}
+
 void OperationJournalOfferRecovery(HWND parent)
 {
     LockJournal();
     EnsureLoaded();
+    std::vector<std::string> retired;
+    for (std::map<std::string, JournalItem>::const_iterator it = JournalItems.begin();
+         it != JournalItems.end(); ++it)
+    {
+        if (!Unresolved(it->second.State))
+            continue;
+        const bool sourceExists = SourceStillExists(it->second);
+        if (it->second.State == "copied")
+        {
+            if (!sourceExists || !MatchingFiles(WideOperationPath(it->second.Source),
+                                                WideOperationPath(it->second.Target)))
+                retired.push_back(it->first);
+        }
+        else if (!sourceExists)
+            retired.push_back(it->first);
+    }
+    for (size_t index = 0; index < retired.size(); ++index)
+    {
+        const std::map<std::string, JournalItem>::iterator found = JournalItems.find(retired[index]);
+        if (found == JournalItems.end())
+            continue;
+        JournalItem done = found->second;
+        done.State = "skipped";
+        RememberLocked(done);
+    }
     int pending = 0;
     int copied = 0;
     int failed = 0;
-    std::vector<std::string> copiedKeys;
     for (std::map<std::string, JournalItem>::const_iterator it = JournalItems.begin();
          it != JournalItems.end(); ++it)
     {
         if (it->second.State == "pending")
             ++pending;
         else if (it->second.State == "copied")
-        {
             ++copied;
-            copiedKeys.push_back(it->first);
-        }
         else if (it->second.State == "failed")
             ++failed;
     }
@@ -332,34 +553,87 @@ void OperationJournalOfferRecovery(HWND parent)
     LeaveCriticalSection(&JournalLock);
 
     const std::string message = FormatThreeCounts(LoadStr(IDS_OPJOURNAL_BODY), pending, copied, failed);
-    const UINT flags = copied > 0 ? MB_YESNO | MB_ICONWARNING : MB_OK | MB_ICONWARNING;
-    const int answer = SalMessageBox(parent, message.c_str(), LoadStr(IDS_OPJOURNAL_TITLE), flags);
-    if (copied > 0 && answer == IDYES)
+    const int answer = SalMessageBox(parent, message.c_str(), LoadStr(IDS_OPJOURNAL_TITLE),
+                                     MB_YESNO | MB_ICONWARNING);
+    if (answer != IDYES)
     {
         LockJournal();
-        for (size_t index = 0; index < copiedKeys.size(); ++index)
-        {
-            const std::map<std::string, JournalItem>::iterator found = JournalItems.find(copiedKeys[index]);
-            if (found == JournalItems.end() || found->second.State != "copied")
-                continue;
-            const std::wstring source = WideOperationPath(found->second.Source);
-            const std::wstring target = WideOperationPath(found->second.Target);
-            if (!MatchingFiles(source, target))
-                continue;
-            if (DeleteFileW(source.c_str()))
-            {
-                JournalItem done = found->second;
-                done.State = "committed";
-                const std::string line = done.Kind + "\tcommitted\t" + done.Source + "\t" + done.Target + "\n";
-                if (AppendLine(line))
-                    JournalItems[copiedKeys[index]] = done;
-            }
-        }
+        DeleteJournalFile();
         LeaveCriticalSection(&JournalLock);
-        OperationJournalSeal();
         return;
     }
+
     LockJournal();
-    DeleteJournalFile();
+    std::vector<ResumeItem> resume;
+    for (std::map<std::string, JournalItem>::iterator it = JournalItems.begin();
+         it != JournalItems.end(); ++it)
+    {
+        JournalItem item = it->second;
+        if (item.State == "copied")
+        {
+            const std::wstring source = WideOperationPath(item.Source);
+            const std::wstring target = WideOperationPath(item.Target);
+            ClearReadOnly(source);
+            if (MatchingFiles(source, target) && DeleteFileW(source.c_str()))
+            {
+                item.State = "committed";
+                RememberLocked(item);
+            }
+            continue;
+        }
+        if (item.State != "pending" && item.State != "failed")
+            continue;
+        if (item.Kind != "copy" && item.Kind != "move" && item.Kind != "move-dir")
+        {
+            item.State = "skipped";
+            RememberLocked(item);
+            continue;
+        }
+        if (!SourceStillExists(item))
+        {
+            item.State = "skipped";
+            RememberLocked(item);
+            continue;
+        }
+        ResumeItem next;
+        next.Key = it->first;
+        next.Source = WideOperationPath(item.Source);
+        next.Target = WideOperationPath(item.Target);
+        next.Move = item.Kind != "copy";
+        resume.push_back(next);
+    }
     LeaveCriticalSection(&JournalLock);
+    if (StartNativeResume(resume) != 0)
+        return;
+
+    const BOOL showWait = !resume.empty();
+    if (showWait)
+        CreateSafeWaitWindow(LoadStr(IDS_OPJOURNAL_TITLE), NULL, 0, TRUE, parent);
+    for (size_t index = 0; index < resume.size(); ++index)
+    {
+        if (UserWantsToCancelSafeWaitWindow())
+            break;
+        const BOOL finished = ResumeInterruptedFile(resume[index].Move, resume[index].Source,
+                                                    resume[index].Target);
+        LockJournal();
+        const std::map<std::string, JournalItem>::iterator found = JournalItems.find(resume[index].Key);
+        if (found != JournalItems.end())
+        {
+            JournalItem item = found->second;
+            unsigned long long sourceSize = 0;
+            unsigned long long targetSize = 0;
+            bool sourceDirectory = false;
+            bool targetDirectory = false;
+            const BOOL blocked = !finished &&
+                                 FileSize(resume[index].Source, &sourceSize, &sourceDirectory) &&
+                                 FileSize(resume[index].Target, &targetSize, &targetDirectory) &&
+                                 !targetDirectory && targetSize > sourceSize;
+            item.State = finished || blocked ? (finished ? "committed" : "skipped") : "failed";
+            RememberLocked(item);
+        }
+        LeaveCriticalSection(&JournalLock);
+    }
+    if (showWait)
+        DestroySafeWaitWindow();
+    OperationJournalSeal();
 }
