@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Require opt-in recovery, Discard, and a stripped directory path. | The journal stays off until File Operations enables it, and a trailing separator is not opened as a file. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-12-02 | Require a visible Yes/No recovery prompt that can resume. | A new configuration drops the old journal, and Yes starts the interrupted copy. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-12-02 | Require compact extension dialogs and a typed multiline editor. | The three packages place controls explicitly, and Enter inserts a line. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
 # | 2026-12-02 | Keep the recovery prompt off a runtime format string. | Localized counts are substituted directly, and sprintf formats only a literal number. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -3690,10 +3691,40 @@ def main() -> int:
         r'sprintf_s\(number, "%d", values\[used\]\)',
         "Recovery counts are not formatted from a literal")
     require(
+        read("src/opjournal.cpp"),
+        r"StripTrailingSeparators",
+        "Recovery still opens a directory path that ends with a separator")
+    require(
+        read("src/opjournal.cpp"),
+        r"if \(!move \|\| targetExists\)",
+        "A directory copy falls back to moving the directory")
+    require(
+        read("src/opjournal.cpp"),
+        r"SalCopyMovePaths.*?SAL_PATHOP_CANCEL.*?MSGBOXEX_YESNOCANCEL \| MB_ICONWARNING.*?"
+        r"IDS_OPJOURNAL_DISCARD.*?answer == DIALOG_NO.*?DeleteJournalFile.*?"
+        r"answer != DIALOG_YES",
+        "Interrupted-operation recovery does not offer Yes, Discard, and Cancel")
+    require(
         read("src/opjournal.cpp") + read("src/mainwnd3.cpp") + read("src/salamdr1.cpp"),
-        r"SalCopyMovePaths.*?SAL_PATHOP_CANCEL.*?MB_YESNO \| MB_ICONWARNING.*?"
         r"WM_USER_OPERATIONRECOVERY.*?OperationJournalDiscard",
-        "Interrupted-operation recovery does not offer Yes/No, resume, or a clean first start")
+        "Recovery does not wait for the main window, or a new configuration keeps an old journal")
+    require(
+        read("src/opjournal.cpp") + read("src/dialogs4.cpp") + read("src/mainwnd2.cpp") + read("src/cfgdlg.h"),
+        r"if \(!Configuration\.OperationJournal\)\s*return;.*?OperationJournal = FALSE.*?"
+        r'"Operation Journal".*?OperationJournal,',
+        "Interrupted-operation recovery is not off until the user enables it")
+    require(
+        read("src/lang/lang.rc"),
+        r"IDC_OPERATION_JOURNAL",
+        "File Operations is missing the recovery checkbox")
+    require(
+        read("src/lang/texts.rc2"),
+        r'IDS_OPJOURNAL_DISCARD, "&Discard"',
+        "Discard button text is missing")
+    require_absent(
+        read("src/opjournal.cpp"),
+        r"MB_YESNO \| MB_ICONWARNING",
+        "Recovery still uses Yes/No and deletes the record for every answer except Yes")
     require_absent(
         read("src/opjournal.cpp"),
         r"copied > 0 \? MB_YESNO",
@@ -3710,12 +3741,14 @@ def main() -> int:
             "russian", "slovak", "slovenian", "spanish", "swedish", "turkish",
             "ukrainian", "vietnamese"):
         translated = read(f"translations/{folder}/salamand.slt")
-        for string_id in ("15006", "15007", "15008", "15009"):
+        for string_id in ("15006", "15007", "15008", "15009", "15010"):
             if f"{string_id},1,\"" not in translated:
                 raise AssertionError(f"{folder} is missing journal string {string_id}")
         body = re.search(r'15007,1,"([^"]*)"', translated)
         if body is None or body.group(1).count("%d") != 3:
             raise AssertionError(f"{folder} journal prompt does not contain three counts")
+        if '1877,1,68,294,24,1,"' not in translated:
+            raise AssertionError(f"{folder} File Operations page is missing the recovery checkbox")
     packages = {
         "share-link": ("sharelink", "Share Link", "powershellruntime"),
         "delivery-package": ("deliverypackage", "Delivery Package", "powershellruntime"),

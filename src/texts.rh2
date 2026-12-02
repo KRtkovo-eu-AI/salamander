@@ -1,3 +1,4 @@
+// | 2026-12-02 | Reserve the recovery Discard button. | The interrupted-operation prompt can forget its record. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Reserve interrupted-operation recovery strings. | Explain pending work and a destination that does not match its source. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-11-28 | Reserve localized project-workspace menu and confirmation strings. | Keep workspace setup and leaving-root confirmation translatable. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-27 | Reserve File Associations pattern-delete confirmation. | Localize the prompt before removing selected patterns and all their action assignments. | | openrouter/openai/gpt-6-luna-pro |
@@ -3473,5 +3474,6 @@
 #define IDS_OPJOURNAL_BODY                           15007
 #define IDS_OPJOURNAL_DEST_MISMATCH                  15008
 #define IDS_OPJOURNAL_DEST_TITLE                     15009
+#define IDS_OPJOURNAL_DISCARD                        15010
 
 #endif // __TEXTS_RH2

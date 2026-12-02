@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Resume a directory without its trailing separator. | Opening that path as a file reports that the path cannot be found. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Finish interrupted copies from the recovery prompt. | Yes and No match the text, and a stale journal does not open on a new configuration. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Fill the recovery prompt without a runtime format string. | The localized text stays translatable, and sprintf only formats a literal number. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Persist copy, move, and delete progress. | A crash can show what finished and can remove only a verified move source. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -9,6 +10,7 @@
 
 #include "opjournal.h"
 
+#include "cfgdlg.h"
 #include "common/widepath.h"
 #include "consts.h"
 #include "pathops.h"
@@ -63,6 +65,36 @@ std::string CleanField(const char* text)
     return value;
 }
 
+// CreateFile on "C:\dir\" returns ERROR_PATH_NOT_FOUND even when the directory
+// exists. A drive root keeps its separator; every other trailing separator is
+// removed before the path is stored or opened.
+template <typename Char>
+void StripTrailingSeparators(std::basic_string<Char>& path)
+{
+    const Char backslash = static_cast<Char>('\\');
+    const Char slash = static_cast<Char>('/');
+    const Char colon = static_cast<Char>(':');
+    const Char question = static_cast<Char>('?');
+    while (path.size() > 1 && (path.back() == backslash || path.back() == slash))
+    {
+        if (path.size() == 3 && path[1] == colon)
+            break;
+        if (path.size() == 7 && path[0] == backslash && path[1] == backslash &&
+            path[2] == question && path[3] == backslash && path[5] == colon)
+            break;
+        if (path.size() <= 2)
+            break;
+        path.pop_back();
+    }
+}
+
+std::string CleanPath(const char* text)
+{
+    std::string value = CleanField(text);
+    StripTrailingSeparators(value);
+    return value;
+}
+
 std::wstring JournalPath()
 {
     char directory[MAX_PATH];
@@ -99,8 +131,8 @@ void ParseJournal(const std::string& text)
         JournalItem item;
         item.Kind = line.substr(0, first);
         item.State = line.substr(first + 1, second - first - 1);
-        item.Source = line.substr(second + 1, third - second - 1);
-        item.Target = line.substr(third + 1);
+        item.Source = CleanPath(line.substr(second + 1, third - second - 1).c_str());
+        item.Target = CleanPath(line.substr(third + 1).c_str());
         JournalItems[ItemKey(item.Source, item.Target)] = item;
     }
 }
@@ -175,6 +207,7 @@ std::wstring WideOperationPath(const std::string& text)
     if (MultiByteToWideChar(codePage, flags, text.c_str(), -1, &wide[0], count) <= 0)
         return std::wstring();
     wide.resize(static_cast<size_t>(count - 1));
+    StripTrailingSeparators(wide);
     return SalPathAddExtendedPrefixW(wide.c_str());
 }
 
@@ -276,7 +309,9 @@ BOOL ResumeInterruptedFile(bool move, const std::wstring& source, const std::wst
         return FALSE;
     if (sourceDirectory)
     {
-        if (targetExists)
+        // The native copy dialog resumes a directory tree. Moving it here would
+        // turn a copy into a move when that dialog cannot start.
+        if (!move || targetExists)
             return FALSE;
         return MoveFileExW(source.c_str(), target.c_str(),
                            MOVEFILE_COPY_ALLOWED | MOVEFILE_WRITE_THROUGH);
@@ -343,18 +378,25 @@ int StartNativeResume(const std::vector<ResumeItem>& items)
     if (items.empty() || items.size() > 1024)
         return 0;
     const bool move = items[0].Move;
-    const std::wstring directory = WithoutExtendedPrefix(ParentDirectory(items[0].Target));
+    std::wstring directory = WithoutExtendedPrefix(ParentDirectory(items[0].Target));
+    StripTrailingSeparators(directory);
     if (directory.empty())
         return 0;
     std::vector<std::wstring> sources;
     sources.reserve(items.size());
     for (size_t index = 0; index < items.size(); ++index)
     {
-        if (items[index].Move != move ||
-            WithoutExtendedPrefix(ParentDirectory(items[index].Target)) != directory ||
-            !SameLeaf(PathLeaf(items[index].Source), PathLeaf(items[index].Target)))
+        std::wstring parent = WithoutExtendedPrefix(ParentDirectory(items[index].Target));
+        StripTrailingSeparators(parent);
+        std::wstring source = WithoutExtendedPrefix(items[index].Source);
+        StripTrailingSeparators(source);
+        const std::wstring sourceLeaf = PathLeaf(source);
+        std::wstring target = WithoutExtendedPrefix(items[index].Target);
+        StripTrailingSeparators(target);
+        if (items[index].Move != move || parent != directory || sourceLeaf.empty() ||
+            !SameLeaf(sourceLeaf, PathLeaf(target)))
             return 0;
-        sources.push_back(WithoutExtendedPrefix(items[index].Source));
+        sources.push_back(source);
     }
     std::vector<const wchar_t*> pointers(sources.size(), NULL);
     for (size_t index = 0; index < sources.size(); ++index)
@@ -409,7 +451,8 @@ std::string FormatThreeCounts(const char* format, int first, int second, int thi
               "Verified copies whose sources are still present: %d\nFailed: %d\n\n"
               "Yes finishes interrupted copies and moves and removes sources of verified copies. "
               "A different existing file is left in place. "
-              "No leaves every file unchanged and forgets this record.",
+              "Discard forgets this record and leaves every file unchanged. "
+              "Cancel asks again at the next start.",
               first, second, third);
     return fallback;
 }
@@ -432,6 +475,8 @@ void DeleteJournalFile()
 void OperationJournalRecord(const char* kind, const char* source, const char* target,
                             const char* state)
 {
+    if (!Configuration.OperationJournal)
+        return;
     if (kind == NULL || state == NULL || source == NULL || source[0] == 0)
         return;
     LockJournal();
@@ -439,8 +484,8 @@ void OperationJournalRecord(const char* kind, const char* source, const char* ta
     JournalItem item;
     item.Kind = CleanField(kind);
     item.State = CleanField(state);
-    item.Source = CleanField(source);
-    item.Target = CleanField(target);
+    item.Source = CleanPath(source);
+    item.Target = CleanPath(target);
     const std::string line = item.Kind + "\t" + item.State + "\t" + item.Source + "\t" + item.Target + "\n";
     if (AppendLine(line))
         JournalItems[ItemKey(item.Source, item.Target)] = item;
@@ -453,7 +498,7 @@ const char* OperationJournalCurrent(const char* source, const char* target)
     LockJournal();
     EnsureLoaded();
     const std::map<std::string, JournalItem>::const_iterator found =
-        JournalItems.find(ItemKey(CleanField(source), CleanField(target)));
+        JournalItems.find(ItemKey(CleanPath(source), CleanPath(target)));
     current = found != JournalItems.end() ? found->second.State : "";
     LeaveCriticalSection(&JournalLock);
     return current.empty() ? NULL : current.c_str();
@@ -503,6 +548,8 @@ void OperationJournalDiscard()
 
 void OperationJournalOfferRecovery(HWND parent)
 {
+    if (!Configuration.OperationJournal)
+        return;
     LockJournal();
     EnsureLoaded();
     std::vector<std::string> retired;
@@ -553,15 +600,30 @@ void OperationJournalOfferRecovery(HWND parent)
     LeaveCriticalSection(&JournalLock);
 
     const std::string message = FormatThreeCounts(LoadStr(IDS_OPJOURNAL_BODY), pending, copied, failed);
-    const int answer = SalMessageBox(parent, message.c_str(), LoadStr(IDS_OPJOURNAL_TITLE),
-                                     MB_YESNO | MB_ICONWARNING);
-    if (answer != IDYES)
+    MSGBOXEX_PARAMS params;
+    memset(&params, 0, sizeof(params));
+    params.HParent = parent;
+    params.Flags = MSGBOXEX_YESNOCANCEL | MB_ICONWARNING;
+    params.Caption = LoadStr(IDS_OPJOURNAL_TITLE);
+    params.Text = message.c_str();
+    char discardId[16];
+    sprintf_s(discardId, "%d", DIALOG_NO);
+    const char* discardLabel = LoadStr(IDS_OPJOURNAL_DISCARD);
+    if (discardLabel == NULL)
+        discardLabel = "";
+    char aliasBtnNames[300];
+    sprintf_s(aliasBtnNames, "%s\t%s", discardId, discardLabel);
+    params.AliasBtnNames = aliasBtnNames;
+    const int answer = SalMessageBoxEx(&params);
+    if (answer == DIALOG_NO)
     {
         LockJournal();
         DeleteJournalFile();
         LeaveCriticalSection(&JournalLock);
         return;
     }
+    if (answer != DIALOG_YES)
+        return;
 
     LockJournal();
     std::vector<ResumeItem> resume;

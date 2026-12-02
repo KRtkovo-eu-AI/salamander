@@ -1810,6 +1810,7 @@ SLGINCOMPLETE,""
 1814,1,50,170,8,1,"Max samtidiga filöverföringar på &NVMe:"
 1815,175,48,20,12,1,""
 1863,198,51,9,14,1,""
+1877,1,68,294,24,1,"&Erbjud att slutföra avbruten kopiering, flytt och borttagning"
 
 [DIALOG 6110]
 210,144,1,"Sök"
@@ -4559,6 +4560,7 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Ofullständig filåtgärd"
-15007,1,"En filåtgärd avbröts.\n\nVäntar: %d\nKontrollerade kopior vars källa fortfarande finns: %d\nMisslyckades: %d\n\nJa slutför avbrutna kopieringar och flyttningar och tar bort källorna till kontrollerade kopior. En annan befintlig fil lämnas kvar. Nej lämnar alla filer oförändrade och glömmer den här posten."
+15007,1,"En filåtgärd avbröts.\n\nVäntar: %d\nKontrollerade kopior vars källa fortfarande finns: %d\nMisslyckades: %d\n\nJa slutför avbrutna kopieringar och flyttningar och tar bort källorna till kontrollerade kopior. En annan befintlig fil lämnas kvar. Glöm bort den här posten och lämna alla filer oförändrade. Avbryt frågar igen vid nästa start."
 15008,1,"Målet stämmer inte med källan. Källfilen behölls."
 15009,1,"Flytten slutfördes inte"
+15010,1,"&Glöm"

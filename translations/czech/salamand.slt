@@ -1810,6 +1810,7 @@ SLGINCOMPLETE,""
 1814,1,50,170,8,1,"Max. současných přenosů souborů na &NVMe:"
 1815,175,48,20,12,1,""
 1863,198,51,9,14,1,""
+1877,1,68,294,24,1,"&Nabídnout dokončení přerušeného kopírování, přesunu a mazání"
 
 [DIALOG 6110]
 210,144,1,"Najít"
@@ -4559,6 +4560,7 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Nedokončená souborová operace"
-15007,1,"Souborová operace byla přerušena.\n\nČeká: %d\nOvěřené kopie, jejichž zdroj stále existuje: %d\nSelhalo: %d\n\nAno dokončí přerušené kopírování a přesuny a odebere zdroje ověřených kopií. Jiný existující soubor zůstane na místě. Ne ponechá všechny soubory beze změny a tento záznam zapomene."
+15007,1,"Souborová operace byla přerušena.\n\nČeká: %d\nOvěřené kopie, jejichž zdroj stále existuje: %d\nSelhalo: %d\n\nAno dokončí přerušené kopírování a přesuny a odebere zdroje ověřených kopií. Jiný existující soubor zůstane na místě. Zahodit zapomene tento záznam a ponechá všechny soubory beze změny. Storno se zeptá znovu při příštím spuštění."
 15008,1,"Cíl neodpovídá zdroji. Zdrojový soubor zůstal zachován."
 15009,1,"Přesun nebyl dokončen"
+15010,1,"&Zahodit"

@@ -1810,6 +1810,7 @@ SLGINCOMPLETE,""
 1814,1,50,170,8,1,"Najviše istodobnih prijenosa na &NVMe:"
 1815,175,48,20,12,1,""
 1863,198,51,9,14,1,""
+1877,1,68,294,24,1,"&Ponudi dovršavanje prekinutog kopiranja, premještanja i brisanja"
 
 [DIALOG 6110]
 210,144,1,"Pronađi"
@@ -4559,6 +4560,7 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Nedovršena datotečna operacija"
-15007,1,"Datotečna operacija je prekinuta.\n\nNa čekanju: %d\nProvjerene kopije čiji izvor još postoji: %d\nNeuspjelo: %d\n\nDa dovršava prekinuta kopiranja i premještanja i uklanja izvore provjerenih kopija. Druga postojeća datoteka ostaje na mjestu. Ne ostavlja sve datoteke nepromijenjenima i zaboravlja ovaj zapis."
+15007,1,"Datotečna operacija je prekinuta.\n\nNa čekanju: %d\nProvjerene kopije čiji izvor još postoji: %d\nNeuspjelo: %d\n\nDa dovršava prekinuta kopiranja i premještanja i uklanja izvore provjerenih kopija. Druga postojeća datoteka ostaje na mjestu. Odbaci zaboravlja ovaj zapis i ostavlja sve datoteke nepromijenjenima. Odustani pita ponovno pri sljedećem pokretanju."
 15008,1,"Odredište ne odgovara izvoru. Izvorna datoteka je zadržana."
 15009,1,"Premještanje nije dovršeno"
+15010,1,"&Odbaci"

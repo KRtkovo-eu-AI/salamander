@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-02 | Persist the interrupted-operation option. | An existing configuration keeps recovery off until the user enables it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Queue operation recovery after the first visible frame. | The prompt appears over the main window instead of before it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Persist the WSL Drive Bar option. | The checkbox survives a restart and defaults to hidden. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-28 | Persist project roots and Unicode workspace titles with every panel tab. | Restore navigation boundaries and names across restarts without narrowing long UTF-16 paths. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
@@ -1319,6 +1320,7 @@ const char* CONFIG_COPYMOVECONFLICTPREFERENCE_REG = "Copy Move Conflict Preferen
 const char* CONFIG_COPYMOVELASTCONFLICTMODE_REG = "Copy Move Last Conflict Mode";
 const char* CONFIG_COPYMOVESSDPARALLELFILES_REG = "Copy Move SSD Parallel Files";
 const char* CONFIG_COPYMOVENVMEPARALLELFILES_REG = "Copy Move NVMe Parallel Files";
+const char* CONFIG_OPERATIONJOURNAL_REG = "Operation Journal";
 const char* CONFIG_RELOAD_ENV_VARS_REG = "Reload Environment Variables";
 const char* CONFIG_PATH_AUTOCOMPLETE_REG = "Path Auto Complete";
 const char* CONFIG_CREATEDIR_AUTOCOMPLETE_REG = "Create Directory Auto Complete";
@@ -3801,6 +3803,8 @@ void CMainWindow::SaveConfig(HWND parent, BOOL showConfigFileSaveError)
                          &Configuration.CopyMoveSsdParallelFiles, sizeof(DWORD));
                 SetValue(actKey, CONFIG_COPYMOVENVMEPARALLELFILES_REG, REG_DWORD,
                          &Configuration.CopyMoveNvmeParallelFiles, sizeof(DWORD));
+                SetValue(actKey, CONFIG_OPERATIONJOURNAL_REG, REG_DWORD,
+                         &Configuration.OperationJournal, sizeof(DWORD));
                 SetValue(actKey, CONFIG_RELOAD_ENV_VARS_REG, REG_DWORD,
                          &Configuration.ReloadEnvVariables, sizeof(DWORD));
                 SetValue(actKey, CONFIG_PATH_AUTOCOMPLETE_REG, REG_DWORD,
@@ -6077,6 +6081,9 @@ BOOL CMainWindow::LoadConfig(BOOL importingOldConfig, const CCommandLineParams* 
                      &Configuration.CopyMoveNvmeParallelFiles, sizeof(DWORD));
             if (Configuration.CopyMoveNvmeParallelFiles < 1 || Configuration.CopyMoveNvmeParallelFiles > 8)
                 Configuration.CopyMoveNvmeParallelFiles = 4;
+            if (!GetValue(actKey, CONFIG_OPERATIONJOURNAL_REG, REG_DWORD,
+                          &Configuration.OperationJournal, sizeof(DWORD)))
+                Configuration.OperationJournal = FALSE;
             GetValue(actKey, CONFIG_RELOAD_ENV_VARS_REG, REG_DWORD,
                      &Configuration.ReloadEnvVariables, sizeof(DWORD));
             GetValue(actKey, CONFIG_PATH_AUTOCOMPLETE_REG, REG_DWORD,

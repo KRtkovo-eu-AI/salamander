@@ -1810,6 +1810,7 @@ SLGINCOMPLETE,""
 1814,1,50,170,8,1,"Maks. samtidige overføringer på &NVMe:"
 1815,175,48,20,12,1,""
 1863,198,51,9,14,1,""
+1877,1,68,294,24,1,"&Tilby å fullføre avbrutt kopiering, flytting og sletting"
 
 [DIALOG 6110]
 210,144,1,"Finn"
@@ -4559,6 +4560,7 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Ufullstendig filoperasjon"
-15007,1,"En filoperasjon ble avbrutt.\n\nVenter: %d\nKontrollerte kopier der kilden fortsatt finnes: %d\nMislyktes: %d\n\nJa fullfører avbrutte kopieringer og flyttinger og fjerner kildene til kontrollerte kopier. En annen eksisterende fil blir liggende. Nei lar alle filer være uendret og glemmer denne posten."
+15007,1,"En filoperasjon ble avbrutt.\n\nVenter: %d\nKontrollerte kopier der kilden fortsatt finnes: %d\nMislyktes: %d\n\nJa fullfører avbrutte kopieringer og flyttinger og fjerner kildene til kontrollerte kopier. En annen eksisterende fil blir liggende. Forkast glemmer denne posten og lar alle filer være uendret. Avbryt spør igjen ved neste start."
 15008,1,"Målet samsvarer ikke med kilden. Kildefilen ble beholdt."
 15009,1,"Flyttingen ble ikke fullført"
+15010,1,"&Forkast"

@@ -1810,6 +1810,7 @@ SLGINCOMPLETE,""
 1814,1,50,170,8,1,"Maks. vienu metu failų perkėlimai &NVMe:"
 1815,175,48,20,12,1,""
 1863,198,51,9,14,1,""
+1877,1,68,294,24,1,"&Siūlyti užbaigti nutrauktą kopijavimą, perkėlimą ir šalinimą"
 
 [DIALOG 6110]
 210,144,1,"Rasti"
@@ -4559,6 +4560,7 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Nebaigta failų operacija"
-15007,1,"Failų operacija buvo nutraukta.\n\nLaukia: %d\nPatikrintos kopijos, kurių šaltinis dar yra: %d\nNepavyko: %d\n\nTaip užbaigia nutrauktus kopijavimus ir perkėlimus ir pašalina patikrintų kopijų šaltinius. Kitas esamas failas lieka vietoje. Ne palieka visus failus nepakeistus ir pamiršta šį įrašą."
+15007,1,"Failų operacija buvo nutraukta.\n\nLaukia: %d\nPatikrintos kopijos, kurių šaltinis dar yra: %d\nNepavyko: %d\n\nTaip užbaigia nutrauktus kopijavimus ir perkėlimus ir pašalina patikrintų kopijų šaltinius. Kitas esamas failas lieka vietoje. Atmesti pamiršta šį įrašą ir palieka visus failus nepakeistus. Atšaukti paklaus dar kartą kito paleidimo metu."
 15008,1,"Paskirties vieta neatitinka šaltinio. Šaltinio failas išsaugotas."
 15009,1,"Perkėlimas nebaigtas"
+15010,1,"&Atmesti"

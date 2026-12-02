@@ -1810,6 +1810,7 @@ SLGINCOMPLETE,""
 1814,1,50,170,8,1,"Max. gelijktijdige bestandsoverdrachten op &NVMe:"
 1815,175,48,20,12,1,""
 1863,198,51,9,14,1,""
+1877,1,68,294,24,1,"&Aanbieden om onderbroken kopiëren, verplaatsen en verwijderen te voltooien"
 
 [DIALOG 6110]
 210,144,1,"Zoeken"
@@ -4559,6 +4560,7 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Onvoltooide bestandsbewerking"
-15007,1,"Een bestandsbewerking is onderbroken.\n\nIn behandeling: %d\nGecontroleerde kopieën waarvan de bron nog aanwezig is: %d\nMislukt: %d\n\nJa voltooit onderbroken kopieën en verplaatsingen en verwijdert de bronnen van gecontroleerde kopieën. Een ander bestaand bestand blijft staan. Nee laat alle bestanden ongewijzigd en vergeet deze registratie."
+15007,1,"Een bestandsbewerking is onderbroken.\n\nIn behandeling: %d\nGecontroleerde kopieën waarvan de bron nog aanwezig is: %d\nMislukt: %d\n\nJa voltooit onderbroken kopieën en verplaatsingen en verwijdert de bronnen van gecontroleerde kopieën. Een ander bestaand bestand blijft staan. Weggooien vergeet deze registratie en laat alle bestanden ongewijzigd. Annuleren vraagt opnieuw bij de volgende start."
 15008,1,"De bestemming komt niet overeen met de bron. Het bronbestand is behouden."
 15009,1,"Verplaatsen is niet voltooid"
+15010,1,"&Weggooien"

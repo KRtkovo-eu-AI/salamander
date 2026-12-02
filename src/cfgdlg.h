@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Store the interrupted-operation recovery choice. | The journal stays off until File Operations enables it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Store whether WSL distributions appear on the Drive Bar. | Change Drive always lists them; the bar stays optional. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-27 | Track custom-handler creation mode and actions. | Keep Add New separate from edits and expose delete-button behavior. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Name the Internal Viewer configuration route and page. | Keep its menu link separate from File Associations after the tree was reorganized. | https://github.com/KRtkovo-eu-AI/salamander/issues/861 | openrouter/openai/gpt-6-luna-pro |
@@ -305,6 +306,7 @@ struct CConfiguration
         CopyMoveLastConflictMode, // CMCM_CURRENT / CMCM_SCAN_AHEAD
         CopyMoveSsdParallelFiles, // 1..4
         CopyMoveNvmeParallelFiles, // 1..8
+        OperationJournal,       // record an interrupted copy, move, or delete and offer to finish it
         ReloadEnvVariables,     // should we perform regeneration when environment variables change??
         PathAutoComplete,       // enable file-system path auto completion in path input dialogs
         CreateDirAutoComplete,  // enable current-directory name suggestions in the Create Directory and Quick Rename dialogs

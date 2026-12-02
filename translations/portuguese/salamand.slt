@@ -1810,6 +1810,7 @@ SLGINCOMPLETE,""
 1814,1,50,184,8,1,"Máx tra&nsferências de arquivos simultâneas no NVMe:"
 1815,175,48,20,12,1,""
 1863,198,51,9,14,1,""
+1877,1,68,294,24,1,"&Oferecer concluir cópias, movimentações e exclusões interrompidas"
 
 [DIALOG 6110]
 210,144,1,"Procurar"
@@ -4559,6 +4560,7 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Operação de arquivos incompleta"
-15007,1,"Uma operação de arquivos foi interrompida.\n\nPendentes: %d\nCópias verificadas cuja origem ainda existe: %d\nFalhas: %d\n\nSim conclui as cópias e movimentações interrompidas e remove as origens das cópias verificadas. Um arquivo existente diferente permanece no lugar. Não deixa todos os arquivos inalterados e esquece este registro."
+15007,1,"Uma operação de arquivos foi interrompida.\n\nPendentes: %d\nCópias verificadas cuja origem ainda existe: %d\nFalhas: %d\n\nSim conclui as cópias e movimentações interrompidas e remove as origens das cópias verificadas. Um arquivo existente diferente permanece no lugar. Descartar esquece este registro e deixa todos os arquivos inalterados. Cancelar pergunta de novo na próxima inicialização."
 15008,1,"O destino não corresponde à origem. O arquivo de origem foi mantido."
 15009,1,"A movimentação não foi concluída"
+15010,1,"&Descartar"

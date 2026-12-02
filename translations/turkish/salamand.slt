@@ -1810,6 +1810,7 @@ SLGINCOMPLETE,""
 1814,1,50,170,8,1,"&NVMe'de en fazla eşzamanlı aktarım:"
 1815,175,48,20,12,1,""
 1863,198,51,9,14,1,""
+1877,1,68,294,24,1,"&Kesilen kopyalama, taşıma ve silme işlemlerini tamamlamayı öner"
 
 [DIALOG 6110]
 210,144,1,"Bul"
@@ -4559,6 +4560,7 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Tamamlanmamış dosya işlemi"
-15007,1,"Bir dosya işlemi yarıda kaldı.\n\nBekleyen: %d\nKaynağı hâlâ duran doğrulanmış kopyalar: %d\nBaşarısız: %d\n\nEvet yarıda kalan kopyalama ve taşımaları tamamlar ve doğrulanmış kopyaların kaynaklarını kaldırır. Farklı bir mevcut dosya yerinde kalır. Hayır tüm dosyaları olduğu gibi bırakır ve bu kaydı unutur."
+15007,1,"Bir dosya işlemi yarıda kaldı.\n\nBekleyen: %d\nKaynağı hâlâ duran doğrulanmış kopyalar: %d\nBaşarısız: %d\n\nEvet yarıda kalan kopyalama ve taşımaları tamamlar ve doğrulanmış kopyaların kaynaklarını kaldırır. Farklı bir mevcut dosya yerinde kalır. At bu kaydı unutur ve tüm dosyaları olduğu gibi bırakır. İptal sonraki açılışta yeniden sorar."
 15008,1,"Hedef kaynakla eşleşmiyor. Kaynak dosya korundu."
 15009,1,"Taşıma tamamlanmadı"
+15010,1,"&At"

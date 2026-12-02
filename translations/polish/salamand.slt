@@ -1810,6 +1810,7 @@ SLGINCOMPLETE,""
 1814,1,50,170,8,1,"Maks. równoległych transferów plików na &NVMe:"
 1815,175,48,20,12,1,""
 1863,198,51,9,14,1,""
+1877,1,68,294,24,1,"&Proponuj dokończenie przerwanych operacji kopiowania, przenoszenia i usuwania"
 
 [DIALOG 6110]
 210,144,1,"Znajdź"
@@ -4559,6 +4560,7 @@ SLGINCOMPLETE,""
 
 [STRINGTABLE 204]
 15006,1,"Niedokończona operacja na plikach"
-15007,1,"Operacja na plikach została przerwana.\n\nOczekujące: %d\nSprawdzone kopie, których źródło nadal istnieje: %d\nNieudane: %d\n\nTak dokańcza przerwane kopiowanie i przenoszenie oraz usuwa źródła sprawdzonych kopii. Inny istniejący plik pozostaje na miejscu. Nie pozostawia wszystkich plików bez zmian i zapomina ten zapis."
+15007,1,"Operacja na plikach została przerwana.\n\nOczekujące: %d\nSprawdzone kopie, których źródło nadal istnieje: %d\nNieudane: %d\n\nTak dokańcza przerwane kopiowanie i przenoszenie oraz usuwa źródła sprawdzonych kopii. Inny istniejący plik pozostaje na miejscu. Porzuć zapomina ten zapis i pozostawia wszystkie pliki bez zmian. Anuluj zapyta ponownie przy następnym uruchomieniu."
 15008,1,"Miejsce docelowe nie odpowiada źródłu. Plik źródłowy został zachowany."
 15009,1,"Przenoszenie nie zostało zakończone"
+15010,1,"&Porzuć"

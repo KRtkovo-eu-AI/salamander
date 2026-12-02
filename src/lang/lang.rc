@@ -1,4 +1,5 @@
 ﻿// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Add the interrupted-operation checkbox. | Recovery stays off until the user enables it on File Operations. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Add the WSL Drive Bar checkbox. | Users can show installed distributions on the bar without a menu option. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-27 | Preserve Save alignment beside custom-handler actions. | Keep Add New and Delete equal-width on the left while retaining Save's original size and right alignment. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Add Add New Handler and Delete Handler controls. | Provide create/delete actions beside Save on both custom-handler pages. | | openrouter/openai/gpt-6-luna-pro |
@@ -196,6 +197,8 @@ BEGIN
     LTEXT           "Max concurrent file transfers on &NVMe:",IDC_COPYMOVE_NVME_PARALLEL_LABEL,1,50,170,8
     EDITTEXT        IDC_COPYMOVE_NVME_PARALLEL,175,48,20,12,ES_AUTOHSCROLL | ES_NUMBER
     ICON            "",IDC_COPYMOVE_NVME_WARNING_ICON,198,51,9,14,WS_GROUP | SS_NOTIFY
+    CONTROL         "&Offer to finish interrupted copy, move, and delete operations",IDC_OPERATION_JOURNAL,
+                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,1,68,294,24
 END
 
 IDD_CFGPAGE_REGIONAL DIALOGEX 65, 18, 299, 231
