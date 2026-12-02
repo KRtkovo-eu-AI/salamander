@@ -1,5 +1,7 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Accept listed panel targets for scoped F5 requests. | Copy only into the directory identified by the approved panel. | #898 | GPT-6 (Codex) |
+| 2026-12-01 | Bind F6 targets to a live listing identity. | Prepare a separately authorized move into an otherwise unreadable destination. | #898 | GPT-6 (Codex) |
 | 2026-11-15 | Return verified read-only viewer handles. | Let the native viewer read large protected files in blocks. | #731 | GPT-6 |
 | 2026-11-15 | Stream scoped directory size inventories. | Bound each response while retaining cancellation and identity checks. | #731 | GPT-6 |
 | 2026-11-15 | Page oversized protected panel listings. | Retain exact directory identities and complete results across pages. | #731 | GPT-6 |
@@ -6201,18 +6203,18 @@ bool PreparedTransfer::CaptureDeferredTarget(std::wstring directory, size_t ance
 
 bool PreparedTransfer::Prepare(const std::wstring& sourcePath, const std::wstring& targetPath,
                                ULONGLONG expectedSize, Operation operation, const PreparedLeaf* listedSource,
-                               const DeferredTransferTarget* deferred)
+                               const DeferredTransferTarget* deferred, const ListedTransferTarget* listedTarget)
 {
     ScopedUse use(*this);
     if (!use.acquired) return false;
-    return PrepareImpl(sourcePath, targetPath, expectedSize, operation, listedSource, deferred);
+    return PrepareImpl(sourcePath, targetPath, expectedSize, operation, listedSource, deferred, listedTarget);
 }
 
 // Prepare source and target independently before a prompt. Same-volume and
 // cross-volume moves have different supported operations and cleanup rules.
 bool PreparedTransfer::PrepareImpl(const std::wstring& sourcePath, const std::wstring& targetPath,
                                    ULONGLONG expectedSize, Operation operation, const PreparedLeaf* listedSource,
-                                   const DeferredTransferTarget* deferred)
+                                   const DeferredTransferTarget* deferred, const ListedTransferTarget* listedTarget)
 {
     const bool compressedMove = operation == Operation::MoveCompressed;
     const bool directoryMove = operation == Operation::MoveDirectory;
@@ -6220,6 +6222,10 @@ bool PreparedTransfer::PrepareImpl(const std::wstring& sourcePath, const std::ws
     const bool moving = operation == Operation::Move || compressedMove || directoryMove;
     if (copyDirectory ? (expectedSize || deferred) :
         !moving && (!IsFileCopy(operation) || expectedSize > NativeCopyByteLimit(operation)))
+        return false;
+    // The verified panel parent is usable only for an existing file-transfer
+    // operation; deferred creation and unrelated operations stay excluded.
+    if (listedTarget && (deferred || (!moving && !IsFileCopy(operation))))
         return false;
     if (!PrepareSource(sourcePath, operation, listedSource))
         return false;
@@ -6240,6 +6246,27 @@ bool PreparedTransfer::PrepareImpl(const std::wstring& sourcePath, const std::ws
             !target.Prepare(prefix + std::wstring(leaf)) || !MatchesTargetDirectory(deferred->identity))
             return false;
         targetSuffix = deferred->suffix;
+    }
+    else if (listedTarget)
+    {
+        // A panel read session identifies this exact parent, but grants no write
+        // access. The elevated transfer reopens and checks the same identity.
+        std::wstring_view path(targetPath);
+        if (path.substr(0, 4) == LR"(\\?\)")
+            path.remove_prefix(4);
+        const size_t separator = path.rfind(L'\\');
+        const auto leaf = separator == std::wstring_view::npos ? std::wstring_view{} : path.substr(separator + 1);
+        const auto directory = separator == 2 ? path.substr(0, 3) : path.substr(0, separator);
+        if (separator == std::wstring_view::npos || !UacDirectoryLeaf::IsComponent(leaf) ||
+            directory != std::wstring_view(listedTarget->directory) || listedTarget->volume.empty())
+            return false;
+        target.volume = listedTarget->volume;
+        target.relative = listedTarget->relative;
+        target.leaf.assign(leaf);
+        target.serial = listedTarget->identity.serial;
+        std::memcpy(target.fileId, listedTarget->identity.id, sizeof(target.fileId));
+        target.operation = Operation::Mkdir;
+        target.identityFromListing = true;
     }
     else if (!target.Prepare(targetPath))
         return false;
@@ -7300,7 +7327,8 @@ Result PreparedTransfer::Execute(HWND owner, HANDLE cancel, TransferJobSession* 
     const ComApartment com;
     InstallLocation install;
     if ((!source.identityFromListing && ((!source.source && !IsCrossVolumeMove()) || !source.parent)) ||
-        (source.operation == Operation::CopyTree ? target.relative.empty() : !target.parent) ||
+        (source.operation == Operation::CopyTree ? target.relative.empty() :
+         (!target.parent && !(target.identityFromListing && target.operation == Operation::Mkdir))) ||
         ((HasDeferredTarget() || IsScopedTree()) && !job) || FAILED(com.result) || !install.Open() ||
         !install.MatchesProcess(GetCurrentProcess(), appImage) || !install.OpenImage(appImage))
         return result;
@@ -8204,6 +8232,34 @@ DWORD ListingSession::PrepareTransferSource(const std::wstring& path, DWORD attr
 DWORD ListingSession::PrepareMkdir(const std::wstring& path, PreparedLeaf& mkdir)
 {
     return PrepareLeaf(path, Operation::Mkdir, {}, mkdir);
+}
+
+DWORD ListingSession::CaptureTransferTarget(const std::wstring& directory, ListedTransferTarget& target)
+{
+    // Capture only the scoped directory's identity, never the listing pipe or
+    // an implicit right to create files in it.
+    std::wstring normalized = directory;
+    target = {};
+    if (normalized.compare(0, 4, LR"(\\?\)") == 0)
+        normalized.erase(0, 4);
+    while (normalized.size() > 3 && normalized.back() == L'\\')
+        normalized.pop_back();
+    if (normalized.empty() || !IsOpen() || !Contains(normalized))
+        return ERROR_ACCESS_DENIED;
+    PreparedLeaf parent;
+    const DWORD error = PrepareMkdir(normalized + (normalized.back() == L'\\' ? L"" : L"\\") + UacListing::marker, parent);
+    if (error)
+        return error;
+    if (!parent.identityFromListing || parent.operation != Operation::Mkdir || parent.volume.empty())
+        return ERROR_INVALID_DATA;
+    ListedTransferTarget captured;
+    captured.directory = std::move(normalized);
+    captured.volume = parent.volume;
+    captured.relative = parent.relative;
+    captured.identity.serial = parent.serial;
+    std::memcpy(captured.identity.id, parent.fileId, sizeof(captured.identity.id));
+    target = std::move(captured);
+    return ERROR_SUCCESS;
 }
 
 DWORD ListingSession::PrepareRename(const std::wstring& path, const std::wstring& renameTo, PreparedLeaf& rename, bool directory)

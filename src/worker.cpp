@@ -8070,6 +8070,8 @@ static bool TryTransferWithBroker(HWND progress, const COperation& op, COperatio
         listedSource = listed->Request.get();
     }
     const auto* deferred = script.DeferredTransferTarget ? &*script.DeferredTransferTarget : nullptr;
+    // The panel snapshot identifies the destination; it is not write consent.
+    const auto* listedTarget = script.ListedTransferTarget ? &*script.ListedTransferTarget : nullptr;
     const bool plannedRoot = (op.OpFlags & OPFL_UAC_TREE_ROOT) && script.CopySource &&
                              script.CopySource->Session && script.CopySource->Session->NeedsTreeRoot();
     if (!deferred && !plannedRoot)
@@ -8094,11 +8096,11 @@ static bool TryTransferWithBroker(HWND progress, const COperation& op, COperatio
         operation = UacF7::Operation::MoveDirectory;
     UacF7::PreparedTransfer request;
     const ULONGLONG expectedSize = directoryCopy ? 0 : op.FileSize.Value;
-    if (!request.Prepare(op.SourceNameW, op.TargetNameW, expectedSize, operation, listedSource, deferred) ||
+    if (!request.Prepare(op.SourceNameW, op.TargetNameW, expectedSize, operation, listedSource, deferred, listedTarget) ||
         (moving && !directory && !request.IsCrossVolumeMove() && !listedSource &&
          !UacF7::IsNativePlainCopyFile(op.Attr)))
     {
-        if (listedSource || deferred)
+        if (listedSource || deferred || listedTarget)
             error = ERROR_NOT_SUPPORTED;
         return false;
     }
