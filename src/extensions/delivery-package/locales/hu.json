@@ -1,0 +1,36 @@
+{
+  "name": "Kézbesítési csomag",
+  "description": "Egy mappát újrahasználható specifikáció alapján ellenőriz, átnézett előkészítő csomagot készít, és ellenőrzőösszegeket ír, amelyeket később ellenőrizni lehet.",
+  "commands": {
+    "DeliveryPackage.scan": "Kézbesítési csomag vizsgálata...",
+    "DeliveryPackage.build": "Kézbesítési csomag összeállítása...",
+    "DeliveryPackage.verify": "Kézbesítési csomag ellenőrzése",
+    "DeliveryPackage.editSpec": "Kézbesítési specifikáció szerkesztése..."
+  },
+  "strings": {
+    "title": "Kézbesítési csomag",
+    "specPrompt": "Soronként egy szabály: name, output, pattern, required, unique vagy optional. A nem kötelező formátum a minta után áll, például: optional: *.pdf pdf",
+    "specSaved": "A kézbesítési specifikáció el lett mentve.",
+    "specInvalid": "A specifikáció érvénytelen ({0}).",
+    "needFolder": "Nyissa meg a forrásmappát az aktív panelen.",
+    "scanTitle": "Megállapítások",
+    "missing": "Hiányzik: {0}",
+    "conflict": "Ütközés: {0}",
+    "nameRule": "Névszabály: {0}",
+    "formatRule": "Formátumszabály: {0}",
+    "ready": "A csomagba kerülő fájlok",
+    "nothingToCopy": "A specifikáció nem választott ki egyetlen fájlt sem.",
+    "buildRefused": "A csomag nem készült el, mert a vizsgálat problémát talált.",
+    "pickFolder": "Válassza ki a csomagot tartalmazó mappát",
+    "destinationExists": "A csomag mappája már tartalmaz fájlokat. Válasszon másik helyet.",
+    "building": "{0} másolása",
+    "incomplete": "A csomag nem készült el. A tartalomlista nem lett kiírva.",
+    "manifestWritten": "A csomag és az ellenőrzőösszegek listája ide került:\n{0}",
+    "verifyMissing": "A CONTENTS.txt nem található ebben a mappában.",
+    "verifyOk": "Minden felsorolt fájl egyezik a saját ellenőrzőösszegével.",
+    "verifyMismatch": "Ezek a fájlok hiányoznak, vagy nem egyeznek:\n{0}",
+    "close": "Bezárás",
+    "save": "Mentés",
+    "build": "Összeállítás"
+  }
+}

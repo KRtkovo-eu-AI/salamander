@@ -1,0 +1,35 @@
+{
+  "name": "Plan mapa",
+  "description": "Pregledava reorganizaciju mapa, primjenjuje pregledana premještanja izvornim datotečnim operacijama i čuva plan koji se može uskladiti nakon prekida.",
+  "commands": {
+    "FolderPlan.preview": "Pregledaj plan mapa...",
+    "FolderPlan.apply": "Primijeni plan mapa...",
+    "FolderPlan.reconcile": "Uskladi plan mapa",
+    "FolderPlan.editRules": "Uredi plan mapa..."
+  },
+  "strings": {
+    "title": "Plan mapa",
+    "rulesPrompt": "Jedno mapiranje po retku: pattern=folder. Datoteka zadržava svoj naziv. Primjer: *.jpg=Photos",
+    "rulesSaved": "Plan mapa je spremljen.",
+    "rulesInvalid": "Mapiranje nije valjano. Provjerite redak {0}.",
+    "needPanels": "Otvorite izvor na aktivnoj ploči, a odredište na drugoj.",
+    "samePlace": "Odredište mora biti izvan izvorne mape.",
+    "tooMany": "Izvor sadrži više od 1024 datoteka. Suzite mapu prije planiranja.",
+    "noRules": "Najprije dodajte barem jedno valjano mapiranje.",
+    "noMatches": "Nijedna datoteka ne odgovara mapiranjima.",
+    "previewIntro": "Pregledajte svako premještanje prije bilo kakve promjene. Prazne izvorne mape ostaju na mjestu.",
+    "conflict": "Sukob",
+    "exists": "Odredište postoji",
+    "reversible": "Povratno",
+    "keepName": "Planirano premještanje",
+    "apply": "Primijeni",
+    "planBusy": "Prethodni plan još ima premještanje u tijeku. Uskladite ga prije primjene drugog plana.",
+    "dirsFailed": "Odredišnu mapu nije bilo moguće stvoriti. Nijedna datoteka nije premještena.",
+    "applyFailed": "Premještanje nije započelo ({0}). Nijedna datoteka nije prijavljena kao premještena.",
+    "applyStarted": "Pokrenut je izvorni dijaloški okvir premještanja za datoteke ({0}). U planu ostaju odredišne skupine ({1}). Uskladite plan nakon završetka premještanja, a zatim ga ponovno primijenite za sljedeću skupinu. Prazne se mape ne uklanjaju.",
+    "planMissing": "Plan mapa nije pronađen.",
+    "reconcileBody": "Izvršeno: {0}\nJoš na čekanju: {1}\nNedostaje: {2}\n\nPrazne izvorne mape nisu uklonjene.",
+    "close": "Zatvori",
+    "save": "Spremi"
+  }
+}

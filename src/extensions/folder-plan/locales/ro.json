@@ -1,0 +1,35 @@
+{
+  "name": "Plan de foldere",
+  "description": "Previzualizează o reorganizare de foldere, aplică mutările revizuite prin operații de fișiere native și păstrează un plan care poate fi reconciliat după o întrerupere.",
+  "commands": {
+    "FolderPlan.preview": "Previzualizează planul de foldere...",
+    "FolderPlan.apply": "Aplică planul de foldere...",
+    "FolderPlan.reconcile": "Reconciliază planul de foldere",
+    "FolderPlan.editRules": "Editează planul de foldere..."
+  },
+  "strings": {
+    "title": "Plan de foldere",
+    "rulesPrompt": "O mapare pe linie: pattern=folder. Fișierul își păstrează numele. Exemplu: *.jpg=Photos",
+    "rulesSaved": "Planul de foldere a fost salvat.",
+    "rulesInvalid": "O mapare nu este validă. Verificați linia {0}.",
+    "needPanels": "Deschideți sursa în panoul activ și destinația în celălalt panou.",
+    "samePlace": "Destinația trebuie să fie în afara folderului sursă.",
+    "tooMany": "Sursa conține mai mult de 1024 de fișiere. Restrângeți folderul înainte de planificare.",
+    "noRules": "Adăugați mai întâi cel puțin o mapare validă.",
+    "noMatches": "Niciun fișier nu corespunde mapărilor.",
+    "previewIntro": "Revizuiți fiecare mutare înainte de orice modificare. Folderele sursă goale rămân la locul lor.",
+    "conflict": "Conflict",
+    "exists": "Destinația există",
+    "reversible": "Reversibil",
+    "keepName": "Mutare planificată",
+    "apply": "Aplică",
+    "planBusy": "Un plan anterior are încă o mutare în curs. Reconciliați-l înainte de a aplica alt plan.",
+    "dirsFailed": "Nu s-a putut crea un folder de destinație. Nu a fost mutat niciun fișier.",
+    "applyFailed": "Mutarea nu a pornit ({0}). Niciun fișier nu a fost raportat ca mutat.",
+    "applyStarted": "Dialogul nativ de mutare a pornit pentru fișiere ({0}). În plan rămân grupuri de destinație ({1}). Reconciliați după ce mutarea se termină, apoi aplicați din nou pentru grupul următor. Folderele goale nu sunt eliminate.",
+    "planMissing": "Nu a fost găsit niciun plan de foldere.",
+    "reconcileBody": "Efectuate: {0}\nÎncă în așteptare: {1}\nLipsă: {2}\n\nFolderele sursă goale nu au fost eliminate.",
+    "close": "Închide",
+    "save": "Salvează"
+  }
+}

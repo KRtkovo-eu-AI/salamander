@@ -1,0 +1,32 @@
+{
+  "name": "Povezava za skupno rabo",
+  "description": "Naloži eno potrjeno datoteko v konfigurirano storitev HTTPS in prikaže vrnjeno povezavo kot besedilo in kot kodo QR.",
+  "commands": {
+    "ShareLink.share": "Deli datoteko...",
+    "ShareLink.configure": "Konfiguriraj skupno rabo datotek...",
+    "ShareLink.showQr": "Prikaži kodo QR za skupno rabo"
+  },
+  "strings": {
+    "title": "Deli datoteko",
+    "needFile": "Izberite ali fokusirajte eno datoteko za skupno rabo.",
+    "needOneFile": "Delite po eno datoteko. Mape in več datotek se ne naložijo.",
+    "foldersNotShared": "Mape se ne nalagajo.",
+    "endpointPrompt": "Naslov HTTPS storitve za skupno rabo",
+    "tokenPrompt": "Žeton Bearer. Pustite prazno, če storitev ne zahteva žetona.",
+    "endpointInvalid": "Storitev za skupno rabo mora biti naslov https.",
+    "confirm": "Želite naložiti to datoteko?\n\nDatoteka:\n{0}\n\nStoritev:\n{1}\n\nDatoteka ostane v tem računalniku, dokler ne potrdite.",
+    "uploading": "Nalaganje {0}",
+    "cancelled": "Nalaganje je bilo preklicano. Povezava ni bila ustvarjena.",
+    "failedNoLink": "Nalaganje ni uspelo. Povezava ni bila ustvarjena.\n\n{0}",
+    "responseNoLink": "Storitev ni vrnila povezave https. Povezava ni bila ustvarjena.",
+    "success": "Datoteka je bila naložena. Povezava je prikazana spodaj in kot koda QR.",
+    "copied": "Povezava je bila kopirana v odložišče.",
+    "qrSaved": "Koda QR",
+    "qrFailed": "Kode QR ni bilo mogoče odpreti.\n\n{0}",
+    "qrTooLong": "Povezava je predolga, da bi jo bilo mogoče narisati kot kodo QR. Še vedno jo lahko kopirate.",
+    "close": "Zapri",
+    "copyLink": "Kopiraj povezavo",
+    "configureSaved": "Storitev za skupno rabo je bila shranjena v nastavitvah te razširitve.",
+    "lastMissing": "Ni še povezave za skupno rabo, ki bi jo bilo mogoče prikazati."
+  }
+}

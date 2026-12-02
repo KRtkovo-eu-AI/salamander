@@ -1,0 +1,32 @@
+{
+  "name": "Poveznica za dijeljenje",
+  "description": "Prenosi jednu potvrđenu datoteku na konfiguriranu uslugu HTTPS i prikazuje vraćenu poveznicu kao tekst i kao QR kod.",
+  "commands": {
+    "ShareLink.share": "Podijeli datoteku...",
+    "ShareLink.configure": "Konfiguriraj dijeljenje datoteka...",
+    "ShareLink.showQr": "Prikaži QR kod dijeljenja"
+  },
+  "strings": {
+    "title": "Podijeli datoteku",
+    "needFile": "Odaberite ili fokusirajte jednu datoteku za dijeljenje.",
+    "needOneFile": "Dijelite jednu datoteku odjednom. Mape i više datoteka se ne prenose.",
+    "foldersNotShared": "Mape se ne prenose.",
+    "endpointPrompt": "HTTPS adresa usluge za dijeljenje",
+    "tokenPrompt": "Žeton Bearer. Ostavite prazno ako usluga ne zahtijeva žeton.",
+    "endpointInvalid": "Usluga za dijeljenje mora biti adresa https.",
+    "confirm": "Prenijeti ovu datoteku?\n\nDatoteka:\n{0}\n\nUsluga:\n{1}\n\nDatoteka ostaje na ovom računalu dok ne potvrdite.",
+    "uploading": "Prijenos {0}",
+    "cancelled": "Prijenos je otkazan. Poveznica nije stvorena.",
+    "failedNoLink": "Prijenos nije uspio. Poveznica nije stvorena.\n\n{0}",
+    "responseNoLink": "Usluga nije vratila poveznicu https. Poveznica nije stvorena.",
+    "success": "Datoteka je prenesena. Poveznica je prikazana ispod i kao QR kod.",
+    "copied": "Poveznica je kopirana u međuspremnik.",
+    "qrSaved": "QR kod",
+    "qrFailed": "QR kod nije bilo moguće otvoriti.\n\n{0}",
+    "qrTooLong": "Poveznica je predugačka da bi se nacrtala kao QR kod. I dalje je možete kopirati.",
+    "close": "Zatvori",
+    "copyLink": "Kopiraj poveznicu",
+    "configureSaved": "Usluga za dijeljenje spremljena je u postavke ovog proširenja.",
+    "lastMissing": "Još nema poveznice za dijeljenje koju je moguće prikazati."
+  }
+}

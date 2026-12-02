@@ -1,0 +1,35 @@
+{
+  "name": "Načrt map",
+  "description": "Prikaže predogled reorganizacije map, uveljavi pregledane premike z izvornimi datotečnimi operacijami in hrani načrt, ki ga je mogoče uskladiti po prekinitvi.",
+  "commands": {
+    "FolderPlan.preview": "Predogled načrta map...",
+    "FolderPlan.apply": "Uporabi načrt map...",
+    "FolderPlan.reconcile": "Uskladi načrt map",
+    "FolderPlan.editRules": "Uredi načrt map..."
+  },
+  "strings": {
+    "title": "Načrt map",
+    "rulesPrompt": "Ena preslikava na vrstico: pattern=folder. Datoteka obdrži svoje ime. Primer: *.jpg=Photos",
+    "rulesSaved": "Načrt map je bil shranjen.",
+    "rulesInvalid": "Preslikava ni veljavna. Preverite vrstico {0}.",
+    "needPanels": "Odprite vir v aktivni plošči in cilj v drugi.",
+    "samePlace": "Cilj mora biti zunaj izvorne mape.",
+    "tooMany": "Vir vsebuje več kot 1024 datotek. Zožite mapo pred načrtovanjem.",
+    "noRules": "Najprej dodajte vsaj eno veljavno preslikavo.",
+    "noMatches": "Nobena datoteka ne ustreza preslikavam.",
+    "previewIntro": "Preglejte vsak premik, preden se karkoli spremeni. Prazne izvorne mape ostanejo na mestu.",
+    "conflict": "Navzkrižje",
+    "exists": "Cilj obstaja",
+    "reversible": "Povratno",
+    "keepName": "Načrtovan premik",
+    "apply": "Uporabi",
+    "planBusy": "Prejšnji načrt ima še premik v teku. Uskladite ga, preden uporabite drug načrt.",
+    "dirsFailed": "Ciljne mape ni bilo mogoče ustvariti. Nobena datoteka ni bila premaknjena.",
+    "applyFailed": "Premik se ni začel ({0}). Nobena datoteka ni bila prijavljena kot premaknjena.",
+    "applyStarted": "Odprlo se je izvorno pogovorno okno za premik datotek ({0}). V načrtu ostanejo ciljne skupine ({1}). Načrt uskladite, ko se premik konča, nato ga znova uporabite za naslednjo skupino. Prazne mape niso odstranjene.",
+    "planMissing": "Načrt map ni bil najden.",
+    "reconcileBody": "Izvedeno: {0}\nŠe čaka: {1}\nManjka: {2}\n\nPrazne izvorne mape niso bile odstranjene.",
+    "close": "Zapri",
+    "save": "Shrani"
+  }
+}

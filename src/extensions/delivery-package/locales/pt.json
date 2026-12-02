@@ -1,0 +1,36 @@
+{
+  "name": "Pacote de entrega",
+  "description": "Compara uma pasta com uma especificação reutilizável, cria um pacote de preparação revisto e escreve somas de verificação que podem ser verificadas mais tarde.",
+  "commands": {
+    "DeliveryPackage.scan": "Analisar pacote de entrega...",
+    "DeliveryPackage.build": "Construir pacote de entrega...",
+    "DeliveryPackage.verify": "Verificar pacote de entrega",
+    "DeliveryPackage.editSpec": "Editar especificação de entrega..."
+  },
+  "strings": {
+    "title": "Pacote de entrega",
+    "specPrompt": "Uma regra por linha: name, output, pattern, required, unique ou optional. Um formato opcional segue o padrão, por exemplo: optional: *.pdf pdf",
+    "specSaved": "A especificação de entrega foi guardada.",
+    "specInvalid": "A especificação não é válida ({0}).",
+    "needFolder": "Abra a pasta de origem no painel ativo.",
+    "scanTitle": "Constatações",
+    "missing": "Em falta: {0}",
+    "conflict": "Conflito: {0}",
+    "nameRule": "Regra de nome: {0}",
+    "formatRule": "Regra de formato: {0}",
+    "ready": "Ficheiros que serão incluídos no pacote",
+    "nothingToCopy": "A especificação não selecionou nenhum ficheiro.",
+    "buildRefused": "O pacote não foi construído porque a análise encontrou um problema.",
+    "pickFolder": "Escolha a pasta que irá conter o pacote",
+    "destinationExists": "A pasta do pacote já contém ficheiros. Escolha outra localização.",
+    "building": "A copiar {0}",
+    "incomplete": "O pacote não foi concluído. Não foi escrita nenhuma lista de conteúdos.",
+    "manifestWritten": "O pacote e a respetiva lista de somas de verificação foram escritos em:\n{0}",
+    "verifyMissing": "CONTENTS.txt não foi encontrado nesta pasta.",
+    "verifyOk": "Todos os ficheiros listados correspondem à respetiva soma de verificação.",
+    "verifyMismatch": "Estes ficheiros estão em falta ou não correspondem:\n{0}",
+    "close": "Fechar",
+    "save": "Guardar",
+    "build": "Construir"
+  }
+}

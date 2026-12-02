@@ -1,0 +1,36 @@
+{
+  "name": "Paket za isporuku",
+  "description": "Uspoređuje mapu sa specifikacijom za ponovnu uporabu, gradi pregledani pripremni paket i zapisuje kontrolne zbrojeve koji se kasnije mogu provjeriti.",
+  "commands": {
+    "DeliveryPackage.scan": "Pregledaj paket za isporuku...",
+    "DeliveryPackage.build": "Izgradi paket za isporuku...",
+    "DeliveryPackage.verify": "Provjeri paket za isporuku",
+    "DeliveryPackage.editSpec": "Uredi specifikaciju isporuke..."
+  },
+  "strings": {
+    "title": "Paket za isporuku",
+    "specPrompt": "Jedno pravilo po retku: name, output, pattern, required, unique ili optional. Neobavezan format slijedi uzorak, na primjer: optional: *.pdf pdf",
+    "specSaved": "Specifikacija isporuke je spremljena.",
+    "specInvalid": "Specifikacija nije valjana ({0}).",
+    "needFolder": "Otvorite izvornu mapu na aktivnoj ploči.",
+    "scanTitle": "Nalazi",
+    "missing": "Nedostaje: {0}",
+    "conflict": "Sukob: {0}",
+    "nameRule": "Pravilo naziva: {0}",
+    "formatRule": "Pravilo formata: {0}",
+    "ready": "Datoteke koje će biti zapakirane",
+    "nothingToCopy": "Specifikacija nije odabrala nijednu datoteku.",
+    "buildRefused": "Paket nije izgrađen jer je pregled pronašao problem.",
+    "pickFolder": "Odaberite mapu koja će sadržavati paket",
+    "destinationExists": "Mapa paketa već sadrži datoteke. Odaberite drugo mjesto.",
+    "building": "Kopiranje {0}",
+    "incomplete": "Paket nije dovršen. Popis sadržaja nije zapisan.",
+    "manifestWritten": "Paket i njegov popis kontrolnih zbrojeva zapisani su u:\n{0}",
+    "verifyMissing": "CONTENTS.txt nije pronađen u ovoj mapi.",
+    "verifyOk": "Svaka navedena datoteka odgovara svojem kontrolnom zbroju.",
+    "verifyMismatch": "Ove datoteke nedostaju ili se ne podudaraju:\n{0}",
+    "close": "Zatvori",
+    "save": "Spremi",
+    "build": "Izgradi"
+  }
+}
