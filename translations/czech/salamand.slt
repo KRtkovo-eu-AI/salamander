@@ -4528,13 +4528,15 @@ SLGINCOMPLETE,""
 14753,1,"Rok týdne podle ISO"
 14754,1,"Aktuální složka"
 14755,1,"Nadřazená složka"
-
 14756,1,"Složka v protějším panelu"
 14757,1,"Název položky bez přípony"
 14758,1,"Datum změny položky"
 14759,1,"První volné číslo"
 14760,1,"V cílové složce se nepodařilo najít volné číslo od 001 do 999."
 14761,1,"Použijte <SEQ3> jednou, v názvu poslední složky."
+14762,1,"Už běží jiná souborová operace."
+14763,1,"Druhý panel nezobrazuje cestu na disku."
+14764,1,"Název nesmí obsahovat oddělovač cesty."
 
 [STRINGTABLE 202]
 14991,1,"Čtení přidružení souborů ze souborového úložiště, čekejte prosím..."
@@ -4554,7 +4556,6 @@ SLGINCOMPLETE,""
 15003,1,"%s volného místa (aktualizováno %s)"
 15004,1,"%s volného místa (v mezipaměti, aktualizováno %s)"
 15005,1,"%s volného místa (zastaralé, aktualizováno %s)"
-
 
 [STRINGTABLE 204]
 15006,1,"Nedokončená souborová operace"
