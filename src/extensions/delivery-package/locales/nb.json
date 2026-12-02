@@ -1,0 +1,36 @@
+{
+  "name": "Leveringspakke",
+  "description": "Kontrollerer en mappe mot en gjenbrukbar spesifikasjon, bygger en gjennomgått klargjøringspakke og skriver kontrollsummer som kan verifiseres senere.",
+  "commands": {
+    "DeliveryPackage.scan": "Skann leveringspakke...",
+    "DeliveryPackage.build": "Bygg leveringspakke...",
+    "DeliveryPackage.verify": "Verifiser leveringspakke",
+    "DeliveryPackage.editSpec": "Rediger leveringsspesifikasjon..."
+  },
+  "strings": {
+    "title": "Leveringspakke",
+    "specPrompt": "Én regel per linje: name, output, pattern, required, unique eller optional. Et valgfritt format kan følge etter pattern, for eksempel: optional: *.pdf pdf",
+    "specSaved": "Leveringsspesifikasjonen ble lagret.",
+    "specInvalid": "Spesifikasjonen er ikke gyldig ({0}).",
+    "needFolder": "Åpne kildemappen i det aktive panelet.",
+    "scanTitle": "Funn",
+    "missing": "Mangler: {0}",
+    "conflict": "Konflikt: {0}",
+    "nameRule": "Navneregel: {0}",
+    "formatRule": "Formatregel: {0}",
+    "ready": "Filer som blir pakket",
+    "nothingToCopy": "Spesifikasjonen valgte ingen filer.",
+    "buildRefused": "Pakken ble ikke bygd fordi skanningen fant et problem.",
+    "pickFolder": "Velg mappen som skal inneholde pakken",
+    "destinationExists": "Pakkemappen inneholder allerede filer. Velg en annen plassering.",
+    "building": "Kopierer {0}",
+    "incomplete": "Pakken ble ikke fullført. Ingen innholdsliste ble skrevet.",
+    "manifestWritten": "Pakken og listen over kontrollsummer ble skrevet til:\n{0}",
+    "verifyMissing": "CONTENTS.txt ble ikke funnet i denne mappen.",
+    "verifyOk": "Hver oppførte fil samsvarer med kontrollsummen sin.",
+    "verifyMismatch": "Disse filene mangler eller samsvarer ikke:\n{0}",
+    "close": "Lukk",
+    "save": "Lagre",
+    "build": "Bygg"
+  }
+}

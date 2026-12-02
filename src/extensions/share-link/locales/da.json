@@ -1,0 +1,32 @@
+{
+  "name": "Delingslink",
+  "description": "Uploader én bekræftet fil til en konfigureret HTTPS-tjeneste og viser det returnerede link som tekst og en QR-kode.",
+  "commands": {
+    "ShareLink.share": "Del fil...",
+    "ShareLink.configure": "Konfigurér fildeling...",
+    "ShareLink.showQr": "Vis QR-kode for deling"
+  },
+  "strings": {
+    "title": "Del fil",
+    "needFile": "Markér eller sæt fokus på én fil, der skal deles.",
+    "needOneFile": "Del én fil ad gangen. Mapper og flere filer bliver ikke uploadet.",
+    "foldersNotShared": "Mapper bliver ikke uploadet.",
+    "endpointPrompt": "HTTPS-adressen på delingstjenesten",
+    "tokenPrompt": "Bearer-token. Lad feltet være tomt, hvis tjenesten ikke kræver et.",
+    "endpointInvalid": "Delingstjenesten skal være en https-adresse.",
+    "confirm": "Upload denne fil?\n\nFil:\n{0}\n\nTjeneste:\n{1}\n\nFilen bliver på denne computer, indtil du bekræfter.",
+    "uploading": "Uploader {0}",
+    "cancelled": "Uploaden blev annulleret. Der blev ikke oprettet et link.",
+    "failedNoLink": "Uploaden mislykkedes. Der blev ikke oprettet et link.\n\n{0}",
+    "responseNoLink": "Tjenesten returnerede ikke et https-link. Der blev ikke oprettet et link.",
+    "success": "Filen blev uploadet. Linket vises nedenfor og som en QR-kode.",
+    "copied": "Linket blev kopieret til udklipsholderen.",
+    "qrSaved": "QR-kode",
+    "qrFailed": "QR-koden kunne ikke åbnes.\n\n{0}",
+    "qrTooLong": "Linket er for langt til at blive tegnet som en QR-kode. Det kan stadig kopieres.",
+    "close": "Luk",
+    "copyLink": "Kopiér link",
+    "configureSaved": "Delingstjenesten blev gemt i denne udvidelses indstillinger.",
+    "lastMissing": "Der er endnu ikke et delt link at vise."
+  }
+}

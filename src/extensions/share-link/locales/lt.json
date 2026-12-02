@@ -1,0 +1,32 @@
+{
+  "name": "Bendrinimo nuoroda",
+  "description": "Įkelia vieną patvirtintą failą į sukonfigūruotą HTTPS paslaugą ir parodo grąžintą nuorodą kaip tekstą ir QR kodą.",
+  "commands": {
+    "ShareLink.share": "Bendrinti failą...",
+    "ShareLink.configure": "Konfigūruoti failų bendrinimą...",
+    "ShareLink.showQr": "Rodyti bendrinimo QR kodą"
+  },
+  "strings": {
+    "title": "Bendrinti failą",
+    "needFile": "Pažymėkite arba fokusuokite vieną failą, kurį norite bendrinti.",
+    "needOneFile": "Bendrinkite po vieną failą. Aplankai ir keli failai neįkeliami.",
+    "foldersNotShared": "Aplankai neįkeliami.",
+    "endpointPrompt": "Bendrinimo paslaugos HTTPS adresas",
+    "tokenPrompt": "Bearer prieigos raktas. Palikite tuščią, jei paslauga jo nereikalauja.",
+    "endpointInvalid": "Bendrinimo paslauga turi būti https adresas.",
+    "confirm": "Įkelti šį failą?\n\nFailas:\n{0}\n\nPaslauga:\n{1}\n\nFailas lieka šiame kompiuteryje, kol patvirtinsite.",
+    "uploading": "Įkeliama {0}",
+    "cancelled": "Įkėlimas atšauktas. Nuoroda nesukurta.",
+    "failedNoLink": "Įkėlimas nepavyko. Nuoroda nesukurta.\n\n{0}",
+    "responseNoLink": "Paslauga negrąžino https nuorodos. Nuoroda nesukurta.",
+    "success": "Failas įkeltas. Nuoroda rodoma toliau ir kaip QR kodas.",
+    "copied": "Nuoroda nukopijuota į iškarpinę.",
+    "qrSaved": "QR kodas",
+    "qrFailed": "Nepavyko atidaryti QR kodo.\n\n{0}",
+    "qrTooLong": "Nuoroda per ilga, kad būtų parodyta kaip QR kodas. Ją vis tiek galima nukopijuoti.",
+    "close": "Uždaryti",
+    "copyLink": "Kopijuoti nuorodą",
+    "configureSaved": "Bendrinimo paslauga įrašyta šio plėtinio parametruose.",
+    "lastMissing": "Dar nėra bendrinamos nuorodos, kurią būtų galima parodyti."
+  }
+}

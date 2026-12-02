@@ -1,0 +1,36 @@
+{
+  "name": "Pristatymo paketas",
+  "description": "Patikrina aplanką pagal pakartotinai naudojamą specifikaciją, sukuria peržiūrėtą paruošimo paketą ir įrašo kontrolines sumas, kurias vėliau galima patikrinti.",
+  "commands": {
+    "DeliveryPackage.scan": "Nuskaityti pristatymo paketą...",
+    "DeliveryPackage.build": "Kurti pristatymo paketą...",
+    "DeliveryPackage.verify": "Patikrinti pristatymo paketą",
+    "DeliveryPackage.editSpec": "Redaguoti pristatymo specifikaciją..."
+  },
+  "strings": {
+    "title": "Pristatymo paketas",
+    "specPrompt": "Viena taisyklė eilutėje: name, output, pattern, required, unique arba optional. Po pattern gali būti pasirenkamas formatas, pavyzdžiui: optional: *.pdf pdf",
+    "specSaved": "Pristatymo specifikacija įrašyta.",
+    "specInvalid": "Specifikacija netinkama ({0}).",
+    "needFolder": "Atidarykite šaltinio aplanką aktyviame skydelyje.",
+    "scanTitle": "Radiniai",
+    "missing": "Trūksta: {0}",
+    "conflict": "Konfliktas: {0}",
+    "nameRule": "Pavadinimo taisyklė: {0}",
+    "formatRule": "Formato taisyklė: {0}",
+    "ready": "Failai, kurie bus supakuoti",
+    "nothingToCopy": "Specifikacija nepasirinko jokių failų.",
+    "buildRefused": "Paketas nesukurtas, nes nuskaitymas rado problemą.",
+    "pickFolder": "Pasirinkite aplanką, kuriame bus paketas",
+    "destinationExists": "Paketo aplanke jau yra failų. Pasirinkite kitą vietą.",
+    "building": "Kopijuojama {0}",
+    "incomplete": "Paketas nebaigtas. Turinio sąrašas neįrašytas.",
+    "manifestWritten": "Paketas ir jo kontrolinių sumų sąrašas įrašyti į:\n{0}",
+    "verifyMissing": "CONTENTS.txt nerastas šiame aplanke.",
+    "verifyOk": "Kiekvienas nurodytas failas atitinka savo kontrolinę sumą.",
+    "verifyMismatch": "Šių failų trūksta arba jie neatitinka:\n{0}",
+    "close": "Uždaryti",
+    "save": "Įrašyti",
+    "build": "Kurti"
+  }
+}

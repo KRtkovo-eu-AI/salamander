@@ -1,0 +1,32 @@
+{
+  "name": "Jakolinkki",
+  "description": "Lähettää yhden vahvistetun tiedoston määritettyyn HTTPS-palveluun ja näyttää palautetun linkin tekstinä ja QR-koodina.",
+  "commands": {
+    "ShareLink.share": "Jaa tiedosto...",
+    "ShareLink.configure": "Määritä tiedostojen jakaminen...",
+    "ShareLink.showQr": "Näytä jaon QR-koodi"
+  },
+  "strings": {
+    "title": "Jaa tiedosto",
+    "needFile": "Valitse tai kohdista yksi tiedosto jaettavaksi.",
+    "needOneFile": "Jaa yksi tiedosto kerrallaan. Kansioita ja useita tiedostoja ei lähetetä.",
+    "foldersNotShared": "Kansioita ei lähetetä.",
+    "endpointPrompt": "Jakamispalvelun HTTPS-osoite",
+    "tokenPrompt": "Bearer-tunnus. Jätä tämä tyhjäksi, jos palvelu ei vaadi tunnusta.",
+    "endpointInvalid": "Jakamispalvelun on oltava https-osoite.",
+    "confirm": "Lähetetäänkö tämä tiedosto?\n\nTiedosto:\n{0}\n\nPalvelu:\n{1}\n\nTiedosto pysyy tällä tietokoneella, kunnes vahvistat.",
+    "uploading": "Lähetetään {0}",
+    "cancelled": "Lähetys peruutettiin. Linkkiä ei luotu.",
+    "failedNoLink": "Lähetys epäonnistui. Linkkiä ei luotu.\n\n{0}",
+    "responseNoLink": "Palvelu ei palauttanut https-linkkiä. Linkkiä ei luotu.",
+    "success": "Tiedosto lähetettiin. Linkki näytetään alla ja QR-koodina.",
+    "copied": "Linkki kopioitiin leikepöydälle.",
+    "qrSaved": "QR-koodi",
+    "qrFailed": "QR-koodia ei voitu avata.\n\n{0}",
+    "qrTooLong": "Linkki on liian pitkä piirrettäväksi QR-koodina. Sen voi silti kopioida.",
+    "close": "Sulje",
+    "copyLink": "Kopioi linkki",
+    "configureSaved": "Jakamispalvelu tallennettiin tämän laajennuksen asetuksiin.",
+    "lastMissing": "Näytettävää jaettua linkkiä ei vielä ole."
+  }
+}

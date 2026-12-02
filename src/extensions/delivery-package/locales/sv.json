@@ -1,0 +1,36 @@
+{
+  "name": "Leveranspaket",
+  "description": "Kontrollerar en mapp mot en återanvändbar specifikation, bygger ett granskat mellanlagringspaket och skriver kontrollsummor som kan verifieras senare.",
+  "commands": {
+    "DeliveryPackage.scan": "Skanna leveranspaket...",
+    "DeliveryPackage.build": "Bygg leveranspaket...",
+    "DeliveryPackage.verify": "Verifiera leveranspaket",
+    "DeliveryPackage.editSpec": "Redigera leveransspecifikation..."
+  },
+  "strings": {
+    "title": "Leveranspaket",
+    "specPrompt": "En regel per rad: name, output, pattern, required, unique eller optional. Ett valfritt format kan följa efter pattern, till exempel: optional: *.pdf pdf",
+    "specSaved": "Leveransspecifikationen sparades.",
+    "specInvalid": "Specifikationen är inte giltig ({0}).",
+    "needFolder": "Öppna källmappen i den aktiva panelen.",
+    "scanTitle": "Fynd",
+    "missing": "Saknas: {0}",
+    "conflict": "Konflikt: {0}",
+    "nameRule": "Namnregel: {0}",
+    "formatRule": "Formatregel: {0}",
+    "ready": "Filer som ska paketeras",
+    "nothingToCopy": "Specifikationen valde inga filer.",
+    "buildRefused": "Paketet byggdes inte eftersom skanningen hittade ett problem.",
+    "pickFolder": "Välj mappen som ska innehålla paketet",
+    "destinationExists": "Paketmappen innehåller redan filer. Välj en annan plats.",
+    "building": "Kopierar {0}",
+    "incomplete": "Paketet slutfördes inte. Ingen innehållsförteckning skrevs.",
+    "manifestWritten": "Paketet och listan med kontrollsummor skrevs till:\n{0}",
+    "verifyMissing": "CONTENTS.txt hittades inte i den här mappen.",
+    "verifyOk": "Varje angiven fil stämmer med sin kontrollsumma.",
+    "verifyMismatch": "De här filerna saknas eller stämmer inte:\n{0}",
+    "close": "Stäng",
+    "save": "Spara",
+    "build": "Bygg"
+  }
+}

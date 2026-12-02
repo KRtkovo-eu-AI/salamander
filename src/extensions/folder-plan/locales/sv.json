@@ -1,0 +1,35 @@
+{
+  "name": "Mappplan",
+  "description": "Förhandsgranskar en omorganisering av mappar, tillämpar de granskade flyttarna genom de inbyggda filåtgärderna och behåller en plan som kan stämmas av efter ett avbrott.",
+  "commands": {
+    "FolderPlan.preview": "Förhandsgranska mappplan...",
+    "FolderPlan.apply": "Tillämpa mappplan...",
+    "FolderPlan.reconcile": "Stäm av mappplan",
+    "FolderPlan.editRules": "Redigera mappplan..."
+  },
+  "strings": {
+    "title": "Mappplan",
+    "rulesPrompt": "En mappning per rad: pattern=folder. Filen behåller sitt namn. Exempel: *.jpg=Photos",
+    "rulesSaved": "Mappplanen sparades.",
+    "rulesInvalid": "En mappning är inte giltig. Kontrollera rad {0}.",
+    "needPanels": "Öppna källan i den aktiva panelen och målet i den andra panelen.",
+    "samePlace": "Målet måste ligga utanför källmappen.",
+    "tooMany": "Källan innehåller fler än 1024 filer. Begränsa mappen innan du planerar.",
+    "noRules": "Lägg först till minst en giltig mappning.",
+    "noMatches": "Ingen fil matchade mappningarna.",
+    "previewIntro": "Granska varje flytt innan något ändras. Tomma källmappar lämnas kvar.",
+    "conflict": "Konflikt",
+    "exists": "Målet finns",
+    "reversible": "Vändbar",
+    "keepName": "Planerad flytt",
+    "apply": "Tillämpa",
+    "planBusy": "En tidigare plan har fortfarande en pågående flytt. Stäm av den innan du tillämpar en annan plan.",
+    "dirsFailed": "En målmapp kunde inte skapas. Inga filer flyttades.",
+    "applyFailed": "Flytten startade inte ({0}). Ingen fil rapporterades som flyttad.",
+    "applyStarted": "Den inbyggda flyttdialogen har startats. Antal filer: {0}. Destinationsgrupper som finns kvar i planen: {1}. Stäm av när flytten är klar och tillämpa sedan igen för nästa grupp. Tomma mappar tas inte bort.",
+    "planMissing": "Ingen mappplan hittades.",
+    "reconcileBody": "Genomfört: {0}\nFortfarande väntande: {1}\nSaknas: {2}\n\nTomma källmappar togs inte bort.",
+    "close": "Stäng",
+    "save": "Spara"
+  }
+}

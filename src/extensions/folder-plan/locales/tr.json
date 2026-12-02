@@ -1,0 +1,35 @@
+{
+  "name": "Klasör planı",
+  "description": "Bir klasörün yeniden düzenlenmesini önizler, gözden geçirilen taşımaları yerel dosya işlemleriyle uygular ve kesinti sonrasında uzlaştırılabilecek bir plan saklar.",
+  "commands": {
+    "FolderPlan.preview": "Klasör planını önizle...",
+    "FolderPlan.apply": "Klasör planını uygula...",
+    "FolderPlan.reconcile": "Klasör planını uzlaştır",
+    "FolderPlan.editRules": "Klasör planını düzenle..."
+  },
+  "strings": {
+    "title": "Klasör planı",
+    "rulesPrompt": "Her satırda bir eşleme: pattern=folder. Dosya adını korur. Örnek: *.jpg=Photos",
+    "rulesSaved": "Klasör planı kaydedildi.",
+    "rulesInvalid": "Bir eşleme geçerli değil. {0}. satırı denetleyin.",
+    "needPanels": "Kaynağı etkin panelde, hedefi diğer panelde açın.",
+    "samePlace": "Hedef, kaynak klasörün dışında olmalıdır.",
+    "tooMany": "Kaynak 1024 dosyadan fazla içeriyor. Planlamadan önce klasörü daraltın.",
+    "noRules": "Önce en az bir geçerli eşleme ekleyin.",
+    "noMatches": "Eşlemelerle eşleşen dosya yok.",
+    "previewIntro": "Bir şey değişmeden önce her taşımayı gözden geçirin. Boş kaynak klasörler yerinde bırakılır.",
+    "conflict": "Çakışma",
+    "exists": "Hedef var",
+    "reversible": "Geri alınabilir",
+    "keepName": "Planlanan taşıma",
+    "apply": "Uygula",
+    "planBusy": "Önceki planda hâlâ süren bir taşıma var. Başka bir plan uygulamadan önce onu uzlaştırın.",
+    "dirsFailed": "Bir hedef klasör oluşturulamadı. Hiçbir dosya taşınmadı.",
+    "applyFailed": "Taşıma başlamadı ({0}). Taşındığı bildirilen dosya yok.",
+    "applyStarted": "Yerel taşıma iletişim kutusu başlatıldı. Dosya sayısı: {0}. Planda kalan hedef grup sayısı: {1}. Taşıma bitince uzlaştırın, sonra sonraki grup için yeniden uygulayın. Boş klasörler kaldırılmaz.",
+    "planMissing": "Klasör planı bulunamadı.",
+    "reconcileBody": "Tamamlanan: {0}\nHâlâ bekleyen: {1}\nEksik: {2}\n\nBoş kaynak klasörler kaldırılmadı.",
+    "close": "Kapat",
+    "save": "Kaydet"
+  }
+}
