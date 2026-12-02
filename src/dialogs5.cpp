@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Show WSL in the order list only while its checkbox is on. | The row is not offered when Windows Subsystem for Linux is turned off. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Replace the Change Drive order combo with a movable list. | Plugin items, Hot Paths, and WSL can be arranged, and the WSL checkbox follows availability. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Save the WSL Drive Bar checkbox and refresh the bars. | Turning the option on or off updates the buttons immediately. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-27 | Delete selected file-association patterns as complete rows. | Confirm and remove every action for selected patterns while preserving Set Unassigned for individual targets. | | openrouter/openai/gpt-6-luna-pro |
@@ -9825,6 +9826,7 @@ CCfgPageChangeDrive::CCfgPageChangeDrive()
     CharSize.cy = 0;
     HBlockList = NULL;
     BlockHeader = NULL;
+    HiddenWslOrder = -1;
 }
 
 static void CopyChangeDriveBlockText(char* dest, int destChars, char block)
@@ -9868,6 +9870,70 @@ void CCfgPageChangeDrive::FillBlockOrderList()
     {
         ListView_SetItemState(HBlockList, 0, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
         ListView_EnsureVisible(HBlockList, 0, FALSE);
+    }
+    SyncWslBlockOrderRow();
+}
+
+static int FindChangeDriveBlockRow(HWND list, char block)
+{
+    if (list == NULL)
+        return -1;
+    const int count = ListView_GetItemCount(list);
+    for (int index = 0; index < count; ++index)
+    {
+        LVITEM item;
+        memset(&item, 0, sizeof(item));
+        item.mask = LVIF_PARAM;
+        item.iItem = index;
+        if (ListView_GetItem(list, &item) && (char)item.lParam == block)
+            return index;
+    }
+    return -1;
+}
+
+void CCfgPageChangeDrive::SyncWslBlockOrderRow()
+{
+    if (HBlockList == NULL)
+        return;
+    const BOOL showWsl = IsDlgButtonChecked(HWindow, IDC_CHD_SHOWWSLDRIVEBAR) == BST_CHECKED;
+    const int existing = FindChangeDriveBlockRow(HBlockList, 'w');
+    if (showWsl)
+    {
+        if (existing >= 0)
+        {
+            HiddenWslOrder = -1;
+            EnableBlockOrderButtons();
+            return;
+        }
+        const int count = ListView_GetItemCount(HBlockList);
+        int target = HiddenWslOrder;
+        if (target < 0 || target > count)
+            target = count;
+        char text[200];
+        CopyChangeDriveBlockText(text, sizeof(text), 'w');
+        LVITEM item;
+        memset(&item, 0, sizeof(item));
+        item.mask = LVIF_TEXT | LVIF_PARAM;
+        item.iItem = target;
+        item.pszText = text;
+        item.lParam = (LPARAM)'w';
+        ListView_InsertItem(HBlockList, &item);
+        ListView_SetItemState(HBlockList, target, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+        ListView_EnsureVisible(HBlockList, target, FALSE);
+        HiddenWslOrder = -1;
+    }
+    else if (existing >= 0)
+    {
+        const UINT state = ListView_GetItemState(HBlockList, existing, LVIS_SELECTED | LVIS_FOCUSED);
+        HiddenWslOrder = existing;
+        ListView_DeleteItem(HBlockList, existing);
+        const int count = ListView_GetItemCount(HBlockList);
+        if ((state & LVIS_SELECTED) != 0 && count > 0)
+        {
+            const int select = existing < count ? existing : count - 1;
+            ListView_SetItemState(HBlockList, select, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+            ListView_EnsureVisible(HBlockList, select, FALSE);
+        }
     }
     EnableBlockOrderButtons();
 }
@@ -9943,6 +10009,27 @@ void CCfgPageChangeDrive::ReadBlockOrder(char* order, int orderChars)
         order[out++] = block;
     }
     order[out] = 0;
+    // The checkbox hides the WSL row. Put that block back at the index it had
+    // so OK does not move it to the end while the option is off.
+    if (HiddenWslOrder >= 0 && out + 1 < orderChars)
+    {
+        BOOL seenWsl = FALSE;
+        for (int index = 0; index < out; ++index)
+        {
+            if (order[index] == 'w')
+                seenWsl = TRUE;
+        }
+        if (!seenWsl)
+        {
+            int insertAt = HiddenWslOrder;
+            if (insertAt > out)
+                insertAt = out;
+            for (int index = out; index > insertAt; --index)
+                order[index] = order[index - 1];
+            order[insertAt] = 'w';
+            order[++out] = 0;
+        }
+    }
 }
 
 void CCfgPageChangeDrive::SetDrivesToListbox(int resID, DWORD drives)
@@ -10186,6 +10273,8 @@ CCfgPageChangeDrive::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         {
             EnableMountFolderControls();
         }
+        if (LOWORD(wParam) == IDC_CHD_SHOWWSLDRIVEBAR && HIWORD(wParam) == BN_CLICKED)
+            SyncWslBlockOrderRow();
         if (LOWORD(wParam) == IDC_CHD_MOUNTFOLDERS_MODE && HIWORD(wParam) == CBN_SELCHANGE)
             EnableMountFolderControls();
         if (LOWORD(wParam) == IDL_CHD_DRIVES || LOWORD(wParam) == IDL_CHD_SEPARATORS)

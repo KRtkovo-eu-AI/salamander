@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Remember where WSL sits while its order row is hidden. | Unchecking the option removes the row without forgetting its place. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Store the Change Drive block order, including WSL. | Plugin items, Hot Paths, and WSL can be arranged by the user. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Store the interrupted-operation recovery choice. | The journal stays off until File Operations enables it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Store whether WSL distributions appear on the Drive Bar. | Change Drive always lists them; the bar stays optional. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
@@ -1512,6 +1513,7 @@ protected:
     SIZE CharSize;
     HWND HBlockList;
     CToolbarHeader* BlockHeader;
+    int HiddenWslOrder; // index to restore for 'w' while that row is not shown; -1 while it is visible
 
 public:
     CCfgPageChangeDrive();
@@ -1525,6 +1527,7 @@ protected:
     void EnableMountFolderControls();
     void ApplyMountFoldersCaptionFontAndSize();
     void FillBlockOrderList();
+    void SyncWslBlockOrderRow();
     void EnableBlockOrderButtons();
     void MoveBlockOrder(BOOL up, BOOL toEnd);
     void ReadBlockOrder(char* order, int orderChars);

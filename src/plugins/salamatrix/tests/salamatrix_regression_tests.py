@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Require the WSL order row to follow its checkbox. | The order list hides that block while the option is off and keeps its place. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 # | 2026-12-02 | Require the Extensions menu and the Backspace shortcut move. | The menu mirrors Salamatrix commands, and Go To follows the Keyboard setting. | | Grok 4.7 |
 # | 2026-12-02 | Require a journal header and an operation recorded before the first file. | A clean configuration must not offer an old failure, and killing a copy must leave a resumable row. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-12-02 | Require opt-in recovery, Discard, and a stripped directory path. | The journal stays off until File Operations enables it, and a trailing separator is not opened as a file. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -3625,6 +3626,13 @@ def main() -> int:
     require(read("src/dialogs5.cpp"),
             r"TLBHDRMASK_TOP \| TLBHDRMASK_UP \| TLBHDRMASK_DOWN \| TLBHDRMASK_BOTTOM",
             "The Change Drive order list has no move-to-end toolbar")
+    require(read("src/dialogs5.cpp"),
+            r"IDC_CHD_SHOWWSLDRIVEBAR && HIWORD\(wParam\) == BN_CLICKED\)\s*SyncWslBlockOrderRow",
+            "The order list does not update when the WSL checkbox changes")
+    require(read("src/dialogs5.cpp"),
+            r"FindChangeDriveBlockRow\(HBlockList, 'w'\).*?ListView_DeleteItem\(HBlockList, existing\).*?"
+            r"HiddenWslOrder.*?order\[insertAt\] = 'w'",
+            "An unchecked WSL option still leaves its row in the order list")
     require(read("src/lang/texts.rc2"), r"Windows Subsystem for &Linux",
             "The WSL checkbox has no localized name")
     require(read("src/lang/texts.rc2"), r"Windows Subsystem for Linux was not found\.",
