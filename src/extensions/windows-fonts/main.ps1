@@ -1,4 +1,25 @@
+# SPDX-FileCopyrightText: 2026 Open Samandarin Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+# | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Resolve host locale tags and cover packed Windows locales. | Samandarin reports cs-CZ-style names; Plugin Manager needs those aliases. | | Cursor Grok 4.6 |
 Set-StrictMode -Version 2.0
+
+function Get-HostLocale {
+    try {
+        $language = $Salamander.application.Language()
+        if ($null -eq $language) { return 'en' }
+        $localeProperty = $language.PSObject.Properties['locale']
+        if ($null -ne $localeProperty -and
+            -not [string]::IsNullOrWhiteSpace([string]$localeProperty.Value)) {
+            return [string]$localeProperty.Value
+        }
+        $text = [string]$language
+        if (-not [string]::IsNullOrWhiteSpace($text) -and $text -notmatch '\s') {
+            return $text
+        }
+    } catch {}
+    return 'en'
+}
 
 function Get-FontStrings {
     param([string]$Locale)
@@ -44,7 +65,7 @@ function Show-FontPreview {
 }
 
 $handler = [string]$Salamander.command_handler
-$locale = try { [string]$Salamander.application.Language() } catch { 'en' }
+$locale = Get-HostLocale
 $strings = Get-FontStrings $locale
 
 if ($handler -eq 'preview') {

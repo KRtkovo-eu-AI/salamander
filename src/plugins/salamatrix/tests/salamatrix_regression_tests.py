@@ -11,6 +11,7 @@
 # | 2026-12-02 | Guard ReFS cloning, the operation journal, and the three extensions. | Same-volume cloning, crash recovery, and localized packages stay tied to their tickets. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 https://github.com/KRtkovo-eu-AI/salamander/issues/880 https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
 # | 2026-12-02 | Guard the optional WSL block and its menu order. | The checkbox covers the menu and the bar, and an empty block does not add a separator. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 # | 2026-12-02 | Guard WSL enumeration and explicit path operations. | Distro listing stays in the registry, and every runtime exposes the same path and icon methods. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
+# | 2026-12-02 | Require screensaver/font locale aliases for packed Windows locales. | Samandarin reports cs-CZ-style tags from language-pack LANGIDs. | | Cursor Grok 4.6 |
 # | 2026-12-02 | Guard leading-space TC proxy registration labels. | Match and display the two proxy registrations in the supplied test installation. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-02 | Guard proxy matching from contaminating regular catalog rows. | Reproduce the reported list-wide duplicate proxy regression. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-02 | Guard against generic proxy-wrapper rows without TC module names. | Enforce the requested name format for every installed proxy entry. | | openrouter/openai/gpt-6-luna-pro |
@@ -400,6 +401,12 @@ def main() -> int:
     event_viewer = read("src/extensions/event-viewer/main.ps1")
     event_viewer_manifest = json.loads(
         read("src/extensions/event-viewer/extension.json"))
+    windows_screensavers = read("src/extensions/windows-screensavers/main.ps1")
+    windows_screensavers_manifest = json.loads(
+        read("src/extensions/windows-screensavers/extension.json"))
+    windows_fonts = read("src/extensions/windows-fonts/main.ps1")
+    windows_fonts_manifest = json.loads(
+        read("src/extensions/windows-fonts/extension.json"))
     menu_builder = read("src/extensions/extension-menu-builder/main.ps1")
     menu_builder_manifest = json.loads(
         read("src/extensions/extension-menu-builder/extension.json"))
@@ -408,6 +415,7 @@ def main() -> int:
         powershell_demo_manifest, php_demo_manifest, navigator_manifest,
         lock_inspector_manifest, process_explorer_manifest,
         hardware_monitor_manifest, event_viewer_manifest,
+        windows_screensavers_manifest, windows_fonts_manifest,
         menu_builder_manifest)
     if any(item.get("events") != []
            for item in bundled_one_shot_manifests):
@@ -2735,6 +2743,35 @@ def main() -> int:
     if set(process_explorer_manifest.get("locales", {})) != expected_locales:
         raise AssertionError(
             "Process Explorer does not declare every supported locale")
+    packed_windows_locales = expected_locales | {
+        "ar-SA", "bg-BG", "ca-ES", "cs-CZ", "da-DK", "de-DE", "el-GR", "en-US",
+        "es-ES", "fi-FI", "fr-FR", "he-IL", "hr-HR", "hu-HU", "id-ID", "it-IT",
+        "ja-JP", "ko-KR", "lt-LT", "nb-NO", "nl-NL", "pl-PL", "pt-BR", "ro-RO",
+        "ru-RU", "sk-SK", "sl-SI", "sv-SE", "tr-TR", "uk-UA", "vi-VN",
+    }
+    for package_name, package_manifest, package_source, relative_root in (
+            ("Windows Screensavers", windows_screensavers_manifest,
+             windows_screensavers, "src/extensions/windows-screensavers/"),
+            ("Windows Fonts", windows_fonts_manifest, windows_fonts,
+             "src/extensions/windows-fonts/")):
+        if set(package_manifest.get("locales", {})) != packed_windows_locales:
+            raise AssertionError(
+                f"{package_name} does not declare every packed Samandarin locale")
+        if "function Get-HostLocale" not in package_source:
+            raise AssertionError(
+                f"{package_name} does not resolve the host locale tag")
+        package_english_keys = None
+        for locale, relative in package_manifest["locales"].items():
+            localized = json.loads(read(relative_root + relative))
+            if not localized.get("name") or not localized.get("description"):
+                raise AssertionError(
+                    f"{package_name} locale metadata is incomplete: {locale}")
+            keys = set(localized.get("strings", {}))
+            if package_english_keys is None:
+                package_english_keys = keys
+            elif keys != package_english_keys:
+                raise AssertionError(
+                    f"{package_name} runtime strings are incomplete: {locale}")
     process_english_keys = None
     for locale, relative in process_explorer_manifest["locales"].items():
         localized = json.loads(read(
