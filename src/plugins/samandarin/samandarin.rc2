@@ -1,4 +1,5 @@
 ﻿// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Owner-draw update detail links using the link palette. | Keep the link color independent from dark-mode static-label text colors. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Match the original resizable update dialog and bundle its fallback icon. | Restore the prior window layout, action row, and default list imagery. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Add localized native updater dialog templates. | Replace managed forms with native Win32 dialogs. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
@@ -80,9 +81,9 @@ BEGIN
     LTEXT           "", IDC_UPDATES_DETAIL_LATEST_LABEL, 310, 293, 62, 12
     LTEXT           "", IDC_UPDATES_DETAIL_LATEST, 374, 293, 250, 12, SS_ENDELLIPSIS
     LTEXT           "", IDC_UPDATES_DETAIL_HOMEPAGE_LABEL, 18, 309, 62, 12
-    LTEXT           "", IDC_UPDATES_DETAIL_HOMEPAGE, 82, 309, 210, 12, SS_NOTIFY | SS_ENDELLIPSIS | WS_TABSTOP
+    LTEXT           "", IDC_UPDATES_DETAIL_HOMEPAGE, 82, 309, 210, 12, SS_NOTIFY | SS_ENDELLIPSIS | WS_TABSTOP | SS_OWNERDRAW
     LTEXT           "", IDC_UPDATES_DETAIL_DOWNLOAD_LABEL, 310, 309, 62, 12
-    LTEXT           "", IDC_UPDATES_DETAIL_DOWNLOAD, 374, 309, 250, 12, SS_NOTIFY | SS_ENDELLIPSIS | WS_TABSTOP
+    LTEXT           "", IDC_UPDATES_DETAIL_DOWNLOAD, 374, 309, 250, 12, SS_NOTIFY | SS_ENDELLIPSIS | WS_TABSTOP | SS_OWNERDRAW
     LTEXT           "", IDC_UPDATES_DESCRIPTION_LABEL, 18, 326, 62, 12
     EDITTEXT        IDC_UPDATES_DESCRIPTION_TEXT, 82, 323, 542, 21, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL | WS_TABSTOP
     LTEXT           "", IDC_UPDATES_SECURITY_LABEL, 18, 348, 62, 12

@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Resolve selected update rows through their ListView item data. | Keep detail fields bound to the exact name rendered in the selected row. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-02 | Owner-draw updater links with a guaranteed blue theme color. | Dark-mode static control painting ignored the link color set through WM_CTLCOLORSTATIC. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-02 | Restore standard image-list icons and static themed-link painting. | Keep updater icons visible and render detail links through WM_CTLCOLORSTATIC. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Paint updater links with the theme link color and center list icons. | Keep links visually distinct and align each row image within its dedicated column. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Create updater dialogs in PMv2 and scale fixed forms between monitors. | Prevent configuration buttons from clipping at non-96-DPI displays. | https://github.com/KRtkovo-eu-AI/salamander/issues/859 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Persist check results on the host UI thread and make silent checks truly silent. | Salamander configuration callbacks are main-thread-only, and configuration checks report inline. | | openrouter/openai/gpt-6-luna-pro |
@@ -194,12 +197,18 @@ void ConfigureDarkMode()
 COLORREF UpdatesLinkTextColor()
 {
     const COLORREF linkColor = dmlib::getLinkTextColor();
+    const COLORREF readableLinkColor =
+        gConfiguredBackground != CLR_INVALID
+            ? DarkModeEnsureReadableForeground(linkColor, gConfiguredBackground)
+            : CLR_INVALID;
     const COLORREF readableForeground =
         gConfiguredBackground != CLR_INVALID && gConfiguredForeground != CLR_INVALID
             ? DarkModeEnsureReadableForeground(gConfiguredForeground, gConfiguredBackground)
             : CLR_INVALID;
+    const bool visiblyBlue = GetBValue(linkColor) > GetRValue(linkColor) &&
+                             GetBValue(linkColor) > GetGValue(linkColor);
     if (linkColor != dmlib::getTextColor() && linkColor != gConfiguredForeground &&
-        linkColor != readableForeground)
+        linkColor != readableForeground && linkColor == readableLinkColor && visiblyBlue)
         return linkColor;
 
     return gConfiguredDark ? RGB(96, 205, 255) : GetSysColor(COLOR_HOTLIGHT);
@@ -603,6 +612,23 @@ std::wstring SortValueForColumn(const PluginUpdateRow& row, int column)
     return column == 0 ? row.Name : ValueForColumn(row, column);
 }
 
+bool GetSelectedUpdatesRowIndex(HWND dialog, const UpdatesDialogState& state, size_t* rowIndex)
+{
+    if (rowIndex == nullptr) return false;
+    HWND list = GetDlgItem(dialog, IDC_UPDATES_LIST);
+    const int selected = ListView_GetNextItem(list, -1, LVNI_SELECTED);
+    if (selected < 0) return false;
+
+    LVITEMW item = {};
+    item.mask = LVIF_PARAM;
+    item.iItem = selected;
+    if (!ListView_GetItem(list, &item)) return false;
+    const size_t selectedRow = static_cast<size_t>(item.lParam);
+    if (selectedRow >= state.Rows.size()) return false;
+    *rowIndex = selectedRow;
+    return true;
+}
+
 int ScaleLogical(HWND window, int value)
 {
     HDC dc = GetDC(window);
@@ -707,7 +733,7 @@ void SetListViewColumns(HWND list)
 {
     const int ids[] = {0, IDS_PLUGIN_COL_SOURCE, IDS_PLUGIN_COL_NAME, IDS_PLUGIN_COL_INSTALLED,
                        IDS_PLUGIN_COL_LATEST, IDS_PLUGIN_COL_STATUS, IDS_PLUGIN_COL_AUTHOR};
-    const int widths[] = {46, 120, 180, 90, 90, 120, 110};
+    const int widths[] = {24, 120, 180, 90, 90, 120, 110};
     for (int index = 0; index < _countof(ids); ++index)
     {
         LVCOLUMNW column = {};
@@ -723,7 +749,7 @@ void SetListViewColumns(HWND list)
 void AdjustListViewColumns(HWND list)
 {
     constexpr int columnCount = 7;
-    constexpr int logicalMinimums[columnCount] = {46, 120, 180, 90, 90, 120, 110};
+    constexpr int logicalMinimums[columnCount] = {24, 120, 180, 90, 90, 120, 110};
     constexpr double extraWidthWeights[columnCount] = {0.0, 0.15, 0.30, 0.12, 0.12, 0.18, 0.13};
     RECT client = {};
     if (list == nullptr || ListView_GetHeader(list) == nullptr ||
@@ -781,14 +807,14 @@ void SetSortArrow(HWND list, int sortColumn, bool descending)
 
 void UpdateInstallButton(HWND dialog, const UpdatesDialogState& state)
 {
-    const int selected = ListView_GetNextItem(GetDlgItem(dialog, IDC_UPDATES_LIST), -1, LVNI_SELECTED);
-    if (selected < 0 || static_cast<size_t>(selected) >= state.VisibleRows.size())
+    size_t selectedRow = 0;
+    if (!GetSelectedUpdatesRowIndex(dialog, state, &selectedRow))
     {
         SetText(dialog, IDC_UPDATES_INSTALL, String(IDS_PLUGIN_UPDATES_OPEN_PAGE));
         EnableWindow(GetDlgItem(dialog, IDC_UPDATES_INSTALL), FALSE);
         return;
     }
-    const PluginUpdateRow& row = state.Rows[state.VisibleRows[static_cast<size_t>(selected)]];
+    const PluginUpdateRow& row = state.Rows[selectedRow];
     const bool canInstall = CanInstallPluginRow(row);
     const bool canOpenPage = !row.WebUrl.empty() || !row.Homepage.empty();
     SetText(dialog, IDC_UPDATES_INSTALL,
@@ -801,8 +827,8 @@ void UpdateInstallButton(HWND dialog, const UpdatesDialogState& state)
 void UpdateSelectedDetails(HWND dialog, UpdatesDialogState* state)
 {
     if (state == nullptr) return;
-    const int selected = ListView_GetNextItem(GetDlgItem(dialog, IDC_UPDATES_LIST), -1, LVNI_SELECTED);
-    if (selected < 0 || static_cast<size_t>(selected) >= state->VisibleRows.size())
+    size_t selectedRow = 0;
+    if (!GetSelectedUpdatesRowIndex(dialog, *state, &selectedRow))
     {
         for (int control : {IDC_UPDATES_DETAIL_NAME, IDC_UPDATES_DETAIL_SOURCE, IDC_UPDATES_DETAIL_AUTHOR,
                             IDC_UPDATES_DETAIL_STATUS, IDC_UPDATES_DETAIL_INSTALLED, IDC_UPDATES_DETAIL_LATEST,
@@ -812,7 +838,7 @@ void UpdateSelectedDetails(HWND dialog, UpdatesDialogState* state)
         UpdateInstallButton(dialog, *state);
         return;
     }
-    const PluginUpdateRow& row = state->Rows[state->VisibleRows[static_cast<size_t>(selected)]];
+    const PluginUpdateRow& row = state->Rows[selectedRow];
     SetText(dialog, IDC_UPDATES_DETAIL_NAME, row.Name);
     SetText(dialog, IDC_UPDATES_DETAIL_SOURCE, row.Source);
     SetText(dialog, IDC_UPDATES_DETAIL_AUTHOR, row.Author);
@@ -865,41 +891,20 @@ void RefreshCatalogImages(HWND dialog, UpdatesDialogState* state)
     {
         const size_t rowIndex = state->VisibleRows[displayIndex];
         if (rowIndex >= state->Rows.size()) continue;
-        (void)PluginImageIndex(state, state->Rows[rowIndex]);
+        const int imageIndex = PluginImageIndex(state, state->Rows[rowIndex]);
+        LVITEMW item = {};
+        item.mask = LVIF_IMAGE;
+        item.iItem = static_cast<int>(displayIndex);
+        item.iImage = imageIndex >= 0 ? imageIndex : I_IMAGENONE;
+        ListView_SetItem(list, &item);
     }
     InvalidateRect(list, nullptr, TRUE);
-}
-
-void DrawUpdatesListIcon(HWND list, UpdatesDialogState* state, const NMLVCUSTOMDRAW& draw)
-{
-    if (state == nullptr || state->ImageList == nullptr ||
-        draw.nmcd.dwItemSpec >= state->VisibleRows.size())
-        return;
-    const size_t displayIndex = static_cast<size_t>(draw.nmcd.dwItemSpec);
-    const size_t rowIndex = state->VisibleRows[displayIndex];
-    if (rowIndex >= state->Rows.size()) return;
-
-    const int imageIndex = PluginImageIndex(state, state->Rows[rowIndex]);
-    int imageWidth = 0;
-    int imageHeight = 0;
-    if (imageIndex < 0 || !ImageList_GetIconSize(state->ImageList, &imageWidth, &imageHeight)) return;
-
-    RECT cell = {};
-    cell.left = 0;
-    cell.top = LVIR_BOUNDS;
-    if (!SendMessageW(list, LVM_GETSUBITEMRECT, static_cast<WPARAM>(displayIndex),
-                      reinterpret_cast<LPARAM>(&cell)))
-        return;
-    const int x = cell.left + ((cell.right - cell.left) - imageWidth) / 2;
-    const int y = cell.top + ((cell.bottom - cell.top) - imageHeight) / 2;
-    ImageList_Draw(state->ImageList, imageIndex, draw.nmcd.hdc, x, y, ILD_TRANSPARENT);
 }
 
 void BindRows(HWND dialog, UpdatesDialogState* state)
 {
     if (state == nullptr) return;
     HWND list = GetDlgItem(dialog, IDC_UPDATES_LIST);
-    const int previous = ListView_GetNextItem(list, -1, LVNI_SELECTED);
     size_t selectedRow = static_cast<size_t>(-1);
     if (!state->PreferredSelectionId.empty() || !state->PreferredSelectionName.empty())
     {
@@ -928,8 +933,8 @@ void BindRows(HWND dialog, UpdatesDialogState* state)
         state->PreferredSelectionId.clear();
         state->PreferredSelectionName.clear();
     }
-    else if (previous >= 0 && static_cast<size_t>(previous) < state->VisibleRows.size())
-        selectedRow = state->VisibleRows[static_cast<size_t>(previous)];
+    else
+        GetSelectedUpdatesRowIndex(dialog, *state, &selectedRow);
 
     state->VisibleRows.clear();
     for (size_t index = 0; index < state->Rows.size(); ++index)
@@ -959,8 +964,8 @@ void BindRows(HWND dialog, UpdatesDialogState* state)
         item.iItem = static_cast<int>(displayIndex);
         item.pszText = const_cast<wchar_t*>(first.c_str());
         item.lParam = static_cast<LPARAM>(rowIndex);
-        (void)PluginImageIndex(state, row);
-        item.iImage = I_IMAGENONE;
+        const int imageIndex = PluginImageIndex(state, row);
+        item.iImage = imageIndex >= 0 ? imageIndex : I_IMAGENONE;
         const int inserted = static_cast<int>(SendMessageW(list, LVM_INSERTITEMW, 0, reinterpret_cast<LPARAM>(&item)));
         if (inserted < 0) continue;
         for (int column = 1; column < 7; ++column)
@@ -1129,7 +1134,13 @@ void ShowCopyMenu(HWND dialog, UpdatesDialogState* state, LPARAM position)
     const int index = ListView_SubItemHitTest(list, &hit);
     if (index >= 0)
     {
-        state->ContextRow = index;
+        LVITEMW rowItem = {};
+        rowItem.mask = LVIF_PARAM;
+        rowItem.iItem = index;
+        if (!ListView_GetItem(list, &rowItem) || rowItem.lParam < 0 ||
+            static_cast<size_t>(rowItem.lParam) >= state->Rows.size())
+            return;
+        state->ContextRow = static_cast<int>(rowItem.lParam);
         state->ContextColumn = hit.iSubItem;
         LVITEMW itemState = {};
         itemState.state = LVIS_SELECTED | LVIS_FOCUSED;
@@ -1137,7 +1148,7 @@ void ShowCopyMenu(HWND dialog, UpdatesDialogState* state, LPARAM position)
         SendMessageW(list, LVM_SETITEMSTATE, static_cast<WPARAM>(index), reinterpret_cast<LPARAM>(&itemState));
         UpdateSelectedDetails(dialog, state);
     }
-    if (state->ContextRow < 0 || static_cast<size_t>(state->ContextRow) >= state->VisibleRows.size()) return;
+    if (state->ContextRow < 0 || static_cast<size_t>(state->ContextRow) >= state->Rows.size()) return;
     HMENU menu = CreatePopupMenu();
     if (menu == nullptr) return;
     AppendMenuW(menu, MF_STRING, IDM_UPDATES_COPY_VALUE, String(IDS_PLUGIN_COPY_VALUE).c_str());
@@ -1145,7 +1156,7 @@ void ShowCopyMenu(HWND dialog, UpdatesDialogState* state, LPARAM position)
     const UINT command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY,
                                         point.x, point.y, 0, dialog, nullptr);
     DestroyMenu(menu);
-    const PluginUpdateRow& row = state->Rows[state->VisibleRows[static_cast<size_t>(state->ContextRow)]];
+    const PluginUpdateRow& row = state->Rows[static_cast<size_t>(state->ContextRow)];
     if (command == IDM_UPDATES_COPY_VALUE)
     {
         CopyTextToClipboard(dialog, ValueForColumn(row, state->ContextColumn));
@@ -1171,9 +1182,9 @@ void ShowCopyMenu(HWND dialog, UpdatesDialogState* state, LPARAM position)
 bool InstallSelected(HWND dialog, UpdatesDialogState* state)
 {
     if (state == nullptr || state->InstallInProgress || state->RefreshInProgress) return false;
-    const int selected = ListView_GetNextItem(GetDlgItem(dialog, IDC_UPDATES_LIST), -1, LVNI_SELECTED);
-    if (selected < 0 || static_cast<size_t>(selected) >= state->VisibleRows.size()) return false;
-    const PluginUpdateRow& root = state->Rows[state->VisibleRows[static_cast<size_t>(selected)]];
+    size_t selectedRow = 0;
+    if (!GetSelectedUpdatesRowIndex(dialog, *state, &selectedRow)) return false;
+    const PluginUpdateRow& root = state->Rows[selectedRow];
     if (!CanInstallPluginRow(root))
     {
         const std::wstring url = root.WebUrl.empty() ? root.Homepage : root.WebUrl;
@@ -1285,42 +1296,6 @@ LRESULT CALLBACK UpdatesLinkSubclassProc(HWND link, UINT message, WPARAM wParam,
                                          UINT_PTR subclassId, DWORD_PTR reference)
 {
     (void)reference;
-    if (message == WM_ERASEBKGND) return TRUE;
-    if (message == WM_PAINT)
-    {
-        PAINTSTRUCT paint = {};
-        HDC dc = BeginPaint(link, &paint);
-        if (dc != nullptr)
-        {
-            RECT bounds = {};
-            GetClientRect(link, &bounds);
-            FillRect(dc, &bounds,
-                     gDialogBrush != nullptr ? gDialogBrush : GetSysColorBrush(COLOR_BTNFACE));
-
-            const int textLength = GetWindowTextLengthW(link);
-            std::wstring text(static_cast<size_t>((std::max)(0, textLength)) + 1, L'\0');
-            const int copied = textLength > 0
-                                   ? GetWindowTextW(link, text.data(), static_cast<int>(text.size()))
-                                   : 0;
-            text.resize(static_cast<size_t>((std::max)(0, copied)));
-
-            HFONT font = reinterpret_cast<HFONT>(SendMessageW(link, WM_GETFONT, 0, 0));
-            if (font == nullptr) font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
-            HGDIOBJ previousFont = font != nullptr ? SelectObject(dc, font) : nullptr;
-            const int previousBackgroundMode = SetBkMode(dc, TRANSPARENT);
-            const COLORREF previousTextColor = SetTextColor(dc, UpdatesLinkTextColor());
-            RECT textBounds = bounds;
-            textBounds.right = (std::max)(textBounds.left, textBounds.right - ScaleLogical(link, 2));
-            if (!text.empty())
-                DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &textBounds,
-                          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-            SetTextColor(dc, previousTextColor);
-            SetBkMode(dc, previousBackgroundMode);
-            if (previousFont != nullptr && previousFont != HGDI_ERROR) SelectObject(dc, previousFont);
-            EndPaint(link, &paint);
-        }
-        return 0;
-    }
     if (message == WM_SETCURSOR && GetWindowTextLengthW(link) > 0)
     {
         HCURSOR hand = LoadCursorW(nullptr, MAKEINTRESOURCEW(32649));
@@ -1332,6 +1307,44 @@ LRESULT CALLBACK UpdatesLinkSubclassProc(HWND link, UINT message, WPARAM wParam,
     }
     if (message == WM_NCDESTROY) RemoveWindowSubclass(link, UpdatesLinkSubclassProc, subclassId);
     return DefSubclassProc(link, message, wParam, lParam);
+}
+
+void DrawUpdatesLinkLabel(const DRAWITEMSTRUCT& draw)
+{
+    if (draw.hwndItem == nullptr || draw.hDC == nullptr) return;
+
+    const int textLength = GetWindowTextLengthW(draw.hwndItem);
+    std::wstring text;
+    try
+    {
+        text.resize(static_cast<size_t>((std::max)(0, textLength)) + 1, L'\0');
+    }
+    catch (const std::bad_alloc&)
+    {
+        return;
+    }
+    const int copied = textLength > 0
+                           ? GetWindowTextW(draw.hwndItem, text.data(), static_cast<int>(text.size()))
+                           : 0;
+    text.resize(static_cast<size_t>((std::max)(0, copied)));
+
+    FillRect(draw.hDC, &draw.rcItem,
+             gDialogBrush != nullptr ? gDialogBrush : GetSysColorBrush(COLOR_BTNFACE));
+    HFONT font = reinterpret_cast<HFONT>(SendMessageW(draw.hwndItem, WM_GETFONT, 0, 0));
+    HGDIOBJ previousFont = font != nullptr ? SelectObject(draw.hDC, font) : nullptr;
+    const int previousBackgroundMode = SetBkMode(draw.hDC, TRANSPARENT);
+    const COLORREF previousTextColor = SetTextColor(draw.hDC, UpdatesLinkTextColor());
+    RECT textBounds = draw.rcItem;
+    textBounds.right = (std::max)(textBounds.left,
+                                  textBounds.right - ScaleLogical(draw.hwndItem, 2));
+    if (!text.empty())
+        DrawTextW(draw.hDC, text.c_str(), static_cast<int>(text.size()), &textBounds,
+                  DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+    if ((draw.itemState & ODS_FOCUS) != 0) DrawFocusRect(draw.hDC, &textBounds);
+    SetTextColor(draw.hDC, previousTextColor);
+    SetBkMode(draw.hDC, previousBackgroundMode);
+    if (previousFont != nullptr && previousFont != HGDI_ERROR)
+        SelectObject(draw.hDC, previousFont);
 }
 
 void SubclassUpdatesLinkLabels(HWND dialog)
@@ -1350,9 +1363,9 @@ void SubclassUpdatesLinkLabels(HWND dialog)
 
 void OpenSelectedDetailLink(HWND dialog, const UpdatesDialogState& state, int control)
 {
-    const int selected = ListView_GetNextItem(GetDlgItem(dialog, IDC_UPDATES_LIST), -1, LVNI_SELECTED);
-    if (selected < 0 || static_cast<size_t>(selected) >= state.VisibleRows.size()) return;
-    const PluginUpdateRow& row = state.Rows[state.VisibleRows[static_cast<size_t>(selected)]];
+    size_t selectedRow = 0;
+    if (!GetSelectedUpdatesRowIndex(dialog, state, &selectedRow)) return;
+    const PluginUpdateRow& row = state.Rows[selectedRow];
     OpenUrl(dialog, control == IDC_UPDATES_DETAIL_HOMEPAGE ? row.Homepage : row.WebUrl);
 }
 
@@ -1458,32 +1471,22 @@ INT_PTR CALLBACK UpdatesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
         AdjustListViewColumns(GetDlgItem(dialog, IDC_UPDATES_LIST));
         return TRUE;
     }
+    if (message == WM_DRAWITEM && state != nullptr)
+    {
+        const auto* draw = reinterpret_cast<const DRAWITEMSTRUCT*>(lParam);
+        if (draw != nullptr && draw->CtlType == ODT_STATIC &&
+            (draw->CtlID == static_cast<UINT>(IDC_UPDATES_DETAIL_HOMEPAGE) ||
+             draw->CtlID == static_cast<UINT>(IDC_UPDATES_DETAIL_DOWNLOAD)))
+        {
+            DrawUpdatesLinkLabel(*draw);
+            return TRUE;
+        }
+    }
     if (message == WM_NOTIFY && state != nullptr)
     {
         const NMHDR* header = reinterpret_cast<const NMHDR*>(lParam);
         if (header->idFrom == IDC_UPDATES_LIST)
         {
-            if (header->code == NM_CUSTOMDRAW)
-            {
-                auto* draw = reinterpret_cast<NMLVCUSTOMDRAW*>(lParam);
-                LRESULT drawResult = CDRF_DODEFAULT;
-                switch (draw->nmcd.dwDrawStage)
-                {
-                case CDDS_PREPAINT:
-                    drawResult = CDRF_NOTIFYITEMDRAW;
-                    break;
-                case CDDS_ITEMPREPAINT:
-                    drawResult = CDRF_NOTIFYPOSTPAINT;
-                    break;
-                case CDDS_ITEMPOSTPAINT:
-                    DrawUpdatesListIcon(GetDlgItem(dialog, IDC_UPDATES_LIST), state, *draw);
-                    break;
-                default:
-                    break;
-                }
-                SetWindowLongPtrW(dialog, DWLP_MSGRESULT, static_cast<LONG_PTR>(drawResult));
-                return TRUE;
-            }
             if (header->code == LVN_ITEMCHANGED)
             {
                 UpdateSelectedDetails(dialog, state);
@@ -1573,15 +1576,11 @@ INT_PTR CALLBACK UpdatesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
         std::unique_ptr<CatalogCompletion> completion(reinterpret_cast<CatalogCompletion*>(lParam));
         if (completion != nullptr)
         {
-            const int selected = ListView_GetNextItem(GetDlgItem(dialog, IDC_UPDATES_LIST), -1, LVNI_SELECTED);
-            if (selected >= 0 && static_cast<size_t>(selected) < state->VisibleRows.size())
+            size_t selectedRow = 0;
+            if (GetSelectedUpdatesRowIndex(dialog, *state, &selectedRow))
             {
-                const size_t rowIndex = state->VisibleRows[static_cast<size_t>(selected)];
-                if (rowIndex < state->Rows.size())
-                {
-                    state->PreferredSelectionId = state->Rows[rowIndex].Id;
-                    state->PreferredSelectionName = state->Rows[rowIndex].Name;
-                }
+                state->PreferredSelectionId = state->Rows[selectedRow].Id;
+                state->PreferredSelectionName = state->Rows[selectedRow].Name;
             }
             state->Rows = std::move(completion->Rows);
             state->RefreshInProgress = false;
@@ -1656,15 +1655,6 @@ INT_PTR CALLBACK UpdatesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
         if (state != nullptr && state->InstallInProgress) return TRUE;
         EndDialog(dialog, IDCANCEL);
         return TRUE;
-    }
-    if (message == WM_CTLCOLORSTATIC && state != nullptr &&
-        (reinterpret_cast<HWND>(lParam) == GetDlgItem(dialog, IDC_UPDATES_DETAIL_HOMEPAGE) ||
-         reinterpret_cast<HWND>(lParam) == GetDlgItem(dialog, IDC_UPDATES_DETAIL_DOWNLOAD)))
-    {
-        HDC dc = reinterpret_cast<HDC>(wParam);
-        SetTextColor(dc, UpdatesLinkTextColor());
-        SetBkMode(dc, TRANSPARENT);
-        return reinterpret_cast<INT_PTR>(gDialogBrush != nullptr ? gDialogBrush : GetSysColorBrush(COLOR_BTNFACE));
     }
     INT_PTR colorResult = 0;
     if (message >= WM_CTLCOLORMSGBOX && message <= WM_CTLCOLORSTATIC &&

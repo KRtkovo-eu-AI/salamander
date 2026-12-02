@@ -1,6 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Keep TC proxy rows from matching unrelated catalog entries. | Restrict the proxy fallback and installed-name override to the proxy catalog ID. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-02 | Skip generic TC proxy wrappers without a module identity. | Only concrete Total Commander modules belong in installed proxy rows. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-02 | Prefer the installed TC module name over catalog sample names. | Keep plugin rows and their details bound to the actual installed proxy instance. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-02 | Preserve TC proxy display-name formatting in every updater row. | Show each wrapped Total Commander module with its proxy prefix. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-02 | Match TC proxy host-module IDs as well as wrapper display labels. | The host can expose a bare wrapped module label such as (diskdir.wcx64). | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Capture host plugin instances before dispatching catalog work. | Host enumeration runs on Salamander's UI thread and must retain each TC proxy instance. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Resolve package kind from catalog metadata and accept UI-captured source settings. | Repository extension archives can be named plugin_*.7z and the host settings API is main-thread-only. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-01 | Match extension grouping and keep every Total Commander proxy visible. | Preserve bundled demo rows and recognize proxy modules across architectures. | | openrouter/openai/gpt-6-luna-pro |
@@ -690,21 +695,16 @@ std::vector<InstalledPackage> ScanInstalledPlugins()
     return result;
 }
 
-bool IsTotalCommanderProxyInstance(const InstalledPackage& plugin)
-{
-    return IsTotalCommanderProxyDisplayName(plugin.Name);
-}
-
 bool IsProxyCatalogEntry(const CatalogEntry& entry)
 {
-    return EqualsIgnoreCase(entry.Id, L"x-tc-proxy");
+    return EqualsIgnoreCase(entry.Id, L"x-tc-proxy") || EqualsIgnoreCase(entry.Id, L"tcproxy");
 }
 
 bool IsCatalogMatch(const CatalogEntry& entry, const InstalledPackage& plugin)
 {
-    if (entry.Kind != PackageKind::Unknown && plugin.Kind != PackageKind::Unknown && entry.Kind != plugin.Kind) return false;
-    if (EqualsIgnoreCase(entry.Id, plugin.Id)) return true;
-    return IsProxyCatalogEntry(entry) && IsTotalCommanderProxyInstance(plugin);
+    return IsCatalogEntryMatchPolicy(EqualsIgnoreCase(entry.Id, plugin.Id),
+                                     IsProxyCatalogEntry(entry), entry.Kind, plugin.Kind,
+                                     plugin.Id, plugin.Name);
 }
 
 bool ParseCatalogEntry(const Value& value, const std::wstring& catalogName,
@@ -780,7 +780,7 @@ bool FetchCatalogSource(const CatalogSource& source, std::vector<CatalogEntry>* 
 PluginUpdateRow BuildNotInCatalogRow(const InstalledPackage& package)
 {
     PluginUpdateRow row;
-    row.Name = package.Name;
+    row.Name = FormatTotalCommanderProxyDisplayName(package.Id, package.Name);
     row.InstalledVersion = package.Version;
     row.StatusText = GetLocalizedString(IDS_PLUGIN_STATUS_NOT_IN_CATALOG);
     row.Status = PluginUpdateStatus::NotInCatalog;
@@ -818,8 +818,16 @@ PluginUpdateRow BuildCatalogRow(const CatalogEntry& entry, const InstalledPackag
         row.StatusText = GetLocalizedString(IDS_PLUGIN_STATUS_NOT_INSTALLED);
         return row;
     }
-    if (IsProxyCatalogEntry(entry) && IsTotalCommanderProxyInstance(*package)) row.Name = package->Name;
-    else if (!entry.Name.empty()) row.Name = entry.Name;
+    if (IsProxyCatalogEntry(entry))
+    {
+        const std::wstring installedName =
+            FormatTotalCommanderProxyDisplayName(entry.Id, package->Name);
+        if (IsTotalCommanderProxyDisplayName(installedName)) row.Name = installedName;
+    }
+    else if (!entry.Name.empty())
+    {
+        row.Name = entry.Name;
+    }
     const int comparison = CompareVersions(RemovePlatformSuffix(package->Version), RemovePlatformSuffix(entry.LatestVersion));
     if (package->Version.empty() || entry.LatestVersion.empty())
     {
@@ -1081,6 +1089,7 @@ bool FetchPluginCatalog(const std::vector<CatalogSource>& sources,
     }
     for (const InstalledPackage& package : installed)
     {
+        if (IsUnresolvedTotalCommanderProxy(package.Id, package.Name)) continue;
         const bool catalogMatch = std::any_of(catalog.begin(), catalog.end(),
                                               [&](const CatalogEntry& entry)
                                               { return IsCatalogMatch(entry, package); });

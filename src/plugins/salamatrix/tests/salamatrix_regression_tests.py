@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Guard leading-space TC proxy registration labels. | Match and display the two proxy registrations in the supplied test installation. | | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-02 | Guard proxy matching from contaminating regular catalog rows. | Reproduce the reported list-wide duplicate proxy regression. | | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-02 | Guard against generic proxy-wrapper rows without TC module names. | Enforce the requested name format for every installed proxy entry. | | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-02 | Guard installed TC module names and row-bound detail selection. | Catch proxy catalog-label mismatches and stale detail values. | | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-02 | Guard formatted TC proxy labels and owner-drawn blue links. | Cover the exact display name and dark-mode link-color failures from user screenshots. | | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-02 | Guard host-ID proxy matching and native updater rendering paths. | Catch regressions in the reported catalog, icon visibility, and link-color failures. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-02 | Guard UI-thread installed-plugin snapshots and updater icon/link rendering. | Prevent missing TC proxy instances and preserve the requested updates-dialog presentation. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-02 | Guard main-thread configuration persistence, package kind resolution, source checks, and PMv2 dialog creation. | Cover the updater failures reported after the native rewrite and issue #859. | https://github.com/KRtkovo-eu-AI/salamander/issues/859 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-01 | Guard configuration refresh, legacy catalog grouping and themed updater links. | Catch regressions in Check now state, bundled extensions, proxy rows and link interaction. | | openrouter/openai/gpt-6-luna-pro |
@@ -513,23 +519,25 @@ def main() -> int:
         "Native catalog rows do not retain and resolve installed/catalog image sources")
     require(
         samandarin_ui,
-        r"const int ids\[\] = \{0, IDS_PLUGIN_COL_SOURCE, IDS_PLUGIN_COL_NAME.*?"
-        r"item\.iImage = I_IMAGENONE",
-        "the native update list must leave the first-column icon for centered custom drawing")
+        r"const int widths\[\] = \{24, 120, 180, 90, 90, 120, 110\}.*?"
+        r"constexpr int logicalMinimums\[columnCount\] = \{24, 120, 180, 90, 90, 120, 110\}",
+        "the dedicated icon column must leave enough native image padding to center its icon")
     require(
         samandarin_ui,
-        r"NM_CUSTOMDRAW.*?CDDS_ITEMPOSTPAINT.*?DrawUpdatesListIcon.*?"
-        r"NativeUpdater_RequestCatalogIcons.*?RefreshCatalogImages",
-        "the native update list is missing custom centered icon drawing or asynchronous catalog-image refresh")
+        r"item\.mask = LVIF_TEXT \| LVIF_PARAM \| LVIF_IMAGE.*?"
+        r"const int imageIndex = PluginImageIndex\(state, row\);.*?"
+        r"item\.iImage = imageIndex >= 0 \? imageIndex : I_IMAGENONE",
+        "the update list must pass the resolved icon through the native list-view image list")
+    require_absent(
+        samandarin_ui,
+        r"NM_CUSTOMDRAW|DrawUpdatesListIcon|item\.iImage = I_IMAGENONE",
+        "the update list must not suppress native icons for a custom-draw path")
     require(
         samandarin_ui,
-        r"header->code == NM_CUSTOMDRAW.*?SetWindowLongPtrW\(dialog, DWLP_MSGRESULT.*?return TRUE",
-        "the dialog must return list-view custom-draw stages through DWLP_MSGRESULT")
-    require(
-        samandarin_ui,
-        r"cell\.left \+ \(\(cell\.right - cell\.left\) - imageWidth\) / 2.*?"
-        r"cell\.top \+ \(\(cell\.bottom - cell\.top\) - imageHeight\) / 2.*?ImageList_Draw",
-        "update icons must be drawn centered in the bounds of the first list column")
+        r"void RefreshCatalogImages.*?item\.mask = LVIF_IMAGE.*?"
+        r"item\.iImage = imageIndex >= 0 \? imageIndex : I_IMAGENONE.*?"
+        r"ListView_SetItem\(list, &item\).*?InvalidateRect",
+        "asynchronously downloaded catalog icons must replace the initial list-view images")
     require(
         samandarin_icons,
         r"GUID_WICPixelFormat32bppPBGRA.*?ImageList_Add.*?IDR_SAMANDARIN_DEFAULT_PLUGIN_IMAGE.*?"
@@ -540,14 +548,34 @@ def main() -> int:
         r"LayoutUpdatesDialog.*?available \* 42.*?AdjustListViewColumns.*?"
         r"OpenSelectedDetailLink.*?STN_CLICKED",
         "The native updates window is missing its responsive layout or clickable detail links")
+    link_subclass = cpp_function(samandarin_ui, "LRESULT CALLBACK UpdatesLinkSubclassProc(")
+    require_absent(
+        link_subclass,
+        r"WM_PAINT|DrawTextW|BeginPaint",
+        "link controls must leave painting to the dialog's explicit owner-draw path")
     require(
         samandarin_ui,
         r"COLORREF UpdatesLinkTextColor\(\).*?dmlib::getLinkTextColor\(\).*?"
-        r"RGB\(96, 205, 255\).*?UpdatesLinkSubclassProc.*?message == WM_PAINT.*?"
-        r"SetTextColor\(dc, UpdatesLinkTextColor\(\)\).*?DrawTextW.*?"
+        r"DarkModeEnsureReadableForeground\(linkColor, gConfiguredBackground\).*?"
+        r"visiblyBlue.*?GetBValue\(linkColor\) > GetGValue\(linkColor\).*?"
+        r"RGB\(96, 205, 255\) : GetSysColor\(COLOR_HOTLIGHT\).*?"
         r"message == WM_SETCURSOR.*?LoadCursorW\(nullptr, MAKEINTRESOURCEW\(32649\)\).*?"
-        r"SetWindowSubclass\(link, UpdatesLinkSubclassProc",
-        "Catalog link labels must be explicitly painted with a distinct themed link color and hand cursor")
+        r"void DrawUpdatesLinkLabel\(const DRAWITEMSTRUCT& draw\).*?"
+        r"SetTextColor\(draw\.hDC, UpdatesLinkTextColor\(\)\).*?DrawTextW\(draw\.hDC.*?"
+        r"DT_END_ELLIPSIS.*?SetWindowSubclass\(link, UpdatesLinkSubclassProc.*?"
+        r"message == WM_DRAWITEM.*?draw->CtlType == ODT_STATIC.*?"
+        r"DrawUpdatesLinkLabel\(\*draw\).*?return TRUE",
+        "Detail links must be owner-drawn in a distinct blue theme color and retain their hand cursor")
+    require(
+        samandarin_ui,
+        r"bool GetSelectedUpdatesRowIndex\(HWND dialog, const UpdatesDialogState& state, size_t\* rowIndex\).*?"
+        r"item\.mask = LVIF_PARAM.*?ListView_GetItem\(list, &item\).*?"
+        r"item\.lParam.*?selectedRow >= state\.Rows\.size\(\).*?"
+        r"void UpdateSelectedDetails\(HWND dialog, UpdatesDialogState\* state\).*?"
+        r"GetSelectedUpdatesRowIndex\(dialog, \*state, &selectedRow\).*?"
+        r"SetText\(dialog, IDC_UPDATES_DETAIL_NAME, row\.Name\).*?"
+        r"item\.lParam = static_cast<LPARAM>\(rowIndex\)",
+        "the selected details must resolve the exact row item shown in the list by its stored row index")
     require(
         samandarin_ui,
         r"CanInstallPluginRow\(row\).*?row\.InstallDirectory\.empty\(\).*?"
@@ -562,6 +590,11 @@ def main() -> int:
         r"IDD_SAMANDARIN_UPDATES DIALOGEX.*?WS_THICKFRAME.*?"
         r"IDC_UPDATES_DETAIL_HOMEPAGE.*?SS_NOTIFY.*?IDC_UPDATES_DETAIL_DOWNLOAD.*?SS_NOTIFY",
         "The native updates dialog is not resizable or its detail links are not clickable")
+    require(
+        samandarin_resources,
+        r"IDC_UPDATES_DETAIL_HOMEPAGE.*?SS_OWNERDRAW.*?"
+        r"IDC_UPDATES_DETAIL_DOWNLOAD.*?SS_OWNERDRAW",
+        "detail link labels must opt into the dialog's explicit owner-draw color path")
     require(
         samandarin_resource_ids,
         r"IDR_SAMANDARIN_DEFAULT_PLUGIN_IMAGE.*?IDC_UPDATES_DETAIL_GROUP",
@@ -596,6 +629,25 @@ def main() -> int:
         "Native Samandarin catalog loading does not use the host's installed-package exports")
     require(
         samandarin_catalog,
+        r"registeredPath = AnsiOrUtf8ToWide\(fields\[0\]\).*?"
+        r"item\.Name = AnsiOrUtf8ToWide\(fields\[1\]\).*?"
+        r"item\.Id = GetFileNameWithoutExtension\(registeredPath\)",
+        "installed plugin matching must use the host-exported DLL identity and display name")
+    require(
+        samandarin_catalog,
+        r"PluginUpdateRow BuildNotInCatalogRow.*?"
+        r"FormatTotalCommanderProxyDisplayName\(package\.Id, package\.Name\).*?"
+        r"PluginUpdateRow BuildCatalogRow.*?"
+        r"FormatTotalCommanderProxyDisplayName\(entry\.Id, package->Name\)",
+        "TC proxy labels must retain the full proxy prefix in installed and not-in-catalog rows")
+    require(
+        samandarin_catalog,
+        r"if \(IsProxyCatalogEntry\(entry\)\).*?"
+        r"FormatTotalCommanderProxyDisplayName\(entry.Id, package->Name\).*?"
+        r"IsTotalCommanderProxyDisplayName\(installedName\)\) row\.Name = installedName",
+        "only proxy catalog rows may replace their label with the installed TC module name")
+    require(
+        samandarin_catalog,
         r"const bool isDemoExtension = IsDemoExtensionId\(manifestId\);.*?"
         r"if \(isDemoExtension\).*?result.Id = L\"salamatrixdemos\".*?"
         r"else if \(packageDirectory.empty\(\)\)",
@@ -609,17 +661,42 @@ def main() -> int:
         "Extension rows must collapse by catalog ID with the original version and first-path rules")
     require(
         samandarin_catalog,
-        r"bool IsTotalCommanderProxyInstance.*?IsTotalCommanderProxyDisplayName\(plugin\.Name\).*?"
+        r"bool IsProxyCatalogEntry\(const CatalogEntry& entry\).*?"
+        r"EqualsIgnoreCase\(entry\.Id, L\"x-tc-proxy\"\).*?"
+        r"EqualsIgnoreCase\(entry\.Id, L\"tcproxy\"\).*?"
+        r"bool IsCatalogMatch\(const CatalogEntry& entry, const InstalledPackage& plugin\).*?"
+        r"return IsCatalogEntryMatchPolicy\(EqualsIgnoreCase\(entry\.Id, plugin\.Id\),.*?"
+        r"IsProxyCatalogEntry\(entry\), entry\.Kind, plugin\.Kind,.*?"
         r"ForEachMatchingPackage\(\s*installed.*?IsCatalogMatch\(entry, package\).*?"
         r"rows->push_back\(BuildCatalogRow\(entry, &package\)\).*?"
         r"installedMatches == 0\) rows->push_back\(BuildCatalogRow\(entry, nullptr\)\)",
         "The x-tc-proxy catalog entry must produce one row per matching instance and one catalog-only row if none are installed")
     require(
         samandarin_catalog_policy,
-        r"IsTotalCommanderProxyDisplayName.*?file\.find_first_of\(L\"\(\)\"\).*?"
+        r"IsTotalCommanderPluginModuleName.*?file\.find_first_of\(L\"\(\)\"\).*?"
         r"extension == std::wstring\(base\) \+ L\"6\".*?"
-        r"extension == std::wstring\(base\) \+ L\"64\"",
+        r"extension == std::wstring\(base\) \+ L\"64\".*?"
+        r"IsTotalCommanderProxyDisplayName.*?IsTotalCommanderPluginModuleName\(file\)",
         "The native proxy matcher must preserve the C# module-name and architecture suffix rules")
+    require(
+        samandarin_catalog_policy,
+        r"TrimAsciiWhitespace\(const std::wstring& value\).*?"
+        r"IsTotalCommanderProxyInstance.*?TrimAsciiWhitespace\(displayName\).*?"
+        r"IsTotalCommanderProxyDisplayName\(normalizedName\).*?"
+        r"IsTotalCommanderProxyModuleId\(moduleId\).*?"
+        r"IsTotalCommanderPluginModuleDisplayName\(normalizedName\).*?"
+        r"if \(isProxyCatalogEntry\).*?"
+        r"return IsTotalCommanderProxyInstance\(installedId, installedName\).*?"
+        r"if \(IsTotalCommanderProxyInstance\(installedId, installedName\) \|\|.*?"
+        r"IsUnresolvedTotalCommanderProxy\(installedId, installedName\)\).*?return false;.*?return idsMatch",
+        "proxy IDs must stay inside proxy catalog matching, and generic wrappers must not match regular rows")
+    catalog_fetch = cpp_function(samandarin_catalog, "bool FetchPluginCatalog(")
+    require(
+        catalog_fetch,
+        r"for \(const InstalledPackage& package : installed\).*?"
+        r"IsUnresolvedTotalCommanderProxy\(package\.Id, package\.Name\)\) continue;.*?"
+        r"BuildNotInCatalogRow\(package\)",
+        "generic TC proxy wrapper registrations must not create malformed installed-name rows")
     require(
         samandarin_ui,
         r"item\.stateMask = LVIS_STATEIMAGEMASK.*?source\.Enabled \? 2 : 1.*?"

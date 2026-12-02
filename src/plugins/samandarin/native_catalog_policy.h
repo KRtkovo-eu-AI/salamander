@@ -1,6 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Trim whitespace around TC proxy registration labels. | The diskdir test registration stores a leading space before its wrapped module name. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-02 | Scope proxy matching to proxy catalog entries only. | Prevent TC module IDs from rewriting unrelated plugin rows. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-02 | Require a concrete TC module name before matching proxy instances. | Avoid emitting the generic wrapper as an installed module row. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-02 | Normalize proxy catalog rows from the installed module name. | Catalog labels can describe another TC module and must not replace the installed plugin identity. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-02 | Format wrapped TC proxy names like the original updater. | Keep the module filename inside the required Total Commander Proxy label. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-02 | Match TC proxy entries by host module ID or wrapper name. | Salamander can export a wrapped module label while registering tcproxy.spl. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Preserve every installed TC proxy match in catalog expansion. | Each installed proxy instance needs its own updater row. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Match package type from catalog metadata and port proxy-name matching. | Official extension archives use plugin-prefixed filenames, and proxy rows must mirror the former C# matcher. | | openrouter/openai/gpt-6-luna-pro |
 #pragma once
@@ -35,6 +41,11 @@ inline bool StartsWithAsciiIgnoreCase(const std::wstring& value, const std::wstr
     return true;
 }
 
+inline bool EqualsAsciiIgnoreCase(const std::wstring& value, const std::wstring& expected)
+{
+    return value.size() == expected.size() && StartsWithAsciiIgnoreCase(value, expected);
+}
+
 inline PackageKind PackageKindFromArchiveName(const std::wstring& fileName)
 {
     if (StartsWithAsciiIgnoreCase(fileName, L"plugin")) return PackageKind::Plugin;
@@ -56,13 +67,8 @@ inline PackageKind ResolveInstallPackageKind(PackageKind catalogKind,
     return resolvedKind;
 }
 
-inline bool IsTotalCommanderProxyDisplayName(const std::wstring& name)
+inline bool IsTotalCommanderPluginModuleName(const std::wstring& file)
 {
-    const std::wstring prefix = L"Total Commander Proxy (";
-    if (!StartsWithAsciiIgnoreCase(name, prefix) || name.size() <= prefix.size() + 1 ||
-        name.back() != L')')
-        return false;
-    const std::wstring file = name.substr(prefix.size(), name.size() - prefix.size() - 1);
     if (file.empty() || file.find_first_of(L"()") != std::wstring::npos) return false;
     const size_t dot = file.find_last_of(L'.');
     if (dot == std::wstring::npos || dot == 0 || dot + 1 >= file.size()) return false;
@@ -74,6 +80,94 @@ inline bool IsTotalCommanderProxyDisplayName(const std::wstring& name)
             return true;
     }
     return false;
+}
+
+inline bool IsAsciiWhitespace(wchar_t character)
+{
+    return character == L' ' || character == L'\t' || character == L'\r' ||
+           character == L'\n' || character == L'\v' || character == L'\f';
+}
+
+inline std::wstring TrimAsciiWhitespace(const std::wstring& value)
+{
+    size_t begin = 0;
+    size_t end = value.size();
+    while (begin < end && IsAsciiWhitespace(value[begin])) ++begin;
+    while (end > begin && IsAsciiWhitespace(value[end - 1])) --end;
+    return value.substr(begin, end - begin);
+}
+
+inline bool IsTotalCommanderProxyDisplayName(const std::wstring& name)
+{
+    const std::wstring normalizedName = TrimAsciiWhitespace(name);
+    const std::wstring prefix = L"Total Commander Proxy (";
+    if (!StartsWithAsciiIgnoreCase(normalizedName, prefix) ||
+        normalizedName.size() <= prefix.size() + 1 || normalizedName.back() != L')')
+        return false;
+    const std::wstring file = normalizedName.substr(prefix.size(), normalizedName.size() - prefix.size() - 1);
+    return IsTotalCommanderPluginModuleName(file);
+}
+
+inline bool IsTotalCommanderPluginModuleDisplayName(const std::wstring& displayName)
+{
+    std::wstring moduleName = TrimAsciiWhitespace(displayName);
+    if (moduleName.size() >= 2 && moduleName.front() == L'(' && moduleName.back() == L')')
+        moduleName = moduleName.substr(1, moduleName.size() - 2);
+    return IsTotalCommanderPluginModuleName(moduleName);
+}
+
+inline bool IsTotalCommanderProxyModuleId(const std::wstring& moduleId)
+{
+    return EqualsAsciiIgnoreCase(moduleId, L"tcproxy") ||
+           EqualsAsciiIgnoreCase(moduleId, L"x-tc-proxy");
+}
+
+inline bool IsTotalCommanderProxyInstance(const std::wstring& moduleId,
+                                          const std::wstring& displayName)
+{
+    const std::wstring normalizedName = TrimAsciiWhitespace(displayName);
+    return IsTotalCommanderProxyDisplayName(normalizedName) ||
+           (IsTotalCommanderProxyModuleId(moduleId) &&
+            IsTotalCommanderPluginModuleDisplayName(normalizedName));
+}
+
+inline bool IsUnresolvedTotalCommanderProxy(const std::wstring& moduleId,
+                                            const std::wstring& displayName)
+{
+    if (IsTotalCommanderProxyInstance(moduleId, displayName)) return false;
+    const std::wstring normalizedName = TrimAsciiWhitespace(displayName);
+    return IsTotalCommanderProxyModuleId(moduleId) ||
+           StartsWithAsciiIgnoreCase(normalizedName, L"Total Commander Proxy");
+}
+
+inline std::wstring FormatTotalCommanderProxyDisplayName(const std::wstring& moduleId,
+                                                         const std::wstring& displayName)
+{
+    const std::wstring normalizedName = TrimAsciiWhitespace(displayName);
+    if (IsTotalCommanderProxyDisplayName(normalizedName)) return normalizedName;
+    if (!IsTotalCommanderProxyInstance(moduleId, normalizedName)) return displayName;
+
+    std::wstring moduleName = normalizedName;
+    if (moduleName.size() >= 2 && moduleName.front() == L'(' && moduleName.back() == L')')
+        moduleName = moduleName.substr(1, moduleName.size() - 2);
+    if (!IsTotalCommanderPluginModuleName(moduleName)) return displayName;
+    return L"Total Commander Proxy (" + moduleName + L")";
+}
+
+inline bool IsCatalogEntryMatchPolicy(bool idsMatch, bool isProxyCatalogEntry,
+                                      PackageKind catalogKind, PackageKind installedKind,
+                                      const std::wstring& installedId,
+                                      const std::wstring& installedName)
+{
+    if (catalogKind != PackageKind::Unknown && installedKind != PackageKind::Unknown &&
+        catalogKind != installedKind)
+        return false;
+    if (isProxyCatalogEntry)
+        return IsTotalCommanderProxyInstance(installedId, installedName);
+    if (IsTotalCommanderProxyInstance(installedId, installedName) ||
+        IsUnresolvedTotalCommanderProxy(installedId, installedName))
+        return false;
+    return idsMatch;
 }
 
 template <typename Range, typename Predicate, typename Callback>
