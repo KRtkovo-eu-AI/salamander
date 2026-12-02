@@ -33,18 +33,36 @@ def controller_contract():
     assert 'if (!validateDiskTarget() ||\n                                !BuildScriptMain(' in controller
     assert 'else if (res2)\n                    {\n                        res2 = BuildScriptMain(' in controller
     dialog = controller.index('CCopyMoveMoreDialog dialog(')
-    parser = controller.index('if (ParsePath(')
+    parser = controller.index('const bool parsedProtectedDefault =')
     assert controller[dialog:parser].count('if (!validateDiskTarget())') >= 2
+    assert 'if (localTransfer && filesOnly && target->ProtectedListing &&' in controller[:dialog]
     parsed = controller.index('if ((IsBranchView() || protectedTransferSource) && pathType != PATH_TYPE_WINDOWS)')
     assert 'if (!validateDiskTarget())' in controller[parser:parsed]
     late = controller.index('if (!validateDiskTarget()) cancel = TRUE;')
     assert controller.index('BOOL occupiedSpTooBig') < late < controller.index('!StartProgressDialog(')
     classify = controller.index('const bool useDefaultDiskTarget =')
     normalize = controller.index('if (!IsPluginFSPath(path)')
+    recheck = controller[classify:normalize]
+    for required in ('(type == atCopy || type == atMove) && useDefaultDiskTarget && shieldedTransferTarget',
+                     'diskTarget.IsCurrent(MainWindow)', 'target->ProtectedListing->IsOpen()',
+                     'target->ProtectedListing->Contains(targetRoot)',
+                     'target->ProtectedListing->CaptureTransferTarget(targetRoot, current) == ERROR_SUCCESS',
+                     'current.directory == listedTransferTarget->directory',
+                     'current.volume == listedTransferTarget->volume',
+                     'current.relative == listedTransferTarget->relative',
+                     'current.identity.serial == listedTransferTarget->identity.serial',
+                     'std::memcmp(current.identity.id, listedTransferTarget->identity.id',
+                     'shieldedTransferTarget->serial == current.identity.serial',
+                     'std::memcmp(shieldedTransferTarget->id, current.identity.id',
+                     'listedTransferTarget.reset()'):
+        assert required in recheck, required
     preflight = controller.index('!diskTarget.MatchesParsedDefault(')
     split = controller.index('if (SalSplitWindowsPath(')
     packed = controller.index('!diskTarget.MatchesSplitDefault(')
     assert dialog < classify < normalize < parser < preflight < split < packed
+    assert 'diskTarget.ParseProtectedDefault(' in controller[parser:preflight]
+    assert 'listedTransferTarget.has_value()' in controller[parser:preflight]
+    assert 'parsedProtectedDefault || ParsePath(' in controller[parser:preflight]
     assert 'useDefaultDiskTarget &&' in controller[preflight-80:preflight]
     assert 'useDefaultDiskTarget &&' in controller[packed-80:packed]
     assert 'if (!validateDiskTarget())' in controller[split:packed]

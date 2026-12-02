@@ -1,6 +1,7 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
 | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
+| 2026-12-01 | Capture a protected panel destination identity for F6. | Bind a new move grant to the selected directory without transferring panel authority. | #898 | GPT-6 (Codex) |
 | 2026-11-15 | Request verified protected viewer handles. | Read large files without widening the approved scope. | #731 | GPT-6 |
 | 2026-11-15 | Stream protected size results in bounded frames. | Preserve scoped totals and responsive cancellation for large trees. | #731 | GPT-6 |
 | 2026-11-15 | Page large protected panel listings. | Keep ordinary listings compatible while removing the per-directory cap. | #731 | GPT-6 |
@@ -917,6 +918,16 @@ struct DeferredTransferTarget
     MoveFileIdentity identity{};
 };
 
+// Immutable-by-convention identity captured from a live, scoped panel listing.
+// This carries no session or permission to write; a transfer still needs UAC.
+struct ListedTransferTarget
+{
+    std::wstring directory;
+    std::wstring volume;
+    std::wstring relative;
+    MoveFileIdentity identity{};
+};
+
 // Carries both verified endpoints and the selected transfer operation through
 // consent. The worker retains conflict decisions and visible progress.
 class PreparedTransfer
@@ -924,7 +935,8 @@ class PreparedTransfer
 public:
     static bool CaptureDeferredTarget(std::wstring directory, size_t ancestorLength, DeferredTransferTarget& target);
     bool Prepare(const std::wstring& sourcePath, const std::wstring& targetPath, ULONGLONG expectedSize, Operation operation,
-                 const PreparedLeaf* listedSource = nullptr, const DeferredTransferTarget* deferred = nullptr);
+                 const PreparedLeaf* listedSource = nullptr, const DeferredTransferTarget* deferred = nullptr,
+                 const ListedTransferTarget* listedTarget = nullptr);
     bool PrepareMoveCompletion(const std::wstring& sourcePath, const std::wstring& targetPath, ULONGLONG expectedSize,
                                const MoveFileIdentity& copiedSource, const MoveFileIdentity& copiedTarget);
     bool PrepareOverwrite(const std::wstring& sourcePath, const std::wstring& targetPath, ULONGLONG expectedSize,
@@ -1010,7 +1022,8 @@ private:
                                  OverwriteProbeReply& changed, HANDLE cancel, TransferProgress progress,
                                  void* progressContext, BrokerActivity activity) const;
     bool PrepareImpl(const std::wstring& sourcePath, const std::wstring& targetPath, ULONGLONG expectedSize,
-                     Operation operation, const PreparedLeaf* listedSource, const DeferredTransferTarget* deferred);
+                     Operation operation, const PreparedLeaf* listedSource, const DeferredTransferTarget* deferred,
+                     const ListedTransferTarget* listedTarget = nullptr);
     bool PrepareSource(const std::wstring& sourcePath, Operation operation, const PreparedLeaf* listedSource);
     TransferJobScope JobScope(bool asRoot = false) const;
     PreparedLeaf source;
@@ -1250,6 +1263,7 @@ public:
     DWORD PrepareViewer(const std::wstring& path, PreparedLeaf& viewer,
                         DWORD expectedAttributes = INVALID_FILE_ATTRIBUTES);
     DWORD PrepareTransferSource(const std::wstring& path, DWORD attributes, Operation operation, PreparedLeaf& request);
+    DWORD CaptureTransferTarget(const std::wstring& directory, ListedTransferTarget& target);
     DWORD PrepareDeleteLeaf(const std::wstring& path, DWORD attributes, PreparedLeaf& request);
     DWORD PrepareMkdir(const std::wstring& path, PreparedLeaf& mkdir);
     DWORD PrepareRename(const std::wstring& path, const std::wstring& renameTo, PreparedLeaf& rename, bool directory);

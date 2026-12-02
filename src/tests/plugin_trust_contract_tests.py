@@ -8,10 +8,11 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
-INSTALLER = SRC / "plugins" / "samandarin" / "managed" / "PluginInstaller.cs"
-AUTHENTICODE = SRC / "plugins" / "samandarin" / "managed" / "PluginAuthenticode.cs"
-RECEIPTS = SRC / "plugins" / "samandarin" / "managed" / "PluginReceipts.cs"
-ENTRY = SRC / "plugins" / "samandarin" / "managed" / "EntryPoint.cs"
+INSTALLER = SRC / "plugins" / "samandarin" / "native_installer.cpp"
+AUTHENTICODE = SRC / "plugins" / "samandarin" / "native_install_security.cpp"
+CATALOG = SRC / "plugins" / "samandarin" / "native_catalog.cpp"
+NATIVE_UI = SRC / "plugins" / "samandarin" / "native_ui.cpp"
+RECEIPTS = INSTALLER
 INNO = ROOT / "doc" / "runbook-setup" / "inno_setup_salamander_x64.iss"
 STRINGS = SRC / "plugins" / "samandarin" / "lang" / "lang.rc2"
 RH2 = SRC / "plugins" / "samandarin" / "samandarin.rh2"
@@ -41,7 +42,8 @@ def main() -> int:
     installer = read(INSTALLER)
     authenticode = read(AUTHENTICODE)
     receipts = read(RECEIPTS)
-    entry = read(ENTRY)
+    catalog = read(CATALOG)
+    native_ui = read(NATIVE_UI)
     inno = read(INNO)
     strings = read(STRINGS)
     rh2 = read(RH2)
@@ -53,24 +55,25 @@ def main() -> int:
     issue_template = read(ISSUE_TEMPLATE)
 
     require(
-        "IsHexSha256(row.PackageSha256)" in installer,
+        "IsHexSha256(row.PackageSha256)" in catalog,
         "CanInstall does not require a catalog SHA-256 digest",
     )
     require(
-        "OfficialPackageDescriptor.TryParse(row.WebUrl" in installer,
-        "CanInstall does not require an official GitHub package URL",
+        "IsTrustedInstallCatalogUrl(row.CatalogSourceUrl)" in catalog
+        and 'https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/' in catalog,
+        "CanInstall does not require a trusted catalog and official GitHub package URL",
     )
     require(
-        "ComputeSha256(archivePath)" in installer
-        and "PluginInstallHashMismatch" in installer,
+        "ComputeSha256(archive, &actualHash, error)" in installer
+        and "IDS_PLUGIN_INSTALL_HASH_MISMATCH" in installer,
         "Downloaded archives are not hashed against the catalog digest",
     )
     require(
-        "AuthenticodeVerifier.VerifyExtractedPackage" in installer,
+        "VerifyExtractedPackage(extractedRoot" in installer,
         "Official install does not Authenticode-verify extracted binaries",
     )
     require(
-        "WinVerifyTrust" in authenticode and "ExpectedPublisherNeedles" in authenticode,
+        "WinVerifyTrust" in authenticode and "kExpectedPublishers" in authenticode,
         "Authenticode verifier does not call WinVerifyTrust with a publisher allow-list",
     )
     require(
@@ -78,8 +81,8 @@ def main() -> int:
         "WinVerifyTrust is not used in verify state",
     )
     require(
-        'FileName = "plugin-receipts.json"' in receipts
-        and "GetExecutableDirectory" in receipts,
+        'kReceiptFileName = L"plugin-receipts.json"' in receipts
+        and "CombinePath(GetExecutableDirectory(), kReceiptFileName)" in receipts,
         "Install receipts are not stored next to salamand.exe",
     )
     require(
@@ -113,9 +116,9 @@ def main() -> int:
         "Localized fail-closed install errors are missing",
     )
     require(
-        "PluginInstallMissingHash = 125" in entry
+        "IDS_PLUGIN_INSTALL_MISSING_HASH" in installer
         and "#define IDS_PLUGIN_INSTALL_MISSING_HASH 125" in rh2,
-        "NativeStringId 125+ is not wired to the new install errors",
+        "Native updater does not use the localized missing-hash install error",
     )
     require(
         'CATALOG_SCHEMA_VERSION = 6' in updater,
@@ -165,19 +168,19 @@ def main() -> int:
         "Native Plugin Manager does not read receipts or verify the on-disk signer",
     )
     require(
-        "IsHigherRisk" in entry and "ConfirmSecurityCapabilities" in entry,
+        "IsHigherRisk" in catalog and "IDS_PLUGIN_SECURITY_CAPABILITIES_CONFIRM" in native_ui,
         "Plugin Updates does not warn before higher-risk installs",
     )
     require(
-        "https://samandarin.krtkovo.eu/catalogs/plugins-stable.json" in entry
-        and "https://samandarin.krtkovo.eu/catalogs/extensions-stable.json" in entry
-        and "https://samandarin.krtkovo.eu/catalogs/plugins-unofficial.json" in entry
-        and "https://samandarin.krtkovo.eu/catalogs/extension-runtimes.json" in entry
-        and "RetiredStablePluginSource" in entry,
+        "https://samandarin.krtkovo.eu/catalogs/plugins-stable.json" in catalog
+        and "https://samandarin.krtkovo.eu/catalogs/extensions-stable.json" in catalog
+        and "https://samandarin.krtkovo.eu/catalogs/plugins-unofficial.json" in catalog
+        and "https://samandarin.krtkovo.eu/catalogs/extension-runtimes.json" in catalog
+        and "https://samandarin.net/catalogs/plugins-stable.json" in catalog,
         "Plugin Updates catalog defaults are not the live krtkovo.eu catalogs",
     )
     require(
-        "PluginSecurityUnverified" in entry and "Not cryptographically verified" in strings,
+        "IDS_PLUGIN_SECURITY_UNVERIFIED" in native_ui and "Not cryptographically verified" in strings,
         "Unofficial or unverified packages are not labeled in Plugin Updates",
     )
     require(SECURITY_MD.is_file(), "SECURITY.md is missing")
@@ -191,8 +194,8 @@ def main() -> int:
         "Catalog issue template does not request SHA-256 and security fields",
     )
     require(
-        "github.com" in installer
-        and "/KRtkovo-eu-AI/salamander-plugins/releases/download/" in installer,
+        "github.com" in catalog
+        and "/KRtkovo-eu-AI/salamander-plugins/releases/download/" in catalog,
         "Official auto-install URL allow-list changed unexpectedly",
     )
     return 0
