@@ -11,6 +11,7 @@
 # | 2026-12-02 | Guard ReFS cloning, the operation journal, and the three extensions. | Same-volume cloning, crash recovery, and localized packages stay tied to their tickets. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 https://github.com/KRtkovo-eu-AI/salamander/issues/880 https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
 # | 2026-12-02 | Guard the optional WSL block and its menu order. | The checkbox covers the menu and the bar, and an empty block does not add a separator. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 # | 2026-12-02 | Guard WSL enumeration and explicit path operations. | Distro listing stays in the registry, and every runtime exposes the same path and icon methods. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
+# | 2026-12-02 | Guard the Network Scanner package, host license, and catalog entry. | Keep the KillerScan.Engine panel on the MPL library and off the GPLv3 application. | | Grok 4.7 |
 # | 2026-12-02 | Require screensaver/font locale aliases for packed Windows locales. | Samandarin reports cs-CZ-style tags from language-pack LANGIDs. | | Cursor Grok 4.6 |
 # | 2026-12-02 | Guard leading-space TC proxy registration labels. | Match and display the two proxy registrations in the supplied test installation. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-02 | Guard proxy matching from contaminating regular catalog rows. | Reproduce the reported list-wide duplicate proxy regression. | | openrouter/openai/gpt-6-luna-pro |
@@ -407,6 +408,16 @@ def main() -> int:
     windows_fonts = read("src/extensions/windows-fonts/main.ps1")
     windows_fonts_manifest = json.loads(
         read("src/extensions/windows-fonts/extension.json"))
+    network_scanner = read("src/extensions/network-scanner/main.ps1")
+    network_scanner_manifest = json.loads(
+        read("src/extensions/network-scanner/extension.json"))
+    network_scanner_host = read("src/extensions/network-scanner/host/Program.cs")
+    network_scanner_project = read(
+        "src/extensions/network-scanner/host/ScannerHost.csproj")
+    network_scanner_notice = read(
+        "src/extensions/network-scanner/host/THIRD-PARTY-NOTICES.txt")
+    network_scanner_license = read(
+        "src/extensions/network-scanner/host/KillerScan.Engine.LICENSE")
     menu_builder = read("src/extensions/extension-menu-builder/main.ps1")
     menu_builder_manifest = json.loads(
         read("src/extensions/extension-menu-builder/extension.json"))
@@ -416,7 +427,7 @@ def main() -> int:
         lock_inspector_manifest, process_explorer_manifest,
         hardware_monitor_manifest, event_viewer_manifest,
         windows_screensavers_manifest, windows_fonts_manifest,
-        menu_builder_manifest)
+        network_scanner_manifest, menu_builder_manifest)
     if any(item.get("events") != []
            for item in bundled_one_shot_manifests):
         raise AssertionError(
@@ -2753,7 +2764,9 @@ def main() -> int:
             ("Windows Screensavers", windows_screensavers_manifest,
              windows_screensavers, "src/extensions/windows-screensavers/"),
             ("Windows Fonts", windows_fonts_manifest, windows_fonts,
-             "src/extensions/windows-fonts/")):
+             "src/extensions/windows-fonts/"),
+            ("Network Scanner", network_scanner_manifest, network_scanner,
+             "src/extensions/network-scanner/")):
         if set(package_manifest.get("locales", {})) != packed_windows_locales:
             raise AssertionError(
                 f"{package_name} does not declare every packed Samandarin locale")
@@ -2772,6 +2785,123 @@ def main() -> int:
             elif keys != package_english_keys:
                 raise AssertionError(
                     f"{package_name} runtime strings are incomplete: {locale}")
+    scanner_security = network_scanner_manifest.get("security", {})
+    if (scanner_security.get("networkAccess") != "yes" or
+            scanner_security.get("externalProcesses") != "yes" or
+            scanner_security.get("scriptExecution") != "yes" or
+            scanner_security.get("activeWebContent") != "no" or
+            scanner_security.get("elevation") != "never" or
+            network_scanner_manifest.get("events") != [] or
+            set(network_scanner_manifest.get("capabilities", [])) !=
+            {"file-system", "panels.write", "ui.dialogs", "clipboard"}):
+        raise AssertionError(
+            "Network Scanner manifest security or capabilities are wrong")
+    scanner_file_system = network_scanner_manifest["fileSystems"][0]
+    if (scanner_file_system.get("id") != "scan" or
+            scanner_file_system.get("refreshIntervalMs") != 2000 or
+            scanner_file_system.get("refreshDepth") != 1 or
+            scanner_file_system.get("refreshPaths")):
+        raise AssertionError(
+            "Network Scanner does not poll only below the network root")
+    scanner_actions = {
+        action.get("id") for action in scanner_file_system.get("actions", [])
+        if not action.get("separator")}
+    english_scanner = json.loads(read(
+        "src/extensions/network-scanner/locales/en.json"))
+    if (set(english_scanner["fileSystems"]["scan"]["actions"]) != scanner_actions or
+            set(english_scanner["commands"]) != {"NetworkScanner.open"} or
+            "KillerScan.Engine" not in english_scanner["description"]):
+        raise AssertionError("Network Scanner locale actions do not match the manifest")
+    placeholders = {
+        "scanFailed": ("{0}",),
+        "targetRejected": ("{0}",),
+        "launchFailed": ("{0}",),
+        "openFailed": ("{0}", "{1}"),
+        "portRow": ("{0}",),
+    }
+    for locale, relative in network_scanner_manifest["locales"].items():
+        localized = json.loads(read("src/extensions/network-scanner/" + relative))
+        if "KillerScan.Engine" not in localized.get("description", ""):
+            raise AssertionError(f"Network Scanner {locale} omits KillerScan.Engine")
+        for key, marks in placeholders.items():
+            text = localized.get("strings", {}).get(key, "")
+            if any(mark not in text for mark in marks):
+                raise AssertionError(
+                    f"Network Scanner {locale} string {key} lost a placeholder")
+    if "escaneamento" not in json.loads(read(
+            "src/extensions/network-scanner/locales/pt.json"))["description"]:
+        raise AssertionError("Portuguese Network Scanner text is not Brazilian")
+    if not network_scanner_license.startswith("Mozilla Public License Version 2.0"):
+        raise AssertionError("Network Scanner does not ship the MPL-2.0 engine license")
+    if ("1.9.9" not in network_scanner_notice or
+            "MPL-2.0" not in network_scanner_notice or
+            "3fdb6c81df3ae663e6c71344a6eece56e2783a8d" not in network_scanner_notice or
+            "not marked \"Incompatible With Secondary Licenses\"" not in network_scanner_notice or
+            "GPLv3" not in network_scanner_notice):
+        raise AssertionError("Network Scanner notice does not explain the MPL engine")
+    require(
+        network_scanner_project,
+        r'PackageReference Include="KillerScan\.Engine" Version="1\.9\.9"',
+        "Network Scanner host does not pin KillerScan.Engine 1.9.9")
+    require(
+        network_scanner_host,
+        r"fullScan:\s*false.*?DeepProbeHostAsync\(.*?"
+        r"portConcurrency:\s*128.*?flushLocalDnsCache:\s*false.*?"
+        r"FileShare\.None",
+        "Network Scanner host does not keep quick scans and one-host probes")
+    require_absent(
+        network_scanner_host,
+        r"SpeedTest|VendorDbUpdater|speed\.killerscan\.net|DeepPortsOverride",
+        "Network Scanner host reaches the GPLv3 application features")
+    engine_sources = [
+        path for path in (ROOT / "src/extensions/network-scanner").rglob("*.cs")
+        if "bin" not in path.parts and "obj" not in path.parts]
+    if [path.name for path in engine_sources] != ["Program.cs"]:
+        raise AssertionError("Network Scanner vendors KillerScan engine source")
+    require(
+        network_scanner,
+        r"function Get-HostLocale.*?function New-NetworkItemId.*?"
+        r"return 'net~' \+ \$key.*?function New-DeviceItemId.*?'dev~web~'.*?"
+        r"@\('scan','--data',\$DataRoot,'--target',\$Target,'--quick'\)\) -WaitMs 800",
+        "Network Scanner does not detach the subnet scan or bound its item ids")
+    require(
+        network_scanner_host,
+        r"character == ' ' \|\| character == '\\t'",
+        "Network Scanner cannot store a target that contains spaces")
+    require_absent(
+        network_scanner,
+        r"-ExecutionPolicy|bypass|speed\.killerscan\.net",
+        "Network Scanner script bypasses execution policy or calls the speed test")
+    require(
+        setup,
+        r"extensions\\network-scanner.*?IsPluginSelected\('networkscanner'\).*?"
+        r"AddPluginDependency\('networkscanner',\s*'powershellruntime'\).*?"
+        r"AddPlugin\('networkscanner',\s*'Network Scanner',\s*'1\.0\.0 \(x64\)'",
+        "x64 installer does not package Network Scanner with its runtime")
+    require(
+        salamatrix_project,
+        r"NetworkScannerFiles.*?network-scanner\\host\\bin.*?"
+        r"Copy SourceFiles=\"@\(NetworkScannerFiles\)\".*?extensions\\network-scanner.*?"
+        r"where dotnet.*?ScannerHost\.csproj",
+        "Salamatrix build does not stage Network Scanner or skip a missing dotnet")
+    scanner_catalog = next(
+        item for item in stable_extensions_catalog.get("plugins", [])
+        if item.get("id") == "network-scanner")
+    if (scanner_catalog.get("security") != scanner_security or
+            scanner_catalog.get("packageType") != "extension" or
+            scanner_catalog.get("latestVersion") != "1.0.0 (x64)" or
+            "packageSha256" in scanner_catalog or
+            scanner_catalog.get("dependencies") != ["powershellruntime"]):
+        raise AssertionError("Network Scanner catalog entry does not match the package")
+    if "\"network-scanner\": SECURITY_SCRIPT_NETWORK" not in read(
+            "tools/catalogs/update_stable_plugin_catalog.py"):
+        raise AssertionError("Catalog updater has no Network Scanner security map")
+    for notice in (ROOT / "doc").glob("third_party*.md"):
+        notice_text = notice.read_text(encoding="utf-8")
+        if ("KillerScan.Engine 1.9.9" not in notice_text or
+                "3fdb6c81df3ae663e6c71344a6eece56e2783a8d" not in notice_text or
+                "MPL-2.0" not in notice_text):
+            raise AssertionError(f"{notice.name} does not attribute KillerScan.Engine")
     process_english_keys = None
     for locale, relative in process_explorer_manifest["locales"].items():
         localized = json.loads(read(

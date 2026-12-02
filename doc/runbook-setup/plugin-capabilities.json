@@ -3,6 +3,13 @@
   "generatedAt": "2026-11-16T03:56:36Z",
   "changelog": [
     {
+      "date": "2026-12-02",
+      "summary": "Record Network Scanner network and process capabilities.",
+      "reason": "The extension scans the local network through a detached host.",
+      "ticket": "",
+      "model": "Grok 4.7"
+    },
+    {
       "date": "2026-11-16",
       "summary": "Refresh the shipped package security capability inventory.",
       "reason": "Keep the bundled trust metadata synchronized with installer packages.",
@@ -271,6 +278,17 @@
         "networkAccess": "yes",
         "externalProcesses": "no",
         "scriptExecution": "no",
+        "activeWebContent": "no",
+        "elevation": "never"
+      }
+    },
+    {
+      "id": "network-scanner",
+      "packageType": "extension",
+      "security": {
+        "networkAccess": "yes",
+        "externalProcesses": "yes",
+        "scriptExecution": "yes",
         "activeWebContent": "no",
         "elevation": "never"
       }

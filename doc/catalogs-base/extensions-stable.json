@@ -343,6 +343,32 @@
         "elevation": "never"
       },
       "packageSha256": ""
+    },
+    {
+      "id": "network-scanner",
+      "packageType": "extension",
+      "name": {
+        "english": "Network Scanner"
+      },
+      "author": "Open Salamander Authors, Open Samandarin Authors",
+      "description": {
+        "english": "Lists devices on the local network. Scanning is provided by KillerScan.Engine."
+      },
+      "latestVersion": "1.0.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_network-scanner_1.0.0_x64/plugin_5.0_network-scanner_1.0.0_x64.7z",
+      "dependencies": [
+        "powershellruntime"
+      ],
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "security": {
+        "networkAccess": "yes",
+        "externalProcesses": "yes",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
+        "elevation": "never"
+      }
     }
   ]
 }
