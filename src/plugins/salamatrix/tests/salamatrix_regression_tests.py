@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Keep the recovery prompt off a runtime format string. | Localized counts are substituted directly, and sprintf formats only a literal number. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-12-02 | Accept a rewind helper after a failed ReFS clone. | The failure path still returns both handles to offset zero. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 | Grok 4.7 |
 # | 2026-12-02 | Guard ReFS cloning, the operation journal, and the three extensions. | Same-volume cloning, crash recovery, and localized packages stay tied to their tickets. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 https://github.com/KRtkovo-eu-AI/salamander/issues/880 https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
 # | 2026-12-02 | Guard WSL enumeration and explicit path operations. | Distro listing stays in the registry, and every runtime exposes the same path and icon methods. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -3682,6 +3683,14 @@ def main() -> int:
         read("src/opjournal.cpp"),
         r'state == "pending" \|\| state == "copied" \|\| state == "failed"',
         "Operation recovery does not treat an unfinished copy as unresolved")
+    require(
+        read("src/opjournal.cpp"),
+        r'sprintf_s\(number, "%d", values\[used\]\)',
+        "Recovery counts are not formatted from a literal")
+    require_absent(
+        read("src/opjournal.cpp"),
+        r"sprintf_s\([^;\n]*LoadStr",
+        "A localized recovery string is passed to sprintf_s as its format")
     for folder in (
             "arabic", "bulgarian", "catalan", "chinesesimplified", "chinesetraditional",
             "croatian", "czech", "danish", "dutch", "finnish", "french", "german",

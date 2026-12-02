@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Fill the recovery prompt without a runtime format string. | The localized text stays translatable, and sprintf only formats a literal number. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Persist copy, move, and delete progress. | A crash can show what finished and can remove only a verified move source. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 
 #include "precomp.h"
@@ -190,6 +191,52 @@ BOOL MatchingFiles(const std::wstring& source, const std::wstring& target)
            sourceInfo.nFileSizeHigh == targetInfo.nFileSizeHigh;
 }
 
+std::string FormatThreeCounts(const char* format, int first, int second, int third)
+{
+    const int values[3] = {first, second, third};
+    int used = 0;
+    std::string message;
+    if (format != NULL)
+    {
+        for (const char* cursor = format; *cursor != 0 && used >= 0;)
+        {
+            if (cursor[0] == '%' && cursor[1] == '%')
+            {
+                message.push_back('%');
+                cursor += 2;
+                continue;
+            }
+            if (cursor[0] == '%' && cursor[1] == 'd' && used < 3)
+            {
+                char number[16];
+                sprintf_s(number, "%d", values[used]);
+                message += number;
+                ++used;
+                cursor += 2;
+                continue;
+            }
+            if (cursor[0] == '%')
+            {
+                used = -1;
+                break;
+            }
+            message.push_back(*cursor);
+            ++cursor;
+        }
+    }
+    if (used == 3)
+        return message;
+    char fallback[1280];
+    sprintf_s(fallback,
+              "A file operation was interrupted.\n\nPending: %d\n"
+              "Verified copies whose sources are still present: %d\nFailed: %d\n\n"
+              "An incomplete destination is not a completed operation. "
+              "Choose Yes to remove sources of verified copies. "
+              "Choose No to leave every file unchanged and forget this record.",
+              first, second, third);
+    return fallback;
+}
+
 void DeleteJournalFile()
 {
     if (JournalFile != INVALID_HANDLE_VALUE)
@@ -284,10 +331,9 @@ void OperationJournalOfferRecovery(HWND parent)
     }
     LeaveCriticalSection(&JournalLock);
 
-    char message[1280];
-    sprintf_s(message, LoadStr(IDS_OPJOURNAL_BODY), pending, copied, failed);
+    const std::string message = FormatThreeCounts(LoadStr(IDS_OPJOURNAL_BODY), pending, copied, failed);
     const UINT flags = copied > 0 ? MB_YESNO | MB_ICONWARNING : MB_OK | MB_ICONWARNING;
-    const int answer = SalMessageBox(parent, message, LoadStr(IDS_OPJOURNAL_TITLE), flags);
+    const int answer = SalMessageBox(parent, message.c_str(), LoadStr(IDS_OPJOURNAL_TITLE), flags);
     if (copied > 0 && answer == IDYES)
     {
         LockJournal();
