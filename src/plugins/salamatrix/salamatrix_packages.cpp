@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Convert path lists inside the package manager. | The wide conversion helper is private, so the host dispatch calls it directly. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-12-02 | Dispatch explicit path operations and native icon lookup. | Extensions can copy, move, delete, rename, create directories, and request PNG icons by path. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-27 | Preserve extension dropdowns in Change Drive. | Keep package commands grouped like Extension Bar while retaining every unique action. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Add a real icon-bearing Change Drive submenu. | The existing context menu is separate; the cascade must union plugin-menu and Extension Bar actions. | | openrouter/openai/gpt-6-luna-pro |
@@ -5188,21 +5189,6 @@ static BOOL CollectUtf8Values(const char* payload, const char* arrayName,
     return FALSE;
 }
 
-static BOOL Utf8ValuesToWide(const std::vector<std::string>& values,
-                             std::vector<std::wstring>* wide)
-{
-    wide->clear();
-    wide->reserve(values.size());
-    for (size_t index = 0; index < values.size(); ++index)
-    {
-        std::wstring item;
-        if (!PackageManager::ToWide(values[index], &item) || item.empty())
-            return FALSE;
-        wide->push_back(item);
-    }
-    return TRUE;
-}
-
 static const char* PathOperationName(int code)
 {
     if (code == SAL_PATHOP_OK)
@@ -5870,7 +5856,19 @@ BOOL WINAPI PackageManager::HostDispatch(
                 resultJson, resultCapacity, resultLength);
         }
         std::vector<std::wstring> widePaths;
-        if (!Utf8ValuesToWide(utf8Paths, &widePaths))
+        widePaths.reserve(utf8Paths.size());
+        BOOL pathsAreWide = TRUE;
+        for (size_t index = 0; index < utf8Paths.size(); ++index)
+        {
+            std::wstring item;
+            if (!ToWide(utf8Paths[index], &item) || item.empty())
+            {
+                pathsAreWide = FALSE;
+                break;
+            }
+            widePaths.push_back(item);
+        }
+        if (!pathsAreWide)
             return CopyResult(
                 "{\"ok\":false,\"result\":\"error\",\"error\":\"path is not valid UTF-8\",\"started\":false,\"accepted\":0,\"rejected\":0}",
                 resultJson, resultCapacity, resultLength);
