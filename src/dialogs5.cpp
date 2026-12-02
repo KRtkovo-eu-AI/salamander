@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Allocate the Change Drive order header without throwing. | A failed header allocation stays on the existing low-memory path. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Show WSL in the order list only while its checkbox is on. | The row is not offered when Windows Subsystem for Linux is turned off. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Replace the Change Drive order combo with a movable list. | Plugin items, Hot Paths, and WSL can be arranged, and the WSL checkbox follows availability. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Save the WSL Drive Bar checkbox and refresh the bars. | Turning the option on or off updates the buttons immediately. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
@@ -10347,8 +10348,16 @@ CCfgPageChangeDrive::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
             if (column.cx < 1)
                 column.cx = 1;
             ListView_InsertColumn(HBlockList, 0, &column);
-            BlockHeader = new CToolbarHeader(HWindow, IDC_CHD_BLOCKORDER_LABEL, HBlockList,
-                                             TLBHDRMASK_TOP | TLBHDRMASK_UP | TLBHDRMASK_DOWN | TLBHDRMASK_BOTTOM);
+#ifdef new
+#undef new
+#define RESTORE_CHANGE_DRIVE_ORDER_HEADER_DEBUG_NEW_MACRO
+#endif
+            BlockHeader = new (std::nothrow) CToolbarHeader(HWindow, IDC_CHD_BLOCKORDER_LABEL, HBlockList,
+                                                            TLBHDRMASK_TOP | TLBHDRMASK_UP | TLBHDRMASK_DOWN | TLBHDRMASK_BOTTOM);
+#ifdef RESTORE_CHANGE_DRIVE_ORDER_HEADER_DEBUG_NEW_MACRO
+#define new new (_NORMAL_BLOCK, __FILE__, __LINE__)
+#undef RESTORE_CHANGE_DRIVE_ORDER_HEADER_DEBUG_NEW_MACRO
+#endif
             if (BlockHeader == NULL)
                 TRACE_E(LOW_MEMORY);
             else
