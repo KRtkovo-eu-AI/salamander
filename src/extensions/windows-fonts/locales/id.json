@@ -1,1 +1,1 @@
-{}
+{"name":"Font Windows","description":"Menampilkan font yang terdaftar di Windows dan membuka pratinjau font asli.","commands":{"WindowsFonts.open":"Buka Font Windows"},"fileSystems":{"fonts":{"name":"Font Windows","columns":{"style":{"name":"Gaya","description":"Entri font terdaftar"},"path":{"name":"Jalur","description":"Berkas font"}},"actions":{"preview":"Pratinjau"}}},"strings":{"errorTitle":"Font Windows","notAvailable":"Font tidak lagi tersedia.","launchFailed":"Tidak dapat membuka pratinjau font '{0}'.\n{1}"}}

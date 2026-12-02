@@ -1,1 +1,1 @@
-{}
+{"name":"Windows 字体","description":"列出在 Windows 中注册的字体并打开系统字体预览。","commands":{"WindowsFonts.open":"打开 Windows 字体"},"fileSystems":{"fonts":{"name":"Windows 字体","columns":{"style":{"name":"样式","description":"已注册的字体条目"},"path":{"name":"路径","description":"字体文件"}},"actions":{"preview":"预览"}}},"strings":{"errorTitle":"Windows 字体","notAvailable":"该字体已不可用。","launchFailed":"无法打开“{0}”的字体预览。\n{1}"}}

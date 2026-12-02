@@ -1,1 +1,1 @@
-{}
+{"name":"Заставки Windows","description":"Показує встановлені заставки Windows із командами попереднього перегляду та параметрів.","commands":{"WindowsScreensavers.open":"Відкрити заставки Windows"},"fileSystems":{"screensavers":{"name":"Заставки Windows","columns":{"path":{"name":"Шлях","description":"Виконуваний файл заставки"}},"actions":{"preview":"Попередній перегляд","settings":"Параметри..."}}},"strings":{"errorTitle":"Заставки Windows","notAvailable":"Заставка більше недоступна.","launchFailed":"Не вдалося запустити «{0}».\n{1}"}}

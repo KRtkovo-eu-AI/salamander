@@ -1,1 +1,1 @@
-{}
+{"name":"شاشات توقف Windows","description":"يعرض شاشات توقف Windows المثبتة مع أوامر المعاينة والإعدادات.","commands":{"WindowsScreensavers.open":"فتح شاشات توقف Windows"},"fileSystems":{"screensavers":{"name":"شاشات توقف Windows","columns":{"path":{"name":"المسار","description":"ملف شاشة التوقف التنفيذي"}},"actions":{"preview":"معاينة","settings":"الإعدادات..."}}},"strings":{"errorTitle":"شاشات توقف Windows","notAvailable":"لم تعد شاشة التوقف متاحة.","launchFailed":"تعذر تشغيل شاشة التوقف '{0}'.\n{1}"}}

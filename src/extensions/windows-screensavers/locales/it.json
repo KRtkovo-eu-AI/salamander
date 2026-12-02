@@ -1,1 +1,1 @@
-{}
+{"name":"Salvaschermi di Windows","description":"Elenca i salvaschermi di Windows installati con i comandi di anteprima e impostazioni.","commands":{"WindowsScreensavers.open":"Apri salvaschermi di Windows"},"fileSystems":{"screensavers":{"name":"Salvaschermi di Windows","columns":{"path":{"name":"Percorso","description":"Eseguibile del salvaschermo"}},"actions":{"preview":"Anteprima","settings":"Impostazioni..."}}},"strings":{"errorTitle":"Salvaschermi di Windows","notAvailable":"Il salvaschermo non è più disponibile.","launchFailed":"Impossibile avviare «{0}».\n{1}"}}

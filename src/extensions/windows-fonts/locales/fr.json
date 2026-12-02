@@ -1,1 +1,1 @@
-{}
+{"name":"Polices Windows","description":"Répertorie les polices enregistrées dans Windows et ouvre l’aperçu natif de la police.","commands":{"WindowsFonts.open":"Ouvrir les polices Windows"},"fileSystems":{"fonts":{"name":"Polices Windows","columns":{"style":{"name":"Style","description":"Entrée de police enregistrée"},"path":{"name":"Chemin","description":"Fichier de police"}},"actions":{"preview":"Aperçu"}}},"strings":{"errorTitle":"Polices Windows","notAvailable":"La police n’est plus disponible.","launchFailed":"Impossible d’ouvrir l’aperçu de « {0} ».\n{1}"}}

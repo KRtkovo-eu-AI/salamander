@@ -1,1 +1,1 @@
-{}
+{"name":"Windows 화면 보호기","description":"설치된 Windows 화면 보호기를 미리 보기 및 설정 명령과 함께 표시합니다.","commands":{"WindowsScreensavers.open":"Windows 화면 보호기 열기"},"fileSystems":{"screensavers":{"name":"Windows 화면 보호기","columns":{"path":{"name":"경로","description":"화면 보호기 실행 파일"}},"actions":{"preview":"미리 보기","settings":"설정..."}}},"strings":{"errorTitle":"Windows 화면 보호기","notAvailable":"화면 보호기를 더 이상 사용할 수 없습니다.","launchFailed":"‘{0}’을(를) 시작할 수 없습니다.\n{1}"}}

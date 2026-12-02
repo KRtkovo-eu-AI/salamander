@@ -1,1 +1,1 @@
-{}
+{"name":"Fuentes de Windows","description":"Muestra las fuentes registradas en Windows y abre la vista previa nativa.","commands":{"WindowsFonts.open":"Abrir fuentes de Windows"},"fileSystems":{"fonts":{"name":"Fuentes de Windows","columns":{"style":{"name":"Estilo","description":"Entrada de fuente registrada"},"path":{"name":"Ruta","description":"Archivo de fuente"}},"actions":{"preview":"Vista previa"}}},"strings":{"errorTitle":"Fuentes de Windows","notAvailable":"La fuente ya no está disponible.","launchFailed":"No se pudo abrir la vista previa de «{0}».\n{1}"}}

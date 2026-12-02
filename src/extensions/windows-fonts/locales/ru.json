@@ -1,1 +1,1 @@
-{}
+{"name":"Шрифты Windows","description":"Показывает шрифты, зарегистрированные в Windows, и открывает встроенный просмотр шрифта.","commands":{"WindowsFonts.open":"Открыть шрифты Windows"},"fileSystems":{"fonts":{"name":"Шрифты Windows","columns":{"style":{"name":"Стиль","description":"Зарегистрированная запись шрифта"},"path":{"name":"Путь","description":"Файл шрифта"}},"actions":{"preview":"Предпросмотр"}}},"strings":{"errorTitle":"Шрифты Windows","notAvailable":"Шрифт больше недоступен.","launchFailed":"Не удалось открыть просмотр шрифта «{0}».\n{1}"}}

@@ -1,1 +1,1 @@
-{}
+{"name":"Windows フォント","description":"Windows に登録されたフォントを一覧表示し、ネイティブのフォント プレビューを開きます。","commands":{"WindowsFonts.open":"Windows フォントを開く"},"fileSystems":{"fonts":{"name":"Windows フォント","columns":{"style":{"name":"スタイル","description":"登録されたフォント項目"},"path":{"name":"パス","description":"フォント ファイル"}},"actions":{"preview":"プレビュー"}}},"strings":{"errorTitle":"Windows フォント","notAvailable":"フォントは使用できません。","launchFailed":"「{0}」のプレビューを開けませんでした。\n{1}"}}

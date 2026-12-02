@@ -1,1 +1,1 @@
-{}
+{"name":"Czcionki Windows","description":"Wyświetla czcionki zarejestrowane w systemie Windows i otwiera natywny podgląd czcionki.","commands":{"WindowsFonts.open":"Otwórz czcionki Windows"},"fileSystems":{"fonts":{"name":"Czcionki Windows","columns":{"style":{"name":"Styl","description":"Zarejestrowany wpis czcionki"},"path":{"name":"Ścieżka","description":"Plik czcionki"}},"actions":{"preview":"Podgląd"}}},"strings":{"errorTitle":"Czcionki Windows","notAvailable":"Czcionka nie jest już dostępna.","launchFailed":"Nie można otworzyć podglądu czcionki „{0}”.\n{1}"}}

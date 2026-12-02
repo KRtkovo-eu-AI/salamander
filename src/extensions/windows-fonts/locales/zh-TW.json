@@ -1,1 +1,1 @@
-{}
+{"name":"Windows 字型","description":"列出已在 Windows 登錄的字型並開啟系統字型預覽。","commands":{"WindowsFonts.open":"開啟 Windows 字型"},"fileSystems":{"fonts":{"name":"Windows 字型","columns":{"style":{"name":"樣式","description":"已登錄的字型項目"},"path":{"name":"路徑","description":"字型檔"}},"actions":{"preview":"預覽"}}},"strings":{"errorTitle":"Windows 字型","notAvailable":"字型已無法使用。","launchFailed":"無法開啟「{0}」的字型預覽。\n{1}"}}

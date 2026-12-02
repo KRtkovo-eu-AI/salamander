@@ -1,1 +1,1 @@
-{}
+{"name":"خطوط Windows","description":"يعرض الخطوط المسجلة في Windows ويفتح معاينة الخط الأصلية.","commands":{"WindowsFonts.open":"فتح خطوط Windows"},"fileSystems":{"fonts":{"name":"خطوط Windows","columns":{"style":{"name":"النمط","description":"إدخال الخط المسجل"},"path":{"name":"المسار","description":"ملف الخط"}},"actions":{"preview":"معاينة"}}},"strings":{"errorTitle":"خطوط Windows","notAvailable":"لم يعد الخط متاحاً.","launchFailed":"تعذر فتح معاينة الخط '{0}'.\n{1}"}}

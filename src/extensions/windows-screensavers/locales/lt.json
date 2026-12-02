@@ -1,1 +1,1 @@
-{}
+{"name":"Windows ekrano užsklandos","description":"Rodo įdiegtas Windows ekrano užsklandas su peržiūros ir nuostatų komandomis.","commands":{"WindowsScreensavers.open":"Atverti Windows ekrano užsklandas"},"fileSystems":{"screensavers":{"name":"Windows ekrano užsklandos","columns":{"path":{"name":"Kelias","description":"Užsklandos vykdomasis failas"}},"actions":{"preview":"Peržiūra","settings":"Nuostatos..."}}},"strings":{"errorTitle":"Windows ekrano užsklandos","notAvailable":"Ekrano užsklanda nebepasiekiama.","launchFailed":"Nepavyko paleisti „{0}“.\n{1}"}}

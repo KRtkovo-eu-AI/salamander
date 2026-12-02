@@ -1,1 +1,1 @@
-{}
+{"name":"Windows-skjermsparere","description":"Viser installerte Windows-skjermsparere med forhåndsvisning og innstillinger.","commands":{"WindowsScreensavers.open":"Åpne Windows-skjermsparere"},"fileSystems":{"screensavers":{"name":"Windows-skjermsparere","columns":{"path":{"name":"Bane","description":"Kjørbar skjermsparerfil"}},"actions":{"preview":"Forhåndsvisning","settings":"Innstillinger..."}}},"strings":{"errorTitle":"Windows-skjermsparere","notAvailable":"Skjermspareren er ikke lenger tilgjengelig.","launchFailed":"Kunne ikke starte «{0}».\n{1}"}}

@@ -1,1 +1,1 @@
-{}
+{"name":"Phông chữ Windows","description":"Liệt kê các phông chữ đã đăng ký trong Windows và mở bản xem trước phông chữ gốc.","commands":{"WindowsFonts.open":"Mở phông chữ Windows"},"fileSystems":{"fonts":{"name":"Phông chữ Windows","columns":{"style":{"name":"Kiểu","description":"Mục phông chữ đã đăng ký"},"path":{"name":"Đường dẫn","description":"Tệp phông chữ"}},"actions":{"preview":"Xem trước"}}},"strings":{"errorTitle":"Phông chữ Windows","notAvailable":"Phông chữ không còn khả dụng.","launchFailed":"Không thể mở bản xem trước phông chữ '{0}'.\n{1}"}}

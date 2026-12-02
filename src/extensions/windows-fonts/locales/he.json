@@ -1,1 +1,1 @@
-{}
+{"name":"גופנים של Windows","description":"מציג גופנים הרשומים ב-Windows ופותח את התצוגה המקדימה המקורית של הגופן.","commands":{"WindowsFonts.open":"פתיחת גופני Windows"},"fileSystems":{"fonts":{"name":"גופני Windows","columns":{"style":{"name":"סגנון","description":"רשומת גופן רשומה"},"path":{"name":"נתיב","description":"קובץ גופן"}},"actions":{"preview":"תצוגה מקדימה"}}},"strings":{"errorTitle":"גופני Windows","notAvailable":"הגופן אינו זמין עוד.","launchFailed":"לא ניתן לפתוח את תצוגת הגופן של '{0}'.\n{1}"}}

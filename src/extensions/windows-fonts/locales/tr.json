@@ -1,1 +1,1 @@
-{}
+{"name":"Windows Yazı Tipleri","description":"Windows'ta kayıtlı yazı tiplerini listeler ve yerel yazı tipi önizlemesini açar.","commands":{"WindowsFonts.open":"Windows Yazı Tiplerini aç"},"fileSystems":{"fonts":{"name":"Windows Yazı Tipleri","columns":{"style":{"name":"Stil","description":"Kayıtlı yazı tipi girişi"},"path":{"name":"Yol","description":"Yazı tipi dosyası"}},"actions":{"preview":"Önizleme"}}},"strings":{"errorTitle":"Windows Yazı Tipleri","notAvailable":"Yazı tipi artık kullanılamıyor.","launchFailed":"'{0}' yazı tipi önizlemesi açılamadı.\n{1}"}}

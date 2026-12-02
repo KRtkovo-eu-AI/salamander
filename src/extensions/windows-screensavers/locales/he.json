@@ -1,1 +1,1 @@
-{}
+{"name":"שומרי מסך של Windows","description":"מציג שומרי מסך מותקנים של Windows עם פקודות תצוגה מקדימה והגדרות.","commands":{"WindowsScreensavers.open":"פתיחת שומרי מסך של Windows"},"fileSystems":{"screensavers":{"name":"שומרי מסך של Windows","columns":{"path":{"name":"נתיב","description":"קובץ ההפעלה של שומר המסך"}},"actions":{"preview":"תצוגה מקדימה","settings":"הגדרות..."}}},"strings":{"errorTitle":"שומרי מסך של Windows","notAvailable":"שומר המסך אינו זמין עוד.","launchFailed":"לא ניתן להפעיל את '{0}'.\n{1}"}}

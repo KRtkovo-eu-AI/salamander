@@ -1,1 +1,1 @@
-{}
+{"name":"Windows 螢幕保護裝置","description":"列出已安裝的 Windows 螢幕保護裝置及其預覽與設定命令。","commands":{"WindowsScreensavers.open":"開啟 Windows 螢幕保護裝置"},"fileSystems":{"screensavers":{"name":"Windows 螢幕保護裝置","columns":{"path":{"name":"路徑","description":"螢幕保護裝置執行檔"}},"actions":{"preview":"預覽","settings":"設定..."}}},"strings":{"errorTitle":"Windows 螢幕保護裝置","notAvailable":"螢幕保護裝置已無法使用。","launchFailed":"無法啟動「{0}」。\n{1}"}}
