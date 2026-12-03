@@ -1,4 +1,5 @@
 ﻿// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Name the stackable-tab group actions. | Localize creating, assigning, renaming, coloring, collapsing, and closing tab groups. | | openai/gpt-6-luna-pro |
 // | 2026-12-02 | Correct protected F3 consent wording. | Describe the read-only viewer without an obsolete size limit. | #900 | GPT-6 (Codex) |
 // | 2026-12-02 | Name the Extensions menu and its manager. | The menu bar needs both captions in every language. | | Grok 4.7 |
 // | 2026-12-02 | Name the WSL block and its missing-installation tooltip. | The Change Drive checkbox and order list share one localized name. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
@@ -150,7 +151,18 @@ STRINGTABLE
  IDS_MENU_TAB_PROJECT_ROOT_HERE, "Set Project Root Here"
  IDS_MENU_TAB_PROJECT_RESTRICT, "Restrict Navigation to Project Root"
  IDS_MENU_TAB_PROJECT_RELAX, "Remove Project Navigation Restriction"
- IDS_MENU_TAB_PROJECT_CLEAR, "Clear Project Workspace"
+  IDS_MENU_TAB_PROJECT_CLEAR, "Clear Project Workspace"
+  IDS_MENU_TABGROUP_CREATE, "Create Tab Group"
+  IDS_MENU_TABGROUP_ADD, "Add Tab to Group"
+  IDS_MENU_TABGROUP_REMOVE, "Remove Tab from Group"
+  IDS_MENU_TABGROUP_TOGGLE, "Collapse/Expand Group"
+  IDS_MENU_TABGROUP_COLLAPSE, "Collapse Group"
+  IDS_MENU_TABGROUP_EXPAND, "Expand Group"
+  IDS_MENU_TABGROUP_RENAME, "Rename Group..."
+  IDS_MENU_TABGROUP_SETCOLOR, "Set Group Color..."
+  IDS_MENU_TABGROUP_CLOSE, "Close Group Tabs"
+  IDS_TABGROUP_NAME_TITLE, "Rename Tab Group"
+  IDS_TABGROUP_NAME_PROMPT, "Enter a name for the tab group:"
  IDS_MENU_LEFT_DUPLICATETABRIGHT, "Duplicate Tab to &Right Side"
  IDS_MENU_LEFT_MOVETABTORIGHT,    "Move Tab to &Right Side"
  IDS_MENU_LEFT_CLOSEALLEXCEPTDEFAULT, "Close all &Left Side tabs except default"

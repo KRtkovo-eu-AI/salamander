@@ -1,3 +1,4 @@
+// | 2026-12-03 | Reserve stackable-tab group command ids. | Create, assign, remove, rename, color, collapse, and close tab groups. | | openai/gpt-6-luna-pro |
 // | 2026-12-02 | Reserve the Extensions menu identifier. | The menu bar can build that popup separately from Plugins. | | Grok 4.7 |
 // | 2026-11-28 | Reserve project-workspace tab commands. | Expose setting the root, toggling its navigation restriction, and clearing the workspace. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Remove the standalone ZIP recovery command ID. | Keep only existing ZIP commands. | | GPT-6.1 Sol (Codex) |
@@ -362,6 +363,16 @@
 #define CM_TAB_SET_PROJECT_WORKSPACE 1141
 #define CM_TAB_TOGGLE_PROJECT_RESTRICTION 1142
 #define CM_TAB_CLEAR_PROJECT_WORKSPACE 1143
+// Stackable tabs (tab groups)
+#define CM_TABGROUP_CREATE 1150
+#define CM_TABGROUP_TOGGLE 1151
+#define CM_TABGROUP_RENAME 1152
+#define CM_TABGROUP_SETCOLOR 1153
+#define CM_TABGROUP_CLOSE 1154
+#define CM_TABGROUP_ADD 1155
+#define CM_TABGROUP_REMOVE 1156
+// Synthetic command-id base for "Add to group N" context-menu items.
+#define CM_TABGROUP_ADD_TO_BASE 1200
 
 // accelerators
 #define IDA_MAINACCELS1        935        // pouzitelne i v editacnim modu

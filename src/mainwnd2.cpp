@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | 2026-12-05 | Persist the custom panel tab-button height. | Preserve the user’s DPI-independent tab height across restarts. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Persist panel tooltip thumbnails with the active configuration. | Keep the optional preview preference across restarts and configuration switches. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-03 | Persist the stackable-tab group table and per-tab group id. | Restore collapsible tab groups across restarts, backward compatible. | | openai/gpt-6-luna-pro |
 // | 2026-12-02 | Persist the Change Drive block order. | Plugin items, Hot Paths, and WSL keep the arrangement chosen in Configuration. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Persist the interrupted-operation option. | An existing configuration keeps recovery off until the user enables it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Queue operation recovery after the first visible frame. | The prompt appears over the main window instead of before it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -1232,6 +1233,14 @@ const char* PANEL_TABLOCKED_REG = "Tab Locked";
 const char* PANEL_PROJECTROOT_REG = "Project Workspace Root";
 const char* PANEL_PROJECTRESTRICTED_REG = "Project Workspace Restricted";
 const char* PANEL_HISTORYTABID_REG = "History Tab ID";
+const char* PANEL_TABGROUPID_REG = "Tab Group Id";
+const char* PANEL_TABGROUPS_REG = "Tab Groups";
+const char* PANEL_TABGROUPCOUNT_REG = "Group Count";
+const char* PANEL_TABGROUPNAME_REG = "Group Name";
+const char* PANEL_TABGROUPNAMEW_REG = "Group Name UTF-16";
+const char* PANEL_TABGROUPCOLOR_REG = "Group Color";
+const char* PANEL_TABGROUPCOLLAPSED_REG = "Group Collapsed";
+const char* PANEL_TABGROUPACTIVE_REG = "Group Active Tab";
 const char* DETACHED_TAB_PRESENT_REG = "Present";
 const char* DETACHED_TAB_SIDE_REG = "Original Side";
 const char* DETACHED_TAB_INDEX_REG = "Original Index";
@@ -2765,6 +2774,13 @@ static void SavePanelSettingsToKey(CFilesWindow* panel, HKEY key, BOOL useGenera
     }
     else
         DeleteValue(key, PANEL_TABLOCKED_REG);
+
+    // Stackable-tab group membership (GUID as a binary value; absent = default).
+    const GUID& groupId = panel->GetTabGroupId();
+    if (!IsEqualGUID(groupId, GUID{}))
+        SetValue(key, PANEL_TABGROUPID_REG, REG_BINARY, &groupId, sizeof(groupId));
+    else
+        DeleteValue(key, PANEL_TABGROUPID_REG);
 }
 
 static void LoadPanelSettingsFromKey(CFilesWindow* panel, HKEY key, char* pathBuffer, int pathBufferSize)
@@ -2927,6 +2943,16 @@ static void LoadPanelSettingsFromKey(CFilesWindow* panel, HKEY key, char* pathBu
     }
     if (!loadedProjectWorkspace)
         panel->ClearProjectWorkspace();
+
+    // Stackable-tab group membership.
+    GUID groupId = GUID{};
+    DWORD groupIdSize = 0;
+    if (GetSize(key, PANEL_TABGROUPID_REG, REG_BINARY, groupIdSize) &&
+        groupIdSize == sizeof(GUID) &&
+        GetValue(key, PANEL_TABGROUPID_REG, REG_BINARY, &groupId, sizeof(groupId)))
+        panel->SetTabGroupId(groupId);
+    else
+        panel->SetTabGroupId(GUID{});
 }
 
 static BOOL TryRestoreProjectWorkspaceRoot(CFilesWindow* panel)
@@ -3150,6 +3176,63 @@ void CMainWindow::SavePanelConfig(CPanelSide side, HKEY hSalamander, const char*
             }
             CloseKey(tabKey);
         }
+    }
+
+    // Stackable-tab group table (subkey "Tab Groups"). Group 0 is the implicit
+    // default group and is not persisted; only non-default groups that still
+    // have at least one member tab are written.
+    const std::vector<SPanelTabGroup>& groups = GetPanelTabGroups(side);
+    TIndirectArray<CFilesWindow>& sideTabs = GetPanelTabs(side);
+    auto groupHasMembers = [&](const GUID& id) {
+        for (int i = 0; i < sideTabs.Count; ++i)
+            if (IsEqualGUID(sideTabs[i]->GetTabGroupId(), id))
+                return true;
+        return false;
+    };
+    int nonDefault = 0;
+    for (size_t g = 1; g < groups.size(); ++g)
+        if (groupHasMembers(groups[g].Id))
+            ++nonDefault;
+    HKEY groupsKey;
+    if (nonDefault > 0 && CreateKey(actKey, PANEL_TABGROUPS_REG, groupsKey))
+    {
+        DWORD groupCount = (DWORD)nonDefault;
+        SetValue(groupsKey, PANEL_TABGROUPCOUNT_REG, REG_DWORD, &groupCount, sizeof(DWORD));
+        int written = 0;
+        for (size_t g = 1; g < groups.size(); ++g)
+        {
+            if (!groupHasMembers(groups[g].Id))
+                continue;
+            char groupKeyName[24];
+            wsprintf(groupKeyName, "Group%d", written + 1);
+            HKEY groupKey;
+            if (CreateKey(groupsKey, groupKeyName, groupKey))
+            {
+                SetValue(groupKey, PANEL_TABGROUPID_REG, REG_BINARY, &groups[g].Id, sizeof(GUID));
+                if (!groups[g].Name.empty())
+                {
+                    const std::wstring& name = groups[g].Name;
+                    DWORD nameBytes = (DWORD)((name.size() + 1) * sizeof(wchar_t));
+                    SetValue(groupKey, PANEL_TABGROUPNAMEW_REG, REG_SZ, name.c_str(), nameBytes);
+                }
+                else
+                    DeleteValue(groupKey, PANEL_TABGROUPNAMEW_REG);
+                if (groups[g].HasColor)
+                {
+                    DWORD color = groups[g].Color;
+                    SetValue(groupKey, PANEL_TABGROUPCOLOR_REG, REG_DWORD, &color, sizeof(DWORD));
+                }
+                else
+                    DeleteValue(groupKey, PANEL_TABGROUPCOLOR_REG);
+                DWORD collapsed = groups[g].Collapsed ? 1 : 0;
+                SetValue(groupKey, PANEL_TABGROUPCOLLAPSED_REG, REG_DWORD, &collapsed, sizeof(DWORD));
+                ULONGLONG activeId = groups[g].ActiveTabId;
+                SetValue(groupKey, PANEL_TABGROUPACTIVE_REG, REG_BINARY, &activeId, sizeof(activeId));
+                CloseKey(groupKey);
+            }
+            ++written;
+        }
+        CloseKey(groupsKey);
     }
 
     CloseKey(actKey);
@@ -4508,6 +4591,63 @@ void CMainWindow::LoadPanelConfig(char* panelPath, CPanelSide side, HKEY hSalama
 
     TIndirectArray<CFilesWindow>& tabs = GetPanelTabs(side);
 
+    // Load the stackable-tab group table first so per-tab group ids resolve.
+    {
+        std::vector<SPanelTabGroup>& groups = GetPanelTabGroups(side);
+        groups.clear();
+        SPanelTabGroup def;
+        def.Id = GUID{};
+        groups.push_back(def);
+        HKEY groupsKey;
+        if (OpenKey(actKey, PANEL_TABGROUPS_REG, groupsKey))
+        {
+            DWORD groupCount = 0;
+            if (GetValue(groupsKey, PANEL_TABGROUPCOUNT_REG, REG_DWORD, &groupCount, sizeof(DWORD)))
+            {
+                for (DWORD g = 0; g < groupCount; ++g)
+                {
+                    char groupKeyName[24];
+                    wsprintf(groupKeyName, "Group%u", g + 1);
+                    HKEY groupKey;
+                    if (!OpenKey(groupsKey, groupKeyName, groupKey))
+                        continue;
+                    SPanelTabGroup loaded;
+                    DWORD idSize = sizeof(GUID);
+                    if (GetValue(groupKey, PANEL_TABGROUPID_REG, REG_BINARY, &loaded.Id, idSize) &&
+                        idSize == sizeof(GUID) && !IsEqualGUID(loaded.Id, GUID{}))
+                    {
+                        DWORD nameSize = 0;
+                        if (GetSize(groupKey, PANEL_TABGROUPNAMEW_REG, REG_SZ, nameSize) &&
+                            nameSize >= sizeof(wchar_t) && nameSize <= 65536)
+                        {
+                            std::vector<wchar_t> nameBuf(nameSize / sizeof(wchar_t) + 1, L'\0');
+                            if (GetValue(groupKey, PANEL_TABGROUPNAMEW_REG, REG_SZ, nameBuf.data(), nameSize))
+                            {
+                                nameBuf.back() = L'\0';
+                                loaded.Name = nameBuf.data();
+                            }
+                        }
+                        DWORD colorValue = 0;
+                        if (GetValue(groupKey, PANEL_TABGROUPCOLOR_REG, REG_DWORD, &colorValue, sizeof(DWORD)))
+                        {
+                            loaded.Color = colorValue;
+                            loaded.HasColor = true;
+                        }
+                        DWORD collapsed = 0;
+                        GetValue(groupKey, PANEL_TABGROUPCOLLAPSED_REG, REG_DWORD, &collapsed, sizeof(DWORD));
+                        loaded.Collapsed = collapsed != 0;
+                        ULONGLONG activeId = 0;
+                        GetValue(groupKey, PANEL_TABGROUPACTIVE_REG, REG_BINARY, &activeId, sizeof(activeId));
+                        loaded.ActiveTabId = activeId;
+                        groups.push_back(loaded);
+                    }
+                    CloseKey(groupKey);
+                }
+            }
+            CloseKey(groupsKey);
+        }
+    }
+
     DWORD tabCountValue = 0;
     if (!GetValue(actKey, PANEL_TABCOUNT_REG, REG_DWORD, &tabCountValue, sizeof(DWORD)) || tabCountValue == 0)
     {
@@ -4703,13 +4843,12 @@ void CMainWindow::LoadPanelConfig(char* panelPath, CPanelSide side, HKEY hSalama
         activePanel = localTabs[0];
 
     CTabWindow* tabWnd = GetPanelTabWindow(side);
+    // Rebuild the group-projected strip now that every tab's group id is loaded,
+    // then activate the saved panel (SwitchPanelTab translates to a display sel).
+    RebuildPanelTabGroups(side);
+    RebuildPanelTabs(side);
     if (activePanel != NULL)
-    {
         SwitchPanelTab(activePanel);
-        int sel = GetPanelTabIndex(side, activePanel);
-        if (tabWnd != NULL && tabWnd->HWindow != NULL && sel >= 0)
-            tabWnd->SetCurSel(sel);
-    }
 
     UpdatePanelTabVisibility(side);
     if (tabWnd != NULL && tabWnd->HWindow != NULL)

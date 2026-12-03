@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-05 | Allow tab-layout refreshes to resize their host windows. | Reflow panel layouts when the configured tab bar height changes. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-03 | Add the stackable-tab group model and command surface. | Group panel tabs into collapsible chips that coexist with project workspaces. | | openai/gpt-6-luna-pro |
 // | 2026-11-28 | Preserve project-workspace settings in closed-tab snapshots. | Undo Close Tab must restore the fixed root and its active navigation restriction. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Identify explicit panel refresh commands. | Prompt for a fresh archive read only on user refresh. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
@@ -428,6 +429,25 @@ public:
         *RightPanel;
     TIndirectArray<CFilesWindow> LeftPanelTabs;
     TIndirectArray<CFilesWindow> RightPanelTabs;
+    // Stackable tabs (tab groups): an ordered list of groups per side. Group 0
+    // is the implicit, non-removable default group that always holds the locked
+    // index-0 tab. Collapsed groups hide their member tabs behind a chip.
+    struct SPanelTabGroup
+    {
+        GUID Id = GUID{};
+        std::wstring Name;
+        COLORREF Color = 0;
+        bool HasColor = false;
+        bool Collapsed = false;
+        ULONGLONG ActiveTabId = 0;
+    };
+    std::vector<SPanelTabGroup> LeftTabGroups;
+    std::vector<SPanelTabGroup> RightTabGroups;
+    // Stackable-tabs display projection: maps a tab-control display index to the
+    // index in LeftPanelTabs/RightPanelTabs (chips map to -1). Rebuilt by
+    // RebuildPanelTabs; empty when the strip is not group-projected.
+    std::vector<int> LeftTabDisplayMap;
+    std::vector<int> RightTabDisplayMap;
     struct SClosedPanelTab
     {
         int InsertIndex;
@@ -751,6 +771,34 @@ public:
     int CommandMoveTabToOtherSide(CPanelSide side, CFilesWindow* panel, int targetInsertIndex = -1);
     void CommandLockTab(CFilesWindow* panel);
     void CommandUnlockTab(CFilesWindow* panel);
+
+    // Stackable tabs (tab groups)
+    std::vector<SPanelTabGroup>& GetPanelTabGroups(CPanelSide side);
+    const std::vector<SPanelTabGroup>& GetPanelTabGroups(CPanelSide side) const;
+    int GetPanelTabGroupCount(CPanelSide side) const;
+    const SPanelTabGroup* FindPanelTabGroup(CPanelSide side, const GUID& id) const;
+    SPanelTabGroup* FindPanelTabGroup(CPanelSide side, const GUID& id);
+    int GetPanelTabGroupIndex(CPanelSide side, CFilesWindow* panel) const;
+    const SPanelTabGroup* GetPanelTabGroupForPanel(CPanelSide side, CFilesWindow* panel) const;
+    void EnsurePanelTabGroups(CPanelSide side);
+    void RebuildPanelTabGroups(CPanelSide side);
+    GUID CreatePanelTabGroup(CPanelSide side, const GUID& sourceTabGroup);
+    void AssignPanelTabToGroup(CPanelSide side, CFilesWindow* panel, const GUID& group);
+    void RemovePanelTabFromGroup(CPanelSide side, CFilesWindow* panel);
+    void CommandCreateTabGroup(CPanelSide side, int index);
+    void CommandRenameTabGroup(CPanelSide side, const GUID& group);
+    void CommandSetTabGroupColor(CPanelSide side, const GUID& group);
+    void CommandToggleTabGroupCollapsed(CPanelSide side, const GUID& group);
+    void CommandCloseTabGroup(CPanelSide side, const GUID& group);
+    void OnPanelTabGroupChipClicked(CPanelSide side, int chipIndex);
+    void OnPanelTabGroupChipContextMenu(CPanelSide side, int chipIndex, const POINT& screenPt);
+    const SPanelTabGroup* GetPanelTabGroupByChipIndex(CPanelSide side, int chipIndex) const;
+    bool IsPanelTabGroupChip(LPARAM data) const;
+    GUID GetPanelTabGroupChipId(LPARAM data) const;
+    std::wstring BuildPanelTabGroupChipText(CPanelSide side, const GUID& group) const;
+    std::vector<int>& GetPanelTabDisplayMap(CPanelSide side);
+    int GetPanelTabModelIndex(CPanelSide side, int displayIndex) const;
+    int GetPanelTabDisplayIndex(CPanelSide side, int modelIndex) const;
 
     // compares directories in the left and right panels
     void CompareDirectories(DWORD flags); // flags are a combination of COMPARE_DIRECTORIES_xxx

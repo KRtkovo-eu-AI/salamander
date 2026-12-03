@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | 2026-12-04 | Read full archive filename lengths in the host | Keep the SDK header and binary layout unchanged | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 // | 2026-12-03 | Declare tooltip thumbnail lookup and cache-key tagging. | Reuse the panel thumbnail cache without replacing regular icons in other view modes. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-03 | Add a per-tab group id for stackable tabs. | A panel tab can belong to a collapsible tab group. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Refresh an incremental plugin listing in place. | A running file-system refresh must not empty the panel and recreate every row. | | Grok 4.7 |
 // | 2026-12-02 | Report whether an explicit copy or move started. | Path operations need cancel, busy, and failure apart from a started progress dialog. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-28 | Store fixed project-workspace roots and their independent navigation restriction. | Keep project tabs navigable within their root without reusing the general tab lock. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
@@ -1020,6 +1021,7 @@ public:
     bool TabLocked;
     std::wstring ProjectWorkspaceRoot;
     bool ProjectWorkspaceRestricted;
+    GUID TabGroupId; // stackable tabs: owning group; GUID{} = implicit default group
     std::string ShutdownGeneralPath;
 
     BOOL StatusLineVisible;
@@ -1215,6 +1217,8 @@ public:
     void ClearCustomTabPrefix();
     bool IsTabLocked() const { return TabLocked; }
     void SetTabLocked(bool locked) { TabLocked = locked; }
+    const GUID& GetTabGroupId() const { return TabGroupId; }
+    void SetTabGroupId(const GUID& id) { TabGroupId = id; }
     bool HasProjectWorkspace() const { return !ProjectWorkspaceRoot.empty(); }
     bool IsProjectWorkspaceRestricted() const { return HasProjectWorkspace() && ProjectWorkspaceRestricted; }
     const std::wstring& GetProjectWorkspaceRoot() const { return ProjectWorkspaceRoot; }
