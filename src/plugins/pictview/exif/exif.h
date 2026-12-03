@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Increase EXIF DLL version to 11 | Identify builds with CR3 metadata support | | GPT-6 |
 
 // WARNING: cannot be replaced by "#pragma once" because it is included from .rc file and it seems resource compiler does not support "#pragma once"
 #ifndef __EXIF_H
@@ -9,7 +12,7 @@
 // Version 6: 2007.05.15: ConvertUTF8ToUCS2 is exported
 
 // NOTE: the version also needs to be increased in the exif.def file
-#define EXIF_DLL_VERSION 10
+#define EXIF_DLL_VERSION 11
 
 #ifndef RC_INVOKED
 

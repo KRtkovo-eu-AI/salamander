@@ -1,3 +1,5 @@
+/* | Date | Summary | Reason | Ticket | Model |
+ * | 2026-12-03 | Recognize the standard lens model | Retain the lens name reported by modern cameras | | GPT-6 | */
 /* exif-tag.c
  *
  * Copyright (c) 2001 Lutz Mueller <lutz@users.sourceforge.net>
@@ -855,6 +857,8 @@ static const struct TagEntry {
 	 N_("This tag indicates an identifier assigned uniquely to "
 	    "each image. It is recorded as an ASCII string equivalent "
 	    "to hexadecimal notation and 128-bit fixed length."),
+	 { ESL_NNNN, ESL_NNNN, ESL_OOOO, ESL_NNNN, ESL_NNNN } },
+	{EXIF_TAG_LENS_MODEL, "LensModel", N_("Lens Type"), "",
 	 { ESL_NNNN, ESL_NNNN, ESL_OOOO, ESL_NNNN, ESL_NNNN } },
 	/* Not in EXIF 2.2 */
 	{EXIF_TAG_GAMMA, "Gamma", N_("Gamma"),

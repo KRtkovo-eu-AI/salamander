@@ -1,5 +1,7 @@
+; | Date | Summary | Reason | Ticket | Model |
+; | 2026-12-03 | Increase EXIF module version to 11 | Identify builds with CR3 metadata support | | GPT-6 |
 LIBRARY EXIF.DLL
-VERSION 10.0
+VERSION 11.0
 
 EXPORTS EXIFGetVersion
 EXPORTS EXIFGetInfo

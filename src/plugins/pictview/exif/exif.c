@@ -1,5 +1,8 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Read Canon CR3 metadata boxes | Display the original RAW photo's EXIF tags | | GPT-6 |
 
 #include <windows.h>
 #include <windowsx.h>
@@ -164,14 +167,120 @@ duplicate_extended_length_path(const wchar_t* path)
     return extended;
 }
 
+typedef struct
+{
+    LONGLONG begin, end;
+} BoxRange;
+
+static BOOL read_at(HANDLE file, LONGLONG offset, void* buffer, DWORD size)
+{
+    LARGE_INTEGER position;
+    DWORD read;
+    position.QuadPart = offset;
+    return SetFilePointerEx(file, position, NULL, FILE_BEGIN) &&
+           ReadFile(file, buffer, size, &read, NULL) && read == size;
+}
+
+// ISO media box lengths include the header. Each search stays inside its parent
+// and skips payloads (including the RAW image) by their declared length.
+static BOOL find_box(HANDLE file, BoxRange parent, const char type[4],
+                     const BYTE* uuid, BoxRange* contents)
+{
+    LONGLONG offset = parent.begin;
+    while (parent.end - offset >= 8)
+    {
+        BYTE header[8];
+        if (!read_at(file, offset, header, sizeof(header)))
+            break;
+        ULONGLONG length = exif_get_long(header, EXIF_BYTE_ORDER_MOTOROLA);
+        LONGLONG headerSize = 8;
+        if (length == 1)
+        {
+            BYTE extended[8];
+            if (parent.end - offset < 16 || !read_at(file, offset + 8, extended, sizeof(extended)))
+                break;
+            length = ((ULONGLONG)exif_get_long(extended, EXIF_BYTE_ORDER_MOTOROLA) << 32) |
+                     exif_get_long(extended + 4, EXIF_BYTE_ORDER_MOTOROLA);
+            headerSize = 16;
+        }
+        else if (length == 0)
+            length = parent.end - offset;
+        if (length < (ULONGLONG)headerSize || length > (ULONGLONG)(parent.end - offset))
+            break;
+
+        LONGLONG begin = offset + headerSize;
+        offset += (LONGLONG)length;
+        if (memcmp(header + 4, type, 4))
+            continue;
+        if (uuid)
+        {
+            BYTE id[16];
+            if (offset - begin < sizeof(id) || !read_at(file, begin, id, sizeof(id)) ||
+                memcmp(id, uuid, sizeof(id)))
+                continue;
+            begin += sizeof(id);
+        }
+        contents->begin = begin;
+        contents->end = offset;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static ExifData* read_cr3_exif(HANDLE file)
+{
+    static const BYTE canonMetadataId[16] = {0x85, 0xc0, 0xb6, 0x87, 0x82, 0x0f, 0x11, 0xe0,
+                                             0x81, 0x11, 0xf4, 0xce, 0x46, 0x2b, 0x6a, 0x48};
+    static const struct { const char* type; ExifIfd ifd; } directories[] = {
+        {"CMT1", EXIF_IFD_0}, {"CMT2", EXIF_IFD_EXIF}, {"CMT4", EXIF_IFD_GPS}};
+    LARGE_INTEGER size;
+    if (!GetFileSizeEx(file, &size))
+        return NULL;
+    BoxRange entireFile = {0, size.QuadPart}, movie, metadata;
+    if (!find_box(file, entireFile, "moov", NULL, &movie) ||
+        !find_box(file, movie, "uuid", canonMetadataId, &metadata))
+        return NULL;
+
+    ExifData* data = exif_data_new();
+    if (!data)
+        return NULL;
+    BOOL haveTags = FALSE;
+    for (size_t i = 0; i < ARRAYSIZE(directories); ++i)
+    {
+        BoxRange box;
+        if (!find_box(file, metadata, directories[i].type, NULL, &box))
+            continue;
+        // Only standard EXIF directories are needed. Never allocate an image-sized box.
+        if (box.end - box.begin < 8 || box.end - box.begin > 16 * 1024 * 1024)
+            continue;
+        DWORD length = (DWORD)(box.end - box.begin);
+        BYTE* tiff = malloc(length);
+        if (!tiff)
+            break;
+        if (read_at(file, box.begin, tiff, length))
+        {
+            exif_data_load_tiff_ifd(data, directories[i].ifd, tiff, length);
+            if (data->ifd[directories[i].ifd]->count)
+                haveTags = TRUE;
+        }
+        free(tiff);
+    }
+    if (haveTags)
+        return data;
+    exif_data_unref(data);
+    return NULL;
+}
+
+static BOOL is_cr3_path(const wchar_t* path)
+{
+    const wchar_t* extension = wcsrchr(path, L'.');
+    return extension && !_wcsicmp(extension, L".cr3");
+}
+
 static ExifData*
 exif_data_new_from_file_w(const wchar_t* fileName)
 {
     if (!fileName)
-        return NULL;
-
-    ExifLoader* loader = exif_loader_new();
-    if (!loader)
         return NULL;
 
     wchar_t* extended = duplicate_extended_length_path(fileName);
@@ -188,8 +297,19 @@ exif_data_new_from_file_w(const wchar_t* fileName)
         free(extended);
 
     if (file == INVALID_HANDLE_VALUE)
+        return NULL;
+
+    if (is_cr3_path(fileName))
     {
-        exif_loader_unref(loader);
+        ExifData* data = read_cr3_exif(file);
+        CloseHandle(file);
+        return data;
+    }
+
+    ExifLoader* loader = exif_loader_new();
+    if (!loader)
+    {
+        CloseHandle(file);
         return NULL;
     }
 
@@ -214,6 +334,21 @@ EXIFGetVersion()
     return EXIF_DLL_VERSION;
 }
 
+static wchar_t* exif_path_to_wide(const char* name);
+
+static ExifData* read_exif_file(const char* fileName)
+{
+    const char* extension = fileName ? strrchr(fileName, '.') : NULL;
+    if (extension && !_stricmp(extension, ".cr3"))
+    {
+        wchar_t* path = exif_path_to_wide(fileName);
+        ExifData* data = exif_data_new_from_file_w(path);
+        free(path);
+        return data;
+    }
+    return exif_data_new_from_file(fileName);
+}
+
 BOOL WINAPI
 EXIFGetInfo(const char* fileName, int dataLen, EXIFENUMPROC enumFunc, LPARAM lParam)
 {
@@ -223,7 +358,7 @@ EXIFGetInfo(const char* fileName, int dataLen, EXIFENUMPROC enumFunc, LPARAM lPa
     }
     else
     {
-        return enumerate_exif_data(exif_data_new_from_file(fileName), enumFunc, lParam);
+        return enumerate_exif_data(read_exif_file(fileName), enumFunc, lParam);
     }
 }
 
@@ -440,7 +575,7 @@ BOOL WINAPI EXIFReplaceThumbnailW(const wchar_t* fileName, const wchar_t* newFil
     return ret;
 }
 
-static wchar_t* thumbnail_path_to_wide(const char* name)
+static wchar_t* exif_path_to_wide(const char* name)
 {
     UINT cp;
     int length;
@@ -458,8 +593,8 @@ static wchar_t* thumbnail_path_to_wide(const char* name)
 // Retain the existing exported ABI for older PictView callers.
 BOOL WINAPI EXIFReplaceThumbnail(char* fileName, char* newFile, unsigned char* data, int size)
 {
-    wchar_t* source = thumbnail_path_to_wide(fileName);
-    wchar_t* target = thumbnail_path_to_wide(newFile);
+    wchar_t* source = exif_path_to_wide(fileName);
+    wchar_t* target = exif_path_to_wide(newFile);
     BOOL result = source && target && EXIFReplaceThumbnailW(source, target, data, size);
     free(source);
     free(target);
@@ -554,7 +689,7 @@ populate_orientation_info(ExifData* ed, PThumbExifInfo pInfo)
 
 BOOL WINAPI EXIFGetOrientationInfo(const char* fileName, PThumbExifInfo pInfo)
 {
-    return populate_orientation_info(exif_data_new_from_file(fileName), pInfo);
+    return populate_orientation_info(read_exif_file(fileName), pInfo);
 }
 
 BOOL WINAPI EXIFGetOrientationInfoW(const wchar_t* fileName, PThumbExifInfo pInfo)

@@ -1,3 +1,5 @@
+/* | Date | Summary | Reason | Ticket | Model |
+ * | 2026-12-03 | Expose the TIFF directory loader | Read separately stored camera EXIF directories | | GPT-6 | */
 /*! \file exif-data.h
  * \brief Defines the ExifData type and the associated functions.
  */
@@ -105,6 +107,9 @@ ExifData *exif_data_new_from_data (const unsigned char *data,
  */
 void      exif_data_load_data (ExifData *data, const unsigned char *d, 
 			       unsigned int size);
+
+/*! Load the first directory of a standalone TIFF block into the specified IFD. */
+void      exif_data_load_tiff_ifd (ExifData *data, ExifIfd ifd, const unsigned char *d, unsigned int size);
 
 /*! Store raw EXIF data representing the #ExifData structure into a memory
  * buffer. The buffer is allocated by this function and must subsequently be

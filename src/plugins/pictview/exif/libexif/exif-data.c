@@ -1,3 +1,5 @@
+/* | Date | Summary | Reason | Ticket | Model |
+ * | 2026-12-03 | Load a TIFF directory into its specified IFD | Canon CR3 stores EXIF directories in separate boxes | | GPT-6 | */
 /* exif-data.c
  *
  * Copyright (c) 2001 Lutz Mueller <lutz@users.sourceforge.net>
@@ -478,6 +480,28 @@ exif_data_load_data_content (ExifData *data, ExifIfd ifd,
 			break;
 		}
 	}
+}
+
+void
+exif_data_load_tiff_ifd (ExifData *data, ExifIfd ifd, const unsigned char *d, unsigned int size)
+{
+	ExifByteOrder order;
+	ExifLong offset;
+	if (!data || !d || size < 8)
+		return;
+	if (!memcmp (d, "II", 2))
+		order = EXIF_BYTE_ORDER_INTEL;
+	else if (!memcmp (d, "MM", 2))
+		order = EXIF_BYTE_ORDER_MOTOROLA;
+	else
+		return;
+	if (exif_get_short (d + 2, order) != 42)
+		return;
+	offset = exif_get_long (d + 4, order);
+	if (offset < 8 || offset > size - 2)
+		return;
+	exif_data_set_byte_order (data, order);
+	exif_data_load_data_content (data, ifd, d, size, offset, 0);
 }
 
 static int

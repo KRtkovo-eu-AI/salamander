@@ -1,3 +1,5 @@
+/* | Date | Summary | Reason | Ticket | Model |
+ * | 2026-12-03 | Define EXIF LensModel | Identify the lens with its standard tag | | GPT-6 | */
 /*! \file exif-tag.h
  *  \brief Handling EXIF tags
  */
@@ -146,6 +148,7 @@ typedef enum {
 	EXIF_TAG_DEVICE_SETTING_DESCRIPTION	= 0xa40b,
 	EXIF_TAG_SUBJECT_DISTANCE_RANGE		= 0xa40c,
 	EXIF_TAG_IMAGE_UNIQUE_ID		= 0xa420,
+	EXIF_TAG_LENS_MODEL			= 0xa434,
 	EXIF_TAG_GAMMA				= 0xa500,
 	EXIF_TAG_PRINT_IMAGE_MATCHING		= 0xc4a5,
 	EXIF_TAG_PADDING			= 0xea1c

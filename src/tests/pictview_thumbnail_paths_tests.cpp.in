@@ -1,5 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Samandarin Contributors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Check EXIF DLL version 11 | Match the release with CR3 metadata support | | GPT-6 |
 #define NOMINMAX
 #include <windows.h>
 #include <wincodec.h>
@@ -53,7 +56,7 @@ int wmain(int argc,wchar_t** argv){
  HMODULE library=LoadLibraryW(argv[1]);if(!library)return 3;
  using ReplaceW=BOOL(WINAPI*)(const wchar_t*,const wchar_t*,unsigned char*,int);using ReplaceA=BOOL(WINAPI*)(char*,char*,unsigned char*,int);using Version=DWORD(WINAPI*)();
  auto replace=reinterpret_cast<ReplaceW>(GetProcAddress(library,"EXIFReplaceThumbnailW"));auto legacy=reinterpret_cast<ReplaceA>(GetProcAddress(library,"EXIFReplaceThumbnail"));auto version=reinterpret_cast<Version>(GetProcAddress(library,"EXIFGetVersion"));
- Check(replace&&legacy&&version&&version()==10,"wide and legacy exports have expected version");if(!replace)return 4;
+ Check(replace&&legacy&&version&&version()==11,"wide and legacy exports have expected version");if(!replace)return 4;
  std::wstring root=argv[2];std::wstring longDir=root;
  for(int i=0;i<4;++i)longDir+=L"\\žluťoučká_東京_"+std::wstring(65,L'x');
  std::vector<std::wstring> dirs={root+L"\\alpha",root+L"\\žluťoučká東京",longDir};
