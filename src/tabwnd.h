@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-03 | Support stackable-tab group chips in the tab strip. | Render collapsible group headers and route chip clicks. | | openai/gpt-6-luna-pro |
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-05 | Paint and hit-test custom-height tab items using the full row. | Keep visuals and interaction aligned without changing native item metrics. | | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Add tab-item height updates alongside DPI resources. | Keep custom button sizing synchronized with the tab bar and monitor DPI. | | openrouter/openai/gpt-6-luna-pro |
@@ -54,6 +55,13 @@ public:
     void RefreshDPIResources();
 
     HWND GetTabToolTip() const { return HTabTipWnd; }
+
+    // Sentinel lParam identifying a group chip item (never a real panel ptr).
+    static constexpr LPARAM GroupChipParam = (LPARAM)-2;
+    // Stackable-tab group chips: a chip is a tab item whose lParam is
+    // GroupChipParam. Chips are resolved to a group by their display order
+    // (the Nth chip item corresponds to the Nth non-default group).
+    bool IsChipIndex(int index) const;
 
 protected:
     virtual LRESULT WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam);
@@ -158,5 +166,4 @@ private:
 
     RECT GetTabCloseButtonRect(const RECT& tabRect) const;
     bool ShouldShowCloseButton(int tabIndex, int selectedIndex) const;
-
 };

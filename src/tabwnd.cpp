@@ -10,6 +10,7 @@
 // | 2026-12-05 | Set tab-button padding and bar height from the custom dp value. | Scale the whole row per monitor while leaving the native height as the default. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Reserve enough width for the primary-tab hand icon. | Keep short path captions readable instead of squeezing them into the former flag-sized slot. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Render the primary panel tab with the Salamander hand SVG. | Reuse the light/dark artwork and reserve space for its caption. | | openai/gpt-6-luna-pro |
+// | 2026-12-03 | Render and route stackable-tab group chips. | Draw collapsible group headers and toggle groups on chip click. | | openai/gpt-6-luna-pro |
 // | 2026-11-04 | Always scroll the selected tab into view when it is clipped. | Startup cleared the one-shot pending flag while the first tab was still visible, so a later active overflow tab stayed hidden. | | Composer |
 // | 2026-11-04 | Fix first-launch "+" selection and startup overflow scroll-to-active tab. | Clean default config left the new-tab button selected, and initial overflow positioning cleared its pending flag before the selected tab was actually visible. | | Composer |
 
@@ -956,6 +957,11 @@ LPARAM CTabWindow::GetItemData(int index) const
     return item.lParam;
 }
 
+bool CTabWindow::IsChipIndex(int index) const
+{
+    return GetItemData(index) == GroupChipParam;
+}
+
 int CTabWindow::HitTest(POINT pt) const
 {
     CALL_STACK_MESSAGE_NONE
@@ -1059,6 +1065,16 @@ BOOL CTabWindow::HandleNotify(LPNMHDR nmhdr, LRESULT& result)
             result = 0;
             return TRUE;
         }
+        if (IsChipIndex(sel))
+        {
+            // A chip click toggles its group's collapsed state; it is never a
+            // selectable tab. Restore the previously selected real tab.
+            if (MainWindow != NULL)
+                MainWindow->OnPanelTabGroupChipClicked(Side, sel);
+            EnsureSelection();
+            result = 0;
+            return TRUE;
+        }
         EnsureSelection();
         if (MainWindow != NULL)
         {
@@ -1083,7 +1099,11 @@ BOOL CTabWindow::HandleNotify(LPNMHDR nmhdr, LRESULT& result)
         int hit = HitTest(client);
         if (MainWindow != NULL)
         {
-            if (hit >= 0 && !IsNewTabButtonIndex(hit))
+            if (hit >= 0 && !IsNewTabButtonIndex(hit) && IsChipIndex(hit))
+            {
+                MainWindow->OnPanelTabGroupChipContextMenu(Side, hit, screen);
+            }
+            else if (hit >= 0 && !IsNewTabButtonIndex(hit))
             {
                 MainWindow->OnPanelTabContextMenu(Side, hit, screen);
             }
@@ -2479,11 +2499,19 @@ void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect)
 
         bool isNewTab = IsNewTabButtonIndex(i);
         bool isPrimaryTab = !isNewTab && i == 0;
+        bool isChip = !isNewTab && IsChipIndex(i);
 
         COLORREF baseColor = defaultBaseColor;
         bool hasCustomColor = false;
         if (!isNewTab && TryResolveTabColor(i, baseColor))
             hasCustomColor = true;
+        // Group chips are tinted with their group color (resolved by the owner
+        // via SetTabColor); fall back to a subtle emphasis when colorless.
+        if (isChip && !hasCustomColor)
+        {
+            baseColor = useDark ? DarkModeGetDialogBackgroundColor() : GetSysColor(COLOR_BTNFACE);
+            hasCustomColor = false;
+        }
 
         bool isSelected = (i == selected);
         bool isHot = (item.dwState & TCIS_HIGHLIGHTED) != 0 ||

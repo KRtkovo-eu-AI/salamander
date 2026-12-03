@@ -1,3 +1,4 @@
+// | 2026-12-03 | Reserve stackable-tab group strings. | Localize group create, assign, rename, color, collapse, and close actions. | | openai/gpt-6-luna-pro |
 // | 2026-12-02 | Reserve Extensions menu strings. | The new menu and its manager item are localized. | | Grok 4.7 |
 // | 2026-12-02 | Reserve the WSL order and availability strings. | Name the block and explain a missing Windows Subsystem for Linux. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Reserve the recovery Discard button. | The interrupted-operation prompt can forget its record. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -2239,6 +2240,18 @@
 #define IDS_MENU_TAB_PROJECT_RESTRICT 15122
 #define IDS_MENU_TAB_PROJECT_RELAX   15123
 #define IDS_MENU_TAB_PROJECT_CLEAR   15124
+// Stackable tabs (tab groups)
+#define IDS_MENU_TABGROUP_CREATE     15130
+#define IDS_MENU_TABGROUP_ADD        15131
+#define IDS_MENU_TABGROUP_REMOVE     15132
+#define IDS_MENU_TABGROUP_TOGGLE     15133
+#define IDS_MENU_TABGROUP_COLLAPSE   15134
+#define IDS_MENU_TABGROUP_EXPAND     15135
+#define IDS_MENU_TABGROUP_RENAME     15136
+#define IDS_MENU_TABGROUP_SETCOLOR   15137
+#define IDS_MENU_TABGROUP_CLOSE      15138
+#define IDS_TABGROUP_NAME_TITLE      15139
+#define IDS_TABGROUP_NAME_PROMPT     15140
 #define IDS_MENU_LEFT_DUPLICATETABRIGHT 13240
 #define IDS_MENU_LEFT_MOVETABTORIGHT    13241
 #define IDS_MENU_LEFT_CLOSEALLEXCEPTDEFAULT 13228
