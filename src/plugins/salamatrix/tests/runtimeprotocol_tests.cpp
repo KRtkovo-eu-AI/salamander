@@ -618,15 +618,22 @@ void TestAssistantService()
           "assistant API description advertises runtime discovery");
     const char* uiSlice = service.GetApiDescriptionSlice("ui");
     Check(uiSlice != NULL && strstr(uiSlice, "\"topic\":\"ui\"") != NULL &&
-              strstr(uiSlice, "operationProgress") != NULL &&
-              strstr(uiSlice, "showStatus=true") != NULL &&
-              strstr(uiSlice, "false hides transfer-only status text") != NULL &&
-              strstr(uiSlice, "dialog.validation") != NULL &&
+               strstr(uiSlice, "operationProgress") != NULL &&
+               strstr(uiSlice, "showStatus=true") != NULL &&
+               strstr(uiSlice, "status?") != NULL &&
+               strstr(uiSlice, "current operation instead of transfer metrics") != NULL &&
+               strstr(uiSlice, "dialog.validation") != NULL &&
               strstr(uiSlice, "statictext") != NULL &&
               strstr(uiSlice, "toolbarheader") != NULL &&
               strstr(uiSlice, "styleFlags") != NULL &&
               strstr(uiSlice, "buttonMask") != NULL,
-          "assistant API description exposes a focused UI slice");
+           "assistant API description exposes a focused UI slice");
+    const char* checksumSlice = service.GetApiDescriptionSlice("checksum");
+    Check(checksumSlice != NULL && strstr(checksumSlice, "Salamander.checksum") != NULL &&
+              strstr(checksumSlice, "hashFile") != NULL &&
+              strstr(checksumSlice, "SHA512") != NULL &&
+              strstr(checksumSlice, "worker thread") != NULL,
+          "assistant API description exposes the optional Checksum service and fallback");
     const char* uiOptionsSlice = service.GetApiDescriptionSlice("uiOptions");
     Check(uiOptionsSlice != NULL && strstr(uiOptionsSlice, "keepOpen") != NULL &&
               strstr(uiOptionsSlice, "filter") != NULL &&

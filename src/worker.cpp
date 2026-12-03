@@ -14703,6 +14703,7 @@ struct CExternalProgressSnapshot
     std::string Source;
     std::string Preposition;
     std::string Target;
+    std::string StatusText;
 
     CExternalProgressSnapshot()
         : Closed(NULL), Finished(0), Cancelled(0), Released(0), PauseEvent(NULL),
@@ -14842,6 +14843,38 @@ BOOL UpdateExternalOperationProgress(CExternalProgressSnapshot* session, const c
     session->TotalDone = totalDone;
     session->TotalSize = totalSize;
     HANDLES(LeaveCriticalSection(&session->Lock));
+    return TRUE;
+}
+
+BOOL UpdateExternalOperationProgressStatus(CExternalProgressSnapshot* session,
+                                           const char* status)
+{
+    if (session == NULL || session->Closed == NULL ||
+        InterlockedCompareExchange(&session->Cancelled, 0, 0) != 0 ||
+        InterlockedCompareExchange(&session->Finished, 0, 0) != 0)
+        return FALSE;
+    HANDLES(EnterCriticalSection(&session->Lock));
+    AssignProgressText(session->StatusText, status);
+    HANDLES(LeaveCriticalSection(&session->Lock));
+    return TRUE;
+}
+
+BOOL GetExternalOperationProgressStatus(CExternalProgressSnapshot* session,
+                                        char* status, DWORD statusCapacity)
+{
+    if (status == NULL || statusCapacity == 0)
+        return FALSE;
+    status[0] = '\0';
+    if (session == NULL || session->Closed == NULL)
+        return FALSE;
+    HANDLES(EnterCriticalSection(&session->Lock));
+    const std::string value = session->StatusText;
+    HANDLES(LeaveCriticalSection(&session->Lock));
+    if (value.empty())
+        return FALSE;
+    const size_t length = std::min<size_t>(value.size(), statusCapacity - 1);
+    memcpy(status, value.data(), length);
+    status[length] = '\0';
     return TRUE;
 }
 

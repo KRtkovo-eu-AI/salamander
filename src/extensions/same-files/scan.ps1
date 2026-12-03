@@ -9,7 +9,13 @@
 # | 2026-12-03 | Compare two folders as well as one. | A second folder means files that occur in both trees, not only copies inside one folder. | | Grok 4.7 |
 # | 2026-12-03 | Find duplicate files by size and SHA-256. | A folder search has to keep running after the panel script returns. | | Grok 4.7 |
 param(
-    [Parameter(Mandatory = $true)][string]$DataDir
+    [Parameter(Mandatory = $true)][string]$DataDir,
+    [object]$Progress = $null,
+    [scriptblock]$HashProvider = $null,
+    [string]$ProgressOperation = 'Searching for duplicate files',
+    [string]$ListingStatus = 'Listing files',
+    [string]$HashingStatus = 'Hashing SHA-256 + SHA-512',
+    [string]$MatchingStatus = 'Comparing hashes'
 )
 
 Set-StrictMode -Version 2.0
@@ -96,6 +102,27 @@ function Get-IoKind {
         }
         $current = $current.InnerException
     }
+    return 'other'
+}
+
+function Get-ScanProperty {
+    param($Object, [string]$Name)
+    if ($null -eq $Object) { return $null }
+    if ($Object -is [hashtable]) {
+        if ($Object.ContainsKey($Name)) { return $Object[$Name] }
+        return $null
+    }
+    $property = $Object.PSObject.Properties[$Name]
+    if ($null -eq $property) { return $null }
+    return $property.Value
+}
+
+function Get-ScanIoKindFromCode {
+    param([int]$Code)
+    if ($Code -eq 5) { return 'denied' }
+    if ($Code -eq 32 -or $Code -eq 33) { return 'locked' }
+    if ($Code -eq 1223) { return 'cancelled' }
+    if ($Code -eq 2 -or $Code -eq 3) { return 'missing' }
     return 'other'
 }
 
@@ -190,6 +217,18 @@ function Update-ScanControl {
     $directory = [string]$script:DataDirectory
     $script:CancelCached = [IO.File]::Exists((Join-Path $directory 'cancel.flag'))
     $script:PauseCached = [IO.File]::Exists((Join-Path $directory 'pause.flag'))
+    if ($null -ne $script:Progress) {
+        try {
+            if ([bool]$script:Progress.IsCancelled()) { $script:CancelCached = $true }
+        } catch { }
+        try {
+            if ([bool]$script:Progress.IsPaused()) { $script:PauseCached = $true }
+            elseif ([IO.File]::Exists((Join-Path $directory 'pause.flag'))) {
+                [IO.File]::Delete((Join-Path $directory 'pause.flag'))
+                $script:PauseCached = $false
+            }
+        } catch { }
+    }
 }
 
 function Test-ScanCancelled {
@@ -339,6 +378,14 @@ function Add-DoneBytes {
     $script:DoneBytes += $Size
 }
 
+function Get-ScanOperationText {
+    param([string]$Phase)
+    if ($Phase -eq 'listing') { return [string]$script:ListingStatus }
+    if ($Phase -eq 'hashing') { return [string]$script:HashingStatus }
+    if ($Phase -eq 'matching') { return [string]$script:MatchingStatus }
+    return [string]$script:ProgressOperation
+}
+
 function Write-ScanStatus {
     param(
         [string]$State, [string]$Phase, [long]$Scanned, [long]$Total, [string]$Message)
@@ -358,6 +405,7 @@ function Write-ScanStatus {
         fileSize = [int64]$script:FileSize
         doneBytes = $done
         totalBytes = [int64]$script:TotalBytes
+        operation = Get-ScanOperationText $Phase
         pid = $PID
         message = $message
     }
@@ -370,13 +418,35 @@ function Update-ScanProgress {
     $now = [Environment]::TickCount
     $elapsed = $now - $script:LastTick
     if ($elapsed -lt 0) { $elapsed = 1000 }
-    if (-not $Force -and $elapsed -lt 200 -and
+    if (-not $Force -and $elapsed -lt 500 -and
         $Phase -eq $script:LastPhase -and
+        [string]$script:CurrentPath -eq [string]$script:LastPath -and
         ($script:Scanned - $script:LastReported) -lt 32) { return }
     $script:LastPhase = $Phase
     $script:LastReported = $script:Scanned
     $script:LastPath = [string]$script:CurrentPath
     $script:LastTick = $now
+    if ($null -ne $script:Progress) {
+        $totalDone = [int64]$script:DoneBytes
+        if ($script:FileDone -gt 0 -and [int64]::MaxValue - $totalDone -ge [int64]$script:FileDone) {
+            $totalDone += [int64]$script:FileDone
+        } elseif ($script:FileDone -gt 0) {
+            $totalDone = [int64]::MaxValue
+        }
+        try {
+            $continued = $script:Progress.Update(
+                [string]$script:CurrentPath,
+                [int64]$script:FileDone,
+                [int64]$script:FileSize,
+                $totalDone,
+                [int64]$script:TotalBytes,
+                [string]$script:ProgressOperation,
+                '',
+                [string]$script:ScanRoot,
+                (Get-ScanOperationText $Phase))
+            if ($continued -eq $false) { $script:CancelCached = $true }
+        } catch { }
+    }
     try { Write-ScanStatus 'running' $Phase $script:Scanned $script:Total '' } catch {}
 }
 
@@ -434,6 +504,50 @@ function Get-ContentHashes {
     $script:CurrentPath = $Path
     $script:FileSize = if ($Length -gt 0) { $Length } else { [int64]1 }
     $script:FileDone = [int64]0
+
+    if ($null -ne $script:HashProvider) {
+        $provided = $null
+        try {
+            $provided = & $script:HashProvider $Path $Length `
+                ([int64]$script:DoneBytes) ([int64]$script:TotalBytes) `
+                ([string]$script:ScanRoot)
+        } catch {
+            $script:LastIoKind = Get-IoKind $_
+            return $null
+        }
+        $provider = [string](Get-ScanProperty $provided 'provider')
+        if (-not [string]::IsNullOrWhiteSpace($provider)) {
+            $errorCode = 0
+            try { $errorCode = [int](Get-ScanProperty $provided 'error') } catch { $errorCode = 0 }
+            if ($errorCode -ne 0) {
+                $script:LastIoKind = Get-ScanIoKindFromCode $errorCode
+                return $null
+            }
+            $actualLength = [int64]0
+            try { $actualLength = [int64](Get-ScanProperty $provided 'size') } catch { }
+            if ($actualLength -ne $Length) {
+                $script:LastIoKind = 'changed'
+                return $null
+            }
+            $sha256 = [string](Get-ScanProperty $provided 'sha256')
+            $sha512 = [string](Get-ScanProperty $provided 'sha512')
+            if ($sha256 -notmatch '^[0-9A-Fa-f]{64}$' -or
+                $sha512 -notmatch '^[0-9A-Fa-f]{128}$') {
+                $script:LastIoKind = 'other'
+                return $null
+            }
+            $script:FileDone = [int64]$Length
+            return $sha256.ToUpperInvariant() + ':' + $sha512.ToUpperInvariant()
+        }
+        if ([string](Get-ScanProperty $provided 'code') -eq 'permission_denied') {
+            $script:LastIoKind = 'denied'
+            return $null
+        }
+        # Older Salamatrix hosts may not publish the checksum service. Keep the
+        # local streaming hasher available as a compatibility fallback.
+        $script:HashProvider = $null
+    }
+
     Initialize-ContentHash
     $sha256 = $script:Sha256Algorithm
     $sha512 = $script:Sha512Algorithm
@@ -621,10 +735,26 @@ function Add-HashGroup {
 }
 
 function Add-FinishedFile {
-    Add-DoneBytes ([int64]$script:FileDone)
+    $accounted = [int64]$script:FileDone
+    if ($script:FileSize -gt $accounted) { $accounted = [int64]$script:FileSize }
+    Add-DoneBytes $accounted
     $script:FileDone = [int64]0
     $script:Scanned++
     Update-ScanProgress 'hashing' $false
+}
+
+function Add-TotalScanBytes {
+    param([int64]$Size, [int64]$Count)
+    if ($Size -le 0 -or $Count -le 0) { return }
+    $bytes = [int64]::MaxValue
+    if ($Size -le ([int64]::MaxValue / $Count)) {
+        $bytes = [int64]($Size * $Count)
+    }
+    if ([int64]::MaxValue - $script:TotalBytes -lt $bytes) {
+        $script:TotalBytes = [int64]::MaxValue
+    } else {
+        $script:TotalBytes += $bytes
+    }
 }
 
 function Test-SizeSelected {
@@ -753,17 +883,20 @@ function Invoke-DuplicateScan {
         if ($null -ne $secondSizes -and $secondSizes.ContainsKey($bucket.Key)) {
             $candidateCount += [int64]$bucket.Value.Count
             $candidateCount += [int64]$secondSizes[$bucket.Key].Count
+            Add-TotalScanBytes ([int64]$bucket.Key) ([int64]$bucket.Value.Count)
+            Add-TotalScanBytes ([int64]$bucket.Key) ([int64]$secondSizes[$bucket.Key].Count)
+        } elseif ($null -eq $secondSizes -and $bucket.Value.Count -ge 2) {
+            Add-TotalScanBytes ([int64]$bucket.Key) ([int64]$bucket.Value.Count)
         }
     }
     $script:Total = if ($null -eq $secondSizes) { $script:Listed } else { $candidateCount }
-    $script:TotalBytes = [int64]0
     $script:DoneBytes = [int64]0
     $script:Scanned = [int64]0
     $script:FileDone = [int64]0
     $script:FileSize = [int64]0
     $script:LastReported = [int64]-1000
     Update-ScanProgress 'hashing' $true
-    Initialize-ContentHash
+    if ($null -eq $script:HashProvider) { Initialize-ContentHash }
     $firstHashes = New-Object 'System.Collections.Generic.Dictionary[string,System.Collections.Generic.List[string]]'
     $sizeByHash = @{}
     Add-ContentHashes $firstSizes $secondSizes $firstHashes $sizeByHash
@@ -773,6 +906,7 @@ function Invoke-DuplicateScan {
         Add-ContentHashes $secondSizes $firstSizes $secondHashes $sizeByHash
     }
     if (-not (Test-ScanCancelled)) {
+        Update-ScanProgress 'matching' $true
         if ($null -eq $secondHashes) {
             foreach ($sameHash in $firstHashes.GetEnumerator()) {
                 if ($sameHash.Value.Count -lt 2) { continue }
@@ -817,6 +951,20 @@ $script:LastTick = 0
 $script:ControlTick = 0
 $script:CancelCached = $false
 $script:PauseCached = $false
+$script:Progress = $Progress
+$script:HashProvider = $HashProvider
+$script:ProgressOperation = if ([string]::IsNullOrWhiteSpace($ProgressOperation)) {
+    'Searching for duplicate files'
+} else { $ProgressOperation }
+$script:ListingStatus = if ([string]::IsNullOrWhiteSpace($ListingStatus)) {
+    'Listing files'
+} else { $ListingStatus }
+$script:HashingStatus = if ([string]::IsNullOrWhiteSpace($HashingStatus)) {
+    'Hashing SHA-256 + SHA-512'
+} else { $HashingStatus }
+$script:MatchingStatus = if ([string]::IsNullOrWhiteSpace($MatchingStatus)) {
+    'Comparing hashes'
+} else { $MatchingStatus }
 $script:Sha256Algorithm = $null
 $script:Sha512Algorithm = $null
 $script:HashBuffer = $null
@@ -829,7 +977,7 @@ try {
 } catch {
     $detail = Limit-ScanText ([string]$_.Exception.Message) 400
     try { Write-ScanStatus 'failed' 'failed' 0 0 $detail } catch { }
-    exit 1
+    throw
 } finally {
     Close-ContentHash
 }

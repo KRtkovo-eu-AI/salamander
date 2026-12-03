@@ -2531,6 +2531,7 @@ public:
     virtual BOOL WINAPI OperationProgressCancelled(void* session);
     virtual void WINAPI CloseOperationProgress(void* session);
     virtual void* WINAPI OpenOperationProgressEx(const char* title, BOOL showStatus);
+    virtual BOOL WINAPI UpdateOperationProgressStatus(void* session, const char* status);
 };
 
 //

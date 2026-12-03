@@ -607,6 +607,14 @@ void* CSalamanderGeneral::OpenOperationProgressEx(
     return OpenExternalOperationProgress(title, showStatus);
 }
 
+BOOL CSalamanderGeneral::UpdateOperationProgressStatus(
+    void* session, const char* status)
+{
+    CALL_STACK_MESSAGE1("CSalamanderGeneral::UpdateOperationProgressStatus()");
+    return UpdateExternalOperationProgressStatus(
+        static_cast<CExternalProgressSnapshot*>(session), status);
+}
+
 BOOL CSalamanderGeneral::UpdateOperationProgress(
     void* session, const char* operation, const char* source, const char* preposition,
     const char* target, unsigned __int64 fileDone, unsigned __int64 fileTotal,

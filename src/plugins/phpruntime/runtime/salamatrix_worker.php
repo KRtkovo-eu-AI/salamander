@@ -101,6 +101,17 @@ class SalamatrixFiles {
     public function list($path, $offset = 0, $limit = 100) { return $this->client->call('salamander.files.list', array('path' => (string)$path, 'offset' => (int)$offset, 'limit' => (int)$limit)); }
     public function hash($path) { return $this->client->call('salamander.files.hash', array('path' => (string)$path)); }
 }
+class SalamatrixChecksum {
+    private $client; public function __construct($client) { $this->client = $client; }
+    public function algorithms() { return $this->client->call('salamander.checksum.algorithms', array()); }
+    public function hashFile($path, $algorithms = array('SHA256'), $options = array()) {
+        if (!is_array($algorithms)) $algorithms = array((string)$algorithms);
+        $arguments = array('path' => (string)$path, 'algorithms' => array_values(array_map('strval', $algorithms)));
+        if (is_array($options)) foreach (array('operation', 'status', 'target', 'totalDone', 'totalSize', 'cancelPath') as $key)
+            if (array_key_exists($key, $options)) $arguments[$key] = $options[$key];
+        return $this->client->call('salamander.checksum.hashFile', $arguments);
+    }
+}
 class SalamatrixIcons {
     private $client; public function __construct($client) { $this->client = $client; }
     public function lookup($paths, $size = 16, $fallback = true) {
@@ -216,11 +227,11 @@ class SalamatrixProgress {
 class SalamatrixOperationProgress {
     private $client; private $id; private $closed = false;
     public function __construct($client, $id) { $this->client = $client; $this->id = $id; }
-    public function update($source = '', $fileDone = 0, $fileTotal = 0, $totalDone = 0, $totalSize = 0, $operation = '', $preposition = '', $target = '') {
+    public function update($source = '', $fileDone = 0, $fileTotal = 0, $totalDone = 0, $totalSize = 0, $operation = '', $preposition = '', $target = '', $status = '') {
         $r = $this->client->call('salamander.ui.operationProgress.update', array(
             'progressId' => $this->id, 'source' => $source, 'fileDone' => (int)$fileDone, 'fileTotal' => (int)$fileTotal,
             'totalDone' => (int)$totalDone, 'totalSize' => (int)$totalSize, 'operation' => $operation,
-            'preposition' => $preposition, 'target' => $target));
+            'preposition' => $preposition, 'target' => $target, 'status' => $status));
         return !isset($r['continued']) || !empty($r['continued']);
     }
     public function isPaused() { $r = $this->client->call('salamander.ui.operationProgress.paused', array('progressId' => $this->id)); return !empty($r['paused']); }
@@ -381,6 +392,7 @@ $Salamander->commands = new SalamatrixCommands($client);
 $Salamander->storage = new SalamatrixStorage($client);
 $Salamander->file_operations = new SalamatrixFileOperations($client);
 $Salamander->files = new SalamatrixFiles($client);
+$Salamander->checksum = new SalamatrixChecksum($client);
 $Salamander->icons = new SalamatrixIcons($client);
 $Salamander->file_system = new SalamatrixFileSystem($client);
 $Salamander->sides = new SalamatrixSides($client);

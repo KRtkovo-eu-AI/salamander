@@ -305,6 +305,28 @@ class _Files:
         return self._transport.call("salamander.files.hash", path=str(path))
 
 
+class _Checksum:
+    def __init__(self, transport: _Transport) -> None:
+        self._transport = transport
+
+    def algorithms(self) -> dict:
+        return self._transport.call("salamander.checksum.algorithms")
+
+    def hash_file(self, path: str, algorithms: Any = None,
+                  **options: Any) -> dict:
+        if algorithms is None:
+            algorithms = ["SHA256"]
+        if isinstance(algorithms, str):
+            values = [algorithms]
+        else:
+            values = [str(name) for name in algorithms]
+        payload: dict[str, Any] = {"path": str(path), "algorithms": values}
+        for key in ("operation", "status", "target", "totalDone", "totalSize", "cancelPath"):
+            if key in options:
+                payload[key] = options[key]
+        return self._transport.call("salamander.checksum.hashFile", **payload)
+
+
 class _Icons:
     def __init__(self, transport: _Transport) -> None:
         self._transport = transport
@@ -653,13 +675,15 @@ class _OperationProgress:
 
     def update(self, source: str = "", file_done: int = 0, file_total: int = 0,
                total_done: int = 0, total_size: int = 0, operation: str = "",
-               preposition: str = "", target: str = "") -> bool:
+               preposition: str = "", target: str = "",
+               status: str = "") -> bool:
         return bool(self._transport.call(
             "salamander.ui.operationProgress.update",
             progressId=self.progress_id, source=source,
             fileDone=int(file_done), fileTotal=int(file_total),
             totalDone=int(total_done), totalSize=int(total_size),
-            operation=operation, preposition=preposition, target=target
+            operation=operation, preposition=preposition, target=target,
+            status=status
         ).get("continued", True))
 
     def is_paused(self) -> bool:
@@ -953,6 +977,7 @@ class _Salamander:
         self.storage = _Storage(transport)
         self.file_operations = _FileOperations(transport)
         self.files = _Files(transport)
+        self.checksum = _Checksum(transport)
         self.icons = _Icons(transport)
         self.file_system = _FileSystem(transport)
         self.sides = _Sides(transport)

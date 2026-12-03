@@ -539,10 +539,10 @@ $ui | Add-Member ScriptMethod OperationProgress {
     }
     $progress = [pscustomobject]@{ ProgressId = [string]$created.progressId; Closed = $false }
     $progress | Add-Member ScriptMethod Update {
-        param([string]$Source = '', [int64]$FileDone = 0, [int64]$FileTotal = 0, [int64]$TotalDone = 0, [int64]$TotalSize = 0, [string]$Operation = '', [string]$Preposition = '', [string]$Target = '')
+        param([string]$Source = '', [int64]$FileDone = 0, [int64]$FileTotal = 0, [int64]$TotalDone = 0, [int64]$TotalSize = 0, [string]$Operation = '', [string]$Preposition = '', [string]$Target = '', [string]$Status = '')
         $result = Invoke-Host -Method 'salamander.ui.operationProgress.update' -Arguments @{
             progressId = $this.ProgressId; source = $Source; fileDone = $FileDone; fileTotal = $FileTotal
-            totalDone = $TotalDone; totalSize = $TotalSize; operation = $Operation; preposition = $Preposition; target = $Target
+            totalDone = $TotalDone; totalSize = $TotalSize; operation = $Operation; preposition = $Preposition; target = $Target; status = $Status
         }
         $result.continued
     }
@@ -691,6 +691,20 @@ $files | Add-Member ScriptMethod Hash {
     param([string]$Path)
     Invoke-Host -Method 'salamander.files.hash' -Arguments @{ path = $Path }
 }
+$checksum = [pscustomobject]@{}
+$checksum | Add-Member ScriptMethod Algorithms {
+    Invoke-Host -Method 'salamander.checksum.algorithms' -Arguments @{}
+}
+$checksum | Add-Member ScriptMethod HashFile {
+    param([string]$Path, [string[]]$Algorithms = @('SHA256'), [hashtable]$Options = $null)
+    $arguments = @{ path = $Path; algorithms = @($Algorithms) }
+    if ($null -ne $Options) {
+        foreach ($name in @('operation', 'status', 'target', 'totalDone', 'totalSize', 'cancelPath')) {
+            if ($Options.ContainsKey($name)) { $arguments[$name] = $Options[$name] }
+        }
+    }
+    Invoke-Host -Method 'salamander.checksum.hashFile' -Arguments $arguments
+}
 $application = [pscustomobject]@{}
 $application | Add-Member ScriptMethod Language {
     Invoke-Host -Method 'salamander.host.language' -Arguments @{}
@@ -712,6 +726,7 @@ $Salamander = [pscustomobject]@{
     storage = $storage
     file_operations = $fileOperations
     files = $files
+    checksum = $checksum
     icons = $icons
     file_system = $fileSystem
     sides = $sides

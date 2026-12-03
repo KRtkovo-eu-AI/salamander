@@ -6,9 +6,17 @@
 #include "checksum.rh2"
 #include "lang\lang.rh"
 #include "checksum.h"
+#include "checksum_service.h"
 #include "misc.h"
 #include "dialogs.h"
 #include "../../darkmode.h"
+
+#include <algorithm>
+#include <cstring>
+#include <memory>
+#include <new>
+#include <string>
+#include <vector>
 
 // ****************************************************************************
 
@@ -264,6 +272,198 @@ CPluginInterfaceAbstract* WINAPI SalamanderPluginEntry(CSalamanderPluginEntryAbs
     salamander->SetPluginHomePageURL("samandarin.net");
 
     return &PluginInterface;
+}
+
+namespace
+{
+const DWORD ChecksumServiceAlgorithmMasks[HT_COUNT] = {
+    SalamanderChecksumCrc32,
+    SalamanderChecksumMd5,
+    SalamanderChecksumSha1,
+    SalamanderChecksumSha256,
+    SalamanderChecksumSha512};
+
+const int ChecksumServiceDigestSizes[HT_COUNT] = {4, 16, 20, 32, 64};
+
+const THashFactory ChecksumServiceFactories[HT_COUNT] = {
+    CRCFactory,
+    MD5Factory,
+    SHA1Factory,
+    SHA256Factory,
+    SHA512Factory};
+
+BYTE* ChecksumServiceDigest(SalamanderChecksumHashResultV1* result, int index)
+{
+    switch (index)
+    {
+    case HT_CRC: return result->Crc32;
+    case HT_MD5: return result->Md5;
+    case HT_SHA1: return result->Sha1;
+    case HT_SHA256: return result->Sha256;
+    case HT_SHA512: return result->Sha512;
+    default: return NULL;
+    }
+}
+
+std::wstring ChecksumServiceIoPath(const wchar_t* path)
+{
+    std::wstring value(path != NULL ? path : L"");
+    if (value.compare(0, 4, L"\\\\?\\") == 0)
+        return value;
+
+    if (value.size() < 2 || value[1] != L':')
+    {
+        if (value.compare(0, 2, L"\\\\") != 0)
+        {
+            std::vector<wchar_t> fullPath(32768, L'\0');
+            const DWORD count = GetFullPathNameW(
+                value.c_str(), static_cast<DWORD>(fullPath.size()), &fullPath[0], NULL);
+            if (count == 0 || count >= fullPath.size())
+                return std::wstring();
+            value.assign(&fullPath[0], count);
+        }
+    }
+
+    if (value.compare(0, 2, L"\\\\") == 0)
+        return L"\\\\?\\UNC\\" + value.substr(2);
+    return L"\\\\?\\" + value;
+}
+
+DWORD HashFileWithChecksumAlgorithms(
+    const wchar_t* path,
+    DWORD algorithms,
+    SalamanderChecksumHashResultV1* result,
+    SalamanderChecksumProgressCallbackV1 progress,
+    void* progressContext)
+{
+    const DWORD supported = SalamanderChecksumCrc32 | SalamanderChecksumMd5 |
+                            SalamanderChecksumSha1 | SalamanderChecksumSha256 |
+                            SalamanderChecksumSha512;
+    if (path == NULL || path[0] == L'\0' || result == NULL || algorithms == 0 ||
+        (algorithms & ~supported) != 0 || result->StructSize < sizeof(*result))
+        return ERROR_INVALID_PARAMETER;
+
+    std::memset(result, 0, sizeof(*result));
+    result->StructSize = sizeof(*result);
+
+    const std::wstring ioPath = ChecksumServiceIoPath(path);
+    if (ioPath.empty())
+        return ERROR_INVALID_NAME;
+
+    HANDLE file = CreateFileW(ioPath.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
+                              OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    if (file == INVALID_HANDLE_VALUE)
+        return GetLastError();
+
+    DWORD error = ERROR_SUCCESS;
+    std::unique_ptr<CHashAlgo> calculators[HT_COUNT];
+    try
+    {
+        LARGE_INTEGER fileSize = {};
+        if (!GetFileSizeEx(file, &fileSize) || fileSize.QuadPart < 0)
+        {
+            error = GetLastError();
+            if (error == ERROR_SUCCESS)
+                error = ERROR_READ_FAULT;
+        }
+        else
+        {
+            result->FileSize = static_cast<ULONGLONG>(fileSize.QuadPart);
+            for (int index = 0; index < HT_COUNT && error == ERROR_SUCCESS; ++index)
+            {
+                if ((algorithms & ChecksumServiceAlgorithmMasks[index]) == 0)
+                    continue;
+                calculators[index].reset(ChecksumServiceFactories[index]());
+                if (calculators[index].get() == NULL)
+                    error = ERROR_NOT_ENOUGH_MEMORY;
+                else if (!calculators[index]->Init())
+                    error = ERROR_GEN_FAILURE;
+            }
+
+            std::vector<char> buffer(1024 * 1024);
+            ULONGLONG done = 0;
+            if (error == ERROR_SUCCESS && progress != NULL &&
+                !progress(progressContext, 0, result->FileSize))
+                error = ERROR_CANCELLED;
+            while (error == ERROR_SUCCESS && done < result->FileSize)
+            {
+                const DWORD ask = static_cast<DWORD>(std::min<ULONGLONG>(
+                    buffer.size(), result->FileSize - done));
+                DWORD read = 0;
+                if (!ReadFile(file, &buffer[0], ask, &read, NULL))
+                {
+                    error = GetLastError();
+                    if (error == ERROR_SUCCESS)
+                        error = ERROR_READ_FAULT;
+                    break;
+                }
+                if (read == 0)
+                {
+                    error = ERROR_READ_FAULT;
+                    break;
+                }
+                for (int index = 0; index < HT_COUNT; ++index)
+                {
+                    if (calculators[index].get() != NULL &&
+                        !calculators[index]->Update(&buffer[0], read))
+                    {
+                        error = ERROR_GEN_FAILURE;
+                        break;
+                    }
+                }
+                done += read;
+                if (error == ERROR_SUCCESS && progress != NULL &&
+                    !progress(progressContext, done, result->FileSize))
+                    error = ERROR_CANCELLED;
+            }
+
+            if (error == ERROR_SUCCESS)
+            {
+                for (int index = 0; index < HT_COUNT; ++index)
+                {
+                    if (calculators[index].get() == NULL)
+                        continue;
+                    BYTE* digest = ChecksumServiceDigest(result, index);
+                    if (!calculators[index]->Finalize() ||
+                        calculators[index]->GetDigest(
+                            reinterpret_cast<char*>(digest),
+                            static_cast<DWORD>(ChecksumServiceDigestSizes[index])) !=
+                            ChecksumServiceDigestSizes[index])
+                    {
+                        error = ERROR_GEN_FAILURE;
+                        break;
+                    }
+                }
+            }
+            if (error == ERROR_SUCCESS && progress != NULL &&
+                !progress(progressContext, result->FileSize, result->FileSize))
+                error = ERROR_CANCELLED;
+        }
+    }
+    catch (const std::bad_alloc&)
+    {
+        error = ERROR_NOT_ENOUGH_MEMORY;
+    }
+    catch (...)
+    {
+        error = ERROR_GEN_FAILURE;
+    }
+    CloseHandle(file);
+    if (error != ERROR_SUCCESS)
+        result->FileSize = 0;
+    return error;
+}
+} // namespace
+
+extern "C" DWORD WINAPI SalamanderChecksumHashFileV1(
+    const wchar_t* path,
+    DWORD algorithms,
+    SalamanderChecksumHashResultV1* result,
+    SalamanderChecksumProgressCallbackV1 progress,
+    void* progressContext)
+{
+    return HashFileWithChecksumAlgorithms(
+        path, algorithms, result, progress, progressContext);
 }
 
 // ****************************************************************************

@@ -3968,6 +3968,11 @@ public:
     // Appended so older plug-ins retain the complete vtable prefix.
     virtual void* WINAPI OpenOperationProgressEx(const char* title,
                                                  BOOL showStatus) = 0;
+
+    // Updates the optional status label for an external file-operation
+    // progress session. Appended to preserve older plug-in vtable prefixes.
+    virtual BOOL WINAPI UpdateOperationProgressStatus(void* session,
+                                                      const char* status) = 0;
 };
 
 #ifdef _MSC_VER

@@ -2296,7 +2296,12 @@ CProgressDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
                 buf[0] = 0;
                 char num1[100];
                 char num2[100];
-                if (Script != NULL)
+                const BOOL hasExternalStatus =
+                    Script != NULL && Script->ExternalProgress != NULL &&
+                    Script->ShowStatus &&
+                    GetExternalOperationProgressStatus(
+                        Script->ExternalProgress, buf, sizeof(buf));
+                if (!hasExternalStatus && Script != NULL)
                 {
                     CQuadWord transferredFileSize, transferSpeed, progressSize, progressSpeed;
                     BOOL useSpeedLimit;

@@ -976,22 +976,6 @@ function Show-SameFilesMessage {
     [void]$Salamander.ui.MessageBox($Message, [string]$Text.errorTitle, 'OK', $Icon)
 }
 
-function Get-WindowsPowerShell {
-    $candidate = ''
-    if (-not [string]::IsNullOrWhiteSpace([string]$env:SystemRoot)) {
-        $candidate = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    }
-    if (-not [string]::IsNullOrWhiteSpace($candidate) -and [IO.File]::Exists($candidate)) {
-        return $candidate
-    }
-    return 'powershell.exe'
-}
-
-function Format-QuotedArgument {
-    param([string]$Value)
-    return '"' + ([string]$Value).Replace('"', '') + '"'
-}
-
 function ConvertTo-ProgressInt {
     param([long]$Value)
     if ($Value -lt 0) { return 0 }
@@ -1011,10 +995,10 @@ function Test-ProgressCancelled {
 }
 
 function Update-SearchProgress {
-    param($Progress, [string]$Path, [int64]$FileDone, [int64]$FileTotal, [int64]$TotalDone, [int64]$TotalSize, [string]$Operation, [string]$Target)
+    param($Progress, [string]$Path, [int64]$FileDone, [int64]$FileTotal, [int64]$TotalDone, [int64]$TotalSize, [string]$Operation, [string]$Target, [string]$Status = '')
     if ($null -eq $Progress) { return $true }
     try {
-        $continued = $Progress.Update($Path, $FileDone, $FileTotal, $TotalDone, $TotalSize, $Operation, '', $Target)
+        $continued = $Progress.Update($Path, $FileDone, $FileTotal, $TotalDone, $TotalSize, $Operation, '', $Target, $Status)
         if ($continued -eq $false) { return $false }
     } catch { }
     return -not (Test-ProgressCancelled $Progress)
@@ -1155,7 +1139,7 @@ function Repair-ProtectedDuplicates {
             return 'skipped'
         }
         $opened = $true
-        [void](Update-SearchProgress $Progress '' 0 0 0 0 ([string]$Text.protectedRead) '')
+        [void](Update-SearchProgress $Progress '' 0 0 0 0 ([string]$Text.searchTitle) '' ([string]$Text.protectedRead))
         if (Test-ProgressCancelled $Progress) { return 'cancelled' }
 
         $byHash = New-Object 'System.Collections.Generic.Dictionary[string,System.Collections.Generic.List[string]]'
@@ -1226,7 +1210,7 @@ function Repair-ProtectedDuplicates {
             $path = [string]$item.path
             $fileSize = [int64]$item.size
             if ($fileSize -lt 0) { $fileSize = [int64]0 }
-            if (-not (Update-SearchProgress $Progress $path 0 $fileSize 0 0 ([string]$Text.protectedRead) '')) { return 'cancelled' }
+            if (-not (Update-SearchProgress $Progress $path 0 $fileSize 0 0 ([string]$Text.searchTitle) '' ([string]$Text.protectedRead))) { return 'cancelled' }
             if ($known.Contains($path)) {
                 if ([int64]$item.size -ge 0) { [void]$matchSizes.Add([int64]$item.size) }
                 continue
@@ -1249,7 +1233,7 @@ function Repair-ProtectedDuplicates {
                 $path = Get-ComparablePath ([string](Get-ObjectProperty $row 'path'))
                 if ([string]::IsNullOrWhiteSpace($path) -or $known.Contains($path)) { continue }
                 if (Test-ProgressCancelled $Progress) { return 'cancelled' }
-                if (-not (Update-SearchProgress $Progress $path 0 $size 0 0 ([string]$Text.protectedRead) '')) { return 'cancelled' }
+                if (-not (Update-SearchProgress $Progress $path 0 $size 0 0 ([string]$Text.searchTitle) '' ([string]$Text.protectedRead))) { return 'cancelled' }
                 $hashed = $null
                 try { $hashed = $filesApi.Hash($path) } catch { $hashed = $null }
                 $hashError = Get-HostError $hashed
@@ -1303,55 +1287,71 @@ function Repair-ProtectedDuplicates {
 }
 
 function Wait-ForDuplicateSearch {
-    param([string]$DataDir, $Text, $Process, $Roots)
+    param([string]$DataDir, $Text, $Roots)
     $progress = $null
     try {
-        $progress = $Salamander.ui.OperationProgress([string]$Text.searchTitle, $false)
+        $progress = $Salamander.ui.OperationProgress([string]$Text.searchTitle, $true)
     } catch { $progress = $null }
-    if ($null -eq $progress) { return }
     $cancelled = $false
     $repair = 'ok'
     try {
-        while ($true) {
-            Sync-ScanPause $DataDir $progress
-            $exited = $false
-            try {
-                if ($null -ne $Process) { $exited = [bool]$Process.HasExited }
-            } catch { $exited = $true }
-            $status = $null
-            try { $status = Read-ScanStatus $DataDir } catch { $status = $null }
-            $state = [string](Get-ObjectProperty $status 'state')
-            if ($exited -or (-not [string]::IsNullOrWhiteSpace($state) -and $state -ne 'running')) { break }
-            $phase = [string](Get-ObjectProperty $status 'phase')
-            $scanned = Get-Number (Get-ObjectProperty $status 'scanned')
-            $total = Get-Number (Get-ObjectProperty $status 'total')
-            $fileDone = Get-Number (Get-ObjectProperty $status 'fileDone')
-            $fileSize = Get-Number (Get-ObjectProperty $status 'fileSize')
-            $doneBytes = Get-Number (Get-ObjectProperty $status 'doneBytes')
-            $totalBytes = Get-Number (Get-ObjectProperty $status 'totalBytes')
-            $path = [string](Get-ObjectProperty $status 'path')
-            $root = [string](Get-ObjectProperty $status 'root')
-            $totalDone = [int64]0
-            $totalSize = [int64]0
-            if ($phase -eq 'hashing' -and $totalBytes -gt 0) {
-                $totalDone = $doneBytes
-                $totalSize = $totalBytes
-            } elseif ($phase -eq 'hashing' -and $total -gt 0) {
-                $totalDone = $scanned
-                $totalSize = $total
-            }
-            if (-not (Update-SearchProgress $progress $path $fileDone $fileSize $totalDone $totalSize ([string]$Text.searchTitle) $root)) {
-                $cancelled = $true
-                break
-            }
-            Start-Sleep -Milliseconds 200
+        $checksumApi = Get-ObjectProperty $Salamander 'checksum'
+        $progressOperation = [string](Get-ObjectProperty $Text 'searchTitle')
+        $listingStatus = [string](Get-ObjectProperty $Text 'listingOperation')
+        $hashingStatus = [string](Get-ObjectProperty $Text 'hashOperation')
+        $matchingStatus = [string](Get-ObjectProperty $Text 'matchingOperation')
+        if ([string]::IsNullOrWhiteSpace($listingStatus)) { $listingStatus = 'Listing files' }
+        if ([string]::IsNullOrWhiteSpace($hashingStatus)) { $hashingStatus = 'Hashing SHA-256 + SHA-512' }
+        if ([string]::IsNullOrWhiteSpace($matchingStatus)) { $matchingStatus = 'Comparing hashes' }
+        $cancelPath = Join-Path $DataDir 'cancel.flag'
+        $hashProvider = $null
+        if ($null -ne $checksumApi) {
+            $hashProvider = {
+                param([string]$Path, [int64]$Length, [int64]$TotalDone,
+                      [int64]$TotalSize, [string]$Root)
+                $options = @{
+                    operation = $progressOperation
+                    status = $hashingStatus
+                    target = $Root
+                    totalDone = $TotalDone
+                    totalSize = $TotalSize
+                    cancelPath = $cancelPath
+                }
+                $checksumApi.HashFile($Path, @('SHA256', 'SHA512'), $options)
+            }.GetNewClosure()
         }
-        if (-not $cancelled) {
-            $status = $null
-            try { $status = Read-ScanStatus $DataDir } catch { $status = $null }
-            if ([string](Get-ObjectProperty $status 'state') -eq 'complete') {
-                $repair = Repair-ProtectedDuplicates $DataDir $Text $Roots $progress
+        $scanArguments = @{
+            DataDir = $DataDir
+            Progress = $progress
+            HashProvider = $hashProvider
+            ProgressOperation = $progressOperation
+            ListingStatus = $listingStatus
+            HashingStatus = $hashingStatus
+            MatchingStatus = $matchingStatus
+        }
+        $scanPath = Join-Path $PSScriptRoot 'scan.ps1'
+        try {
+            & $scanPath @scanArguments
+        } catch {
+            $detail = Limit-Utf8Text ([string]$_.Exception.Message) 400
+            $failed = $null
+            try { $failed = Read-ScanStatus $DataDir } catch { $failed = $null }
+            if ([string](Get-ObjectProperty $failed 'state') -ne 'failed') {
+                $rootText = [string](Get-ObjectProperty $failed 'root')
+                if ([string]::IsNullOrWhiteSpace($rootText)) {
+                    $rootText = [string]::Join(' | ', [string[]](ConvertTo-ItemArray $Roots))
+                }
+                Write-ScanStatusFile $DataDir $rootText 'failed' 'failed' 0 0 $detail $PID
             }
+        }
+        $status = $null
+        try { $status = Read-ScanStatus $DataDir } catch { $status = $null }
+        $state = [string](Get-ObjectProperty $status 'state')
+        if ($state -eq 'cancelled' -or (Test-ProgressCancelled $progress)) {
+            $cancelled = $true
+        }
+        if (-not $cancelled -and $state -eq 'complete') {
+            $repair = Repair-ProtectedDuplicates $DataDir $Text $Roots $progress
         }
     } finally {
         if ($cancelled -and [IO.Directory]::Exists($DataDir)) {
@@ -1404,14 +1404,8 @@ function Wait-ForDuplicateSearch {
         $detail = [string](Get-ObjectProperty $status 'message')
         if ([string]::IsNullOrWhiteSpace($detail)) { $detail = [string]$Text.scanCancelled }
         Show-SameFilesMessage $Text (Format-Text ([string]$Text.scanFailed) @($detail)) 'Error'
-    } elseif ($null -ne $Process -and $Process.HasExited -and $state -eq 'running') {
-        Write-ScanStatusFile $DataDir ([string](Get-ObjectProperty $status 'root')) `
-            'failed' 'failed' 0 0 ([string]$Text.scanCancelled) 0
-        Show-SameFilesMessage $Text (Format-Text ([string]$Text.scanFailed) @([string]$Text.scanCancelled)) 'Error'
     }
-    $finished = $true
-    try { if ($null -ne $Process) { $finished = [bool]$Process.HasExited } } catch { $finished = $true }
-    if ($finished) { Close-ScanWorkspace $DataDir }
+    if ($state -ne 'running') { Close-ScanWorkspace $DataDir }
 }
 
 function Start-DuplicateSearch {
@@ -1450,28 +1444,8 @@ function Start-DuplicateSearch {
     if ([IO.File]::Exists($cancelPath)) { [IO.File]::Delete($cancelPath) }
     Write-AtomicText (Join-Path $dataDir 'request.json') (ConvertTo-RootRequest $normalized.ToArray())
     Write-GroupsFile $dataDir $display @()
-    Write-ScanStatusFile $dataDir $display 'running' 'listing' 0 0 '' 0
-    $scriptPath = Join-Path $PSScriptRoot 'scan.ps1'
-    $start = New-Object Diagnostics.ProcessStartInfo
-    $start.FileName = Get-WindowsPowerShell
-    $start.Arguments = '-NoProfile -File ' + (Format-QuotedArgument $scriptPath) +
-        ' -DataDir ' + (Format-QuotedArgument $dataDir)
-    $start.UseShellExecute = $false
-    $start.CreateNoWindow = $true
-    $start.WorkingDirectory = $PSScriptRoot
-    $process = $null
-    try { $process = [Diagnostics.Process]::Start($start) }
-    catch {
-        Write-ScanStatusFile $dataDir $display 'failed' 'failed' 0 0 $_.Exception.Message 0
-        Show-SameFilesMessage $Text (Format-Text ([string]$Text.scanFailed) @($_.Exception.Message)) 'Error'
-        return
-    }
-    if ($null -eq $process) {
-        Write-ScanStatusFile $dataDir $display 'failed' 'failed' 0 0 ([string]$Text.scanCancelled) 0
-        Show-SameFilesMessage $Text (Format-Text ([string]$Text.scanFailed) @([string]$Text.scanCancelled)) 'Error'
-        return
-    }
-    Wait-ForDuplicateSearch $dataDir $Text $process $normalized.ToArray()
+    Write-ScanStatusFile $dataDir $display 'running' 'listing' 0 0 '' $PID
+    Wait-ForDuplicateSearch $dataDir $Text $normalized.ToArray()
 }
 
 function Stop-DuplicateSearch {

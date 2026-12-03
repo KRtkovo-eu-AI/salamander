@@ -24,6 +24,7 @@ STRINGS = (
     "folderHint", "firstFolder", "secondFolder", "browse",
     "ok", "cancel", "needFolder", "sameFolder",
     "protectedRead", "protectedSkipped", "lockedFiles",
+    "listingOperation", "hashOperation", "matchingOperation",
 )
 
 
@@ -77,8 +78,12 @@ def main():
     require(main_script, "OperationProgress",
             "the search must open the file-operation progress dialog")
     require(main_script,
-            "OperationProgress([string]$Text.searchTitle, $false)",
-            "Same Files must hide transfer-only status through its per-session API option")
+            "OperationProgress([string]$Text.searchTitle, $true)",
+            "Same Files must show its operation-specific status in the native dialog")
+    require(main_script, "checksum.HashFile",
+            "Same Files must use the Salamatrix Checksum capability for candidate hashes")
+    require(main_script, "cancelPath = $cancelPath",
+            "the native hash worker must observe the Same Files stop flag")
     require(main_script, "pause.flag",
             "pause in the progress dialog must reach the scanner")
     require(main_script, "if ($null -eq $progress) { return }",
@@ -135,6 +140,10 @@ def main():
             "the scanner must wait while the progress dialog is paused")
     require(scan_script, "fileDone",
             "the scanner must report progress inside the current file")
+    require(scan_script, "$script:HashProvider",
+            "the scanner must accept the Salamatrix checksum provider")
+    require(scan_script, "Get-ScanOperationText",
+            "the status file and operation dialog must identify the active scan phase")
     require(scan_script, "$script:HashBuffer",
             "the scanner must reuse one hash buffer")
     require(scan_script, "$script:Sha256Algorithm",

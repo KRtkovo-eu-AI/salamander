@@ -444,6 +444,7 @@ class OperationProgress {
       operation: String(values.operation ?? ""),
       preposition: String(values.preposition ?? ""),
       target: String(values.target ?? ""),
+      status: String(values.status ?? ""),
     });
     return result.continued !== false;
   }
@@ -645,6 +646,21 @@ const files = {
   }),
   hash: (path) => hostCall("salamander.files.hash", { path: String(path) }),
 };
+const checksum = {
+  algorithms: () => hostCall("salamander.checksum.algorithms", {}),
+  hashFile: (path, algorithms = ["SHA256"], options = {}) => {
+    const values = {
+      path: String(path),
+      algorithms: Array.isArray(algorithms)
+        ? algorithms.map((name) => String(name))
+        : [String(algorithms)],
+    };
+    for (const key of ["operation", "status", "target", "totalDone", "totalSize", "cancelPath"]) {
+      if (options && Object.prototype.hasOwnProperty.call(options, key)) values[key] = options[key];
+    }
+    return hostCall("salamander.checksum.hashFile", values);
+  },
+};
 const icons = {
   lookup(paths, size = 16, fallback = true) {
     const payload = { size: Number(size), fallback: !!fallback };
@@ -705,6 +721,7 @@ const Salamander = {
   fileOperations,
   file_operations: fileOperations,
   files,
+  checksum,
   icons,
   fileSystem: {
     addItem: (id, name, options = {}) => hostCall(

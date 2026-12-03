@@ -852,6 +852,10 @@ BOOL UpdateExternalOperationProgress(CExternalProgressSnapshot* session, const c
                                      unsigned __int64 totalDone, unsigned __int64 totalSize);
 BOOL ExternalOperationProgressPaused(CExternalProgressSnapshot* session);
 BOOL ExternalOperationProgressCancelled(CExternalProgressSnapshot* session);
+BOOL UpdateExternalOperationProgressStatus(CExternalProgressSnapshot* session,
+                                            const char* status);
+BOOL GetExternalOperationProgressStatus(CExternalProgressSnapshot* session,
+                                        char* status, DWORD statusCapacity);
 void CloseExternalOperationProgress(CExternalProgressSnapshot* session);
 
 //

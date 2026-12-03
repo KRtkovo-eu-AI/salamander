@@ -29,11 +29,15 @@
 #include "salamatrix_settings.h"
 #include "../shared/salamatrix_thread_join.h"
 #include "../shared/webviewviewer/native_viewer.h"
+#include "../checksum/checksum_service.h"
 #include "../../darkmode.h"
 
 #include <algorithm>
+#include <bcrypt.h>
 #include <memory>
 #include <sstream>
+
+#pragma comment(lib, "bcrypt.lib")
 
 #ifndef DROPEFFECT_COPY
 #define DROPEFFECT_COPY 1
@@ -251,6 +255,8 @@ static const char* RuntimeCapabilityForMethod(const std::string& method)
         return "commands";
     if (StartsWith(method, "salamander.icons."))
         return "icons";
+    if (StartsWith(method, "salamander.checksum."))
+        return "files.read";
     if (StartsWith(method, "salamander.fileOperations."))
         return "file-operations";
     if (StartsWith(method, "salamander.files."))
@@ -5895,6 +5901,394 @@ static std::string PathOperationJson(const CSalamanderPathOperationResult& opera
            ",\"rejected\":" + std::to_string(operation.Rejected) + "}";
 }
 
+namespace
+{
+enum ChecksumHashIndex
+{
+    ChecksumHashCrc32,
+    ChecksumHashMd5,
+    ChecksumHashSha1,
+    ChecksumHashSha256,
+    ChecksumHashSha512,
+    ChecksumHashCount
+};
+
+const DWORD ChecksumHashMasks[ChecksumHashCount] = {
+    SalamanderChecksumCrc32,
+    SalamanderChecksumMd5,
+    SalamanderChecksumSha1,
+    SalamanderChecksumSha256,
+    SalamanderChecksumSha512};
+
+const char* ChecksumHashNames[ChecksumHashCount] = {
+    "CRC32", "MD5", "SHA1", "SHA256", "SHA512"};
+
+const DWORD ChecksumHashSizes[ChecksumHashCount] = {4, 16, 20, 32, 64};
+
+BYTE* ChecksumHashDigest(SalamanderChecksumHashResultV1* result, int index)
+{
+    switch (index)
+    {
+    case ChecksumHashCrc32: return result->Crc32;
+    case ChecksumHashMd5: return result->Md5;
+    case ChecksumHashSha1: return result->Sha1;
+    case ChecksumHashSha256: return result->Sha256;
+    case ChecksumHashSha512: return result->Sha512;
+    default: return NULL;
+    }
+}
+
+const BYTE* ChecksumHashDigest(const SalamanderChecksumHashResultV1& result,
+                               int index)
+{
+    return ChecksumHashDigest(
+        const_cast<SalamanderChecksumHashResultV1*>(&result), index);
+}
+
+std::string ChecksumHashHex(const BYTE* bytes, DWORD length)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    std::string text;
+    text.reserve(static_cast<size_t>(length) * 2);
+    for (DWORD index = 0; index < length; ++index)
+    {
+        text.push_back(digits[(bytes[index] >> 4) & 15]);
+        text.push_back(digits[bytes[index] & 15]);
+    }
+    return text;
+}
+
+bool ParseChecksumHashName(const std::string& input, int* index)
+{
+    std::string normalized;
+    normalized.reserve(input.size());
+    for (size_t position = 0; position < input.size(); ++position)
+    {
+        const unsigned char value = static_cast<unsigned char>(input[position]);
+        if (value >= 'a' && value <= 'z')
+            normalized.push_back(static_cast<char>(value - 'a' + 'A'));
+        else if ((value >= 'A' && value <= 'Z') ||
+                 (value >= '0' && value <= '9'))
+            normalized.push_back(static_cast<char>(value));
+    }
+    for (int candidate = 0; candidate < ChecksumHashCount; ++candidate)
+    {
+        if (normalized == ChecksumHashNames[candidate])
+        {
+            if (index != NULL)
+                *index = candidate;
+            return true;
+        }
+    }
+    return false;
+}
+
+struct ChecksumPluginService
+{
+    HMODULE Module;
+    SalamanderChecksumHashFileV1Function HashFile;
+
+    ChecksumPluginService() : Module(NULL), HashFile(NULL) {}
+    ~ChecksumPluginService()
+    {
+        if (Module != NULL)
+            FreeLibrary(Module);
+    }
+
+    bool IsAvailable() const { return HashFile != NULL; }
+
+    bool Open()
+    {
+        if (!GetModuleHandleExA(0, "checksum.spl", &Module))
+            return false;
+        HashFile = reinterpret_cast<SalamanderChecksumHashFileV1Function>(
+            GetProcAddress(Module, SALAMANDER_CHECKSUM_HASH_FILE_V1));
+        if (HashFile == NULL)
+        {
+            FreeLibrary(Module);
+            Module = NULL;
+        }
+        return HashFile != NULL;
+    }
+
+    ChecksumPluginService(const ChecksumPluginService&) = delete;
+    ChecksumPluginService& operator=(const ChecksumPluginService&) = delete;
+};
+
+std::wstring ExtendedChecksumPath(const std::wstring& path)
+{
+    if (path.compare(0, 4, L"\\\\?\\") == 0)
+        return path;
+    if (path.compare(0, 2, L"\\\\") == 0)
+        return L"\\\\?\\UNC\\" + path.substr(2);
+    return L"\\\\?\\" + path;
+}
+
+struct ChecksumProgressContext
+{
+    CSalamanderGeneralAbstract* General;
+    void* Progress;
+    std::string Operation;
+    std::string Source;
+    std::string Target;
+    std::string Status;
+    std::wstring CancelPath;
+    ULONGLONG TotalDone;
+    ULONGLONG TotalSize;
+    ULONGLONG LastReportedBytes;
+    DWORD LastProgressTick;
+    DWORD LastCancelTick;
+    BOOL HasReported;
+
+    ChecksumProgressContext()
+        : General(NULL), Progress(NULL), TotalDone(0), TotalSize(0),
+          LastReportedBytes(0), LastProgressTick(0), LastCancelTick(0),
+          HasReported(FALSE)
+    {
+    }
+};
+
+BOOL ChecksumProgressCancelled(ChecksumProgressContext* context)
+{
+    if (context == NULL)
+        return TRUE;
+    if (context->Progress != NULL && context->General != NULL &&
+        context->General->OperationProgressCancelled(context->Progress))
+        return TRUE;
+    const DWORD now = GetTickCount();
+    if (!context->CancelPath.empty() &&
+        (context->LastCancelTick == 0 || now - context->LastCancelTick >= 100))
+    {
+        context->LastCancelTick = now;
+        if (GetFileAttributesW(context->CancelPath.c_str()) != INVALID_FILE_ATTRIBUTES)
+            return TRUE;
+    }
+    return FALSE;
+}
+
+BOOL WINAPI ReportChecksumProgress(void* rawContext, ULONGLONG fileDone,
+                                   ULONGLONG fileTotal)
+{
+    ChecksumProgressContext* context =
+        static_cast<ChecksumProgressContext*>(rawContext);
+    if (context == NULL)
+        return FALSE;
+    if (ChecksumProgressCancelled(context))
+        return FALSE;
+    while (context->Progress != NULL && context->General != NULL &&
+           context->General->OperationProgressPaused(context->Progress))
+    {
+        Sleep(50);
+        if (ChecksumProgressCancelled(context))
+            return FALSE;
+    }
+    if (context->Progress == NULL || context->General == NULL)
+        return TRUE;
+
+    const DWORD now = GetTickCount();
+    const BOOL first = fileDone == 0;
+    const BOOL final = fileDone >= fileTotal;
+    const BOOL timeDue = !context->HasReported || now - context->LastProgressTick >= 100;
+    const BOOL bytesDue = !context->HasReported ||
+                          fileDone - context->LastReportedBytes >= 16 * 1024 * 1024;
+    if (!first && !final && !timeDue && !bytesDue)
+        return TRUE;
+
+    const ULONGLONG totalDone =
+        context->TotalDone > static_cast<ULONGLONG>(-1) - fileDone
+            ? static_cast<ULONGLONG>(-1)
+            : context->TotalDone + fileDone;
+    const BOOL continued = context->General->UpdateOperationProgress(
+        context->Progress, context->Operation.c_str(), context->Source.c_str(), "",
+        context->Target.c_str(), fileDone, fileTotal, totalDone, context->TotalSize);
+    const BOOL statusUpdated = context->General->UpdateOperationProgressStatus(
+        context->Progress, context->Status.c_str());
+    context->LastReportedBytes = fileDone;
+    context->LastProgressTick = now;
+    context->HasReported = TRUE;
+    return continued && statusUpdated;
+}
+
+DWORD HashFileWithCng(const std::wstring& path, DWORD algorithms,
+                      SalamanderChecksumHashResultV1* result,
+                      SalamanderChecksumProgressCallbackV1 progress,
+                      void* progressContext)
+{
+    if ((algorithms & ~(SalamanderChecksumSha256 | SalamanderChecksumSha512)) != 0)
+        return ERROR_NOT_SUPPORTED;
+    const std::wstring ioPath = ExtendedChecksumPath(path);
+    HANDLE file = CreateFileW(ioPath.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
+                              OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    if (file == INVALID_HANDLE_VALUE)
+        return GetLastError();
+
+    BCRYPT_ALG_HANDLE providers[ChecksumHashCount] = {};
+    BCRYPT_HASH_HANDLE hashes[ChecksumHashCount] = {};
+    DWORD error = ERROR_SUCCESS;
+    LARGE_INTEGER fileSize = {};
+    if (!GetFileSizeEx(file, &fileSize) || fileSize.QuadPart < 0)
+    {
+        error = GetLastError();
+        if (error == ERROR_SUCCESS)
+            error = ERROR_READ_FAULT;
+    }
+    else
+        result->FileSize = static_cast<ULONGLONG>(fileSize.QuadPart);
+
+    for (int index = ChecksumHashSha256;
+         index <= ChecksumHashSha512 && error == ERROR_SUCCESS; ++index)
+    {
+        if ((algorithms & ChecksumHashMasks[index]) == 0)
+            continue;
+        const wchar_t* name = index == ChecksumHashSha256
+                                  ? BCRYPT_SHA256_ALGORITHM
+                                  : BCRYPT_SHA512_ALGORITHM;
+        NTSTATUS status = BCryptOpenAlgorithmProvider(&providers[index], name, NULL, 0);
+        if (status >= 0)
+            status = BCryptCreateHash(providers[index], &hashes[index], NULL, 0,
+                                     NULL, 0, 0);
+        if (status < 0)
+            error = ERROR_GEN_FAILURE;
+    }
+
+    try
+    {
+        std::vector<BYTE> buffer(1024 * 1024);
+        ULONGLONG done = 0;
+        if (error == ERROR_SUCCESS && progress != NULL &&
+            !progress(progressContext, 0, result->FileSize))
+            error = ERROR_CANCELLED;
+        while (error == ERROR_SUCCESS && done < result->FileSize)
+        {
+            const DWORD ask = static_cast<DWORD>(std::min<ULONGLONG>(
+                buffer.size(), result->FileSize - done));
+            DWORD read = 0;
+            if (!ReadFile(file, &buffer[0], ask, &read, NULL))
+            {
+                error = GetLastError();
+                if (error == ERROR_SUCCESS)
+                    error = ERROR_READ_FAULT;
+                break;
+            }
+            if (read == 0)
+            {
+                error = ERROR_READ_FAULT;
+                break;
+            }
+            for (int index = ChecksumHashSha256;
+                 index <= ChecksumHashSha512; ++index)
+            {
+                if (hashes[index] != NULL &&
+                    BCryptHashData(hashes[index], &buffer[0], read, 0) < 0)
+                {
+                    error = ERROR_GEN_FAILURE;
+                    break;
+                }
+            }
+            done += read;
+            if (error == ERROR_SUCCESS && progress != NULL &&
+                !progress(progressContext, done, result->FileSize))
+                error = ERROR_CANCELLED;
+        }
+    }
+    catch (const std::bad_alloc&)
+    {
+        error = ERROR_NOT_ENOUGH_MEMORY;
+    }
+    catch (...)
+    {
+        error = ERROR_GEN_FAILURE;
+    }
+
+    if (error == ERROR_SUCCESS)
+    {
+        for (int index = ChecksumHashSha256;
+             index <= ChecksumHashSha512 && error == ERROR_SUCCESS; ++index)
+        {
+            if (hashes[index] == NULL)
+                continue;
+            BYTE* digest = ChecksumHashDigest(result, index);
+            if (BCryptFinishHash(hashes[index], digest, ChecksumHashSizes[index], 0) < 0)
+                error = ERROR_GEN_FAILURE;
+        }
+    }
+    if (error == ERROR_SUCCESS && progress != NULL &&
+        !progress(progressContext, result->FileSize, result->FileSize))
+        error = ERROR_CANCELLED;
+
+    for (int index = 0; index < ChecksumHashCount; ++index)
+    {
+        if (hashes[index] != NULL)
+            BCryptDestroyHash(hashes[index]);
+        if (providers[index] != NULL)
+            BCryptCloseAlgorithmProvider(providers[index], 0);
+    }
+    CloseHandle(file);
+    if (error != ERROR_SUCCESS)
+        result->FileSize = 0;
+    return error;
+}
+
+std::string ChecksumAlgorithmsJson()
+{
+    ChecksumPluginService service;
+    const BOOL useChecksum = service.Open();
+    std::string response = std::string("{\"ok\":true,\"provider\":\"") +
+                           (useChecksum ? "checksum" : "native") +
+                           "\",\"algorithms\":[";
+    if (useChecksum)
+    {
+        response += "\"CRC32\",\"MD5\",\"SHA1\",\"SHA256\",\"SHA512\"]}";
+    }
+    else
+        response += "\"SHA256\",\"SHA512\"]}";
+    return response;
+}
+
+std::string ChecksumHashResultJson(
+    DWORD error, const char* provider, const std::vector<int>& algorithms,
+    const SalamanderChecksumHashResultV1& result)
+{
+    std::string response = std::string("{\"ok\":true,\"error\":") +
+                           std::to_string(error) + ",\"provider\":\"" + provider +
+                           "\",\"size\":\"" + std::to_string(result.FileSize) +
+                           "\",\"hashes\":{";
+    bool first = true;
+    if (error == ERROR_SUCCESS)
+    {
+        for (size_t position = 0; position < algorithms.size(); ++position)
+        {
+            const int index = algorithms[position];
+            if (!first)
+                response += ",";
+            first = false;
+            response += std::string("\"") + ChecksumHashNames[index] + "\":\"" +
+                        ChecksumHashHex(ChecksumHashDigest(result, index),
+                                        ChecksumHashSizes[index]) + "\"";
+        }
+    }
+    response += "}";
+    if (error == ERROR_SUCCESS)
+    {
+        for (size_t position = 0; position < algorithms.size(); ++position)
+        {
+            const int index = algorithms[position];
+            if (index == ChecksumHashSha256 || index == ChecksumHashSha512)
+            {
+                response += std::string(",\"") +
+                            (index == ChecksumHashSha256 ? "sha256" : "sha512") +
+                            "\":\"" + ChecksumHashHex(
+                                ChecksumHashDigest(result, index),
+                                ChecksumHashSizes[index]) + "\"";
+            }
+        }
+    }
+    response += "}";
+    return response;
+}
+
+} // namespace
+
 BOOL WINAPI PackageManager::HostDispatch(
     void* context, Runtime::Protocol::MessageType type, ULONGLONG requestId,
     const char* payloadJson, char* resultJson, DWORD resultCapacity, DWORD* resultLength)
@@ -5910,7 +6304,7 @@ BOOL WINAPI PackageManager::HostDispatch(
     PackageManager* owner = package->Owner;
     if (type == Runtime::Protocol::MessageHello)
         return CopyResult(
-            "{\"ok\":true,\"protocol\":1,\"services\":[\"commands\",\"fileOperations\",\"icons\",\"fileSystem\",\"sides\",\"storage\",\"ui\",\"events\",\"runtimes\"]}",
+            "{\"ok\":true,\"protocol\":1,\"services\":[\"commands\",\"fileOperations\",\"icons\",\"checksum\",\"fileSystem\",\"sides\",\"storage\",\"ui\",\"events\",\"runtimes\"]}",
             resultJson, resultCapacity, resultLength);
     if (type != Runtime::Protocol::MessageCall)
         return FALSE;
@@ -5931,8 +6325,10 @@ BOOL WINAPI PackageManager::HostDispatch(
          method == "salamander.fileSystem.removeItem" ||
          method == "salamander.fileSystem.removeItems") &&
         package->FileSystemListing;
+    const BOOL backgroundChecksumHash =
+        method == "salamander.checksum.hashFile";
     if (CurrentMainThreadDispatch == NULL && owner->General != NULL &&
-        !backgroundFileSystemItem)
+        !backgroundFileSystemItem && !backgroundChecksumHash)
     {
         MainThreadDispatch call = {
             context, type, requestId, payloadJson,
@@ -6848,6 +7244,216 @@ BOOL WINAPI PackageManager::HostDispatch(
         response += std::string("],\"nextOffset\":") + std::to_string(nextOffset) +
                     ",\"more\":" + (error == ERROR_SUCCESS && nextOffset < total ? "true}" : "false}");
         return CopyResult(response, resultJson, resultCapacity, resultLength);
+    }
+    if (method == "salamander.checksum.algorithms")
+        return CopyResult(ChecksumAlgorithmsJson(), resultJson, resultCapacity, resultLength);
+    if (method == "salamander.checksum.hashFile")
+    {
+        std::string pathUtf8;
+        std::wstring path;
+        std::string rawAlgorithms;
+        const BOOL hasAlgorithms =
+            Runtime::Protocol::Json::FindRawMember(payloadJson, "algorithms", &rawAlgorithms) ||
+            Runtime::Protocol::Json::FindRawMember(payloadJson, "algorithm", &rawAlgorithms);
+        std::vector<std::string> requestedNames;
+        BOOL tooMany = FALSE;
+        DWORD error = ERROR_SUCCESS;
+        if (!Runtime::Protocol::Json::FindStringMember(payloadJson, "path", &pathUtf8) ||
+            pathUtf8.empty() || !PackageManager::ToWide(pathUtf8, &path) || path.empty())
+            error = ERROR_INVALID_PARAMETER;
+        else if (!hasAlgorithms)
+            requestedNames.push_back("SHA256");
+        else if (!CollectUtf8Values(payloadJson, "algorithms", "algorithm",
+                                    ChecksumHashCount, &requestedNames, &tooMany) ||
+                 tooMany)
+            error = ERROR_INVALID_PARAMETER;
+
+        std::vector<int> algorithms;
+        DWORD algorithmMask = 0;
+        for (size_t position = 0; position < requestedNames.size() && error == ERROR_SUCCESS;
+             ++position)
+        {
+            int index = -1;
+            if (!ParseChecksumHashName(requestedNames[position], &index))
+            {
+                error = ERROR_INVALID_PARAMETER;
+                break;
+            }
+            if ((algorithmMask & ChecksumHashMasks[index]) != 0)
+                continue;
+            algorithmMask |= ChecksumHashMasks[index];
+            algorithms.push_back(index);
+        }
+        if (error == ERROR_SUCCESS && algorithms.empty())
+            error = ERROR_INVALID_PARAMETER;
+
+        ChecksumPluginService checksumService;
+        const BOOL useChecksum = checksumService.Open();
+        const char* provider = useChecksum ? "checksum" : "native";
+        SalamanderChecksumHashResultV1 hashResult = {};
+        hashResult.StructSize = sizeof(hashResult);
+
+        if (error == ERROR_SUCCESS)
+        {
+            ChecksumProgressContext progress;
+            progress.General = owner->General;
+            progress.Progress = package->OperationProgress;
+            progress.Source = pathUtf8;
+            Runtime::Protocol::Json::FindStringMember(
+                payloadJson, "operation", &progress.Operation);
+            Runtime::Protocol::Json::FindStringMember(
+                payloadJson, "status", &progress.Status);
+            Runtime::Protocol::Json::FindStringMember(
+                payloadJson, "target", &progress.Target);
+            std::string cancelPathUtf8;
+            if (Runtime::Protocol::Json::FindStringMember(
+                    payloadJson, "cancelPath", &cancelPathUtf8) &&
+                !cancelPathUtf8.empty())
+                PackageManager::ToWide(cancelPathUtf8, &progress.CancelPath);
+            if (progress.Operation.empty())
+                progress.Operation = "Hashing";
+            if (progress.Status.empty())
+            {
+                progress.Status = "Hashing ";
+                for (size_t position = 0; position < algorithms.size(); ++position)
+                {
+                    if (position != 0)
+                        progress.Status += " + ";
+                    progress.Status += ChecksumHashNames[algorithms[position]];
+                }
+            }
+            auto quantity = [&](const char* name) -> unsigned __int64 {
+                LONGLONG value = 0;
+                if (!Runtime::Protocol::Json::FindInteger64Member(
+                        payloadJson, name, &value) || value < 0)
+                    return 0;
+                return static_cast<unsigned __int64>(value);
+            };
+            progress.TotalDone = quantity("totalDone");
+            progress.TotalSize = quantity("totalSize");
+
+            if (useChecksum)
+            {
+                error = checksumService.HashFile(
+                    path.c_str(), algorithmMask, &hashResult,
+                    ReportChecksumProgress, &progress);
+            }
+            else
+            {
+                error = HashFileWithCng(
+                    path, algorithmMask, &hashResult,
+                    ReportChecksumProgress, &progress);
+            }
+        }
+
+        return CopyResult(
+            ChecksumHashResultJson(error, provider, algorithms, hashResult),
+            resultJson, resultCapacity, resultLength);
+    }
+    if (method == "salamander.checksum.algorithms")
+        return CopyResult(ChecksumAlgorithmsJson(), resultJson, resultCapacity, resultLength);
+    if (method == "salamander.checksum.hashFile")
+    {
+        std::string pathUtf8;
+        std::wstring path;
+        std::string rawAlgorithms;
+        const BOOL hasAlgorithms =
+            Runtime::Protocol::Json::FindRawMember(payloadJson, "algorithms", &rawAlgorithms) ||
+            Runtime::Protocol::Json::FindRawMember(payloadJson, "algorithm", &rawAlgorithms);
+        std::vector<std::string> requestedNames;
+        BOOL tooMany = FALSE;
+        DWORD error = ERROR_SUCCESS;
+        if (!Runtime::Protocol::Json::FindStringMember(payloadJson, "path", &pathUtf8) ||
+            pathUtf8.empty() || !PackageManager::ToWide(pathUtf8, &path) || path.empty())
+            error = ERROR_INVALID_PARAMETER;
+        else if (!hasAlgorithms)
+            requestedNames.push_back("SHA256");
+        else if (!CollectUtf8Values(payloadJson, "algorithms", "algorithm",
+                                    ChecksumHashCount, &requestedNames, &tooMany) ||
+                 tooMany)
+            error = ERROR_INVALID_PARAMETER;
+
+        std::vector<int> algorithms;
+        DWORD algorithmMask = 0;
+        for (size_t position = 0; position < requestedNames.size() && error == ERROR_SUCCESS;
+             ++position)
+        {
+            int index = -1;
+            if (!ParseChecksumHashName(requestedNames[position], &index))
+            {
+                error = ERROR_INVALID_PARAMETER;
+                break;
+            }
+            if ((algorithmMask & ChecksumHashMasks[index]) != 0)
+                continue;
+            algorithmMask |= ChecksumHashMasks[index];
+            algorithms.push_back(index);
+        }
+        if (error == ERROR_SUCCESS && algorithms.empty())
+            error = ERROR_INVALID_PARAMETER;
+
+        ChecksumPluginService checksumService;
+        const BOOL useChecksum = checksumService.Open();
+        const char* provider = useChecksum ? "checksum" : "native";
+        SalamanderChecksumHashResultV1 hashResult = {};
+        hashResult.StructSize = sizeof(hashResult);
+
+        if (error == ERROR_SUCCESS)
+        {
+            ChecksumProgressContext progress;
+            progress.General = owner->General;
+            progress.Progress = package->OperationProgress;
+            progress.Source = pathUtf8;
+            Runtime::Protocol::Json::FindStringMember(
+                payloadJson, "operation", &progress.Operation);
+            Runtime::Protocol::Json::FindStringMember(
+                payloadJson, "status", &progress.Status);
+            Runtime::Protocol::Json::FindStringMember(
+                payloadJson, "target", &progress.Target);
+            std::string cancelPathUtf8;
+            if (Runtime::Protocol::Json::FindStringMember(
+                    payloadJson, "cancelPath", &cancelPathUtf8) &&
+                !cancelPathUtf8.empty())
+                PackageManager::ToWide(cancelPathUtf8, &progress.CancelPath);
+            if (progress.Operation.empty())
+                progress.Operation = "Hashing";
+            if (progress.Status.empty())
+            {
+                progress.Status = "Hashing ";
+                for (size_t position = 0; position < algorithms.size(); ++position)
+                {
+                    if (position != 0)
+                        progress.Status += " + ";
+                    progress.Status += ChecksumHashNames[algorithms[position]];
+                }
+            }
+            auto quantity = [&](const char* name) -> unsigned __int64 {
+                LONGLONG value = 0;
+                if (!Runtime::Protocol::Json::FindInteger64Member(
+                        payloadJson, name, &value) || value < 0)
+                    return 0;
+                return static_cast<unsigned __int64>(value);
+            };
+            progress.TotalDone = quantity("totalDone");
+            progress.TotalSize = quantity("totalSize");
+
+            if (useChecksum)
+            {
+                error = checksumService.HashFile(
+                    path.c_str(), algorithmMask, &hashResult,
+                    ReportChecksumProgress, &progress);
+            }
+            else
+            {
+                error = HashFileWithCng(
+                    path, algorithmMask, &hashResult,
+                    ReportChecksumProgress, &progress);
+            }
+        }
+
+        return CopyResult(
+            ChecksumHashResultJson(error, provider, algorithms, hashResult),
+            resultJson, resultCapacity, resultLength);
     }
     if (method == "salamander.fileOperations.copyPaths" ||
         method == "salamander.fileOperations.movePaths" ||
@@ -8164,8 +8770,13 @@ BOOL WINAPI PackageManager::HostDispatch(
             package->OperationProgress, operation.c_str(), source.c_str(), preposition.c_str(),
             target.c_str(), quantity("fileDone"), quantity("fileTotal"),
             quantity("totalDone"), quantity("totalSize"));
+        std::string status;
+        Runtime::Protocol::Json::FindStringMember(payloadJson, "status", &status);
+        const BOOL statusUpdated = owner->General->UpdateOperationProgressStatus(
+            package->OperationProgress, status.c_str());
         return CopyResult(
-            std::string("{\"ok\":true,\"continued\":") + (continued ? "true}" : "false}"),
+            std::string("{\"ok\":true,\"continued\":") +
+                (continued && statusUpdated ? "true}" : "false}"),
             resultJson, resultCapacity, resultLength);
     }
     if (method == "salamander.ui.progress.create" ||

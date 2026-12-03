@@ -511,6 +511,26 @@ end
 function files.hash(path)
     return host_call("salamander.files.hash", {path = tostring(path)})
 end
+local checksum = {}
+function checksum.algorithms()
+    return host_call("salamander.checksum.algorithms", {})
+end
+function checksum.hash_file(path, algorithms, options)
+    options = options or {}
+    local values = {}
+    if type(algorithms) == "string" then
+        values[1] = algorithms
+    elseif type(algorithms) == "table" then
+        for _, name in ipairs(algorithms) do values[#values + 1] = tostring(name) end
+    else
+        values[1] = "SHA256"
+    end
+    local arguments = {path = tostring(path), algorithms = values}
+    for _, key in ipairs({"operation", "status", "target", "totalDone", "totalSize", "cancelPath"}) do
+        if options[key] ~= nil then arguments[key] = options[key] end
+    end
+    return host_call("salamander.checksum.hashFile", arguments)
+end
 local icons = {}
 function icons.lookup(paths, size, fallback)
     local payload = {size = tonumber(size) or 16, fallback = fallback ~= false}
@@ -776,7 +796,7 @@ function ui.operation_progress(title, show_status)
             fileDone = options.file_done or 0, fileTotal = options.file_total or 0,
             totalDone = options.total_done or 0, totalSize = options.total_size or 0,
             operation = options.operation or "", preposition = options.preposition or "",
-            target = options.target or ""
+            target = options.target or "", status = options.status or ""
         }).continued
     end
     function progress.is_paused()
@@ -982,6 +1002,7 @@ Salamander = {
     storage = storage,
     file_operations = file_operations,
     files = files,
+    checksum = checksum,
     icons = icons,
     file_system = file_system,
     sides = sides,
