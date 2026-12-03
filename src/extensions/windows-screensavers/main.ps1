@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Use the Change Screen Saver titles and native System32 list. | File names omitted localized titles such as Blank, 3D Text, and Photos. | | Grok 4.7 |
 # | 2026-12-02 | Resolve host locale tags and cover packed Windows locales. | Samandarin reports cs-CZ-style names; Plugin Manager needs those aliases. | | Cursor Grok 4.6 |
 Set-StrictMode -Version 2.0
 
@@ -35,15 +36,165 @@ function Get-ScreensaverStrings {
     throw 'The English localization resource is missing.'
 }
 
+function Limit-Utf8Text {
+    param([string]$Text, [int]$MaxBytes)
+    $text = [string]$Text
+    $encoding = [Text.Encoding]::UTF8
+    if ($encoding.GetByteCount($text) -le $MaxBytes) { return $text }
+    $bytes = $encoding.GetBytes($text)
+    $count = [Math]::Min($MaxBytes, $bytes.Length)
+    while ($count -gt 0 -and ($bytes[$count - 1] -band 0xC0) -eq 0x80) { $count-- }
+    if ($count -le 0) { return '' }
+    return $encoding.GetString($bytes, 0, $count)
+}
+
+function ConvertTo-PanelName {
+    param([string]$Name, [string]$Fallback)
+    $text = [string]$Name
+    if ([string]::IsNullOrWhiteSpace($text)) { $text = [string]$Fallback }
+    $text = $text -replace '&(?!&)', '' -replace '&&', '&'
+    $text = ($text -replace '[\\/]', ' ' -replace '\s+', ' ').Trim()
+    if ([string]::IsNullOrWhiteSpace($text) -or $text -eq '.' -or $text -eq '..') {
+        $text = 'screensaver'
+    }
+    return (Limit-Utf8Text $text 1023)
+}
+
+function Initialize-ScreensaverTitleReader {
+    if ($null -ne ('OpenSamandarin.WindowsScreensavers.Title' -as [type])) { return }
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace OpenSamandarin.WindowsScreensavers
+{
+    public static class Title
+    {
+        const uint LoadAsDataFile = 0x2;
+        const uint LoadAsImageResource = 0x20;
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern IntPtr LoadLibraryEx(string fileName, IntPtr file, uint flags);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool FreeLibrary(IntPtr module);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern int LoadString(IntPtr instance, uint id, StringBuilder buffer, int bufferMax);
+
+        public static string Read(string path)
+        {
+            IntPtr module = LoadLibraryEx(path, IntPtr.Zero, LoadAsDataFile | LoadAsImageResource);
+            if (module == IntPtr.Zero) return "";
+            try
+            {
+                StringBuilder buffer = new StringBuilder(1024);
+                int copied = LoadString(module, 1, buffer, buffer.Capacity);
+                return copied > 0 ? buffer.ToString() : "";
+            }
+            finally
+            {
+                FreeLibrary(module);
+            }
+        }
+    }
+}
+'@ -Language CSharp
+}
+
+function Get-ScreensaverTitle {
+    param([string]$Path)
+    $fileName = [IO.Path]::GetFileName($Path)
+    $directory = [IO.Path]::GetDirectoryName($Path)
+    $culture = [Globalization.CultureInfo]::CurrentUICulture
+    foreach ($tag in @($culture.Name, $culture.TwoLetterISOLanguageName)) {
+        if ([string]::IsNullOrWhiteSpace($tag)) { continue }
+        $mui = Join-Path (Join-Path $directory $tag) ($fileName + '.mui')
+        if (-not [IO.File]::Exists($mui)) { continue }
+        try {
+            $localized = [OpenSamandarin.WindowsScreensavers.Title]::Read($mui)
+            if (-not [string]::IsNullOrWhiteSpace($localized)) { return $localized.Trim() }
+        } catch {}
+    }
+    try {
+        $embedded = [OpenSamandarin.WindowsScreensavers.Title]::Read($Path)
+        if (-not [string]::IsNullOrWhiteSpace($embedded)) { return $embedded.Trim() }
+    } catch {}
+    try {
+        $description = [Diagnostics.FileVersionInfo]::GetVersionInfo($Path).FileDescription
+        if (-not [string]::IsNullOrWhiteSpace($description)) { return $description.Trim() }
+    } catch {}
+    return [IO.Path]::GetFileNameWithoutExtension($Path)
+}
+
+function Get-ScreensaverAliasPath {
+    $root = $env:LOCALAPPDATA
+    if ([string]::IsNullOrWhiteSpace($root)) { return '' }
+    return (Join-Path $root 'Open Samandarin\windows-screensavers\aliases.json')
+}
+
+function Read-ScreensaverAliases {
+    $path = Get-ScreensaverAliasPath
+    $map = @{}
+    if ([string]::IsNullOrWhiteSpace($path) -or -not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        return $map
+    }
+    try {
+        $parsed = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($property in $parsed.PSObject.Properties) {
+            $map[$property.Name] = [string]$property.Value
+        }
+    } catch {}
+    return $map
+}
+
+function Save-ScreensaverAliases {
+    param([hashtable]$Aliases)
+    if ($Aliases.Count -eq 0) { return }
+    $path = Get-ScreensaverAliasPath
+    if ([string]::IsNullOrWhiteSpace($path)) { return }
+    $directory = [IO.Path]::GetDirectoryName($path)
+    if (-not (Test-Path -LiteralPath $directory)) {
+        New-Item -ItemType Directory -Path $directory -Force | Out-Null
+    }
+    $existing = Read-ScreensaverAliases
+    foreach ($key in $Aliases.Keys) { $existing[$key] = [string]$Aliases[$key] }
+    $json = $existing | ConvertTo-Json -Compress
+    $temporary = $path + '.tmp'
+    [IO.File]::WriteAllText($temporary, $json, (New-Object Text.UTF8Encoding $false))
+    if (Test-Path -LiteralPath $path) {
+        [IO.File]::Replace($temporary, $path, $null)
+    } else {
+        [IO.File]::Move($temporary, $path)
+    }
+}
+
 function ConvertTo-ScreensaverId {
-    param([string]$Path, [bool]$HasSettings = $false)
+    param([string]$Path, [bool]$HasSettings = $false, [hashtable]$Aliases)
     $prefix = if ($HasSettings) { 'scr-settings-' } else { 'scr-' }
-    return $prefix + [Convert]::ToBase64String(
+    $encoded = [Convert]::ToBase64String(
         [Text.Encoding]::UTF8.GetBytes($Path)).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+    $id = $prefix + $encoded
+    if ([Text.Encoding]::UTF8.GetByteCount($id) -le 255) { return $id }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $hash = ([BitConverter]::ToString($sha.ComputeHash(
+            [Text.Encoding]::UTF8.GetBytes($Path)))).Replace('-', '').ToLowerInvariant()
+    } finally {
+        $sha.Dispose()
+    }
+    if ($null -ne $Aliases) { $Aliases[$hash] = [string]$Path }
+    return ($prefix + 'h' + $hash)
 }
 
 function ConvertFrom-ScreensaverId {
     param([string]$ItemId)
+    if ($ItemId -match '^scr(?:-settings)?-h([0-9a-f]{64})$') {
+        $aliases = Read-ScreensaverAliases
+        if ($aliases.ContainsKey($Matches[1])) { return [string]$aliases[$Matches[1]] }
+        return ''
+    }
     if ($ItemId -notmatch '^scr(?:-settings)?-(.+)$') { return '' }
     $encoded = $Matches[1].Replace('-', '+').Replace('_', '/')
     while (($encoded.Length % 4) -ne 0) { $encoded += '=' }
@@ -57,6 +208,28 @@ function Test-ScreensaverSettings {
     $classKey = "Registry::HKEY_CLASSES_ROOT\Applications\$leaf\shell\config"
     $scrKey = 'Registry::HKEY_CLASSES_ROOT\SystemFileAssociations\.scr\shell\config'
     return (Test-Path -LiteralPath $classKey) -or (Test-Path -LiteralPath $scrKey)
+}
+
+function Get-ScreensaverIdentity {
+    param([string]$Path)
+    $full = [IO.Path]::GetFullPath($Path)
+    return (($full -replace '(?i)\\Sysnative\\', '\System32\').ToUpperInvariant())
+}
+
+function Get-NativeSystem32 {
+    $sysnative = Join-Path $env:WINDIR 'Sysnative'
+    if (-not [Environment]::Is64BitProcess -and (Test-Path -LiteralPath $sysnative -PathType Container)) {
+        return $sysnative
+    }
+    return (Join-Path $env:WINDIR 'System32')
+}
+
+function ConvertTo-ScreensaverLaunchPath {
+    param([string]$Path)
+    if ([Environment]::Is64BitProcess) { return $Path }
+    # A 32-bit host is redirected from System32 into SysWOW64, which is not the
+    # directory Change Screen Saver enumerates.
+    return ($Path -replace '(?i)\\System32\\', '\Sysnative\')
 }
 
 function Start-ScreensaverVerb {
@@ -91,39 +264,69 @@ if ($handler -eq 'preview' -or $handler -eq 'settings') {
 
 if ($handler -ne 'listScreensavers') { return }
 
-$roots = @(
-    (Join-Path $env:WINDIR 'System32'),
-    (Join-Path $env:WINDIR 'SysWOW64'),
-    (Join-Path $env:WINDIR 'Sysnative')
-) | Where-Object { Test-Path -LiteralPath $_ -PathType Container }
-$paths = foreach ($root in $roots) {
-    Get-ChildItem -LiteralPath $root -Filter '*.scr' -File -ErrorAction SilentlyContinue
-}
-$configuredSaver = try {
-    [string](Get-ItemPropertyValue -LiteralPath `
+try { Initialize-ScreensaverTitleReader } catch {}
+$seen = @{}
+$aliases = @{}
+$files = New-Object System.Collections.Generic.List[string]
+$system32 = Get-NativeSystem32
+try {
+    foreach ($file in @(Get-ChildItem -LiteralPath $system32 -Filter '*.scr' -File -Force -ErrorAction SilentlyContinue)) {
+        $files.Add([string]$file.FullName)
+    }
+} catch {}
+try {
+    $configured = [string](Get-ItemPropertyValue -LiteralPath `
         'Registry::HKEY_CURRENT_USER\Control Panel\Desktop' `
         -Name 'SCRNSAVE.EXE' -ErrorAction Stop)
-} catch { '' }
-if (-not [string]::IsNullOrWhiteSpace($configuredSaver) -and
-    (Test-Path -LiteralPath $configuredSaver -PathType Leaf)) {
-    $paths += Get-Item -LiteralPath $configuredSaver -ErrorAction SilentlyContinue
-}
-$items = New-Object 'System.Collections.Generic.List[hashtable]'
-$seen = @{}
-foreach ($file in ($paths | Sort-Object FullName -Unique)) {
-    $path = [string]$file.FullName
-    $key = $path.ToUpperInvariant()
+    if (-not [string]::IsNullOrWhiteSpace($configured) -and (Test-Path -LiteralPath $configured -PathType Leaf)) {
+        $files.Add((Get-Item -LiteralPath $configured).FullName)
+    }
+} catch {}
+
+$items = New-Object System.Collections.Generic.List[object]
+foreach ($filePath in $files) {
+    try {
+        $fullPath = ConvertTo-ScreensaverLaunchPath ([IO.Path]::GetFullPath($filePath))
+    } catch { continue }
+    $key = Get-ScreensaverIdentity $fullPath
     if ($seen.ContainsKey($key)) { continue }
     $seen[$key] = $true
-    $hasSettings = Test-ScreensaverSettings $path
-    $items.Add(@{
-        id=(ConvertTo-ScreensaverId $path $hasSettings)
-        name=[string]$file.BaseName
-        compactName=[string]$file.Name
-        directory=$false
-        enabled=$true
-        fileIcon=$path
-        columns=@{path=$path}
+    $title = ''
+    try { $title = Get-ScreensaverTitle $fullPath } catch {}
+    $displayName = ConvertTo-PanelName $title ([IO.Path]::GetFileNameWithoutExtension($fullPath))
+    $hasSettings = $false
+    try { $hasSettings = Test-ScreensaverSettings $fullPath } catch {}
+    $id = ConvertTo-ScreensaverId $fullPath $hasSettings $aliases
+    if ([Text.Encoding]::UTF8.GetByteCount($id) -gt 255) { continue }
+    $items.Add([pscustomobject]@{
+        id = $id
+        name = $displayName
+        path = $fullPath
     })
 }
-[void]$Salamander.file_system.AddItems($items.ToArray())
+try { Save-ScreensaverAliases $aliases } catch {}
+$ordered = @($items | Sort-Object @{ Expression = { [string]$_.name } }, @{ Expression = { [string]$_.path } })
+$panelItems = New-Object System.Collections.Generic.List[hashtable]
+foreach ($item in $ordered) {
+    $panelItems.Add(@{
+        id = [string]$item.id
+        name = [string]$item.name
+        compactName = [string]$item.name
+        directory = $false
+        enabled = $true
+        fileIcon = [string]$item.path
+        columns = @{ path = (Limit-Utf8Text ([string]$item.path) 1023) }
+    })
+}
+if ($panelItems.Count -eq 1) {
+    $only = $panelItems[0]
+    [void]$Salamander.file_system.AddItem([string]$only.id, [string]$only.name, @{
+        compactName = [string]$only.compactName
+        directory = $false
+        enabled = $true
+        fileIcon = [string]$only.fileIcon
+        columns = $only.columns
+    })
+} elseif ($panelItems.Count -gt 1) {
+    [void]$Salamander.file_system.AddItems($panelItems.ToArray())
+}

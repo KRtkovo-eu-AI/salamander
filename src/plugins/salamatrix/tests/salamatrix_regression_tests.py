@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require Fonts-folder names and Change Screen Saver titles. | An empty font panel and filename titles did not match the Windows dialogs. | | Grok 4.7 |
 # | 2026-12-03 | Require the screensaver and font packages in the Salamatrix build copy. | A local build staged Network Scanner and left the other two panels out of the extensions folder. | | Grok 4.7 |
 # | 2026-12-02 | Require the WSL order row to follow its checkbox. | The order list hides that block while the option is off and keeps its place. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 # | 2026-12-02 | Require the Extensions menu and the Backspace shortcut move. | The menu mirrors Salamatrix commands, and Go To follows the Keyboard setting. | | Grok 4.7 |
@@ -2786,6 +2787,32 @@ def main() -> int:
             elif keys != package_english_keys:
                 raise AssertionError(
                     f"{package_name} runtime strings are incomplete: {locale}")
+    require(
+        windows_fonts,
+        r"GetByteCount\(\$id\) -le 255.*?"
+        r"NameSpace\(20\).*?"
+        r"RegistryView\]::Registry64.*?"
+        r"Inactive Fonts.*?"
+        r"Count -ge 200.*?"
+        r"file_system\.AddItems",
+        "Windows Fonts does not list the control-panel Fonts folder in safe batches")
+    require_absent(
+        windows_fonts,
+        r"Get-ItemProperty|Sort-Object\s+name,\s*columns\.path",
+        "Windows Fonts still uses the registry read or sort that drops the whole panel")
+    require(
+        windows_screensavers,
+        r"LoadString\(module, 1,.*?"
+        r"FileDescription.*?"
+        r"Sysnative.*?"
+        r"Is64BitProcess.*?"
+        r"Filter '\*\.scr'.*?"
+        r"SCRNSAVE\.EXE",
+        "Windows Screensavers do not use Change Screen Saver titles from native System32")
+    require_absent(
+        windows_screensavers,
+        r"Join-Path \$env:WINDIR 'SysWOW64'",
+        "Windows Screensavers lists 32-bit copies omitted by Change Screen Saver")
     scanner_security = network_scanner_manifest.get("security", {})
     if (scanner_security.get("networkAccess") != "yes" or
             scanner_security.get("externalProcesses") != "yes" or
