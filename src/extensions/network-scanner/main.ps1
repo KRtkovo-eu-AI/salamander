@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | List subnets from the TCP/IP registry without blocking calls. | Interface and WMI queries kept the panel loading and published no rows. | | Grok 4.7 |
 # | 2026-12-03 | Enumerate adapter lists without the PowerShell array binder. | New-Object List[object] made every reader throw before a subnet could be published. | | Grok 4.7 |
 # | 2026-12-03 | List subnets from the IPv4 table and open KillerScan with no selection. | A zero mask and a missing subnet made the panel and Open KillerScan look empty. | | Grok 4.7 |
 # | 2026-12-03 | Read every IPv4 adapter from the address table. | A zero .NET mask left the panel on the no-network row. | | Grok 4.7 |
@@ -65,19 +66,19 @@ function New-ObjectList {
 function Get-ListItems {
     param($Value)
     # The comma keeps an empty array as one object. A bare return @() vanishes.
+    # ToArray avoids @() and the indexer. Both can hang or throw on List[object].
     if ($null -eq $Value) { return ,@() }
-    if ($Value -is [System.Array]) { return ,$Value }
-    $list = $Value -as [System.Collections.IList]
-    if ($null -ne $list -and $Value -isnot [string]) {
-        $count = [int]$list.Count
-        if ($count -le 0) { return ,@() }
-        $copy = New-Object 'object[]' $count
-        for ($index = 0; $index -lt $count; $index++) {
-            $copy[$index] = $list[$index]
-        }
-        return ,$copy
+    if ($Value -is [string]) {
+        $single = New-Object object[] 1
+        $single[0] = $Value
+        return ,$single
     }
-    $single = New-Object 'object[]' 1
+    if ($Value -is [System.Array]) { return ,$Value }
+    try {
+        $copy = $Value.ToArray()
+        if ($copy -is [System.Array]) { return ,$copy }
+    } catch {}
+    $single = New-Object object[] 1
     $single[0] = $Value
     return ,$single
 }
@@ -382,7 +383,7 @@ function Get-CustomTargets {
         $text = [string]$target
         if (-not [string]::IsNullOrWhiteSpace($text)) { $clean.Add($text) }
     }
-    return ,$clean
+    return ,$clean.ToArray()
 }
 
 function Get-DeviceRecord {
@@ -675,6 +676,15 @@ function ConvertTo-JsonString {
     return $builder.ToString()
 }
 
+function Get-AddressPrefix {
+    param([string]$Address, [string]$Mask)
+    $prefix = ConvertTo-PrefixLength $Mask
+    if ($prefix -gt 0 -and $prefix -le 32) { return $prefix }
+    # A missing mask still has to produce a row. /24 stays inside the scan ceiling.
+    if ($Address -match '^169\.254\.') { return 16 }
+    return 24
+}
+
 function ConvertTo-PrefixLength {
     param([string]$Mask)
     $text = ([string]$Mask).Trim()
@@ -734,7 +744,7 @@ function Format-LinkSpeed {
 
 function Select-FirstIpv4 {
     param($Values)
-    foreach ($value in @($Values)) {
+    foreach ($value in (Get-ListItems $Values)) {
         $text = [string]$value
         if ($text -match '^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$') {
             return $text
@@ -1311,7 +1321,7 @@ function Add-RegistryAddressPairs {
         if (-not $accepted) { continue }
         $mask = ''
         if ($index -lt $Masks.Count) { $mask = [string]$Masks[$index] }
-        $prefix = ConvertTo-PrefixLength $mask
+        $prefix = Get-AddressPrefix $localIp $mask
         if ($prefix -le 0 -or $prefix -gt 32) { continue }
         $subnet = (ConvertTo-Ipv4Network $localIp $prefix) + '/' + [string]$prefix
         $identity = $subnet + '|' + $localIp
@@ -1398,31 +1408,21 @@ function Add-UniqueAdapters {
 }
 
 function Get-LiveAdapters {
-    # The address table and the registry do not use the NetTCPIP module. That module
-    # can sit on WMI until the panel refresh gives up, so it runs only when both are empty.
+    # The panel thread must return. Address-table, interface, CIM, and NetTCPIP
+    # queries can block forever on a down or virtual adapter, and the panel
+    # then stays empty. The TCP/IP registry already has the address and mask.
     $merged = New-ObjectList
     $seen = @{}
     $script:ScannerDetectErrors = New-Object System.Collections.Generic.List[string]
-    $readers = @(
-        @{ name = 'ipv4-table'; slow = $false; body = { Get-IpAddressTableAdapters } },
-        @{ name = 'registry'; slow = $false; body = { Get-RegistryAdapters } },
-        @{ name = 'adapters'; slow = $false; body = { Get-AddressTableAdapters } },
-        @{ name = 'dotnet'; slow = $false; body = { Get-DotNetAdapters } },
-        @{ name = 'cim'; slow = $true; body = { Get-CimAdapters } },
-        @{ name = 'netip'; slow = $true; body = { Get-NetIpAdapters } }
-    )
-    foreach ($reader in $readers) {
-        if ($reader.slow -and $merged.Count -gt 0) { continue }
-        try {
-            Add-UniqueAdapters $merged $seen (& $reader.body)
-        } catch {
-            $message = [string]$_.Exception.Message
-            if ([string]::IsNullOrWhiteSpace($message)) { $message = [string]$_ }
-            [void]$script:ScannerDetectErrors.Add(([string]$reader.name + ': ' + $message))
-        }
+    try {
+        Add-UniqueAdapters $merged $seen (Get-RegistryAdapters)
+    } catch {
+        $message = [string]$_.Exception.Message
+        if ([string]::IsNullOrWhiteSpace($message)) { $message = [string]$_ }
+        [void]$script:ScannerDetectErrors.Add('registry: ' + $message)
     }
     if ($merged.Count -eq 0 -and $script:ScannerDetectErrors.Count -eq 0) {
-        [void]$script:ScannerDetectErrors.Add('The IPv4 address table and the TCP/IP registry have no local address.')
+        [void]$script:ScannerDetectErrors.Add('The TCP/IP registry has no local IPv4 address.')
     }
     return ,$merged.ToArray()
 }
@@ -1701,11 +1701,6 @@ function Show-Root {
     param([string]$DataRoot, $Strings)
     $script:ScannerDetectErrors = New-Object System.Collections.Generic.List[string]
     $adapters = (Get-ListItems (Get-Adapters $DataRoot))
-    if ($adapters.Count -eq 0 -and (Test-ScannerHostPresent)) {
-        # The panel already tried the address table. Ask the host only when that found nothing.
-        [void](Invoke-ScannerHost -ArgumentList @('detect','--data',$DataRoot) -WaitMs 8000)
-        $adapters = (Get-ListItems (Get-Adapters $DataRoot))
-    }
     $knownSubnets = New-Object 'System.Collections.Generic.HashSet[string]'
     $items = New-ObjectList
     foreach ($adapter in $adapters) {
@@ -1880,7 +1875,17 @@ $strings = Get-ScannerStrings (Get-HostLocale)
 $dataRoot = Get-ScannerDataRoot
 
 if ($handler -eq 'listScan') {
-    Show-CurrentLevel $dataRoot $strings
+    try {
+        Show-CurrentLevel $dataRoot $strings
+    } catch {
+        $message = [string]$strings.strings.noSubnet
+        $detail = ''
+        try { $detail = Limit-PanelText ([string]$_.Exception.Message) } catch {}
+        $note = New-ScanItem -Id (New-NoteItemId 'host' '') `
+            -Name (ConvertTo-PanelName $message $message) -Directory $false `
+            -Address '' -Kind '' -Detail $detail
+        Add-ScanItems (Get-ListItems $note)
+    }
 } elseif ($handler -eq 'scanTarget') {
     Start-RecordedScan $dataRoot (Complete-ScannerIdentity $dataRoot (Get-InvocationItemId)).target $strings
 } elseif ($handler -eq 'probeHost') {
