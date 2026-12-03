@@ -1,4 +1,7 @@
+; | Date | Summary | Reason | Ticket | Model |
+; | 2026-12-03 | Export the build SDK version. | Report it separately from the minimum supported host. | | GPT-6 |
 LIBRARY PICTVIEW.SPL
 
 EXPORTS SalamanderPluginEntry
 EXPORTS SalamanderPluginGetReqVer
+EXPORTS SalamanderPluginGetSDKVer

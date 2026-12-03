@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Check the PictView host version contract. | Keep the viewer loadable in Open Samandarin 0.16. | | GPT-6 |
 # | 2026-11-05 | Require SEH around shell thumbnail providers. | Faulty IThumbnailProvider must not terminate Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/773 | Composer |
 
 from pathlib import Path
@@ -32,6 +33,16 @@ def require(source: str, snippet: str, message: str) -> None:
 
 
 def main() -> None:
+    exports = (ROOT / "src/plugins/pictview/pictview.def").read_text(encoding="utf-8")
+    for name in ("SalamanderPluginGetReqVer", "SalamanderPluginGetSDKVer"):
+        require(exports, "EXPORTS " + name, f"Missing plugin version export {name}")
+    require(PLUGIN, "SalamanderPluginGetReqVer()\n{\n    return 106;",
+            "PictView must advertise support for Open Samandarin 0.16 (SDK 106)")
+    require(PLUGIN, "SalamanderPluginGetSDKVer()\n{\n    return LAST_VERSION_OF_SALAMANDER;",
+            "PictView must report the SDK it was compiled against")
+    require(PLUGIN, "SalamanderVersion < SalamanderPluginGetReqVer()",
+            "The entry point must honor the advertised minimum host version")
+
     require(WIC, "PictView::Native::GetDecoderMasks(masks);",
             "WIC mask enumeration must union native guaranteed masks")
     require(WIC, "CreateDecoderFromStream",
