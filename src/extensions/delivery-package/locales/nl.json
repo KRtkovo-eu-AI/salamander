@@ -1,0 +1,41 @@
+{
+  "name": "Leveringspakket",
+  "description": "Controleert een map aan de hand van een herbruikbare specificatie, maakt een beoordeeld voorbereidingspakket en schrijft controlesommen die later gecontroleerd kunnen worden.",
+  "commands": {
+    "DeliveryPackage.scan": "Leveringspakket controleren...",
+    "DeliveryPackage.build": "Leveringspakket samenstellen...",
+    "DeliveryPackage.verify": "Leveringspakket verifiëren",
+    "DeliveryPackage.editSpec": "Leveringsspecificatie bewerken..."
+  },
+  "strings": {
+    "title": "Leveringspakket",
+    "specPrompt": "Eén voorschrift per regel: name, output, pattern, required, unique of optional. Na pattern kan een optioneel formaat volgen, bijvoorbeeld: optional: *.pdf pdf",
+    "specSaved": "De leveringsspecificatie is opgeslagen.",
+    "specInvalid": "De specificatie is ongeldig ({0}).",
+    "needFolder": "Open de bronmap in het actieve paneel.",
+    "scanTitle": "Bevindingen",
+    "missing": "Ontbreekt: {0}",
+    "conflict": "Conflict: {0}",
+    "nameRule": "Naamregel: {0}",
+    "formatRule": "Formaatregel: {0}",
+    "ready": "Bestanden die in het pakket komen",
+    "nothingToCopy": "De specificatie heeft geen bestanden geselecteerd.",
+    "buildRefused": "Het pakket is niet samengesteld omdat de controle een probleem heeft gevonden.",
+    "pickFolder": "Kies de map waarin het pakket komt",
+    "destinationExists": "De pakketmap bevat al bestanden. Kies een andere locatie.",
+    "building": "{0} kopiëren",
+    "incomplete": "Het pakket is niet voltooid. Er is geen inhoudslijst geschreven.",
+    "manifestWritten": "Het pakket en de lijst met controlesommen zijn opgeslagen in:\n{0}",
+    "verifyMissing": "CONTENTS.txt is niet gevonden in deze map.",
+    "verifyOk": "Elk vermeld bestand komt overeen met zijn controlesom.",
+    "verifyMismatch": "Deze bestanden ontbreken of komen niet overeen:\n{0}",
+    "close": "Sluiten",
+    "save": "Opslaan",
+    "build": "Samenstellen",
+    "summary": "Bron: {0}\nBestemming: {1}\nBestanden: {2}. Problemen: {3}.",
+    "scanSummary": "Bestanden: {0}. Problemen: {1}.",
+    "moreItems": "Deze lijst is ingekort. Alle {0} bestanden horen toch bij het pakket.",
+    "tooMany": "De map bevat meer dan {0} bestanden. Beperk hem voordat u scant.",
+    "selectionTruncated": "De selectie is te groot om te scannen. Selecteer minder items of hef de selectie op om de hele map te scannen."
+  }
+}

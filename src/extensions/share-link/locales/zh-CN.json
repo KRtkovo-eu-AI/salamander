@@ -1,0 +1,35 @@
+{
+  "name": "分享链接",
+  "description": "将一个已确认的文件上传到已配置的 HTTPS 服务，并以文本和 QR 码显示返回的链接。",
+  "commands": {
+    "ShareLink.share": "分享文件...",
+    "ShareLink.configure": "配置文件分享...",
+    "ShareLink.showQr": "显示分享 QR 码"
+  },
+  "strings": {
+    "title": "分享文件",
+    "needFile": "请选择一个要分享的文件，或把焦点放在该文件上。",
+    "needOneFile": "一次只能分享一个文件。文件夹和多个文件不会上传。",
+    "foldersNotShared": "不会上传文件夹。",
+    "endpointPrompt": "HTTPS 地址",
+    "tokenPrompt": "Bearer 令牌",
+    "endpointInvalid": "分享服务必须是 https 地址。",
+    "confirm": "要上传此文件吗？\n\n文件：\n{0}\n\n服务：\n{1}\n\n在你确认之前，文件会留在这台计算机上。",
+    "uploading": "正在上传 {0}",
+    "cancelled": "上传已取消。没有创建链接。",
+    "failedNoLink": "上传失败。没有创建链接。\n\n{0}",
+    "responseNoLink": "服务没有返回 https 链接。没有创建链接。",
+    "success": "文件已上传。可以复制链接，或将其显示为二维码。",
+    "copied": "链接已复制到剪贴板。",
+    "qrSaved": "QR 码",
+    "qrFailed": "无法打开 QR 码。\n\n{0}",
+    "qrTooLong": "链接太长，无法绘制成 QR 码。仍然可以复制。",
+    "close": "关闭",
+    "copyLink": "复制链接",
+    "configureSaved": "分享服务已保存到此扩展的设置中。",
+    "lastMissing": "还没有可以显示的分享链接。",
+    "serviceHelp": "请用 POST 将文件作为请求正文发送。文件名放在 X-File-Name，令牌放在 Authorization: Bearer。响应是 JSON 的 url 字段，或 https 链接本身。",
+    "showQr": "显示二维码",
+    "save": "保存"
+  }
+}

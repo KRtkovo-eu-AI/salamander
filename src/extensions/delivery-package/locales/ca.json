@@ -1,0 +1,41 @@
+{
+  "name": "Paquet de lliurament",
+  "description": "Comprova una carpeta amb una especificació reutilitzable, construeix un paquet de preparació revisat i escriu sumes de verificació que es poden verificar més endavant.",
+  "commands": {
+    "DeliveryPackage.scan": "Escaneja el paquet de lliurament...",
+    "DeliveryPackage.build": "Construeix el paquet de lliurament...",
+    "DeliveryPackage.verify": "Verifica el paquet de lliurament",
+    "DeliveryPackage.editSpec": "Edita l'especificació de lliurament..."
+  },
+  "strings": {
+    "title": "Paquet de lliurament",
+    "specPrompt": "Una regla per línia: name, output, pattern, required, unique o optional. Un format opcional segueix el pattern, per exemple: optional: *.pdf pdf",
+    "specSaved": "S'ha desat l'especificació de lliurament.",
+    "specInvalid": "L'especificació no és vàlida ({0}).",
+    "needFolder": "Obriu la carpeta d'origen al panell actiu.",
+    "scanTitle": "Troballes",
+    "missing": "Falta: {0}",
+    "conflict": "Conflicte: {0}",
+    "nameRule": "Regla de nom: {0}",
+    "formatRule": "Regla de format: {0}",
+    "ready": "Fitxers que s'empaquetaran",
+    "nothingToCopy": "L'especificació no ha seleccionat cap fitxer.",
+    "buildRefused": "El paquet no s'ha construït perquè l'escaneig ha trobat un problema.",
+    "pickFolder": "Trieu la carpeta que contindrà el paquet",
+    "destinationExists": "La carpeta del paquet ja conté fitxers. Trieu una altra ubicació.",
+    "building": "S'està copiant {0}",
+    "incomplete": "El paquet no s'ha acabat. No s'ha escrit cap llista de contingut.",
+    "manifestWritten": "El paquet i la llista de sumes de verificació s'han escrit a:\n{0}",
+    "verifyMissing": "No s'ha trobat CONTENTS.txt en aquesta carpeta.",
+    "verifyOk": "Tots els fitxers de la llista coincideixen amb la seva suma de verificació.",
+    "verifyMismatch": "Aquests fitxers falten o no coincideixen:\n{0}",
+    "close": "Tanca",
+    "save": "Desa",
+    "build": "Construeix",
+    "summary": "Origen: {0}\nDestinació: {1}\nFitxers: {2}. Problemes: {3}.",
+    "scanSummary": "Fitxers: {0}. Problemes: {1}.",
+    "moreItems": "Aquesta llista és abreujada. Els {0} fitxers continuen formant part del paquet.",
+    "tooMany": "La carpeta conté més de {0} fitxers. Reduïu-la abans d'analitzar-la.",
+    "selectionTruncated": "La selecció és massa gran per analitzar-la. Seleccioneu menys elements o buideu la selecció per analitzar tota la carpeta."
+  }
+}

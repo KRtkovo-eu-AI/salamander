@@ -1,3 +1,4 @@
+// | 2026-12-02 | Reserve the Extensions menu identifier. | The menu bar can build that popup separately from Plugins. | | Grok 4.7 |
 // | 2026-11-28 | Reserve project-workspace tab commands. | Expose setting the root, toggling its navigation restriction, and clearing the workspace. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Remove the standalone ZIP recovery command ID. | Keep only existing ZIP commands. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-08 | Add the ZIP recovery command ID. | Route recovery through the existing Files menu. | | GPT-6.1 Sol (Codex) |
@@ -610,6 +611,7 @@
 
 #define CML_PLUGINS             5530
 #define CML_PLUGINS_SUBMENU     5531
+#define CML_EXTENSIONS          5532
 
 #define CML_OPTIONS             5535
 #define CML_OPTIONS_VISIBLE     5536

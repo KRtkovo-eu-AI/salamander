@@ -1,6 +1,9 @@
 <?php
 // SPDX-FileCopyrightText: 2026 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Expose path file operations and icon lookup. | The automation PHP worker stays equivalent to the runtime worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 
 const SALAMATRIX_MAX_FRAME_BYTES = 1048576;
 
@@ -75,6 +78,21 @@ class SalamatrixFileOperations {
     public function createDirectory() { return $this->run('createDirectory'); }
     public function refresh() { return $this->run('refresh'); }
     public function properties() { return $this->run('properties'); }
+    private function paths($paths) { return is_array($paths) ? array_values(array_map('strval', $paths)) : array((string)$paths); }
+    public function copyPaths($paths, $destination) { return $this->client->call('salamander.fileOperations.copyPaths', array('paths' => $this->paths($paths), 'destination' => (string)$destination)); }
+    public function movePaths($paths, $destination) { return $this->client->call('salamander.fileOperations.movePaths', array('paths' => $this->paths($paths), 'destination' => (string)$destination)); }
+    public function deletePaths($paths, $permanent = false) { return $this->client->call('salamander.fileOperations.deletePaths', array('paths' => $this->paths($paths), 'permanent' => (bool)$permanent)); }
+    public function renamePath($path, $newName = null) { $arguments = array('path' => (string)$path); if ($newName !== null) $arguments['newName'] = (string)$newName; return $this->client->call('salamander.fileOperations.renamePath', $arguments); }
+    public function createDirectoryPath($path) { return $this->client->call('salamander.fileOperations.createDirectoryPath', array('path' => (string)$path)); }
+}
+class SalamatrixIcons {
+    private $client; public function __construct($client) { $this->client = $client; }
+    public function lookup($paths, $size = 16, $fallback = true) {
+        $arguments = array('size' => (int)$size, 'fallback' => (bool)$fallback);
+        if (is_array($paths)) $arguments['paths'] = array_values(array_map('strval', $paths));
+        else $arguments['path'] = (string)$paths;
+        return $this->client->call('salamander.icons.lookup', $arguments);
+    }
 }
 class SalamatrixFileSystem {
     private $client; public function __construct($client) { $this->client = $client; }
@@ -278,6 +296,7 @@ if (!is_array($Salamander->invocation)) throw new RuntimeException('--invocation
 $Salamander->commands = new SalamatrixCommands($client);
 $Salamander->storage = new SalamatrixStorage($client);
 $Salamander->file_operations = new SalamatrixFileOperations($client);
+$Salamander->icons = new SalamatrixIcons($client);
 $Salamander->file_system = new SalamatrixFileSystem($client);
 $Salamander->sides = new SalamatrixSides($client);
 $Salamander->left_side = new SalamatrixSideView($Salamander->sides, 'left');

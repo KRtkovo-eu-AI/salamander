@@ -2,6 +2,7 @@
 -- SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 -- SPDX-License-Identifier: GPL-2.0-or-later
 -- | Date | Summary | Reason | Ticket | Model |
+-- | 2026-12-02 | Expose path file operations and icon lookup. | Lua extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 -- | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
 -- | 2026-11-06 | Normalize shared viewer options across all five workers. | Invalid optional fields are omitted consistently while valid chrome options preserve their types. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
 -- | 2026-11-06 | Accept title and window geometry for ui.viewer. | Keep Salamatrix runtime viewer options in parity. |  | Composer |
@@ -446,6 +447,43 @@ for lua_name, host_name in pairs({
         return host_call("salamander.fileOperations." .. host_name, {}).result
     end
 end
+local function path_list(paths)
+    if type(paths) == "string" then
+        local list = json_array()
+        list[1] = paths
+        return list
+    end
+    if type(paths) == "table" then return paths end
+    return json_array()
+end
+function file_operations.copy_paths(paths, destination)
+    return host_call("salamander.fileOperations.copyPaths",
+        {paths = path_list(paths), destination = tostring(destination)})
+end
+function file_operations.move_paths(paths, destination)
+    return host_call("salamander.fileOperations.movePaths",
+        {paths = path_list(paths), destination = tostring(destination)})
+end
+function file_operations.delete_paths(paths, permanent)
+    return host_call("salamander.fileOperations.deletePaths",
+        {paths = path_list(paths), permanent = permanent == true})
+end
+function file_operations.rename_path(path, new_name)
+    local payload = {path = tostring(path)}
+    if new_name ~= nil then payload.newName = tostring(new_name) end
+    return host_call("salamander.fileOperations.renamePath", payload)
+end
+function file_operations.create_directory_path(path)
+    return host_call("salamander.fileOperations.createDirectoryPath",
+        {path = tostring(path)})
+end
+local icons = {}
+function icons.lookup(paths, size, fallback)
+    local payload = {size = tonumber(size) or 16, fallback = fallback ~= false}
+    if type(paths) == "string" then payload.path = paths
+    else payload.paths = path_list(paths) end
+    return host_call("salamander.icons.lookup", payload)
+end
 
 local file_system = {}
 function file_system.add_item(id, name, options)
@@ -857,6 +895,7 @@ Salamander = {
     commands = commands,
     storage = storage,
     file_operations = file_operations,
+    icons = icons,
     file_system = file_system,
     sides = sides,
     left_side = side_view("left"),

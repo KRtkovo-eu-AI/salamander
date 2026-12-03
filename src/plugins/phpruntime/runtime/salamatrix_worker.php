@@ -3,6 +3,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Expose path file operations and icon lookup. | PHP extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
 // | 2026-11-06 | Normalize shared viewer options across all five workers. | Invalid optional fields are omitted consistently while valid chrome options preserve their types. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
 // | 2026-11-06 | Accept title and window geometry for viewer(). | Keep Salamatrix runtime viewer options in parity. |  | Composer |
@@ -80,6 +81,21 @@ class SalamatrixFileOperations {
     public function createDirectory() { return $this->run('createDirectory'); }
     public function refresh() { return $this->run('refresh'); }
     public function properties() { return $this->run('properties'); }
+    private function paths($paths) { return is_array($paths) ? array_values(array_map('strval', $paths)) : array((string)$paths); }
+    public function copyPaths($paths, $destination) { return $this->client->call('salamander.fileOperations.copyPaths', array('paths' => $this->paths($paths), 'destination' => (string)$destination)); }
+    public function movePaths($paths, $destination) { return $this->client->call('salamander.fileOperations.movePaths', array('paths' => $this->paths($paths), 'destination' => (string)$destination)); }
+    public function deletePaths($paths, $permanent = false) { return $this->client->call('salamander.fileOperations.deletePaths', array('paths' => $this->paths($paths), 'permanent' => (bool)$permanent)); }
+    public function renamePath($path, $newName = null) { $arguments = array('path' => (string)$path); if ($newName !== null) $arguments['newName'] = (string)$newName; return $this->client->call('salamander.fileOperations.renamePath', $arguments); }
+    public function createDirectoryPath($path) { return $this->client->call('salamander.fileOperations.createDirectoryPath', array('path' => (string)$path)); }
+}
+class SalamatrixIcons {
+    private $client; public function __construct($client) { $this->client = $client; }
+    public function lookup($paths, $size = 16, $fallback = true) {
+        $arguments = array('size' => (int)$size, 'fallback' => (bool)$fallback);
+        if (is_array($paths)) $arguments['paths'] = array_values(array_map('strval', $paths));
+        else $arguments['path'] = (string)$paths;
+        return $this->client->call('salamander.icons.lookup', $arguments);
+    }
 }
 class SalamatrixSides {
     private $client; public function __construct($client) { $this->client = $client; }
@@ -313,6 +329,7 @@ if (!is_array($Salamander->invocation)) throw new RuntimeException('--invocation
 $Salamander->commands = new SalamatrixCommands($client);
 $Salamander->storage = new SalamatrixStorage($client);
 $Salamander->file_operations = new SalamatrixFileOperations($client);
+$Salamander->icons = new SalamatrixIcons($client);
 $Salamander->file_system = new SalamatrixFileSystem($client);
 $Salamander->sides = new SalamatrixSides($client);
 $Salamander->left_side = new SalamatrixSideView($Salamander->sides, 'left');

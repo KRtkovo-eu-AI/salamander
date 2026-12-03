@@ -1,0 +1,35 @@
+{
+  "name": "Megosztási hivatkozás",
+  "description": "Egy megerősített fájlt feltölt egy beállított HTTPS szolgáltatásba, és a kapott hivatkozást szövegként és QR-kódként jeleníti meg.",
+  "commands": {
+    "ShareLink.share": "Fájl megosztása...",
+    "ShareLink.configure": "Fájlmegosztás beállítása...",
+    "ShareLink.showQr": "Megosztási QR-kód megjelenítése"
+  },
+  "strings": {
+    "title": "Fájl megosztása",
+    "needFile": "Válasszon ki vagy fókuszáljon egy fájlt a megosztáshoz.",
+    "needOneFile": "Egyszerre egy fájlt osszon meg. Mappát és egyszerre több fájlt nem lehet feltölteni.",
+    "foldersNotShared": "A mappák nem töltődnek fel.",
+    "endpointPrompt": "HTTPS-cím",
+    "tokenPrompt": "Bearer-token",
+    "endpointInvalid": "A megosztási szolgáltatásnak https címnek kell lennie.",
+    "confirm": "Feltölti ezt a fájlt?\n\nFájl:\n{0}\n\nSzolgáltatás:\n{1}\n\nA fájl a megerősítésig ezen a számítógépen marad.",
+    "uploading": "{0} feltöltése",
+    "cancelled": "A feltöltés megszakadt. Nem jött létre hivatkozás.",
+    "failedNoLink": "A feltöltés sikertelen. Nem jött létre hivatkozás.\n\n{0}",
+    "responseNoLink": "A szolgáltatás nem adott vissza https hivatkozást. Nem jött létre hivatkozás.",
+    "success": "A fájl feltöltve. Másolja a hivatkozást, vagy jelenítse meg QR-kódként.",
+    "copied": "A hivatkozás a vágólapra került.",
+    "qrSaved": "QR-kód",
+    "qrFailed": "A QR-kódot nem sikerült megnyitni.\n\n{0}",
+    "qrTooLong": "A hivatkozás túl hosszú ahhoz, hogy QR-kódként meg lehessen rajzolni. Ettől még másolható.",
+    "close": "Bezárás",
+    "copyLink": "Hivatkozás másolása",
+    "configureSaved": "A megosztási szolgáltatás el lett mentve a bővítmény beállításaiba.",
+    "lastMissing": "Még nincs megjeleníthető megosztási hivatkozás.",
+    "serviceHelp": "A fájlt POST kérés törzseként küldje. A név az X-File-Name fejlécbe, a token az Authorization: Bearer fejlécbe kerül. A válasz egy JSON url mező vagy maga a https hivatkozás.",
+    "showQr": "QR-kód mutatása",
+    "save": "Mentés"
+  }
+}

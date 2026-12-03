@@ -1,0 +1,41 @@
+{
+  "name": "Delivery Package",
+  "description": "Checks a folder against a reusable specification, builds a reviewed staging package, and writes checksums that can be verified later.",
+  "commands": {
+    "DeliveryPackage.scan": "Scan delivery package...",
+    "DeliveryPackage.build": "Build delivery package...",
+    "DeliveryPackage.verify": "Verify delivery package",
+    "DeliveryPackage.editSpec": "Edit delivery specification..."
+  },
+  "strings": {
+    "title": "Delivery package",
+    "specPrompt": "One rule per line: name, output, pattern, required, unique, or optional. An optional format follows the pattern, for example: optional: *.pdf pdf",
+    "specSaved": "The delivery specification was saved.",
+    "specInvalid": "The specification is not valid ({0}).",
+    "needFolder": "Open the source folder in the active panel.",
+    "scanTitle": "Findings",
+    "missing": "Missing: {0}",
+    "conflict": "Conflict: {0}",
+    "nameRule": "Name rule: {0}",
+    "formatRule": "Format rule: {0}",
+    "ready": "Files that will be packaged",
+    "nothingToCopy": "The specification did not select any files.",
+    "buildRefused": "The package was not built because the scan found a problem.",
+    "pickFolder": "Choose the folder that will contain the package",
+    "destinationExists": "The package folder already contains files. Choose another location.",
+    "building": "Copying {0}",
+    "incomplete": "The package was not finished. No contents list was written.",
+    "manifestWritten": "The package and its checksum list were written to:\n{0}",
+    "verifyMissing": "CONTENTS.txt was not found in this folder.",
+    "verifyOk": "Every listed file matches its checksum.",
+    "verifyMismatch": "These files are missing or do not match:\n{0}",
+    "close": "Close",
+    "save": "Save",
+    "build": "Build",
+    "summary": "Source: {0}\nDestination: {1}\nFiles: {2}. Problems: {3}.",
+    "scanSummary": "Files: {0}. Problems: {1}.",
+    "moreItems": "This list is shortened. All {0} files are still part of the package.",
+    "tooMany": "The folder contains more than {0} files. Narrow it before scanning.",
+    "selectionTruncated": "The selection is too large to scan. Select fewer items, or clear the selection to scan the whole folder."
+  }
+}

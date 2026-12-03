@@ -1,6 +1,7 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
 | 2026-12-03 | Link the administrator access help topic. | Make protected file operation guidance discoverable. | | GPT-6 |
+| 2026-12-03 | List Branch View in the contents. | Make the topic discoverable under directory navigation. | | GPT-6 (Codex) |
 | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
 -->
 <!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
@@ -197,6 +198,10 @@
 			<LI> <OBJECT type="text/sitemap">
 				<param name="Name" value="Changing Directory in Other Panel">
 				<param name="Local" value="hh\salamand\navigating_changedirinothpan.htm">
+				</OBJECT>
+			<LI> <OBJECT type="text/sitemap">
+				<param name="Name" value="Branch View">
+				<param name="Local" value="hh\salamand\navigating_branchview.htm">
 				</OBJECT>
 			<LI> <OBJECT type="text/sitemap">
 				<param name="Name" value="Change Drive Menu">

@@ -1,0 +1,38 @@
+{
+  "name": "Mappeplan",
+  "description": "Forhåndsviser en omorganisering af mapper, anvender de gennemgåede flytninger via de indbyggede filhandlinger og beholder en plan, der kan afstemmes efter en afbrydelse.",
+  "commands": {
+    "FolderPlan.preview": "Forhåndsvis mappeplan...",
+    "FolderPlan.apply": "Anvend mappeplan...",
+    "FolderPlan.reconcile": "Afstem mappeplan",
+    "FolderPlan.editRules": "Redigér mappeplan..."
+  },
+  "strings": {
+    "title": "Mappeplan",
+    "rulesPrompt": "Én tilknytning pr. linje: pattern=folder. Filen beholder sit navn. Eksempel: *.jpg=Photos",
+    "rulesSaved": "Mappeplanen blev gemt.",
+    "rulesInvalid": "En tilknytning er ikke gyldig. Kontrollér linje {0}.",
+    "needPanels": "Åbn kilden i det aktive panel og destinationen i det andet panel.",
+    "samePlace": "Destinationen skal ligge uden for kildemappen.",
+    "tooMany": "Kilden indeholder mere end {0} filer. Begræns mappen, før du planlægger.",
+    "noRules": "Tilføj mindst én gyldig tilknytning først.",
+    "noMatches": "Ingen fil matchede tilknytningerne.",
+    "previewIntro": "Kilde: {0}\nDestination: {1}\nKlar: {2}. Blokeret: {3}. Tomme mapper bliver.",
+    "conflict": "Konflikt",
+    "exists": "Destinationen findes",
+    "reversible": "Vendbar",
+    "keepName": "Planlagt flytning",
+    "apply": "Anvend",
+    "planBusy": "En tidligere plan har stadig en flytning i gang. Afstem den, før du anvender en anden plan.",
+    "dirsFailed": "En destinationsmappe kunne ikke oprettes. Der blev ikke flyttet nogen filer.",
+    "applyFailed": "Flytningen blev ikke startet ({0}). Ingen fil blev meldt som flyttet.",
+    "applyStarted": "Flyttet: {0}\nUændret: {1}\nMislykkedes: {2}\n\nTomme kildemapper blev ikke fjernet.",
+    "planMissing": "Der blev ikke fundet nogen mappeplan.",
+    "reconcileBody": "Gennemført: {0}\nStadig afventende: {1}\nMangler: {2}\n\nTomme kildemapper blev ikke fjernet.",
+    "close": "Luk",
+    "save": "Gem",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "Markeringen er for stor til at planlægge. Markér færre elementer, eller ryd markeringen for at planlægge hele mappen.",
+    "cancelledMove": "Flytningen blev annulleret.\nFlyttet: {0}\nUændret: {1}\nMislykkedes: {2}\n\nFiler, der allerede er flyttet, bliver på det nye sted."
+  }
+}

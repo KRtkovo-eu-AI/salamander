@@ -1,5 +1,16 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Require the WSL order row to follow its checkbox. | The order list hides that block while the option is off and keeps its place. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
+# | 2026-12-02 | Require the Extensions menu and the Backspace shortcut move. | The menu mirrors Salamatrix commands, and Go To follows the Keyboard setting. | | Grok 4.7 |
+# | 2026-12-02 | Require a journal header and an operation recorded before the first file. | A clean configuration must not offer an old failure, and killing a copy must leave a resumable row. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
+# | 2026-12-02 | Require opt-in recovery, Discard, and a stripped directory path. | The journal stays off until File Operations enables it, and a trailing separator is not opened as a file. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
+# | 2026-12-02 | Require a visible Yes/No recovery prompt that can resume. | A new configuration drops the old journal, and Yes starts the interrupted copy. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
+# | 2026-12-02 | Require compact extension dialogs and a typed multiline editor. | The three packages place controls explicitly, and Enter inserts a line. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
+# | 2026-12-02 | Keep the recovery prompt off a runtime format string. | Localized counts are substituted directly, and sprintf formats only a literal number. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
+# | 2026-12-02 | Accept a rewind helper after a failed ReFS clone. | The failure path still returns both handles to offset zero. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 | Grok 4.7 |
+# | 2026-12-02 | Guard ReFS cloning, the operation journal, and the three extensions. | Same-volume cloning, crash recovery, and localized packages stay tied to their tickets. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 https://github.com/KRtkovo-eu-AI/salamander/issues/880 https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
+# | 2026-12-02 | Guard the optional WSL block and its menu order. | The checkbox covers the menu and the bar, and an empty block does not add a separator. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
+# | 2026-12-02 | Guard WSL enumeration and explicit path operations. | Distro listing stays in the registry, and every runtime exposes the same path and icon methods. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-12-02 | Guard leading-space TC proxy registration labels. | Match and display the two proxy registrations in the supplied test installation. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-02 | Guard proxy matching from contaminating regular catalog rows. | Reproduce the reported list-wide duplicate proxy regression. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-02 | Guard against generic proxy-wrapper rows without TC module names. | Enforce the requested name format for every installed proxy entry. | | openrouter/openai/gpt-6-luna-pro |
@@ -28,6 +39,8 @@
 """Fast source-level regression checks for Salamatrix integration contracts."""
 
 from pathlib import Path
+import hashlib
+import importlib.util
 import json
 import re
 import subprocess
@@ -3589,6 +3602,341 @@ def main() -> int:
     require(plugins2, r"SupportDynMenuExt.*?BuildMenu", "dynamic menu rebuild path is missing")
     require(salamatrix, r"CPluginInterface::Connect.*?SalamatrixPackages->Refresh\(\)",
             "Salamatrix Connect does not re-evaluate package runtime states")
+
+    wsl = read("src/wslnav.cpp")
+    require(wsl, r"Lxss", "WSL enumeration does not read the Lxss registry key")
+    require(wsl, r"RegEnumKeyExW", "WSL enumeration does not walk registry subkeys")
+    require(wsl, r"DistributionName", "WSL enumeration does not read DistributionName")
+    require(wsl, r"\bState\b", "WSL enumeration does not read the distribution State")
+    require(wsl, r"wsl\.localhost", "WSL roots are not \\wsl.localhost paths")
+    require_absent(wsl, r"wsl\.exe|CreateProcess|CreateFile",
+                   "WSL enumeration starts a distribution or opens its filesystem")
+    require(read("src/drivelst.h"), r"drvtWsl", "Change Drive has no WSL drive type")
+    require(read("src/drivelst.cpp"), r"AddWslDistributions",
+            "Change Drive does not add installed distributions")
+    require(read("src/wslnav.h"), r"IsWslAvailable",
+            "Configuration cannot ask whether WSL is installed")
+    require(read("src/drivelst.cpp"),
+            r"if \(!Configuration\.ChangeDriveShowWslDriveBar\)\s*return;",
+            "WSL entries are still added when the checkbox is off")
+    require(read("src/drivelst.cpp"), r"separatorPending",
+            "An empty WSL block can still insert a separator")
+    require(read("src/drivelst.cpp"), r"ChangeDriveBlockOrder",
+            "Change Drive ignores the saved block order")
+    require(read("src/dialogs5.cpp"),
+            r"TLBHDRMASK_TOP \| TLBHDRMASK_UP \| TLBHDRMASK_DOWN \| TLBHDRMASK_BOTTOM",
+            "The Change Drive order list has no move-to-end toolbar")
+    require(read("src/dialogs5.cpp"),
+            r"IDC_CHD_SHOWWSLDRIVEBAR && HIWORD\(wParam\) == BN_CLICKED\)\s*SyncWslBlockOrderRow",
+            "The order list does not update when the WSL checkbox changes")
+    require(read("src/dialogs5.cpp"),
+            r"FindChangeDriveBlockRow\(HBlockList, 'w'\).*?ListView_DeleteItem\(HBlockList, existing\).*?"
+            r"HiddenWslOrder.*?order\[insertAt\] = 'w'",
+            "An unchecked WSL option still leaves its row in the order list")
+    require(read("src/lang/texts.rc2"), r"Windows Subsystem for &Linux",
+            "The WSL checkbox has no localized name")
+    require(read("src/lang/texts.rc2"), r"Windows Subsystem for Linux was not found\.",
+            "A missing WSL installation has no tooltip text")
+    sdk_order = (r"GetSalamanderForOperations\(HWND panel\).*?"
+                 r"LookupFileIconPng\(.*?CopyMovePaths\(.*?DeletePaths\(.*?"
+                 r"RenamePath\(.*?CreateDirectoryPath\(")
+    require(read("src/plugins/shared/spl_gen.h"), sdk_order,
+            "SDK path methods are not appended after GetSalamanderForOperations")
+    require(read("src/plugins.h"), sdk_order,
+            "Concrete SDK path methods do not follow the abstract order")
+    packages = read("src/plugins/salamatrix/salamatrix_packages.cpp")
+    require(packages, r"salamander\.icons\.lookup", "Host does not dispatch icon lookup")
+    require(packages, r"salamander\.fileOperations\.copyPaths",
+            "Host does not dispatch explicit path copy")
+    require(packages, r'return "icons"', "Icon calls do not require the icons capability")
+    require(read("src/plugins/salamatrix/salamatrix_ai.h"), r'"icons"',
+            "The assistant contract does not know the icons capability")
+    require(read("doc/salamatrix-automation-api.md"), r"copyPaths",
+            "The automation API does not document copyPaths")
+    require(read("src/pathops.cpp"), r"137, 80, 78, 71",
+            "Icon PNG output does not start with the PNG signature")
+    require(read("src/fileswn1.cpp"), r"GetFileIcon\(",
+            "Tree View does not resolve icons with GetFileIcon")
+    for provider in ("javascriptruntime", "pythonruntime", "powershellruntime",
+                     "phpruntime", "luaruntime"):
+        require(read(f"src/plugins/{provider}/{provider}.cpp"),
+                r"response\(Salamatrix::Runtime::Protocol::MaxFrameBytes\)",
+                provider + " still uses a reply buffer smaller than one icon batch")
+    require(read("src/plugins/automation/salamatrixbridge.cpp"),
+            r"response\(Salamatrix::Runtime::Protocol::MaxFrameBytes\)",
+            "Automation bridge still uses a reply buffer smaller than one icon batch")
+    worker_methods = {
+        "src/plugins/javascriptruntime/runtime/salamatrix_worker.mjs":
+            r"copyPaths",
+        "src/plugins/pythonruntime/runtime/salamatrix_worker.py":
+            r"copy_paths",
+        "src/plugins/powershellruntime/runtime/salamatrix_worker.ps1":
+            r"CopyPaths",
+        "src/plugins/phpruntime/runtime/salamatrix_worker.php":
+            r"copyPaths",
+        "src/plugins/luaruntime/runtime/salamatrix_worker.lua":
+            r"copy_paths",
+        "src/plugins/automation/runtime/salamatrix_worker.py":
+            r"copy_paths",
+        "src/plugins/automation/runtime/salamatrix_worker.ps1":
+            r"CopyPaths",
+        "src/plugins/automation/runtime/salamatrix_worker.php":
+            r"copyPaths",
+    }
+    for relative, pattern in worker_methods.items():
+        worker = read(relative)
+        require(worker, pattern, relative + " is missing explicit path copy")
+        require(worker, r"salamander\.icons\.lookup",
+                relative + " is missing icon lookup")
+
+    require(
+        read("src/refsclone.cpp") + read("src/worker.cpp"),
+        r"SameCloneVolume.*?dwVolumeSerialNumber.*?"
+        r"DeviceIoControl\(\s*target, FSCTL_DUPLICATE_EXTENTS_TO_FILE.*?"
+        r"Rewind\(source, target\).*?return FALSE.*?"
+        r"!copyAsEncrypted && !useSpeedLimit &&\s*TryRefsBlockClone",
+        "ReFS cloning is not limited to the same volume or does not rewind after failure")
+    require(
+        read("src/worker.cpp"),
+        r'OperationJournalRecord\("move", op->SourceName, op->TargetName, "copied"\).*?'
+        r"DeleteFileW\(sourcePath\.c_str\(\)\).*?"
+        r'OperationJournalRecord\("move", op->SourceName, op->TargetName, "committed"\)',
+        "A cross-volume move deletes the source before the copy is recorded")
+    require(
+        read("src/fileswn2.cpp") + read("src/pathops.cpp") + read("src/mainwnd3.cpp"),
+        r"SalShowTreeViewContextMenu\(hwnd, GET_X_LPARAM\(lParam\), GET_Y_LPARAM\(lParam\)\).*?"
+        r"SalTryTreeViewFileCommand\(command\).*?"
+        r"SalTryTreeViewFileCommand\(CM_PROPERTIES\).*?"
+        r"SalTryTreeViewFileCommand\(CM_CREATEDIR\)",
+        "Tree View does not route its context menu through the focused path")
+    require(
+        read("src/opjournal.cpp"),
+        r'state == "pending" \|\| state == "copied" \|\| state == "failed" \|\| state == "open"',
+        "Operation recovery does not treat an unfinished copy as unresolved")
+    require(
+        read("src/opjournal.cpp"),
+        r"v2\\tformat",
+        "The operation journal does not identify records written by this build")
+    require(
+        read("src/opjournal.cpp"),
+        r"hadBytes && !JournalHasFormat\(\)\)\s*DeleteJournalFile",
+        "A journal written before the current header is offered as a failed operation")
+    require(
+        read("src/opjournal.cpp") + read("src/worker.cpp"),
+        r"OperationJournalWriteOpen.*?JournalRememberOpenOperation\(script\).*?"
+        r"if \(!Error && !\*dlgData\.CancelWorker && !journalOpenKeys\.empty\(\)\)\s*"
+        r"OperationJournalCommitOpen",
+        "A killed file operation does not leave the selected items recorded")
+    require(
+        read("src/salamdr1.cpp"),
+        r"currentCfgDoesNotExist \|\| !configLoaded\)\s*OperationJournalDiscard\(\)",
+        "A new configuration keeps an operation journal when its registry key opens")
+    require(
+        read("src/dialogs4.cpp"),
+        r"journalWasEnabled.*?ttDataFromWindow && !journalWasEnabled.*?OperationJournalDiscard\(\)",
+        "Enabling recovery keeps a journal written while the option was off")
+    require(
+        read("src/opjournal.cpp"),
+        r'sprintf_s\(number, "%d", values\[used\]\)',
+        "Recovery counts are not formatted from a literal")
+    require(
+        read("src/opjournal.cpp"),
+        r"StripTrailingSeparators",
+        "Recovery still opens a directory path that ends with a separator")
+    require(
+        read("src/opjournal.cpp"),
+        r"if \(!move \|\| targetExists\)",
+        "A directory copy falls back to moving the directory")
+    require(
+        read("src/opjournal.cpp"),
+        r"SalCopyMovePaths.*?SAL_PATHOP_CANCEL.*?MSGBOXEX_YESNOCANCEL \| MB_ICONWARNING.*?"
+        r"IDS_OPJOURNAL_DISCARD.*?answer == DIALOG_NO.*?DeleteJournalFile.*?"
+        r"answer != DIALOG_YES",
+        "Interrupted-operation recovery does not offer Yes, Discard, and Cancel")
+    require(
+        read("src/opjournal.cpp") + read("src/mainwnd3.cpp") + read("src/salamdr1.cpp"),
+        r"WM_USER_OPERATIONRECOVERY.*?OperationJournalDiscard",
+        "Recovery does not wait for the main window, or a new configuration keeps an old journal")
+    require(
+        read("src/opjournal.cpp") + read("src/dialogs4.cpp") + read("src/mainwnd2.cpp") + read("src/cfgdlg.h"),
+        r"if \(!Configuration\.OperationJournal\)\s*return;.*?OperationJournal = FALSE.*?"
+        r'"Operation Journal".*?OperationJournal,',
+        "Interrupted-operation recovery is not off until the user enables it")
+    require(
+        read("src/lang/lang.rc"),
+        r"IDC_OPERATION_JOURNAL",
+        "File Operations is missing the recovery checkbox")
+    require(
+        read("src/lang/texts.rc2"),
+        r'IDS_OPJOURNAL_DISCARD, "&Discard"',
+        "Discard button text is missing")
+    require_absent(
+        read("src/opjournal.cpp"),
+        r"MB_YESNO \| MB_ICONWARNING",
+        "Recovery still uses Yes/No and deletes the record for every answer except Yes")
+    require_absent(
+        read("src/opjournal.cpp"),
+        r"copied > 0 \? MB_YESNO",
+        "Recovery still hides Yes and No when no verified copy remains")
+    require_absent(
+        read("src/opjournal.cpp"),
+        r"sprintf_s\([^;\n]*LoadStr",
+        "A localized recovery string is passed to sprintf_s as its format")
+    for folder in (
+            "arabic", "bulgarian", "catalan", "chinesesimplified", "chinesetraditional",
+            "croatian", "czech", "danish", "dutch", "finnish", "french", "german",
+            "greek", "hebrew", "hungarian", "indonesian", "italian", "japanese",
+            "korean", "lithuanian", "norwegian", "polish", "portuguese", "romanian",
+            "russian", "slovak", "slovenian", "spanish", "swedish", "turkish",
+            "ukrainian", "vietnamese"):
+        translated = read(f"translations/{folder}/salamand.slt")
+        for string_id in ("15006", "15007", "15008", "15009", "15010",
+                          "15011", "15012", "15013"):
+            if f"{string_id},1,\"" not in translated:
+                raise AssertionError(f"{folder} is missing string {string_id}")
+        body = re.search(r'15007,1,"([^"]*)"', translated)
+        if body is None or body.group(1).count("%d") != 3:
+            raise AssertionError(f"{folder} journal prompt does not contain three counts")
+        if '1877,1,68,294,24,1,"' not in translated:
+            raise AssertionError(f"{folder} File Operations page is missing the recovery checkbox")
+        dialog = translated.find("[DIALOG 1085]")
+        dialog_end = translated.find("\n[", dialog + 10) if dialog >= 0 else -1
+        page = translated[dialog:dialog_end] if dialog >= 0 and dialog_end > dialog else ""
+        if ("299,318,1,\"" not in page or "1107,1,264,294,40,1," not in page or
+                "1158,1,164,294,82,1,\"" not in page):
+            raise AssertionError(f"{folder} Change Drive page does not fit the order list")
+        if '13133,1,"' not in translated or '13134,1,"' not in translated:
+            raise AssertionError(f"{folder} is missing the Extensions menu strings")
+    mainwnd3 = read("src/mainwnd3.cpp")
+    require(
+        main_menu,
+        r"CML_PLUGINS,.*?IDS_MENU_EXT,.*?CML_EXTENSIONS,.*?IDS_MENU_EXT_MANAGER,.*?"
+        r"CM_PLUGINS,.*?IDS_MENU_PLG_LASTCMD,.*?CM_LAST_PLUGIN_CMD,.*?CML_OPTIONS,",
+        "Extensions menu is not between Plugins and Options")
+    require(
+        mainwnd3,
+        r"void FillExtensionsMenu\(.*?BuildChangeDriveMenu\(.*?CM_LAST_PLUGIN_CMD.*?"
+        r"UpdateLastCommandItem\(",
+        "Extensions menu does not mirror the Salamatrix Change Drive menu and Last Command")
+    require(
+        mainwnd3,
+        r"BackspaceAction == 1.*?CM_LPARENTDIR : CM_RPARENTDIR,.*?"
+        r"CM_LBACK : CM_RBACK",
+        "Go To menus do not move the Backspace shortcut with the Keyboard setting")
+    require(
+        mainwnd3,
+        r"0x61ffffff.*?0x62000001.*?_stricmp\(plugin->DLLName, .salamatrix\\\\salamatrix\.spl.\).*?"
+        r"ExecuteMenuItem2\(.*?ExecuteToolbarCommand\(",
+        "Extensions commands lose their Salamatrix command identifiers")
+    packages = {
+        "share-link": ("sharelink", "Share Link", "powershellruntime"),
+        "delivery-package": ("deliverypackage", "Delivery Package", "powershellruntime"),
+        "folder-plan": ("folderplan", "Folder Plan", "powershellruntime"),
+    }
+    catalog_by_id = {
+        item.get("id"): item for item in stable_extensions_catalog.get("plugins", [])
+    }
+    for package, (installer_id, title, runtime) in packages.items():
+        catalog_entry = catalog_by_id.get(package)
+        if (catalog_entry is None or catalog_entry.get("packageType") != "extension" or
+                catalog_entry.get("name", {}).get("english") != title or
+                runtime not in catalog_entry.get("dependencies", [])):
+            raise AssertionError(f"{package} is missing from the stable extension catalog")
+        manifest = json.loads(read(f"src/extensions/{package}/extension.json"))
+        if manifest.get("schema") != 2 or manifest.get("runtime") != "PowerShell":
+            raise AssertionError(f"{package} is not a schema 2 PowerShell extension")
+        if set(manifest.get("locales", {})) != expected_locales:
+            raise AssertionError(f"{package} does not declare every supported locale")
+        for icon_name in (manifest.get("icon"), manifest.get("iconDark")):
+            icon_path = ROOT / "src/extensions" / package / str(icon_name)
+            if not icon_path.is_file() or "<svg" not in icon_path.read_text(encoding="utf-8"):
+                raise AssertionError(f"{package} is missing a light or dark SVG icon")
+        english = json.loads(read(f"src/extensions/{package}/locales/en.json"))
+        english_keys = set(english.get("strings", {}))
+        command_ids = {command.get("id") for command in manifest.get("commands", [])}
+        script = read(f"src/extensions/{package}/main.ps1")
+        used_keys = set(re.findall(r"\$[Ss]trings\.([A-Za-z]+)", script))
+        if not used_keys <= english_keys:
+            raise AssertionError(
+                f"{package} uses strings missing from English: {sorted(used_keys - english_keys)}")
+        for locale, relative in manifest["locales"].items():
+            localized = json.loads(read(f"src/extensions/{package}/" + relative))
+            if set(localized.get("commands", {})) != command_ids:
+                raise AssertionError(f"{package} commands are incomplete in {locale}")
+            if set(localized.get("strings", {})) != english_keys:
+                raise AssertionError(f"{package} strings differ from English in {locale}")
+            for key, value in localized.get("strings", {}).items():
+                if (re.findall(r"\{[0-9]+\}", value) !=
+                        re.findall(r"\{[0-9]+\}", english["strings"][key]) or
+                        value.count("\n") != english["strings"][key].count("\n")):
+                    raise AssertionError(
+                        f"{package} placeholder mismatch in {locale}:{key}")
+            if locale != "en" and localized.get("name") == english.get("name"):
+                raise AssertionError(f"{package} leaves its name in English for {locale}")
+        require(
+            setup,
+            rf"AddPlugin\('{installer_id}',\s*'{re.escape(title)}'",
+            f"x64 installer does not offer {title}")
+        require(
+            setup,
+            rf"extensions\\{re.escape(package)}.*?IsPluginSelected\('{installer_id}'\)",
+            f"x64 installer does not package {title}")
+        require(
+            setup,
+            rf"AddPluginDependency\('{installer_id}',\s*'{runtime}'\)",
+            f"x64 installer does not select the runtime for {title}")
+        require(
+            read("src/plugins/salamatrix/vcxproj/salamatrix.vcxproj"),
+            rf"extensions\\{re.escape(package)}",
+            f"Salamatrix build does not stage {title}")
+    require(
+        read("src/salamatrix-sdk/native-ui-runtime/salamatrix_ui.cpp"),
+        r"ES_MULTILINE \| ES_AUTOVSCROLL \| WS_VSCROLL;\s*"
+        r"if \(!control->ReadOnly\)\s*style \|= ES_WANTRETURN;",
+        "An editable multiline Salamatrix editor does not accept Enter")
+    for package in ("share-link", "delivery-package", "folder-plan"):
+        script = read(f"src/extensions/{package}/main.ps1")
+        require(script, r"AddControl\(", f"{package} does not place Salamatrix controls explicitly")
+        require_absent(
+            script, r"ui\.Dialog\([^)]*\$true",
+            f"{package} opens a resizable dialog with unused client area")
+    require(
+        read("src/extensions/share-link/main.ps1"),
+        r"selectedCount.*?foldersNotShared.*?HttpWebRequest.*?"
+        r"Get-QrBitmap.*?yesNo.*?failedNoLink.*?responseNoLink",
+        "Share Link can upload more than one file or claim a link without a QR code")
+    require(
+        read("src/extensions/share-link/main.ps1"),
+        r"serviceHelp",
+        "Share Link does not explain the HTTPS service contract")
+    require(
+        read("src/extensions/delivery-package/main.ps1"),
+        r"SHA256.*?sourceLength.*?WriteAllLines\(\(Join-Path \$destination 'CONTENTS\.txt'\)",
+        "Delivery Package writes its checksum list before the copied sizes match")
+    require(
+        read("src/extensions/folder-plan/main.ps1"),
+        r"Write-FolderPlan \$planPath \$plan.*?state = 'committed'.*?state = 'pending'",
+        "Folder Plan moves files before its journal or forgets a move that did not finish")
+    require_absent(
+        read("src/extensions/folder-plan/main.ps1"),
+        r"MovePaths\(",
+        "Folder Plan still hands the move to a dialog that returns before the files move")
+    qr_spec = importlib.util.spec_from_file_location(
+        "share_link_qr", ROOT / "src/extensions/share-link/qr.py")
+    qr_module = importlib.util.module_from_spec(qr_spec)
+    qr_spec.loader.exec_module(qr_module)
+    qr_expected = {
+        ("A", 0): ("3f594cfc1843904d93447f4958be7aa4114f4062fecb67b78c5ea20479846f04", 1, 0, 21),
+        ("HELLO", 2): ("28bc72b3a74e226d925fc60e14807402ac1b5ae878e55637a20347d5a77284d4", 1, 2, 21),
+        ("https://example.com/a", None): (
+            "a4333f7db0bd1e57970ea6398e2f9d609b25b1af72d7557d09a777cb35d3c376", 2, 2, 25),
+    }
+    for (text, mask), (digest, version, used_mask, size) in qr_expected.items():
+        matrix, got_version, got_mask = qr_module.encode(text, mask)
+        bits = "".join("1" if cell else "0" for row in matrix for cell in row)
+        if (hashlib.sha256(bits.encode("ascii")).hexdigest() != digest or
+                got_version != version or got_mask != used_mask or len(matrix) != size):
+            raise AssertionError(f"QR matrix changed for {text!r} mask {mask}")
 
     generated_docs = subprocess.run(
         [sys.executable, "-B",
