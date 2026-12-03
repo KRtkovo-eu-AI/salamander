@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
 | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
 | 2026-12-02 | Attribute KillerScan.Engine 1.9.9. | Record the MPL-2.0 library used by Network Scanner. | | Grok 4.7 |
@@ -61,6 +62,7 @@ pentru punerea la dispoziție a muncii lor.
 | Vizualizator intern | Părți ale vizualizatorului Unicode | Samandarin conține cod și munca de implementare derivată din forkul [Sally](https://github.com/0xeb/sally) al [Elias Bachaalany (0xeb)](https://github.com/0xeb), sau substanțial inspirată de acesta. Licențiat sub GNU Library General Public License. |
 | Jan Patera | Plugin PictView | Părți din pluginul PictView sunt licențiate de la Jan Patera. Copyright (C) 1994-2026 Jan Patera. |
 | libexif | Plugin PictView | Părți din pluginul PictView folosesc libexif. Copyright (C) 2001-2019 Curtis Galloway și Lutz Muller. |
+| Phil Harvey (ExifTool) | Plugin PictView | [Descrierea formatului Canon CRW (CIFF)](https://exiftool.org/canon_raw.html) și [definițiile etichetelor](https://exiftool.org/TagNames/CanonRaw.html) au servit drept referințe la dezvoltarea cititorului de metadate din PictView. |
 | Newtonsoft.Json 13.0.3 | Plugin JSON Viewer | De James Newton-King, publicat sub licența MIT. |
 | Microsoft .NET Framework 4.8 | Plugin JSON Viewer | Furnizat de Microsoft Corporation sub termenii licenței Microsoft .NET Framework. |
 | pd4d10/json-viewer 2.2.0 | Extensie Salamatrix JSON Viewer (nodeJS) | Port al JSON Viewer din Firefox pentru Chromium de Rongjian Zhang ([pd4d10/json-viewer](https://github.com/pd4d10/json-viewer)). Licență MIT pentru wrapper; UI-ul inclus conține cod Mozilla DevTools JSON Viewer sub MPL-2.0 și React sub MIT. Furnizat ca `src/extensions/json-viewer-nodejs/vendor/pd4d10-json-viewer/` (`content-script.js` din pachetul Chrome Web Store). |

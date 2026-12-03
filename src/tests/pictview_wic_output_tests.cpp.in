@@ -1,8 +1,11 @@
 ﻿// SPDX-FileCopyrightText: 2026 Samandarin Contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Check RAW container identification. | Distinguish camera and DNG decoders from ordinary bitmap decoders. | | GPT-6 |
 #define NOMINMAX
 #include <windows.h>
 #include <objidl.h>
+#include <wincodec.h>
 #include <wrl/client.h>
 #include <algorithm>
 #include <cstdio>
@@ -17,6 +20,8 @@
 #pragma warning(pop)
 #define SAL_MAX_PATH 32768
 @@PREFIX@@
+@@CONTAINER@@
+@@DNG_SIZE@@
 struct GuidMapping {};
 struct ImageHandle { int EncodeCalls=0; int Error=PVC_OK; size_t Bytes=150001; };
 // Encoder dependency only: real encoder integration is additionally exercised
@@ -36,6 +41,13 @@ static DWORD WINAPI Seek(void* raw,LONG position,int origin){auto& o=*static_cas
 static BOOL WINAPI Progress(int value,void* raw){auto& o=*static_cast<Output*>(raw);Check(value>=o.LastProgress&&value>=0&&value<=100,"progress remains monotonic and bounded");o.LastProgress=value;return o.CancelAt>=0&&value>=o.CancelAt;}
 int main(){
  CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
+ Check(MapFormatToPvFormat(GUID_ContainerFormatRaw) == PVF_RAW, "camera RAW format");
+ Check(MapFormatToPvFormat(GUID_ContainerFormatAdng) == PVF_RAW, "DNG format");
+ Check(MapFormatToPvFormat(GUID_ContainerFormatTiff) == PVF_TIFF, "TIFF format");
+ Check(MapFormatToPvFormat(GUID_ContainerFormatBmp) == PVF_BMP, "bitmap format");
+ Check(IsReducedDngFrame(960, 720, 4032, 3024), "prefer the full DJI image over its reduced preview");
+ Check(!IsReducedDngFrame(6000, 4000, 6020, 4024), "keep the Ricoh codec crop");
+ Check(!IsReducedDngFrame(4032, 3024, 4032, 3024), "keep the default renderer at equal resolution");
  std::wstring shortPath=L"C:\\"+std::wstring(MAX_PATH-4,L'a');Check(shortPath.size()==MAX_PATH-1&&AddExtendedPrefixIfNeeded(shortPath)==shortPath,"below Win32 boundary unchanged");
  std::wstring longPath=shortPath+L'a';Check(AddExtendedPrefixIfNeeded(longPath)==L"\\\\?\\"+longPath,"Win32 boundary uses extended prefix before SAL capacity");
  Check(AddExtendedPrefixIfNeeded(L"\\\\server\\share\\"+std::wstring(260,L'東'))==L"\\\\?\\UNC\\server\\share\\"+std::wstring(260,L'東'),"long Unicode UNC prefix");

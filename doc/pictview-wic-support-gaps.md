@@ -1,3 +1,8 @@
+<!--
+| Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Record camera RAW rendering and metadata checks. | Make the cross-camera results reproducible with public originals. | | GPT-6 |
+-->
+
 # PictView WIC support and backfill list
 
 ## Current behaviour
@@ -57,6 +62,53 @@ installed, WIC enumeration adds the masks automatically.
 - **HEIF/HEIC / AVIF:** HEIF Image Extensions / AV1 Video Extension.
 
 `libwebp`, LibRaw, and libheif are not bundled.
+
+## Camera RAW samples
+
+The following checks used Release x64 and Microsoft Raw Image Extension
+2.5.42.0. Each original was opened through PictView's viewer backend and
+returned a Windows bitmap of the dimensions shown. The metadata check used
+the file-based EXIF reader called by **File → Show EXIF** (`E`).
+Sensor margins and the crop applied by a codec can change the dimensions.
+
+The EXIF command was enabled for all 16 files. ExifTool 13.64 provided
+133 reference values for make, model, date taken, exposure time, aperture,
+ISO, focal length, lens model and orientation. PictView matched 125 values
+exactly and eight at the precision shown in its dialog. For the other 11
+camera/field combinations the reference had no value. For example, the
+EOS D60 CRW had neither aperture nor focal length available.
+
+| Camera | File | PictView bitmap | raw.pixls.us ID |
+| --- | --- | ---: | ---: |
+| Apple iPhone 12 Pro | DNG | 4032 × 3024 | 4264 |
+| Canon EOS 5D Mark IV | CR2 | 6744 × 4502 | 983 |
+| Canon EOS D60 | CRW | 3088 × 2056 | 2010 |
+| Canon EOS R | CR3 | 6742 × 4498 | 4611 |
+| DJI Mavic 3 Pro (FC4382) | DNG | 4032 × 3024 | 7823 |
+| Fujifilm X-T4 | RAF | 6246 × 4170 | 3918 |
+| Nikon COOLPIX P1000 | NRW | 4624 × 3470 | 3381 |
+| Nikon Z 6 | NEF | 6064 × 4040 | 3581 |
+| Olympus E-M5 | ORF | 4640 × 3472 | 1084 |
+| OM System OM-1 | ORF | 5220 × 3912 | 5283 |
+| Panasonic Lumix DC-G9 | RW2 | 5208 × 3904 | 3219 |
+| Pentax K-5 | PEF | 4950 × 3284 | 1480 |
+| Ricoh GR III | DNG | 6000 × 4000 | 3115 |
+| Sony α7 III (ILCE-7M3) | ARW | 6024 × 4024 | 2414 |
+| Sony DSC-F828 | SRF | 3287 × 2460 | 1351 |
+| Sony DSC-R1 | SR2 | 3925 × 2608 | 3221 |
+
+These originals are licensed under CC0. The archive's JSON catalog contains
+the original download URLs, licenses and SHA-256 checksums. Fourteen files
+are also available by camera name from the RevelRaw release. The other two
+are Olympus E-M5 (1084) and Pentax K-5 (1480).
+[raw.pixls.us catalog](https://raw.pixls.us/json/getrepository.php) ·
+[RevelRaw sample release](https://github.com/tellodaniel/revelraw-sample-raw-files/releases/tag/v1)
+
+For the DJI sample the default Windows DNG decoder returned a single 960 × 720
+frame. The camera RAW codec supplied a 4032 × 3024 frame. PictView prefers the
+larger rendering for the viewer and can still use the default decoder when the
+alternative cannot open or render the image. Apple and Ricoh DNG retained the
+default codec's rendering in this test.
 
 ## Formats still without a native decoder
 

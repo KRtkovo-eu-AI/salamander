@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Declare the RAW metadata probe | Enable EXIF when camera metadata can be read | | GPT-6 |
 // | 2026-12-03 | Increase EXIF DLL version to 11 | Identify builds with CR3 metadata support | | GPT-6 |
 
 // WARNING: cannot be replaced by "#pragma once" because it is included from .rc file and it seems resource compiler does not support "#pragma once"
@@ -12,12 +13,13 @@
 // Version 6: 2007.05.15: ConvertUTF8ToUCS2 is exported
 
 // NOTE: the version also needs to be increased in the exif.def file
-#define EXIF_DLL_VERSION 11
+#define EXIF_DLL_VERSION 12
 
 #ifndef RC_INVOKED
 
 // returns the EXIF.DLL version (1, 2, ...)
 typedef DWORD(WINAPI* EXIFGETVERSION)();
+typedef BOOL(WINAPI* EXIFHASRAWMETADATAW)(const wchar_t* fileName);
 
 // EXIFENUMPROC is a callback called from EXIFGETINFO for individual [tag, value] pairs from the EXIF record
 // 'tagNum' is a numeric representation of the tag

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Samandarin Contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Run camera RAW metadata tests for each configuration. | Cover additional container layouts alongside Canon CR3. | | GPT-6 |
 # | 2026-12-03 | Run the CR3 metadata regression against each built DLL. | Exercise the viewer's EXIF reader in CI. | | GPT-6 |
 """Build actual EXIF DLL and test Unicode thumbnail replacement and owned helpers."""
 import argparse
@@ -60,7 +61,7 @@ def main():
                 if result:return result
             if not dll.is_file():raise FileNotFoundError(dll)
             print("PictView actual EXIF configuration:",config,flush=True)
-            result = build_bounded([sys.executable, "-B", str(ROOT / "src/tests/pictview_cr3_exif_tests.py"),
+            result = build_bounded([sys.executable, "-B", str(ROOT / "src/tests/pictview_raw_exif_tests.py"),
                                     str(dll)], tmp, env)
             if result:
                 return result

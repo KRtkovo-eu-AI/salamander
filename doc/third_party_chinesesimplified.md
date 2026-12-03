@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
 | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
 | 2026-12-02 | Attribute KillerScan.Engine 1.9.9. | Record the MPL-2.0 library used by Network Scanner. | | Grok 4.7 |
@@ -58,6 +59,7 @@
 | 内置查看器 | Unicode 查看器部分 | Samandarin 包含源自 [Sally](https://github.com/0xeb/sally) 的 fork [Elias Bachaalany (0xeb)](https://github.com/0xeb) 的代码和实现工作，或大量受其启发。根据 GNU Library General Public License 授权。 |
 | Jan Patera | PictView 插件 | PictView 插件的部分内容由 Jan Patera 授权。Copyright (C) 1994-2026 Jan Patera. |
 | libexif | PictView 插件 | PictView 插件的部分内容使用 libexif。Copyright (C) 2001-2019 Curtis Galloway 和 Lutz Muller. |
+| Phil Harvey (ExifTool) | PictView 插件 | PictView 的元数据读取器在开发时参考了 [Canon CRW（CIFF）文件格式说明](https://exiftool.org/canon_raw.html) 和[标签定义](https://exiftool.org/TagNames/CanonRaw.html)。 |
 | Newtonsoft.Json 13.0.3 | JSON Viewer 插件 | 由 James Newton-King 提供，在 MIT 许可证下发布。 |
 | Microsoft .NET Framework 4.8 | JSON Viewer 插件 | 由 Microsoft Corporation 根据 Microsoft .NET Framework 许可条款提供。 |
 | pd4d10/json-viewer 2.2.0 | JSON Viewer (nodeJS) Salamatrix 扩展 | Rongjian Zhang 为 Chromium 移植的 Firefox JSON Viewer（[pd4d10/json-viewer](https://github.com/pd4d10/json-viewer)）。封装采用 MIT 许可证；附带 UI 包含 Mozilla DevTools JSON Viewer 代码（MPL-2.0）和 React（MIT）。以 `src/extensions/json-viewer-nodejs/vendor/pd4d10-json-viewer/` 形式提供（来自 Chrome 网上应用店软件包的 `content-script.js`）。 |

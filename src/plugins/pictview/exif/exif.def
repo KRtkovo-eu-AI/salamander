@@ -1,11 +1,13 @@
 ; | Date | Summary | Reason | Ticket | Model |
+; | 2026-12-03 | Export the RAW metadata probe | Report usable EXIF to PictView | | GPT-6 |
 ; | 2026-12-03 | Increase EXIF module version to 11 | Identify builds with CR3 metadata support | | GPT-6 |
 LIBRARY EXIF.DLL
-VERSION 11.0
+VERSION 12.0
 
 EXPORTS EXIFGetVersion
 EXPORTS EXIFGetInfo
 EXPORTS EXIFGetInfoW
+EXPORTS EXIFHasRawMetadataW
 EXPORTS EXIFGetInfoFromData
 EXPORTS EXIFGetOrientationInfo
 EXPORTS EXIFGetOrientationInfoW
