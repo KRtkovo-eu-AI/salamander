@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Explain workspace sealing and cleanup. | Clarify the protected file-list handoff and object lifetime. | #731 | GPT-6 |
 // | 2026-11-11 | Isolate native file-list workspace implementation. | Keep newer Windows identity types and NT headers out of the host PCH. | #731 | GPT-6.1 Sol |
 #undef _WIN32_WINNT
@@ -296,15 +297,15 @@ HANDLE Workspace::Writer() const { return impl_->Writer(); }
 const std::wstring& Workspace::Path() const { return impl_->Path(); }
 const std::wstring& Workspace::DirectoryName() const { return impl_->DirectoryName(); }
 ULONGLONG Workspace::Size() const { return impl_->Size(); }
-static UacF7::MoveFileIdentity PortableIdentity(const FILE_ID_INFO& identity)
+static Uac::MoveFileIdentity PortableIdentity(const FILE_ID_INFO& identity)
 {
-    UacF7::MoveFileIdentity portable{};
+    Uac::MoveFileIdentity portable{};
     portable.serial = identity.VolumeSerialNumber;
     std::memcpy(portable.id, identity.FileId.Identifier, sizeof(portable.id));
     return portable;
 }
-UacF7::MoveFileIdentity Workspace::Identity() const { return PortableIdentity(impl_->Identity()); }
-UacF7::MoveFileIdentity Workspace::ParentIdentity() const { return PortableIdentity(impl_->ParentIdentity()); }
+Uac::MoveFileIdentity Workspace::Identity() const { return PortableIdentity(impl_->Identity()); }
+Uac::MoveFileIdentity Workspace::ParentIdentity() const { return PortableIdentity(impl_->ParentIdentity()); }
 #ifdef SAM_UAC_FILELIST_TEST
 void Workspace::ReleaseReaderForTest() { impl_->ReleaseReaderForTest(); }
 #endif

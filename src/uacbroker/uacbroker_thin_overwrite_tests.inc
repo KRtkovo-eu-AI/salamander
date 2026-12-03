@@ -677,7 +677,7 @@ void CheckThinOverwrite(const Directory& source, const Directory& target, const 
         {
             ThinOverwriteSnapshot partial;
             Check(partial.Read(path) && partial.size == 0 && IsAbsent(path + L":data") &&
-                UacF7::TransferReply(Operation::ThinTargetOverwrite, status, true).unknown,
+                Uac::TransferReply(Operation::ThinTargetOverwrite, status, true).unknown,
                 "failed handoff after truncation preserves object and reports partial result");
         }
         else

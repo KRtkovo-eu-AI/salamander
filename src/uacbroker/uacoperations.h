@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-12-01 | Capture a protected panel destination identity for F6. | Bind a new move grant to the selected directory without transferring panel authority. | #898 | GPT-6 (Codex) |
 | 2026-11-15 | Request verified protected viewer handles. | Read large files without widening the approved scope. | #731 | GPT-6 |
 | 2026-11-15 | Stream protected size results in bounded frames. | Preserve scoped totals and responsive cancellation for large trees. | #731 | GPT-6 |
@@ -151,7 +152,7 @@
 #include <string_view>
 #include <vector>
 
-namespace UacF7
+namespace Uac
 {
 constexpr size_t maxPagedDirectoryCursors = 33; // Find root plus its existing 32-level limit
 inline std::atomic<ULONGLONG> nextProcessCursorToken{1};
@@ -366,7 +367,7 @@ inline bool ValidArchiveRange(const ArchiveReadRange& range, ULONGLONG fileSize,
 }
 
 constexpr DWORD maxViewerSnapshotBytes = 16 * 1024 * 1024;
-constexpr ULONGLONG maxPilotCopyBytes = 16 * 1024 * 1024;
+constexpr ULONGLONG maxBoundedCopyBytes = 16 * 1024 * 1024;
 // Windows file sizes and seek offsets use signed LARGE_INTEGER values.
 constexpr ULONGLONG maxNativeCopyBytes = MAXLONGLONG;
 constexpr ULONGLONG maxCrossVolumeMoveBytes = MAXLONGLONG;
@@ -384,7 +385,7 @@ inline constexpr ULONGLONG NativeCopyByteLimit(Operation operation)
     case Operation::MoveOverwrite:
         return maxNativeCopyBytes;
     default:
-        return maxPilotCopyBytes;
+        return maxBoundedCopyBytes;
     }
 }
 constexpr DWORD plainCopyAttributes = FILE_ATTRIBUTE_NORMAL | FILE_ATTRIBUTE_ARCHIVE |
@@ -960,7 +961,7 @@ public:
 #endif
     bool IsMove() const { return IsMoveTransfer(source.operation); }
     bool IsDirectoryMove() const { return source.operation == Operation::MoveDirectory; }
-    bool IsCrossVolumeMove() const { return UacF7::IsCrossVolumeMove(source.operation); }
+    bool IsCrossVolumeMove() const { return Uac::IsCrossVolumeMove(source.operation); }
     bool IsMoveCompletion() const { return source.operation == Operation::FinishCrossVolumeMove; }
     bool MatchesTargetDirectory(const MoveFileIdentity& identity) const
     {
@@ -994,7 +995,7 @@ public:
         return IsOverwrite() && Approval().Matches(approval);
     }
     bool IsOverwrite() const { return IsOverwriteTransfer(source.operation); }
-    bool NeedsDiskRecoveryWarning(const Result& result) const { return UacF7::NeedsDiskRecoveryWarning(source.operation, result); }
+    bool NeedsDiskRecoveryWarning(const Result& result) const { return Uac::NeedsDiskRecoveryWarning(source.operation, result); }
     bool PreservesSecurity() const { return CopiesSecurity(source.operation); }
     bool PreservesEncryption() const { return source.operation == Operation::CopyEncrypted; }
     bool PreservesCompression() const { return CopiesCompression(source.operation); }

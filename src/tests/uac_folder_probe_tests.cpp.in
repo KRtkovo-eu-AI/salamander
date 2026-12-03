@@ -62,7 +62,7 @@ CFilesWindow* cancelPanel = nullptr;
 bool forceReadControlFailure = false;
 std::atomic<ULONG_PTR> nextUacFolderProbeRun{1};
 
-namespace UacF7 { bool CanOfferElevation() { return allowElevation; } }
+namespace Uac { bool CanOfferElevation() { return allowElevation; } }
 std::wstring SalPathAddExtendedPrefixW(const wchar_t* path) { return path; }
 std::wstring SalPathRemoveExtendedPrefixW(const wchar_t* path) {
     std::wstring result(path);

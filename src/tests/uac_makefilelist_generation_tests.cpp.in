@@ -33,8 +33,8 @@
 #define VALID_DATA_DOSNAME 32
 #define VALID_DATA_ISLINK 64
 struct CQuadWord { DWORD LoDWord, HiDWord; CQuadWord(DWORD low=0, DWORD high=0):LoDWord(low),HiDWord(high){} };
-namespace UacF7 { struct MoveFileIdentity { ULONGLONG serial = 0; BYTE id[16]{}; }; }
-struct CFileListExclusion { std::wstring Name; UacF7::MoveFileIdentity Identity{}; };
+namespace Uac { struct MoveFileIdentity { ULONGLONG serial = 0; BYTE id[16]{}; }; }
+struct CFileListExclusion { std::wstring Name; Uac::MoveFileIdentity Identity{}; };
 struct CFileData {
     char* Name=nullptr; char* DosName=nullptr; char* Ext=nullptr; const wchar_t* NameW=nullptr;
     int NameLen=0; DWORD Attr=0; FILETIME LastWrite{}; CQuadWord Size; BOOL IsLink=FALSE; int IconOverlayIndex=0;
@@ -73,7 +73,7 @@ static BOOL TestFileInfo(HANDLE file, FILE_INFO_BY_HANDLE_CLASS type, void* resu
     if(type==FileIdInfo && ++identityCalls==failIdentityAt) { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
     return GetFileInformationByHandleEx(file,type,result,length);
 }
-namespace UacF7 {
+namespace Uac {
 bool CaptureMoveFileIdentity(HANDLE file, MoveFileIdentity& identity) {
     FILE_ID_INFO native{};
     if(!TestFileInfo(file,FileIdInfo,&native,sizeof(native)))return false;

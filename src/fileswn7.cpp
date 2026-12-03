@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | 2026-11-08 | Prevent copying and deleting from the protected archive pilot. | Keep the archive listing read-only. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-27 | Restore the selected archive target when copy history supplies its universal mask. | Archive extraction accepts a directory, not the `*.*` entry used by ordinary copy history. | https://github.com/KRtkovo-eu-AI/salamander/issues/780 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-15 | Explain protected ZIP staging. | Document workspace ownership and pre-publication validation. | #731 | GPT-6 |
 // | 2026-11-15 | Explain protected ZIP operation boundaries. | Clarify bounded extraction and staged updates. | #731 | GPT-6 |
@@ -524,9 +525,9 @@ static bool DiskDirExcludeWorkspace(HWND parent, const std::wstring& path,
         FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
     if (directory == INVALID_HANDLE_VALUE)
         return DiskDirReportEnumerationError(parent, path, GetLastError());
-    UacF7::MoveFileIdentity identity{};
+    Uac::MoveFileIdentity identity{};
     FILE_ATTRIBUTE_TAG_INFO attributes{};
-    const bool read = UacF7::CaptureMoveFileIdentity(directory, identity) &&
+    const bool read = Uac::CaptureMoveFileIdentity(directory, identity) &&
         GetFileInformationByHandleEx(directory, FileAttributeTagInfo, &attributes, sizeof(attributes));
     const DWORD error = read ? ERROR_SUCCESS : GetLastError();
     HANDLES(CloseHandle(directory));
@@ -935,9 +936,9 @@ public:
     explicit ProtectedZipSelection(CFilesWindow& panel) : panel(panel) {}
 
     DWORD Add(const CFileData& file, bool directory, const std::string& root,
-              DWORD parent = UacF7::zipSelectionRoot, DWORD depth = 1)
+              DWORD parent = Uac::zipSelectionRoot, DWORD depth = 1)
     {
-        if (count == UacF7::maxZipSelectionEntries || depth > UacF7::maxZipSelectionDepth)
+        if (count == Uac::maxZipSelectionEntries || depth > Uac::maxZipSelectionDepth)
             return ERROR_FILE_TOO_LARGE;
         const auto name = DiskDirFileNameW(&file);
         if (name.empty() || name.size() > 255)
@@ -948,9 +949,9 @@ public:
         path += file.Name;
 
         const ULONGLONG size = directory ? 0 : file.Size.Value;
-        if (size > UacF7::maxPilotCopyBytes ||
-            sizeof(UacF7::ZipSelectionEntry) + name.size() * sizeof(wchar_t) + size >
-                UacF7::maxZipSelectionBytes - wire.size())
+        if (size > Uac::maxBoundedCopyBytes ||
+            sizeof(Uac::ZipSelectionEntry) + name.size() * sizeof(wchar_t) + size >
+                Uac::maxZipSelectionBytes - wire.size())
             return ERROR_FILE_TOO_LARGE;
         std::vector<BYTE> data;
         if (!directory)
@@ -963,7 +964,7 @@ public:
         }
 
         const DWORD index = count++;
-        const UacF7::ZipSelectionEntry header{
+        const Uac::ZipSelectionEntry header{
             parent, static_cast<DWORD>(name.size()), static_cast<DWORD>(size), directory ? 1UL : 0UL, file.LastWrite
         };
         Append(&header, sizeof(header));
@@ -1022,7 +1023,7 @@ static BOOL UnpackProtectedZipSelection(CFilesWindow* panel, const CPanelTmpEnum
             displaySource += archiveRoot;
         }
         const auto target = SalMultiByteToWidePath(directory, IsValidPathUtf8Text(directory) ? CP_UTF8 : CP_ACP);
-        UacF7::PreparedLeaf request;
+        Uac::PreparedLeaf request;
         if (target.empty() || !request.PrepareZipSelection(target))
             error = ERROR_NOT_SUPPORTED;
         else
@@ -1050,7 +1051,7 @@ static BOOL UnpackProtectedZipSelection(CFilesWindow* panel, const CPanelTmpEnum
                                               SalMultiByteToWidePath(displaySource.c_str(), CP_UTF8) + L"\n\n" +
                                               SalPathRemoveExtendedPrefixW(target.c_str())))
                         return FALSE;
-                    const UacF7::Result result = request.WriteZipSelection(panel->HWindow, selection.wire);
+                    const Uac::Result result = request.WriteZipSelection(panel->HWindow, selection.wire);
                     error = result.error;
                     unknown = result.unknown;
                 }

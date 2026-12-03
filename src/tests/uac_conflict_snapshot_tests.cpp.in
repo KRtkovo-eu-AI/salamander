@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace UacF7 {
+namespace Uac {
 @@REVISION@@
 @@SAME_REVISION@@
 }
@@ -36,7 +36,7 @@ struct COperation {
     DWORD ScannedTargetAttributes = INVALID_FILE_ATTRIBUTES, ScannedTargetVolumeSerial = 0;
     ULONGLONG ScannedTargetSize = 0, ScannedTargetFileIndex = 0; FILETIME ScannedTargetWriteTime{};
     BOOL ScannedTargetIdentityValid = FALSE, ScannedTargetExisted = FALSE;
-    UacF7::ArchiveRevision ScannedTargetRevision{}; CConflictProbeResult ConflictProbe{};
+    Uac::ArchiveRevision ScannedTargetRevision{}; CConflictProbeResult ConflictProbe{};
 };
 class COperations {
 public:
@@ -54,7 +54,7 @@ public:
     void GetConflictSnapshotLocked(int, CCopyMoveConflictSnapshot&);
     BOOL GetConflictSnapshot(int, CCopyMoveConflictSnapshot&);
     BOOL GetConflictDecisionSnapshot(int, CCopyMoveConflictDecisionSnapshot&);
-    void PublishConflictScanResult(int, CCopyMoveConflictType, DWORD, ULONGLONG, const FILETIME&, DWORD, ULONGLONG, BOOL, BOOL, const UacF7::ArchiveRevision&);
+    void PublishConflictScanResult(int, CCopyMoveConflictType, DWORD, ULONGLONG, const FILETIME&, DWORD, ULONGLONG, BOOL, BOOL, const Uac::ArchiveRevision&);
     void RequeueChangedConflictItem(int);
     BOOL ResolveConflictRequest(const CCopyMoveConflictRequest&, CCopyMoveConflictDecision, BOOL);
     BOOL ResolveConflictSnapshot(const CCopyMoveConflictDecisionSnapshot&, CCopyMoveConflictDecision, BOOL);
@@ -65,13 +65,13 @@ public:
 #define HANDLES_Q(value) (value)
 @@CONFLICT_LOCK@@
 static BY_HANDLE_FILE_INFORMATION NextInfo{};
-static UacF7::ArchiveRevision NextRevision{};
+static Uac::ArchiveRevision NextRevision{};
 static HANDLE FakeOpen(const wchar_t*, DWORD, DWORD, void*, DWORD, DWORD, HANDLE) { return reinterpret_cast<HANDLE>(1); }
 static BOOL FakeInfo(HANDLE, BY_HANDLE_FILE_INFORMATION* info) { *info = NextInfo; return TRUE; }
 static BOOL FakeClose(HANDLE) { return TRUE; }
 static std::wstring GetParallelCopyPathW(COperation*, BOOL) { return L"C:\\fixture-東\\target.txt"; }
 static std::wstring SalPathAddExtendedPrefixW(const wchar_t* path) { return path; }
-static void CaptureScannedOverwriteRevision(const std::wstring&, const BY_HANDLE_FILE_INFORMATION&, UacF7::ArchiveRevision& revision) { revision = NextRevision; }
+static void CaptureScannedOverwriteRevision(const std::wstring&, const BY_HANDLE_FILE_INFORMATION&, Uac::ArchiveRevision& revision) { revision = NextRevision; }
 #define CreateFileW FakeOpen
 #define GetFileInformationByHandle FakeInfo
 #define CloseHandle FakeClose
@@ -90,8 +90,8 @@ static void CaptureScannedOverwriteRevision(const std::wstring&, const BY_HANDLE
 
 static int Checks = 0, Failures = 0;
 static void Check(bool ok, const char* message) { ++Checks; if (!ok) { ++Failures; std::printf("FAIL: %s\n", message); } }
-static UacF7::ArchiveRevision Revision(BYTE id, LONGLONG modified = 10) {
-    UacF7::ArchiveRevision revision{}; revision.serial = 11; revision.fileId[0] = id;
+static Uac::ArchiveRevision Revision(BYTE id, LONGLONG modified = 10) {
+    Uac::ArchiveRevision revision{}; revision.serial = 11; revision.fileId[0] = id;
     revision.size = 7; revision.created = 8; revision.modified = modified; revision.changed = 12;
     revision.attributes = FILE_ATTRIBUTE_ARCHIVE; return revision;
 }

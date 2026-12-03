@@ -1,5 +1,7 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
+| 2026-12-02 | Clarify the broker installation guard comment. | Describe the active elevation boundary without a pilot label. | | GPT-6 |
 | 2026-12-02 | Accept listed panel targets for scoped F5 requests. | Copy only into the directory identified by the approved panel. | #898 | GPT-6 (Codex) |
 | 2026-12-01 | Bind F6 targets to a live listing identity. | Prepare a separately authorized move into an otherwise unreadable destination. | #898 | GPT-6 (Codex) |
 | 2026-11-15 | Return verified read-only viewer handles. | Let the native viewer read large protected files in blocks. | #731 | GPT-6 |
@@ -195,7 +197,7 @@
 | 2026-11-07 | Add the authenticated one-leaf F7 pilot. | Bind consent to the verified NTFS directory and one request. | | GPT-6.1 Sol (Codex) |
 */
 
-#ifdef SAM_UAC_F7_HOST
+#ifdef SAM_UAC_HOST
 #undef _WIN32_WINNT
 #define _WIN32_WINNT 0x0A00
 #endif
@@ -216,19 +218,19 @@
 #include <new>
 #include <string>
 #include <vector>
-#include "f7pilot.h"
-#if defined(SAM_UAC_F7_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
+#include "uacoperations.h"
+#if defined(SAM_UAC_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
 #include "thin_handoff_budget.h"
 #endif
 #include "uacprotocol.h"
-#ifdef SAM_UAC_F7_HOST
+#ifdef SAM_UAC_HOST
 #pragma comment(lib, "advapi32.lib")
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "uuid.lib")
 #pragma comment(lib, "ntdll.lib")
 #endif
-#if defined(SAM_UAC_BROKER) || defined(SAM_UAC_F7_HOST)
+#if defined(SAM_UAC_BROKER) || defined(SAM_UAC_HOST)
 #include "metadataleaf.h"
 #include "deleteleaf.h"
 #include "listing.h"
@@ -265,9 +267,9 @@ constexpr DWORD pipeAccess = FILE_READ_DATA | FILE_WRITE_DATA | FILE_READ_ATTRIB
 constexpr DWORD processAccess = PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE;
 constexpr DWORD timeoutMs = 5000;
 [[maybe_unused]] constexpr DWORD copyTimeoutMs = 30000;
-[[maybe_unused]] ULONGLONG TransferDeadline(UacF7::Operation operation)
+[[maybe_unused]] ULONGLONG TransferDeadline(Uac::Operation operation)
 {
-    return UacF7::IsCrossVolumeMove(operation) || UacF7::NativeCopyByteLimit(operation) == UacF7::maxNativeCopyBytes
+    return Uac::IsCrossVolumeMove(operation) || Uac::NativeCopyByteLimit(operation) == Uac::maxNativeCopyBytes
         ? MAXULONGLONG : GetTickCount64() + copyTimeoutMs + 2 * timeoutMs;
 }
 constexpr DWORD protocolVersion = SAM_UAC_PROTOCOL_VERSION;
@@ -700,8 +702,8 @@ struct ComApartment
     ~ComApartment() { if (SUCCEEDED(result)) CoUninitialize(); }
 };
 
-#if defined(SAM_UAC_BROKER) || defined(SAM_UAC_F7_HOST)
-using UacF7::Operation;
+#if defined(SAM_UAC_BROKER) || defined(SAM_UAC_HOST)
+using Uac::Operation;
 
 UacRenameLeaf::MoveKind RenameKind(Operation operation)
 {
@@ -742,7 +744,7 @@ static_assert(sizeof(RequestHeader) == 104);
 struct SelectedInventoryEntry
 {
     std::wstring name;
-    UacF7::MoveFileIdentity identity{};
+    Uac::MoveFileIdentity identity{};
 };
 
 struct ThinWireOptions
@@ -809,7 +811,7 @@ struct PendingOverwriteProbe
     GUID nonce{};
     ULONGLONG sourceParentSerial = 0, targetParentSerial = 0;
     FILE_ID_128 sourceParent{}, targetParent{};
-    UacF7::ArchiveRevision source{}, target{};
+    Uac::ArchiveRevision source{}, target{};
     std::wstring sourceVolume, sourceRelative, sourceLeaf;
     std::wstring targetVolume, targetRelative, targetLeaf;
 
@@ -837,7 +839,7 @@ struct PendingOverwriteProbe
             std::memcmp(target.fileId, zero, sizeof(zero)) != 0 &&
             source.serial == sourceParentSerial && target.serial == targetParentSerial &&
             source.size >= 0 && target.size >= 0 &&
-            UacF7::IsNativePlainCopyFile(source.attributes) && UacF7::IsNativePlainCopyFile(target.attributes) &&
+            Uac::IsNativePlainCopyFile(source.attributes) && Uac::IsNativePlainCopyFile(target.attributes) &&
             !(source.serial == target.serial && std::memcmp(source.fileId, target.fileId, sizeof(source.fileId)) == 0) &&
             !sourceVolume.empty() && !sourceLeaf.empty() && !targetVolume.empty() && !targetLeaf.empty() &&
             (operation == Operation::CopyOverwrite || operation == Operation::CopyOverwriteIgnoreAds) &&
@@ -846,7 +848,7 @@ struct PendingOverwriteProbe
             std::memcmp(sourceParent.Identifier, request.sourceParent.Identifier, sizeof(sourceParent.Identifier)) == 0 &&
             std::memcmp(targetParent.Identifier, request.targetParent.Identifier, sizeof(targetParent.Identifier)) == 0 &&
             source.reserved == 0 && target.reserved == 0 && request.source.reserved == 0 && request.target.reserved == 0 &&
-            UacF7::SameFileRevision(source, request.source) && UacF7::SameFileRevision(target, request.target) &&
+            Uac::SameFileRevision(source, request.source) && Uac::SameFileRevision(target, request.target) &&
             sourceVolume == request.sourceVolume && sourceRelative == request.sourceRelative && sourceLeaf == request.sourceLeaf &&
             targetVolume == request.targetVolume && targetRelative == request.targetRelative && targetLeaf == request.targetLeaf;
         Clear();
@@ -864,16 +866,16 @@ static_assert(sizeof(TransferProgressUpdate) == 16);
 
 bool CanReportTransferProgress(Operation operation)
 {
-    return UacF7::IsFileCopy(operation) || operation == Operation::CopyTree ||
+    return Uac::IsFileCopy(operation) || operation == Operation::CopyTree ||
            operation == Operation::CopyOverwrite || operation == Operation::CopyOverwriteIgnoreAds ||
-           UacF7::IsCrossVolumeMove(operation);
+           Uac::IsCrossVolumeMove(operation);
 }
 
 ULONGLONG TransferProgressLimit(Operation operation)
 {
-    if (UacF7::IsCrossVolumeMove(operation))
-        return UacF7::maxCrossVolumeMoveBytes;
-    return operation == Operation::CopyEncrypted ? 2 * UacF7::maxPilotCopyBytes : UacF7::NativeCopyByteLimit(operation);
+    if (Uac::IsCrossVolumeMove(operation))
+        return Uac::maxCrossVolumeMoveBytes;
+    return operation == Operation::CopyEncrypted ? 2 * Uac::maxBoundedCopyBytes : Uac::NativeCopyByteLimit(operation);
 }
 struct ListingReply { DWORD error; DWORD count; };
 
@@ -1069,7 +1071,7 @@ DWORD OpenRequestParent(HANDLE root, std::wstring_view relative, Handle& parent,
 // Pin every component while a page is produced. Request real directory read
 // access: an attributes-only handle does not reliably exclude an existing
 // rename/delete handle. Never follow a link to leave the approved root.
-DWORD PinPagedDirectory(HANDLE root, std::wstring_view relative, const UacF7::MoveFileIdentity* expected,
+DWORD PinPagedDirectory(HANDLE root, std::wstring_view relative, const Uac::MoveFileIdentity* expected,
                         std::vector<Handle>& pins, HANDLE& directory, bool allowTargetNoList = false)
 {
     directory = root;
@@ -1157,7 +1159,7 @@ DWORD CaptureOverwriteProbe(Operation operation,
     output.Clear();
     if ((operation != Operation::CopyOverwrite && operation != Operation::CopyOverwriteIgnoreAds) ||
         !UacDirectoryLeaf::IsComponent(sourceLeaf) || !UacDirectoryLeaf::IsComponent(targetLeaf) ||
-        expectedSize > UacF7::maxNativeCopyBytes)
+        expectedSize > Uac::maxNativeCopyBytes)
         return ERROR_INVALID_PARAMETER;
     try
     {
@@ -1180,7 +1182,7 @@ DWORD CaptureOverwriteProbe(Operation operation,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE);
         const auto target = Adopt(targetRaw);
         if (error) return error;
-        UacF7::ArchiveRevision sourceRevision{}, sourceAgain{}, targetRevision{}, targetAgain{};
+        Uac::ArchiveRevision sourceRevision{}, sourceAgain{}, targetRevision{}, targetAgain{};
         error = UacZipUpdate::ReadRevision(source.get(), sourceRevision);
         if (!error) error = UacZipUpdate::ReadRevision(target.get(), targetRevision);
         if (!error) error = UacZipUpdate::ReadRevision(source.get(), sourceAgain);
@@ -1193,20 +1195,20 @@ DWORD CaptureOverwriteProbe(Operation operation,
         error = UacRenameLeaf::Detail::OpenSource(targetParent.get(), targetLeaf, targetAgainRaw, 0,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE);
         const auto targetByName = Adopt(targetAgainRaw);
-        UacF7::ArchiveRevision targetByNameRevision{};
+        Uac::ArchiveRevision targetByNameRevision{};
         if (!error) error = UacZipUpdate::ReadRevision(targetByName.get(), targetByNameRevision);
         Handle sourceParentAgain, targetParentAgain;
         UacDirectoryLeaf::ParentIdentity sourceParentCheck{}, targetParentCheck{};
         if (!error) error = OpenRequestParent(sourceRoot.get(), sourceRelative, sourceParentAgain, sourceParentCheck, 0, pinSharing, false);
         if (!error) error = OpenRequestParent(targetRoot.get(), targetRelative, targetParentAgain, targetParentCheck, 0, pinSharing, false);
         if (error) return error;
-        if (!UacF7::IsNativePlainCopyFile(sourceRevision.attributes) ||
-            !UacF7::IsNativePlainCopyFile(targetRevision.attributes)) return ERROR_NOT_SUPPORTED;
+        if (!Uac::IsNativePlainCopyFile(sourceRevision.attributes) ||
+            !Uac::IsNativePlainCopyFile(targetRevision.attributes)) return ERROR_NOT_SUPPORTED;
         if (!UacDirectoryLeaf::SameParent(sourceParentCheck, expectedSourceParent) ||
             !UacDirectoryLeaf::SameParent(targetParentCheck, expectedTargetParent) ||
-            !UacF7::SameFileRevision(targetRevision, targetByNameRevision) ||
-            !UacF7::SameFileRevision(sourceRevision, sourceAgain) ||
-            !UacF7::SameFileRevision(targetRevision, targetAgain) ||
+            !Uac::SameFileRevision(targetRevision, targetByNameRevision) ||
+            !Uac::SameFileRevision(sourceRevision, sourceAgain) ||
+            !Uac::SameFileRevision(targetRevision, targetAgain) ||
             sourceRevision.serial != expectedSource.VolumeSerialNumber ||
             std::memcmp(sourceRevision.fileId, expectedSource.FileId.Identifier, sizeof(sourceRevision.fileId)) ||
             sourceRevision.size < 0 || static_cast<ULONGLONG>(sourceRevision.size) != expectedSize ||
@@ -1288,7 +1290,7 @@ DWORD TransferRequest(HANDLE pipe, void* buffer, DWORD length, bool send, ULONGL
 
 // A progress frame is advisory. Only the terminal result confirms publication.
 [[maybe_unused]] DWORD ReadTransferResult(HANDLE pipe, DWORD& result, ULONGLONG deadline, HANDLE cancel,
-                                          UacF7::TransferProgress progress, void* context, Operation operation,
+                                          Uac::TransferProgress progress, void* context, Operation operation,
                                           HANDLE stop = nullptr)
 {
     TransferProgressUpdate previous;
@@ -1322,8 +1324,8 @@ DWORD TransferRequest(HANDLE pipe, void* buffer, DWORD length, bool send, ULONGL
 // The broker waits for the complete path and any required extra frame
 // before it can mutate a file. ZIP writes have a separate commit boundary.
 inline DWORD SendOperationRequest(HANDLE pipe, RequestHeader& header, std::wstring& payload,
-                                  void* extra, DWORD extraBytes, UacF7::MetadataJobPolicy* policy,
-                                  bool hasMoreData, ULONGLONG deadline, UacF7::Result& result, HANDLE stop = nullptr)
+                                  void* extra, DWORD extraBytes, Uac::MetadataJobPolicy* policy,
+                                  bool hasMoreData, ULONGLONG deadline, Uac::Result& result, HANDLE stop = nullptr)
 {
     DWORD error = TransferRequest(pipe, &header, sizeof(header), true, deadline, nullptr, nullptr, nullptr, stop);
     if (!error)
@@ -1348,12 +1350,12 @@ inline DWORD SendOperationRequest(HANDLE pipe, RequestHeader& header, std::wstri
 // Fixed-sized messages keep a multi-gigabyte archive out of both heaps.
 DWORD TransferArchiveFile(HANDLE pipe, HANDLE file, ULONGLONG remaining, bool send, ULONGLONG deadline)
 {
-    const std::unique_ptr<BYTE[]> buffer(new (std::nothrow) BYTE[UacF7::archiveReadBlock]);
+    const std::unique_ptr<BYTE[]> buffer(new (std::nothrow) BYTE[Uac::archiveReadBlock]);
     if (!buffer)
         return ERROR_NOT_ENOUGH_MEMORY;
     while (remaining)
     {
-        const DWORD count = static_cast<DWORD>(std::min<ULONGLONG>(remaining, UacF7::archiveReadBlock));
+        const DWORD count = static_cast<DWORD>(std::min<ULONGLONG>(remaining, Uac::archiveReadBlock));
         DWORD transferred = 0;
         if (send)
         {
@@ -1380,7 +1382,7 @@ DWORD TransferArchiveFile(HANDLE pipe, HANDLE file, ULONGLONG remaining, bool se
 // Validate the reply shape and bind returned parent and source identities to
 // the request, including a changed-target response with a new nonce.
 DWORD ReadOverwriteProbeReply(HANDLE pipe, const RequestHeader& request, DWORD status,
-                              UacF7::OverwriteProbeReply& reply, ULONGLONG deadline, HANDLE stop)
+                              Uac::OverwriteProbeReply& reply, ULONGLONG deadline, HANDLE stop)
 {
     reply = {};
     DWORD error = TransferRequest(pipe, &reply, sizeof(reply), false, deadline, nullptr, nullptr, nullptr, stop);
@@ -1388,12 +1390,12 @@ DWORD ReadOverwriteProbeReply(HANDLE pipe, const RequestHeader& request, DWORD s
     const BYTE zero[16]{};
     const bool validHeader = reply.size == sizeof(reply) && reply.version == 1 && !reply.reserved && reply.present <= 1;
     const bool isProbe = request.operation == Operation::ProbeOverwrite || request.operation == Operation::ProbeOverwriteIgnoreAds;
-    const UacF7::ArchiveRevision emptyRevision{};
+    const Uac::ArchiveRevision emptyRevision{};
     const bool validFailure = (status != ERROR_SUCCESS || !isProbe) && !reply.present && IsEqualGUID(reply.nonce, GUID_NULL) &&
         !reply.sourceParentSerial && !reply.targetParentSerial &&
         !std::memcmp(reply.sourceParentId, zero, sizeof(zero)) && !std::memcmp(reply.targetParentId, zero, sizeof(zero)) &&
         !reply.source.reserved && !reply.target.reserved &&
-        UacF7::SameFileRevision(reply.source, emptyRevision) && UacF7::SameFileRevision(reply.target, emptyRevision);
+        Uac::SameFileRevision(reply.source, emptyRevision) && Uac::SameFileRevision(reply.target, emptyRevision);
     const bool validSuccess = ((isProbe && status == ERROR_SUCCESS) || (!isProbe && status == ERROR_FILE_INVALID)) &&
         reply.present == 1 && !IsEqualGUID(reply.nonce, GUID_NULL) &&
         reply.sourceParentSerial == request.serial && reply.targetParentSerial == request.targetSerial &&
@@ -1404,15 +1406,15 @@ DWORD ReadOverwriteProbeReply(HANDLE pipe, const RequestHeader& request, DWORD s
         std::memcmp(reply.source.fileId, zero, sizeof(zero)) && std::memcmp(reply.target.fileId, zero, sizeof(zero)) &&
         reply.source.size >= 0 && static_cast<ULONGLONG>(reply.source.size) == request.copySize && reply.target.size >= 0 &&
         !reply.source.reserved && !reply.target.reserved &&
-        UacF7::IsNativePlainCopyFile(reply.source.attributes) && UacF7::IsNativePlainCopyFile(reply.target.attributes) &&
+        Uac::IsNativePlainCopyFile(reply.source.attributes) && Uac::IsNativePlainCopyFile(reply.target.attributes) &&
         !(reply.source.serial == reply.target.serial && !std::memcmp(reply.source.fileId, reply.target.fileId, sizeof(zero)));
     if (!validHeader || (!validFailure && !validSuccess)) { reply = {}; return ERROR_INVALID_DATA; }
     return ERROR_SUCCESS;
 }
 
-DWORD ExchangeArchiveControl(HANDLE pipe, UacF7::ArchiveReadControl control, ULONGLONG deadline)
+DWORD ExchangeArchiveControl(HANDLE pipe, Uac::ArchiveReadControl control, ULONGLONG deadline)
 {
-    UacF7::ArchiveReadRange range{0, 0, static_cast<DWORD>(control)};
+    Uac::ArchiveReadRange range{0, 0, static_cast<DWORD>(control)};
     DWORD error = TransferRequest(pipe, &range, sizeof(range), true, deadline);
     if (error)
         return error;
@@ -1426,7 +1428,7 @@ DWORD TransferZipSelection(HANDLE pipe, std::vector<BYTE>& bytes, bool send, ULO
     size_t offset = 0;
     while (offset < bytes.size())
     {
-        const auto count = static_cast<DWORD>(std::min<size_t>(bytes.size() - offset, UacF7::archiveReadBlock));
+        const auto count = static_cast<DWORD>(std::min<size_t>(bytes.size() - offset, Uac::archiveReadBlock));
         const DWORD error = TransferRequest(pipe, bytes.data() + offset, count, send, deadline);
         if (error)
             return error;
@@ -1436,7 +1438,7 @@ DWORD TransferZipSelection(HANDLE pipe, std::vector<BYTE>& bytes, bool send, ULO
 }
 #endif
 
-#if defined(SAM_UAC_BROKER) || defined(SAM_UAC_F7_HOST)
+#if defined(SAM_UAC_BROKER) || defined(SAM_UAC_HOST)
 // Pin and verify every protected directory in the registered tree before accepting its identity.
 DWORD OpenProtectedTree(HANDLE volume, std::wstring_view relative, std::vector<Handle>& pinned,
                         UacDirectoryLeaf::ParentIdentity& identity)
@@ -1817,7 +1819,7 @@ struct ReplacementSecurity
 };
 
 // Bind replacement preparation to the reviewed object and carry its security onto the staged file.
-DWORD PrepareReplacementFiles(HANDLE parent, std::wstring_view leaf, const UacF7::ArchiveRevision& revision,
+DWORD PrepareReplacementFiles(HANDLE parent, std::wstring_view leaf, const Uac::ArchiveRevision& revision,
                               UacZipUpdate::Handle& original, Handle& stage, ReplacementSecurity& security,
                               UacZipUpdate::ReplacementKind kind, std::wstring* preparedName = nullptr)
 {
@@ -1838,7 +1840,7 @@ DWORD PrepareReplacementFiles(HANDLE parent, std::wstring_view leaf, const UacF7
     const auto originalPolicy = kind == UacZipUpdate::ReplacementKind::DiskCopy
         ? UacCopyLeaf::StreamPolicy::PreserveNamed : UacCopyLeaf::StreamPolicy::RequireDefault;
     if ((error = UacCopyLeaf::Detail::ReadPlainMetadata(original.get(), basic, false, originalPolicy,
-                                                      disk ? UacF7::nativeCopyAttributes : UacF7::plainCopyAttributes)) != ERROR_SUCCESS ||
+                                                      disk ? Uac::nativeCopyAttributes : Uac::plainCopyAttributes)) != ERROR_SUCCESS ||
         (error = security.Read(original.get())) != ERROR_SUCCESS)
         return error;
 
@@ -1879,10 +1881,10 @@ DWORD CopyOverExistingFile(const InstallLocation& install, HANDLE sourceParent,
                            const UacDirectoryLeaf::ParentIdentity& expectedSourceParent,
                            const FILE_ID_INFO& expectedSource, std::wstring_view sourceLeaf,
                            HANDLE targetParent, const UacDirectoryLeaf::ParentIdentity& expectedTargetParent,
-                           std::wstring_view targetLeaf, const UacF7::ArchiveRevision& expectedTarget,
+                           std::wstring_view targetLeaf, const Uac::ArchiveRevision& expectedTarget,
                            ULONGLONG bytes, HANDLE pipe, ULONGLONG deadline,
                            const UacCopyLeaf::Detail::CopyProgress* progress, bool ignoreAds,
-                           const UacF7::ArchiveRevision* reviewedSource = nullptr,
+                           const Uac::ArchiveRevision* reviewedSource = nullptr,
                            const PendingOverwriteProbe* reviewedScope = nullptr,
                            PendingOverwriteProbe* changedTarget = nullptr)
 {
@@ -1905,13 +1907,13 @@ DWORD CopyOverExistingFile(const InstallLocation& install, HANDLE sourceParent,
         return error;
     if (reviewedSource)
     {
-        UacF7::ArchiveRevision current{};
+        Uac::ArchiveRevision current{};
         if ((error = UacZipUpdate::ReadRevision(source.get(), current)) != ERROR_SUCCESS) return error;
-        if (!UacF7::SameFileRevision(current, *reviewedSource)) return ERROR_FILE_INVALID;
+        if (!Uac::SameFileRevision(current, *reviewedSource)) return ERROR_FILE_INVALID;
     }
     const auto streams = ignoreAds ? UacCopyLeaf::StreamPolicy::IgnoreNamed : UacCopyLeaf::StreamPolicy::PreserveNamed;
     FILE_BASIC_INFO sourceBasic{};
-    if ((error = UacCopyLeaf::Detail::ReadPlainMetadata(source.get(), sourceBasic, false, streams, UacF7::nativeCopyAttributes)) != ERROR_SUCCESS)
+    if ((error = UacCopyLeaf::Detail::ReadPlainMetadata(source.get(), sourceBasic, false, streams, Uac::nativeCopyAttributes)) != ERROR_SUCCESS)
         return error;
     LARGE_INTEGER length{};
     if (!GetFileSizeEx(source.get(), &length))
@@ -1930,9 +1932,9 @@ DWORD CopyOverExistingFile(const InstallLocation& install, HANDLE sourceParent,
         const auto current = Adopt(candidate);
         if (reviewedSource)
         {
-            UacF7::ArchiveRevision actualTarget{};
+            Uac::ArchiveRevision actualTarget{};
             if ((error = UacZipUpdate::ReadRevision(current.get(), actualTarget)) != ERROR_SUCCESS) return error;
-            if (!UacF7::SameFileRevision(actualTarget, expectedTarget))
+            if (!Uac::SameFileRevision(actualTarget, expectedTarget))
             {
                 // Only this explicit target mismatch may propose a new item.
                 // Source/parent/recovery errors remain ordinary failures.
@@ -1953,8 +1955,8 @@ DWORD CopyOverExistingFile(const InstallLocation& install, HANDLE sourceParent,
 #endif
                     if ((error = UacRenameLeaf::Detail::CheckTransferConnection(pipe, deadline)) != ERROR_SUCCESS)
                         return error;
-                    if (UacF7::SameFileRevision(refreshed.source, *reviewedSource) &&
-                        !UacF7::SameFileRevision(refreshed.target, expectedTarget))
+                    if (Uac::SameFileRevision(refreshed.source, *reviewedSource) &&
+                        !Uac::SameFileRevision(refreshed.target, expectedTarget))
                         *changedTarget = std::move(refreshed);
                 }
                 return ERROR_FILE_INVALID;
@@ -2004,7 +2006,7 @@ DWORD CopyOverExistingFile(const InstallLocation& install, HANDLE sourceParent,
         return error;
 
     FILE_BASIC_INFO currentSource{};
-    if ((error = UacCopyLeaf::Detail::ReadPlainMetadata(source.get(), currentSource, false, streams, UacF7::nativeCopyAttributes)) != ERROR_SUCCESS)
+    if ((error = UacCopyLeaf::Detail::ReadPlainMetadata(source.get(), currentSource, false, streams, Uac::nativeCopyAttributes)) != ERROR_SUCCESS)
         return error;
     if (!UacCopyLeaf::Detail::SameBasicMetadata(sourceBasic, currentSource))
         return ERROR_FILE_INVALID;
@@ -2036,9 +2038,9 @@ DWORD MoveAcrossVolumes(const InstallLocation& install, HANDLE sourceParent,
                         std::wstring_view sourceLeaf, HANDLE targetParent,
                         const UacDirectoryLeaf::ParentIdentity& targetParentId, std::wstring_view targetLeaf,
                         ULONGLONG size, HANDLE pipe, ULONGLONG deadline,
-                        bool preserveCompression, const UacF7::ArchiveRevision* copiedTarget,
+                        bool preserveCompression, const Uac::ArchiveRevision* copiedTarget,
                         const UacCopyLeaf::Detail::CopyProgress* progress,
-                        const UacF7::ArchiveRevision* replacementTarget = nullptr)
+                        const Uac::ArchiveRevision* replacementTarget = nullptr)
 {
     using namespace UacMoveSourceJournal;
     if (copiedTarget && replacementTarget)
@@ -2125,15 +2127,15 @@ DWORD MoveAcrossVolumes(const InstallLocation& install, HANDLE sourceParent,
             static_cast<ULONGLONG>(standard.EndOfFile.QuadPart) != size)
             return ERROR_FILE_INVALID;
         FILE_BASIC_INFO basic{};
-        DWORD allowed = copiedTarget ? UacF7::plainCopyAttributes : UacF7::crossVolumeMoveAttributes;
+        DWORD allowed = copiedTarget ? Uac::plainCopyAttributes : Uac::crossVolumeMoveAttributes;
         if (preserveCompression)
-            allowed = UacF7::nativeCompressedCopyAttributes;
+            allowed = Uac::nativeCompressedCopyAttributes;
         const bool preserveNamed = !copiedTarget;
         const auto streams = preserveNamed ? UacCopyLeaf::StreamPolicy::PreserveNamed : UacCopyLeaf::StreamPolicy::RequireDefault;
         if ((status = UacCopyLeaf::Detail::ReadPlainMetadata(source.get(), basic, false, streams, allowed)) ||
             (status = UacCopyLeaf::Detail::CheckCancelled(nullptr, pipe, deadline)))
             return status;
-        if (preserveCompression && !UacF7::IsNativeCompressedCopyFile(basic.FileAttributes))
+        if (preserveCompression && !Uac::IsNativeCompressedCopyFile(basic.FileAttributes))
             return ERROR_NOT_SUPPORTED;
         std::wstring alias;
         status = PrepareRecovery(sourceParent, sourceLeaf, source.get(), sourceId, storage.get(), journal.get(), security.get(), alias, seal);
@@ -2209,7 +2211,7 @@ DWORD MoveOverExistingFile(const InstallLocation& install, HANDLE sourceParent,
                            const UacDirectoryLeaf::ParentIdentity& sourceParentId, const FILE_ID_INFO& sourceId,
                            std::wstring_view sourceLeaf, HANDLE targetParent,
                            const UacDirectoryLeaf::ParentIdentity& targetParentId, std::wstring_view targetLeaf,
-                           const UacF7::ArchiveRevision& revision, HANDLE pipe, ULONGLONG deadline)
+                           const Uac::ArchiveRevision& revision, HANDLE pipe, ULONGLONG deadline)
 {
     const auto name = UacMoveOverwrite::JournalName(sourceParentId, sourceId, targetParentId, targetLeaf);
     if (name.empty())
@@ -2234,9 +2236,9 @@ DWORD MoveOverExistingFile(const InstallLocation& install, HANDLE sourceParent,
 // Receive the edited archive into a verified private stage and publish it only
 // after the host sends the commit frame and both security descriptors match.
 DWORD WriteZipUpdate(const InstallLocation& install, HANDLE root, std::wstring_view relative, std::wstring_view leaf,
-                     const UacDirectoryLeaf::ParentIdentity& expected, const UacF7::ArchiveRevision& revision,
+                     const UacDirectoryLeaf::ParentIdentity& expected, const Uac::ArchiveRevision& revision,
                      ULONGLONG bytes, HANDLE pipe, ULONGLONG& deadline, DWORD& result, Handle& archive,
-                     UacF7::ArchiveRevision& archiveRevision)
+                     Uac::ArchiveRevision& archiveRevision)
 {
     Handle parent;
     UacDirectoryLeaf::ParentIdentity actual;
@@ -2262,13 +2264,13 @@ DWORD WriteZipUpdate(const InstallLocation& install, HANDLE root, std::wstring_v
     auto identity = UacZipUpdate::RevisionIdentity(revision);
     if (!result)
     {
-        deadline = GetTickCount64() + UacF7::zipUpdateTimeoutMs;
+        deadline = GetTickCount64() + Uac::zipUpdateTimeoutMs;
         error = TransferArchiveFile(pipe, stage.get(), bytes, false, deadline);
         if (error)
             return error;
         DWORD commit = 0;
         error = TransferRequest(pipe, &commit, sizeof(commit), false, deadline);
-        if (error || commit != UacF7::zipUpdateCommit)
+        if (error || commit != Uac::zipUpdateCommit)
             return error ? error : ERROR_INVALID_DATA;
 
         result = security.Verify(original.get());
@@ -2307,8 +2309,8 @@ struct TreeCopyPins
 // They never run recovery, create a stage, or mutate the filesystem.
 // Probe only within the established transfer scope; keep the captured result for the subsequent decision.
 DWORD ReceiveOverwriteProbe(const RequestHeader& header, HANDLE pipe, HANDLE host, DWORD hostPid,
-                            ULONGLONG deadline, DWORD& result, UacF7::TransferJobScope& scope,
-                            PendingOverwriteProbe& pending, UacF7::OverwriteProbeReply& reply)
+                            ULONGLONG deadline, DWORD& result, Uac::TransferJobScope& scope,
+                            PendingOverwriteProbe& pending, Uac::OverwriteProbeReply& reply)
 {
     try
     {
@@ -2317,7 +2319,7 @@ DWORD ReceiveOverwriteProbe(const RequestHeader& header, HANDLE pipe, HANDLE hos
         !header.leafLength || !header.targetLeafLength ||
         header.leafLength > UacDirectoryLeaf::maxComponent || header.targetLeafLength > UacDirectoryLeaf::maxComponent ||
         header.relativeLength > UacDirectoryLeaf::maxNativeName || header.targetRelativeLength > UacDirectoryLeaf::maxNativeName ||
-        header.copySize > UacF7::maxNativeCopyBytes) return ERROR_INVALID_DATA;
+        header.copySize > Uac::maxNativeCopyBytes) return ERROR_INVALID_DATA;
     const size_t sourceLength = volumeLength + header.relativeLength + header.leafLength;
     const size_t targetLength = volumeLength + header.targetRelativeLength + header.targetLeafLength;
     std::wstring payload(sourceLength + targetLength, L'\0');
@@ -2333,7 +2335,7 @@ DWORD ReceiveOverwriteProbe(const RequestHeader& header, HANDLE pipe, HANDLE hos
     if (sourceVolume.find(L'\0') != std::wstring_view::npos || targetVolume.find(L'\0') != std::wstring_view::npos ||
         !UacDirectoryLeaf::IsComponent(sourceLeaf) || !UacDirectoryLeaf::IsComponent(targetLeaf)) return ERROR_INVALID_DATA;
     const auto operation = header.operation == Operation::ProbeOverwriteIgnoreAds ? Operation::CopyOverwriteIgnoreAds : Operation::CopyOverwrite;
-    UacF7::TransferJobScope requested{operation, {header.serial, {}}, {header.targetSerial, {}},
+    Uac::TransferJobScope requested{operation, {header.serial, {}}, {header.targetSerial, {}},
         std::wstring(sourceVolume) + std::wstring(sourceRelative), std::wstring(targetVolume) + std::wstring(targetRelative)};
     std::memcpy(requested.source.id, header.parentId.Identifier, sizeof(requested.source.id));
     std::memcpy(requested.target.id, header.targetParentId.Identifier, sizeof(requested.target.id));
@@ -2412,7 +2414,7 @@ DWORD ReplyTreeSource(HANDLE pipe, ULONGLONG deadline, const TreeCopyPins& pins,
     const auto directory = Adopt(raw);
     if (!error && !UacDirectoryLeaf::SameParent(actual, expected))
         error = ERROR_FILE_INVALID;
-    std::vector<UacF7::TreeCopySourceEntry> entries;
+    std::vector<Uac::TreeCopySourceEntry> entries;
     if (!error)
         error = UacListing::EnumerateTreeSource(directory.get(), entries, deadline);
     ListingReply reply{error, error ? 0 : static_cast<DWORD>(entries.size())};
@@ -2428,7 +2430,7 @@ struct ExactAllocationScope
     std::wstring volume;
     std::wstring relative;
     std::wstring leaf;
-    UacF7::FileAllocationRequest identity{};
+    Uac::FileAllocationRequest identity{};
 };
 
 // Each member is an independently verified read capability, never its parent.
@@ -2563,7 +2565,7 @@ DWORD SendViewerHandle(HANDLE pipe, HANDLE host, DWORD hostPid, HANDLE source, D
 #if defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)
 // Scan Ahead has two existing forms of evidence. This is not an additional
 // revision requirement for ordinary overwrite confirmations.
-using UacF7::ThinScanEvidence;
+using Uac::ThinScanEvidence;
 
 DWORD CheckThinScanEvidence(HANDLE file, const ThinScanEvidence& expected)
 {
@@ -2577,12 +2579,12 @@ DWORD CheckThinScanEvidence(HANDLE file, const ThinScanEvidence& expected)
     }
     if (expected.kind == ThinScanEvidence::Kind::Revision)
     {
-        UacF7::ArchiveRevision current{};
+        Uac::ArchiveRevision current{};
         const DWORD error = UacZipUpdate::ReadRevision(file, current);
         if (error) return error;
-        if (!UacF7::IsNativePlainCopyFile(current.attributes) &&
-            !UacF7::IsNativeCompressedCopyFile(current.attributes)) return ERROR_FILE_INVALID;
-        return UacF7::SameFileRevision(current, expected.revision) ? ERROR_SUCCESS : ERROR_FILE_INVALID;
+        if (!Uac::IsNativePlainCopyFile(current.attributes) &&
+            !Uac::IsNativeCompressedCopyFile(current.attributes)) return ERROR_FILE_INVALID;
+        return Uac::SameFileRevision(current, expected.revision) ? ERROR_SUCCESS : ERROR_FILE_INVALID;
     }
     return ERROR_INVALID_PARAMETER;
 }
@@ -2702,7 +2704,7 @@ DWORD DiscardThinOwnedTarget(HANDLE parent, std::wstring_view leaf,
 // Only a file object with the role-specific access is duplicated, never the
 // broker process or token. A lost reply can leave a remote handle unclaimed.
 DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWORD hostPid,
-                      ULONGLONG deadline, DWORD& result, UacF7::TransferJobScope& scope,
+                      ULONGLONG deadline, DWORD& result, Uac::TransferJobScope& scope,
                       TreeCopyPins* treePins, ThinJobState& state, ThinWireReply& reply)
 {
     result = ERROR_INVALID_DATA;
@@ -2715,12 +2717,12 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
             header.targetRelativeLength > UacDirectoryLeaf::maxNativeName ||
             header.leafLength > UacDirectoryLeaf::maxComponent ||
             header.targetLeafLength > UacDirectoryLeaf::maxComponent ||
-            header.copySize > UacF7::maxNativeCopyBytes)
+            header.copySize > Uac::maxNativeCopyBytes)
             return ERROR_INVALID_DATA;
         const size_t primary = volumeLength + header.relativeLength + header.leafLength;
         const bool scanOverwrite = header.operation == Operation::ThinTargetOverwriteScan;
         const size_t pathChars = primary + volumeLength + header.targetRelativeLength + header.targetLeafLength;
-        const size_t scanChars = scanOverwrite ? sizeof(UacF7::ThinScanEvidence) / sizeof(wchar_t) : 0;
+        const size_t scanChars = scanOverwrite ? sizeof(Uac::ThinScanEvidence) / sizeof(wchar_t) : 0;
         std::wstring payload(pathChars + scanChars, L'\0');
         DWORD error = TransferRequest(pipe, payload.data(), static_cast<DWORD>(payload.size() * sizeof(wchar_t)), false, deadline);
         if (error) return error;
@@ -2751,12 +2753,12 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
 #if !defined(SAM_UAC_THIN_COPY_TEST) || !defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)
         if (scanOverwrite) { result = ERROR_NOT_SUPPORTED; return ERROR_SUCCESS; }
 #endif
-        UacF7::ThinScanEvidence scan{};
+        Uac::ThinScanEvidence scan{};
         if (scanOverwrite)
         {
             std::memcpy(&scan, payload.data() + pathChars, sizeof(scan));
-            if (scan.kind != UacF7::ThinScanEvidence::Kind::LegacyIdentity &&
-                scan.kind != UacF7::ThinScanEvidence::Kind::Revision) return ERROR_INVALID_DATA;
+            if (scan.kind != Uac::ThinScanEvidence::Kind::LegacyIdentity &&
+                scan.kind != Uac::ThinScanEvidence::Kind::Revision) return ERROR_INVALID_DATA;
         }
 #if defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)
         if ((options.flags & 32u) && header.operation != Operation::ThinTargetRetry)
@@ -2778,7 +2780,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
             !UacDirectoryLeaf::IsComponent(sourceLeaf) || !UacDirectoryLeaf::IsComponent(targetLeaf))
             return ERROR_INVALID_DATA;
 
-        UacF7::TransferJobScope requested{Operation::Copy, {header.serial, {}}, {header.targetSerial, {}},
+        Uac::TransferJobScope requested{Operation::Copy, {header.serial, {}}, {header.targetSerial, {}},
             std::wstring(sourceVolume) + std::wstring(sourceRelative),
             std::wstring(targetVolume) + std::wstring(targetRelative)};
         std::memcpy(requested.source.id, header.parentId.Identifier, sizeof(requested.source.id));
@@ -2813,7 +2815,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
         std::vector<Handle> sourcePins, targetPins;
         Handle sourceRoot, borrowedParent;
         HANDLE sourceParent = nullptr, targetParent = nullptr;
-        UacF7::MoveFileIdentity sourceParentId{header.serial, {}}, targetParentId{header.targetSerial, {}};
+        Uac::MoveFileIdentity sourceParentId{header.serial, {}}, targetParentId{header.targetSerial, {}};
         std::memcpy(sourceParentId.id, header.parentId.Identifier, sizeof(sourceParentId.id));
         std::memcpy(targetParentId.id, header.targetParentId.Identifier, sizeof(targetParentId.id));
         const UacDirectoryLeaf::ParentIdentity expectedSource{{header.serial, header.parentId}, std::wstring(sourceVolume)};
@@ -2962,7 +2964,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
 #ifdef SAM_UAC_THIN_COPY_TEST
                     // The original worker reads file data without rejecting NTFS EAs;
                     // authorization still binds the source to its verified parent and ID.
-                    UacF7::nativeCompressedCopyAttributes, false);
+                    Uac::nativeCompressedCopyAttributes, false);
 #else
                     FILE_ATTRIBUTE_NORMAL | FILE_ATTRIBUTE_ARCHIVE);
 #endif
@@ -3281,11 +3283,11 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
 }
 
 DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, DWORD hostPid,
-                     ULONGLONG& deadline, DWORD& result, Handle& listingRoot, std::vector<BYTE>& snapshot, bool& snapshotRequest, bool& zipUpdate, Operation& listingScope, Handle& archive, UacF7::ArchiveRevision& archiveRevision,
-                     UacF7::TransferJobScope* jobScope = nullptr, TreeCopyPins* treePins = nullptr,
+                     ULONGLONG& deadline, DWORD& result, Handle& listingRoot, std::vector<BYTE>& snapshot, bool& snapshotRequest, bool& zipUpdate, Operation& listingScope, Handle& archive, Uac::ArchiveRevision& archiveRevision,
+                     Uac::TransferJobScope* jobScope = nullptr, TreeCopyPins* treePins = nullptr,
                      ExactAllocationScope* exactAllocation = nullptr,
                      PendingOverwriteProbe* pendingOverwrite = nullptr,
-                     UacF7::OverwriteProbeReply* overwriteProbeReply = nullptr,
+                     Uac::OverwriteProbeReply* overwriteProbeReply = nullptr,
                      bool* strictOverwriteSession = nullptr, bool* reviewedCommitReply = nullptr,
                      ThinJobState* thinState = nullptr, ThinWireReply* thinReply = nullptr,
                      std::vector<SelectedInventoryEntry>* selectedInventory = nullptr,
@@ -3336,7 +3338,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
             std::memcpy(&member, manifest.data() + offset, sizeof(member));
             offset += headerWords;
             const bool inventory = member.operation == Operation::Inventory || member.operation == Operation::FileAllocation;
-            const bool find = UacF7::IsFindDirectoryScope(member.operation) || member.operation == Operation::FindFile;
+            const bool find = Uac::IsFindDirectoryScope(member.operation) || member.operation == Operation::FindFile;
             if ((!inventory && !find) || member.sourceLength || member.targetSerial || member.targetRelativeLength ||
                 member.targetLeafLength || member.copySize || member.reportProgress || member.targetSuffixLength ||
                 std::memcmp(&member.targetParentId, &noTarget, sizeof(noTarget)) ||
@@ -3356,7 +3358,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
             const auto volume = data.substr(0, volumeLength);
             const auto relative = data.substr(volumeLength, member.relativeLength);
             const auto leaf = data.substr(volumeLength + member.relativeLength, member.leafLength);
-            const bool directory = UacF7::IsFindDirectoryScope(member.operation) || member.operation == Operation::Inventory;
+            const bool directory = Uac::IsFindDirectoryScope(member.operation) || member.operation == Operation::Inventory;
             const std::wstring guid(volume.substr(volumePrefix.size()));
             GUID volumeId{};
             if (!UacDirectoryLeaf::Equal(volume.substr(0, volumePrefix.size()), volumePrefix) ||
@@ -3382,7 +3384,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
         result = ERROR_SUCCESS;
         return ERROR_SUCCESS;
     }
-    if (suppliedHeader && !(UacF7::IsFindDirectoryScope(header.operation) || header.operation == Operation::FindFile ||
+    if (suppliedHeader && !(Uac::IsFindDirectoryScope(header.operation) || header.operation == Operation::FindFile ||
                             header.operation == Operation::Inventory || header.operation == Operation::FileAllocation))
         return ERROR_INVALID_DATA;
     if (IsThinOpen(header.operation))
@@ -3434,8 +3436,8 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
     }
     const bool reviewedOverwrite = pendingOverwrite && pendingOverwrite->present;
     if (strictOverwriteSession && *strictOverwriteSession && !reviewedOverwrite &&
-        UacF7::IsOverwriteTransfer(header.operation)) return ERROR_ACCESS_DENIED;
-    UacF7::ArchiveRevision reviewedSource{};
+        Uac::IsOverwriteTransfer(header.operation)) return ERROR_ACCESS_DENIED;
+    Uac::ArchiveRevision reviewedSource{};
     PendingOverwriteProbe reviewedScope{};
     if (reviewedOverwrite && header.operation != pendingOverwrite->operation)
     {
@@ -3444,18 +3446,18 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
     }
     if (jobScope)
     {
-        if (!UacF7::CanShareTransferJob(header.operation) && header.operation != Operation::ListCopyTreeSource)
+        if (!Uac::CanShareTransferJob(header.operation) && header.operation != Operation::ListCopyTreeSource)
             return ERROR_ACCESS_DENIED;
         // The idle allowance covers only the next header. The request body
         // must arrive within the normal transaction deadline.
         deadline = GetTickCount64() + timeoutMs;
     }
-    const bool rename = UacF7::IsRename(header.operation);
+    const bool rename = Uac::IsRename(header.operation);
     const bool mkdir = header.operation == Operation::Mkdir;
     const bool setMetadata = header.operation == Operation::Metadata;
-    const bool deleteFile = UacF7::IsLeafDelete(header.operation);
+    const bool deleteFile = Uac::IsLeafDelete(header.operation);
     listingScope = header.operation;
-    const bool list = UacF7::IsDirectoryReadScope(listingScope);
+    const bool list = Uac::IsDirectoryReadScope(listingScope);
     const bool selection = listingScope == Operation::InventorySelection;
     const bool findFile = listingScope == Operation::FindFile;
     const bool allocationFile = listingScope == Operation::FileAllocation;
@@ -3464,14 +3466,14 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
     const bool readArchive = header.operation == Operation::ReadArchive || findFile;
     const bool writeZipSelection = header.operation == Operation::WriteZipSelection;
     zipUpdate = header.operation == Operation::WriteZipUpdate;
-    const bool overwrite = UacF7::IsOverwriteTransfer(header.operation);
+    const bool overwrite = Uac::IsOverwriteTransfer(header.operation);
     const bool moveOverwrite = header.operation == Operation::MoveOverwrite || header.operation == Operation::MoveAcrossVolumeOverwrite;
-    const bool copy = UacF7::IsFileCopy(header.operation) || header.operation == Operation::CopyOverwrite ||
+    const bool copy = Uac::IsFileCopy(header.operation) || header.operation == Operation::CopyOverwrite ||
                       header.operation == Operation::CopyOverwriteIgnoreAds;
     const bool finishMove = header.operation == Operation::FinishCrossVolumeMove;
-    const bool move = UacF7::IsMoveTransfer(header.operation);
+    const bool move = Uac::IsMoveTransfer(header.operation);
     const bool moveDirectory = header.operation == Operation::MoveDirectory;
-    const bool crossMove = UacF7::IsCrossVolumeMove(header.operation);
+    const bool crossMove = Uac::IsCrossVolumeMove(header.operation);
     const bool tree = header.operation == Operation::CopyTree;
     const bool copyDirectory = header.operation == Operation::CopyDirectoryEntry;
     const bool mergeTree = header.operation == Operation::MergeCopyTree;
@@ -3516,12 +3518,12 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
         (!rename && !mkdir && !setMetadata && !deleteFile && !list && !transfer && !view && !allocationFile &&
          !readArchive && !writeZipSelection && !zipUpdate && !listTreeSource) || (rename || selection) != (header.sourceLength != 0) ||
         (list && !header.relativeLength && !IsComparisonScope(listingScope) &&
-         !UacF7::IsFindDirectoryScope(listingScope) && !selection) ||
+         !Uac::IsFindDirectoryScope(listingScope) && !selection) ||
         transfer != (header.targetLeafLength != 0) ||
         header.targetRelativeLength > UacDirectoryLeaf::maxNativeName || header.targetLeafLength > UacDirectoryLeaf::maxComponent ||
-        header.copySize > (zipUpdate ? UacF7::maxZipUpdateBytes :
-                           writeZipSelection ? UacF7::maxZipSelectionBytes :
-                           crossMove ? UacF7::maxCrossVolumeMoveBytes : UacF7::NativeCopyByteLimit(header.operation)) ||
+        header.copySize > (zipUpdate ? Uac::maxZipUpdateBytes :
+                           writeZipSelection ? Uac::maxZipSelectionBytes :
+                           crossMove ? Uac::maxCrossVolumeMoveBytes : Uac::NativeCopyByteLimit(header.operation)) ||
         (!copy && !crossMove && !writeZipSelection && !zipUpdate && header.copySize) ||
         (writeZipSelection && !header.copySize) || (zipUpdate && header.copySize < 22) ||
         (!transfer && header.targetRelativeLength) ||
@@ -3541,7 +3543,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
         error = TransferRequest(pipe, payload.data(), static_cast<DWORD>(payload.size() * sizeof(wchar_t)), false, deadline);
     if (error)
         return error;
-    UacF7::MetadataChange metadata{};
+    Uac::MetadataChange metadata{};
     if (setMetadata)
     {
         error = TransferRequest(pipe, &metadata, sizeof(metadata), false, deadline);
@@ -3574,7 +3576,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
 
     if (jobScope)
     {
-        UacF7::TransferJobScope requested{
+        Uac::TransferJobScope requested{
             header.operation, {header.serial, {}}, {header.targetSerial, {}},
             payload.substr(0, volumeLength + header.relativeLength),
             transfer ? payload.substr(primarySize, volumeLength + header.targetRelativeLength) : std::wstring{}};
@@ -3591,7 +3593,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
         std::memcpy(requested.source.id, header.parentId.Identifier, sizeof(requested.source.id));
         std::memcpy(requested.target.id, header.targetParentId.Identifier, sizeof(requested.target.id));
         if (header.operation == Operation::DeleteDirectory ||
-            (setMetadata && UacF7::IsSpecialTimestampFile(metadata.expectedAttributes)))
+            (setMetadata && Uac::IsSpecialTimestampFile(metadata.expectedAttributes)))
         {
             // Bind empty-directory and special-file timestamp consent to the
             // reviewed item itself, not merely its parent or timestamp policy.
@@ -3613,7 +3615,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
         else if (!jobScope->Matches(requested))
             return ERROR_ACCESS_DENIED;
     }
-    UacF7::ArchiveRevision overwriteTarget;
+    Uac::ArchiveRevision overwriteTarget;
     if (overwrite || finishMove)
     {
         error = TransferRequest(pipe, &overwriteTarget, sizeof(overwriteTarget), false, deadline);
@@ -3710,7 +3712,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
     const auto root = OpenVolumeRoot(volume, list && relative.empty() ? FILE_LIST_DIRECTORY : 0);
     if (zipUpdate)
     {
-        UacF7::ArchiveRevision revision;
+        Uac::ArchiveRevision revision;
         error = TransferRequest(pipe, &revision, sizeof(revision), false, deadline);
         if (error)
             return error;
@@ -3779,7 +3781,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
                 return ERROR_SUCCESS;
             }
         }
-        const bool inspectMoveTarget = UacF7::InspectsMoveTarget(header.operation);
+        const bool inspectMoveTarget = Uac::InspectsMoveTarget(header.operation);
         Handle targetRoot;
         if (inspectMoveTarget && targetRelative.empty())
             targetRoot = OpenVolumeRoot(targetVolume, READ_CONTROL);
@@ -3851,9 +3853,9 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
             std::wstring sourceRoot, targetCopyRoot;
             if (!inTreeCopy)
             {
-                sourceRoot = UacF7::TransferJobScope::CopyTreeRoot(volume, relative, leaf);
+                sourceRoot = Uac::TransferJobScope::CopyTreeRoot(volume, relative, leaf);
                 targetCopyRoot = mergeTree ? std::wstring(targetVolume) + std::wstring(targetRelative)
-                    : UacF7::TransferJobScope::CopyTreeRoot(targetVolume, targetRelative, targetLeaf);
+                    : Uac::TransferJobScope::CopyTreeRoot(targetVolume, targetRelative, targetLeaf);
             }
             HANDLE raw = nullptr;
             UacDirectoryLeaf::ParentIdentity sourceDirectory;
@@ -4001,8 +4003,8 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
                 }
                 else
                 {
-                    const bool preserveCompression = UacF7::CopiesCompression(header.operation);
-                    const bool preserveSecurity = UacF7::CopiesSecurity(header.operation);
+                    const bool preserveCompression = Uac::CopiesCompression(header.operation);
+                    const bool preserveSecurity = Uac::CopiesSecurity(header.operation);
                     const auto policy = header.operation == Operation::CopyIgnoreAds
                         ? UacCopyLeaf::StreamPolicy::IgnoreNamed : UacCopyLeaf::StreamPolicy::PreserveNamed;
                     result = UacCopyLeaf::CopyVerifiedFile(parent.get(), expected, sourceIdentity, leaf,
@@ -4119,23 +4121,23 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
 // begin/end controls; release closes the archive handle without another open.
 DWORD ServeArchive(HANDLE pipe, Handle file, ULONGLONG size)
 {
-    std::vector<BYTE> buffer(UacF7::archiveReadBlock);
+    std::vector<BYTE> buffer(Uac::archiveReadBlock);
     DWORD remaining = 0;
     ULONGLONG deadline = 0;
     for (;;)
     {
-        UacF7::ArchiveReadRange range{};
+        Uac::ArchiveReadRange range{};
         DWORD error = TransferRequest(pipe, &range, sizeof(range), false, deadline ? deadline : MAXULONGLONG);
         if (error)
             return error == ERROR_BROKEN_PIPE || error == ERROR_NO_DATA || error == ERROR_PIPE_NOT_CONNECTED
                 ? ERROR_SUCCESS : error;
         if (range.reserved)
         {
-            const auto control = static_cast<UacF7::ArchiveReadControl>(range.reserved);
+            const auto control = static_cast<Uac::ArchiveReadControl>(range.reserved);
             if (range.offset || range.size)
                 return ERROR_INVALID_DATA;
-            const bool release = control == UacF7::ArchiveReadControl::Release && !deadline;
-            if (!release && control != (deadline ? UacF7::ArchiveReadControl::End : UacF7::ArchiveReadControl::Begin))
+            const bool release = control == Uac::ArchiveReadControl::Release && !deadline;
+            if (!release && control != (deadline ? Uac::ArchiveReadControl::End : Uac::ArchiveReadControl::Begin))
                 return ERROR_INVALID_DATA;
             if (release)
                 file.reset();
@@ -4143,12 +4145,12 @@ DWORD ServeArchive(HANDLE pipe, Handle file, ULONGLONG size)
             error = TransferRequest(pipe, &status, sizeof(status), true, GetTickCount64() + timeoutMs);
             if (error || release)
                 return error;
-            deadline = control == UacF7::ArchiveReadControl::Begin
-                ? GetTickCount64() + UacF7::archiveReadTimeoutMs : 0;
-            remaining = deadline ? UacF7::archiveReadBudget : 0;
+            deadline = control == Uac::ArchiveReadControl::Begin
+                ? GetTickCount64() + Uac::archiveReadTimeoutMs : 0;
+            remaining = deadline ? Uac::archiveReadBudget : 0;
             continue;
         }
-        if (!deadline || !UacF7::ValidArchiveRange(range, size, remaining))
+        if (!deadline || !Uac::ValidArchiveRange(range, size, remaining))
             return ERROR_INVALID_DATA;
         LARGE_INTEGER position{};
         position.QuadPart = static_cast<LONGLONG>(range.offset);
@@ -4181,7 +4183,7 @@ DWORD ServeFindContent(HANDLE pipe, HANDLE root, std::wstring_view relative, ULO
         openError = ERROR_FILE_INVALID;
     const auto owned = Adopt(opened);
     const HANDLE file = singleFile ? root : owned.get();
-    UacF7::ArchiveRevision info{};
+    Uac::ArchiveRevision info{};
     FILE_ID_INFO identity{};
     if (!openError && !GetFileInformationByHandleEx(file, FileIdInfo, &identity, sizeof(identity)))
         openError = GetLastError();
@@ -4194,10 +4196,10 @@ DWORD ServeFindContent(HANDLE pipe, HANDLE root, std::wstring_view relative, ULO
     error = TransferRequest(pipe, &info, sizeof(info), true, deadline);
     if (error)
         return error;
-    std::vector<BYTE> buffer(UacF7::archiveReadBlock);
+    std::vector<BYTE> buffer(Uac::archiveReadBlock);
     for (;;)
     {
-        UacF7::ArchiveReadRange range{};
+        Uac::ArchiveReadRange range{};
         error = TransferRequest(pipe, &range, sizeof(range), false, GetTickCount64() + 60 * 1000);
         if (error)
             return error;
@@ -4214,7 +4216,7 @@ DWORD ServeFindContent(HANDLE pipe, HANDLE root, std::wstring_view relative, ULO
                 status = ERROR_FILE_INVALID;
             return TransferRequest(pipe, &status, sizeof(status), true, limit);
         }
-        if (!UacF7::ValidArchiveRange(range, static_cast<ULONGLONG>(info.size), UacF7::archiveReadBlock))
+        if (!Uac::ValidArchiveRange(range, static_cast<ULONGLONG>(info.size), Uac::archiveReadBlock))
             return ERROR_INVALID_DATA;
         status = ERROR_SUCCESS;
         if (range.size > budget)
@@ -4314,7 +4316,7 @@ DWORD ReadListedLeafIdentity(HANDLE root, std::wstring_view relative, bool paren
     return ERROR_SUCCESS;
 }
 
-DWORD MeasureExactAllocation(const ExactAllocationScope& scope, const UacF7::FileAllocationRequest& expected, ULONGLONG& bytes)
+DWORD MeasureExactAllocation(const ExactAllocationScope& scope, const Uac::FileAllocationRequest& expected, ULONGLONG& bytes)
 {
     const auto volume = OpenVolumeRoot(scope.volume);
     if (!volume)
@@ -4344,16 +4346,16 @@ DWORD ServeStreamInventory(HANDLE pipe, HANDLE host, DWORD hostPid, HANDLE root,
         if (error) return error;
         if (!LiveInSession(host, hostPid)) return ERROR_OPERATION_ABORTED;
         // A complete frame can be cancelled without losing the approved session.
-        if (ack == UacF7::inventoryFrameCancel) { cancelledByAck = true; return ERROR_CANCELLED; }
-        if (ack != UacF7::inventoryFrameAck) return ERROR_INVALID_DATA;
+        if (ack == Uac::inventoryFrameCancel) { cancelledByAck = true; return ERROR_CANCELLED; }
+        if (ack != Uac::inventoryFrameAck) return ERROR_INVALID_DATA;
         return ERROR_SUCCESS;
     };
-    const auto emit = [&](UacF7::InventoryFrameKind kind, const ULONGLONG* data, DWORD count) -> DWORD {
+    const auto emit = [&](Uac::InventoryFrameKind kind, const ULONGLONG* data, DWORD count) -> DWORD {
         if (!LiveInSession(host, hostPid)) return transportError = ERROR_OPERATION_ABORTED;
         const ULONGLONG deadline = GetTickCount64() + timeoutMs;
         if ((transportError = UacRenameLeaf::Detail::CheckTransferConnection(pipe, deadline)) != ERROR_SUCCESS)
             return transportError;
-        UacF7::InventoryFrame frame{kind, count, ERROR_SUCCESS, 0};
+        Uac::InventoryFrame frame{kind, count, ERROR_SUCCESS, 0};
         transportError = TransferRequest(pipe, &frame, sizeof(frame), true, deadline);
         if (!transportError && count)
             transportError = TransferRequest(pipe, const_cast<ULONGLONG*>(data), count * sizeof(ULONGLONG), true,
@@ -4361,10 +4363,10 @@ DWORD ServeStreamInventory(HANDLE pipe, HANDLE host, DWORD hostPid, HANDLE root,
         if (!transportError) transportError = acknowledge();
         return transportError;
     };
-    DWORD error = emit(UacF7::InventoryFrameKind::Heartbeat, nullptr, 0);
+    DWORD error = emit(Uac::InventoryFrameKind::Heartbeat, nullptr, 0);
     if (error) return cancelledByAck ? ERROR_SUCCESS : error;
-    UacF7::DirectoryInventory inventory{};
-    UacF7::DirectorySizeDetails details{};
+    Uac::DirectoryInventory inventory{};
+    Uac::DirectorySizeDetails details{};
     std::wstring skipped;
     DWORD status = selectionError;
     if (!status)
@@ -4372,7 +4374,7 @@ DWORD ServeStreamInventory(HANDLE pipe, HANDLE host, DWORD hostPid, HANDLE root,
                                                        withDetails ? &details : nullptr, &skipped, emit);
     if (transportError) return cancelledByAck ? ERROR_SUCCESS : transportError;
     if (skipped.size() > UacDirectoryLeaf::maxNativeName) status = ERROR_FILENAME_EXCED_RANGE;
-    UacF7::InventoryFrame complete{UacF7::InventoryFrameKind::Complete,
+    Uac::InventoryFrame complete{Uac::InventoryFrameKind::Complete,
                                     status ? 0u : static_cast<DWORD>(skipped.size()), status, 0};
     error = TransferRequest(pipe, &complete, sizeof(complete), true, GetTickCount64() + timeoutMs);
     if (!error && !status)
@@ -4405,11 +4407,11 @@ DWORD ServeListings(HANDLE pipe, HANDLE host, DWORD hostPid, HANDLE defaultRoot,
     {
         UacListing::PagedCursor cursor;
         std::wstring relative;
-        UacF7::MoveFileIdentity identity{};
+        Uac::MoveFileIdentity identity{};
         ULONGLONG token = 0;
         DWORD selectionIndex = 0;
     };
-    std::array<CursorSlot, UacF7::maxPagedDirectoryCursors> cursors{};
+    std::array<CursorSlot, Uac::maxPagedDirectoryCursors> cursors{};
     ULONGLONG lastCursorToken = 0;
     for (;;)
     {
@@ -4432,7 +4434,7 @@ DWORD ServeListings(HANDLE pipe, HANDLE host, DWORD hostPid, HANDLE defaultRoot,
                     std::vector<BYTE> ignoredSnapshot;
                     bool ignoredView = false, ignoredZip = false;
                     Handle ignoredArchive;
-                    UacF7::ArchiveRevision ignoredRevision{};
+                    Uac::ArchiveRevision ignoredRevision{};
                     ULONGLONG deadline = GetTickCount64() + timeoutMs;
                     const DWORD requestError = ReceiveRequest(*readInstall, pipe, host, hostPid, deadline, selected.error,
                         selected.root, ignoredSnapshot, ignoredView, ignoredZip, selected.operation, ignoredArchive,
@@ -4475,11 +4477,11 @@ DWORD ServeListings(HANDLE pipe, HANDLE host, DWORD hostPid, HANDLE defaultRoot,
                     UacListing::fileAllocationRequest | UacListing::pagedListingRequest | UacListing::viewerHandleRequest);
         // A session grants only its declared read capability; incompatible request flags terminate the exchange.
         const bool canReadIdentity = scope == Operation::List ||
-                                     (UacF7::IsFindDirectoryScope(scope) && !parentOnly) ||
+                                     (Uac::IsFindDirectoryScope(scope) && !parentOnly) ||
                                      (scope == Operation::CompareContent && !parentOnly && !directoryLeaf);
         if ((viewerHandle && (scope != Operation::List || !length || inventoryRequest || sizeDetails || contentRequest ||
                               leafIdentity || parentOnly || directoryLeaf || verifyListing || linkLeaf || fileAllocation || pagedListing)) ||
-            (pagedListing && ((scope != Operation::CompareList && scope != Operation::List && !UacF7::IsFindDirectoryScope(scope)) || inventoryRequest || sizeDetails || contentRequest ||
+            (pagedListing && ((scope != Operation::CompareList && scope != Operation::List && !Uac::IsFindDirectoryScope(scope)) || inventoryRequest || sizeDetails || contentRequest ||
                               leafIdentity || parentOnly || directoryLeaf || verifyListing || linkLeaf || fileAllocation)) ||
             (fileAllocation && (!UacListing::ValidAllocationScope(scope, length) || inventoryRequest || sizeDetails ||
                                 contentRequest || leafIdentity || parentOnly || directoryLeaf || verifyListing || linkLeaf)) ||
@@ -4498,7 +4500,7 @@ DWORD ServeListings(HANDLE pipe, HANDLE host, DWORD hostPid, HANDLE defaultRoot,
             if (error)
                 return error;
         }
-        if (UacF7::IsFlatFindScope(scope) &&
+        if (Uac::IsFlatFindScope(scope) &&
             (relative.find(L'\\') != std::wstring::npos || directoryLeaf ||
              (!relative.empty() && !contentRequest && !leafIdentity)))
             return ERROR_ACCESS_DENIED;
@@ -4529,11 +4531,11 @@ DWORD ServeListings(HANDLE pipe, HANDLE host, DWORD hostPid, HANDLE defaultRoot,
                 (frame.operation != UacListing::PagedListingOp::Open && length))
                 return ERROR_INVALID_DATA;
             UacListing::PagedListingReply reply{};
-            std::vector<UacF7::PagedListingEntry> page;
+            std::vector<Uac::PagedListingEntry> page;
             auto slot = std::find_if(cursors.begin(), cursors.end(), [&](const CursorSlot& item) { return item.token == frame.cursor; });
             if (frame.operation == UacListing::PagedListingOp::Open)
             {
-                UacF7::MoveFileIdentity expected{};
+                Uac::MoveFileIdentity expected{};
                 error = TransferRequest(pipe, &expected, sizeof(expected), false, deadline);
                 if (error) return error;
                 if (slot != cursors.end())
@@ -4619,7 +4621,7 @@ DWORD ServeListings(HANDLE pipe, HANDLE host, DWORD hostPid, HANDLE defaultRoot,
         }
         if (fileAllocation)
         {
-            UacF7::FileAllocationRequest expected{};
+            Uac::FileAllocationRequest expected{};
             error = TransferRequest(pipe, &expected, sizeof(expected), false, deadline);
             if (error)
                 return error;
@@ -4655,7 +4657,7 @@ DWORD ServeListings(HANDLE pipe, HANDLE host, DWORD hostPid, HANDLE defaultRoot,
         if (viewerHandle)
         {
             // Keep the request inside the panel root and match the selected file's identity before duplication.
-            UacF7::MoveFileIdentity expected{};
+            Uac::MoveFileIdentity expected{};
             error = TransferRequest(pipe, &expected, sizeof(expected), false, deadline);
             if (error) return error;
             HANDLE raw = nullptr;
@@ -4691,7 +4693,7 @@ DWORD ServeListings(HANDLE pipe, HANDLE host, DWORD hostPid, HANDLE defaultRoot,
         {
             UacDirectoryLeaf::ParentIdentity identity;
             HANDLE raw = nullptr;
-            UacF7::MoveFileIdentity expected{};
+            Uac::MoveFileIdentity expected{};
             if (verifyListing)
             {
                 error = TransferRequest(pipe, &expected, sizeof(expected), false, deadline);
@@ -4737,7 +4739,7 @@ DWORD ServeListings(HANDLE pipe, HANDLE host, DWORD hostPid, HANDLE defaultRoot,
 // subsequent item must still match the established operation and endpoint scope.
 DWORD ServeTransferJob(const InstallLocation& install, HANDLE pipe, HANDLE host, DWORD hostPid, ULONGLONG deadline)
 {
-    UacF7::TransferJobScope scope;
+    Uac::TransferJobScope scope;
     TreeCopyPins treePins;
     PendingOverwriteProbe pendingOverwrite{};
     bool strictOverwriteSession = false;
@@ -4749,8 +4751,8 @@ DWORD ServeTransferJob(const InstallLocation& install, HANDLE pipe, HANDLE host,
         std::vector<BYTE> unusedSnapshot;
         bool unusedView = false, unusedZip = false;
         Operation unusedListing = Operation::List;
-        UacF7::ArchiveRevision unusedRevision;
-        UacF7::OverwriteProbeReply overwriteProbeReply{};
+        Uac::ArchiveRevision unusedRevision;
+        Uac::OverwriteProbeReply overwriteProbeReply{};
         ThinWireReply thinReply{};
         bool reviewedCommitReply = false;
         DWORD error = ReceiveRequest(install, pipe, host, hostPid, deadline, result,
@@ -4787,7 +4789,7 @@ DWORD ServeTransferJob(const InstallLocation& install, HANDLE pipe, HANDLE host,
         // request choose a different operation or parent under this consent.
         if (!error && isOverwriteProbe && result != ERROR_SUCCESS && scope.operation == Operation::Mkdir)
             return ERROR_SUCCESS;
-        if (error || !UacF7::CanContinueTransferJob(result))
+        if (error || !Uac::CanContinueTransferJob(result))
             return error;
         deadline = GetTickCount64() + 15 * 60 * 1000;
     }
@@ -4874,7 +4876,7 @@ int RunBroker(const InstallLocation& install, const wchar_t* pipeName, DWORD hos
         bool snapshotRequest = false, zipUpdate = false;
         Operation listingScope = Operation::List;
         Handle archive;
-        UacF7::ArchiveRevision archiveRevision;
+        Uac::ArchiveRevision archiveRevision;
         ExactAllocationScope exactAllocation;
         std::vector<SelectedInventoryEntry> selectedInventory;
         std::vector<SelectedReadScope> readSelection;
@@ -4987,7 +4989,7 @@ bool InspectPipeClient(HANDLE pipe, bool& elevated)
     return true;
 }
 
-#ifdef SAM_UAC_F7_HOST
+#ifdef SAM_UAC_HOST
 bool IsOwnedWindow(HWND window, HWND owner)
 {
     for (; window; window = GetWindow(window, GW_OWNER))
@@ -5002,7 +5004,7 @@ BOOL LaunchBrokerWithOwner(SHELLEXECUTEINFOW& launch
 #endif
                            )
 {
-    const UacF7::ConsentForeground foreground(launch.hwnd);
+    const Uac::ConsentForeground foreground(launch.hwnd);
     launch.hwnd = foreground.Owner();
     const BOOL launched = ShellExecuteExW(&launch);
     const DWORD error = launched ? ERROR_SUCCESS : GetLastError();
@@ -5023,7 +5025,7 @@ BOOL LaunchBrokerWithOwner(SHELLEXECUTEINFOW& launch
 class BrokerActivityScope
 {
 public:
-    BrokerActivityScope(HWND owner, UacF7::BrokerActivity notify) : owner(owner), notify(notify) {}
+    BrokerActivityScope(HWND owner, Uac::BrokerActivity notify) : owner(owner), notify(notify) {}
     ~BrokerActivityScope()
     {
         if (started)
@@ -5041,26 +5043,26 @@ public:
 
 private:
     HWND owner;
-    UacF7::BrokerActivity notify;
+    Uac::BrokerActivity notify;
     bool started = false;
 };
 #endif
 
-#if defined(SAM_UAC_F7_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
+#if defined(SAM_UAC_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
 #include "thin_launch_access_probe.h"
 #endif
 
 // The host side establishes the pipe and performs the corresponding handshake;
 // an approved long-lived operation may transfer ownership of that pipe to a session.
 int RunProbe(const InstallLocation& install, bool drop, bool badVersion
-#ifdef SAM_UAC_F7_HOST
-             , HWND owner, RequestHeader* request, std::wstring* payload, UacF7::MetadataChange* metadata, UacF7::Result* result,
+#ifdef SAM_UAC_HOST
+             , HWND owner, RequestHeader* request, std::wstring* payload, Uac::MetadataChange* metadata, Uac::Result* result,
                HANDLE* sessionPipe = nullptr, HANDLE cancel = nullptr, std::vector<BYTE>* snapshot = nullptr,
-               UacF7::ArchiveRevision* archiveRevision = nullptr, std::vector<BYTE>* zipBytes = nullptr,
-               HANDLE zipUpdateFile = nullptr, UacF7::ArchiveRevision* overwriteTarget = nullptr,
-               HANDLE* transferJob = nullptr, UacF7::MetadataJobPolicy* metadataPolicy = nullptr,
-               UacF7::TransferProgress progress = nullptr, void* progressContext = nullptr, BrokerActivityScope* activity = nullptr,
-               UacF7::OverwriteProbeReply* overwriteProbeReply = nullptr,
+               Uac::ArchiveRevision* archiveRevision = nullptr, std::vector<BYTE>* zipBytes = nullptr,
+               HANDLE zipUpdateFile = nullptr, Uac::ArchiveRevision* overwriteTarget = nullptr,
+               HANDLE* transferJob = nullptr, Uac::MetadataJobPolicy* metadataPolicy = nullptr,
+               Uac::TransferProgress progress = nullptr, void* progressContext = nullptr, BrokerActivityScope* activity = nullptr,
+               Uac::OverwriteProbeReply* overwriteProbeReply = nullptr,
                ThinWireOptions* thinOptions = nullptr, ThinWireReply* thinReply = nullptr
 #ifdef SAM_UAC_THIN_COPY_TEST
                , DWORD* authenticatedThinPid = nullptr, bool* thinLaunchEntered = nullptr
@@ -5068,14 +5070,14 @@ int RunProbe(const InstallLocation& install, bool drop, bool badVersion
 #endif
 )
 {
-#if defined(SAM_UAC_F7_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
+#if defined(SAM_UAC_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
     if (thinLaunchEntered) *thinLaunchEntered = false;
 #endif
     HANDLE stop = nullptr;
-#ifdef SAM_UAC_F7_HOST
+#ifdef SAM_UAC_HOST
     // Read-only Find requests may abandon the pipe. Mutating transfers must
     // still use their cancellation acknowledgement and preserve the result.
-    if (request && (UacF7::IsDirectoryReadScope(request->operation) ||
+    if (request && (Uac::IsDirectoryReadScope(request->operation) ||
                     request->operation == Operation::FindFile || request->operation == Operation::FileAllocation ||
                     request->operation == Operation::ProbeOverwrite || request->operation == Operation::ProbeOverwriteIgnoreAds ||
                     IsThinOpen(request->operation)))
@@ -5087,7 +5089,7 @@ int RunProbe(const InstallLocation& install, bool drop, bool badVersion
     }
 #endif
     const auto probeIoError = [&](const wchar_t* stage, DWORD error) {
-#ifdef SAM_UAC_F7_HOST
+#ifdef SAM_UAC_HOST
         if (stop || overwriteProbeReply || thinReply)
             result->error = error;
         if (overwriteProbeReply)
@@ -5105,13 +5107,13 @@ int RunProbe(const InstallLocation& install, bool drop, bool badVersion
     const auto exe = install.ImagePath(brokerImage);
     if (!MatchesProtocolImage(exe, SAM_UAC_IMAGE_BROKER))
     {
-#ifdef SAM_UAC_F7_HOST
+#ifdef SAM_UAC_HOST
         result->error = ERROR_REVISION_MISMATCH;
 #endif
         return Report(ProtocolError, L"Verify broker protocol version", ERROR_REVISION_MISMATCH);
     }
     auto args = pipeName + L" " + std::to_wstring(GetCurrentProcessId());
-#if defined(SAM_UAC_F7_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
+#if defined(SAM_UAC_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
     wchar_t testSwitch[2]{};
     const bool thinUnelevatedTest = request && IsThinOpen(request->operation) &&
         GetEnvironmentVariableW(L"SAM_UAC_THIN_UNELEVATED_TEST", testSwitch, ARRAYSIZE(testSwitch)) == 1 &&
@@ -5125,20 +5127,20 @@ int RunProbe(const InstallLocation& install, bool drop, bool badVersion
 #endif
     SHELLEXECUTEINFOW launch{sizeof(launch)};
     launch.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
-#ifdef SAM_UAC_F7_HOST
+#ifdef SAM_UAC_HOST
     launch.hwnd = owner;
 #else
     launch.hwnd = GetConsoleWindow();
 #endif
     launch.lpVerb = L"runas";
-#if defined(SAM_UAC_F7_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
+#if defined(SAM_UAC_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
     if (thinUnelevatedTest) launch.lpVerb = L"open";
 #endif
     launch.lpFile = exe.c_str();
     launch.lpParameters = args.c_str();
     launch.lpDirectory = install.Directory().c_str();
     launch.nShow = SW_HIDE;
-#ifdef SAM_UAC_F7_HOST
+#ifdef SAM_UAC_HOST
 #ifdef SAM_UAC_THIN_COPY_TEST
     BOOL launched = FALSE;
     if (thinUnelevatedTest)
@@ -5168,12 +5170,12 @@ int RunProbe(const InstallLocation& install, bool drop, bool badVersion
     if (!launched)
     {
         const DWORD error = GetLastError();
-#ifdef SAM_UAC_F7_HOST
+#ifdef SAM_UAC_HOST
         result->error = error;
 #endif
         return Report(error == ERROR_CANCELLED ? Cancelled : Failed, L"Launch broker", error);
     }
-#if defined(SAM_UAC_F7_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
+#if defined(SAM_UAC_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
     // Observe the original ShellExecuteEx handle before any narrowing or
     // closure. This optional test hook does not change the granted rights.
     if (request && IsThinOpen(request->operation))
@@ -5198,7 +5200,7 @@ int RunProbe(const InstallLocation& install, bool drop, bool badVersion
     error = Exchange(pipe.get(), frame, false, deadline, false, stop);
     if (error)
         return probeIoError(L"Read hello", error);
-#ifdef SAM_UAC_F7_HOST
+#ifdef SAM_UAC_HOST
     const DWORD capability = appCapabilities;
 #else
     const DWORD capability = capabilities;
@@ -5208,17 +5210,17 @@ int RunProbe(const InstallLocation& install, bool drop, bool badVersion
     bool elevated = false;
     if (!InspectPipeClient(pipe.get(), elevated) ||
         (!elevated
-#if defined(SAM_UAC_F7_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
+#if defined(SAM_UAC_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
          && !thinUnelevatedTest
 #endif
         ) || !LiveInSession(child.get(), pid))
         return Report(Untrusted, L"Verify elevated identification token", ERROR_ACCESS_DENIED);
 
-#if defined(SAM_UAC_F7_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
+#if defined(SAM_UAC_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
     if (authenticatedThinPid && request && IsThinOpen(request->operation))
         *authenticatedThinPid = pid;
 #endif
-#ifdef SAM_UAC_F7_HOST
+#ifdef SAM_UAC_HOST
     DWORD operationError = ERROR_GEN_FAILURE;
     std::vector<BYTE> receivedSnapshot;
     Handle receivedViewer;
@@ -5228,7 +5230,7 @@ int RunProbe(const InstallLocation& install, bool drop, bool badVersion
     else
     {
         Phase accept = Phase::Accept;
-#ifdef SAM_UAC_F7_HOST
+#ifdef SAM_UAC_HOST
         if (transferJob)
             accept = Phase::AcceptTransferJob;
 #endif
@@ -5236,13 +5238,13 @@ int RunProbe(const InstallLocation& install, bool drop, bool badVersion
         error = Exchange(pipe.get(), frame, true, deadline, false, stop);
         if (error)
             return probeIoError(L"Send accept", error);
-#ifdef SAM_UAC_F7_HOST
+#ifdef SAM_UAC_HOST
         if (activity)
             activity->Start();
         if (zipUpdateFile)
         {
             // Keep the read authorization until a new, authenticated broker has accepted.
-            error = ExchangeArchiveControl(*sessionPipe, UacF7::ArchiveReadControl::Release, GetTickCount64() + timeoutMs);
+            error = ExchangeArchiveControl(*sessionPipe, Uac::ArchiveReadControl::Release, GetTickCount64() + timeoutMs);
             CloseHandle(*sessionPipe);
             *sessionPipe = nullptr;
             if (error)
@@ -5270,11 +5272,11 @@ int RunProbe(const InstallLocation& install, bool drop, bool badVersion
                 error = TransferRequest(pipe.get(), &ready, sizeof(ready), false, deadline);
             if (!error && !ready)
             {
-                deadline = GetTickCount64() + UacF7::zipUpdateTimeoutMs + timeoutMs;
+                deadline = GetTickCount64() + Uac::zipUpdateTimeoutMs + timeoutMs;
                 error = TransferArchiveFile(pipe.get(), zipUpdateFile, request->copySize, true, deadline);
                 if (!error)
                 {
-                    DWORD commit = UacF7::zipUpdateCommit;
+                    DWORD commit = Uac::zipUpdateCommit;
                     result->unknown = true;
                     error = TransferRequest(pipe.get(), &commit, sizeof(commit), true, deadline);
                 }
@@ -5288,8 +5290,8 @@ int RunProbe(const InstallLocation& install, bool drop, bool badVersion
         }
 
         const bool tree = request->operation == Operation::CopyTree;
-        const bool copy = UacF7::IsFileCopy(request->operation) || overwriteTarget;
-        const bool crossMove = UacF7::IsCrossVolumeMove(request->operation);
+        const bool copy = Uac::IsFileCopy(request->operation) || overwriteTarget;
+        const bool crossMove = Uac::IsCrossVolumeMove(request->operation);
         if (copy || crossMove || tree || zipBytes)
             deadline = TransferDeadline(request->operation);
         error = ReadTransferResult(pipe.get(), operationError, deadline, stop ? nullptr : cancel,
@@ -5299,19 +5301,19 @@ int RunProbe(const InstallLocation& install, bool drop, bool badVersion
         if (!error && thinReply)
             error = TransferRequest(pipe.get(), thinReply, sizeof(*thinReply), false, deadline,
                                     nullptr, nullptr, nullptr, stop);
-        if (!error && (transferJob || copy || UacF7::IsMoveTransfer(request->operation) || tree || zipBytes ||
+        if (!error && (transferJob || copy || Uac::IsMoveTransfer(request->operation) || tree || zipBytes ||
                        zipUpdateFile))
         {
             // The authenticated reply is sent only after the operation handles close.
-            *result = UacF7::TransferReply(request->operation, operationError, transferJob != nullptr);
+            *result = Uac::TransferReply(request->operation, operationError, transferJob != nullptr);
         }
         if (error)
             return probeIoError(L"Read request result", error);
-        if (crossMove || (copy && UacF7::NativeCopyByteLimit(request->operation) == UacF7::maxNativeCopyBytes))
+        if (crossMove || (copy && Uac::NativeCopyByteLimit(request->operation) == Uac::maxNativeCopyBytes))
             deadline = GetTickCount64() + timeoutMs;
         if (transferJob)
         {
-            if (UacF7::CanContinueTransferJob(operationError) && (!overwriteProbeReply || operationError == ERROR_SUCCESS))
+            if (Uac::CanContinueTransferJob(operationError) && (!overwriteProbeReply || operationError == ERROR_SUCCESS))
                 *transferJob = pipe.release();
             return Ok;
         }
@@ -5319,7 +5321,7 @@ int RunProbe(const InstallLocation& install, bool drop, bool badVersion
         {
             DWORD bytes = 0;
             error = TransferRequest(pipe.get(), &bytes, sizeof(bytes), false, deadline);
-            if (!error && bytes > UacF7::maxViewerSnapshotBytes)
+            if (!error && bytes > Uac::maxViewerSnapshotBytes)
                 error = ERROR_INVALID_DATA;
             if (error)
                 return IoError(L"Read viewer snapshot size", error);
@@ -5363,7 +5365,7 @@ int RunProbe(const InstallLocation& install, bool drop, bool badVersion
             }
             if (archiveRevision)
             {
-                UacF7::ArchiveRevision received;
+                Uac::ArchiveRevision received;
                 error = TransferRequest(pipe.get(), &received, sizeof(received), false, deadline);
                 if (error || received.size < 0 || received.reserved || received.serial != request->serial ||
                     (!zipUpdateFile && std::memcmp(received.fileId, request->sourceId.Identifier, sizeof(received.fileId))))
@@ -5393,12 +5395,12 @@ int RunProbe(const InstallLocation& install, bool drop, bool badVersion
     if (WaitForSingleObject(child.get(), timeoutMs) != WAIT_OBJECT_0 ||
         !GetExitCodeProcess(child.get(), &code) || code != expected)
         return Report(Failed, L"Unexpected broker exit", code);
-#ifdef SAM_UAC_F7_HOST
+#ifdef SAM_UAC_HOST
     if (snapshot && operationError == ERROR_SUCCESS)
         snapshot->swap(receivedSnapshot);
     if (sessionPipe && request->operation == Operation::ViewHandle && operationError == ERROR_SUCCESS)
         *sessionPipe = receivedViewer.release();
-    *result = UacF7::TransferReply(request->operation, operationError);
+    *result = Uac::TransferReply(request->operation, operationError);
 #else
     std::wprintf(L"Authenticated elevated broker exited (%lu), expected (%lu).\n", code, expected);
 #endif
@@ -5407,8 +5409,8 @@ int RunProbe(const InstallLocation& install, bool drop, bool badVersion
 #endif
 }
 
-#ifdef SAM_UAC_F7_HOST
-namespace UacF7
+#ifdef SAM_UAC_HOST
+namespace Uac
 {
 ConsentForeground::ConsentForeground(HWND window) :
     owner(window ? GetAncestor(window, GA_ROOT) : nullptr), wasForeground(false)
@@ -5623,7 +5625,7 @@ bool ProtectedRecycleSource::Prepare(const std::wstring& path, const MoveFileIde
 bool PreparedLeaf::PrepareTarget(const std::wstring& path, Operation requested, const std::wstring& renameTo,
                                  const MetadataChange* change)
 {
-    // An ordinary or portable copy must never offer the pilot.
+    // An ordinary or portable copy must never offer elevation through the broker.
     InstallLocation install;
     if (parent || identityFromListing || !install.Open() || !install.MatchesProcess(GetCurrentProcess(), appImage) ||
         !install.OpenImage(appImage) || !install.OpenImage(brokerImage))
@@ -5661,7 +5663,7 @@ bool PreparedLeaf::PrepareTarget(const std::wstring& path, Operation requested, 
     // Create-only transfers prepare their destination through the same path as F7.
     // A visible directory can deny even an attribute open. Capture only its ID
     // from the verified grandparent and let the broker reopen the exact parent.
-    const bool useParentListing = (requested == Operation::List || UacF7::IsFindDirectoryScope(requested) || requested == Operation::Inventory || requested == Operation::InventorySelection ||
+    const bool useParentListing = (requested == Operation::List || Uac::IsFindDirectoryScope(requested) || requested == Operation::Inventory || requested == Operation::InventorySelection ||
                                    requested == Operation::CompareList ||
                                    requested == Operation::Mkdir) &&
                                   openError == ERROR_ACCESS_DENIED && !parentPath.empty();
@@ -6574,8 +6576,8 @@ ProbedOverwriteOutcome PreparedTransfer::ExecuteProbedOverwrite(HWND owner, Tran
     outcome.transfer = CommitProbedOverwrite(owner, job, reply, changed, cancel, progress, progressContext, activity);
     if (outcome.transfer.error == ERROR_FILE_INVALID && !outcome.transfer.unknown && changed.present == 1 &&
         job.IsOpen() && job.openGeneration == opened &&
-        UacF7::SameFileRevision(reply.source, changed.source) &&
-        !UacF7::SameFileRevision(reply.target, changed.target))
+        Uac::SameFileRevision(reply.source, changed.source) &&
+        !Uac::SameFileRevision(reply.target, changed.target))
     {
         // This is a new observation, not an implicit Yes/All. The same
         // scoped session remains open; present the native choice again.
@@ -8482,7 +8484,7 @@ DWORD ListingSession::OpenViewerRead(const std::wstring& path, const PreparedLea
     file = nullptr;
     if (prepared.operation != Operation::List || !Contains(path) || expected.operation != Operation::View)
         return ERROR_ACCESS_DENIED;
-    UacF7::MoveFileIdentity identity{};
+    Uac::MoveFileIdentity identity{};
     identity.serial = expected.serial;
     std::memcpy(identity.id, expected.sourceId, sizeof(identity.id));
     const auto deadline = GetTickCount64() + timeoutMs;

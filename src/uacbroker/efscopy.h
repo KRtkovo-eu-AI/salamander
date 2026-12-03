@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Explain protected EFS copy. | Describe the verified encrypted transfer boundary. | #731 | GPT-6 |
 // | 2026-11-09 | Forward the EFS publication gate. | Share the overwrite interlock without adding it to raw export and import. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-09 | Publish encrypted import progress. | Use the exported raw buffer size without estimating plaintext work. | | GPT-6.1 Sol (Codex) |
@@ -28,7 +29,7 @@ inline DWORD CopyVerifiedFile(HANDLE sourceParent, const UacDirectoryLeaf::Paren
     using namespace Detail;
     if (!UacDirectoryLeaf::IsComponent(sourceLeaf) || !UacDirectoryLeaf::IsComponent(targetLeaf))
         return ERROR_INVALID_NAME;
-    if (size > UacF7::maxPilotCopyBytes)
+    if (size > Uac::maxBoundedCopyBytes)
         return ERROR_FILE_TOO_LARGE;
     if (expectedSource.VolumeSerialNumber != privateId.VolumeSerialNumber ||
         expectedTarget.file.VolumeSerialNumber != privateId.VolumeSerialNumber)
@@ -83,7 +84,7 @@ inline DWORD CopyVerifiedFile(HANDLE sourceParent, const UacDirectoryLeaf::Paren
         path += L'\\';
 
         // EFS Raw emits framing and encryption metadata in addition to the file.
-        constexpr size_t maxRawBytes = 2 * UacF7::maxPilotCopyBytes;
+        constexpr size_t maxRawBytes = 2 * Uac::maxBoundedCopyBytes;
         FILE_BASIC_INFO basic{};
         std::vector<BYTE> encrypted;
         std::vector<UacCopyLeaf::Detail::DataStream> streams;
@@ -95,7 +96,7 @@ inline DWORD CopyVerifiedFile(HANDLE sourceParent, const UacDirectoryLeaf::Paren
             if (!GetFileInformationByHandleEx(source.get(), FileBasicInfo, &basic, sizeof(basic)) ||
                 !GetFileSizeEx(source.get(), &bytes))
                 return GetLastError();
-            if (!UacF7::IsEncryptedCopyFile(basic.FileAttributes) ||
+            if (!Uac::IsEncryptedCopyFile(basic.FileAttributes) ||
                 bytes.QuadPart < 0 || static_cast<ULONGLONG>(bytes.QuadPart) != size)
                 return ERROR_FILE_INVALID;
             if ((error = UacCopyLeaf::Detail::CheckPlainStreamsAndEa(source.get(), false,

@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-11-15 | Explain scoped metadata changes. | Document selected identity and attribute checks. | #731 | GPT-6 |
 | 2026-11-11 | Allow verified timestamps on special NTFS files. | Preserve their compression, sparse and encryption state without changing attributes. | #731 | GPT-6.1 Terra |
 | 2026-11-08 | Allow basic attributes on one verified directory. | Keep directory changes in the same bounded metadata update. | | GPT-6.1 Sol (Codex) |
@@ -8,14 +9,14 @@
 */
 #pragma once
 
-#include "f7pilot.h"
+#include "uacoperations.h"
 #include "renameleaf.h"
 
 namespace UacMetadataLeaf
 {
 inline bool IsOrdinary(DWORD attrs)
 {
-    return attrs == FILE_ATTRIBUTE_NORMAL || (attrs != 0 && (attrs & ~UacF7::basicAttributes) == 0);
+    return attrs == FILE_ATTRIBUTE_NORMAL || (attrs != 0 && (attrs & ~Uac::basicAttributes) == 0);
 }
 
 inline bool IsValidTime(LONGLONG time)
@@ -27,25 +28,25 @@ inline bool IsValidTime(LONGLONG time)
     return FileTimeToSystemTime(&value, &converted) != FALSE;
 }
 
-inline bool IsDirectory(const UacF7::MetadataChange& change)
+inline bool IsDirectory(const Uac::MetadataChange& change)
 {
     return (change.expectedAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 }
 
 // Only the approved basic attributes and timestamps are accepted here.
 // Special file types may receive timestamps without changing their attributes.
-inline bool IsValid(const UacF7::MetadataChange& change)
+inline bool IsValid(const Uac::MetadataChange& change)
 {
     const bool validExpected = IsDirectory(change)
-        ? (change.expectedAttributes & ~(FILE_ATTRIBUTE_DIRECTORY | UacF7::basicAttributes)) == 0
+        ? (change.expectedAttributes & ~(FILE_ATTRIBUTE_DIRECTORY | Uac::basicAttributes)) == 0
         : IsOrdinary(change.expectedAttributes);
-    const bool specialTimes = UacF7::IsSpecialTimestampFile(change.expectedAttributes) && !change.attributes;
+    const bool specialTimes = Uac::IsSpecialTimestampFile(change.expectedAttributes) && !change.attributes;
     return (validExpected || specialTimes) && (change.attributes == 0 || IsOrdinary(change.attributes)) &&
            (change.attributes || change.created || change.accessed || change.modified) &&
            IsValidTime(change.created) && IsValidTime(change.accessed) && IsValidTime(change.modified);
 }
 
-inline DWORD CheckAttributes(HANDLE file, const UacF7::MetadataChange& change)
+inline DWORD CheckAttributes(HANDLE file, const Uac::MetadataChange& change)
 {
     FILE_BASIC_INFO current{};
     if (!GetFileInformationByHandleEx(file, FileBasicInfo, &current, sizeof(current)))
@@ -59,7 +60,7 @@ inline DWORD CheckAttributes(HANDLE file, const UacF7::MetadataChange& change)
 // The handle requests metadata access, not data access.
 inline DWORD SetVerifiedMetadata(HANDLE parent, const UacDirectoryLeaf::ParentIdentity& expectedParent,
                                  const FILE_ID_INFO& expectedSource, std::wstring_view leaf,
-                                 const UacF7::MetadataChange& change)
+                                 const Uac::MetadataChange& change)
 {
     if (!UacDirectoryLeaf::IsComponent(leaf) || !IsValid(change))
         return ERROR_INVALID_DATA;

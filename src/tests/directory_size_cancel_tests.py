@@ -42,7 +42,7 @@ def main():
         start = production.index('if (wideSizeScan && err == ERROR_ACCESS_DENIED')
         protected = production[start:production.index('if (err != ERROR_FILE_NOT_FOUND && err != ERROR_NO_MORE_FILES)', start)]
         assert 'if (!session && canElevate && !batchSelection && temporary.PrepareInventory(path))' in protected
-        assert 'UacF7::CanOfferElevation()' in protected
+        assert 'Uac::CanOfferElevation()' in protected
         assert 'scopedSession->PrepareInventory(sizeScope->Root)' in protected
         assert protected.index('if (scoped && *startResult)') < protected.index('choice = ConfirmProtectedSize')
         assert '*startResult = inventoryError;' in protected
@@ -60,7 +60,7 @@ def main():
         assert 'IsDanglingDirectoryLinkForSize(sourcePath)' in production[scan_start:start]
         action = read('src/fileswn8.cpp')
         assert 'disableMainWindow = type != atCountSize' in action
-        direct_denial = protected.index('if ((canRequest || batchSelection) && session->IsOpen() && UacF7::IsSkippableSizeBranchError(inventoryError))')
+        direct_denial = protected.index('if ((canRequest || batchSelection) && session->IsOpen() && Uac::IsSkippableSizeBranchError(inventoryError))')
         assert 'brokerRequested = canRequest;' in protected
         assert 'brokerRequested && inventory.firstOmission == ERROR_ACCESS_DENIED' in protected
         assert direct_denial < protected.index('inventory.firstOmission = inventoryError;', direct_denial)

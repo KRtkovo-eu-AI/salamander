@@ -105,7 +105,7 @@ int wmain(int argc, wchar_t** argv)
     row.name[0] = L'x';
     row.shortBytes = 2 * sizeof(WCHAR);
     row.shortName[0] = L'X'; row.shortName[1] = L'1';
-    UacF7::PagedListingEntry decoded{};
+    Uac::PagedListingEntry decoded{};
     size_t next = 0;
     bool skip = false;
     const auto decode = [&]() { return Decode(reinterpret_cast<const BYTE*>(&row), sizeof(row), 0, decoded, next, skip); };
@@ -177,11 +177,11 @@ int wmain(int argc, wchar_t** argv)
     if (file == INVALID_HANDLE_VALUE || !GetFileInformationByHandleEx(file, FileIdInfo, &fileId, sizeof(fileId))) return 6;
     CloseHandle(file);
     PagedCursor cursor;
-    UacF7::MoveFileIdentity actual{};
+    Uac::MoveFileIdentity actual{};
     const DWORD opened = cursor.Open(OpenDirectory(root), nullptr, actual);
     if (opened) std::printf("OpenError=%lu\n", static_cast<unsigned long>(opened));
     Check(opened == ERROR_SUCCESS, "real NTFS directory opens with verified ID");
-    std::vector<UacF7::PagedListingEntry> page;
+    std::vector<Uac::PagedListingEntry> page;
     bool done = false, unicodeFound = false, bounded = true, matchedId = false, matchedAlternate = false, matchedMetadata = false;
     unsigned total = 0, pages = 0;
     DWORD error = opened;
@@ -189,7 +189,7 @@ int wmain(int argc, wchar_t** argv)
     {
         error = cursor.Next(page, done);
         ++pages;
-        bounded = bounded && page.size() <= UacF7::maxPagedListingEntries;
+        bounded = bounded && page.size() <= Uac::maxPagedListingEntries;
         total += static_cast<unsigned>(page.size());
         for (const auto& entry : page)
             if (wcscmp(entry.data.cFileName, find.cFileName) == 0)
@@ -213,9 +213,9 @@ int wmain(int argc, wchar_t** argv)
         Skip("NTFS short names are disabled or unavailable for this fixture");
     Check(cursor.Next(page, done) == ERROR_SUCCESS && done && page.empty(), "EOF is stable and does not restart");
     cursor.Close();
-    UacF7::MoveFileIdentity wrong = actual;
+    Uac::MoveFileIdentity wrong = actual;
     ++wrong.serial;
-    UacF7::MoveFileIdentity refused{};
+    Uac::MoveFileIdentity refused{};
     Check(cursor.Open(OpenDirectory(root), &wrong, refused) == ERROR_FILE_INVALID,
           "wrong expected volume identity rejects the directory");
     Check(cursor.Next(page, done) == ERROR_INVALID_HANDLE && page.empty(), "failed open does not leave a usable cursor");
@@ -223,10 +223,10 @@ int wmain(int argc, wchar_t** argv)
     if (source == INVALID_HANDLE_VALUE || !DuplicateHandle(GetCurrentProcess(), source, GetCurrentProcess(),
         &twin, 0, FALSE, DUPLICATE_SAME_ACCESS)) return 13;
     PagedCursor firstCursor, secondCursor;
-    UacF7::MoveFileIdentity firstParent{}, secondParent{};
+    Uac::MoveFileIdentity firstParent{}, secondParent{};
     const DWORD firstOpen = firstCursor.Open(source, &actual, firstParent);
     const DWORD secondOpen = secondCursor.Open(twin, &actual, secondParent);
-    std::vector<UacF7::PagedListingEntry> firstPage, secondPage;
+    std::vector<Uac::PagedListingEntry> firstPage, secondPage;
     bool firstDone = false, secondDone = false;
     const DWORD firstRead = firstOpen ? firstOpen : firstCursor.Next(firstPage, firstDone);
     const DWORD secondRead = secondOpen ? secondOpen : secondCursor.Next(secondPage, secondDone);
@@ -279,7 +279,7 @@ int wmain(int argc, wchar_t** argv)
     Check(!asyncOpen && !asyncRead && !page.empty(),
           "asynchronous input is reopened as an independent synchronous directory cursor");
     cursor.Close();
-    UacF7::MoveFileIdentity aliased = actual;
+    Uac::MoveFileIdentity aliased = actual;
     Check(cursor.Open(OpenDirectory(root), &aliased, aliased) == ERROR_SUCCESS && aliased.serial == actual.serial &&
           !std::memcmp(aliased.id, actual.id, sizeof(actual.id)), "expected and actual identity may safely alias");
     cursor.Close();

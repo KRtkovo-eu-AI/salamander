@@ -15,7 +15,7 @@
 #include <thread>
 #include <vector>
 #define private public
-#include "@@BROKER_DIR@@/f7pilot.h"
+#include "@@BROKER_DIR@@/uacoperations.h"
 #undef private
 #include "@@BROKER_DIR@@/listing.h"
 #include "@@BROKER_DIR@@/viewleaf.h"
@@ -30,7 +30,7 @@ struct CloseHandleDeleter { void operator()(void* h) const { CloseHandle(h); } }
 using Handle = std::unique_ptr<void, CloseHandleDeleter>;
 Handle Adopt(HANDLE h) { return Handle(h == INVALID_HANDLE_VALUE ? nullptr : h); }
 @@GLOBAL_METHODS@@
-using UacF7::Operation;
+using Uac::Operation;
 @@REQUEST_HEADER@@
 
 // The installation gate and UAC process are seams. Record the actual request
@@ -45,14 +45,14 @@ const wchar_t* appImage = L"test-app";
 RequestHeader recorded{};
 std::wstring recordedPayload;
 void RunProbe(InstallLocation&, bool, bool, HWND, const RequestHeader* header,
-              const std::wstring* payload, void*, UacF7::Result* result, HANDLE*,
-              void*, void*, UacF7::ArchiveRevision*)
+              const std::wstring* payload, void*, Uac::Result* result, HANDLE*,
+              void*, void*, Uac::ArchiveRevision*)
 {
     recorded = *header;
     recordedPayload = *payload;
     result->error = ERROR_SUCCESS;
 }
-namespace UacF7 {
+namespace Uac {
 @@MEMBER_METHODS@@
 }
 
@@ -131,9 +131,9 @@ int wmain(int argc, wchar_t** argv)
     const DWORD attributes = GetFileAttributesW(path.c_str());
     Pair pair;
     Check(pair.Open(), "create local listing transport");
-    UacF7::ListingSession listing;
+    Uac::ListingSession listing;
     listing.root = root;
-    listing.prepared.operation = UacF7::Operation::List;
+    listing.prepared.operation = Uac::Operation::List;
     listing.prepared.volume = parent.volume;
     std::wstring canonical(32768, L'\0');
     const DWORD canonicalLength = GetFinalPathNameByHandleW(directory.get(), canonical.data(),
@@ -146,17 +146,17 @@ int wmain(int argc, wchar_t** argv)
     listing.pipe = pair.client.release();
     listing.publishedOpen.store(true);
 
-    UacF7::ArchiveReadSession archive;
+    Uac::ArchiveReadSession archive;
     Check(archive.PrepareFromListing(listing, root + L"-outside\\x.zip", attributes) == ERROR_ACCESS_DENIED,
           "reject path outside listing boundary");
     Check(archive.PrepareFromListing(listing, path, FILE_ATTRIBUTE_DIRECTORY) == ERROR_INVALID_PARAMETER,
           "reject directory without broker request");
     Check(archive.PrepareFromListing(listing, path, FILE_ATTRIBUTE_REPARSE_POINT) == ERROR_INVALID_PARAMETER,
           "reject reparse without broker request");
-    listing.prepared.operation = UacF7::Operation::CompareContent;
+    listing.prepared.operation = Uac::Operation::CompareContent;
     Check(archive.PrepareFromListing(listing, path, attributes) == ERROR_ACCESS_DENIED,
           "a comparison scope cannot mint an archive session");
-    listing.prepared.operation = UacF7::Operation::List;
+    listing.prepared.operation = Uac::Operation::List;
     DWORD peerStatus = ERROR_SUCCESS;
     std::thread mismatchPeer([&] { peerStatus = ServeIdentity(pair.peer.get(), directory.get()); });
     const DWORD mismatch = archive.PrepareFromListing(listing, path, attributes ^ FILE_ATTRIBUTE_HIDDEN);
@@ -167,9 +167,9 @@ int wmain(int argc, wchar_t** argv)
     const DWORD prepared = archive.PrepareFromListing(listing, path, attributes);
     peer.join();
     Check(!prepared && !peerStatus, "prepare from actual listed NTFS IDs");
-    Check(archive.prepared.operation == UacF7::Operation::ReadArchive && archive.prepared.identityFromListing &&
+    Check(archive.prepared.operation == Uac::Operation::ReadArchive && archive.prepared.identityFromListing &&
           !archive.prepared.parent && archive.prepared.leaf == L"archive-日.zip", "typed read-only identity is published");
-    Check(!archive.Start(nullptr) && recorded.operation == UacF7::Operation::ReadArchive &&
+    Check(!archive.Start(nullptr) && recorded.operation == Uac::Operation::ReadArchive &&
           !std::memcmp(&recorded.parentId, &parent.file.FileId, sizeof(recorded.parentId)) &&
           !std::memcmp(&recorded.sourceId, archive.prepared.sourceId, sizeof(recorded.sourceId)) &&
           recorded.serial == parent.file.VolumeSerialNumber && recorded.relativeLength == realRelative.size() &&
@@ -187,7 +187,7 @@ int wmain(int argc, wchar_t** argv)
     Check(file != nullptr, "create nested archive");
     file.reset();
     const DWORD nestedAttributes = GetFileAttributesW(nestedPath.c_str());
-    UacF7::ArchiveReadSession nestedArchive;
+    Uac::ArchiveReadSession nestedArchive;
     std::thread nestedPeer([&] { peerStatus = ServeIdentity(pair.peer.get(), directory.get()); });
     const DWORD nestedPrepared = nestedArchive.PrepareFromListing(listing, nestedPath, nestedAttributes);
     nestedPeer.join();

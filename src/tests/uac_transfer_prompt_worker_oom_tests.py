@@ -26,7 +26,7 @@ def main():
     overwrite_start = worker.index('        if (!planned && existing == jobs.end())\n', overwrite)
     overwrite_end = worker.index('        auto* job =', overwrite_start)
     tree = worker.index('            case ocCopyProtectedTree:')
-    tree_start = worker.index('                UacF7::TransferPrompt prompt{', tree)
+    tree_start = worker.index('                Uac::TransferPrompt prompt{', tree)
     tree_end = worker.index('                Error = prompt.result.unknown', tree_start)
     template = (ROOT / 'src/tests/uac_transfer_prompt_worker_oom_tests.cpp.in').read_text(encoding='utf-8')
     code = (template.replace('@@TRANSFER_BLOCK@@', worker[transfer_start:transfer_end])

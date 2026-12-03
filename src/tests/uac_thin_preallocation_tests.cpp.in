@@ -23,7 +23,7 @@ struct CThinTerminalFileError { DWORD error; int caption; const char* target; bo
 #define HANDLES(x) (x)
 #define TRACE_E(x) do { std::ostringstream trace; trace << x; } while (0)
 
-namespace UacF7 { enum class ThinOpenKind { Source, TargetCreate, TargetRetry, TargetOverwrite, TargetReopenWrite }; }
+namespace Uac { enum class ThinOpenKind { Source, TargetCreate, TargetRetry, TargetOverwrite, TargetReopenWrite }; }
 @@ACCEPTED@@
 
 enum class Fault { None, SeekStart, Truncate, SizeQuery, SilentSizeQuery, CancelledSizeQuery, NonzeroSize, SeekCurrent, NonzeroPosition, Close, AlreadyStarted };
@@ -268,7 +268,7 @@ int wmain(int argc, wchar_t** argv)
             if (event) ::CloseHandle(event);
         }
     }
-    for (auto kind : {UacF7::ThinOpenKind::TargetCreate, UacF7::ThinOpenKind::TargetRetry, UacF7::ThinOpenKind::TargetOverwrite}) {
+    for (auto kind : {Uac::ThinOpenKind::TargetCreate, Uac::ThinOpenKind::TargetRetry, Uac::ThinOpenKind::TargetOverwrite}) {
         const std::wstring path = root + L"\\target-" + std::to_wstring(sequence++) + L".bin";
         HANDLE out = CreateTarget(path, false); BOOL cancel = FALSE;
         HANDLE event = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -279,7 +279,7 @@ int wmain(int argc, wchar_t** argv)
         ThinCopyAcceptedTarget(thin.dataTransferStarted, kind);
         BOOL skip = FALSE;
         const auto result = out != INVALID_HANDLE_VALUE && event && in ? RunBranch(out, in, path, skip, thin) : BranchResult::Error;
-        const bool fresh = kind == UacF7::ThinOpenKind::TargetCreate;
+        const bool fresh = kind == Uac::ThinOpenKind::TargetCreate;
         Check(fresh ? (result == BranchResult::Continue && skip && state.resetCalls > 0 && !state.discards) :
                       (result == BranchResult::Error && !skip && !state.resetCalls && state.discards == 1),
               fresh ? "new broker target permits verified preallocation reset after prior transfer" :

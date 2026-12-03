@@ -11,7 +11,7 @@
 // The caller test also forces the prior overwrite preparation to fail and
 // substitutes skipped-file bookkeeping; the rest of DoCopyFile is not run.
 #define _CRT_SECURE_NO_WARNINGS
-#define SAM_UAC_F7_HOST
+#define SAM_UAC_HOST
 #include <aclapi.h>
 #include <thread>
 #include <list>
@@ -89,7 +89,7 @@ HANDLE StartRunProbeFakePeer(const std::wstring& name)
                 FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
         };
         const auto source = open(sourceFile), target = open(targetFile);
-        UacF7::OverwriteProbeReply reply{};
+        Uac::OverwriteProbeReply reply{};
         if (!source || !target || UacZipUpdate::ReadRevision(source.get(), reply.source) ||
             UacZipUpdate::ReadRevision(target.get(), reply.target)) return;
         reply.present = 1; reply.nonce.Data1 = 123;
@@ -121,11 +121,11 @@ HANDLE StartRunProbeFakePeer(const std::wstring& name)
         const size_t nextChars = volumeLength * 2 + next.relativeLength + next.leafLength +
                                  next.targetRelativeLength + next.targetLeafLength;
         std::wstring nextBody(nextChars, L'\0');
-        UacF7::ArchiveRevision targetRevision{}; GUID nonce{};
+        Uac::ArchiveRevision targetRevision{}; GUID nonce{};
         if (TransferRequest(pipe.get(), nextBody.data(), static_cast<DWORD>(nextChars * sizeof(wchar_t)), false, deadline) ||
             TransferRequest(pipe.get(), &targetRevision, sizeof(targetRevision), false, deadline) ||
             TransferRequest(pipe.get(), &nonce, sizeof(nonce), false, deadline) ||
-            !IsEqualGUID(nonce, reply.nonce) || !UacF7::SameFileRevision(targetRevision, reply.target)) return;
+            !IsEqualGUID(nonce, reply.nonce) || !Uac::SameFileRevision(targetRevision, reply.target)) return;
         gotCommit = true;
         if (commitSeen) SetEvent(commitSeen);
         DWORD marker = transferProgressFrame;
@@ -142,7 +142,7 @@ HANDLE StartRunProbeFakePeer(const std::wstring& name)
             fakeOk = true;
             return;
         }
-        UacF7::OverwriteProbeReply noChange{};
+        Uac::OverwriteProbeReply noChange{};
         fakeOk = !TransferRequest(pipe.get(), &status, sizeof(status), true, deadline) &&
                  !TransferRequest(pipe.get(), &noChange, sizeof(noChange), true, deadline);
     });
@@ -162,8 +162,8 @@ static CQuadWord operator+(CQuadWord a, CQuadWord b) { return CQuadWord().SetUI6
 static CQuadWord operator-(CQuadWord a, CQuadWord b) { return CQuadWord().SetUI64(a.Value - b.Value); }
 static bool operator>(CQuadWord a, CQuadWord b) { return a.Value > b.Value; }
 static const CQuadWord COPY_MIN_FILE_SIZE(64, 0);
-struct ListedSource { std::unique_ptr<UacF7::PreparedLeaf> Request; };
-struct CopySourceContext { bool ElevationDeclined = false; std::unique_ptr<UacF7::TransferJobSession> Session; };
+struct ListedSource { std::unique_ptr<Uac::PreparedLeaf> Request; };
+struct CopySourceContext { bool ElevationDeclined = false; std::unique_ptr<Uac::TransferJobSession> Session; };
 struct COperations
 {
     int Count = 1, CopyMoveConflictMode = 0;
@@ -185,7 +185,7 @@ struct COperation
     std::wstring SourceNameW, TargetNameW;
     char sourceName[32] = "source-UTF8", targetName[32] = "target-UTF8";
     char* SourceName = sourceName, *TargetName = targetName;
-    UacF7::ArchiveRevision ScannedTargetRevision{};
+    Uac::ArchiveRevision ScannedTargetRevision{};
     CQuadWord FileSize{4, 0}, Size{100, 0};
 };
 struct CProgressDlgData
@@ -195,7 +195,7 @@ struct CProgressDlgData
     bool OverwriteHiddenAll = false, SkipAllSystemOrHidden = false;
     BOOL* CancelWorker = nullptr;
     HANDLE CancelWorkerEvent = nullptr, WorkerNotSuspended = nullptr;
-    std::list<UacF7::TransferJobSession> TransferJobs;
+    std::list<Uac::TransferJobSession> TransferJobs;
 };
 constexpr int CMCM_SCAN_AHEAD = 2, ocCopyFile = 1;
 constexpr DWORD OPFL_UAC_TRANSFER_ELIGIBLE = 1, OPFL_AS_ENCRYPTED = 2, OPFL_UAC_TRANSFER_LISTED = 4, OPFL_COPY_ADS = 8;
@@ -214,7 +214,7 @@ static std::string SalWideToMultiBytePath(const wchar_t* text, UINT)
     if (!bytes.empty()) bytes.pop_back();
     return bytes;
 }
-static void GetOverwriteRevisionInfo(char* output, size_t capacity, const UacF7::ArchiveRevision& revision)
+static void GetOverwriteRevisionInfo(char* output, size_t capacity, const Uac::ArchiveRevision& revision)
 { sprintf_s(output, capacity, "%lld", revision.size); }
 static int CaclProg(CQuadWord amount, CQuadWord total)
 { return total.Value ? static_cast<int>(1000 * amount.Value / total.Value) : 0; }
@@ -228,7 +228,7 @@ static LRESULT TestMessage(HWND, UINT message, WPARAM kind, LPARAM value)
     if (kind == WORKER_DIALOG_UAC_TRANSFER)
     {
         ++consents;
-        reinterpret_cast<UacF7::TransferPrompt*>(value)->approved = true;
+        reinterpret_cast<Uac::TransferPrompt*>(value)->approved = true;
     }
     else if (kind == WORKER_DIALOG_UAC_OVERWRITE_PROBE)
     {
@@ -263,13 +263,13 @@ static LRESULT TestMessage(HWND, UINT message, WPARAM kind, LPARAM value)
 #define HANDLES_Q(x) (x)
 #define HANDLES(x) (x)
 static bool ValidateInjectedTargetIdentity(COperation*, CProgressDlgData&) { return true; }
-static bool PrepareWorkerOverwrite(COperation&, COperations&, CProgressDlgData&, UacF7::PreparedTransfer&) { return false; }
+static bool PrepareWorkerOverwrite(COperation&, COperations&, CProgressDlgData&, Uac::PreparedTransfer&) { return false; }
 static std::wstring WorkerOperationPathW(const char*, const wchar_t* path) { return path; }
 static void GetFileOverwriteInfo(char* text, size_t n, HANDLE, const char*, FILETIME*, BOOL*) { sprintf_s(text, n, "unused"); }
 static SourceOverwriteResult ConfirmBrokerOverwriteAttributes(HWND, COperation&, CProgressDlgData&, DWORD)
 { return SourceOverwriteResult::Cancelled; }
 static bool ExecuteWorkerTransfer(HWND, COperation&, COperations&, CQuadWord&, CProgressDlgData&, BOOL&,
-                                  UacF7::PreparedTransfer&, DWORD&, bool) { return false; }
+                                  Uac::PreparedTransfer&, DWORD&, bool) { return false; }
 @@PARENT_OVERWRITE@@
 constexpr int IDS_ERR_FILEOPEN = 1;
 static const char* LoadStr(int) { return "file-open-error"; }
@@ -283,7 +283,7 @@ static int RunDeniedCallSite(HWND hProgressDlg, COperation* op, COperations* scr
     bool transferError = false, copyAsEncrypted = false, protectedExistingMove = false;
     bool isMove = false, protectedExistingMoveTarget = false, previousNativeOverwriteConfirmed = false;
     BOOL* skip = &skipValue;
-    UacF7::OverwriteApproval approvedOverwrite{};
+    Uac::OverwriteApproval approvedOverwrite{};
     CQuadWord lastTransferredFileSize;
     @@DENIED_CALLSITE@@
     return -2; // seam: original worker continues its normal conflict handling
@@ -303,8 +303,8 @@ static int RunTargetExistsCallSite(HWND hProgressDlg, COperation* op, COperation
     bool canElevateOverwrite = false, previousNativeOverwriteConfirmed = false;
     bool brokerTargetAppeared = receipt != nullptr;
     CreateOnlySourceReceipt createOnlyReceipt = receipt ? *receipt : CreateOnlySourceReceipt{};
-    UacF7::PreparedTransfer overwrite;
-    UacF7::OverwriteApproval approvedOverwrite{};
+    Uac::PreparedTransfer overwrite;
+    Uac::OverwriteApproval approvedOverwrite{};
     BOOL getTimeFailed = FALSE; FILETIME tFileTime{}; char tAttr[101]{};
     BOOL* skip = &skipValue; CQuadWord lastTransferredFileSize;
     @@TARGET_EXISTS_CALLSITE@@
@@ -337,14 +337,14 @@ bool HasContent(const std::wstring& path, DWORD expected)
     return file && ReadFile(file.get(), &value, sizeof(value), &read, nullptr) && read == sizeof(value) && value == expected;
 }
 
-bool MakePrior(UacF7::OverwriteApproval& prior)
+bool MakePrior(Uac::OverwriteApproval& prior)
 {
     const auto open = [](const std::wstring& path) {
         return Adopt(CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                  nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
     };
     const auto source = open(sourceFile), target = open(targetFile);
-    UacF7::ArchiveRevision sourceRevision{};
+    Uac::ArchiveRevision sourceRevision{};
     if (!source || !target || UacZipUpdate::ReadRevision(source.get(), sourceRevision) ||
         UacZipUpdate::ReadRevision(target.get(), prior.revision)) return false;
     prior.captured = true;
@@ -444,7 +444,7 @@ int main()
     const auto check = [&](bool ok, const char* text) { ++checks; if (!ok) ++failures; std::printf("%s %s\n", ok ? "PASS" : "FAIL", text); };
     using Outcome = SourceOverwriteResult;
     {
-        Reset(FakeMode::Success); Fixture f; UacF7::OverwriteApproval prior{};
+        Reset(FakeMode::Success); Fixture f; Uac::OverwriteApproval prior{};
         const auto result = TrySingleProbedOverwrite(f.window, f.op, f.script, f.total, f.data, prior, f.error, true, false);
         if (peer.joinable()) peer.join();
         std::printf("debug success: result=%d err=%lu starts=%d consents=%d prompts=%d commit=%d fake=%d progress=%d interim=%d completed=%d transferred=%llu done=%llu\n",
@@ -457,7 +457,7 @@ int main()
     }
     for (bool same : {true, false})
     {
-        Reset(FakeMode::Success); Fixture f; UacF7::OverwriteApproval prior{};
+        Reset(FakeMode::Success); Fixture f; Uac::OverwriteApproval prior{};
         const bool captured = MakePrior(prior);
         if (!same) prior.revision.modified ^= 1;
         const auto result = TrySingleProbedOverwrite(f.window, f.op, f.script, f.total, f.data, prior, f.error, true, false);
@@ -467,7 +467,7 @@ int main()
     }
     for (FakeMode mode : {FakeMode::No, FakeMode::Cancel, FakeMode::Unsupported, FakeMode::Unknown, FakeMode::Oom, FakeMode::DialogOom})
     {
-        Reset(mode); Fixture f; UacF7::OverwriteApproval prior{};
+        Reset(mode); Fixture f; Uac::OverwriteApproval prior{};
         const auto result = TrySingleProbedOverwrite(f.window, f.op, f.script, f.total, f.data, prior, f.error, true, false);
         if (peer.joinable()) peer.join();
         const bool expected = mode == FakeMode::No ? result == Outcome::Skipped && gotAbort && prompts == 1 :
@@ -482,43 +482,43 @@ int main()
               "No, Cancel, unsupported target and lost commit reply retain accounting");
     }
     {
-        Reset(FakeMode::No); Fixture f; UacF7::OverwriteApproval prior{}; f.script.Count = 2;
+        Reset(FakeMode::No); Fixture f; Uac::OverwriteApproval prior{}; f.script.Count = 2;
         check(TrySingleProbedOverwrite(f.window, f.op, f.script, f.total, f.data, prior, f.error, true, false) == Outcome::Unavailable &&
               !starts && !consents, "multi-item jobs are not routed through the singleton pilot");
     }
     {
-        Reset(FakeMode::No); Fixture f; UacF7::OverwriteApproval prior{};
+        Reset(FakeMode::No); Fixture f; Uac::OverwriteApproval prior{};
         check(TrySingleProbedOverwrite(f.window, f.op, f.script, f.total, f.data, prior, f.error, false, false) == Outcome::Unavailable &&
               !starts && !consents, "no confirmed target denial stays on the original path");
     }
     {
-        Reset(FakeMode::No); Fixture f; UacF7::OverwriteApproval prior{}; f.script.CopyMoveConflictMode = CMCM_SCAN_AHEAD;
+        Reset(FakeMode::No); Fixture f; Uac::OverwriteApproval prior{}; f.script.CopyMoveConflictMode = CMCM_SCAN_AHEAD;
         check(TrySingleProbedOverwrite(f.window, f.op, f.script, f.total, f.data, prior, f.error, true, false) == Outcome::Unavailable &&
               !starts && !consents, "Scan Ahead is not claimed by the singleton pilot");
     }
     {
-        Reset(FakeMode::No); Fixture f; UacF7::OverwriteApproval prior{};
+        Reset(FakeMode::No); Fixture f; Uac::OverwriteApproval prior{};
         check(TrySingleProbedOverwrite(f.window, f.op, f.script, f.total, f.data, prior, f.error, true, true) == Outcome::Unavailable &&
               !starts && !consents, "previous user decision remains on the original path");
     }
     {
-        Reset(FakeMode::No); Fixture f; UacF7::OverwriteApproval prior{}; f.data.CnfrmFileOver = false;
+        Reset(FakeMode::No); Fixture f; Uac::OverwriteApproval prior{}; f.data.CnfrmFileOver = false;
         check(TrySingleProbedOverwrite(f.window, f.op, f.script, f.total, f.data, prior, f.error, true, false) == Outcome::Unavailable &&
               !starts && !consents, "disabled native overwrite confirmation remains on the original path");
     }
     {
-        Reset(FakeMode::No); Fixture f; UacF7::OverwriteApproval prior{}; SetEvent(f.cancel.get());
+        Reset(FakeMode::No); Fixture f; Uac::OverwriteApproval prior{}; SetEvent(f.cancel.get());
         check(TrySingleProbedOverwrite(f.window, f.op, f.script, f.total, f.data, prior, f.error, true, false) == Outcome::Cancelled &&
               f.error == ERROR_CANCELLED && !starts && !consents, "pre-cancelled worker starts no prompt or peer");
     }
     {
-        Reset(FakeMode::No); Fixture f; UacF7::OverwriteApproval prior{}; CopySourceContext copy; copy.ElevationDeclined = true;
+        Reset(FakeMode::No); Fixture f; Uac::OverwriteApproval prior{}; CopySourceContext copy; copy.ElevationDeclined = true;
         f.script.CopySource = &copy;
         check(TrySingleProbedOverwrite(f.window, f.op, f.script, f.total, f.data, prior, f.error, true, false) == Outcome::Unavailable &&
               !starts && !consents, "previously declined elevation is not asked again");
     }
     {
-        Reset(FakeMode::No); Fixture f; UacF7::OverwriteApproval prior{};
+        Reset(FakeMode::No); Fixture f; Uac::OverwriteApproval prior{};
         ResetEvent(f.resumed.get());
         const auto started = Adopt(CreateEventW(nullptr, TRUE, FALSE, nullptr));
         peerStarted = started.get();
@@ -537,7 +537,7 @@ int main()
     for (bool cancelDuringPause : {false, true})
     {
         Reset(cancelDuringPause ? FakeMode::CancelAfter : FakeMode::PauseAfter);
-        Fixture f; UacF7::OverwriteApproval prior{};
+        Fixture f; Uac::OverwriteApproval prior{};
         const auto shown = Adopt(CreateEventW(nullptr, TRUE, FALSE, nullptr));
         const auto committed = Adopt(CreateEventW(nullptr, TRUE, FALSE, nullptr));
         dialogSeen = shown.get(); workerResume = f.resumed.get(); commitSeen = committed.get();
@@ -556,7 +556,7 @@ int main()
                                   "post-dialog pause delays commit until resumed");
     }
     {
-        Reset(FakeMode::UnknownCancel); Fixture f; UacF7::OverwriteApproval prior{};
+        Reset(FakeMode::UnknownCancel); Fixture f; Uac::OverwriteApproval prior{};
         cancelTrigger = f.cancel.get(); cancelFlag = reinterpret_cast<volatile LONG*>(&f.cancelled);
         const auto outcome = TrySingleProbedOverwrite(f.window, f.op, f.script, f.total, f.data, prior, f.error, true, false);
         if (peer.joinable()) peer.join();
@@ -628,11 +628,11 @@ int main()
                 const bool disabled = ToggleTraversePrivilege(false);
                 restoreTraverseOnPeer = true; initialCreateOnly = true; expectSourceRejection = reject;
                 auto& job = f.data.TransferJobs.emplace_back();
-                UacF7::Result first{}; bool prepared = false;
+                Uac::Result first{}; bool prepared = false;
                 CreateOnlySourceReceipt receipt{};
                 {
-                    UacF7::PreparedTransfer request;
-                    prepared = request.Prepare(sourceFile, targetFile, f.op.FileSize.Value, UacF7::Operation::Copy);
+                    Uac::PreparedTransfer request;
+                    prepared = request.Prepare(sourceFile, targetFile, f.op.FileSize.Value, Uac::Operation::Copy);
                     if (prepared)
                     {
                         first = request.Execute(f.window, f.cancel.get(), &job);

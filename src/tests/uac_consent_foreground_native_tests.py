@@ -17,7 +17,7 @@ def main():
     parser.add_argument('--source-root', type=Path, default=ROOT)
     args = parser.parse_args()
     broker = args.source_root / 'src/uacbroker/uacbroker.cpp'
-    header = args.source_root / 'src/uacbroker/f7pilot.h'
+    header = args.source_root / 'src/uacbroker/uacoperations.h'
     dialog = args.source_root / 'src/dialogs.cpp'
     thin_header = args.source_root / 'src/uac_thin_foreground.h'
     before = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in (broker, header, dialog)}
@@ -30,7 +30,7 @@ def main():
     handler = ''
     if 'ConsentForeground::RestoreThinProgress(' in methods:
         dialog_code = dialog.read_text(encoding='utf-8')
-        begin = dialog_code.index('    case UacF7::restoreThinProgressForegroundMessage:')
+        begin = dialog_code.index('    case Uac::restoreThinProgressForegroundMessage:')
         handler = dialog_code[begin:dialog_code.index('\n#endif', begin)]
         before[thin_header] = hashlib.sha256(thin_header.read_bytes()).hexdigest()
     code = template.replace('@@IS_OWNED@@',owned).replace('@@CLASS@@',decl).replace('@@METHODS@@',methods).replace('@@THIN_HANDLER@@',handler)

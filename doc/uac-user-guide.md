@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Update the administrator access guide. | Describe integrated UAC behavior separately from historical pilot evidence. | | GPT-6 |
 | 2026-11-09 | Explain how to inspect a long path in the administrator dialog. | Document the scrollable path and keyboard shortcut. | | Codex |
 | 2026-11-09 | Document protected Find cancellation and move verification. | Match the native progress display and verified search behavior. | | Codex |
 | 2026-11-09 | Explain how to restore the selection after a cancelled F5 batch. | Use the existing panel command before deciding which items to retry. | | GPT-6.1 Sol (Codex) |
@@ -17,30 +18,30 @@
 
 # Administrator access in Open Samandarin
 
-The UAC pilot runs the file manager with the account and permissions you normally use. If Windows denies an eligible operation, choose **Administrator** (the shield button) to request permission for the operation shown. Windows may ask for an administrator's credentials. Enter them in the Windows prompt. The VM pilot uses matching application and broker binaries staged in the protected **Open Samandarin UAC** folder under Program Files. See the [pilot staging instructions](../src/uacbroker/README.md#stage-the-matching-x64-binaries).
+The file manager runs with the account and permissions you normally use. If an eligible operation requires administrator access, choose **Administrator** (the shield button) to request permission for the operation shown. Windows may ask for an administrator's credentials; enter them in the Windows prompt. Some operation dialogs indicate the required elevation with a shield on their confirmation button. The application uses a matching broker from a protected installation location on a local fixed drive; see the [broker documentation](../src/uacbroker/README.md).
 
 When the administrator dialog shows a long path in a scrollable field, click the field and press **Ctrl+End** to see the final component. **Cancel** is the default choice for F7.
 
 ## What one approval covers
 
 - For an eligible file job, approval covers later eligible items within the same operation and the approved path scope. A new job or wider scope can require another approval. Overwriting an existing file still follows the usual conflict dialog. If the target changes while you are approving the operation, review the new conflict.
-- In a protected folder panel, the shield marks an approved listing session. You can navigate within the approved subtree and refresh the listing. Reading file contents or changing files can require separate permission.
+- In a protected folder panel, an approved read session can be reused for navigation, refreshing the listing, size calculation and internal **F3** within its approved scope. Changing files or launching an external program can require separate permission. An icon shield indicates that an access check found a restriction; it does not guarantee that administrator access will succeed.
 - In Find, accessible results can appear while the protected scope is awaiting approval. Approving a listing does not by itself authorize content, keyword or duplicate-content checks. If access is declined, results from accessible locations remain available. Treat results as incomplete when Find reports inaccessible locations or files. **Stop** ends the current search and keeps the results already shown. Starting another search can require fresh approval.
 - In the built-in ZIP panel, the approved read session covers navigation, refresh and reading eligible entries, including **F3**. **F5** extraction to a protected destination and edits to the original ZIP require separate approval. Leaving the archive ends its read session.
 
 ## Supported paths and operations
 
-| Operation | Pilot scope |
+| Operation | Supported scope |
 | --- | --- |
 | Create, rename and change metadata | **F7** for a single folder, **F2** and Quick Rename, and **Ctrl+F2** for supported attributes and timestamps. Selected link types can be renamed without touching their targets. |
-| Copy and move | **F5** and **F6** for eligible local file operations, including guarded replacement where supported. Cross-volume F6 covers individual files between fixed NTFS volumes with a free destination name. The transfer streams the file and its named streams, with no pilot byte cap or total transfer deadline. Only supported combinations of streams, sparse allocation, compression and security metadata are offered. Preserving explicit NTFS permissions through elevation requires a protected source file with an explicit DACL and no ordinary-user write access. |
-| Copy a folder tree | The elevated **F5** tree pilot requires an eligible tree and a registered protected destination. It publishes into a free name. |
+| Copy and move | **F5** and **F6** support eligible local file operations, including replacement where supported. Supported cross-volume moves stream file data and named streams. Eligibility depends on the operation, source and destination, streams, sparse allocation, compression and security metadata. Preserving explicit NTFS permissions through elevation requires a protected source file with an explicit DACL and no ordinary-user write access. |
+| Copy a folder tree | **F5** supports eligible tree copies; supported source and destination combinations and limits depend on the transfer path. |
 | EFS | Eligible single-file **F5** uses encrypted backup and restore on NTFS. Opening the copied file still requires the appropriate EFS key. |
-| Delete | **Shift+Delete** offers elevation for eligible permanent deletion. This includes supported single symbolic links and junctions and leaves their targets intact. **Delete** continues to use the Windows Recycle Bin under the ordinary account. The protected pilot can offer a separate administrator retry for one eligible file after access is denied. A confirmed result requires the same file in the original user's bin. The protected retry is available for split-token administrators when Windows uses same-account elevation. Windows may show more than one shield prompt. Confirm only a move to the Recycle Bin. The VM verified cancellation, a same-account move and restoration to the protected location. A retry that would require a different administrator stays at the access-denied result. |
+| Delete | **Shift+Delete** offers elevation for eligible permanent deletion. This includes supported single symbolic links and junctions and leaves their targets intact. **Delete** uses the Windows Recycle Bin under the ordinary account. An eligible protected file can be retried with administrator access when same-account elevation is available; a retry that would use a different administrator's bin stays at the access-denied result. A confirmed result requires the file in the original user's bin. A failed recycle request never switches automatically to permanent deletion. |
 | Read and inspect | Protected panel listings, size calculation with **Space**, **Ctrl+Q** or **Ctrl+Shift+F10** in a disk panel, supported **Alt+F7** Find queries, and **F3** in the internal viewer. **F4** can explicitly launch an eligible editor as administrator for the original file. |
-| ZIP and ZIP64 | Listing in the ordinary archive panel, internal viewing of eligible entries, extraction, and adding, replacing or deleting eligible entries in protected archives. Viewing and extracting are limited to 16 MiB per expanded file in this pilot. Extraction of a selection is also limited to 4,096 entries and a 64 MiB total request. |
+| ZIP and ZIP64 | Listing in the ordinary archive panel, internal viewing of eligible entries, extraction, and adding, replacing or deleting eligible entries in protected archives. Protected extraction has separate limits, including 16 MiB per expanded file, 4,096 entries and a 64 MiB serialized selection. These limits are distinct from internal F3 viewing. |
 
-The pilot applies to supported local paths and the built-in ZIP integration. Network shares, mapped drives, general plugin elevation, and portable elevation are outside the documented pilot. The [implementation plan](uac-implementation-plan.md) lists the detailed file system and metadata combinations and their verification status.
+Administrator operations apply to supported local paths and the built-in ZIP integration. Network shares, mapped drives and general plugin elevation are outside the documented scope. The [implementation plan](uac-implementation-plan.md) lists detailed file system and metadata combinations, limits and their verification status. Some objects can remain inaccessible even after approval; skipped or inaccessible items can make a result incomplete.
 
 ## Progress during elevated transfers
 

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Explain protected Branch View paging. | Document panel-session scope and failure handling. | #731 | GPT-6 |
 // | 2026-11-15 | Explain UAC integration boundaries. | Document scope, lifetime and native workflow decisions. | #731 | GPT-6 |
 // | 2026-11-12 | Preserve ordinary traversal of non-name-surrogate directories. | Keep readable descendants without extending the verified elevation scope. | #731 | GPT-6.1 Terra |
@@ -1088,12 +1089,12 @@ void CFilesWindow::LeaveBranchView()
 // cannot be attributed to the earlier enumeration.
 static bool CaptureBranchDenied(const std::wstring& path, Salamander::BranchView::DeniedDirectory& result)
 {
-    UacF7::MoveFileIdentity listed{};
+    Uac::MoveFileIdentity listed{};
     const std::wstring plain = SalPathRemoveExtendedPrefixW(path.c_str());
     const bool isVolumeRoot = plain.size() == 3 && plain[1] == L':' && plain[2] == L'\\';
     if (plain.size() < 3 || plain[1] != L':' || GetDriveTypeW(plain.substr(0, 3).c_str()) != DRIVE_FIXED)
         return false;
-    const bool listedOk = UacF7::ListingSession::CaptureDirectoryIdentity(plain, listed);
+    const bool listedOk = Uac::ListingSession::CaptureDirectoryIdentity(plain, listed);
     if (!listedOk && !isVolumeRoot) return false;
     if (result.Verified && (!listedOk || result.Volume != listed.serial ||
         memcmp(result.FileId, listed.id, sizeof(result.FileId)) != 0)) return false;
@@ -1124,12 +1125,12 @@ static bool CaptureBranchDenied(const std::wstring& path, Salamander::BranchView
 struct BranchRetryContext
 {
     HANDLE Stop = NULL;
-    std::shared_ptr<UacF7::ListingSession> Session;
+    std::shared_ptr<Uac::ListingSession> Session;
     ~BranchRetryContext() { Session.reset(); if (Stop) CloseHandle(Stop); }
 };
 struct BrokerBranchCursor { ULONGLONG Lease = 0; };
 
-static void CopyPagedRows(const std::vector<UacF7::PagedListingEntry>& source,
+static void CopyPagedRows(const std::vector<Uac::PagedListingEntry>& source,
                           std::vector<Salamander::BranchView::IdentifiedPageRow>& target)
 {
     target.clear();
@@ -1147,8 +1148,8 @@ static DWORD OpenLocalBranchPage(void*, const std::wstring& path,
                                  const Salamander::BranchView::DeniedDirectory* expected,
                                  Salamander::BranchView::DeniedDirectory& actual, void*& opaque)
 {
-    auto cursor = std::make_unique<UacF7::LocalDirectoryCursor>();
-    UacF7::MoveFileIdentity required{}, found{};
+    auto cursor = std::make_unique<Uac::LocalDirectoryCursor>();
+    Uac::MoveFileIdentity required{}, found{};
     if (expected)
     {
         required.serial = expected->Volume;
@@ -1165,14 +1166,14 @@ static DWORD OpenLocalBranchPage(void*, const std::wstring& path,
 static DWORD NextLocalBranchPage(void*, void* opaque,
                                  std::vector<Salamander::BranchView::IdentifiedPageRow>& rows, bool& done)
 {
-    std::vector<UacF7::PagedListingEntry> page;
-    const DWORD error = static_cast<UacF7::LocalDirectoryCursor*>(opaque)->Next(page, done);
+    std::vector<Uac::PagedListingEntry> page;
+    const DWORD error = static_cast<Uac::LocalDirectoryCursor*>(opaque)->Next(page, done);
     if (!error) CopyPagedRows(page, rows);
     return error;
 }
 static void CloseLocalBranchPage(void*, void* opaque)
 {
-    delete static_cast<UacF7::LocalDirectoryCursor*>(opaque);
+    delete static_cast<Uac::LocalDirectoryCursor*>(opaque);
 }
 static DWORD OpenBrokerBranchPage(void* owner, const std::wstring& path,
                                   const Salamander::BranchView::DeniedDirectory* expected,
@@ -1181,7 +1182,7 @@ static DWORD OpenBrokerBranchPage(void* owner, const std::wstring& path,
     auto* context = static_cast<BranchRetryContext*>(owner);
     if (!context || !context->Session) return ERROR_ACCESS_DENIED;
     const std::wstring plain = SalPathRemoveExtendedPrefixW(path.c_str());
-    UacF7::MoveFileIdentity required{}, found{};
+    Uac::MoveFileIdentity required{}, found{};
     if (expected && expected->Verified)
     {
         required.serial = expected->Volume;
@@ -1189,7 +1190,7 @@ static DWORD OpenBrokerBranchPage(void* owner, const std::wstring& path,
     }
     else
     {
-        UacF7::FindRootIdentity root;
+        Uac::FindRootIdentity root;
         const DWORD error = context->Session->CaptureFindRoot(plain, root, context->Stop);
         if (error) return error;
         required.serial = root.serial;
@@ -1219,7 +1220,7 @@ static DWORD NextBrokerBranchPage(void* owner, void* opaque,
     auto* context = static_cast<BranchRetryContext*>(owner);
     auto* cursor = static_cast<BrokerBranchCursor*>(opaque);
     if (!context || !context->Session || !cursor) return ERROR_INVALID_HANDLE;
-    std::vector<UacF7::PagedListingEntry> page;
+    std::vector<Uac::PagedListingEntry> page;
     const DWORD error = context->Session->NextDirectoryPage(cursor->Lease, page, done, context->Stop);
     if (error) return error;
     CopyPagedRows(page, rows);
@@ -1275,7 +1276,7 @@ static void RetryBranchDenied(CFilesWindow* panel)
     }
     if (verified.empty()) return;
     // One scoped session retries only denied directories with a verified identity.
-    auto session = std::make_shared<UacF7::ListingSession>();
+    auto session = std::make_shared<Uac::ListingSession>();
     const std::wstring scope = SalPathRemoveExtendedPrefixW(root.c_str());
     if (!session->PrepareComparison(scope, false))
     {
@@ -1603,7 +1604,7 @@ void CFilesWindow::PollBranchView()
     {
         BranchView->Worker.Advance([](void* context, const std::wstring& directory,
                                      std::vector<WIN32_FIND_DATAW>& entries) -> DWORD {
-            auto* session = static_cast<UacF7::ListingSession*>(context);
+            auto* session = static_cast<Uac::ListingSession*>(context);
             const auto path = SalPathRemoveExtendedPrefixW(directory.c_str());
             if (!session || !session->Contains(path)) return ERROR_BROKEN_PIPE;
             const DWORD error = session->List(path, entries);

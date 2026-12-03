@@ -84,7 +84,7 @@ static BOOL ObservedGetOverlappedResult(HANDLE file, OVERLAPPED* overlapped, DWO
 @@ENUMS@@
 struct COperations { BOOL ChangeSpeedLimit = FALSE; };
 struct CProgressDlgData { BOOL* CancelWorker = nullptr; HANDLE WorkerNotSuspended = nullptr; };
-namespace UacF7
+namespace Uac
 {
 struct TransferJobSession
 {
@@ -116,7 +116,7 @@ static BOOL ObservedPeekNamedPipe(HANDLE pipe, LPVOID buffer, DWORD size, LPDWOR
 struct ActualConnectionWorker
 {
     bool scoped = true, brokerHandleDelivered = true;
-    UacF7::ThinCopySession* session = nullptr;
+    Uac::ThinCopySession* session = nullptr;
     bool Scoped() const { return scoped; }
 @@ACTUAL_CONNECTION_METHOD@@
 };
@@ -125,7 +125,7 @@ struct CThinCopyWorker
     std::atomic<DWORD> connectionStatus{ERROR_SUCCESS};
     bool brokerHandleDelivered = true;
     bool scoped = true;
-    UacF7::ThinCopySession* transport = nullptr;
+    Uac::ThinCopySession* transport = nullptr;
     CProgressDlgData dialog{};
     unsigned reports = 0;
     OVERLAPPED* pending = nullptr;
@@ -713,15 +713,15 @@ static void TestExternalLossBeforeSyncRetry()
 {
     ExternalSessionPeer peer;
     if (!peer.Open()) { Check(false, "create external peer for synchronous Retry"); return; }
-    UacF7::ThinCopySession transport;
+    Uac::ThinCopySession transport;
     transport.owned.pipe = peer.server;
     ActualConnectionWorker actual; actual.session = &transport;
-    UacF7::clobberSuccessLastError = true;
+    Uac::clobberSuccessLastError = true;
     SetLastError(ERROR_ACCESS_DENIED);
     const DWORD liveStatus = actual.CheckTransferConnection();
     Check(liveStatus == ERROR_SUCCESS && GetLastError() == ERROR_ACCESS_DENIED,
           "actual connection check preserves last error when successful pipe call changes it");
-    UacF7::clobberSuccessLastError = false;
+    Uac::clobberSuccessLastError = false;
     actual.scoped = false;
     SetLastError(ERROR_FILE_NOT_FOUND);
     const DWORD nativeStatus = actual.CheckTransferConnection();
@@ -776,7 +776,7 @@ static void TestExternalLossDuringPendingIo(int mode)
     HANDLE input = io.server, output = nullptr;
     HANDLE resumed = CreateEventW(nullptr, TRUE, mode == 0 ? TRUE : FALSE, nullptr);
     if (!resumed) { Check(false, "create external-loss resume event"); return; }
-    UacF7::ThinCopySession transport;
+    Uac::ThinCopySession transport;
     transport.owned.pipe = peer.server;
     COperations ops; CProgressDlgData dialog;
     dialog.CancelWorker = &cancelled; dialog.WorkerNotSuspended = resumed;

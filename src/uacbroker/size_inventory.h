@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-11-15 | Traverse protected size inventories by verified pages. | Avoid entry and recursion limits while retaining scoped identity checks. | #731 | GPT-6 |
 */
 #pragma once
@@ -19,14 +20,14 @@ struct Frame
 {
     Handle directory;
     PagedCursor cursor;
-    std::vector<UacF7::PagedListingEntry> page;
+    std::vector<Uac::PagedListingEntry> page;
     std::set<std::wstring> names;
     size_t offset = 0;
     size_t pathBefore = 0;
     bool done = false;
 };
 
-inline DWORD OpenFrame(HANDLE raw, const UacF7::MoveFileIdentity& expected, std::unique_ptr<Frame>& output)
+inline DWORD OpenFrame(HANDLE raw, const Uac::MoveFileIdentity& expected, std::unique_ptr<Frame>& output)
 {
     Handle owned(raw);
     auto frame = std::make_unique<Frame>();
@@ -34,7 +35,7 @@ inline DWORD OpenFrame(HANDLE raw, const UacF7::MoveFileIdentity& expected, std:
     HANDLE duplicate = nullptr;
     if (!DuplicateHandle(GetCurrentProcess(), raw, GetCurrentProcess(), &duplicate, 0, FALSE, DUPLICATE_SAME_ACCESS))
         return GetLastError();
-    UacF7::MoveFileIdentity actual{};
+    Uac::MoveFileIdentity actual{};
     // A malformed reparse tag remains a no-follow omission for size scans.
     const DWORD error = frame->cursor.Open(duplicate, &expected, actual, true);
     if (error) return error;
@@ -42,7 +43,7 @@ inline DWORD OpenFrame(HANDLE raw, const UacF7::MoveFileIdentity& expected, std:
     return ERROR_SUCCESS;
 }
 
-inline void Omit(UacF7::DirectoryInventory& inventory, DWORD error, const std::wstring& path,
+inline void Omit(Uac::DirectoryInventory& inventory, DWORD error, const std::wstring& path,
                  std::wstring_view leaf, std::wstring* firstSkipped)
 {
     if (inventory.firstOmission) return;
@@ -56,7 +57,7 @@ inline void Omit(UacF7::DirectoryInventory& inventory, DWORD error, const std::w
     }
 }
 
-inline bool IsCompatibilityAlias(HANDLE parent, const UacF7::PagedListingEntry& entry)
+inline bool IsCompatibilityAlias(HANDLE parent, const Uac::PagedListingEntry& entry)
 {
     FILE_ID_EXTD_DIR_INFO row{};
     row.FileAttributes = entry.data.dwFileAttributes;
@@ -69,8 +70,8 @@ inline bool IsCompatibilityAlias(HANDLE parent, const UacF7::PagedListingEntry& 
 // Keep the original size semantics, but use an explicit stack of independently
 // pinned directories and bounded pages instead of a recursive full-tree manifest.
 template <typename Emit>
-DWORD StreamInventory(HANDLE directory, ULONGLONG deadline, UacF7::DirectoryInventory& inventory,
-                      UacF7::DirectorySizeDetails* details, std::wstring* firstSkipped, Emit&& emit)
+DWORD StreamInventory(HANDLE directory, ULONGLONG deadline, Uac::DirectoryInventory& inventory,
+                      Uac::DirectorySizeDetails* details, std::wstring* firstSkipped, Emit&& emit)
 {
     inventory = {};
     if (details) *details = {};
@@ -80,7 +81,7 @@ DWORD StreamInventory(HANDLE directory, ULONGLONG deadline, UacF7::DirectoryInve
         UacDirectoryLeaf::ParentIdentity root{};
         DWORD error = UacDirectoryLeaf::ReadParentIdentity(directory, root);
         if (error) return error;
-        UacF7::MoveFileIdentity expected{root.file.VolumeSerialNumber};
+        Uac::MoveFileIdentity expected{root.file.VolumeSerialNumber};
         std::memcpy(expected.id, root.file.FileId.Identifier, sizeof(expected.id));
         HANDLE rootCopy = nullptr;
         if (!DuplicateHandle(GetCurrentProcess(), directory, GetCurrentProcess(), &rootCopy, 0, FALSE, DUPLICATE_SAME_ACCESS))
@@ -91,7 +92,7 @@ DWORD StreamInventory(HANDLE directory, ULONGLONG deadline, UacF7::DirectoryInve
         std::vector<std::unique_ptr<SizeDetail::Frame>> stack;
         stack.push_back(std::move(rootFrame));
         std::wstring path;
-        UacF7::DirectorySizeDetails measured;
+        Uac::DirectorySizeDetails measured;
         Detail::SizeScan scan{measured};
         ULONGLONG lastHeartbeat = GetTickCount64();
         if (details)
@@ -104,7 +105,7 @@ DWORD StreamInventory(HANDLE directory, ULONGLONG deadline, UacF7::DirectoryInve
         }
         auto flush = [&]() -> DWORD {
             if (measured.fileSizes.empty()) return ERROR_SUCCESS;
-            const DWORD sent = emit(UacF7::InventoryFrameKind::FileSizes, measured.fileSizes.data(),
+            const DWORD sent = emit(Uac::InventoryFrameKind::FileSizes, measured.fileSizes.data(),
                                     static_cast<DWORD>(measured.fileSizes.size()));
             if (!sent) { measured.fileSizes.clear(); lastHeartbeat = GetTickCount64(); }
             return sent;
@@ -115,7 +116,7 @@ DWORD StreamInventory(HANDLE directory, ULONGLONG deadline, UacF7::DirectoryInve
             if (GetTickCount64() >= deadline) { error = ERROR_TIMEOUT; deadlineExpired = true; break; }
             if (GetTickCount64() - lastHeartbeat >= 1000)
             {
-                error = emit(UacF7::InventoryFrameKind::Heartbeat, nullptr, 0);
+                error = emit(Uac::InventoryFrameKind::Heartbeat, nullptr, 0);
                 if (error) break;
                 lastHeartbeat = GetTickCount64();
             }
@@ -135,7 +136,7 @@ DWORD StreamInventory(HANDLE directory, ULONGLONG deadline, UacF7::DirectoryInve
                     }
                     continue;
                 }
-                error = emit(UacF7::InventoryFrameKind::Heartbeat, nullptr, 0);
+                error = emit(Uac::InventoryFrameKind::Heartbeat, nullptr, 0);
                 if (error) break;
                 lastHeartbeat = GetTickCount64();
                 frame.page.clear();
@@ -143,7 +144,7 @@ DWORD StreamInventory(HANDLE directory, ULONGLONG deadline, UacF7::DirectoryInve
                 error = frame.cursor.Next(frame.page, frame.done);
                 if (error)
                 {
-                    if (!UacF7::IsSkippableSizeBranchError(error)) break;
+                    if (!Uac::IsSkippableSizeBranchError(error)) break;
                     SizeDetail::Omit(inventory, error, path, {}, firstSkipped);
                     error = ERROR_SUCCESS;
                     frame.done = true;
@@ -168,7 +169,7 @@ DWORD StreamInventory(HANDLE directory, ULONGLONG deadline, UacF7::DirectoryInve
                 UacDirectoryLeaf::ParentIdentity identity{};
                 error = UacDirectoryLeaf::OpenParentBelowRoot(frame.directory.get(), name, raw, identity,
                                                               FILE_LIST_DIRECTORY, false);
-                if (error && UacF7::IsSkippableSizeBranchError(error))
+                if (error && Uac::IsSkippableSizeBranchError(error))
                 {
                     SizeDetail::Omit(inventory, error, path, name, firstSkipped);
                     error = ERROR_SUCCESS;
@@ -179,14 +180,14 @@ DWORD StreamInventory(HANDLE directory, ULONGLONG deadline, UacF7::DirectoryInve
                 if (identity.file.VolumeSerialNumber != root.file.VolumeSerialNumber ||
                     !UacDirectoryLeaf::Equal(identity.volume, root.volume) || !Detail::SameId(identity.file.FileId, fileId))
                 { error = ERROR_FILE_INVALID; break; }
-                UacF7::MoveFileIdentity childExpected{identity.file.VolumeSerialNumber};
+                Uac::MoveFileIdentity childExpected{identity.file.VolumeSerialNumber};
                 std::memcpy(childExpected.id, identity.file.FileId.Identifier, sizeof(childExpected.id));
                 HANDLE childCopy = nullptr;
                 if (!DuplicateHandle(GetCurrentProcess(), owned.get(), GetCurrentProcess(), &childCopy, 0, FALSE, DUPLICATE_SAME_ACCESS))
                 { error = GetLastError(); break; }
                 std::unique_ptr<SizeDetail::Frame> child;
                 error = SizeDetail::OpenFrame(childCopy, childExpected, child);
-                if (error && UacF7::IsSkippableSizeBranchError(error))
+                if (error && Uac::IsSkippableSizeBranchError(error))
                 {
                     SizeDetail::Omit(inventory, error, path, name, firstSkipped);
                     error = ERROR_SUCCESS;
@@ -209,7 +210,7 @@ DWORD StreamInventory(HANDLE directory, ULONGLONG deadline, UacF7::DirectoryInve
                     const ManifestEntry item{manifestRoot, std::wstring(name), fileId, row.data.dwFileAttributes, bytes};
                     error = Detail::MeasureFile(frame.directory.get(), item, root.file.VolumeSerialNumber, scan);
                     if (error) break;
-                    if (measured.fileSizes.size() == UacF7::maxInventoryFrameSizes && (error = flush())) break;
+                    if (measured.fileSizes.size() == Uac::maxInventoryFrameSizes && (error = flush())) break;
                 }
             }
         }
@@ -227,7 +228,7 @@ DWORD StreamInventory(HANDLE directory, ULONGLONG deadline, UacF7::DirectoryInve
 
 template <typename Emit>
 DWORD StreamInventoryBelowRoot(HANDLE root, std::wstring_view relative, ULONGLONG deadline,
-                               UacF7::DirectoryInventory& inventory, UacF7::DirectorySizeDetails* details,
+                               Uac::DirectoryInventory& inventory, Uac::DirectorySizeDetails* details,
                                std::wstring* firstSkipped, Emit&& emit)
 {
     inventory = {};
@@ -242,18 +243,18 @@ DWORD StreamInventoryBelowRoot(HANDLE root, std::wstring_view relative, ULONGLON
     if (!opened)
         return StreamInventory(directory.get(), deadline, inventory, details, firstSkipped, emit);
     return CheckInventoryCompatibilityAlias(root, relative, deadline, opened, inventory,
-        [&]() -> DWORD { return emit(UacF7::InventoryFrameKind::Heartbeat, nullptr, 0); });
+        [&]() -> DWORD { return emit(Uac::InventoryFrameKind::Heartbeat, nullptr, 0); });
 }
 
 // The existing native callers receive the same aggregate and optional per-file
 // lengths; the broker uses the streamed form to keep its own buffers bounded.
-inline DWORD Inventory(HANDLE directory, ULONGLONG deadline, UacF7::DirectoryInventory& inventory,
-                       UacF7::DirectorySizeDetails* details = nullptr, std::wstring* firstSkipped = nullptr)
+inline DWORD Inventory(HANDLE directory, ULONGLONG deadline, Uac::DirectoryInventory& inventory,
+                       Uac::DirectorySizeDetails* details = nullptr, std::wstring* firstSkipped = nullptr)
 {
-    UacF7::DirectorySizeDetails measured;
+    Uac::DirectorySizeDetails measured;
     std::vector<ULONGLONG> sizes;
-    const auto emit = [&](UacF7::InventoryFrameKind kind, const ULONGLONG* data, DWORD count) -> DWORD {
-        if (kind == UacF7::InventoryFrameKind::FileSizes)
+    const auto emit = [&](Uac::InventoryFrameKind kind, const ULONGLONG* data, DWORD count) -> DWORD {
+        if (kind == Uac::InventoryFrameKind::FileSizes)
             sizes.insert(sizes.end(), data, data + count);
         return ERROR_SUCCESS;
     };
@@ -268,7 +269,7 @@ inline DWORD Inventory(HANDLE directory, ULONGLONG deadline, UacF7::DirectoryInv
 }
 
 inline DWORD InventoryBelowRoot(HANDLE root, std::wstring_view relative, ULONGLONG deadline,
-                                UacF7::DirectoryInventory& inventory, UacF7::DirectorySizeDetails* details,
+                                Uac::DirectoryInventory& inventory, Uac::DirectorySizeDetails* details,
                                 std::wstring* firstSkipped = nullptr)
 {
     inventory = {};

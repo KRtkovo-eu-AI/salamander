@@ -15,7 +15,7 @@
 #include <optional>
 #include <string>
 
-namespace UacF7 {
+namespace Uac {
 enum class ThinOpenKind { Source, TargetCreate };
 enum class TransferPromptKind { ThinPlainCopy };
 struct TransferJobScope { bool Matches(const TransferJobScope&) const { return true; } };
@@ -48,20 +48,20 @@ struct ThinCopySession {
 };
 }
 struct SessionList {
-    std::list<UacF7::ThinCopySession> values;
+    std::list<Uac::ThinCopySession> values;
     bool failEmplace = false;
     auto begin() { return values.begin(); }
     auto end() { return values.end(); }
-    auto emplace(std::list<UacF7::ThinCopySession>::iterator where) {
+    auto emplace(std::list<Uac::ThinCopySession>::iterator where) {
         if (failEmplace) throw std::bad_alloc();
         return values.emplace(where);
     }
-    auto erase(std::list<UacF7::ThinCopySession>::iterator item) { return values.erase(item); }
+    auto erase(std::list<Uac::ThinCopySession>::iterator item) { return values.erase(item); }
 };
-struct SourcePlan { std::unique_ptr<UacF7::ThinCopySession> Session; };
+struct SourcePlan { std::unique_ptr<Uac::ThinCopySession> Session; };
 struct Operation { std::wstring SourceNameW = L"source", TargetNameW = L"target"; };
 struct Script { SourcePlan* CopySource = nullptr; int Count = 1; };
-struct Dialog { SessionList ThinCopyJobs; std::optional<UacF7::TransferJobScope> PendingThinConsent; HANDLE CancelWorkerEvent = reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(1)); };
+struct Dialog { SessionList ThinCopyJobs; std::optional<Uac::TransferJobScope> PendingThinConsent; HANDLE CancelWorkerEvent = reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(1)); };
 static int conversionStep = 0, failStep = 0, prompts = 0, waits = 0;
 static bool approval = true;
 static bool cancelAfterPrompt = false;
@@ -82,7 +82,7 @@ constexpr UINT WM_USER_DIALOG = WM_USER + 42;
 constexpr WPARAM WORKER_DIALOG_UAC_TRANSFER = 1;
 static LRESULT Prompt(HWND, UINT, WPARAM, LPARAM value) {
     ++prompts;
-    auto& prompt = *reinterpret_cast<UacF7::TransferPrompt*>(value);
+    auto& prompt = *reinterpret_cast<Uac::TransferPrompt*>(value);
     prompt.approved = approval;
     prompt.promptError = uiError;
     return 0;
@@ -94,9 +94,9 @@ struct CThinCopyWorker {
     Script script;
     Operation operation;
     HWND progress = nullptr;
-    std::unique_ptr<UacF7::PreparedTransfer> request = std::make_unique<UacF7::PreparedTransfer>();
-    UacF7::ThinCopySession* session = nullptr;
-    UacF7::ThinCopySession plannedSession;
+    std::unique_ptr<Uac::PreparedTransfer> request = std::make_unique<Uac::PreparedTransfer>();
+    Uac::ThinCopySession* session = nullptr;
+    Uac::ThinCopySession plannedSession;
     SourcePlan* claimedPlan = nullptr;
     bool plannedTaken = false;
     bool terminal = false;
@@ -108,7 +108,7 @@ struct CThinCopyWorker {
         SetLastError(ERROR_CANCELLED);
         return true;
     }
-    HANDLE Open(UacF7::ThinOpenKind kind) {
+    HANDLE Open(Uac::ThinOpenKind kind) {
 @@SESSION_BLOCK@@
         return reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(1));
     }
@@ -118,8 +118,8 @@ static void Check(bool value, const char* label, int& failures) {
     if (!value) ++failures;
 }
 static void Seed(CThinCopyWorker& worker) {
-    UacF7::ThinCopySession a{}; a.id = 10; a.open = true;
-    UacF7::ThinCopySession b{}; b.id = 20; b.open = true;
+    Uac::ThinCopySession a{}; a.id = 10; a.open = true;
+    Uac::ThinCopySession b{}; b.id = 20; b.open = true;
     worker.dialog.ThinCopyJobs.values.push_back(a);
     worker.dialog.ThinCopyJobs.values.push_back(b);
 }
@@ -134,11 +134,11 @@ int main() {
     int failures = 0;
     {
         CThinCopyWorker worker; Seed(worker);
-        conversionStep = prompts = waits = failStep = 0; approval = true; UacF7::failMatches = true;
+        conversionStep = prompts = waits = failStep = 0; approval = true; Uac::failMatches = true;
         SetLastError(ERROR_SUCCESS);
-        const HANDLE result = worker.Open(UacF7::ThinOpenKind::Source);
+        const HANDLE result = worker.Open(Uac::ThinOpenKind::Source);
         const DWORD error = GetLastError();
-        UacF7::failMatches = false;
+        Uac::failMatches = false;
         Check(result == INVALID_HANDLE_VALUE && error == ERROR_NOT_ENOUGH_MEMORY && !worker.terminal &&
               !worker.session && !prompts && PriorSessionsIntact(worker),
               "session matching allocation failure preserves earlier sessions", failures);
@@ -148,7 +148,7 @@ int main() {
         worker.dialog.ThinCopyJobs.failEmplace = fail == 0;
         conversionStep = prompts = waits = 0; failStep = fail; approval = true;
         SetLastError(ERROR_SUCCESS);
-        const HANDLE result = worker.Open(UacF7::ThinOpenKind::Source);
+        const HANDLE result = worker.Open(Uac::ThinOpenKind::Source);
         const DWORD error = GetLastError();
         Check(result == INVALID_HANDLE_VALUE && error == ERROR_NOT_ENOUGH_MEMORY && !worker.terminal &&
               !worker.session && !prompts && PriorSessionsIntact(worker),
@@ -161,11 +161,11 @@ int main() {
     {
         CThinCopyWorker worker; Seed(worker);
         conversionStep = prompts = waits = 0; failStep = 2; approval = true;
-        const HANDLE first = worker.Open(UacF7::ThinOpenKind::Source);
+        const HANDLE first = worker.Open(Uac::ThinOpenKind::Source);
         const DWORD firstError = GetLastError();
         const bool oldSessionsIntact = PriorSessionsIntact(worker);
         conversionStep = prompts = waits = failStep = 0;
-        const HANDLE second = worker.Open(UacF7::ThinOpenKind::Source);
+        const HANDLE second = worker.Open(Uac::ThinOpenKind::Source);
         Check(first == INVALID_HANDLE_VALUE && firstError == ERROR_NOT_ENOUGH_MEMORY && oldSessionsIntact &&
               second != INVALID_HANDLE_VALUE && worker.session && !worker.terminal && prompts == 1 &&
               worker.dialog.ThinCopyJobs.values.size() == 3 &&
@@ -175,21 +175,21 @@ int main() {
     {
         CThinCopyWorker worker; Seed(worker);
         conversionStep = prompts = waits = failStep = 0; approval = true;
-        Check(worker.Open(UacF7::ThinOpenKind::TargetCreate) != INVALID_HANDLE_VALUE &&
+        Check(worker.Open(Uac::ThinOpenKind::TargetCreate) != INVALID_HANDLE_VALUE &&
               worker.session && worker.dialog.ThinCopyJobs.values.size() == 3 && prompts == 1 && !worker.terminal,
               "approved prompt opens a new session", failures);
     }
     {
         CThinCopyWorker worker; Seed(worker);
         conversionStep = prompts = waits = failStep = 0; approval = false;
-        Check(worker.Open(UacF7::ThinOpenKind::Source) == INVALID_HANDLE_VALUE &&
+        Check(worker.Open(Uac::ThinOpenKind::Source) == INVALID_HANDLE_VALUE &&
               GetLastError() == ERROR_CANCELLED && worker.terminal && prompts == 1 && PriorSessionsIntact(worker),
               "declined prompt remains a cancellation", failures);
     }
     {
         CThinCopyWorker worker; Seed(worker);
         conversionStep = prompts = waits = failStep = 0; approval = false; uiError = ERROR_NOT_ENOUGH_MEMORY;
-        const HANDLE result = worker.Open(UacF7::ThinOpenKind::Source);
+        const HANDLE result = worker.Open(Uac::ThinOpenKind::Source);
         Check(result == INVALID_HANDLE_VALUE && GetLastError() == ERROR_NOT_ENOUGH_MEMORY &&
               !worker.terminal && !worker.session && prompts == 1 && PriorSessionsIntact(worker),
               "UI allocation error is not a refusal and preserves prior sessions", failures);
@@ -199,7 +199,7 @@ int main() {
         CThinCopyWorker worker; Seed(worker);
         conversionStep = prompts = waits = failStep = 0; approval = false; uiError = ERROR_NOT_ENOUGH_MEMORY;
         cancelAfterPrompt = true;
-        const HANDLE result = worker.Open(UacF7::ThinOpenKind::Source);
+        const HANDLE result = worker.Open(Uac::ThinOpenKind::Source);
         Check(result == INVALID_HANDLE_VALUE && GetLastError() == ERROR_CANCELLED &&
               worker.terminal && !worker.session && prompts == 1 && PriorSessionsIntact(worker),
               "actual cancellation wins over UI allocation error", failures);
@@ -211,7 +211,7 @@ int main() {
         waitStatus = kind == 2 ? WAIT_ABANDONED : WAIT_FAILED;
         fakeWaitError = kind == 1 ? ERROR_SUCCESS : ERROR_INVALID_HANDLE;
         if (kind == 3) worker.dialog.CancelWorkerEvent = nullptr;
-        const HANDLE result = worker.Open(UacF7::ThinOpenKind::Source);
+        const HANDLE result = worker.Open(Uac::ThinOpenKind::Source);
         Check(result == INVALID_HANDLE_VALUE && GetLastError() == ERROR_INVALID_HANDLE &&
               !worker.terminal && !worker.session && prompts == 1 && PriorSessionsIntact(worker),
               "invalid post-prompt wait fails and preserves prior sessions", failures);
@@ -220,7 +220,7 @@ int main() {
     {
         CThinCopyWorker worker; Seed(worker);
         conversionStep = prompts = waits = failStep = 0; approval = true; waitStatus = WAIT_OBJECT_0;
-        const HANDLE result = worker.Open(UacF7::ThinOpenKind::Source);
+        const HANDLE result = worker.Open(Uac::ThinOpenKind::Source);
         Check(result == INVALID_HANDLE_VALUE && GetLastError() == ERROR_CANCELLED && worker.terminal &&
               !worker.session && prompts == 1 && PriorSessionsIntact(worker),
               "post-prompt cancel event prevents broker use", failures);
@@ -230,7 +230,7 @@ int main() {
         CThinCopyWorker worker; Seed(worker);
         worker.dialog.ThinCopyJobs.values.front().matches = true;
         conversionStep = prompts = waits = 0; failStep = 1; approval = true;
-        Check(worker.Open(UacF7::ThinOpenKind::Source) != INVALID_HANDLE_VALUE && worker.session &&
+        Check(worker.Open(Uac::ThinOpenKind::Source) != INVALID_HANDLE_VALUE && worker.session &&
               worker.session->id == 10 && !prompts && conversionStep == 0 && PriorSessionsIntact(worker),
               "existing matching session does not allocate a prompt", failures);
     }

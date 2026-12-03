@@ -5,7 +5,7 @@
 // Laboratory builds only. The caller must pre-create all events in the
 // interactive session; no file, registry entry, or user setting is created.
 // Event observations are diagnostic and are not peer authentication.
-#if defined(SAM_UAC_F7_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
+#if defined(SAM_UAC_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
 namespace UacThinLaunchProbe
 {
 struct ObjectBasic

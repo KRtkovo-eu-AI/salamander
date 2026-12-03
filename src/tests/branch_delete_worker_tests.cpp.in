@@ -16,7 +16,7 @@
 #include <stdexcept>
 struct CQuadWord { ULONGLONG Value=0; CQuadWord(ULONGLONG v=0):Value(v){} CQuadWord& operator+=(const CQuadWord& b){Value+=b.Value;return *this;} };
 struct COperations {
-    BOOL CanUseRecycleBin=FALSE,InvertRecycleBin=FALSE,AllowPermanentDeletePilot=FALSE;
+    BOOL CanUseRecycleBin=FALSE,InvertRecycleBin=FALSE,AllowPermanentDeleteBroker=FALSE;
     CQuadWord TotalSize=100;
     void AddBytesToSpeedMetersAndTFSandPS(DWORD, BOOL, int, void*, int) {}
     void SetProgressSize(const CQuadWord&) {}
@@ -119,7 +119,7 @@ int wmain(int argc,wchar_t** argv){
         Check(DoDeleteFile(nullptr,name.data(),1,&script,done,FILE_ATTRIBUTE_NORMAL,data,exact.c_str())&&GetFileAttributesW(exact.c_str())==INVALID_FILE_ATTRIBUTES,"actual worker selected-extension force-recycle succeeds");Check(Payload(sentinel),"worker recycle preserves unselected sibling");}
     const auto locked=root/L"locked.txt";HANDLE lock=CreateFileW(Api(locked).c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);Check(lock!=INVALID_HANDLE_VALUE,"create locked selected-extension source");auto lockedName=Utf8(locked.wstring());auto lockedW=Api(locked);Reply=IDCANCEL;
     Check(!DoDeleteFile(nullptr,lockedName.data(),1,&script,done,FILE_ATTRIBUTE_NORMAL,data,lockedW.c_str())&&GetFileAttributesW(lockedW.c_str())!=INVALID_FILE_ATTRIBUTES,"failed worker recycle does not fall back to permanent deletion");if(lock!=INVALID_HANDLE_VALUE)CloseHandle(lock);
-    script.AllowPermanentDeletePilot=TRUE;
+    script.AllowPermanentDeleteBroker=TRUE;
     data.UseRecycleBin=0;
     const auto decoy=root/L"directory-decoy";
     std::filesystem::create_directory(decoy);

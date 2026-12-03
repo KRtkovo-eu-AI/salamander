@@ -27,7 +27,7 @@ def main():
     assert 'SalPathRemoveExtendedPrefixW(script->At(0).SourceNameW.c_str()) == metadataPreview.path' in change
     assert 'script->Count == 1 && script->At(0).Opcode == ocChangeAttrs' in change
     assert 'dlgData.MetadataShieldedOk = shieldedOk && sameItem;' in change
-    assert 'dlgData.AllowBasicMetadataPilot && chDlg.AcceptedShieldedOk()' in change
+    assert 'dlgData.AllowBasicMetadataBroker && chDlg.AcceptedShieldedOk()' in change
     assert '(deleting || !shareJob) && prompt.shieldedOk' in read('src/dialogs.cpp')
     assert 'if (shareJob && !prompt.request.IsDirectoryDelete())' in read('src/dialogs.cpp')
     delete = block(worker[worker.index('static BOOL ExecuteVerifiedWorkerLeaf('):], 'static bool TryDeleteVerifiedLeaf(HWND progress')
@@ -51,7 +51,7 @@ def main():
     assert prepare.index('UacListing::CaptureChildId(listing.get()') < prepare.index(
         '(change && attributes != change->expectedAttributes)') < prepare.index('std::memcpy(sourceId, sourceIdentity.FileId')
     pieces = {
-        'HEADER': str(ROOT / 'src/uacbroker/f7pilot.h').replace('\\', '/'),
+        'HEADER': str(ROOT / 'src/uacbroker/uacoperations.h').replace('\\', '/'),
         'DATA': block(read('src/worker.h'), 'struct CChangeAttrsData', ';'),
         'TIME': block(worker, 'static LONGLONG MetadataFileTime('),
         'CHANGE': block(worker, 'bool BuildBasicMetadataChange('),

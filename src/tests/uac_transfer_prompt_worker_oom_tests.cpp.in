@@ -7,7 +7,7 @@
 #include <list>
 #include <string>
 
-namespace UacF7 {
+namespace Uac {
 struct PreparedTransfer {};
 struct Result { DWORD error = ERROR_CANCELLED; bool unknown = false; };
 struct TransferPrompt {
@@ -20,10 +20,10 @@ struct TransferPrompt {
     DWORD promptError = ERROR_SUCCESS;
 };
 }
-struct Pending { UacF7::PreparedTransfer Request; std::string Source = "source", Target = "target"; };
+struct Pending { Uac::PreparedTransfer Request; std::string Source = "source", Target = "target"; };
 struct CProgressDlgData { BOOL* CancelWorker = nullptr; HANDLE CancelWorkerEvent = nullptr; };
 struct Operation { const char* SourceName = "source"; const char* TargetName = "target"; };
-struct Script { UacF7::PreparedTransfer* ProtectedTreeTransfer = nullptr; };
+struct Script { Uac::PreparedTransfer* ProtectedTreeTransfer = nullptr; };
 enum class Outcome { Failed, Cancelled, Continue };
 constexpr UINT WM_USER_DIALOG = WM_USER + 1;
 constexpr WPARAM WORKER_DIALOG_UAC_TRANSFER = 15, WORKER_DIALOG_UAC_TREE_RESULT = 16,
@@ -39,7 +39,7 @@ static DWORD FakeWait(HANDLE, DWORD) { SetLastError(waitError); return waitValue
 #define SendMessage FakeMessage
 static LRESULT FakeMessage(HWND, UINT, WPARAM kind, LPARAM payload) {
     if (kind == WORKER_DIALOG_UAC_TRANSFER) {
-        ++prompts; auto& prompt = *reinterpret_cast<UacF7::TransferPrompt*>(payload);
+        ++prompts; auto& prompt = *reinterpret_cast<Uac::TransferPrompt*>(payload);
         prompt.approved = approval; prompt.promptError = uiError;
     } else if (kind == WORKER_DIALOG_UAC_TRANSFER_PROMPT_ERROR) {
         ++preErrors; reportedError = static_cast<DWORD>(payload);
@@ -48,7 +48,7 @@ static LRESULT FakeMessage(HWND, UINT, WPARAM kind, LPARAM payload) {
     }
     return 0;
 }
-static UacF7::Result ExecuteWithNativeTransferProgress(const UacF7::PreparedTransfer&, HWND, HANDLE,
+static Uac::Result ExecuteWithNativeTransferProgress(const Uac::PreparedTransfer&, HWND, HANDLE,
                                                        void*, Operation&, Script&, CProgressDlgData&, int&) {
     ++executed; return {ERROR_SUCCESS, false};
 }
@@ -57,7 +57,7 @@ static bool Transfer(std::list<int>& jobs, BOOL& cancelled, DWORD& error, bool& 
     CProgressDlgData dlgData{&cancelled, haveEvent ? reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(1)) : nullptr};
     auto existing = jobs.end(); int* planned = nullptr; bool merge = false, targetDenied = true;
     Pending storage; Pending* pending = &storage;
-    UacF7::PreparedTransfer request;
+    Uac::PreparedTransfer request;
     std::string sourceText = "source", targetText = "target";
 @@TRANSFER_BLOCK@@
     continued = true;
@@ -67,13 +67,13 @@ static Outcome Overwrite(std::list<int>& jobs, BOOL& cancelled, DWORD& error) {
     HWND progress = nullptr;
     CProgressDlgData data{&cancelled, haveEvent ? reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(1)) : nullptr};
     auto existing = jobs.end(); int* planned = nullptr;
-    UacF7::PreparedTransfer request;
+    Uac::PreparedTransfer request;
     std::string sourceText = "source", targetText = "target";
 @@OVERWRITE_BLOCK@@
     return Outcome::Continue;
 }
-static UacF7::Result Tree(BOOL& cancelled) {
-    UacF7::PreparedTransfer request; Script instance{&request}; Script* script = &instance;
+static Uac::Result Tree(BOOL& cancelled) {
+    Uac::PreparedTransfer request; Script instance{&request}; Script* script = &instance;
     Operation item; Operation* op = &item;
     HWND hProgressDlg = nullptr;
     HANDLE cancelWorkerEvent = reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(1));

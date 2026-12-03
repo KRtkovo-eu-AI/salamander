@@ -60,7 +60,7 @@ class ScopedCleanupContracts(unittest.TestCase):
 
     def test_sync_and_async_allocation_restart_are_guarded(self):
         for name, end in (("DoCopyFileLoopOrig(", "enum CCopy_BlkState"),
-                          ("void DoCopyFileLoopAsync(", "static UacF7::Result ExecuteWithNativeTransferProgress")):
+                          ("void DoCopyFileLoopAsync(", "static Uac::Result ExecuteWithNativeTransferProgress")):
             with self.subTest(loop=name):
                 code = section(name, end)
                 clear = code.index("WorkerClearReadOnlyW(")
@@ -118,8 +118,8 @@ class ScopedCleanupContracts(unittest.TestCase):
         self.assertIn("ReportTargetFailure(closeError)", failure)
         self.assertIn("return INVALID_HANDLE_VALUE", failure)
         self.assertNotIn("DiscardTarget()", failure)
-        self.assertIn("kind == UacF7::ThinOpenKind::TargetCreate", code)
-        self.assertIn("kind == UacF7::ThinOpenKind::TargetRetry", code)
+        self.assertIn("kind == Uac::ThinOpenKind::TargetCreate", code)
+        self.assertIn("kind == Uac::ThinOpenKind::TargetRetry", code)
         self.assertIn("!receivedWasTarget || !targetCreatedByBroker || DiscardTarget()", code)
 
     def test_scoped_attributes_use_live_handle(self):
@@ -142,7 +142,7 @@ class ScopedCleanupContracts(unittest.TestCase):
         self.assertIn("GENERIC_WRITE | GENERIC_READ, 0, NULL, OPEN_EXISTING", code)
         self.assertIn("FILE_FLAG_SEQUENTIAL_SCAN | (overlapped ? FILE_FLAG_OVERLAPPED : 0)", code)
         self.assertNotIn("OPEN_ALWAYS", code.split("return ThinCopyOpened", 1)[1])
-        self.assertIn("UacF7::ThinOpenKind::TargetRetry", code)
+        self.assertIn("Uac::ThinOpenKind::TargetRetry", code)
         macro = section("#define THIN_OPEN_TARGET_RETRY(ctx, local, overlapped)", "#define THIN_OPEN_TARGET_PROBE")
         self.assertIn("((ctx)->request || (ctx)->session) ? ThinCopyOpenLocalRetry", macro)
         self.assertIn("ThinCopyOpenRetry", macro)

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Clarify protected consent dialog ownership. | Document safe defaults and progress-window handoff. | #731 | GPT-6 |
 // | 2026-11-15 | Explain UAC integration boundaries. | Document scope, lifetime and native workflow decisions. | #731 | GPT-6 |
 // | 2026-11-14 | Explain uncertain thin-copy cleanup in terminal errors. | Tell users to check a retained destination without weakening identity checks. | #731 | GPT-6 |
@@ -89,7 +90,7 @@ bool ConfirmProtectedRead(HWND owner, int caption, int description, const std::w
     consent.AliasBtnNames = alias.c_str();
     return SalMessageBoxEx(&consent) == IDOK;
 }
-#include "uacbroker/f7pilot.h"
+#include "uacbroker/uacoperations.h"
 
 CConfiguration Configuration;
 
@@ -202,7 +203,7 @@ void CChangeAttrDialog::UpdateElevationShield()
             return time > 0;
         };
 
-        UacF7::MetadataChange times{};
+        Uac::MetadataChange times{};
         if (readTime(HCreatedDate, HCreatedTime, times.created) &&
             readTime(HAccessedDate, HAccessedTime, times.accessed) &&
             readTime(HModifiedDate, HModifiedTime, times.modified))
@@ -1631,18 +1632,18 @@ CProgressDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         return TRUE;
     }
     // Restore the invoking progress window on its own UI thread after consent.
-    case UacF7::restoreConsentForegroundMessage:
-        UacF7::RestoreConsentForeground(HWindow, reinterpret_cast<HWND>(wParam), static_cast<DWORD>(lParam));
+    case Uac::restoreConsentForegroundMessage:
+        Uac::RestoreConsentForeground(HWindow, reinterpret_cast<HWND>(wParam), static_cast<DWORD>(lParam));
         return TRUE;
 #ifdef SAM_UAC_THIN_COPY_TEST
-    case UacF7::restoreThinProgressForegroundMessage:
+    case Uac::restoreThinProgressForegroundMessage:
     {
         ThinConsentReturned = false;
         const HWND foreground = reinterpret_cast<HWND>(wParam);
         const DWORD lastInput = static_cast<DWORD>(lParam);
         if (!ThinProgressSnapshotMatches(foreground, lastInput))
             return TRUE;
-        UacF7::RestoreConsentForeground(HWindow, foreground, lastInput);
+        Uac::RestoreConsentForeground(HWindow, foreground, lastInput);
         ThinConsentReturned = ThinProgressIsActive(HWindow, lastInput);
         return TRUE;
     }
@@ -2013,7 +2014,7 @@ CProgressDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 
         case WORKER_DIALOG_UAC_TRANSFER:
         {
-            auto& prompt = *reinterpret_cast<UacF7::TransferPrompt*>(lParam);
+            auto& prompt = *reinterpret_cast<Uac::TransferPrompt*>(lParam);
             try
             {
                 if (prompt.targetDenied && Script->ShieldedTransferTarget &&
@@ -2042,7 +2043,7 @@ CProgressDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
                 else if (prompt.request.IgnoresAds())
                     confirmText = IDS_UAC_COPY_IGNORE_ADS_CONFIRM;
     #ifdef SAM_UAC_THIN_COPY_TEST
-                else if (prompt.kind == UacF7::TransferPromptKind::ThinPlainCopy && !moving && !tree)
+                else if (prompt.kind == Uac::TransferPromptKind::ThinPlainCopy && !moving && !tree)
                     confirmText = IDS_UAC_THIN_COPY_CONFIRM;
     #endif
                 // Tell the user when this consent also covers eligible items in the same job.
@@ -2067,7 +2068,7 @@ CProgressDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
                 prompt.approved = SalMessageBoxEx(&confirm) == IDOK && !CancelWorker;
 #ifdef SAM_UAC_THIN_COPY_TEST
                 prompt.batchScopeShownAndApproved = prompt.approved &&
-                    prompt.kind == UacF7::TransferPromptKind::ThinPlainCopy &&
+                    prompt.kind == Uac::TransferPromptKind::ThinPlainCopy &&
                     shareJob && !prompt.request.IsScopedTree();
 #endif
             }
@@ -2160,7 +2161,7 @@ CProgressDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 
         case WORKER_DIALOG_UAC_TREE_RESULT:
         {
-            const auto& result = *reinterpret_cast<const UacF7::Result*>(lParam);
+            const auto& result = *reinterpret_cast<const Uac::Result*>(lParam);
             if (result.unknown || (result.error != ERROR_SUCCESS && result.error != ERROR_CANCELLED))
                 SalMessageBox(HWindow, result.unknown ? LoadStr(IDS_UAC_TREE_COPY_UNKNOWN) : GetErrorText(result.error),
                               LoadStr(IDS_ERRORCOPY), MB_OK | MB_ICONEXCLAMATION);
@@ -2173,7 +2174,7 @@ CProgressDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         case WORKER_DIALOG_UAC_DELETE:
         {
             const bool deleting = wParam == WORKER_DIALOG_UAC_DELETE;
-            auto& prompt = *reinterpret_cast<UacF7::LeafPrompt*>(lParam);
+            auto& prompt = *reinterpret_cast<Uac::LeafPrompt*>(lParam);
             int confirmText = deleting ? IDS_UAC_DELETE_CONFIRM : IDS_UAC_METADATA_CONFIRM;
             int unknownText = deleting ? IDS_UAC_DELETE_UNKNOWN : IDS_UAC_METADATA_UNKNOWN;
             if (prompt.request.IsDirectoryDelete())
@@ -2192,7 +2193,7 @@ CProgressDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
             }
             const bool shareJob = Script->Count > 1;
             const bool trackDeleteRefusal = deleting && shareJob;
-            UacF7::TransferJobScope deleteScope;
+            Uac::TransferJobScope deleteScope;
             if (trackDeleteRefusal)
             {
                 deleteScope = prompt.request.JobScope();

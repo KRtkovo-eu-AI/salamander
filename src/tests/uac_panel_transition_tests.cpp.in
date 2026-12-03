@@ -50,7 +50,7 @@ int SalMessageBox(int, const char* message, const char*, int) { ++scenario.error
 @@ERROR_HELPER@@
 void SetCursor(int) {}
 
-namespace UacF7 {
+namespace Uac {
 struct ListingSession {
     std::wstring root;
     bool open = false;
@@ -71,7 +71,7 @@ struct ListingSession {
 }
 
 struct Panel {
-    std::unique_ptr<UacF7::ListingSession> ProtectedListing;
+    std::unique_ptr<Uac::ListingSession> ProtectedListing;
     std::vector<WIN32_FIND_DATAW> ProtectedListingEntries;
     PanelType type = ptDisk;
     bool branch = false;
@@ -94,7 +94,7 @@ struct Panel {
         return 1;
     }
     void Old() {
-        ProtectedListing = std::make_unique<UacF7::ListingSession>();
+        ProtectedListing = std::make_unique<Uac::ListingSession>();
         ProtectedListing->root = L"C:\\old";
         ProtectedListing->open = true;
         ProtectedListingEntries = {{7}};

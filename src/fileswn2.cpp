@@ -15,6 +15,7 @@
 // | 2026-11-08 | Offer a protected ZIP listing after ordinary read denial. | Reuse the internal viewer for read-only output. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-07 | Route disk navigation and refresh through the approved listing session. | Reuse consent inside the root and release it on exit. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Page large protected panel listings. | Reuse the approved session without truncating large directories. | #731 | GPT-6 |
 // | 2026-11-15 | Start folder indicators after publishing the disk listing. | Bind background checks to the final listing generation. | #731 | GPT-6 |
 // | 2026-11-15 | Clarify protected panel lifetime. | Document commit, cleanup and ZIP read fallback. | #731 | GPT-6 |
@@ -3119,7 +3120,7 @@ BOOL CFilesWindow::ChangePathToDisk(HWND parent, const char* path, int suggested
         DWORD err, lastErr;
         BOOL pathInvalid, cut;
         bool protectedPath = false;
-        std::unique_ptr<UacF7::ListingSession> newProtectedListing;
+        std::unique_ptr<Uac::ListingSession> newProtectedListing;
         std::vector<WIN32_FIND_DATAW> newProtectedEntries;
         const std::wstring requestedWide = SalMultiByteToWidePath(changedPath, IsValidPathUtf8Text(changedPath) ? CP_UTF8 : CP_ACP);
         // Reuse the panel session only within its approved root.
@@ -3157,7 +3158,7 @@ BOOL CFilesWindow::ChangePathToDisk(HWND parent, const char* path, int suggested
                 CloseHandle(probe);
             else if (GetLastError() == ERROR_ACCESS_DENIED)
             {
-                auto session = std::make_unique<UacF7::ListingSession>();
+                auto session = std::make_unique<Uac::ListingSession>();
                 if (session->Prepare(requestedWide))
                 {
                     const std::string message = std::string(LoadStr(IDS_UAC_LIST_CONFIRM)) + "\n\n" +
@@ -3547,8 +3548,8 @@ namespace
 // Feed the normal ZIP parser from bounded reads on the approved archive handle.
 struct ProtectedZipListing
 {
-    UacF7::ArchiveReadSession& session;
-    std::vector<BYTE> block = std::vector<BYTE>(UacF7::archiveReadBlock);
+    Uac::ArchiveReadSession& session;
+    std::vector<BYTE> block = std::vector<BYTE>(Uac::archiveReadBlock);
     ULONGLONG cachedOffset = 0;
     DWORD cachedSize = 0;
     bool independentWindows = false;
@@ -3564,8 +3565,8 @@ struct ProtectedZipListing
         {
             if (offset < listing.cachedOffset || offset - listing.cachedOffset >= listing.cachedSize)
             {
-                listing.cachedOffset = offset - offset % UacF7::archiveReadBlock;
-                listing.cachedSize = static_cast<DWORD>(min(size - listing.cachedOffset, static_cast<ULONGLONG>(UacF7::archiveReadBlock)));
+                listing.cachedOffset = offset - offset % Uac::archiveReadBlock;
+                listing.cachedSize = static_cast<DWORD>(min(size - listing.cachedOffset, static_cast<ULONGLONG>(Uac::archiveReadBlock)));
                 // A long entry uses bounded windows on the same approved archive session.
                 const DWORD beginError = listing.independentWindows ? listing.session.BeginRead() : ERROR_SUCCESS;
                 if (beginError)
@@ -3596,8 +3597,8 @@ struct ProtectedZipListing
 // Keep archive parsing in the ZIP plugin; the broker supplies only protected bytes.
 DWORD ReadProtectedZip(HWND owner, const char* archive, CSalamanderDirectory& directory,
                        CPluginData*& plugin, CPluginDataInterfaceAbstract*& pluginData,
-                       CQuadWord& size, FILETIME& date, UacF7::ArchiveReadSession* session,
-                       std::unique_ptr<UacF7::ArchiveReadSession>& newSession)
+                       CQuadWord& size, FILETIME& date, Uac::ArchiveReadSession* session,
+                       std::unique_ptr<Uac::ArchiveReadSession>& newSession)
 {
     const std::wstring path = SalPathRemoveExtendedPrefixW(
         SalMultiByteToWidePath(archive, IsValidPathUtf8Text(archive) ? CP_UTF8 : CP_ACP).c_str());
@@ -3611,7 +3612,7 @@ DWORD ReadProtectedZip(HWND owner, const char* archive, CSalamanderDirectory& di
         return ERROR_NOT_SUPPORTED;
     if (!session || !session->IsOpen())
     {
-        newSession = std::make_unique<UacF7::ArchiveReadSession>();
+        newSession = std::make_unique<Uac::ArchiveReadSession>();
         if (!newSession->Prepare(path))
             return ERROR_ACCESS_DENIED;
         if (!ConfirmProtectedRead(owner, IDS_UAC_ZIP_TITLE, IDS_UAC_ZIP_CONFIRM, path))
@@ -3661,7 +3662,7 @@ namespace
 DWORD WINAPI AppendProtectedZipBytes(void* context, const BYTE* bytes, DWORD count)
 {
     auto& data = *static_cast<std::vector<BYTE>*>(context);
-    if (count > UacF7::maxPilotCopyBytes - data.size())
+    if (count > Uac::maxBoundedCopyBytes - data.size())
         return ERROR_FILE_TOO_LARGE;
     data.insert(data.end(), bytes, bytes + count);
     return ERROR_SUCCESS;
@@ -3671,10 +3672,10 @@ DWORD WINAPI AppendProtectedZipBytes(void* context, const BYTE* bytes, DWORD cou
 DWORD CFilesWindow::ReadProtectedZipEntry(const CFileData& file, const std::string& entry, std::vector<BYTE>& bytes)
 {
     bytes.clear();
-    if (file.Size.Value > UacF7::maxPilotCopyBytes)
+    if (file.Size.Value > Uac::maxBoundedCopyBytes)
         return ERROR_FILE_TOO_LARGE;
     bytes.reserve(static_cast<size_t>(file.Size.Value));
-    const DWORD error = ReadProtectedZipEntry(file, entry.c_str(), UacF7::maxPilotCopyBytes,
+    const DWORD error = ReadProtectedZipEntry(file, entry.c_str(), Uac::maxBoundedCopyBytes,
                                              AppendProtectedZipBytes, &bytes);
     if (error)
         bytes.clear();
@@ -3971,7 +3972,7 @@ BOOL CFilesWindow::ChangePathToArchive(const char* archive, const char* archiveP
                 CPluginDataInterfaceAbstract* pluginData = NULL;
                 CPluginData* plugin = NULL;
                 bool listed = false;
-                std::unique_ptr<UacF7::ArchiveReadSession> newZipSession;
+                std::unique_ptr<Uac::ArchiveReadSession> newZipSession;
                 if (protectedZip)
                 {
                     nullFile = FALSE;

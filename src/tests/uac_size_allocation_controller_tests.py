@@ -39,7 +39,7 @@ def main():
     start = source.index('    case atCountSize:', source.index('BOOL CFilesWindow::BuildScriptFile('))
     end = source.index('    case atRecursiveConvert:', start)
     branch = source[start:end]
-    helper = 'template<class Query>\n' + block(read('src/uacbroker/f7pilot.h'), 'DWORD QueryCompressedSize(')
+    helper = 'template<class Query>\n' + block(read('src/uacbroker/uacoperations.h'), 'DWORD QueryCompressedSize(')
     generated = read('src/tests/uac_size_allocation_controller_tests.cpp.in')
     generated = generated.replace('@@SIZE_LINK_POLICY@@', block(source, 'static bool SkipSizeDirectoryLink('))
     generated = generated.replace('@@SIZE_ALLOCATION_POLICY@@', block(source, 'static bool SizeMayNeedProtectedAllocation('))
@@ -53,7 +53,7 @@ def main():
     assert 'FileBasedCompression && !onlySize' in branch
     assert '(sourceFileAttr & (FILE_ATTRIBUTE_COMPRESSED | FILE_ATTRIBUTE_SPARSE_FILE))' in branch
     assert '!(sourceFileAttr & FILE_ATTRIBUTE_REPARSE_POINT)' in branch
-    generated = generated.replace('@@BRANCH_ERRORS@@', block(read('src/uacbroker/f7pilot.h'), 'inline bool IsSkippableSizeBranchError('))
+    generated = generated.replace('@@BRANCH_ERRORS@@', block(read('src/uacbroker/uacoperations.h'), 'inline bool IsSkippableSizeBranchError('))
     start = status.index('const int prefix = partialSelectedSize')
     end = status.index('ExpandPluralBytesFilesDirs(text + prefix', start)
     generated = generated.replace('@@STATUS_PREFIX@@', status[start:end])

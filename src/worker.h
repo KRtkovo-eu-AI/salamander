@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Explain Scan Ahead revision ownership. | Tie broker overwrite evidence to the scanned target. | #731 | GPT-6 |
 // | 2026-11-15 | Explain UAC worker state and dispatch. | Document ownership, consent scope, and incomplete results. | #731 | GPT-6 |
 // | 2026-11-15 | Explain denied size scans and total partial selections. | Report administrator denials and preserve lower-bound sums. | #731 | GPT-6 |
@@ -63,7 +64,7 @@
 #include <map>
 #include <optional>
 #include "storagesched.h"
-#include "uacbroker/f7pilot.h"
+#include "uacbroker/uacoperations.h"
 
 // Open the existing local object for the requested right without changing it.
 DWORD ProbeLocalElevationAccess(const std::wstring& path, DWORD access, bool directory);
@@ -144,7 +145,7 @@ struct CChangeAttrsData
     FILETIME TimeCreated;
     BOOL ChangeTimeAccessed;
     FILETIME TimeAccessed;
-    BOOL AllowBasicMetadataPilot;
+    BOOL AllowBasicMetadataBroker;
     BOOL AllowSpecialMetadataTimes;
     DWORD BasicMetadataSet;
     DWORD BasicMetadataClear;
@@ -158,9 +159,9 @@ struct CConvertData // data used by ocConvert
 };
 
 class COperations;
-namespace UacF7 { class PreparedTransfer; class PreparedLeaf; struct MetadataChange; }
+namespace Uac { class PreparedTransfer; class PreparedLeaf; struct MetadataChange; }
 bool BuildBasicMetadataChange(DWORD expected, DWORD desired, const CChangeAttrsData& input,
-                              UacF7::MetadataChange& change);
+                              Uac::MetadataChange& change);
 struct CProgressDlgArrItem;
 
 struct CStartProgressDialogData
@@ -428,7 +429,7 @@ struct CCopyMoveConflictDecisionSnapshot
     DWORD TargetAttributes;
     ULONGLONG TargetSize;
     FILETIME TargetWriteTime;
-    UacF7::ArchiveRevision TargetRevision;
+    Uac::ArchiveRevision TargetRevision;
 };
 
 struct CCopyMoveConflictRequest
@@ -486,7 +487,7 @@ struct COperation
     BOOL ScannedTargetExisted;
     // Optional no-follow revision for a broker-compatible Scan Ahead overwrite;
     // zero attributes indicate that this extra observation was not captured.
-    UacF7::ArchiveRevision ScannedTargetRevision;
+    Uac::ArchiveRevision ScannedTargetRevision;
     ULONGLONG ConflictOperationId;
     DWORD ConflictGeneration;
     CConflictScannerPhase ConflictScannerState;
@@ -513,12 +514,12 @@ public:
     BOOL InvertRecycleBin;   // invert Recycle Bin usage
     // Prepared requests bind a confirmed shield to the original object rather
     // than authorizing any later item that happens to use the same name.
-    BOOL AllowPermanentDeletePilot;
-    std::unique_ptr<UacF7::PreparedLeaf> PreparedDeleteRequest;
+    BOOL AllowPermanentDeleteBroker;
+    std::unique_ptr<Uac::PreparedLeaf> PreparedDeleteRequest;
     std::wstring PreparedDeletePath;
     DWORD PreparedDeleteAttrs = INVALID_FILE_ATTRIBUTES;
     bool DeleteShieldAccepted = false;
-    BOOL AllowTransferPilot;
+    BOOL AllowTransferBroker;
     bool AllowTreeTransfer = false;
 #ifdef SAM_UAC_THIN_COPY_TEST
     struct ThinCopyPlanAnchor
@@ -531,7 +532,7 @@ public:
     struct CopySourcePlan
     {
         std::wstring Root, Destination;
-        std::unique_ptr<UacF7::TransferJobSession> Session;
+        std::unique_ptr<Uac::TransferJobSession> Session;
 #if defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_PLANNED_PROTOTYPE)
         std::shared_ptr<ThinCopyPlanAnchor> ThinAnchor = std::make_shared<ThinCopyPlanAnchor>();
 #elif defined(SAM_UAC_THIN_COPY_TEST)
@@ -545,21 +546,21 @@ public:
     // script item so an unidentifiable row cannot authorize another object.
     struct ProtectedFileSource
     {
-        std::unique_ptr<UacF7::PreparedLeaf> Request;
+        std::unique_ptr<Uac::PreparedLeaf> Request;
         DWORD Error = ERROR_SUCCESS;
     };
     std::optional<std::map<std::wstring, ProtectedFileSource>> ProtectedFileSources;
     // Carry the reviewed destination or deferred ancestor with the script;
     // the worker must not broaden that approval to an unrelated target.
-    std::optional<UacF7::MoveFileIdentity> ShieldedTransferTarget;
-    std::optional<UacF7::DeferredTransferTarget> DeferredTransferTarget;
+    std::optional<Uac::MoveFileIdentity> ShieldedTransferTarget;
+    std::optional<Uac::DeferredTransferTarget> DeferredTransferTarget;
     // Retain only the exact destination identity obtained from the live panel;
     // the worker still asks for its own scoped write authorization.
-    std::optional<UacF7::ListedTransferTarget> ListedTransferTarget;
+    std::optional<Uac::ListedTransferTarget> ListedTransferTarget;
     BOOL IgnoreTransferAds;
-    std::unique_ptr<UacF7::PreparedTransfer> ProtectedTreeTransfer;
+    std::unique_ptr<Uac::PreparedTransfer> ProtectedTreeTransfer;
     // The UI owns the listing connection; only this verified single-item request crosses to the worker.
-    std::unique_ptr<UacF7::PreparedLeaf> ProtectedMetadataRequest;
+    std::unique_ptr<Uac::PreparedLeaf> ProtectedMetadataRequest;
 
     int FilesCount;
     int DirsCount;
@@ -645,7 +646,7 @@ public:
     CConflictLeaseOutcome FinishParallelCopyLeaseLocked(int index, ULONGLONG leaseToken, CConflictLeaseOutcome outcome);
     void PublishConflictScanResult(int index, CCopyMoveConflictType type, DWORD attributes,
                                    ULONGLONG size, const FILETIME& writeTime, DWORD volumeSerial,
-                                   ULONGLONG fileIndex, BOOL identityValid, BOOL existed, const UacF7::ArchiveRevision& revision);
+                                   ULONGLONG fileIndex, BOOL identityValid, BOOL existed, const Uac::ArchiveRevision& revision);
 
     // for the status line in the progress dialog (Copy and Move only)
     BOOL ShowStatus;       // should the operation status (copy speed, etc.) appear below the second progress bar?

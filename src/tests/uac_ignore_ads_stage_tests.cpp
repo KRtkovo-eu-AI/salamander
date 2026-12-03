@@ -82,7 +82,7 @@ int wmain(int argc, wchar_t** argv)
     result = UacZipUpdate::CopyIgnoredNamedStreamsToStage(source.get(), sourceRevision, stage.get(), Trusted);
     Check(!result && Contains(stage.get(), "new content"), "copy only correct default content to the stage", result);
     std::vector<UacCopyLeaf::Detail::DataStream> streams;
-    result = UacCopyLeaf::Detail::ReadDataStreams(stage.get(), streams, UacF7::maxNativeCopyBytes);
+    result = UacCopyLeaf::Detail::ReadDataStreams(stage.get(), streams, Uac::maxNativeCopyBytes);
     Check(!result && streams.size() == 1 && streams[0].suffix == L"::$DATA" && streams[0].size == 11,
           "stage excludes named source streams", result);
     auto journal = Open(folder + L"\\journal", GENERIC_READ | GENERIC_WRITE, 0, CREATE_NEW);
@@ -135,7 +135,7 @@ int wmain(int argc, wchar_t** argv)
     Check(!published.error && !published.recoveryError && published.published,
           "journalled overwrite verifies and retires the original target", published.error);
     streams.clear();
-    result = UacCopyLeaf::Detail::ReadDataStreams(stage.get(), streams, UacF7::maxNativeCopyBytes);
+    result = UacCopyLeaf::Detail::ReadDataStreams(stage.get(), streams, Uac::maxNativeCopyBytes);
     Check(!result && streams.size() == 1 && streams[0].suffix == L"::$DATA" && Contains(stage.get(), "new content"),
           "replacement excludes both source and old target named streams", result);
 

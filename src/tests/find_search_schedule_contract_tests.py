@@ -196,8 +196,8 @@ def main() -> int:
             "GetLastActivePopup(owner)", "IsWindowEnabled(target)", "SetForegroundWindow(target)")
     for name in ("finddlg1.cpp", "dialogs.cpp"):
         ui = (ROOT / "src" / name).read_text(encoding="utf-8-sig")
-        require("case UacF7::restoreConsentForegroundMessage:" in ui and
-                "UacF7::RestoreConsentForeground(HWindow," in ui,
+        require("case Uac::restoreConsentForegroundMessage:" in ui and
+                "Uac::RestoreConsentForeground(HWindow," in ui,
                 f"{name} must handle the worker request on its UI thread")
     editor = function_body(broker, "DWORD ElevatedEditor::Launch(")
     ordered(editor, "ShellExecuteExW(&launch)", "return ERROR_SUCCESS", "ERROR_CANCELLED", "foreground.Restore()")
@@ -255,8 +255,8 @@ def main() -> int:
             "only the first consent may begin during traversal and requests must not be limited to a fixed count")
     require("pathIndex.find(path)" in queue_add and queue_add.index("sessions.push_back(nullptr)") < queue_add.index("requests.back()->Start(selection.get())"),
             "deduplication must use the path index and the session slot must be owned before starting consent")
-    request_finish = function_body(find_cpp, "UacF7::ListingSession* Finish(CDuplicateCandidates* candidates)")
-    request_process = function_body(find_cpp, "UacF7::ListingSession* Process(CDuplicateCandidates* candidates)")
+    request_finish = function_body(find_cpp, "Uac::ListingSession* Finish(CDuplicateCandidates* candidates)")
+    request_process = function_body(find_cpp, "Uac::ListingSession* Process(CDuplicateCandidates* candidates)")
     require("data->StopSearch || !Start()" in request_finish and
             request_finish.index("WaitForSingleObject(launchThread, INFINITE);") < request_finish.index("Process(candidates)"),
             "a stopped search must suppress queued prompts and traversal must wait for the approved session")
@@ -264,7 +264,7 @@ def main() -> int:
     require(match_file.index("ActiveSession().OpenContent(") < match_file.index("predicates.Match(") <
             match_file.index("ActiveSession().CloseContent()") and "return match && !error && !closeError" in match_file,
             "protected text and tags must use the same open and require a confirmed close")
-    predicate = function_body(find_cpp, "bool Match(CGrepData* data, UacF7::ListingSession& session")
+    predicate = function_body(find_cpp, "bool Match(CGrepData* data, Uac::ListingSession& session")
     require(predicate.index("MatchTags(") < predicate.index("MatchContent("),
             "combined protected predicates must evaluate both filters on the supplied session")
     for signature in ("bool MatchTags(", "bool MatchContent("):

@@ -735,7 +735,7 @@ def main() -> None:
         "if (targetCannotOpenForWrite || mustDeleteFileBeforeOverwrite", "if (!tgtNameCaseCorrected)")
     require_target_guard_before_clear(copy_branch, "copy")
     move_function = function_slice(conflict_worker, "BOOL DoMoveFile(", "BOOL DoDeleteFile(")
-    move_prepare = move_function.index('UacF7::PreparedTransfer moveOverwrite;')
+    move_prepare = move_function.index('Uac::PreparedTransfer moveOverwrite;')
     move_guard = move_function.rfind('if (!ValidateInjectedTargetIdentity(op, dlgData))', 0, move_prepare)
     if move_guard < 0:
         raise AssertionError('Missing move overwrite validation before preparation')

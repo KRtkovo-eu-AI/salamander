@@ -12,7 +12,7 @@ enum {
     IDS_UAC_COPY_COMPRESSED_CONFIRM, IDS_UAC_COPY_IGNORE_ADS_CONFIRM,
     IDS_UAC_THIN_COPY_CONFIRM
 };
-namespace UacF7 {
+namespace Uac {
 #ifdef SAM_UAC_THIN_COPY_TEST
 enum class TransferPromptKind { Standard, ThinPlainCopy };
 #endif
@@ -32,7 +32,7 @@ struct Request {
 struct Prompt {
     Request request;
 #ifdef SAM_UAC_THIN_COPY_TEST
-    UacF7::TransferPromptKind kind = UacF7::TransferPromptKind::Standard;
+    Uac::TransferPromptKind kind = Uac::TransferPromptKind::Standard;
 #endif
 };
 int Select(const Prompt& prompt) {
@@ -65,7 +65,7 @@ int main() {
     p={}; p.request.ignore=true;
     check(Select(p)==IDS_UAC_COPY_IGNORE_ADS_CONFIRM, "ignore-stream prompt retained");
 #ifdef SAM_UAC_THIN_COPY_TEST
-    p={}; p.kind=UacF7::TransferPromptKind::ThinPlainCopy;
+    p={}; p.kind=Uac::TransferPromptKind::ThinPlainCopy;
     check(Select(p)==IDS_UAC_THIN_COPY_CONFIRM, "thin plain copy describes unsupported alternate streams");
     p.request.move=true;
     check(Select(p)==IDS_UAC_MOVE_CONFIRM, "thin flag cannot relabel move");

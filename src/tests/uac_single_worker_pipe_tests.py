@@ -17,7 +17,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--configuration", choices=("Debug", "Release"), default="Debug")
     args = parser.parse_args()
-    inputs = [ROOT / "src/worker.cpp", ROOT / "src/uacbroker/uacbroker.cpp", ROOT / "src/uacbroker/f7pilot.h",
+    inputs = [ROOT / "src/worker.cpp", ROOT / "src/uacbroker/uacbroker.cpp", ROOT / "src/uacbroker/uacoperations.h",
               ROOT / "src/worker.h"]
     before = [hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs]
     worker = read("src/worker.cpp")
@@ -26,7 +26,7 @@ def main():
     code = code.replace("@@DIALOG_PAYLOAD@@", block(read("src/worker.h"), "struct CUacOverwriteProbePrompt", ";"))
     code = code.replace("@@PROMPT_STATE@@", block(worker, "struct SingleProbedOverwritePrompt", ";"))
     code = code.replace("@@RECEIPT@@", block(worker, "struct CreateOnlySourceReceipt", ";"))
-    code = code.replace("@@PROMPT_CALLBACK@@", block(worker, "static UacF7::ProbedOverwriteDecision PromptSingleProbedOverwrite("))
+    code = code.replace("@@PROMPT_CALLBACK@@", block(worker, "static Uac::ProbedOverwriteDecision PromptSingleProbedOverwrite("))
     code = code.replace("@@SINGLE_WORKER@@", block(worker, "static SourceOverwriteResult TrySingleProbedOverwrite("))
     code = code.replace("@@PARENT_OVERWRITE@@", block(worker, "static SourceOverwriteResult TryOverwriteDeniedSource("))
     callsite = block(worker, "if (!transferError && !copyAsEncrypted && (err == ERROR_ACCESS_DENIED || protectedExistingMove) && !dlgData.SkipAllFileOpenOut)")

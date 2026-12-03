@@ -17,7 +17,7 @@ def main():
     parser.add_argument("--configuration", choices=("Debug", "Release", "Both"), default="Both")
     args = parser.parse_args()
     worker, header = read("src/worker.cpp"), read("src/worker.h")
-    uac = read("src/uacbroker/f7pilot.h")
+    uac = read("src/uacbroker/uacoperations.h")
     dialogs = read("src/dialogs.cpp")
     first = block(dialogs, "void CProgressDialog::PromptNextConflict()")
     assert "ResolveConflictSnapshot(conflict, decision," in first

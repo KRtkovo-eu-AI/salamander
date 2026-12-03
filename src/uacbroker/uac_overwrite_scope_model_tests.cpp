@@ -140,7 +140,7 @@ void TestRealProbe()
     {
         ProbeDirectory s, t;
         FILE_ID_INFO sourceId{};
-        UacF7::ArchiveRevision sourceBefore{}, targetBefore{};
+        Uac::ArchiveRevision sourceBefore{}, targetBefore{};
         auto sourceHandle = Adopt(CreateFileW(source.c_str(), FILE_READ_ATTRIBUTES,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr));
         auto targetHandle = Adopt(CreateFileW(target.c_str(), FILE_READ_ATTRIBUTES,
@@ -163,12 +163,12 @@ void TestRealProbe()
             PendingOverwriteProbe out{};
             DWORD status = capture(s.identity, sourceId, t.identity, L"target-\u65e5.txt", out);
             Check(status == ERROR_SUCCESS && out.present && !IsEqualGUID(out.nonce, GUID_NULL) &&
-                  UacF7::SameFileRevision(out.source, sourceBefore) && UacF7::SameFileRevision(out.target, targetBefore),
+                  Uac::SameFileRevision(out.source, sourceBefore) && Uac::SameFileRevision(out.target, targetBefore),
                   "real capture returns both full revisions and nonce");
-            UacF7::ArchiveRevision sourceAfter{}, targetAfter{};
+            Uac::ArchiveRevision sourceAfter{}, targetAfter{};
             Check(!UacZipUpdate::ReadRevision(sourceHandle.get(), sourceAfter) &&
                   !UacZipUpdate::ReadRevision(targetHandle.get(), targetAfter) &&
-                  UacF7::SameFileRevision(sourceBefore, sourceAfter) && UacF7::SameFileRevision(targetBefore, targetAfter) &&
+                  Uac::SameFileRevision(sourceBefore, sourceAfter) && Uac::SameFileRevision(targetBefore, targetAfter) &&
                   ReadByte(source, 19) && ReadByte(target, 27), "capture preserves both files and their revisions");
             sourceHandle.reset();
             targetHandle.reset();
@@ -221,11 +221,11 @@ void TestRealProbe()
                         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
                         FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
                     if (!metadata) metadataError = GetLastError();
-                    UacF7::ArchiveRevision restrictedRevision{};
+                    Uac::ArchiveRevision restrictedRevision{};
                     if (metadata && !UacZipUpdate::ReadRevision(metadata.get(), restrictedRevision))
                     {
                         probeError = capture(s.identity, sourceId, t.identity, L"target-\u65e5.txt", out);
-                        validProbe = !probeError && out.present && UacF7::SameFileRevision(out.target, restrictedRevision);
+                        validProbe = !probeError && out.present && Uac::SameFileRevision(out.target, restrictedRevision);
                     }
                 }
                 const DWORD restore = apply ? ERROR_SUCCESS : SetSecurityInfo(control.get(), SE_FILE_OBJECT,

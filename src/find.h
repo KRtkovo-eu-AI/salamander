@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Document protected Find result provenance. | Clarify read scope and the lifetime of captured identities. | #731 | GPT-6 |
 // | 2026-11-15 | Expand protected Find session indices. | Retain the exact session for large searches. | #731 | GPT-6 |
 // | 2026-11-12 | Retain paged duplicate identities. | Revalidate the same protected file when hashing later. | #731 | GPT-6.1 Terra |
@@ -217,7 +218,7 @@ void CloseFindWatchdog(CFindWatchdog* watchdog);
 std::wstring PollFindWatchdogs(HWND mainWindow);
 
 class CFindLog;
-namespace UacF7 { struct FindRootIdentity; struct MoveFileIdentity; class PreparedLeaf; }
+namespace Uac { struct FindRootIdentity; struct MoveFileIdentity; class PreparedLeaf; }
 
 struct CGrepData
 {
@@ -241,7 +242,7 @@ struct CGrepData
     // control and data
     // A protected panel contributes its captured root identity, not a blanket
     // grant to other roots, external programs or write operations.
-    std::shared_ptr<const UacF7::FindRootIdentity> ProtectedRoot;
+    std::shared_ptr<const Uac::FindRootIdentity> ProtectedRoot;
     HWND ConsentWindow = nullptr; // owner of protected access prompts
     HANDLE StopEvent = nullptr; // owned by the dialog until the search worker has joined
     std::atomic_bool StopSearch{false}; // the dialog requests cancellation of the search
@@ -601,8 +602,8 @@ struct CFoundFilesData
     FILETIME LastWrite;
     // Retain the captured identities beyond the search session so follow-up
     // viewer and duplicate reads cannot trust a pathname alone.
-    std::shared_ptr<const UacF7::PreparedLeaf> FoundView; // exact file identity from a protected search
-    std::shared_ptr<const UacF7::MoveFileIdentity> ProtectedListedIdentity; // retained only for deferred protected duplicate reads
+    std::shared_ptr<const Uac::PreparedLeaf> FoundView; // exact file identity from a protected search
+    std::shared_ptr<const Uac::MoveFileIdentity> ProtectedListedIdentity; // retained only for deferred protected duplicate reads
 
     // 'Group' is used in two ways:
     // 1) while searching for duplicate files, when contents are compared,
@@ -950,7 +951,7 @@ public:
 
 public:
     CFindDialog(HWND hCenterAgainst, const char* initPath,
-                std::shared_ptr<const UacF7::FindRootIdentity> protectedRoot);
+                std::shared_ptr<const Uac::FindRootIdentity> protectedRoot);
     ~CFindDialog();
     void SetWatchdog(const std::shared_ptr<CFindWatchdog>& watchdog) { Watchdog = watchdog; }
 
@@ -1085,7 +1086,7 @@ public:
 //
 
 BOOL OpenFindDialog(HWND hCenterAgainst, const char* initPath,
-                    std::shared_ptr<const UacF7::FindRootIdentity> protectedRoot = {});
+                    std::shared_ptr<const Uac::FindRootIdentity> protectedRoot = {});
 
 extern CFindOptions FindOptions;
 extern CFindIgnore FindIgnore;
