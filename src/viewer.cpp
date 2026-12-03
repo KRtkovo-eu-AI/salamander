@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Decode long text lines without repeatedly measuring their prefixes. | Keep the viewer responsive when opening documents with long Unicode lines. | https://github.com/KRtkovo-eu-AI/salamander/issues/894 | GPT-6 |
 | 2026-11-04 | Cache line-number checkpoints; keep wrap painting aligned with text elements. | Slow scrolling at EOF (#746) rescanned the whole file for every gutter/status update. | https://github.com/KRtkovo-eu-AI/salamander/issues/746 | Composer |
 | 2026-11-05 | Initialize previous-line size cache used by line-up scrolling. | Keep scroll-up as cheap as scroll-down after navigating large decoded files (#746). | https://github.com/KRtkovo-eu-AI/salamander/issues/746 | Composer |
 | 2026-11-05 | Build a full logical-line start index for O(log n) line-up. | Scroll-up remained much slower than scroll-down because each step rescanned backwards (#746). | https://github.com/KRtkovo-eu-AI/salamander/issues/746 | Composer |
@@ -678,7 +679,6 @@ CViewerWindow::CViewerWindow(const char* fileName, CViewType type, const char* c
                              BOOL wholeCaption, CObjectOrigin origin,
                              int enumFileNamesSourceUID, int enumFileNamesLastFileIndex)
     : CWindow(origin), LineOffset(300, 100), LogicalLineStarts(1024, 1024),
-      DecodedWrapRowStarts(64, 64),
       FindDialog(HLanguage, IDD_FINDSET, IDD_FINDSET)
 {
     // GDI variables
@@ -1005,11 +1005,20 @@ bool IsViewerDecodedEOL(std::uint32_t scalar)
 }
 
 void AppendVisualCell(Salamander::Unicode::DecodedRun& visual, std::uint32_t scalar,
-                      __int64 rawStart, __int64 rawEnd, int tabSize)
+                      __int64 rawStart, __int64 rawEnd, int tabSize,
+                      std::size_t& tabMeasureCell, std::size_t& tabMeasureColumn)
 {
     if (scalar == L'\t')
     {
-        std::size_t column = Salamander::Unicode::BuildTextElementMap(visual).Count();
+        const auto elements = Salamander::Unicode::BuildTextElementMap(visual, tabMeasureCell);
+        std::size_t column = tabMeasureColumn + elements.Count();
+        // Keep the last grapheme in the next measurement. A following mark or
+        // joiner can still affect it, but earlier completed tab spans are final.
+        if (elements.Count() > 0)
+        {
+            tabMeasureCell = elements.CellStart(elements.Count() - 1);
+            tabMeasureColumn = column - 1;
+        }
         int tab = (int)(tabSize - (column % tabSize));
         if (tab <= 0)
             tab = 1;
@@ -1338,14 +1347,20 @@ BOOL CViewerWindow::ReadDecodedTextLine(HANDLE* hFile, __int64 lineOffset, __int
     if (off >= FileSize)
         return TRUE;
 
+    std::size_t tabMeasureCell = 0;
+    std::size_t tabMeasureColumn = 0;
+    const bool wrap = WrapText && maxCells > 0;
+    const __int64 readSize = wrap ? min(maxCells, (__int64)APROX_LINE_LEN) + 8 : APROX_LINE_LEN + 8;
+    __int64 nextWrapCheck = maxCells;
     while (off < FileSize)
     {
-        __int64 readEnd = min(FileSize, off + APROX_LINE_LEN + 8);
-        Salamander::Unicode::DecodedRun decoded;
-        if (!DecodeTextRange(hFile, off, readEnd, decoded, fatalErr, readEnd >= FileSize))
-            return FALSE;
+        __int64 len = Prepare(hFile, off, min(readSize, FileSize - off), fatalErr);
         if (fatalErr)
             return FALSE;
+        if (len <= 0)
+            break;
+        const auto decoded = Salamander::Unicode::DecodeBytes(TextEncoding, Buffer + (off - Seek),
+                                                              (std::size_t)len, off, off + len >= FileSize);
         if (decoded.CellCount() == 0)
         {
             lineEnd = nextLineBegin = off;
@@ -1417,26 +1432,44 @@ BOOL CViewerWindow::ReadDecodedTextLine(HANDLE* hFile, __int64 lineOffset, __int
                 }
             }
 
-            AppendVisualCell(visualLine, scalar, decoded.RawStart[i], decoded.RawEnd[i], Configuration.TabSize);
+            AppendVisualCell(visualLine, scalar, decoded.RawStart[i], decoded.RawEnd[i], Configuration.TabSize,
+                             tabMeasureCell, tabMeasureColumn);
             lineEnd = decoded.RawEnd[i];
             nextLineBegin = lineEnd;
         }
 
-        Salamander::Unicode::TextElementMap elements = Salamander::Unicode::BuildTextElementMap(visualLine);
-        if (WrapText && maxCells > 0 && (__int64)elements.Count() > maxCells)
+        off += (__int64)decoded.RawBytesConsumed;
+        if (wrap && (__int64)visualLine.CellCount() > maxCells &&
+            (foundEol || off >= FileSize || (__int64)visualLine.CellCount() > nextWrapCheck))
         {
-            std::size_t cellLimit = elements.CellStart((std::size_t)maxCells);
+            const auto elements = Salamander::Unicode::BuildTextElementMap(visualLine);
+            if ((__int64)elements.Count() <= maxCells)
+            {
+                if (foundEol)
+                    return TRUE;
+                // Many scalar cells can still be one grapheme. Space out further
+                // measurements until there is enough new text to warrant a pass.
+                nextWrapCheck = (__int64)visualLine.CellCount() * 2;
+                continue;
+            }
+            std::size_t elementLimit = (std::size_t)maxCells;
+            std::size_t cellLimit = elements.CellStart(elementLimit);
             // Expanded tab cells share one raw range.  Never split that range
             // between visual rows; doing so would display part of the tab and
             // decode the same source byte again on the following row.
-            while (cellLimit > 0 && cellLimit < visualLine.CellCount() &&
+            while (cellLimit < visualLine.CellCount() &&
                    visualLine.RawStart[cellLimit] == visualLine.RawStart[cellLimit - 1] &&
                    visualLine.RawEnd[cellLimit] == visualLine.RawEnd[cellLimit - 1])
-                cellLimit++;
-            if (cellLimit == visualLine.CellCount() && foundEol)
-                return TRUE;
-            __int64 wrapOffset = cellLimit < visualLine.CellCount() ? visualLine.RawStart[cellLimit] :
-                                                                     visualLine.RawEnd[cellLimit - 1];
+                cellLimit = elements.CellEnd(elementLimit++);
+            if (cellLimit == visualLine.CellCount())
+            {
+                // A tab can fill the rest of the block. The following scalar
+                // determines whether there is another row or just an EOL.
+                if (foundEol || off >= FileSize)
+                    return TRUE;
+                continue;
+            }
+            __int64 wrapOffset = visualLine.RawStart[cellLimit];
             Salamander::Unicode::DecodedRun prefix;
             for (std::size_t cell = 0; cell < cellLimit; ++cell)
                 prefix.AppendCell(visualLine.Scalars[cell], visualLine.RawStart[cell], visualLine.RawEnd[cell]);
@@ -1449,10 +1482,6 @@ BOOL CViewerWindow::ReadDecodedTextLine(HANDLE* hFile, __int64 lineOffset, __int
         }
         if (foundEol)
             return TRUE;
-
-        off += (__int64)decoded.RawBytesConsumed;
-        if (decoded.RawBytesConsumed == 0)
-            break;
     }
     lineEnd = nextLineBegin = max(lineEnd, off);
     return TRUE;

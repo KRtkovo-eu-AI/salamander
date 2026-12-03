@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Segment a suffix and index plain UTF-8 rows in blocks. | Avoid repeated text analysis for tab stops and wrapping on long lines. | https://github.com/KRtkovo-eu-AI/salamander/issues/894 | GPT-6 |
 | 2026-11-04 | Treat precomposed letters with diacritics as caret stops, not combining marks. | Internal Viewer wrap hid characters in Czech/Unicode text because C3_DIACRITIC letters were merged into fewer text elements than columns. | https://github.com/KRtkovo-eu-AI/salamander/issues/746 | Composer |
 */
 
@@ -16,6 +17,7 @@
 #include <usp10.h>
 
 #include <algorithm>
+#include <array>
 #include <cwctype>
 #include <limits>
 
@@ -439,31 +441,34 @@ DecodedRun DecodeBytes(BomEncoding encoding, const std::uint8_t* data, std::size
     return run;
 }
 
-TextElementMap BuildTextElementMap(const DecodedRun& run)
+TextElementMap BuildTextElementMap(const DecodedRun& run, std::size_t firstCell)
 {
     TextElementMap map;
-    map.CellBoundary.push_back(0);
-    if (run.CellCount() == 0)
+    firstCell = std::min(firstCell, run.CellCount());
+    map.CellBoundary.push_back(firstCell);
+    if (firstCell == run.CellCount())
         return map;
 
+    const std::size_t textStart = run.CellTextIndex[firstCell];
+    const std::size_t length = run.Text.size() - textStart;
     const SCRIPT_LOGATTR* attributes = nullptr;
     SCRIPT_STRING_ANALYSIS analysis = nullptr;
-    if (!run.Text.empty() && run.Text.size() <= (std::size_t)std::numeric_limits<int>::max())
+    if (length <= (std::size_t)(std::numeric_limits<int>::max() - 16) / 3 * 2)
     {
-        int textLength = (int)run.Text.size();
+        int textLength = (int)length;
         int glyphCapacity = textLength + textLength / 2 + 16;
-        if (SUCCEEDED(ScriptStringAnalyse(nullptr, run.Text.data(), textLength, glyphCapacity, -1,
+        if (SUCCEEDED(ScriptStringAnalyse(nullptr, run.Text.data() + textStart, textLength, glyphCapacity, -1,
                                           SSA_BREAK, 0, nullptr, nullptr, nullptr, nullptr, nullptr,
                                           &analysis)))
             attributes = ScriptString_pLogAttr(analysis);
     }
 
-    for (std::size_t cell = 1; cell < run.CellCount(); ++cell)
+    for (std::size_t cell = firstCell + 1; cell < run.CellCount(); ++cell)
     {
         bool isBoundary = false;
         std::size_t textIndex = run.CellTextIndex[cell];
         if (attributes != nullptr && textIndex < run.Text.size())
-            isBoundary = attributes[textIndex].fCharStop != 0;
+            isBoundary = attributes[textIndex - textStart].fCharStop != 0;
         else
             isBoundary = !IsFallbackContinuation(run.Scalars[cell], run.Scalars[cell - 1]);
         if (isBoundary && IsFallbackContinuation(run.Scalars[cell], run.Scalars[cell - 1]))
@@ -476,6 +481,28 @@ TextElementMap BuildTextElementMap(const DecodedRun& run)
     if (analysis != nullptr)
         ScriptStringFree(&analysis);
     return map;
+}
+
+void AppendPlainUtf8WrapRows(const std::uint8_t* bytes, std::size_t size, int columns,
+                             std::vector<std::int64_t>& rowStarts)
+{
+    if (size == 0 || columns <= 0 || rowStarts.empty())
+        return;
+    // Windows classifies some ASCII punctuation as diacritic marks. Keep the
+    // same caret stops as BuildTextElementMap on this system.
+    static const auto plainCell = [] {
+        std::array<bool, 256> plain{};
+        for (std::uint32_t ch = 0x20; ch <= 0x7e; ++ch)
+            plain[ch] = !IsFallbackContinuation(ch, 0);
+        return plain;
+    }();
+    const auto* end = std::find_if(bytes, bytes + size, [](std::uint8_t ch) { return !plainCell[ch]; });
+    const std::int64_t length = end - bytes;
+    const std::int64_t start = rowStarts.back();
+    // At EOF there is no extra row at an exact multiple of the width. At
+    // a buffer or script boundary the last character may continue a cluster.
+    for (std::int64_t offset = columns; offset < length; offset += columns)
+        rowStarts.push_back(start + offset);
 }
 
 std::size_t CountPatternCells(const std::wstring& pattern)

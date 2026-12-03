@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Share one growing index for wrapped Unicode rows. | Keep seeking and scrolling responsive on long logical lines. | https://github.com/KRtkovo-eu-AI/salamander/issues/894 | GPT-6 |
 | 2026-11-28 | Expose Internal Viewer menu-key dispatch. | The message-loop thread must route Alt mnemonics and F10 through the custom menu bar. | https://github.com/KRtkovo-eu-AI/salamander/issues/862 | openrouter/openai/gpt-6-luna-pro |
 | 2026-11-25 | Accept a protected read and a generated-report source together. | Internal viewer navigation keeps both the approved handle and the original file. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 | 2026-11-20 | Store the original source and provider beside the generated report. | Preserve UnISO report navigation from its source list. | | gpt-6.2-sol |
@@ -391,7 +392,8 @@ protected:
     // Greatest i with LogicalLineStarts[i] <= offset, or -1.
     int FindLogicalLineIndexForOffset(__int64 offset) const;
     // Fills DecodedWrapRowStarts for one logical line (cached by line begin).
-    BOOL BuildDecodedWrapRowStarts(__int64 logicalBegin, BOOL& fatalErr);
+    BOOL BuildDecodedWrapRowStarts(HANDLE* hFile, __int64 logicalBegin, BOOL& fatalErr);
+    void ReleaseDecodedWrapRowStarts();
 
     void ResetMouseWheelAccumulator()
     {
@@ -435,7 +437,7 @@ protected:
         PrevLineSizeCacheSeekY;
     // Visual-row starts for one decoded logical line while WrapText is on.
     // Line-up reuses this so scrolling through a long wrapped line is not O(n^2).
-    TDirectArray<__int64> DecodedWrapRowStarts;
+    std::vector<__int64> DecodedWrapRowStarts;
     __int64 DecodedWrapCacheLineBegin; // logical-line begin the array describes (-1 = invalid)
 
     __int64 StartSelection,           // seek of the selection start (including that character) (-1 = no selection yet)
