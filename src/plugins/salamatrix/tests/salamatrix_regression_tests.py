@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require direct screensaver launch and multi-adapter reports. | Preview followed the file association, and the scanner showed one subnet. | | Grok 4.7 |
 # | 2026-12-03 | Require Fonts-folder names and Change Screen Saver titles. | An empty font panel and filename titles did not match the Windows dialogs. | | Grok 4.7 |
 # | 2026-12-03 | Require the screensaver and font packages in the Salamatrix build copy. | A local build staged Network Scanner and left the other two panels out of the extensions folder. | | Grok 4.7 |
 # | 2026-12-02 | Require the WSL order row to follow its checkbox. | The order list hides that block while the option is off and keeps its place. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
@@ -2809,6 +2810,10 @@ def main() -> int:
         r"Filter '\*\.scr'.*?"
         r"SCRNSAVE\.EXE",
         "Windows Screensavers do not use Change Screen Saver titles from native System32")
+    require(
+        windows_screensavers,
+        r"Arguments = \$arguments.*?UseShellExecute = \$false",
+        "Windows Screensavers still open through the file association")
     require_absent(
         windows_screensavers,
         r"Join-Path \$env:WINDIR 'SysWOW64'",
@@ -2846,6 +2851,13 @@ def main() -> int:
         "launchFailed": ("{0}",),
         "openFailed": ("{0}", "{1}"),
         "portRow": ("{0}",),
+        "reportFailed": ("{0}",),
+        "pingDone": ("{0}", "{1}", "{2}"),
+        "pingNone": ("{0}",),
+        "wolSent": ("{0}",),
+        "watchStarted": ("{0}",),
+        "vendorUpdated": ("{0}",),
+        "vendorFailed": ("{0}",),
     }
     for locale, relative in network_scanner_manifest["locales"].items():
         localized = json.loads(read("src/extensions/network-scanner/" + relative))
@@ -2856,6 +2868,11 @@ def main() -> int:
             if any(mark not in text for mark in marks):
                 raise AssertionError(
                     f"Network Scanner {locale} string {key} lost a placeholder")
+        if (set(localized.get("fileSystems", {}).get("scan", {}).get("actions", {})) !=
+                set(english_scanner["fileSystems"]["scan"]["actions"]) or
+                set(localized.get("strings", {})) != set(english_scanner["strings"])):
+            raise AssertionError(
+                f"Network Scanner {locale} is missing actions or strings")
     if "escaneamento" not in json.loads(read(
             "src/extensions/network-scanner/locales/pt.json"))["description"]:
         raise AssertionError("Portuguese Network Scanner text is not Brazilian")
@@ -2877,10 +2894,21 @@ def main() -> int:
         r"portConcurrency:\s*128.*?flushLocalDnsCache:\s*false.*?"
         r"FileShare\.None",
         "Network Scanner host does not keep quick scans and one-host probes")
+    require(
+        network_scanner_host,
+        r"document\.adapters = DetectAdapters\(\).*?"
+        r"GetAllNetworkInterfaces.*?"
+        r"VendorDbUpdater\.UpdateAsync.*?"
+        r"new SpeedTestEngine",
+        "Network Scanner does not list every adapter or call the engine tools")
+    require(
+        network_scanner,
+        r"function Get-Adapters.*?renderer = 'document'",
+        "Network Scanner does not report every adapter in the document viewer")
     require_absent(
         network_scanner_host,
-        r"SpeedTest|VendorDbUpdater|speed\.killerscan\.net|DeepPortsOverride",
-        "Network Scanner host reaches the GPLv3 application features")
+        r"DeepPortsOverride|speed\.killerscan\.net",
+        "Network Scanner host reaches a private engine hook or hard-codes the speed endpoint")
     engine_sources = [
         path for path in (ROOT / "src/extensions/network-scanner").rglob("*.cs")
         if "bin" not in path.parts and "obj" not in path.parts]

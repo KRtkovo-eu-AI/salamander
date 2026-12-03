@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Show every adapter and open a network report. | One subnet and a message box were not the scanner's device, service, and topology views. | | Grok 4.7 |
 # | 2026-12-02 | Keep panel ids inside the 255-byte item limit. | Base64 of a long target was rejected by the file-system host. | | Grok 4.7 |
 # | 2026-12-02 | List cached network scans and start KillerScan.Engine beside the panel. | A subnet scan does not fit in the file-system worker timeout. | | Grok 4.7 |
 Set-StrictMode -Version 2.0
@@ -142,9 +143,11 @@ function Resolve-ScannerTarget {
     $scan = Read-JsonFile (Join-Path (Join-Path $DataRoot 'scans') ($Key + '.json'))
     $recorded = [string](Get-ObjectProperty $scan 'target')
     if ((Get-TargetKey $recorded) -eq $Key) { return $recorded }
-    $network = Read-JsonFile (Join-Path $DataRoot 'networks.json')
-    $detected = [string](Get-ObjectProperty $network 'subnet')
-    if ((Get-TargetKey $detected) -eq $Key) { return $detected }
+    foreach ($adapter in (Get-Adapters $DataRoot)) {
+        if ((Get-AdapterStorageKey $adapter (Get-Adapters $DataRoot)) -eq $Key) {
+            return [string](Get-ObjectProperty $adapter 'subnet')
+        }
+    }
     foreach ($candidate in (Get-CustomTargets $DataRoot)) {
         if ((Get-TargetKey $candidate) -eq $Key) { return $candidate }
     }
@@ -337,17 +340,23 @@ function Show-HostMissing {
 }
 
 function Start-RecordedScan {
-    param([string]$DataRoot, [string]$Target, $Strings)
+    param([string]$DataRoot, [string]$Target, $Strings, [bool]$Full = $false, [bool]$Quiet = $false)
     if (-not (Test-ScannerHostPresent)) { Show-HostMissing $Strings; return }
     if ([string]::IsNullOrWhiteSpace($Target)) {
         Show-ScannerMessage ([string]$Strings.strings.selectNetwork) $Strings 'Warning'
         return
     }
-    $result = Invoke-ScannerHost -ArgumentList (@('scan','--data',$DataRoot,'--target',$Target,'--quick')) -WaitMs 800
+    if ($Full) {
+        $result = Invoke-ScannerHost -ArgumentList (@('scan','--data',$DataRoot,'--target',$Target,'--full')) -WaitMs 800
+    } else {
+        $result = Invoke-ScannerHost -ArgumentList (@('scan','--data',$DataRoot,'--target',$Target,'--quick')) -WaitMs 800
+    }
     if ($null -eq $result) { Show-HostMissing $Strings; return }
     if ($result.running) { return }
     if ([int]$result.exitCode -eq 3) {
-        Show-ScannerMessage ([string]$Strings.strings.alreadyRunning) $Strings 'Information'
+        if (-not $Quiet) {
+            Show-ScannerMessage ([string]$Strings.strings.alreadyRunning) $Strings 'Information'
+        }
         return
     }
     $scan = Read-JsonFile (Get-ScanFilePath $DataRoot $Target)
@@ -523,9 +532,10 @@ function Add-NetworkTarget {
         $existing = Get-CustomTargets $DataRoot
         $known = New-Object 'System.Collections.Generic.HashSet[string]'
         foreach ($target in $existing) { [void]$known.Add($target) }
-        $network = Read-JsonFile (Join-Path $DataRoot 'networks.json')
-        $detected = [string](Get-ObjectProperty $network 'subnet')
-        if (-not [string]::IsNullOrWhiteSpace($detected)) { [void]$known.Add($detected) }
+        foreach ($adapter in (Get-Adapters $DataRoot)) {
+            $detected = [string](Get-ObjectProperty $adapter 'subnet')
+            if (-not [string]::IsNullOrWhiteSpace($detected)) { [void]$known.Add($detected) }
+        }
         foreach ($target in @(Get-ObjectProperty $document 'targets')) {
             $text = [string]$target
             if (-not [string]::IsNullOrWhiteSpace($text) -and $known.Add($text)) {
@@ -566,36 +576,461 @@ function ConvertTo-IpSortKey {
     return $value
 }
 
+function Limit-PanelText {
+    param([string]$Text)
+    $text = [string]$Text
+    $encoding = [Text.Encoding]::UTF8
+    if ($encoding.GetByteCount($text) -le 900) { return $text }
+    $bytes = $encoding.GetBytes($text)
+    $count = [Math]::Min(900, $bytes.Length)
+    while ($count -gt 0 -and ($bytes[$count - 1] -band 0xC0) -eq 0x80) { $count-- }
+    if ($count -le 0) { return '' }
+    return $encoding.GetString($bytes, 0, $count)
+}
+
+function Get-Adapters {
+    param([string]$DataRoot)
+    $network = Read-JsonFile (Join-Path $DataRoot 'networks.json')
+    $found = New-Object System.Collections.Generic.List[object]
+    foreach ($adapter in @(Get-ObjectProperty $network 'adapters')) {
+        if ($null -eq $adapter) { continue }
+        if (-not [string]::IsNullOrWhiteSpace([string](Get-ObjectProperty $adapter 'subnet'))) {
+            $found.Add($adapter)
+        }
+    }
+    if ($found.Count -eq 0) {
+        $subnet = [string](Get-ObjectProperty $network 'subnet')
+        if (-not [string]::IsNullOrWhiteSpace($subnet)) { $found.Add($network) }
+    }
+    return ,$found
+}
+
+function Get-AdapterStorageKey {
+    param($Adapter, $Adapters)
+    $wantedSubnet = [string](Get-ObjectProperty $Adapter 'subnet')
+    $wantedLocal = [string](Get-ObjectProperty $Adapter 'localIp')
+    $used = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($candidate in @($Adapters)) {
+        $subnet = [string](Get-ObjectProperty $candidate 'subnet')
+        $base = Get-TargetKey $subnet
+        if ([string]::IsNullOrWhiteSpace($base)) { continue }
+        $key = $base
+        if (-not $used.Add($key)) {
+            $local = Get-TargetKey ([string](Get-ObjectProperty $candidate 'localIp'))
+            $key = if ([string]::IsNullOrWhiteSpace($local)) { $base + 'x' } else { $base + '~' + $local }
+            [void]$used.Add($key)
+        }
+        if ($subnet -eq $wantedSubnet -and
+            [string](Get-ObjectProperty $candidate 'localIp') -eq $wantedLocal) {
+            return $key
+        }
+    }
+    return (Get-TargetKey $wantedSubnet)
+}
+
+function Get-PreviousAddresses {
+    param([string]$DataRoot, [string]$Target)
+    $map = @{}
+    $key = Get-TargetKey $Target
+    if ([string]::IsNullOrWhiteSpace($key)) { return $map }
+    $directory = Join-Path (Join-Path $DataRoot 'history') $key
+    if (-not (Test-Path -LiteralPath $directory -PathType Container)) { return $map }
+    $file = @(Get-ChildItem -LiteralPath $directory -Filter '*.json' -File -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTimeUtc) | Select-Object -Last 1
+    if ($null -eq $file) { return $map }
+    $scan = Read-JsonFile $file.FullName
+    foreach ($device in @(Get-ObjectProperty $scan 'devices')) {
+        $ip = [string](Get-ObjectProperty $device 'ip')
+        if (-not [string]::IsNullOrWhiteSpace($ip)) { $map[$ip] = $true }
+    }
+    return $map
+}
+
+function Get-WatchedHosts {
+    param([string]$DataRoot)
+    $map = @{}
+    $document = Read-JsonFile (Join-Path $DataRoot 'keepalive.json')
+    foreach ($entry in @(Get-ObjectProperty $document 'hosts')) {
+        $ip = [string](Get-ObjectProperty $entry 'ip')
+        if (-not [string]::IsNullOrWhiteSpace($ip)) {
+            $map[$ip] = [bool](Get-ObjectProperty $entry 'online')
+        }
+    }
+    return $map
+}
+
+function ConvertTo-HtmlText {
+    param([string]$Text)
+    return (([string]$Text).Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;').Replace('"', '&quot;'))
+}
+
+function Get-ServiceName {
+    param([string]$Port)
+    switch ($Port) {
+        '22' { return 'SSH' }
+        '53' { return 'DNS' }
+        '80' { return 'HTTP' }
+        '443' { return 'HTTPS' }
+        '445' { return 'SMB' }
+        '548' { return 'AFP' }
+        '631' { return 'IPP' }
+        '1900' { return 'SSDP' }
+        '5353' { return 'mDNS' }
+        '8080' { return 'HTTP' }
+        '8443' { return 'HTTPS' }
+        default { return 'TCP' }
+    }
+}
+
+function New-NetworkReportHtml {
+    param([string]$DataRoot, [string]$Target, [string]$FocusIp, $Strings)
+    $text = $Strings.strings
+    $label = {
+        param([string]$Name, [string]$Fallback)
+        $value = [string](Get-ObjectProperty $text $Name)
+        if ([string]::IsNullOrWhiteSpace($value)) { return $Fallback }
+        return $value
+    }
+    $targets = New-Object System.Collections.Generic.List[string]
+    if (-not [string]::IsNullOrWhiteSpace($Target)) { $targets.Add($Target) }
+    else {
+        foreach ($adapter in (Get-Adapters $DataRoot)) {
+            $subnet = [string](Get-ObjectProperty $adapter 'subnet')
+            if (-not [string]::IsNullOrWhiteSpace($subnet)) { $targets.Add($subnet) }
+        }
+        foreach ($custom in (Get-CustomTargets $DataRoot)) {
+            if (-not $targets.Contains($custom)) { $targets.Add($custom) }
+        }
+    }
+    $deviceRows = New-Object System.Text.StringBuilder
+    $serviceRows = New-Object System.Text.StringBuilder
+    $historyRows = New-Object System.Text.StringBuilder
+    $svg = New-Object System.Text.StringBuilder
+    $adapterRows = New-Object System.Text.StringBuilder
+    foreach ($adapter in (Get-Adapters $DataRoot)) {
+        [void]$adapterRows.Append('<tr><td>')
+        [void]$adapterRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $adapter 'subnet'))))
+        [void]$adapterRows.Append('</td><td>')
+        [void]$adapterRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $adapter 'name'))))
+        [void]$adapterRows.Append('</td><td>')
+        [void]$adapterRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $adapter 'localIp'))))
+        [void]$adapterRows.Append('</td><td>')
+        [void]$adapterRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $adapter 'gateway'))))
+        [void]$adapterRows.Append('</td><td>')
+        [void]$adapterRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $adapter 'linkSpeed'))))
+        [void]$adapterRows.Append('</td></tr>')
+    }
+    $nodes = New-Object System.Collections.Generic.List[object]
+    foreach ($scanTarget in $targets) {
+        $scan = Read-JsonFile (Get-ScanFilePath $DataRoot $scanTarget)
+        $previous = Get-PreviousAddresses $DataRoot $scanTarget
+        $current = @{}
+        $devices = @(Get-ListedDevices $scan)
+        if (-not [string]::IsNullOrWhiteSpace($FocusIp)) {
+            $devices = @($devices | Sort-Object { if ([string](Get-ObjectProperty $_ 'ip') -eq $FocusIp) { 0 } else { 1 } }, { ConvertTo-IpSortKey ([string](Get-ObjectProperty $_ 'ip')) })
+        }
+        foreach ($device in $devices) {
+            $ip = [string](Get-ObjectProperty $device 'ip')
+            if ([string]::IsNullOrWhiteSpace($ip)) { continue }
+            $current[$ip] = $true
+            $name = [string](Get-ObjectProperty $device 'hostname')
+            if ([string]::IsNullOrWhiteSpace($name)) { $name = $ip }
+            $badge = ''
+            if ($previous.Count -gt 0 -and -not $previous.ContainsKey($ip)) { $badge = (& $label 'newDevice' 'New') }
+            [void]$deviceRows.Append('<tr><td>')
+            [void]$deviceRows.Append((ConvertTo-HtmlText $name))
+            [void]$deviceRows.Append('</td><td>')
+            [void]$deviceRows.Append((ConvertTo-HtmlText $ip))
+            [void]$deviceRows.Append('</td><td>')
+            [void]$deviceRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $device 'mac'))))
+            [void]$deviceRows.Append('</td><td>')
+            [void]$deviceRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $device 'vendor'))))
+            [void]$deviceRows.Append('</td><td>')
+            [void]$deviceRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $device 'type'))))
+            [void]$deviceRows.Append('</td><td>')
+            [void]$deviceRows.Append((ConvertTo-HtmlText ((@(Get-ObjectProperty $device 'ports') | Where-Object { $null -ne $_ }) -join ', ')))
+            [void]$deviceRows.Append('</td><td>')
+            [void]$deviceRows.Append((ConvertTo-HtmlText (Get-ConfidenceText ([string](Get-ObjectProperty $device 'confidence')) $Strings)))
+            [void]$deviceRows.Append('</td><td>')
+            [void]$deviceRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $device 'web'))))
+            [void]$deviceRows.Append('</td><td>')
+            [void]$deviceRows.Append((ConvertTo-HtmlText $badge))
+            [void]$deviceRows.Append('</td></tr>')
+            foreach ($port in @(Get-ObjectProperty $device 'ports')) {
+                if ($null -eq $port) { continue }
+                $portText = [string]$port
+                [void]$serviceRows.Append('<tr><td>')
+                [void]$serviceRows.Append((ConvertTo-HtmlText $ip))
+                [void]$serviceRows.Append('</td><td>')
+                [void]$serviceRows.Append((ConvertTo-HtmlText $portText))
+                [void]$serviceRows.Append('</td><td>')
+                [void]$serviceRows.Append((ConvertTo-HtmlText (Get-ServiceName $portText)))
+                [void]$serviceRows.Append('</td><td>')
+                [void]$serviceRows.Append((ConvertTo-HtmlText $name))
+                [void]$serviceRows.Append('</td></tr>')
+            }
+            if ($nodes.Count -lt 64) { $nodes.Add([pscustomobject]@{ip=$ip; name=$name}) }
+        }
+        foreach ($address in @($previous.Keys)) {
+            if (-not $current.ContainsKey([string]$address)) {
+                [void]$historyRows.Append('<tr><td>')
+                [void]$historyRows.Append((ConvertTo-HtmlText (& $label 'missingDevices' 'Missing')))
+                [void]$historyRows.Append('</td><td>')
+                [void]$historyRows.Append((ConvertTo-HtmlText ([string]$address)))
+                [void]$historyRows.Append('</td></tr>')
+            }
+        }
+        foreach ($address in @($current.Keys)) {
+            if ($previous.Count -gt 0 -and -not $previous.ContainsKey([string]$address)) {
+                [void]$historyRows.Append('<tr><td>')
+                [void]$historyRows.Append((ConvertTo-HtmlText (& $label 'addedDevices' 'New')))
+                [void]$historyRows.Append('</td><td>')
+                [void]$historyRows.Append((ConvertTo-HtmlText ([string]$address)))
+                [void]$historyRows.Append('</td></tr>')
+            }
+        }
+    }
+    if ($historyRows.Length -eq 0) {
+        [void]$historyRows.Append('<tr><td colspan="2">')
+        [void]$historyRows.Append((ConvertTo-HtmlText (& $label 'noHistory' 'No earlier scan')))
+        [void]$historyRows.Append('</td></tr>')
+    }
+    $center = ''
+    foreach ($adapter in (Get-Adapters $DataRoot)) {
+        if ([string](Get-ObjectProperty $adapter 'subnet') -eq $Target -or [string]::IsNullOrWhiteSpace($Target)) {
+            $center = [string](Get-ObjectProperty $adapter 'gateway')
+            if (-not [string]::IsNullOrWhiteSpace($center)) { break }
+        }
+    }
+    if ([string]::IsNullOrWhiteSpace($center)) { $center = (& $label 'gateway' 'Gateway') }
+    [void]$svg.Append('<line x1="420" y1="250" x2="420" y2="250" />')
+    [void]$svg.Append('<circle cx="420" cy="250" r="28" />')
+    [void]$svg.Append('<text x="420" y="254" text-anchor="middle">')
+    [void]$svg.Append((ConvertTo-HtmlText $center))
+    [void]$svg.Append('</text>')
+    $count = $nodes.Count
+    for ($index = 0; $index -lt $count; $index++) {
+        $angle = (6.28318530718 * $index / $count) - 1.57079632679
+        $x = 420 + [Math]::Cos($angle) * 280
+        $y = 250 + [Math]::Sin($angle) * 180
+        $xText = $x.ToString('0', [Globalization.CultureInfo]::InvariantCulture)
+        $yText = $y.ToString('0', [Globalization.CultureInfo]::InvariantCulture)
+        [void]$svg.Append('<line x1="420" y1="250" x2="' + $xText + '" y2="' + $yText + '" />')
+        [void]$svg.Append('<circle cx="' + $xText + '" cy="' + $yText + '" r="16" />')
+        [void]$svg.Append('<text x="' + $xText + '" y="' + ([int]$y + 28).ToString([Globalization.CultureInfo]::InvariantCulture) + '" text-anchor="middle">')
+        [void]$svg.Append((ConvertTo-HtmlText $nodes[$index].name))
+        [void]$svg.Append('</text>')
+    }
+    $watchRows = New-Object System.Text.StringBuilder
+    $keepalive = Read-JsonFile (Join-Path $DataRoot 'keepalive.json')
+    foreach ($entry in @(Get-ObjectProperty $keepalive 'hosts')) {
+        $ip = [string](Get-ObjectProperty $entry 'ip')
+        $state = if ([bool](Get-ObjectProperty $entry 'online')) { (& $label 'online' 'Online') } else { (& $label 'offline' 'Offline') }
+        [void]$watchRows.Append('<tr><td>')
+        [void]$watchRows.Append((ConvertTo-HtmlText $ip))
+        [void]$watchRows.Append('</td><td>')
+        [void]$watchRows.Append((ConvertTo-HtmlText $state))
+        [void]$watchRows.Append('</td><td>')
+        [void]$watchRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $entry 'roundtrip'))))
+        [void]$watchRows.Append('</td></tr>')
+    }
+    $speed = Read-JsonFile (Join-Path $DataRoot 'speed.json')
+    $speedText = ''
+    if ($null -ne $speed) {
+        $speedText = (& $label 'download' 'Download') + ' ' + [string](Get-ObjectProperty $speed 'download') +
+            ' Mbps · ' + (& $label 'upload' 'Upload') + ' ' + [string](Get-ObjectProperty $speed 'upload') +
+            ' Mbps · ' + (& $label 'latency' 'Latency') + ' ' + [string](Get-ObjectProperty $speed 'latency') +
+            ' ms · ' + (& $label 'jitter' 'Jitter') + ' ' + [string](Get-ObjectProperty $speed 'jitter') + ' ms'
+    }
+    $title = ConvertTo-HtmlText (& $label 'reportTitle' 'Network report')
+    return @"
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>$title</title>
+<style>
+:root { color-scheme: light dark; --bg:#f4f6f8; --fg:#1b1d21; --card:#fff; --line:#d5d9e0; --accent:#0b6e8a; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#17191d; --fg:#f3f4f6; --card:#24282e; --line:#3c424a; --accent:#8fd0e6; }
+}
+body { margin:0; background:var(--bg); color:var(--fg); font:14px system-ui, sans-serif; }
+main { padding:16px 20px 32px; }
+h1 { font-size:22px; margin:0 0 12px; }
+nav { display:flex; gap:8px; margin:0 0 16px; }
+nav label { border:1px solid var(--line); background:var(--card); padding:6px 10px; cursor:pointer; }
+input.tab { position:absolute; opacity:0; }
+section { display:none; background:var(--card); border:1px solid var(--line); padding:12px; }
+#tab-devices:checked ~ main section.devices,
+#tab-services:checked ~ main section.services,
+#tab-topology:checked ~ main section.topology,
+#tab-history:checked ~ main section.history,
+#tab-tools:checked ~ main section.tools { display:block; }
+#tab-devices:checked ~ main label[for=tab-devices],
+#tab-services:checked ~ main label[for=tab-services],
+#tab-topology:checked ~ main label[for=tab-topology],
+#tab-history:checked ~ main label[for=tab-history],
+#tab-tools:checked ~ main label[for=tab-tools] { border-color:var(--accent); }
+table { border-collapse:collapse; width:100%; }
+th, td { border-bottom:1px solid var(--line); text-align:left; padding:4px 8px; vertical-align:top; }
+svg { width:100%; height:520px; background:var(--bg); }
+circle { fill:var(--card); stroke:var(--accent); }
+line { stroke:var(--line); }
+text { fill:var(--fg); font-size:11px; }
+</style>
+</head>
+<body>
+<input class="tab" id="tab-devices" type="radio" name="view" checked>
+<input class="tab" id="tab-services" type="radio" name="view">
+<input class="tab" id="tab-topology" type="radio" name="view">
+<input class="tab" id="tab-history" type="radio" name="view">
+<input class="tab" id="tab-tools" type="radio" name="view">
+<main>
+<h1>$title</h1>
+<nav>
+<label for="tab-devices">$(ConvertTo-HtmlText (& $label 'reportDevices' 'Devices'))</label>
+<label for="tab-services">$(ConvertTo-HtmlText (& $label 'reportServices' 'Services'))</label>
+<label for="tab-topology">$(ConvertTo-HtmlText (& $label 'reportTopology' 'Topology'))</label>
+<label for="tab-history">$(ConvertTo-HtmlText (& $label 'reportHistory' 'History'))</label>
+<label for="tab-tools">$(ConvertTo-HtmlText (& $label 'reportTools' 'Tools'))</label>
+</nav>
+<section class="devices"><table><thead><tr><th>$(ConvertTo-HtmlText (& $label 'hostname' 'Name'))</th><th>$(ConvertTo-HtmlText (& $label 'localAddress' 'Address'))</th><th>$(ConvertTo-HtmlText (& $label 'mac' 'MAC'))</th><th>$(ConvertTo-HtmlText (& $label 'vendor' 'Vendor'))</th><th>$(ConvertTo-HtmlText (& $label 'deviceType' 'Type'))</th><th>$(ConvertTo-HtmlText (& $label 'ports' 'Ports'))</th><th>$(ConvertTo-HtmlText (& $label 'confidence' 'Confidence'))</th><th>$(ConvertTo-HtmlText (& $label 'webPage' 'Web page'))</th><th>$(ConvertTo-HtmlText (& $label 'newDevice' 'New'))</th></tr></thead><tbody>$deviceRows</tbody></table></section>
+<section class="services"><table><thead><tr><th>$(ConvertTo-HtmlText (& $label 'localAddress' 'Address'))</th><th>$(ConvertTo-HtmlText (& $label 'ports' 'Port'))</th><th>$(ConvertTo-HtmlText (& $label 'deviceType' 'Type'))</th><th>$(ConvertTo-HtmlText (& $label 'hostname' 'Name'))</th></tr></thead><tbody>$serviceRows</tbody></table></section>
+<section class="topology"><svg viewBox="0 0 840 520">$svg</svg></section>
+<section class="history"><table><tbody>$historyRows</tbody></table></section>
+<section class="tools">
+<h2>$(ConvertTo-HtmlText (& $label 'reportAdapters' 'Adapters'))</h2>
+<table><tbody>$adapterRows</tbody></table>
+<h2>$(ConvertTo-HtmlText (& $label 'keepAlive' 'Keep alive'))</h2>
+<table><tbody>$watchRows</tbody></table>
+<h2>$(ConvertTo-HtmlText (& $label 'speed' 'Speed test'))</h2>
+<p>$(ConvertTo-HtmlText $speedText)</p>
+</section>
+</main>
+</body>
+</html>
+"@
+}
+
+function Open-NetworkReport {
+    param([string]$DataRoot, [string]$Target, [string]$Ip, $Strings)
+    $directory = Join-Path $DataRoot 'reports'
+    if (-not (Test-Path -LiteralPath $directory)) {
+        New-Item -ItemType Directory -Path $directory -Force | Out-Null
+    }
+    $path = Join-Path $directory 'network-report.html'
+    $html = New-NetworkReportHtml $DataRoot $Target $Ip $Strings
+    $language = Get-HostLocale
+    if ($language -notmatch '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$') { $language = 'en' }
+    $html = $html.Replace('lang="en"', 'lang="' + $language + '"')
+    [IO.File]::WriteAllText($path, $html, (New-Object Text.UTF8Encoding $false))
+    try {
+        $title = [string](Get-ObjectProperty $Strings.strings 'reportTitle')
+        [void]$Salamander.ui.Viewer($path, @{
+            renderer = 'document'
+            title = $title
+            documentName = $title
+            window = @{width=1100; height=760}
+        })
+    } catch {
+        Show-ScannerMessage ([string]::Format(
+            [string](Get-ObjectProperty $Strings.strings 'reportFailed'), $_.Exception.Message)) $Strings 'Error'
+    }
+}
+
+function Read-ToolDocument {
+    param([string]$DataRoot, [string]$Name)
+    return Read-JsonFile (Join-Path (Join-Path $DataRoot 'tools') ($Name + '.json'))
+}
+
+function Show-ScanOptions {
+    param([string]$DataRoot, $Strings)
+    $features = @(
+        @('neighbor-cache', 'featureNeighbor'), @('arp', 'featureArp'), @('icmp', 'featureIcmp'),
+        @('tcp-liveness', 'featureTcp'), @('dns', 'featureDns'), @('mdns', 'featureMdns'),
+        @('ssdp', 'featureSsdp'), @('ports', 'featurePorts'), @('http', 'featureHttp'),
+        @('tls', 'featureTls'), @('ssh', 'featureSsh'), @('snmp', 'featureSnmp'),
+        @('netbios', 'featureNetbios')
+    )
+    $saved = Read-JsonFile (Join-Path $DataRoot 'scan-options.json')
+    $disabled = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($name in @(Get-ObjectProperty $saved 'disabled')) {
+        if (-not [string]::IsNullOrWhiteSpace([string]$name)) { [void]$disabled.Add(([string]$name).ToLowerInvariant()) }
+    }
+    $dialog = $Salamander.ui.Dialog([string](Get-ObjectProperty $Strings.strings 'optionsTitle'), 360, 280)
+    try {
+        $dialog.AddControl('label', 'prompt', [string](Get-ObjectProperty $Strings.strings 'optionsPrompt'),
+            $false, $false, 0, @{x=8; y=8; width=344; height=16})
+        $y = 28
+        $index = 0
+        foreach ($feature in $features) {
+            $checked = -not $disabled.Contains($feature[0])
+            $caption = [string](Get-ObjectProperty $Strings.strings $feature[1])
+            $dialog.AddControl('checkbox', ('opt' + $index), $caption, $false, $checked, 0,
+                @{x=8; y=$y; width=250; height=12})
+            $y += 14
+            $index++
+        }
+        $dialog.AddControl('button', 'ok', [string]$Strings.strings.ok,
+            $false, $false, 1, @{x=188; y=250; width=76; height=20},
+            $false, $false, @{styleFlags=0x100000})
+        $dialog.AddControl('button', 'cancel', [string]$Strings.strings.cancel,
+            $false, $false, 2, @{x=272; y=250; width=76; height=20})
+        if ([int]$dialog.Show() -ne 1) { return }
+        $chosen = New-Object System.Collections.Generic.List[string]
+        for ($index = 0; $index -lt $features.Count; $index++) {
+            $control = $dialog.Get('opt' + $index)
+            if (-not [bool](Get-ObjectProperty $control 'checked')) { $chosen.Add($features[$index][0]) }
+        }
+        $quoted = @()
+        foreach ($name in $chosen) { $quoted += ('"' + $name + '"') }
+        $json = '{"disabled":[' + ($quoted -join ',') + ']}'
+        [IO.File]::WriteAllText((Join-Path $DataRoot 'scan-options.json'), $json,
+            (New-Object Text.UTF8Encoding $false))
+    } finally { $dialog.Close() }
+}
+
 function Show-Root {
     param([string]$DataRoot, $Strings)
     if (Test-ScannerHostPresent) {
         [void](Invoke-ScannerHost -ArgumentList @('detect','--data',$DataRoot) -WaitMs 15000)
     }
-    $network = Read-JsonFile (Join-Path $DataRoot 'networks.json')
-    $detected = [string](Get-ObjectProperty $network 'subnet')
+    $adapters = @(Get-Adapters $DataRoot)
+    $knownSubnets = New-Object 'System.Collections.Generic.HashSet[string]'
     $items = New-Object System.Collections.Generic.List[object]
-    if (-not [string]::IsNullOrWhiteSpace($detected)) {
+    foreach ($adapter in $adapters) {
+        $detected = [string](Get-ObjectProperty $adapter 'subnet')
+        if ([string]::IsNullOrWhiteSpace($detected)) { continue }
+        [void]$knownSubnets.Add($detected)
         $detailParts = New-Object System.Collections.Generic.List[string]
-        $localIp = [string](Get-ObjectProperty $network 'localIp')
-        $gateway = [string](Get-ObjectProperty $network 'gateway')
-        $adapter = [string](Get-ObjectProperty $network 'adapter')
+        $localIp = [string](Get-ObjectProperty $adapter 'localIp')
+        $gateway = [string](Get-ObjectProperty $adapter 'gateway')
+        $adapterName = [string](Get-ObjectProperty $adapter 'adapter')
+        $connection = [string](Get-ObjectProperty $adapter 'name')
+        $speed = [string](Get-ObjectProperty $adapter 'linkSpeed')
+        if (-not [string]::IsNullOrWhiteSpace($connection)) { $detailParts.Add($connection) }
         if (-not [string]::IsNullOrWhiteSpace($localIp)) {
             $detailParts.Add([string]$Strings.strings.localAddress + ': ' + $localIp)
         }
         if (-not [string]::IsNullOrWhiteSpace($gateway)) {
             $detailParts.Add([string]$Strings.strings.gateway + ': ' + $gateway)
         }
-        if (-not [string]::IsNullOrWhiteSpace($adapter)) { $detailParts.Add($adapter) }
-        $networkId = New-NetworkItemId $detected
-        if (-not [string]::IsNullOrWhiteSpace($networkId)) {
-        $items.Add((New-ScanItem -Id $networkId `
-            -Name (ConvertTo-PanelName $detected $detected) -Directory $true `
-            -Address $detected -Kind ([string](Get-ObjectProperty $network 'interface')) `
-            -Detail ($detailParts -join ' · ')))
+        if (-not [string]::IsNullOrWhiteSpace($speed)) {
+            $detailParts.Add([string]$Strings.strings.linkSpeed + ': ' + $speed)
         }
+        if (-not [string]::IsNullOrWhiteSpace($adapterName)) { $detailParts.Add($adapterName) }
+        $storageKey = Get-AdapterStorageKey $adapter $adapters
+        if ([string]::IsNullOrWhiteSpace($storageKey)) { continue }
+        $kind = [string](Get-ObjectProperty $adapter 'interface')
+        if ($kind -eq 'Wi-Fi') { $kind = [string]$Strings.strings.wifi }
+        elseif ($kind -eq 'Ethernet') { $kind = [string]$Strings.strings.ethernet }
+        $items.Add((New-ScanItem -Id ('net~' + $storageKey) `
+            -Name (ConvertTo-PanelName $detected $detected) -Directory $true `
+            -Address $detected -Kind $kind `
+            -Detail (Limit-PanelText ($detailParts -join ' · '))))
     }
     foreach ($target in (Get-CustomTargets $DataRoot)) {
-        if ($target -eq $detected) { continue }
+        if ($knownSubnets.Contains($target)) { continue }
         $customId = New-NetworkItemId $target
         if ([string]::IsNullOrWhiteSpace($customId)) { continue }
         $items.Add((New-ScanItem -Id $customId `
@@ -640,9 +1075,19 @@ function Show-Subnet {
         if ([string]::IsNullOrWhiteSpace($deviceId)) { continue }
         $detail = [string](Get-ObjectProperty $device 'vendor')
         if ([string]::IsNullOrWhiteSpace($detail)) { $detail = $hostname }
+        $previous = Get-PreviousAddresses $DataRoot $Target
+        if ($previous.Count -gt 0 -and -not $previous.ContainsKey($ip)) {
+            $badge = [string]$Strings.strings.newDevice
+            $detail = if ([string]::IsNullOrWhiteSpace($detail)) { $badge } else { $badge + ' · ' + $detail }
+        }
+        $watched = Get-WatchedHosts $DataRoot
+        if ($watched.ContainsKey($ip)) {
+            $presence = if ($watched[$ip]) { [string]$Strings.strings.online } else { [string]$Strings.strings.offline }
+            $detail = if ([string]::IsNullOrWhiteSpace($detail)) { $presence } else { $detail + ' · ' + $presence }
+        }
         $items.Add((New-ScanItem -Id $deviceId `
             -Name $name -Directory $true -Address $ip `
-            -Kind ([string](Get-ObjectProperty $device 'type')) -Detail $detail))
+            -Kind ([string](Get-ObjectProperty $device 'type')) -Detail (Limit-PanelText $detail)))
         $shown++
     }
     if ($devices.Count -eq 0 -and $state -ne 'running') {
@@ -754,4 +1199,177 @@ if ($handler -eq 'listScan') {
     Copy-RecordedAddress $address $strings
 } elseif ($handler -eq 'addTarget') {
     Add-NetworkTarget $dataRoot $strings
+} elseif ($handler -eq 'fullScan') {
+    Start-RecordedScan $dataRoot (Complete-ScannerIdentity $dataRoot (Get-InvocationItemId)).target $strings $true
+} elseif ($handler -eq 'scanAll') {
+    if (-not (Test-ScannerHostPresent)) { Show-HostMissing $strings }
+    else {
+        foreach ($adapter in (Get-Adapters $dataRoot)) {
+            Start-RecordedScan $dataRoot ([string](Get-ObjectProperty $adapter 'subnet')) $strings $false $true
+        }
+        foreach ($target in (Get-CustomTargets $dataRoot)) {
+            Start-RecordedScan $dataRoot $target $strings $false $true
+        }
+    }
+} elseif ($handler -eq 'openReport') {
+    $identity = Complete-ScannerIdentity $dataRoot (Get-InvocationItemId)
+    Open-NetworkReport $dataRoot $identity.target $identity.ip $strings
+} elseif ($handler -eq 'pingHost') {
+    $identity = Complete-ScannerIdentity $dataRoot (Get-InvocationItemId)
+    if ($identity.ip -notmatch '^(?:\d{1,3}\.){3}\d{1,3}$') {
+        Show-ScannerMessage ([string]::Format([string]$strings.strings.pingNone, $identity.ip)) $strings 'Warning'
+    } elseif (-not (Test-ScannerHostPresent)) { Show-HostMissing $strings }
+    else {
+        $pingResult = Invoke-ScannerHost -ArgumentList @('ping','--data',$dataRoot,'--address',$identity.ip) -WaitMs 15000
+        $pingDocument = Read-ToolDocument $dataRoot ('ping-' + $identity.ip)
+        $replies = [int](Get-ObjectProperty $pingDocument 'count')
+        $average = [double](Get-ObjectProperty $pingDocument 'latency')
+        if ($replies -gt 0) {
+            Show-ScannerMessage ([string]::Format([string]$strings.strings.pingDone, $identity.ip, $replies, $average.ToString('0'))) $strings 'Information'
+        } else {
+            Show-ScannerMessage ([string]::Format([string]$strings.strings.pingNone, $identity.ip)) $strings 'Warning'
+        }
+    }
+} elseif ($handler -eq 'traceHost') {
+    $identity = Complete-ScannerIdentity $dataRoot (Get-InvocationItemId)
+    if ($identity.ip -notmatch '^(?:\d{1,3}\.){3}\d{1,3}$') {
+        Show-ScannerMessage ([string]$strings.strings.traceFailed) $strings 'Warning'
+    } elseif (-not (Test-ScannerHostPresent)) { Show-HostMissing $strings }
+    else {
+        [void](Invoke-ScannerHost -ArgumentList @('trace','--data',$dataRoot,'--address',$identity.ip) -WaitMs 25000)
+        $trace = Read-ToolDocument $dataRoot ('trace-' + $identity.ip)
+        $lines = New-Object System.Collections.Generic.List[string]
+        foreach ($hop in @(Get-ObjectProperty $trace 'hops')) {
+            $lines.Add(([string](Get-ObjectProperty $hop 'ttl')) + '  ' +
+                [string](Get-ObjectProperty $hop 'address') + '  ' +
+                [string](Get-ObjectProperty $hop 'status'))
+        }
+        $traceText = [string]::Join("`r`n", $lines.ToArray())
+        if ([string]::IsNullOrWhiteSpace($traceText)) { $traceText = [string]$strings.strings.traceFailed }
+        $dialog = $Salamander.ui.Dialog([string]$strings.strings.traceTitle, 420, 280)
+        try {
+            $dialog.AddControl('textbox', 'hops', $traceText, $true, $false, 0,
+                @{x=8; y=8; width=404; height=232}, $false, $true)
+            $dialog.AddControl('button', 'close', [string]$strings.strings.close,
+                $false, $false, 1, @{x=340; y=250; width=72; height=20},
+                $false, $false, @{styleFlags=0x100000})
+            [void]$dialog.Show()
+        } finally { $dialog.Close() }
+    }
+} elseif ($handler -eq 'wakeHost') {
+    $identity = Complete-ScannerIdentity $dataRoot (Get-InvocationItemId)
+    $device = Get-DeviceRecord $dataRoot $identity.target $identity.ip
+    $mac = [string](Get-ObjectProperty $device 'mac')
+    if ([string]::IsNullOrWhiteSpace($mac)) {
+        Show-ScannerMessage ([string]$strings.strings.wolNoMac) $strings 'Warning'
+    } elseif (Test-ScannerHostPresent) {
+        $wake = Invoke-ScannerHost -ArgumentList @('wol','--data',$dataRoot,'--address',$mac) -WaitMs 8000
+        if ($null -ne $wake -and -not $wake.running -and [int]$wake.exitCode -eq 0) {
+            Show-ScannerMessage ([string]::Format([string]$strings.strings.wolSent, $mac)) $strings 'Information'
+        } else {
+            Show-ScannerMessage ([string]::Format([string]$strings.strings.scanFailed, $mac)) $strings 'Error'
+        }
+    } else { Show-HostMissing $strings }
+} elseif ($handler -eq 'watchHost') {
+    $identity = Complete-ScannerIdentity $dataRoot (Get-InvocationItemId)
+    $listPath = Join-Path $dataRoot 'watch-list.json'
+    $existing = Read-JsonFile $listPath
+    $addresses = New-Object System.Collections.Generic.List[string]
+    foreach ($item in @(Get-ObjectProperty $existing 'addresses')) {
+        $text = [string]$item
+        if ($text -match '^(?:\d{1,3}\.){3}\d{1,3}$' -and -not $addresses.Contains($text)) { $addresses.Add($text) }
+    }
+    if ($identity.ip -match '^(?:\d{1,3}\.){3}\d{1,3}$' -and -not $addresses.Contains($identity.ip)) {
+        if ($addresses.Count -ge 16) {
+            Show-ScannerMessage ([string]$strings.strings.watchFull) $strings 'Warning'
+        } else { $addresses.Add($identity.ip) }
+    }
+    $quoted = @()
+    foreach ($item in $addresses) { $quoted += ('"' + $item + '"') }
+    [IO.File]::WriteAllText($listPath, '{"addresses":[' + ($quoted -join ',') + ']}',
+        (New-Object Text.UTF8Encoding $false))
+    if ($addresses.Count -gt 0 -and (Test-ScannerHostPresent)) {
+        $joined = [string]::Join(',', $addresses.ToArray())
+        $watch = Invoke-ScannerHost -ArgumentList @('watch','--data',$dataRoot,'--addresses',$joined) -WaitMs 800
+        if ($null -ne $watch -and -not $watch.running -and [int]$watch.exitCode -eq 3) {
+            [IO.File]::WriteAllText((Join-Path $dataRoot 'watch.stop'), 'stop', (New-Object Text.UTF8Encoding $false))
+            Start-Sleep -Seconds 8
+            $watch = Invoke-ScannerHost -ArgumentList @('watch','--data',$dataRoot,'--addresses',$joined) -WaitMs 800
+        }
+        if ($null -ne $watch -and $watch.running) {
+            Show-ScannerMessage ([string]::Format([string]$strings.strings.watchStarted, $addresses.Count)) $strings 'Information'
+        } elseif ($null -ne $watch -and -not $watch.running -and [int]$watch.exitCode -eq 0) {
+            Show-ScannerMessage ([string]$strings.strings.watchStopped) $strings 'Information'
+        } else {
+            Show-ScannerMessage ([string]$strings.strings.alreadyRunning) $strings 'Information'
+        }
+    } elseif (-not (Test-ScannerHostPresent)) { Show-HostMissing $strings }
+} elseif ($handler -eq 'stopWatch') {
+    [IO.File]::WriteAllText((Join-Path $dataRoot 'watch.stop'), 'stop', (New-Object Text.UTF8Encoding $false))
+    Show-ScannerMessage ([string]$strings.strings.watchStopped) $strings 'Information'
+} elseif ($handler -eq 'speedTest') {
+    if (-not (Test-ScannerHostPresent)) { Show-HostMissing $strings }
+    else {
+        $answer = [int]$Salamander.ui.MessageBox(
+            [string]$strings.strings.speedConfirm, [string]$strings.strings.errorTitle, 'yesNo', 'Question')
+        if ($answer -eq 6) {
+            $speed = Invoke-ScannerHost -ArgumentList @('speed','--data',$dataRoot) -WaitMs 800
+            if ($null -ne $speed -and -not $speed.running -and [int]$speed.exitCode -eq 3) {
+                Show-ScannerMessage ([string]$strings.strings.alreadyRunning) $strings 'Information'
+            } else {
+                Show-ScannerMessage ([string]$strings.strings.speedRunning) $strings 'Information'
+            }
+        }
+    }
+} elseif ($handler -eq 'updateVendors') {
+    if (-not (Test-ScannerHostPresent)) { Show-HostMissing $strings }
+    else {
+        [void](Invoke-ScannerHost -ArgumentList @('vendors','--data',$dataRoot) -WaitMs 60000)
+        $vendors = Read-JsonFile (Join-Path $dataRoot 'vendors.json')
+        $vendorKey = [string](Get-ObjectProperty $vendors 'key')
+        $vendorCount = [string](Get-ObjectProperty $vendors 'count')
+        $vendorDetail = [string](Get-ObjectProperty $vendors 'detail')
+        if ([string]::IsNullOrWhiteSpace($vendorDetail)) { $vendorDetail = [string](Get-ObjectProperty $vendors 'error') }
+        if ($vendorKey -eq 'Str_Db_Updated' -or $vendorKey -eq 'Str_Db_UpToDate') {
+            Show-ScannerMessage ([string]::Format([string]$strings.strings.vendorUpdated, $vendorCount)) $strings 'Information'
+        } else {
+            Show-ScannerMessage ([string]::Format([string]$strings.strings.vendorFailed, $vendorDetail)) $strings 'Warning'
+        }
+    }
+} elseif ($handler -eq 'scanOptions') {
+    Show-ScanOptions $dataRoot $strings
+} elseif ($handler -eq 'openSsh') {
+    $identity = Complete-ScannerIdentity $dataRoot (Get-InvocationItemId)
+    $ssh = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe'
+    if (-not (Test-Path -LiteralPath $ssh -PathType Leaf)) {
+        Show-ScannerMessage ([string]$strings.strings.sshMissing) $strings 'Warning'
+    } elseif ($identity.ip -notmatch '^(?:\d{1,3}\.){3}\d{1,3}$') {
+        Show-ScannerMessage ([string]$strings.strings.sshRejected) $strings 'Warning'
+    } else {
+        $userName = ''
+        $dialog = $Salamander.ui.Dialog([string]$strings.strings.sshTitle, 320, 110)
+        try {
+            $dialog.AddControl('label', 'prompt', [string]$strings.strings.sshPrompt,
+                $false, $false, 0, @{x=8; y=8; width=300; height=16})
+            $dialog.AddControl('textbox', 'user', '', $false, $false, 0,
+                @{x=8; y=28; width=300; height=14})
+            $dialog.AddControl('button', 'ok', [string]$strings.strings.ok,
+                $false, $false, 1, @{x=148; y=80; width=76; height=20},
+                $false, $false, @{styleFlags=0x100000})
+            $dialog.AddControl('button', 'cancel', [string]$strings.strings.cancel,
+                $false, $false, 2, @{x=232; y=80; width=76; height=20})
+            if ([int]$dialog.Show() -eq 1) {
+                $userName = [string](Get-ObjectProperty ($dialog.Get('user')) 'text')
+            }
+        } finally { $dialog.Close() }
+        if ($userName -match '^[A-Za-z0-9._-]{1,32}$') {
+            $start = New-Object System.Diagnostics.ProcessStartInfo
+            $start.FileName = $ssh
+            $start.Arguments = ($userName + '@' + $identity.ip)
+            $start.UseShellExecute = $true
+            [void][Diagnostics.Process]::Start($start)
+        } elseif (-not [string]::IsNullOrWhiteSpace($userName)) {
+            Show-ScannerMessage ([string]$strings.strings.sshRejected) $strings 'Warning'
+        }
+    }
 }

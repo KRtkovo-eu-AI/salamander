@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | List every IPv4 adapter and expose the engine tools. | One detected subnet hid the other network cards, and the panel had no report. | | Grok 4.7 |
 // | 2026-12-02 | Ignore spaces when naming a scan result. | A spaced range still has to map to one result file. | | Grok 4.7 |
 // | 2026-12-02 | Host quick scans and single-host deep probes. | Salamatrix listings cannot wait for a whole subnet scan. | | Grok 4.7 |
 using System;
@@ -9,11 +10,14 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using KillerScan.Engine;
+using KillerScan.Engine.SpeedTest;
 
 namespace OpenSamandarin.ScannerHost
 {
@@ -51,9 +55,21 @@ namespace OpenSamandarin.ScannerHost
                 case "validate":
                     return Validate(options);
                 case "scan":
-                    return await ScanAsync(options, quick: true).ConfigureAwait(false);
+                    return await ScanAsync(options, quick: !options.Full).ConfigureAwait(false);
                 case "probe":
                     return await ProbeAsync(options).ConfigureAwait(false);
+                case "ping":
+                    return Ping(options);
+                case "trace":
+                    return Trace(options);
+                case "wol":
+                    return Wake(options);
+                case "watch":
+                    return Watch(options);
+                case "vendors":
+                    return await UpdateVendorsAsync(options).ConfigureAwait(false);
+                case "speed":
+                    return await MeasureSpeedAsync(options).ConfigureAwait(false);
                 default:
                     return 4;
             }
@@ -61,18 +77,13 @@ namespace OpenSamandarin.ScannerHost
 
         private static int Detect(HostOptions options)
         {
-            var local = LocalNetwork.Detect();
-            var document = new NetworkDocument();
-            if (local != null && !string.IsNullOrWhiteSpace(local.Subnet))
+            try { LocalNetwork.Detect(); }
+            catch (Exception ex)
             {
-                document.subnet = local.Subnet;
-                document.localIp = local.LocalIp ?? "";
-                document.gateway = local.Gateway ?? "";
-                document.dns = local.Dns ?? "";
-                document.adapter = local.AdapterName ?? "";
-                document.@interface = local.InterfaceLabel ?? "";
-                document.linkSpeed = local.LinkSpeedText ?? "";
+                Console.Error.WriteLine(ex.GetBaseException().Message);
             }
+            var document = new NetworksDocument();
+            document.adapters = DetectAdapters().ToArray();
             WriteJson(Path.Combine(options.DataDirectory, "networks.json"), document);
             return 0;
         }
@@ -117,7 +128,8 @@ namespace OpenSamandarin.ScannerHost
                 return 3;
             using (scanLock)
             {
-                var document = NewDocument(target, quick ? "quick" : "probe");
+                ArchiveCompletedScan(options, path, target);
+                var document = NewDocument(target, quick ? "quick" : "full");
                 document.stage = "discovering";
                 var devices = new Dictionary<string, StoredDevice>(StringComparer.Ordinal);
                 var gate = new object();
@@ -125,12 +137,13 @@ namespace OpenSamandarin.ScannerHost
                 WriteJson(path, document);
                 try
                 {
-                    LocalNetwork.Detect();
+                    ApplyAdapterIdentity(options.DataDirectory, target);
                     try { OuiLookup.Load(); }
                     catch (Exception ex)
                     {
                         Console.Error.WriteLine(ex.GetBaseException().Message);
                     }
+                    var scanOptions = LoadScanOptions(options.DataDirectory);
                     var scanner = new NetworkScanner();
                     scanner.DeviceFound += device =>
                     {
@@ -167,8 +180,18 @@ namespace OpenSamandarin.ScannerHost
                         Console.CancelKeyPress += cancel;
                         try
                         {
-                            var found = await scanner.ScanSubnetAsync(
-                                target, cancellation.Token, fullScan: false).ConfigureAwait(false);
+                            Task<List<NetworkDevice>> scanTask;
+                            if (quick)
+                            {
+                                scanTask = scanner.ScanSubnetAsync(
+                                    target, cancellation.Token, scanOptions, fullScan: false);
+                            }
+                            else
+                            {
+                                scanTask = scanner.ScanSubnetAsync(
+                                    target, cancellation.Token, scanOptions, fullScan: true);
+                            }
+                            var found = await scanTask.ConfigureAwait(false);
                             lock (gate)
                             {
                                 devices.Clear();
@@ -240,18 +263,20 @@ namespace OpenSamandarin.ScannerHost
                 WriteJson(path, document);
                 try
                 {
-                    LocalNetwork.Detect();
+                    ApplyAdapterIdentity(options.DataDirectory, target);
                     try { OuiLookup.Load(); }
                     catch (Exception ex)
                     {
                         Console.Error.WriteLine(ex.GetBaseException().Message);
                     }
+                    var scanOptions = LoadScanOptions(options.DataDirectory);
                     var scanner = new NetworkScanner();
                     using (var cancellation = new CancellationTokenSource())
                     {
                         var device = await scanner.DeepProbeHostAsync(
                             address.ToString(),
                             cancellation.Token,
+                            scanOptions,
                             portConcurrency: 128,
                             flushLocalDnsCache: false).ConfigureAwait(false);
                         var stored = Project(device);
@@ -542,6 +567,492 @@ namespace OpenSamandarin.ScannerHost
             }
         }
 
+        private static List<AdapterDocument> DetectAdapters()
+        {
+            var found = new List<AdapterDocument>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            NetworkInterface[] adapters;
+            try { adapters = NetworkInterface.GetAllNetworkInterfaces(); }
+            catch (NetworkInformationException) { return found; }
+            foreach (var iface in adapters)
+            {
+                try
+                {
+                    if (iface.OperationalStatus != OperationalStatus.Up)
+                        continue;
+                    if (iface.NetworkInterfaceType == NetworkInterfaceType.Loopback ||
+                        iface.NetworkInterfaceType == NetworkInterfaceType.Tunnel)
+                        continue;
+                    var properties = iface.GetIPProperties();
+                    var gateway = FirstIpv4(properties.GatewayAddresses.Select(item => item.Address));
+                    var dns = FirstIpv4(properties.DnsAddresses);
+                    foreach (var unicast in properties.UnicastAddresses)
+                    {
+                        if (unicast.Address == null ||
+                            unicast.Address.AddressFamily != AddressFamily.InterNetwork)
+                            continue;
+                        var mask = unicast.IPv4Mask;
+                        if (mask == null)
+                            continue;
+                        var prefix = PrefixLength(mask);
+                        if (prefix <= 0 || prefix > 32)
+                            continue;
+                        var subnet = NetworkAddress(unicast.Address, mask) + "/" +
+                            prefix.ToString(CultureInfo.InvariantCulture);
+                        var local = unicast.Address.ToString();
+                        var identity = subnet + "|" + local;
+                        if (!seen.Add(identity))
+                            continue;
+                        var wireless = iface.NetworkInterfaceType == NetworkInterfaceType.Wireless80211;
+                        found.Add(new AdapterDocument
+                        {
+                            subnet = subnet,
+                            localIp = local,
+                            gateway = gateway,
+                            dns = dns,
+                            adapter = iface.Description ?? "",
+                            name = iface.Name ?? "",
+                            @interface = wireless ? "Wi-Fi" :
+                                iface.NetworkInterfaceType == NetworkInterfaceType.Ethernet ? "Ethernet" :
+                                iface.NetworkInterfaceType.ToString(),
+                            linkSpeed = FormatLinkSpeed(SafeSpeed(iface)),
+                            wireless = wireless
+                        });
+                    }
+                }
+                catch (NetworkInformationException) { }
+            }
+            return found
+                .OrderByDescending(item => item.gateway.Length > 0)
+                .ThenBy(item => item.subnet, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(item => item.localIp, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        private static string FirstIpv4(IEnumerable<IPAddress> addresses)
+        {
+            if (addresses == null)
+                return "";
+            foreach (var address in addresses)
+            {
+                if (address != null && address.AddressFamily == AddressFamily.InterNetwork)
+                    return address.ToString();
+            }
+            return "";
+        }
+
+        private static int PrefixLength(IPAddress mask)
+        {
+            var bytes = mask.GetAddressBytes();
+            var prefix = 0;
+            var seenZero = false;
+            foreach (var value in bytes)
+            {
+                for (var bit = 7; bit >= 0; --bit)
+                {
+                    if ((value & (1 << bit)) != 0)
+                    {
+                        if (seenZero)
+                            return 0;
+                        prefix++;
+                    }
+                    else
+                        seenZero = true;
+                }
+            }
+            return prefix;
+        }
+
+        private static string NetworkAddress(IPAddress address, IPAddress mask)
+        {
+            var ip = address.GetAddressBytes();
+            var bits = mask.GetAddressBytes();
+            var network = new byte[4];
+            for (var index = 0; index < 4; ++index)
+                network[index] = (byte)(ip[index] & bits[index]);
+            return new IPAddress(network).ToString();
+        }
+
+        private static long SafeSpeed(NetworkInterface iface)
+        {
+            try { return iface.Speed; }
+            catch (NetworkInformationException) { return 0; }
+        }
+
+        private static string FormatLinkSpeed(long bitsPerSecond)
+        {
+            if (bitsPerSecond <= 0)
+                return "";
+            if (bitsPerSecond >= 1000000000)
+                return (bitsPerSecond / 1000000000d).ToString("0.##", CultureInfo.InvariantCulture) + " Gbps";
+            return (bitsPerSecond / 1000000d).ToString("0.##", CultureInfo.InvariantCulture) + " Mbps";
+        }
+
+        private static void ApplyAdapterIdentity(string dataDirectory, string target)
+        {
+            try { LocalNetwork.Detect(); }
+            catch (Exception) { }
+            var networks = ReadJson<NetworksDocument>(Path.Combine(dataDirectory, "networks.json"));
+            if (networks == null || networks.adapters == null)
+                return;
+            foreach (var adapter in networks.adapters)
+            {
+                if (adapter == null || string.IsNullOrWhiteSpace(adapter.subnet))
+                    continue;
+                if (!string.Equals(adapter.subnet.Trim(), target.Trim(), StringComparison.OrdinalIgnoreCase))
+                    continue;
+                NetworkScanner.GatewayIp = adapter.gateway ?? "";
+                NetworkScanner.DnsIp = adapter.dns ?? "";
+                return;
+            }
+        }
+
+        private static readonly string[] ScanFeatures = new[]
+        {
+            "neighbor-cache", "arp", "icmp", "tcp-liveness", "dns", "mdns", "ssdp",
+            "ports", "http", "tls", "ssh", "snmp", "netbios"
+        };
+
+        private static ScanOptions LoadScanOptions(string dataDirectory)
+        {
+            var options = new ScanOptions();
+            var document = ReadJson<OptionsDocument>(Path.Combine(dataDirectory, "scan-options.json"));
+            if (document == null || document.disabled == null)
+                return options;
+            var known = new HashSet<string>(ScanFeatures, StringComparer.OrdinalIgnoreCase);
+            var disabled = document.disabled
+                .Where(name => !string.IsNullOrWhiteSpace(name) && known.Contains(name.Trim()))
+                .Select(name => name.Trim().ToLowerInvariant())
+                .Distinct()
+                .ToArray();
+            if (disabled.Length == 0)
+                return options;
+            return options.Without(string.Join(",", disabled));
+        }
+
+        private static void ArchiveCompletedScan(HostOptions options, string path, string target)
+        {
+            var existing = ReadJson<ScanDocument>(path);
+            if (existing == null || existing.state != "completed")
+                return;
+            string key;
+            if (!TryTargetKey(target, out key))
+                return;
+            var stamp = string.IsNullOrWhiteSpace(existing.finishedAt) ? Timestamp() : existing.finishedAt;
+            foreach (var character in Path.GetInvalidFileNameChars())
+                stamp = stamp.Replace(character, '-');
+            stamp = stamp.Replace(':', '-');
+            var directory = Path.Combine(options.DataDirectory, "history", key);
+            Directory.CreateDirectory(directory);
+            var destination = Path.Combine(directory, stamp + ".json");
+            if (!File.Exists(destination))
+                WriteJson(destination, existing);
+            var stale = new DirectoryInfo(directory).GetFiles("*.json")
+                .OrderByDescending(file => file.LastWriteTimeUtc)
+                .Skip(20);
+            foreach (var file in stale)
+            {
+                try { file.Delete(); }
+                catch (IOException) { }
+            }
+        }
+
+        private static int Ping(HostOptions options)
+        {
+            IPAddress address;
+            if (!TryIpv4(options.Address, out address))
+                return 2;
+            var document = new ToolDocument { address = address.ToString(), state = "running" };
+            var path = ToolPath(options, "ping-" + address);
+            WriteJson(path, document);
+            var replies = 0;
+            long total = 0;
+            try
+            {
+                using (var ping = new Ping())
+                {
+                    var buffer = new byte[32];
+                    for (var attempt = 0; attempt < 4; ++attempt)
+                    {
+                        var reply = ping.Send(address, 1000, buffer);
+                        if (reply != null && reply.Status == IPStatus.Success)
+                        {
+                            replies++;
+                            total += reply.RoundtripTime;
+                        }
+                    }
+                }
+                document.state = "completed";
+                document.ok = replies > 0;
+                document.count = replies;
+                document.latency = replies > 0 ? (double)total / replies : (double?)null;
+                document.summary = replies.ToString(CultureInfo.InvariantCulture);
+                WriteJson(path, document);
+                return replies > 0 ? 0 : 1;
+            }
+            catch (Exception ex)
+            {
+                document.state = "failed";
+                document.error = ex.GetBaseException().Message;
+                WriteJson(path, document);
+                return 1;
+            }
+        }
+
+        private static int Trace(HostOptions options)
+        {
+            IPAddress address;
+            if (!TryIpv4(options.Address, out address))
+                return 2;
+            var document = new ToolDocument { address = address.ToString(), state = "running" };
+            var path = ToolPath(options, "trace-" + address);
+            var hops = new List<StoredHop>();
+            try
+            {
+                using (var ping = new Ping())
+                {
+                    var buffer = new byte[32];
+                    for (var ttl = 1; ttl <= 20; ++ttl)
+                    {
+                        var reply = ping.Send(address, 1000, buffer, new PingOptions(ttl, true));
+                        var hop = new StoredHop { ttl = ttl, status = "timeout" };
+                        if (reply != null)
+                        {
+                            hop.status = reply.Status.ToString();
+                            hop.roundtrip = reply.RoundtripTime;
+                            if (reply.Address != null)
+                                hop.address = reply.Address.ToString();
+                        }
+                        hops.Add(hop);
+                        if (reply != null && reply.Status == IPStatus.Success)
+                            break;
+                    }
+                }
+                document.state = "completed";
+                document.hops = hops.ToArray();
+                document.ok = hops.Any(hop => hop.status == "Success");
+                WriteJson(path, document);
+                return document.ok ? 0 : 1;
+            }
+            catch (Exception ex)
+            {
+                document.state = "failed";
+                document.error = ex.GetBaseException().Message;
+                document.hops = hops.ToArray();
+                WriteJson(path, document);
+                return 1;
+            }
+        }
+
+        private static int Wake(HostOptions options)
+        {
+            byte[] mac;
+            if (!TryMac(options.Address, out mac))
+                return 2;
+            var packet = new byte[6 + 16 * 6];
+            for (var index = 0; index < 6; ++index)
+                packet[index] = 0xff;
+            for (var copy = 0; copy < 16; ++copy)
+                Buffer.BlockCopy(mac, 0, packet, 6 + copy * 6, 6);
+            using (var client = new UdpClient())
+            {
+                client.EnableBroadcast = true;
+                client.Send(packet, packet.Length, new IPEndPoint(IPAddress.Broadcast, 9));
+                client.Send(packet, packet.Length, new IPEndPoint(IPAddress.Broadcast, 7));
+            }
+            var document = new ToolDocument
+            {
+                state = "completed",
+                ok = true,
+                address = BitConverter.ToString(mac),
+                summary = "sent"
+            };
+            WriteJson(ToolPath(options, "wol-" + BitConverter.ToString(mac).Replace("-", "")), document);
+            return 0;
+        }
+
+        private static int Watch(HostOptions options)
+        {
+            var addresses = new List<IPAddress>();
+            foreach (var part in (options.Addresses ?? "").Split(','))
+            {
+                IPAddress address;
+                if (!TryIpv4(part, out address))
+                    continue;
+                if (addresses.Any(item => item.Equals(address)))
+                    continue;
+                addresses.Add(address);
+                if (addresses.Count == 16)
+                    break;
+            }
+            if (addresses.Count == 0)
+                return 2;
+            var stop = Path.Combine(options.DataDirectory, "watch.stop");
+            FileStream watchLock;
+            if (!TryLock(Path.Combine(options.DataDirectory, "watch.lock"), out watchLock))
+                return 3;
+            using (watchLock)
+            {
+                try { if (File.Exists(stop)) File.Delete(stop); }
+                catch (IOException) { }
+                var path = Path.Combine(options.DataDirectory, "keepalive.json");
+                var deadline = DateTime.UtcNow.AddMinutes(10);
+                while (DateTime.UtcNow < deadline && !File.Exists(stop))
+                {
+                    var hosts = new List<WatchedHost>();
+                    using (var ping = new Ping())
+                    {
+                        foreach (var address in addresses)
+                        {
+                            if (File.Exists(stop))
+                                break;
+                            var watched = new WatchedHost { ip = address.ToString() };
+                            try
+                            {
+                                var reply = ping.Send(address, 800, new byte[16]);
+                                watched.online = reply != null && reply.Status == IPStatus.Success;
+                                watched.roundtrip = reply == null ? 0 : reply.RoundtripTime;
+                            }
+                            catch (PingException) { }
+                            hosts.Add(watched);
+                        }
+                    }
+                    WriteJson(path, new ToolDocument
+                    {
+                        state = "running",
+                        hosts = hosts.ToArray(),
+                        count = hosts.Count
+                    });
+                    if (File.Exists(stop) || DateTime.UtcNow >= deadline)
+                        break;
+                    Thread.Sleep(5000);
+                }
+                var finalDocument = ReadJson<ToolDocument>(path) ?? new ToolDocument();
+                finalDocument.state = "completed";
+                WriteJson(path, finalDocument);
+                try { if (File.Exists(stop)) File.Delete(stop); }
+                catch (IOException) { }
+            }
+            return 0;
+        }
+
+        private static async Task<int> UpdateVendorsAsync(HostOptions options)
+        {
+            var path = Path.Combine(options.DataDirectory, "vendors.json");
+            WriteJson(path, new ToolDocument { state = "running" });
+            try
+            {
+                var update = await VendorDbUpdater.UpdateAsync().ConfigureAwait(false);
+                var status = update.status;
+                WriteJson(path, new ToolDocument
+                {
+                    state = "completed",
+                    ok = update.ok,
+                    count = update.count,
+                    key = status.Key ?? "",
+                    detail = status.Detail ?? ""
+                });
+                return update.ok ? 0 : 1;
+            }
+            catch (Exception ex)
+            {
+                WriteJson(path, new ToolDocument
+                {
+                    state = "failed",
+                    error = ex.GetBaseException().Message
+                });
+                return 1;
+            }
+        }
+
+        private static async Task<int> MeasureSpeedAsync(HostOptions options)
+        {
+            var path = Path.Combine(options.DataDirectory, "speed.json");
+            FileStream speedLock;
+            if (!TryLock(path + ".lock", out speedLock))
+                return 3;
+            using (speedLock)
+            {
+                var document = new ToolDocument { state = "running", phase = "starting" };
+                WriteJson(path, document);
+                var last = DateTime.MinValue;
+                var progress = new Progress<SpeedTestProgress>(sample =>
+                {
+                    var now = DateTime.UtcNow;
+                    if ((now - last).TotalMilliseconds < 700 && !sample.IsPhaseComplete)
+                        return;
+                    last = now;
+                    document.phase = sample.Phase.ToString();
+                    document.latency = sample.LatencyMs;
+                    if (sample.Phase == SpeedTestPhase.Upload ||
+                        sample.Phase == SpeedTestPhase.UploadWarmup)
+                        document.upload = sample.Mbps;
+                    else if (sample.Mbps.HasValue)
+                        document.download = sample.Mbps;
+                    try { WriteJson(path, document); }
+                    catch (IOException) { }
+                });
+                try
+                {
+                    var engine = new SpeedTestEngine();
+                    var result = await engine.RunAsync(
+                        new SpeedTestOptions(), progress, CancellationToken.None).ConfigureAwait(false);
+                    document.state = "completed";
+                    document.ok = true;
+                    document.phase = "Completed";
+                    document.download = result.Download == null ? (double?)null : result.Download.Mbps;
+                    document.upload = result.Upload == null ? (double?)null : result.Upload.Mbps;
+                    document.latency = result.IdleLatencyMs;
+                    document.jitter = result.JitterMs;
+                    WriteJson(path, document);
+                    return 0;
+                }
+                catch (Exception ex)
+                {
+                    document.state = "failed";
+                    document.error = ex.GetBaseException().Message;
+                    WriteJson(path, document);
+                    return 1;
+                }
+            }
+        }
+
+        private static string ToolPath(HostOptions options, string name)
+        {
+            var directory = Path.Combine(options.DataDirectory, "tools");
+            Directory.CreateDirectory(directory);
+            return Path.Combine(directory, name + ".json");
+        }
+
+        private static bool TryIpv4(string text, out IPAddress address)
+        {
+            address = null;
+            if (string.IsNullOrWhiteSpace(text))
+                return false;
+            if (!IPAddress.TryParse(text.Trim(), out address) ||
+                address.AddressFamily != AddressFamily.InterNetwork)
+            {
+                address = null;
+                return false;
+            }
+            address = IPAddress.Parse(address.ToString());
+            return true;
+        }
+
+        private static bool TryMac(string text, out byte[] mac)
+        {
+            mac = null;
+            if (string.IsNullOrWhiteSpace(text))
+                return false;
+            var hex = new string(text.Where(Uri.IsHexDigit).ToArray());
+            if (hex.Length != 12)
+                return false;
+            mac = new byte[6];
+            for (var index = 0; index < 6; ++index)
+                mac[index] = byte.Parse(hex.Substring(index * 2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            return true;
+        }
+
         private static string Timestamp()
         {
             return DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
@@ -553,7 +1064,9 @@ namespace OpenSamandarin.ScannerHost
             public string DataDirectory;
             public string Target;
             public string Address;
+            public string Addresses;
             public string ResultPath;
+            public bool Full;
 
             public static HostOptions Parse(string[] args)
             {
@@ -561,13 +1074,21 @@ namespace OpenSamandarin.ScannerHost
                     return null;
                 var options = new HostOptions { Command = args[0] };
                 if (options.Command != "detect" && options.Command != "validate" &&
-                    options.Command != "scan" && options.Command != "probe")
+                    options.Command != "scan" && options.Command != "probe" &&
+                    options.Command != "ping" && options.Command != "trace" &&
+                    options.Command != "wol" && options.Command != "watch" &&
+                    options.Command != "vendors" && options.Command != "speed")
                     return null;
                 for (var index = 1; index < args.Length; ++index)
                 {
                     var name = args[index];
                     if (name == "--quick")
                         continue;
+                    if (name == "--full")
+                    {
+                        options.Full = true;
+                        continue;
+                    }
                     if (index + 1 >= args.Length)
                         return null;
                     var value = args[++index];
@@ -577,6 +1098,8 @@ namespace OpenSamandarin.ScannerHost
                         options.Target = value;
                     else if (name == "--address")
                         options.Address = value;
+                    else if (name == "--addresses")
+                        options.Addresses = value;
                     else if (name == "--result")
                         options.ResultPath = value;
                     else
@@ -585,9 +1108,15 @@ namespace OpenSamandarin.ScannerHost
                 if (string.IsNullOrWhiteSpace(options.DataDirectory))
                     return null;
                 options.DataDirectory = Path.GetFullPath(options.DataDirectory);
-                if (options.Command != "detect" && string.IsNullOrWhiteSpace(options.Target))
+                var needsTarget = options.Command == "validate" || options.Command == "scan" ||
+                    options.Command == "probe";
+                if (needsTarget && string.IsNullOrWhiteSpace(options.Target))
                     return null;
-                if (options.Command == "probe" && string.IsNullOrWhiteSpace(options.Address))
+                var needsAddress = options.Command == "probe" || options.Command == "ping" ||
+                    options.Command == "trace" || options.Command == "wol";
+                if (needsAddress && string.IsNullOrWhiteSpace(options.Address))
+                    return null;
+                if (options.Command == "watch" && string.IsNullOrWhiteSpace(options.Addresses))
                     return null;
                 if (options.Command == "validate" && string.IsNullOrWhiteSpace(options.ResultPath))
                     return null;
@@ -596,15 +1125,61 @@ namespace OpenSamandarin.ScannerHost
         }
     }
 
-    internal sealed class NetworkDocument
+    internal sealed class NetworksDocument
+    {
+        public AdapterDocument[] adapters { get; set; } = new AdapterDocument[0];
+    }
+
+    internal sealed class AdapterDocument
     {
         public string subnet { get; set; } = "";
         public string localIp { get; set; } = "";
         public string gateway { get; set; } = "";
         public string dns { get; set; } = "";
         public string adapter { get; set; } = "";
+        public string name { get; set; } = "";
         public string @interface { get; set; } = "";
         public string linkSpeed { get; set; } = "";
+        public bool wireless { get; set; }
+    }
+
+    internal sealed class OptionsDocument
+    {
+        public string[] disabled { get; set; } = new string[0];
+    }
+
+    internal sealed class ToolDocument
+    {
+        public string state { get; set; } = "";
+        public string address { get; set; } = "";
+        public string error { get; set; } = "";
+        public string summary { get; set; } = "";
+        public bool ok { get; set; }
+        public int count { get; set; }
+        public string key { get; set; } = "";
+        public string detail { get; set; } = "";
+        public double? download { get; set; }
+        public double? upload { get; set; }
+        public double? latency { get; set; }
+        public double? jitter { get; set; }
+        public string phase { get; set; } = "";
+        public StoredHop[] hops { get; set; } = new StoredHop[0];
+        public WatchedHost[] hosts { get; set; } = new WatchedHost[0];
+    }
+
+    internal sealed class StoredHop
+    {
+        public int ttl { get; set; }
+        public string address { get; set; } = "";
+        public string status { get; set; } = "";
+        public long roundtrip { get; set; }
+    }
+
+    internal sealed class WatchedHost
+    {
+        public string ip { get; set; } = "";
+        public bool online { get; set; }
+        public long roundtrip { get; set; }
     }
 
     internal sealed class ValidationDocument

@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
 | 2026-12-02 | Attribute KillerScan.Engine 1.9.9. | Record the MPL-2.0 library used by Network Scanner. | | Grok 4.7 |
 | 2026-11-07 | 保持第三方通知仅包含外部组件并同步本地化通知。 | 删除归属文档中的实现和移植历史。 |  | GPT-5.6 |
 | 2026-11-06 | Credit pd4d10/json-viewer for JSON Web Viewer. | Salamatrix WebView2 JSON 扩展提供该渲染器。 |  | Composer |
@@ -25,7 +26,7 @@
 | Unicode 和 Win32 长路径 | 文件名处理部分 | Samandarin 包含源自 [Sally](https://github.com/0xeb/sally) 的 fork [Elias Bachaalany (0xeb)](https://github.com/0xeb) 的代码和实现工作，或大量受其启发。根据 GNU Library General Public License 授权。 |
 | Lua 5.5.0 | Salamatrix Lua Runtime 随附的解释器 | [Lua.org, PUC-Rio](https://www.lua.org/)，由固定的 vcpkg `lua[tools]` 包安装。Copyright (c) 1994-2025 Lua.org, PUC-Rio。MIT 许可证；完整声明以 `plugins/extension-runtimes/luaruntime/runtime/LICENSE-LUA.txt` 分发。 |
 | win32-darkmodelib | 共享对话框和 Salamatrix 对话框的原生 Windows 深色模式支持 | 来自 [ozone10/win32-darkmodelib](https://github.com/ozone10/win32-darkmodelib)，commit `b58eb027c4a114c1b1c8fd09870ead982f1b1e72`。Mozilla Public License 2.0，部分代码采用 MIT 许可证。; see `src/third_party/darkmodelib/LICENSE.md` and `LICENSE-MIT.md`. |
-| KillerScan.Engine 1.9.9 | 用于“网络扫描器”扩展的本地网络发现 | Steve the Killer 的库，版权 2026，MPL-2.0，未标记为与次级许可证不兼容。NuGet 包 1.9.9。源码：[SteveTheKiller/KillerScan](https://github.com/SteveTheKiller/KillerScan) commit `3fdb6c81df3ae663e6c71344a6eece56e2783a8d` 的 `Engine/`。许可文本：`src/extensions/network-scanner/host/KillerScan.Engine.LICENSE`。宿主和脚本为 GPL-2.0-or-later，不包含 GPLv3 应用程序。 |
+| KillerScan.Engine 1.9.9 | 用于“网络扫描器”扩展的本地网络发现 | Steve the Killer 的库，版权 2026，MPL-2.0，未标记为与次级许可证不兼容。NuGet 包 1.9.9。源码：[SteveTheKiller/KillerScan](https://github.com/SteveTheKiller/KillerScan) commit `3fdb6c81df3ae663e6c71344a6eece56e2783a8d` 的 `Engine/`。许可文本：`src/extensions/network-scanner/host/KillerScan.Engine.LICENSE`。宿主和脚本为 GPL-2.0-or-later。它们按请求调用引擎进行发现、可选的速度测试和可选的厂商数据库刷新。它们不包含 GPLv3 桌面应用程序、其终端或其更新检查。 |
 | llama.cpp | SalamatrixAI 按需本地 CPU 推理可执行文件 | [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp)，固定版本 `b10107`。MIT 许可证。 The configuration downloader retrieves the runtime and its license notice directly for the user. |
 | Qwen2.5-Coder 1.5B Instruct GGUF | 推荐的 SalamatrixAI 本地模型 | [Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF)，固定的 `q4_k_m` 文件。Apache License 2.0。 The configuration downloader retrieves the model and license notice directly for the user. |
 | Qwen2.5-Coder 0.5B Instruct GGUF | 仅支持英文提示的轻量 SalamatrixAI 本地模型 | [Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF)，固定的 `q4_k_m` 文件。Apache License 2.0。 The configuration downloader retrieves the model and license notice directly for the user. |

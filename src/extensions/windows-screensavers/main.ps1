@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Launch screensaver preview with CreateProcess. | ShellExecute followed the file association and opened the saver in Notepad. | | Grok 4.7 |
 # | 2026-12-03 | Use the Change Screen Saver titles and native System32 list. | File names omitted localized titles such as Blank, 3D Text, and Photos. | | Grok 4.7 |
 # | 2026-12-02 | Resolve host locale tags and cover packed Windows locales. | Samandarin reports cs-CZ-style names; Plugin Manager needs those aliases. | | Cursor Grok 4.6 |
 Set-StrictMode -Version 2.0
@@ -236,7 +237,18 @@ function Start-ScreensaverVerb {
     param([string]$Path, [string]$Verb, $Strings)
     try {
         $arguments = if ($Verb -eq 'preview') { '/s' } else { '/c' }
-        Start-Process -FilePath $Path -ArgumentList $arguments -ErrorAction Stop
+        # CreateProcess runs the saver itself. ShellExecute would honor a
+        # document association and open the .scr file in an editor.
+        $start = New-Object System.Diagnostics.ProcessStartInfo
+        $start.FileName = $Path
+        $start.Arguments = $arguments
+        $start.UseShellExecute = $false
+        $directory = [IO.Path]::GetDirectoryName($Path)
+        if (-not [string]::IsNullOrWhiteSpace($directory)) {
+            $start.WorkingDirectory = $directory
+        }
+        $process = [Diagnostics.Process]::Start($start)
+        if ($null -eq $process) { throw 'The screensaver process did not start.' }
     } catch {
         [void]$Salamander.ui.MessageBox(
             ([string]::Format([string]$Strings.strings.launchFailed, $Path,
