@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require an empty adapter list to survive a function return. | PowerShell unrolled it to null and adding a panel row threw. | | Grok 4.7 |
 # | 2026-12-03 | Require the panel list to stay on the TCP/IP registry. | Interface and WMI queries left the panel loading with no rows. | | Grok 4.7 |
 # | 2026-12-03 | Require adapter lists that Windows PowerShell can enumerate. | New-Object List[object] threw before any subnet reached the panel. | | Grok 4.7 |
 # | 2026-12-03 | Require the IPv4 table, the KillerScan launch, and the empty-panel menu. | The panel still hid every subnet and Open KillerScan did not start. | | Grok 4.7 |
@@ -3015,6 +3016,10 @@ def main() -> int:
         network_scanner,
         r"New-Object System\.Collections\.Generic\.List\[object\]|\[OpenSamandarinNetwork\.IpAddressTable\]",
         "Network Scanner builds a list PowerShell cannot enumerate or looks up a missing type")
+    require(
+        network_scanner,
+        r"return ,\(\[System\.Collections\.Generic\.List\[object\]\]::new\(\)\)",
+        "Network Scanner unrolls an empty adapter list to null")
     require(
         network_scanner,
         r"List\[object\]\]::new\(\).*?Get-ListItems",

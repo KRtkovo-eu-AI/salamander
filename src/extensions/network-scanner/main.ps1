@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Return adapter lists without letting PowerShell unroll them. | An empty list came back as null, so adding a row threw and the panel stayed on the note. | | Grok 4.7 |
 # | 2026-12-03 | List subnets from the TCP/IP registry without blocking calls. | Interface and WMI queries kept the panel loading and published no rows. | | Grok 4.7 |
 # | 2026-12-03 | Enumerate adapter lists without the PowerShell array binder. | New-Object List[object] made every reader throw before a subnet could be published. | | Grok 4.7 |
 # | 2026-12-03 | List subnets from the IPv4 table and open KillerScan with no selection. | A zero mask and a missing subnet made the panel and Open KillerScan look empty. | | Grok 4.7 |
@@ -60,7 +61,9 @@ function Get-ObjectProperty {
 function New-ObjectList {
     # Windows PowerShell throws "Argument types do not match" from @() and foreach
     # on a List[object] created by New-Object. The constructor does not.
-    return [System.Collections.Generic.List[object]]::new()
+    # The comma keeps the empty list itself. Without it the return is enumerated
+    # to nothing, the caller gets $null, and the next method call fails.
+    return ,([System.Collections.Generic.List[object]]::new())
 }
 
 function Get-ListItems {
@@ -1296,7 +1299,8 @@ function Get-RegistryEntries {
     param($Value)
     $list = New-Object System.Collections.Generic.List[string]
     if ($null -ne $Value) {
-        foreach ($item in @($Value)) {
+        foreach ($item in (Get-ListItems $Value)) {
+            if ($null -eq $item) { continue }
             $text = ([string]$item).Trim()
             if (-not [string]::IsNullOrWhiteSpace($text)) { $list.Add($text) }
         }
@@ -1316,6 +1320,7 @@ function Add-RegistryAddressPairs {
     param($Found, $Seen, $Addresses, $Masks, [string]$Gateway, [string]$Dns, [string]$Name)
     for ($index = 0; $index -lt $Addresses.Count; $index++) {
         $localIp = [string]$Addresses[$index]
+        if ([string]::IsNullOrWhiteSpace($localIp)) { continue }
         $accepted = ($localIp -match '^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$') -and
             (-not $localIp.StartsWith('127.')) -and ($localIp -ne '0.0.0.0')
         if (-not $accepted) { continue }
@@ -1340,7 +1345,8 @@ function Get-RegistryAdapters {
     $names = @{}
     $networkClass = 'HKLM:\SYSTEM\CurrentControlSet\Control\Network\{4D36E972-E325-11CE-BFC1-08002BE10318}'
     if (Test-Path -LiteralPath $networkClass) {
-        foreach ($key in @(Get-ChildItem -LiteralPath $networkClass -ErrorAction SilentlyContinue)) {
+        foreach ($key in (Get-ListItems (Get-ChildItem -LiteralPath $networkClass -ErrorAction SilentlyContinue))) {
+            if ($null -eq $key) { continue }
             try {
                 $connectionKey = Join-Path $key.PSPath 'Connection'
                 if (Test-Path -LiteralPath $connectionKey) {
@@ -1353,11 +1359,16 @@ function Get-RegistryAdapters {
     }
     $root = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces'
     if (-not (Test-Path -LiteralPath $root)) { return ,$found }
-    foreach ($key in @(Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
+    foreach ($key in (Get-ListItems (Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue))) {
+        if ($null -eq $key) { continue }
         try {
             $properties = Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction Stop
             $connection = ''
             if ($names.ContainsKey($key.PSChildName)) { $connection = [string]$names[$key.PSChildName] }
+            $staticAddresses = Get-RegistryEntries (Get-RegistryPropertyValue $properties 'IPAddress')
+            $staticMasks = Get-RegistryEntries (Get-RegistryPropertyValue $properties 'SubnetMask')
+            $dhcpAddresses = Get-RegistryEntries (Get-RegistryPropertyValue $properties 'DhcpIPAddress')
+            $dhcpMasks = Get-RegistryEntries (Get-RegistryPropertyValue $properties 'DhcpSubnetMask')
             $gateway = Select-FirstIpv4 (Get-RegistryEntries (Get-RegistryPropertyValue $properties 'DefaultGateway'))
             if ([string]::IsNullOrWhiteSpace($gateway)) {
                 $gateway = Select-FirstIpv4 (Get-RegistryEntries (Get-RegistryPropertyValue $properties 'DhcpDefaultGateway'))
@@ -1366,12 +1377,11 @@ function Get-RegistryAdapters {
             if ([string]::IsNullOrWhiteSpace($dnsText)) {
                 $dnsText = [string](Get-RegistryPropertyValue $properties 'DhcpNameServer')
             }
-            $dns = Select-FirstIpv4 ($dnsText -split '[,\s;]+')
-            $staticAddresses = Get-RegistryEntries (Get-RegistryPropertyValue $properties 'IPAddress')
-            $staticMasks = Get-RegistryEntries (Get-RegistryPropertyValue $properties 'SubnetMask')
+            $dns = ''
+            if (-not [string]::IsNullOrWhiteSpace($dnsText)) {
+                $dns = Select-FirstIpv4 ($dnsText -split '[,\s;]+')
+            }
             Add-RegistryAddressPairs $found $seen $staticAddresses $staticMasks $gateway $dns $connection
-            $dhcpAddresses = Get-RegistryEntries (Get-RegistryPropertyValue $properties 'DhcpIPAddress')
-            $dhcpMasks = Get-RegistryEntries (Get-RegistryPropertyValue $properties 'DhcpSubnetMask')
             Add-RegistryAddressPairs $found $seen $dhcpAddresses $dhcpMasks $gateway $dns $connection
         } catch {}
     }
