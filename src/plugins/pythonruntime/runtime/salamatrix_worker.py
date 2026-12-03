@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Expose the file-operation progress dialog. | Python extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
 # | 2026-12-03 | Expose protected reads and file locks. | Python extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 # | 2026-12-03 | Update and remove file-system rows by id. | Python listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 # | 2026-12-02 | Expose path file operations and icon lookup. | Python extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -549,6 +550,12 @@ class _UI:
         )
         return _Progress(self._transport, str(result["progressId"]))
 
+    def operation_progress(self, title: str = "Salamatrix") -> "_OperationProgress":
+        result = self._transport.call(
+            "salamander.ui.operationProgress.create", title=title
+        )
+        return _OperationProgress(self._transport, str(result["progressId"]))
+
     def dialog(self, title: str = "Salamander", width: int = 320,
                height: int = 180, resizable: bool = False) -> "_Dialog":
         result = self._transport.call(
@@ -629,6 +636,47 @@ class _Progress:
             self._closed = True
 
     def __enter__(self) -> "_Progress":
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback) -> None:
+        self.close()
+
+
+class _OperationProgress:
+    def __init__(self, transport: _Transport, progress_id: str) -> None:
+        self._transport = transport
+        self.progress_id = progress_id
+        self._closed = False
+
+    def update(self, source: str = "", file_done: int = 0, file_total: int = 0,
+               total_done: int = 0, total_size: int = 0, operation: str = "",
+               preposition: str = "", target: str = "") -> bool:
+        return bool(self._transport.call(
+            "salamander.ui.operationProgress.update",
+            progressId=self.progress_id, source=source,
+            fileDone=int(file_done), fileTotal=int(file_total),
+            totalDone=int(total_done), totalSize=int(total_size),
+            operation=operation, preposition=preposition, target=target
+        ).get("continued", True))
+
+    def is_paused(self) -> bool:
+        return bool(self._transport.call(
+            "salamander.ui.operationProgress.paused", progressId=self.progress_id
+        ).get("paused", False))
+
+    def is_cancelled(self) -> bool:
+        return bool(self._transport.call(
+            "salamander.ui.operationProgress.cancelled", progressId=self.progress_id
+        ).get("cancelled", False))
+
+    def close(self) -> None:
+        if not self._closed:
+            self._transport.call(
+                "salamander.ui.operationProgress.close", progressId=self.progress_id
+            )
+            self._closed = True
+
+    def __enter__(self) -> "_OperationProgress":
         return self
 
     def __exit__(self, exc_type, exc_value, traceback) -> None:

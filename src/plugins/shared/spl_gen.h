@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Append the file-operation progress dialog. | Extensions can show the copy dialog without moving older plug-in slots. | | Grok 4.7 |
 // | 2026-12-03 | Append protected reads and file-lock queries. | Extensions reuse the UAC broker and the existing lock list without a vtable shift. | | Grok 4.7 |
 // | 2026-12-02 | Append icon lookup and explicit-path file operations. | Plug-ins share Salamander's native icons and file operations without a vtable shift. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-20 | Add optional source metadata for generated reports. | Preserve UnISO report navigation from its source list. | | gpt-6.2-sol |
@@ -3947,6 +3948,19 @@ public:
     // ACCESS_DENIED uses the open elevated read when the path is inside it.
     virtual DWORD WINAPI HashFileSha256(const wchar_t* path, BYTE hash[32],
                                         ULONGLONG* size, BOOL* usedElevation) = 0;
+
+    // Opens the copy/move progress dialog and returns its session. The dialog
+    // thread waits until CloseOperationProgress. File and total values are
+    // bytes or counts in the same units. Appended after the existing methods.
+    virtual void* WINAPI OpenOperationProgress(const char* title) = 0;
+    virtual BOOL WINAPI UpdateOperationProgress(void* session, const char* operation,
+                                                const char* source, const char* preposition,
+                                                const char* target,
+                                                unsigned __int64 fileDone, unsigned __int64 fileTotal,
+                                                unsigned __int64 totalDone, unsigned __int64 totalSize) = 0;
+    virtual BOOL WINAPI OperationProgressPaused(void* session) = 0;
+    virtual BOOL WINAPI OperationProgressCancelled(void* session) = 0;
+    virtual void WINAPI CloseOperationProgress(void* session) = 0;
 };
 
 #ifdef _MSC_VER

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Report the current file and honor pause. | The copy dialog needs the file name, both bars, and a pause the scanner waits on. | | Grok 4.7 |
 # | 2026-12-03 | Keep the status file writable while the panel reads it. | A sharing failure on status.json cancelled the whole search. | | Grok 4.7 |
 # | 2026-12-03 | Compare two folders as well as one. | A second folder means files that occur in both trees, not only copies inside one folder. | | Grok 4.7 |
 # | 2026-12-03 | Find duplicate files by size and SHA-256. | A folder search has to keep running after the panel script returns. | | Grok 4.7 |
@@ -179,16 +180,60 @@ function Test-ScanCancelled {
     return [IO.File]::Exists((Join-Path $script:DataDirectory 'cancel.flag'))
 }
 
+function Test-ScanPaused {
+    return [IO.File]::Exists((Join-Path $script:DataDirectory 'pause.flag'))
+}
+
+function Wait-IfScanPaused {
+    while ((Test-ScanPaused) -and -not (Test-ScanCancelled)) {
+        Start-Sleep -Milliseconds 100
+    }
+}
+
+function Add-ByteTotal {
+    param([int64]$Size, [int64]$Count)
+    if ($Size -le 0 -or $Count -le 0) { return }
+    if ($Size -gt [int64]::MaxValue / $Count) {
+        $script:TotalBytes = [int64]::MaxValue
+        return
+    }
+    $product = $Size * $Count
+    if ([int64]::MaxValue - $script:TotalBytes -lt $product) {
+        $script:TotalBytes = [int64]::MaxValue
+        return
+    }
+    $script:TotalBytes += $product
+}
+
+function Add-DoneBytes {
+    param([int64]$Size)
+    if ($Size -le 0) { return }
+    if ([int64]::MaxValue - $script:DoneBytes -lt $Size) {
+        $script:DoneBytes = [int64]::MaxValue
+        return
+    }
+    $script:DoneBytes += $Size
+}
+
 function Write-ScanStatus {
     param(
         [string]$State, [string]$Phase, [long]$Scanned, [long]$Total, [string]$Message)
     $message = Limit-ScanText ([string]$Message) 400
+    $done = [int64]$script:DoneBytes
+    $partial = [int64]$script:FileDone
+    if ($partial -gt 0 -and [int64]::MaxValue - $done -lt $partial) { $done = [int64]::MaxValue }
+    else { $done += $partial }
     $payload = [pscustomobject]@{
         state = [string]$State
         phase = [string]$Phase
         root = [string]$script:ScanRoot
+        path = Limit-ScanText ([string]$script:CurrentPath) 4096
         scanned = $Scanned
         total = $Total
+        fileDone = [int64]$script:FileDone
+        fileSize = [int64]$script:FileSize
+        doneBytes = $done
+        totalBytes = [int64]$script:TotalBytes
         pid = $PID
         message = $message
     }
@@ -198,10 +243,16 @@ function Write-ScanStatus {
 
 function Update-ScanProgress {
     param([string]$Phase, [bool]$Force)
-    if (-not $Force -and $Phase -eq $script:LastPhase -and
+    $now = [Environment]::TickCount
+    $elapsed = $now - $script:LastTick
+    if ($elapsed -lt 0) { $elapsed = 1000 }
+    if (-not $Force -and $elapsed -lt 200 -and
+        $Phase -eq $script:LastPhase -and
         ($script:Scanned - $script:LastReported) -lt 32) { return }
     $script:LastPhase = $Phase
     $script:LastReported = $script:Scanned
+    $script:LastPath = [string]$script:CurrentPath
+    $script:LastTick = $now
     try { Write-ScanStatus 'running' $Phase $script:Scanned $script:Total '' } catch {}
 }
 
@@ -236,10 +287,13 @@ function Get-ContentHash {
             ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
         $buffer = New-Object byte[] 1048576
         while ($true) {
+            Wait-IfScanPaused
             if (Test-ScanCancelled) { return $null }
             $read = $stream.Read($buffer, 0, $buffer.Length)
             if ($read -le 0) { break }
             [void]$sha.TransformBlock($buffer, 0, $read, $buffer, 0)
+            $script:FileDone += [int64]$read
+            Update-ScanProgress 'hashing' $false
         }
         [void]$sha.TransformFinalBlock($buffer, 0, 0)
         return ([BitConverter]::ToString($sha.Hash)).Replace('-', '')
@@ -264,6 +318,14 @@ function Add-SizedFile {
     }
     $script:Listed++
     $script:Scanned = $script:Listed
+    $script:CurrentPath = $Path
+    if ($Length -gt 0) {
+        $script:FileSize = $Length
+        $script:FileDone = $Length
+    } else {
+        $script:FileSize = [int64]1
+        $script:FileDone = [int64]1
+    }
     Update-ScanProgress 'listing' $false
 }
 
@@ -277,8 +339,13 @@ function Add-TreeFiles {
         $pending.Push((ConvertTo-ExtendedPath $rootIdentity))
     }
     while ($pending.Count -gt 0) {
+        Wait-IfScanPaused
         if (Test-ScanCancelled) { return }
         $current = $pending.Pop()
+        $script:CurrentPath = ConvertTo-StoredPath $current
+        $script:FileDone = [int64]0
+        $script:FileSize = [int64]0
+        Update-ScanProgress 'listing' $false
         $files = $null
         try { $files = [IO.Directory]::GetFiles($current) }
         catch {
@@ -289,6 +356,8 @@ function Add-TreeFiles {
         }
         if ($null -ne $files) {
             foreach ($file in $files) {
+                Wait-IfScanPaused
+                if (Test-ScanCancelled) { return }
                 $stored = ConvertTo-StoredPath $file
                 $length = [int64]0
                 try { $length = (New-Object IO.FileInfo (ConvertTo-ExtendedPath $stored)).Length }
@@ -337,15 +406,26 @@ function Add-HashedFiles {
         if ($null -ne $OtherSizes -and -not $OtherSizes.ContainsKey($bucket.Key)) { continue }
         $paths = $bucket.Value
         if ($null -eq $OtherSizes -and $paths.Count -lt 2) {
+            if ($paths.Count -gt 0) { $script:CurrentPath = [string]$paths[0] }
+            $script:FileDone = [int64]0
+            $script:FileSize = [int64]0
             $script:Scanned += [int64]$paths.Count
             Update-ScanProgress 'hashing' $false
             continue
         }
         foreach ($path in $paths) {
+            Wait-IfScanPaused
             if (Test-ScanCancelled) { return }
+            $script:CurrentPath = [string]$path
+            $script:FileSize = if ([int64]$bucket.Key -gt 0) { [int64]$bucket.Key } else { [int64]1 }
+            $script:FileDone = [int64]0
+            Update-ScanProgress 'hashing' $false
             $script:LastIoKind = ''
             $hash = $null
             try { $hash = Get-ContentHash $path } catch { $script:LastIoKind = Get-IoKind $_; $hash = $null }
+            if (Test-ScanCancelled) { return }
+            Add-DoneBytes ([int64]$bucket.Key)
+            $script:FileDone = [int64]0
             $script:Scanned++
             Update-ScanProgress 'hashing' $false
             if ([string]::IsNullOrWhiteSpace($hash)) {
@@ -402,6 +482,13 @@ function Invoke-DuplicateScan {
     $script:Listed = [int64]0
     $script:Scanned = [int64]0
     $script:Total = [int64]0
+    $script:CurrentPath = ''
+    $script:FileDone = [int64]0
+    $script:FileSize = [int64]0
+    $script:DoneBytes = [int64]0
+    $script:TotalBytes = [int64]0
+    $script:LastPath = ''
+    $script:LastTick = 0
     $script:LastReported = [int64]-1000
     $script:LastPhase = ''
     $script:Groups = New-Object System.Collections.Generic.List[object]
@@ -433,7 +520,20 @@ function Invoke-DuplicateScan {
         }
     }
     $script:Total = if ($null -eq $secondSizes) { $script:Listed } else { $candidateCount }
+    $script:TotalBytes = [int64]0
+    $script:DoneBytes = [int64]0
+    foreach ($bucket in $firstSizes.GetEnumerator()) {
+        $size = [int64]$bucket.Key
+        if ($null -eq $secondSizes) {
+            if ($bucket.Value.Count -ge 2) { Add-ByteTotal $size ([int64]$bucket.Value.Count) }
+        } elseif ($secondSizes.ContainsKey($bucket.Key)) {
+            Add-ByteTotal $size ([int64]$bucket.Value.Count)
+            Add-ByteTotal $size ([int64]$secondSizes[$bucket.Key].Count)
+        }
+    }
     $script:Scanned = [int64]0
+    $script:FileDone = [int64]0
+    $script:FileSize = [int64]0
     $script:LastReported = [int64]-1000
     Update-ScanProgress 'hashing' $true
     $firstHashes = New-Object 'System.Collections.Generic.Dictionary[string,System.Collections.Generic.List[string]]'
@@ -490,6 +590,13 @@ function Invoke-DuplicateScan {
 
 $script:DataDirectory = [IO.Path]::GetFullPath($DataDir)
 $script:ScanRoot = ''
+$script:CurrentPath = ''
+$script:FileDone = [int64]0
+$script:FileSize = [int64]0
+$script:DoneBytes = [int64]0
+$script:TotalBytes = [int64]0
+$script:LastPath = ''
+$script:LastTick = 0
 $script:Groups = New-Object System.Collections.Generic.List[object]
 try {
     Invoke-DuplicateScan

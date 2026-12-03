@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Expect the operation-progress methods after protected reads. | The copy dialog stays an appended SDK suffix and the elevated-read lock stays alive. | | Grok 4.7 |
 # | 2026-12-03 | Expect protected reads after the path-operation methods. | File locks and elevated reads stay an appended SDK suffix. | | Grok 4.7 |
 # | 2026-12-02 | Expect the path-operation methods at the SDK tail. | Icon lookup and explicit paths are appended after GetSalamanderForOperations. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-12-02 | Compile production catalog-policy unit tests with the shutdown fixtures. | Verify package-kind and proxy matching without launching Salamander. | | openrouter/openai/gpt-6-luna-pro |
@@ -65,7 +66,7 @@ def abi_check():
         for name, old in methods(previous).items():
             assert current.get(name, [])[:len(old)] == old, f"Integration SDK prefix changed: {reference}:{name}"
     general = current["CSalamanderGeneralAbstract"]
-    assert "HashFileSha256(const wchar_t* path" in general[-1]
+    assert "CloseOperationProgress(void* session" in general[-1]
     assert any("CreateDirectoryPath(const wchar_t* path" in method for method in general)
     concrete = block(read("src/plugins.h"), "class CSalamanderGeneral :")
     names = lambda text: re.findall(r"\bWINAPI\s+(\w+)\s*\(", text)
@@ -88,7 +89,14 @@ def abi_check():
     expected_tail = ["GetSalamanderForOperations", "LookupFileIconPng", "CopyMovePaths",
                      "DeletePaths", "RenamePath", "CreateDirectoryPath",
                      "QueryFileLockingProcesses", "BeginElevatedRead", "EndElevatedRead",
-                     "ListDirectoryPage", "HashFileSha256"]
+                     "ListDirectoryPage", "HashFileSha256", "OpenOperationProgress",
+                     "UpdateOperationProgress", "OperationProgressPaused",
+                     "OperationProgressCancelled", "CloseOperationProgress"]
+    access = read("src/salamatrix_file_access.cpp")
+    assert "static ElevatedReadState state" not in access
+    assert "new (std::nothrow) ElevatedReadState" in access
+    assert "DeleteCriticalSection" not in access
+    assert "RunExternalOperationProgress" in read("src/worker.cpp")
     abstract_names = [match for method in general for match in names(method)]
     concrete_names = [match for method in concrete_declarations for match in names(method)]
     assert abstract_names[-len(expected_tail):] == concrete_names[-len(expected_tail):] == expected_tail, "Path methods are not appended in both declarations"

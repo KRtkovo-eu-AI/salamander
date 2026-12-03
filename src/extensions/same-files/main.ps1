@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Drive the scan with the copy progress dialog. | The search has to show the current file, both bars, pause, and minimize. | | Grok 4.7 |
 # | 2026-12-03 | Keep the search result in Salamatrix storage. | The scan cache was a private AppData folder instead of the extension store. | | Grok 4.7 |
 # | 2026-12-03 | Delete copies through the Salamatrix file operation. | The native delete already shows progress and files that are in use. | | Grok 4.7 |
 # | 2026-12-03 | Show file progress and finish protected or locked files. | The search froze, and a status-file lock cancelled the result. | | Grok 4.7 |
@@ -935,6 +936,38 @@ function Test-ProgressCancelled {
     try { return [bool]$Progress.IsCancelled() } catch { return $false }
 }
 
+function Update-SearchProgress {
+    param($Progress, [string]$Path, [int64]$FileDone, [int64]$FileTotal, [int64]$TotalDone, [int64]$TotalSize, [string]$Operation, [string]$Target)
+    if ($null -eq $Progress) { return $true }
+    try {
+        $continued = $Progress.Update($Path, $FileDone, $FileTotal, $TotalDone, $TotalSize, $Operation, '', $Target)
+        if ($continued -eq $false) { return $false }
+    } catch { }
+    return -not (Test-ProgressCancelled $Progress)
+}
+
+function Sync-ScanPause {
+    param([string]$DataDir, $Progress)
+    $paused = $false
+    try { if ($null -ne $Progress) { $paused = [bool]$Progress.IsPaused() } } catch { $paused = $false }
+    $flag = Join-Path $DataDir 'pause.flag'
+    if ($paused) {
+        if (-not [IO.File]::Exists($flag)) {
+            [IO.File]::WriteAllText($flag, 'pause', (New-Object Text.UTF8Encoding $false))
+        }
+    } elseif ([IO.File]::Exists($flag)) {
+        try { [IO.File]::Delete($flag) } catch { }
+    }
+}
+
+function Remove-ScanPause {
+    param([string]$DataDir)
+    $flag = Join-Path $DataDir 'pause.flag'
+    if ([IO.File]::Exists($flag)) {
+        try { [IO.File]::Delete($flag) } catch { }
+    }
+}
+
 function Get-ComparablePath {
     param([string]$Path)
     $path = ConvertTo-StoredPath ([string]$Path).Trim()
@@ -1038,7 +1071,7 @@ function Repair-ProtectedDuplicates {
             return 'skipped'
         }
         $opened = $true
-        try { [void]$Progress.Update(0, 0, [string]$Text.protectedRead, $true) } catch {}
+        [void](Update-SearchProgress $Progress '' 0 0 0 0 ([string]$Text.protectedRead) '')
         if (Test-ProgressCancelled $Progress) { return 'cancelled' }
 
         $byHash = New-Object 'System.Collections.Generic.Dictionary[string,System.Collections.Generic.List[string]]'
@@ -1103,6 +1136,9 @@ function Repair-ProtectedDuplicates {
         foreach ($item in $pending) {
             if (Test-ProgressCancelled $Progress) { return 'cancelled' }
             $path = [string]$item.path
+            $fileSize = [int64]$item.size
+            if ($fileSize -lt 0) { $fileSize = [int64]0 }
+            if (-not (Update-SearchProgress $Progress $path 0 $fileSize 0 0 ([string]$Text.protectedRead) '')) { return 'cancelled' }
             if ($known.Contains($path)) {
                 if ([int64]$item.size -ge 0) { [void]$matchSizes.Add([int64]$item.size) }
                 continue
@@ -1125,6 +1161,7 @@ function Repair-ProtectedDuplicates {
                 $path = Get-ComparablePath ([string](Get-ObjectProperty $row 'path'))
                 if ([string]::IsNullOrWhiteSpace($path) -or $known.Contains($path)) { continue }
                 if (Test-ProgressCancelled $Progress) { return 'cancelled' }
+                if (-not (Update-SearchProgress $Progress $path 0 $size 0 0 ([string]$Text.protectedRead) '')) { return 'cancelled' }
                 $hashed = $null
                 try { $hashed = $filesApi.Hash($path) } catch { $hashed = $null }
                 $hashError = Get-HostError $hashed
@@ -1176,13 +1213,14 @@ function Wait-ForDuplicateSearch {
     param([string]$DataDir, $Text, $Process, $Roots)
     $progress = $null
     try {
-        $progress = $Salamander.ui.Progress([string]$Text.searchTitle, 0, $false, $true, $true, -1)
+        $progress = $Salamander.ui.OperationProgress([string]$Text.searchTitle)
     } catch { $progress = $null }
     if ($null -eq $progress) { return }
     $cancelled = $false
     $repair = 'ok'
     try {
         while ($true) {
+            Sync-ScanPause $DataDir $progress
             $exited = $false
             try {
                 if ($null -ne $Process) { $exited = [bool]$Process.HasExited }
@@ -1194,21 +1232,26 @@ function Wait-ForDuplicateSearch {
             $phase = [string](Get-ObjectProperty $status 'phase')
             $scanned = Get-Number (Get-ObjectProperty $status 'scanned')
             $total = Get-Number (Get-ObjectProperty $status 'total')
-            $label = if ($phase -eq 'hashing') {
-                Format-Text ([string]$Text.comparing) @((Format-Count $scanned), (Format-Count $total))
-            } else {
-                Format-Text ([string]$Text.listing) @((Format-Count $scanned))
+            $fileDone = Get-Number (Get-ObjectProperty $status 'fileDone')
+            $fileSize = Get-Number (Get-ObjectProperty $status 'fileSize')
+            $doneBytes = Get-Number (Get-ObjectProperty $status 'doneBytes')
+            $totalBytes = Get-Number (Get-ObjectProperty $status 'totalBytes')
+            $path = [string](Get-ObjectProperty $status 'path')
+            $root = [string](Get-ObjectProperty $status 'root')
+            $totalDone = [int64]0
+            $totalSize = [int64]0
+            if ($phase -eq 'hashing' -and $totalBytes -gt 0) {
+                $totalDone = $doneBytes
+                $totalSize = $totalBytes
+            } elseif ($phase -eq 'hashing' -and $total -gt 0) {
+                $totalDone = $scanned
+                $totalSize = $total
             }
-            $position = 0
-            $maximum = 1
-            if ($phase -eq 'hashing' -and $total -gt 0) {
-                $position = ConvertTo-ProgressInt $scanned
-                $maximum = ConvertTo-ProgressInt $total
+            if (-not (Update-SearchProgress $progress $path $fileDone $fileSize $totalDone $totalSize ([string]$Text.searchTitle) $root)) {
+                $cancelled = $true
+                break
             }
-            $continued = $true
-            try { $continued = $progress.Update($position, $maximum, $label, $true) } catch { $continued = $true }
-            if ($continued -eq $false -or (Test-ProgressCancelled $progress)) { $cancelled = $true; break }
-            Start-Sleep -Milliseconds 250
+            Start-Sleep -Milliseconds 200
         }
         if (-not $cancelled) {
             $status = $null
@@ -1218,14 +1261,16 @@ function Wait-ForDuplicateSearch {
             }
         }
     } finally {
-        try { $progress.Close() } catch {}
+        if ($cancelled -and [IO.Directory]::Exists($DataDir)) {
+            try {
+                [IO.File]::WriteAllText((Join-Path $DataDir 'cancel.flag'), 'stop', (New-Object Text.UTF8Encoding $false))
+            } catch { }
+        }
+        Remove-ScanPause $DataDir
+        try { if ($null -ne $progress) { $progress.Close() } } catch { }
     }
     if ($cancelled -or $repair -eq 'cancelled') {
         if ($cancelled) {
-            if ([IO.Directory]::Exists($DataDir)) {
-                $encoding = New-Object Text.UTF8Encoding $false
-                [IO.File]::WriteAllText((Join-Path $DataDir 'cancel.flag'), 'stop', $encoding)
-            }
             Show-SameFilesMessage $Text ([string]$Text.scanCancelled) 'Information'
             return
         }

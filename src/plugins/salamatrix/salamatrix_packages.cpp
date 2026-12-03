@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Dispatch the file-operation progress dialog. | An extension scan can use the copy dialog without the unpack progress window. | | Grok 4.7 |
 // | 2026-12-03 | Keep the file progress dialog alive during an extension action. | A search can report progress on the UI thread and read protected files through the host. | | Grok 4.7 |
 // | 2026-12-03 | Offer file-system actions on empty panel space. | A right-click past the rows had no menu, so Open KillerScan was unreachable. | | Grok 4.7 |
 // | 2026-12-03 | Accept delete and disk import when a manifest asks for them. | Windows Fonts can install a dropped font and uninstall with its own Yes/No dialog. | | Grok 4.7 |
@@ -779,6 +780,8 @@ struct PackageManager::Package
     CSalamanderForOperationsAbstract* Operations;
     UI::IProgressDialog* Progress;
     ULONGLONG ProgressId;
+    void* OperationProgress;
+    ULONGLONG OperationProgressId;
     struct RuntimeDialog
     {
         Package* Owner;
@@ -820,6 +823,8 @@ struct PackageManager::Package
           Operations(NULL),
           Progress(NULL),
           ProgressId(0),
+          OperationProgress(NULL),
+          OperationProgressId(0),
           NextDialogId(1),
           CommandsChanged(FALSE),
           Session(NULL),
@@ -4519,7 +4524,16 @@ void PackageManager::ReleaseDialogs(Package* package)
 
 void PackageManager::ReleaseProgress(Package* package)
 {
-    if (package == NULL || package->Progress == NULL)
+    if (package == NULL)
+        return;
+    if (package->OperationProgress != NULL && General != NULL)
+    {
+        void* session = package->OperationProgress;
+        package->OperationProgress = NULL;
+        package->OperationProgressId = 0;
+        General->CloseOperationProgress(session);
+    }
+    if (package->Progress == NULL)
         return;
     package->Progress->Close();
     if (UI != NULL)
@@ -4614,12 +4628,13 @@ BOOL PackageManager::ExecuteCommand(
     const bool onUiThread = uiThread != 0 && uiThread == GetCurrentThreadId();
     while (session->IsAlive())
     {
-        const bool progressOpen = package->Progress != NULL && package->Progress->IsOpen();
-        const ULONGLONG limit = progressOpen ? 60ULL * 60ULL * 1000ULL
-                                            : static_cast<ULONGLONG>(request.TimeoutMs);
-        if (GetTickCount64() - startedAt >= limit)
+        const bool zipProgressOpen = package->Progress != NULL && package->Progress->IsOpen();
+        const bool operationOpen = package->OperationProgress != NULL;
+        const ULONGLONG limit = zipProgressOpen ? 60ULL * 60ULL * 1000ULL
+                                                : static_cast<ULONGLONG>(request.TimeoutMs);
+        if (!operationOpen && GetTickCount64() - startedAt >= limit)
             break;
-        if (onUiThread && progressOpen)
+        if (onUiThread && zipProgressOpen)
         {
             HWND progress = package->Progress->GetHWND();
             MSG message;
@@ -4634,7 +4649,7 @@ BOOL PackageManager::ExecuteCommand(
                 }
             }
         }
-        session->Pump(progressOpen && onUiThread ? 50 : 250);
+        session->Pump((zipProgressOpen || operationOpen) && onUiThread ? 50 : 250);
     }
 
     if (session->IsAlive())
@@ -5850,7 +5865,9 @@ BOOL WINAPI PackageManager::HostDispatch(
             method == "salamander.fileOperations.createDirectoryPath" ||
             method == "salamander.files.beginElevatedRead" ||
             method == "salamander.files.hash" ||
-            method == "salamander.files.list";
+            method == "salamander.files.list" ||
+            method == "salamander.ui.operationProgress.create" ||
+            method == "salamander.ui.operationProgress.close";
         return owner->General->InvokeOnMainThread(
             HostDispatchOnMainThread, &call,
             interactiveModalCall ? INFINITE : 120000);
@@ -7966,6 +7983,93 @@ BOOL WINAPI PackageManager::HostDispatch(
         return CopyResult(
             std::string("{\"ok\":true,\"icon\":\"") +
                 encodedIcon + "\"}",
+            resultJson, resultCapacity, resultLength);
+    }
+    if (method == "salamander.ui.operationProgress.create" ||
+        method == "salamander.ui.operationProgress.update" ||
+        method == "salamander.ui.operationProgress.paused" ||
+        method == "salamander.ui.operationProgress.cancelled" ||
+        method == "salamander.ui.operationProgress.close")
+    {
+        if (owner->General == NULL)
+            return CopyResult(
+                "{\"ok\":false,\"error\":\"operation progress unavailable\"}",
+                resultJson, resultCapacity, resultLength);
+        if (method == "salamander.ui.operationProgress.create")
+        {
+            owner->ReleaseProgress(package);
+            std::string title;
+            Runtime::Protocol::Json::FindStringMember(payloadJson, "title", &title);
+            void* session = owner->General->OpenOperationProgress(
+                title.empty() ? "Salamatrix" : title.c_str());
+            if (session == NULL)
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"operation progress unavailable\"}",
+                    resultJson, resultCapacity, resultLength);
+            package->OperationProgress = session;
+            package->OperationProgressId = package->OperationProgressId == static_cast<ULONGLONG>(-1)
+                                               ? 1
+                                               : package->OperationProgressId + 1;
+            if (package->OperationProgressId == 0)
+                package->OperationProgressId = 1;
+            char idText[32];
+            _ui64toa_s(package->OperationProgressId, idText, _countof(idText), 10);
+            return CopyResult(
+                std::string("{\"ok\":true,\"progressId\":\"") + idText + "\"}",
+                resultJson, resultCapacity, resultLength);
+        }
+        std::string idText;
+        if (!Runtime::Protocol::Json::FindStringMember(payloadJson, "progressId", &idText))
+            return CopyResult(
+                "{\"ok\":false,\"error\":\"operation progress is not open\"}",
+                resultJson, resultCapacity, resultLength);
+        char* idEnd = NULL;
+        const ULONGLONG progressId = _strtoui64(idText.c_str(), &idEnd, 10);
+        if (idEnd == idText.c_str() || *idEnd != '\0' ||
+            package->OperationProgress == NULL || package->OperationProgressId != progressId)
+            return CopyResult(
+                "{\"ok\":false,\"error\":\"operation progress is not open\"}",
+                resultJson, resultCapacity, resultLength);
+        if (method == "salamander.ui.operationProgress.close")
+        {
+            void* session = package->OperationProgress;
+            package->OperationProgress = NULL;
+            package->OperationProgressId = 0;
+            owner->General->CloseOperationProgress(session);
+            return CopyResult(
+                "{\"ok\":true,\"closed\":true}",
+                resultJson, resultCapacity, resultLength);
+        }
+        if (method == "salamander.ui.operationProgress.paused")
+            return CopyResult(
+                std::string("{\"ok\":true,\"paused\":") +
+                    (owner->General->OperationProgressPaused(package->OperationProgress) ? "true}" : "false}"),
+                resultJson, resultCapacity, resultLength);
+        if (method == "salamander.ui.operationProgress.cancelled")
+            return CopyResult(
+                std::string("{\"ok\":true,\"cancelled\":") +
+                    (owner->General->OperationProgressCancelled(package->OperationProgress) ? "true}" : "false}"),
+                resultJson, resultCapacity, resultLength);
+        std::string operation;
+        std::string source;
+        std::string preposition;
+        std::string target;
+        Runtime::Protocol::Json::FindStringMember(payloadJson, "operation", &operation);
+        Runtime::Protocol::Json::FindStringMember(payloadJson, "source", &source);
+        Runtime::Protocol::Json::FindStringMember(payloadJson, "preposition", &preposition);
+        Runtime::Protocol::Json::FindStringMember(payloadJson, "target", &target);
+        auto quantity = [&](const char* name) -> unsigned __int64 {
+            LONGLONG value = 0;
+            if (!Runtime::Protocol::Json::FindInteger64Member(payloadJson, name, &value) || value < 0)
+                return 0;
+            return static_cast<unsigned __int64>(value);
+        };
+        const BOOL continued = owner->General->UpdateOperationProgress(
+            package->OperationProgress, operation.c_str(), source.c_str(), preposition.c_str(),
+            target.c_str(), quantity("fileDone"), quantity("fileTotal"),
+            quantity("totalDone"), quantity("totalSize"));
+        return CopyResult(
+            std::string("{\"ok\":true,\"continued\":") + (continued ? "true}" : "false}"),
             resultJson, resultCapacity, resultLength);
     }
     if (method == "salamander.ui.progress.create" ||

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require the copy progress dialog for a duplicate search. | The scan must show the current file, both bars, and pause. | | Grok 4.7 |
 # | 2026-12-03 | Require Salamatrix storage for the saved search. | The result must not stay in a private AppData folder. | | Grok 4.7 |
 # | 2026-12-03 | Require the Salamatrix file operation and file icon. | Delete and panel icons must use the framework features other extensions already use. | | Grok 4.7 |
 # | 2026-12-03 | Guard file progress, shared status writes, and protected reads. | A scan must stay visible and must not fail because the panel is reading its status. | | Grok 4.7 |
@@ -69,8 +70,10 @@ def main():
     require(main_script, "function Read-SearchFolders", "one dialog collects one or two folders")
     if "System.Windows.Forms" in main_script or "PickFolder(" in main_script:
         fail("Same Files must use the Salamatrix dialog instead of a private or single-folder picker")
-    require(main_script, "$false, $true, $true",
-            "the search must open the native file progress dialog")
+    require(main_script, "OperationProgress",
+            "the search must open the file-operation progress dialog")
+    require(main_script, "pause.flag",
+            "pause in the progress dialog must reach the scanner")
     require(main_script, "if ($null -eq $progress) { return }",
             "a missing progress dialog must not block the panel")
     require(main_script, "BeginElevatedRead",
@@ -102,6 +105,10 @@ def main():
     require(scan_script, "secondHashes", "a compare keeps only content that exists in both folders")
     require(scan_script, "FileShare]::ReadWrite",
             "status and file reads must allow a concurrent writer")
+    require(scan_script, "pause.flag",
+            "the scanner must wait while the progress dialog is paused")
+    require(scan_script, "fileDone",
+            "the scanner must report progress inside the current file")
     forbid_status_delete(scan_script)
 
     for locale in sorted(LOCALES.glob("*.json")):

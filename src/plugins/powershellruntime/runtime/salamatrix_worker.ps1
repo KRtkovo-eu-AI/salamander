@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Expose the file-operation progress dialog. | PowerShell extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
 # | 2026-12-03 | Expose protected reads and file locks. | PowerShell extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 # | 2026-12-03 | Update and remove file-system rows by id. | PowerShell listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 # | 2026-12-02 | Expose path file operations and icon lookup. | PowerShell extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -525,6 +526,32 @@ $ui | Add-Member ScriptMethod Progress {
     $progress | Add-Member ScriptMethod Close {
         if (-not $this.Closed) {
             [void](Invoke-Host -Method 'salamander.ui.progress.close' -Arguments @{ progressId = $this.ProgressId })
+            $this.Closed = $true
+        }
+    }
+    return $progress
+}
+$ui | Add-Member ScriptMethod OperationProgress {
+    param([string]$Title = 'Salamatrix')
+    $created = Invoke-Host -Method 'salamander.ui.operationProgress.create' -Arguments @{ title = $Title }
+    $progress = [pscustomobject]@{ ProgressId = [string]$created.progressId; Closed = $false }
+    $progress | Add-Member ScriptMethod Update {
+        param([string]$Source = '', [int64]$FileDone = 0, [int64]$FileTotal = 0, [int64]$TotalDone = 0, [int64]$TotalSize = 0, [string]$Operation = '', [string]$Preposition = '', [string]$Target = '')
+        $result = Invoke-Host -Method 'salamander.ui.operationProgress.update' -Arguments @{
+            progressId = $this.ProgressId; source = $Source; fileDone = $FileDone; fileTotal = $FileTotal
+            totalDone = $TotalDone; totalSize = $TotalSize; operation = $Operation; preposition = $Preposition; target = $Target
+        }
+        $result.continued
+    }
+    $progress | Add-Member ScriptMethod IsPaused {
+        (Invoke-Host -Method 'salamander.ui.operationProgress.paused' -Arguments @{ progressId = $this.ProgressId }).paused
+    }
+    $progress | Add-Member ScriptMethod IsCancelled {
+        (Invoke-Host -Method 'salamander.ui.operationProgress.cancelled' -Arguments @{ progressId = $this.ProgressId }).cancelled
+    }
+    $progress | Add-Member ScriptMethod Close {
+        if (-not $this.Closed) {
+            [void](Invoke-Host -Method 'salamander.ui.operationProgress.close' -Arguments @{ progressId = $this.ProgressId })
             $this.Closed = $true
         }
     }

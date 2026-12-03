@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Expose the file-operation progress dialog. | JavaScript extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
 // | 2026-12-03 | Expose protected reads and file locks. | JavaScript extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 // | 2026-12-03 | Update and remove file-system rows by id. | JavaScript listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 // | 2026-12-02 | Expose path file operations and icon lookup. | JavaScript extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -414,9 +415,62 @@ class Progress {
   }
 }
 
+class OperationProgress {
+  constructor(title = "Salamatrix") {
+    this.title = title;
+    this.id = null;
+  }
+
+  async create() {
+    const result = await hostCall("salamander.ui.operationProgress.create", {
+      title: this.title,
+    });
+    this.id = result.progressId;
+    return this;
+  }
+
+  async update(source = "", options = {}) {
+    const values = options && typeof options === "object" ? options : {};
+    const result = await hostCall("salamander.ui.operationProgress.update", {
+      progressId: this.id,
+      source: String(source ?? ""),
+      fileDone: Number(values.fileDone ?? 0),
+      fileTotal: Number(values.fileTotal ?? 0),
+      totalDone: Number(values.totalDone ?? 0),
+      totalSize: Number(values.totalSize ?? 0),
+      operation: String(values.operation ?? ""),
+      preposition: String(values.preposition ?? ""),
+      target: String(values.target ?? ""),
+    });
+    return result.continued !== false;
+  }
+
+  async isPaused() {
+    const result = await hostCall("salamander.ui.operationProgress.paused", {
+      progressId: this.id,
+    });
+    return result.paused === true;
+  }
+
+  async isCancelled() {
+    const result = await hostCall("salamander.ui.operationProgress.cancelled", {
+      progressId: this.id,
+    });
+    return result.cancelled === true;
+  }
+
+  async close() {
+    if (this.id === null) return;
+    await hostCall("salamander.ui.operationProgress.close", { progressId: this.id });
+    this.id = null;
+  }
+}
+
 const ui = {
   progress: async (title = "Salamatrix", total = 0, options = {}) =>
     new Progress(title, total, options).create(),
+  operationProgress: async (title = "Salamatrix") =>
+    new OperationProgress(title).create(),
   messageBox: (message, title = "Salamander", buttons = "OK",
                icon = "Information") =>
     hostCall("salamander.ui.messageBox", {

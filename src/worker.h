@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Let an extension drive the copy progress dialog. | The dialog thread can wait on an external scan and still use pause and both bars. | | Grok 4.7 |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Explain Scan Ahead revision ownership. | Tie broker overwrite evidence to the scanned target. | #731 | GPT-6 |
 // | 2026-11-15 | Explain UAC worker state and dispatch. | Document ownership, consent scope, and incomplete results. | #731 | GPT-6 |
@@ -159,6 +160,7 @@ struct CConvertData // data used by ocConvert
 };
 
 class COperations;
+struct CExternalProgressSnapshot;
 namespace Uac { class PreparedTransfer; class PreparedLeaf; struct MetadataChange; }
 bool BuildBasicMetadataChange(DWORD expected, DWORD desired, const CChangeAttrsData& input,
                               Uac::MetadataChange& change);
@@ -648,6 +650,9 @@ public:
                                    ULONGLONG size, const FILETIME& writeTime, DWORD volumeSerial,
                                    ULONGLONG fileIndex, BOOL identityValid, BOOL existed, const Uac::ArchiveRevision& revision);
 
+    // When set, the worker publishes this snapshot and waits instead of copying.
+    CExternalProgressSnapshot* ExternalProgress;
+
     // for the status line in the progress dialog (Copy and Move only)
     BOOL ShowStatus;       // should the operation status (copy speed, etc.) appear below the second progress bar?
     BOOL IsCopyOperation;  // TRUE = copy, FALSE = move
@@ -836,6 +841,17 @@ HANDLE StartWorker(COperations* script, HWND hDlg, CChangeAttrsData* attrsData,
                    int* summaryProgress);
 
 void FreeScript(COperations* script);
+
+// Opens the copy/move progress dialog. The caller closes the returned snapshot.
+// A failure leaves both the script and the snapshot released.
+CExternalProgressSnapshot* OpenExternalOperationProgress(const char* title);
+BOOL UpdateExternalOperationProgress(CExternalProgressSnapshot* session, const char* operation,
+                                     const char* source, const char* preposition, const char* target,
+                                     unsigned __int64 fileDone, unsigned __int64 fileTotal,
+                                     unsigned __int64 totalDone, unsigned __int64 totalSize);
+BOOL ExternalOperationProgressPaused(CExternalProgressSnapshot* session);
+BOOL ExternalOperationProgressCancelled(CExternalProgressSnapshot* session);
+void CloseExternalOperationProgress(CExternalProgressSnapshot* session);
 
 //
 // File information classes and Io Status block (see NTDDK.H)

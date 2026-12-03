@@ -2,6 +2,7 @@
 -- SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 -- SPDX-License-Identifier: GPL-2.0-or-later
 -- | Date | Summary | Reason | Ticket | Model |
+-- | 2026-12-03 | Expose the file-operation progress dialog. | Lua extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
 -- | 2026-12-03 | Expose protected reads and file locks. | Lua extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 -- | 2026-12-03 | Update and remove file-system rows by id. | Lua listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 -- | 2026-12-02 | Expose path file operations and icon lookup. | Lua extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -755,6 +756,38 @@ function ui.progress(title, total, options)
     function progress.close()
         if not progress.closed then
             host_call("salamander.ui.progress.close", {progressId = progress.id})
+            progress.closed = true
+        end
+    end
+    return progress
+end
+
+function ui.operation_progress(title)
+    local created = host_call("salamander.ui.operationProgress.create", {
+        title = title or "Salamatrix"
+    })
+    local progress = {id = created.progressId, closed = false}
+    function progress.update(source, options)
+        options = options or {}
+        return host_call("salamander.ui.operationProgress.update", {
+            progressId = progress.id, source = source or "",
+            fileDone = options.file_done or 0, fileTotal = options.file_total or 0,
+            totalDone = options.total_done or 0, totalSize = options.total_size or 0,
+            operation = options.operation or "", preposition = options.preposition or "",
+            target = options.target or ""
+        }).continued
+    end
+    function progress.is_paused()
+        return host_call("salamander.ui.operationProgress.paused",
+            {progressId = progress.id}).paused
+    end
+    function progress.is_cancelled()
+        return host_call("salamander.ui.operationProgress.cancelled",
+            {progressId = progress.id}).cancelled
+    end
+    function progress.close()
+        if not progress.closed then
+            host_call("salamander.ui.operationProgress.close", {progressId = progress.id})
             progress.closed = true
         end
     end

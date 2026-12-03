@@ -3,6 +3,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Expose the file-operation progress dialog. | PHP extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
 // | 2026-12-03 | Expose protected reads and file locks. | PHP extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 // | 2026-12-03 | Update and remove file-system rows by id. | PHP listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 // | 2026-12-02 | Expose path file operations and icon lookup. | PHP extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -179,6 +180,10 @@ class SalamatrixUi {
         $r = $this->client->call('salamander.ui.progress.create', $args);
         return new SalamatrixProgress($this->client, (string)$r['progressId']);
     }
+    public function operationProgress($title = 'Salamatrix') {
+        $r = $this->client->call('salamander.ui.operationProgress.create', array('title' => $title));
+        return new SalamatrixOperationProgress($this->client, (string)$r['progressId']);
+    }
     public function dialog($title = 'Salamander', $width = 320, $height = 180, $resizable = false) { $r = $this->client->call('salamander.ui.dialog.create', array('title' => $title, 'width' => (int)$width, 'height' => (int)$height, 'resizable' => (bool)$resizable)); return new SalamatrixDialog($this->client, (string)$r['dialogId']); }
 }
 class SalamatrixProgress {
@@ -205,6 +210,20 @@ class SalamatrixProgress {
     public function setCancelEnabled($enabled) { $this->client->call('salamander.ui.progress.setCancelEnabled', array('progressId' => $this->id, 'enabled' => (bool)$enabled)); }
     public function isCancelled() { $r = $this->client->call('salamander.ui.progress.cancelled', array('progressId' => $this->id)); return !empty($r['cancelled']); }
     public function close() { if (!$this->closed) { $this->client->call('salamander.ui.progress.close', array('progressId' => $this->id)); $this->closed = true; } }
+}
+class SalamatrixOperationProgress {
+    private $client; private $id; private $closed = false;
+    public function __construct($client, $id) { $this->client = $client; $this->id = $id; }
+    public function update($source = '', $fileDone = 0, $fileTotal = 0, $totalDone = 0, $totalSize = 0, $operation = '', $preposition = '', $target = '') {
+        $r = $this->client->call('salamander.ui.operationProgress.update', array(
+            'progressId' => $this->id, 'source' => $source, 'fileDone' => (int)$fileDone, 'fileTotal' => (int)$fileTotal,
+            'totalDone' => (int)$totalDone, 'totalSize' => (int)$totalSize, 'operation' => $operation,
+            'preposition' => $preposition, 'target' => $target));
+        return !isset($r['continued']) || !empty($r['continued']);
+    }
+    public function isPaused() { $r = $this->client->call('salamander.ui.operationProgress.paused', array('progressId' => $this->id)); return !empty($r['paused']); }
+    public function isCancelled() { $r = $this->client->call('salamander.ui.operationProgress.cancelled', array('progressId' => $this->id)); return !empty($r['cancelled']); }
+    public function close() { if (!$this->closed) { $this->client->call('salamander.ui.operationProgress.close', array('progressId' => $this->id)); $this->closed = true; } }
 }
 class SalamatrixClipboard {
     private $client; public function __construct($client) { $this->client = $client; }

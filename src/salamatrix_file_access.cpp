@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Keep the elevated-read lock for the life of the process. | Exit destroyed the static lock and then EndElevatedRead wrote through its debug record. | | Grok 4.7 |
+// | 2026-12-03 | Open the file-operation progress dialog for an extension. | A search needs the copy dialog, with the file name and both progress bars. | | Grok 4.7 |
 // | 2026-12-03 | Include the host plug-in class and leave its progress dialog alone. | Extensions already open the Salamatrix file progress dialog. | | Grok 4.7 |
 // | 2026-12-03 | Let extensions read protected files and see who holds a file. | Same Files can finish a search when a file is locked or needs the UAC broker. | | Grok 4.7 |
 
@@ -8,11 +10,13 @@
 
 #include "plugins.h"
 #include "filelock.h"
+#include "worker.h"
 #include "uacbroker/uacoperations.h"
 
 #include <algorithm>
 #include <bcrypt.h>
 #include <memory>
+#include <new>
 #include <vector>
 
 #pragma comment(lib, "bcrypt.lib")
@@ -42,18 +46,23 @@ struct ElevatedReadState
         LockReady = true;
     }
 
-    ~ElevatedReadState()
-    {
-        delete Session;
-        Session = NULL;
-        if (LockReady)
-            DeleteCriticalSection(&Lock);
-    }
+    // This object is created once on the heap and never destroyed. A
+    // destructor would run during CRT shutdown, delete the critical section,
+    // and the later CSalamanderGeneral destructor would enter that section.
 };
 
-ElevatedReadState& ElevatedState()
+ElevatedReadState* CreateElevatedState()
 {
-    static ElevatedReadState state;
+#pragma push_macro("new")
+#undef new
+    ElevatedReadState* created = new (std::nothrow) ElevatedReadState();
+#pragma pop_macro("new")
+    return created;
+}
+
+ElevatedReadState* TryElevatedState()
+{
+    static ElevatedReadState* state = CreateElevatedState();
     return state;
 }
 
@@ -313,7 +322,10 @@ DWORD CSalamanderGeneral::BeginElevatedRead(const wchar_t* const* roots, int roo
     if (paths.empty())
         return ERROR_INVALID_PARAMETER;
 
-    ElevatedReadState& state = ElevatedState();
+    ElevatedReadState* elevated = TryElevatedState();
+    if (elevated == NULL)
+        return ERROR_NOT_ENOUGH_MEMORY;
+    ElevatedReadState& state = *elevated;
     {
         ElevatedReadGuard guard(state.Lock);
         if (state.Users > 0)
@@ -404,7 +416,10 @@ DWORD CSalamanderGeneral::BeginElevatedRead(const wchar_t* const* roots, int roo
 void CSalamanderGeneral::EndElevatedRead()
 {
     CALL_STACK_MESSAGE1("CSalamanderGeneral::EndElevatedRead()");
-    ElevatedReadState& state = ElevatedState();
+    ElevatedReadState* elevated = TryElevatedState();
+    if (elevated == NULL || !elevated->LockReady)
+        return;
+    ElevatedReadState& state = *elevated;
     ElevatedReadGuard guard(state.Lock);
     if (state.Users > 0)
     {
@@ -455,7 +470,10 @@ DWORD CSalamanderGeneral::ListDirectoryPage(
     if (!NormalizeReadPath(path, normalized))
         return ERROR_INVALID_PARAMETER;
 
-    ElevatedReadState& state = ElevatedState();
+    ElevatedReadState* elevated = TryElevatedState();
+    if (elevated == NULL)
+        return ERROR_NOT_ENOUGH_MEMORY;
+    ElevatedReadState& state = *elevated;
     bool cached = false;
     {
         ElevatedReadGuard guard(state.Lock);
@@ -558,7 +576,10 @@ DWORD CSalamanderGeneral::HashFileSha256(
     if (openError != ERROR_ACCESS_DENIED)
         return openError;
 
-    ElevatedReadState& state = ElevatedState();
+    ElevatedReadState* elevated = TryElevatedState();
+    if (elevated == NULL)
+        return ERROR_NOT_ENOUGH_MEMORY;
+    ElevatedReadState& state = *elevated;
     DWORD sessionError = ERROR_SUCCESS;
     Uac::ListingSession* session = AcquireElevatedSession(state, &sessionError);
     if (session == NULL)
@@ -568,4 +589,41 @@ DWORD CSalamanderGeneral::HashFileSha256(
     const DWORD hashed = HashElevatedFile(session, normalized, hash, size);
     ReleaseElevatedSession(state);
     return hashed;
+}
+
+void* CSalamanderGeneral::OpenOperationProgress(const char* title)
+{
+    CALL_STACK_MESSAGE1("CSalamanderGeneral::OpenOperationProgress()");
+    if (GetMainWindowHWND() == NULL)
+        return NULL;
+    return OpenExternalOperationProgress(title);
+}
+
+BOOL CSalamanderGeneral::UpdateOperationProgress(
+    void* session, const char* operation, const char* source, const char* preposition,
+    const char* target, unsigned __int64 fileDone, unsigned __int64 fileTotal,
+    unsigned __int64 totalDone, unsigned __int64 totalSize)
+{
+    CALL_STACK_MESSAGE1("CSalamanderGeneral::UpdateOperationProgress()");
+    return UpdateExternalOperationProgress(
+        static_cast<CExternalProgressSnapshot*>(session), operation, source, preposition, target,
+        fileDone, fileTotal, totalDone, totalSize);
+}
+
+BOOL CSalamanderGeneral::OperationProgressPaused(void* session)
+{
+    CALL_STACK_MESSAGE1("CSalamanderGeneral::OperationProgressPaused()");
+    return ExternalOperationProgressPaused(static_cast<CExternalProgressSnapshot*>(session));
+}
+
+BOOL CSalamanderGeneral::OperationProgressCancelled(void* session)
+{
+    CALL_STACK_MESSAGE1("CSalamanderGeneral::OperationProgressCancelled()");
+    return ExternalOperationProgressCancelled(static_cast<CExternalProgressSnapshot*>(session));
+}
+
+void CSalamanderGeneral::CloseOperationProgress(void* session)
+{
+    CALL_STACK_MESSAGE1("CSalamanderGeneral::CloseOperationProgress()");
+    CloseExternalOperationProgress(static_cast<CExternalProgressSnapshot*>(session));
 }

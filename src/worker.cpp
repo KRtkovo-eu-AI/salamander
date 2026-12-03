@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Hold the copy worker while an extension reports progress. | The existing dialog shows the file name, both bars, pause, and minimize. | | Grok 4.7 |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-12-02 | Clarify the scoped F5 overwrite comment. | Describe the active path without a historical pilot label. | | GPT-6 |
 // | 2026-12-02 | Record a copy before its first file is transferred. | Killing the process during the operation leaves a record that the next start can resume. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -671,6 +672,7 @@ COperations::COperations(int base, int delta, char* waitInQueueSubject, char* wa
     ConflictProgressNotificationPosted = FALSE;
     OperationSchedulingPolicy = COSP_STORAGE_AWARE;
     OperationSchedulingOverride = COSO_DEFAULT;
+    ExternalProgress = NULL;
     ShowStatus = FALSE;
     IsCopyOperation = FALSE;
     FastMoveUsed = FALSE;
@@ -14684,6 +14686,212 @@ static std::string JournalRememberOpenOperation(COperations* script)
     return keys;
 }
 
+struct CExternalProgressSnapshot
+{
+    CRITICAL_SECTION Lock;
+    HANDLE Closed;
+    volatile LONG Finished;
+    volatile LONG Cancelled;
+    volatile LONG Released;
+    void* PauseEvent;
+    unsigned __int64 FileDone;
+    unsigned __int64 FileTotal;
+    unsigned __int64 TotalDone;
+    unsigned __int64 TotalSize;
+    std::string Operation;
+    std::string Source;
+    std::string Preposition;
+    std::string Target;
+
+    CExternalProgressSnapshot()
+        : Closed(NULL), Finished(0), Cancelled(0), Released(0), PauseEvent(NULL),
+          FileDone(0), FileTotal(0), TotalDone(0), TotalSize(0)
+    {
+        HANDLES(InitializeCriticalSection(&Lock));
+        Closed = HANDLES(CreateEvent(NULL, TRUE, FALSE, NULL));
+    }
+
+    ~CExternalProgressSnapshot()
+    {
+        if (Closed != NULL)
+            HANDLES(CloseHandle(Closed));
+        HANDLES(DeleteCriticalSection(&Lock));
+    }
+};
+
+static void AssignProgressText(std::string& target, const char* text)
+{
+    if (text == NULL)
+    {
+        target.clear();
+        return;
+    }
+    size_t length = strlen(text);
+    if (length > 16384)
+        length = 16384;
+    while (length > 0 && (static_cast<unsigned char>(text[length - 1]) & 0xC0) == 0x80)
+        --length;
+    target.assign(text, length);
+}
+
+static void RunExternalOperationProgress(CExternalProgressSnapshot* progress, HWND hProgressDlg,
+                                         CProgressDlgData& dlgData)
+{
+    if (progress == NULL)
+        return;
+    InterlockedExchangePointer(&progress->PauseEvent, dlgData.WorkerNotSuspended);
+    while (InterlockedCompareExchange(&progress->Finished, 0, 0) == 0 &&
+           (dlgData.CancelWorker == NULL || !*dlgData.CancelWorker))
+    {
+        std::string operation;
+        std::string source;
+        std::string preposition;
+        std::string target;
+        unsigned __int64 fileDone = 0;
+        unsigned __int64 fileTotal = 0;
+        unsigned __int64 totalDone = 0;
+        unsigned __int64 totalSize = 0;
+        HANDLES(EnterCriticalSection(&progress->Lock));
+        operation = progress->Operation;
+        source = progress->Source;
+        preposition = progress->Preposition;
+        target = progress->Target;
+        fileDone = progress->FileDone;
+        fileTotal = progress->FileTotal;
+        totalDone = progress->TotalDone;
+        totalSize = progress->TotalSize;
+        HANDLES(LeaveCriticalSection(&progress->Lock));
+
+        CQuadWord fileCurrent;
+        CQuadWord fileSize;
+        CQuadWord done;
+        CQuadWord total;
+        fileCurrent.SetUI64(fileDone);
+        fileSize.SetUI64(fileTotal);
+        done.SetUI64(totalDone);
+        total.SetUI64(totalSize);
+        SetProgress(hProgressDlg, CaclProg(fileCurrent, fileSize), CaclProg(done, total), dlgData);
+        if (dlgData.CancelWorker != NULL && *dlgData.CancelWorker)
+            break;
+        CProgressData progressData;
+        progressData.Operation = operation.c_str();
+        progressData.Source = source.c_str();
+        progressData.Preposition = preposition.c_str();
+        progressData.Target = target.c_str();
+        SetProgressDialog(hProgressDlg, &progressData, dlgData);
+        if (dlgData.CancelWorker != NULL && *dlgData.CancelWorker)
+            break;
+        if (InterlockedCompareExchange(&progress->Finished, 0, 0) != 0)
+            break;
+        if (dlgData.CancelWorkerEvent != NULL)
+            WaitForSingleObject(dlgData.CancelWorkerEvent, 100);
+    }
+    if (dlgData.CancelWorker != NULL && *dlgData.CancelWorker)
+        InterlockedExchange(&progress->Cancelled, 1);
+    InterlockedExchangePointer(&progress->PauseEvent, NULL);
+}
+
+BOOL StartProgressDialog(COperations* script, const char* caption,
+                         CChangeAttrsData* attrsData, CConvertData* convertData);
+
+CExternalProgressSnapshot* OpenExternalOperationProgress(const char* title)
+{
+#pragma push_macro("new")
+#undef new
+    CExternalProgressSnapshot* progress = new (std::nothrow) CExternalProgressSnapshot();
+    COperations* script = progress != NULL ? new (std::nothrow) COperations(1, 1, NULL, NULL, NULL) : NULL;
+#pragma pop_macro("new")
+    if (progress == NULL || progress->Closed == NULL || script == NULL)
+    {
+        delete script;
+        delete progress;
+        return NULL;
+    }
+    AssignProgressText(progress->Operation, title);
+    script->ExternalProgress = progress;
+    script->ShowStatus = TRUE;
+    script->IsCopyOrMoveOperation = FALSE;
+    if (!StartProgressDialog(script, title != NULL ? title : "", NULL, NULL))
+    {
+        FreeScript(script);
+        delete progress;
+        return NULL;
+    }
+    return progress;
+}
+
+BOOL UpdateExternalOperationProgress(CExternalProgressSnapshot* session, const char* operation,
+                                     const char* source, const char* preposition, const char* target,
+                                     unsigned __int64 fileDone, unsigned __int64 fileTotal,
+                                     unsigned __int64 totalDone, unsigned __int64 totalSize)
+{
+    if (session == NULL || session->Closed == NULL)
+        return FALSE;
+    if (InterlockedCompareExchange(&session->Cancelled, 0, 0) != 0 ||
+        InterlockedCompareExchange(&session->Finished, 0, 0) != 0)
+        return FALSE;
+    HANDLES(EnterCriticalSection(&session->Lock));
+    AssignProgressText(session->Operation, operation);
+    AssignProgressText(session->Source, source);
+    AssignProgressText(session->Preposition, preposition);
+    AssignProgressText(session->Target, target);
+    session->FileDone = fileDone;
+    session->FileTotal = fileTotal;
+    session->TotalDone = totalDone;
+    session->TotalSize = totalSize;
+    HANDLES(LeaveCriticalSection(&session->Lock));
+    return TRUE;
+}
+
+BOOL ExternalOperationProgressPaused(CExternalProgressSnapshot* session)
+{
+    if (session == NULL)
+        return FALSE;
+    HANDLE pause = static_cast<HANDLE>(InterlockedCompareExchangePointer(&session->PauseEvent, NULL, NULL));
+    if (pause == NULL)
+        return FALSE;
+    return WaitForSingleObject(pause, 0) != WAIT_OBJECT_0;
+}
+
+BOOL ExternalOperationProgressCancelled(CExternalProgressSnapshot* session)
+{
+    return session != NULL && InterlockedCompareExchange(&session->Cancelled, 0, 0) != 0;
+}
+
+void CloseExternalOperationProgress(CExternalProgressSnapshot* session)
+{
+    if (session == NULL)
+        return;
+    InterlockedExchange(&session->Finished, 1);
+    HANDLE pause = static_cast<HANDLE>(InterlockedCompareExchangePointer(&session->PauseEvent, NULL, NULL));
+    if (pause != NULL)
+        SetEvent(pause);
+    while (InterlockedCompareExchange(&session->Released, 0, 0) == 0)
+    {
+        HANDLE closed = session->Closed;
+        const DWORD wait = closed != NULL
+                               ? MsgWaitForMultipleObjects(1, &closed, FALSE, 50, QS_ALLINPUT)
+                               : MsgWaitForMultipleObjects(0, NULL, FALSE, 50, QS_ALLINPUT);
+        if (wait == WAIT_OBJECT_0 && closed != NULL)
+        {
+            Sleep(1);
+            continue;
+        }
+        MSG message;
+        while (PeekMessage(&message, NULL, 0, 0, PM_REMOVE))
+        {
+            if (message.message == WM_QUIT)
+            {
+                PostQuitMessage(static_cast<int>(message.wParam));
+                break;
+            }
+            TranslateMessage(&message);
+            DispatchMessage(&message);
+        }
+    }
+    delete session;
+}
+
 unsigned ThreadWorkerBody(void* parameter)
 {
     CALL_STACK_MESSAGE1("ThreadWorkerBody()");
@@ -14735,6 +14943,7 @@ unsigned ThreadWorkerBody(void* parameter)
         !dlgData.PrepareRecycleMasks(errorPos))
         TRACE_E("Error in recycle-bin group mask.");
     COperations* script = data->Script;
+    CExternalProgressSnapshot* external = script != NULL ? script->ExternalProgress : NULL;
     const std::string journalOpenKeys = JournalRememberOpenOperation(script);
     dlgData.AsyncProgressPublication =
         script->CopyMoveConflictMode == CMCM_SCAN_AHEAD;
@@ -14787,6 +14996,8 @@ unsigned ThreadWorkerBody(void* parameter)
                          //---
     SetProgress(hProgressDlg, 0, 0, dlgData);
     script->InitSpeedMeters(FALSE);
+    if (external != NULL)
+        RunExternalOperationProgress(external, hProgressDlg, dlgData);
 
     char lastLantasticCheckRoot[MAX_PATH]; // last path root checked for Lantastic ("" = nothing checked yet)
     lastLantasticCheckRoot[0] = 0;
@@ -14802,7 +15013,7 @@ unsigned ThreadWorkerBody(void* parameter)
     BOOL novellRenamePatch = FALSE; // TRUE when the read-only attribute must be cleared before MoveFile (required on Novell)
     char* tgtBuffer = NULL;         // conversion buffer for ocConvert
     CAsyncCopyParams* asyncPar = NULL;
-    if (buffer != NULL)
+    if (external == NULL && buffer != NULL)
     {
         // prefetch strings so we do not load them for every operation individually (fills the LoadStr buffer quickly + throttles)
         char opStrCopying[50];
@@ -15386,6 +15597,10 @@ unsigned ThreadWorkerBody(void* parameter)
     *dlgData.CancelWorker = Error;                  // if this was triggered by Cancel, make that obvious ...
     SendMessage(hProgressDlg, WM_COMMAND, IDOK, 0); // we're done ...
     WaitForSingleObject(wContinue, INFINITE);       // we need to stop the main thread
+    if (external != NULL && external->Closed != NULL)
+        SetEvent(external->Closed);
+    if (external != NULL)
+        InterlockedExchange(&external->Released, 1); // Close may delete the snapshot after this returns
 
     FreeScript(script); // calls delete, so the main thread cannot be running
 
