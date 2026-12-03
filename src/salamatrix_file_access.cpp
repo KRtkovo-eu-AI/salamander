@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Include the host plug-in class and leave its progress dialog alone. | Extensions already open the Salamatrix file progress dialog. | | Grok 4.7 |
 // | 2026-12-03 | Let extensions read protected files and see who holds a file. | Same Files can finish a search when a file is locked or needs the UAC broker. | | Grok 4.7 |
 
 #include "precomp.h"
 
+#include "plugins.h"
 #include "filelock.h"
 #include "uacbroker/uacoperations.h"
 
@@ -117,17 +119,6 @@ std::wstring ExtendedReadPath(const std::wstring& path)
     return L"\\\\?\\" + path;
 }
 
-bool UserCancelledProgress(CSalamanderGeneral* general)
-{
-    if (general == NULL || general->PanelOperations == NULL || PluginProgressDialog == NULL)
-        return false;
-    HWND mainWindow = general->GetMainWindowHWND();
-    const DWORD uiThread = mainWindow != NULL ? GetWindowThreadProcessId(mainWindow, NULL) : 0;
-    if (uiThread != 0 && uiThread != GetCurrentThreadId())
-        return false;
-    return general->PanelOperations->ProgressAddSize(0, TRUE) == FALSE;
-}
-
 void ClearElevatedSession(ElevatedReadState& state)
 {
     delete state.Session;
@@ -165,7 +156,7 @@ void ReleaseElevatedSession(ElevatedReadState& state)
         ClearElevatedSession(state);
 }
 
-bool HashHandle(HANDLE file, ULONGLONG size, BYTE hash[32], CSalamanderGeneral* general, DWORD* error)
+bool HashHandle(HANDLE file, ULONGLONG size, BYTE hash[32], DWORD* error)
 {
     BCRYPT_ALG_HANDLE algorithm = NULL;
     BCRYPT_HASH_HANDLE hasher = NULL;
@@ -181,12 +172,6 @@ bool HashHandle(HANDLE file, ULONGLONG size, BYTE hash[32], CSalamanderGeneral* 
     bool ok = status >= 0;
     while (ok && offset < size)
     {
-        if (UserCancelledProgress(general))
-        {
-            *error = ERROR_CANCELLED;
-            ok = false;
-            break;
-        }
         const DWORD ask = static_cast<DWORD>(
             std::min<ULONGLONG>(buffer.size(), size - offset));
         DWORD read = 0;
@@ -219,7 +204,7 @@ bool HashHandle(HANDLE file, ULONGLONG size, BYTE hash[32], CSalamanderGeneral* 
 }
 
 DWORD HashElevatedFile(Uac::ListingSession* session, const std::wstring& path,
-                       BYTE hash[32], ULONGLONG* size, CSalamanderGeneral* general)
+                       BYTE hash[32], ULONGLONG* size)
 {
     if (session == NULL || !session->Contains(path))
         return ERROR_ACCESS_DENIED;
@@ -238,12 +223,6 @@ DWORD HashElevatedFile(Uac::ListingSession* session, const std::wstring& path,
     error = ok ? ERROR_SUCCESS : ERROR_GEN_FAILURE;
     while (ok && offset < fileSize)
     {
-        if (UserCancelledProgress(general))
-        {
-            error = ERROR_CANCELLED;
-            ok = false;
-            break;
-        }
         const DWORD ask = static_cast<DWORD>(
             std::min<ULONGLONG>(buffer.size(), fileSize - offset));
         error = session->ReadContent(offset, &buffer[0], ask);
@@ -548,8 +527,6 @@ DWORD CSalamanderGeneral::HashFileSha256(
         *usedElevation = FALSE;
     if (path == NULL || hash == NULL)
         return ERROR_INVALID_PARAMETER;
-    if (UserCancelledProgress(this))
-        return ERROR_CANCELLED;
     std::wstring normalized;
     if (!NormalizeReadPath(path, normalized))
         return ERROR_INVALID_PARAMETER;
@@ -568,7 +545,7 @@ DWORD CSalamanderGeneral::HashFileSha256(
             return error == ERROR_SUCCESS ? ERROR_READ_FAULT : error;
         }
         DWORD error = ERROR_SUCCESS;
-        const bool hashed = HashHandle(raw, static_cast<ULONGLONG>(fileSize.QuadPart), hash, this, &error);
+        const bool hashed = HashHandle(raw, static_cast<ULONGLONG>(fileSize.QuadPart), hash, &error);
         CloseHandle(raw);
         if (!hashed)
             return error == ERROR_SUCCESS ? ERROR_READ_FAULT : error;
@@ -588,7 +565,7 @@ DWORD CSalamanderGeneral::HashFileSha256(
         return sessionError;
     if (usedElevation != NULL)
         *usedElevation = TRUE;
-    const DWORD hashed = HashElevatedFile(session, normalized, hash, size, this);
+    const DWORD hashed = HashElevatedFile(session, normalized, hash, size);
     ReleaseElevatedSession(state);
     return hashed;
 }

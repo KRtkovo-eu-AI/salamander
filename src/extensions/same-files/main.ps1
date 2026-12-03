@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Keep the search result in Salamatrix storage. | The scan cache was a private AppData folder instead of the extension store. | | Grok 4.7 |
+# | 2026-12-03 | Delete copies through the Salamatrix file operation. | The native delete already shows progress and files that are in use. | | Grok 4.7 |
 # | 2026-12-03 | Show file progress and finish protected or locked files. | The search froze, and a status-file lock cancelled the result. | | Grok 4.7 |
 # | 2026-12-03 | Open a native folder dialog and read the other panel. | The prompt row opened Explorer, and Scan other panel ignored a disk folder. | | Grok 4.7 |
 # | 2026-12-03 | Browse duplicate files from a Salamatrix panel. | Folder search, Explorer, and delete keep the Same Files rules. | | Grok 4.7 |
@@ -150,11 +152,150 @@ function ConvertTo-ExtendedPath {
     return '\\?\' + $path
 }
 
-function Get-SameFilesDirectory {
-    $root = [string]$env:LOCALAPPDATA
-    if ([string]::IsNullOrWhiteSpace($root)) { $root = [string]$env:TEMP }
+function Get-ExtensionStorage {
+    if (-not (Test-Path variable:Salamander)) { return $null }
+    return (Get-ObjectProperty $Salamander 'storage')
+}
+
+function Get-StorageText {
+    param([string]$Key)
+    $storage = Get-ExtensionStorage
+    if ($null -eq $storage) { return '' }
+    try { return [string]$storage.Get($Key, '') } catch { return '' }
+}
+
+function Set-StorageValue {
+    param([string]$Key, $Value)
+    $storage = Get-ExtensionStorage
+    if ($null -eq $storage) { return $false }
+    try { $storage.Set($Key, $Value); return $true } catch { return $false }
+}
+
+function Remove-StorageValue {
+    param([string]$Key)
+    $storage = Get-ExtensionStorage
+    if ($null -eq $storage) { return }
+    try { [void]$storage.Remove($Key) } catch {}
+}
+
+function Write-StoredText {
+    param([string]$Name, [string]$Text)
+    $storage = Get-ExtensionStorage
+    if ($null -eq $storage) { return $false }
+    $previous = [int](Get-Number (Get-StorageText ($Name + '.count')))
+    $encoding = [Text.Encoding]::UTF8
+    $bytes = $encoding.GetBytes([string]$Text)
+    $maxBytes = 400 * 12000
+    if ($bytes.Length -gt $maxBytes) {
+        $count = $maxBytes
+        while ($count -gt 0 -and ($bytes[$count - 1] -band 0xC0) -eq 0x80) { $count-- }
+        $text = if ($count -le 0) { '' } else { $encoding.GetString($bytes, 0, $count) }
+        $end = $text.LastIndexOf('},{"hash":')
+        if ($end -ge 0) { $text = $text.Substring(0, $end + 1) + ']}' }
+        $bytes = $encoding.GetBytes($text)
+    }
+    $parts = New-Object System.Collections.Generic.List[string]
+    $offset = 0
+    while ($offset -lt $bytes.Length -and $parts.Count -lt 400) {
+        $take = [Math]::Min(12000, $bytes.Length - $offset)
+        while ($take -gt 1 -and ($offset + $take) -lt $bytes.Length -and
+            ($bytes[$offset + $take] -band 0xC0) -eq 0x80) { $take-- }
+        $parts.Add($encoding.GetString($bytes, $offset, $take))
+        $offset += $take
+    }
+    for ($index = 0; $index -lt $parts.Count; $index++) {
+        if (-not (Set-StorageValue ($Name + '.' + (Format-Count $index)) $parts[$index])) { return $false }
+    }
+    if (-not (Set-StorageValue ($Name + '.count') $parts.Count)) { return $false }
+    for ($index = $parts.Count; $index -lt $previous; $index++) {
+        Remove-StorageValue ($Name + '.' + (Format-Count $index))
+    }
+    return $true
+}
+
+function Read-StoredText {
+    param([string]$Name)
+    $count = [int](Get-Number (Get-StorageText ($Name + '.count')))
+    if ($count -le 0) { return $null }
+    $parts = New-Object System.Collections.Generic.List[string]
+    for ($index = 0; $index -lt $count; $index++) {
+        $parts.Add((Get-StorageText ($Name + '.' + (Format-Count $index))))
+    }
+    return [string]::Join('', $parts.ToArray())
+}
+
+function Read-StoredJson {
+    param([string]$Name)
+    $text = Read-StoredText $Name
+    if ([string]::IsNullOrWhiteSpace($text)) { return $null }
+    try { return ($text | ConvertFrom-Json) } catch { return $null }
+}
+
+function Get-ScanWorkspace {
+    $path = Get-StorageText 'scan.work'
+    if ([string]::IsNullOrWhiteSpace($path)) { return '' }
+    if (-not [IO.Directory]::Exists($path)) {
+        Remove-StorageValue 'scan.work'
+        return ''
+    }
+    return $path
+}
+
+function New-ScanWorkspace {
+    Remove-LegacyScanStore
+    $root = [IO.Path]::GetTempPath()
     if ([string]::IsNullOrWhiteSpace($root)) { return '' }
-    return (Join-Path $root 'Open Samandarin\same-files')
+    $path = Join-Path $root ('same-files-' + [guid]::NewGuid().ToString('n'))
+    [void][IO.Directory]::CreateDirectory($path)
+    if (-not (Set-StorageValue 'scan.work' $path)) {
+        Remove-WorkspaceDirectory $path
+        return ''
+    }
+    return $path
+}
+
+function Remove-LegacyScanStore {
+    $root = [string]$env:LOCALAPPDATA
+    if ([string]::IsNullOrWhiteSpace($root)) { return }
+    $legacy = Join-Path $root 'Open Samandarin\same-files'
+    if (-not [IO.Directory]::Exists($legacy)) { return }
+    try { [IO.Directory]::Delete($legacy, $true) } catch {}
+}
+
+function Publish-ScanWorkspace {
+    param([string]$DataDir)
+    if ([string]::IsNullOrWhiteSpace($DataDir) -or -not [IO.Directory]::Exists($DataDir)) { return $false }
+    $ok = $true
+    foreach ($pair in @(
+            @('status.json', 'status'),
+            @('groups.json', 'groups'),
+            @('omitted.json', 'omitted'))) {
+        $text = Read-SharedText (Join-Path $DataDir $pair[0])
+        if ([string]::IsNullOrWhiteSpace($text)) { continue }
+        if (-not (Write-StoredText $pair[1] $text)) { $ok = $false }
+    }
+    return $ok
+}
+
+function Remove-WorkspaceDirectory {
+    param([string]$DataDir)
+    if ([string]::IsNullOrWhiteSpace($DataDir) -or -not [IO.Directory]::Exists($DataDir)) { return }
+    try { [IO.Directory]::Delete($DataDir, $true) } catch {}
+}
+
+function Close-ScanWorkspace {
+    param([string]$DataDir)
+    if (-not (Publish-ScanWorkspace $DataDir)) { return }
+    Remove-WorkspaceDirectory $DataDir
+    Remove-StorageValue 'scan.work'
+}
+
+function Complete-FinishedWorkspace {
+    $work = Get-ScanWorkspace
+    if ([string]::IsNullOrWhiteSpace($work)) { return }
+    $status = Read-JsonFile (Join-Path $work 'status.json')
+    if (Test-ScanRunning $status $work) { return }
+    Close-ScanWorkspace $work
 }
 
 function Write-AtomicText {
@@ -221,14 +362,30 @@ function Read-JsonFile {
     return $null
 }
 
+function Resolve-ScanDirectory {
+    param([string]$DataDir)
+    if (-not [string]::IsNullOrWhiteSpace($DataDir) -and [IO.Directory]::Exists($DataDir)) { return $DataDir }
+    return (Get-ScanWorkspace)
+}
+
 function Read-ScanStatus {
     param([string]$DataDir)
-    return (Read-JsonFile (Join-Path $DataDir 'status.json'))
+    $directory = Resolve-ScanDirectory $DataDir
+    if (-not [string]::IsNullOrWhiteSpace($directory)) {
+        $document = Read-JsonFile (Join-Path $directory 'status.json')
+        if ($null -ne $document) { return $document }
+    }
+    return (Read-StoredJson 'status')
 }
 
 function Read-DuplicateGroups {
     param([string]$DataDir)
-    return (Read-JsonFile (Join-Path $DataDir 'groups.json'))
+    $directory = Resolve-ScanDirectory $DataDir
+    if (-not [string]::IsNullOrWhiteSpace($directory)) {
+        $document = Read-JsonFile (Join-Path $directory 'groups.json')
+        if ($null -ne $document) { return $document }
+    }
+    return (Read-StoredJson 'groups')
 }
 
 function Write-ScanStatusFile {
@@ -244,7 +401,11 @@ function Write-ScanStatusFile {
         pid = $ProcessId
         message = (Limit-Utf8Text ([string]$Message) 400)
     }
-    Write-AtomicText (Join-Path $DataDir 'status.json') ($payload | ConvertTo-Json -Compress)
+    $json = $payload | ConvertTo-Json -Compress
+    if (-not [string]::IsNullOrWhiteSpace($DataDir) -and [IO.Directory]::Exists($DataDir)) {
+        Write-AtomicText (Join-Path $DataDir 'status.json') $json
+    }
+    [void](Write-StoredText 'status' $json)
 }
 
 function Write-GroupsFile {
@@ -265,7 +426,10 @@ function Write-GroupsFile {
     }
     $json = '{"root":' + $rootJson + ',"groups":[' +
         [string]::Join(',', $items.ToArray()) + ']}'
-    Write-AtomicText (Join-Path $DataDir 'groups.json') $json
+    if (-not [string]::IsNullOrWhiteSpace($DataDir) -and [IO.Directory]::Exists($DataDir)) {
+        Write-AtomicText (Join-Path $DataDir 'groups.json') $json
+    }
+    [void](Write-StoredText 'groups' $json)
 }
 
 function Test-ScanRunning {
@@ -462,6 +626,7 @@ function Format-Count {
 
 function Show-DuplicateListing {
     param([string]$DataDir, [string]$GroupId, $Text)
+    Complete-FinishedWorkspace
     $items = New-Object System.Collections.Generic.List[object]
     $status = $null
     $document = $null
@@ -669,7 +834,7 @@ function Read-SearchFolders {
     if (-not (Test-FolderExists $initial)) {
         $previous = ''
         try {
-            $status = Read-ScanStatus (Get-SameFilesDirectory)
+            $status = Read-ScanStatus ''
             $previous = [string](Get-ObjectProperty $status 'root')
         } catch { $previous = '' }
         $split = $previous.IndexOf('|')
@@ -757,25 +922,6 @@ function ConvertTo-ProgressInt {
     if ($Value -lt 0) { return 0 }
     if ($Value -gt 2147483647) { return 2147483647 }
     return [int]$Value
-}
-
-function Get-IoKind {
-    param($ErrorRecord)
-    $exception = $null
-    if ($ErrorRecord -is [System.Exception]) { $exception = $ErrorRecord }
-    elseif ($null -ne $ErrorRecord) { $exception = $ErrorRecord.Exception }
-    $current = $exception
-    while ($null -ne $current) {
-        if ($current -is [UnauthorizedAccessException]) { return 'denied' }
-        if ($current -is [IO.IOException]) {
-            $code = 0
-            try { $code = [int]($current.HResult -band 0xFFFF) } catch { $code = 0 }
-            if ($code -eq 5) { return 'denied' }
-            if ($code -eq 32 -or $code -eq 33) { return 'locked' }
-        }
-        $current = $current.InnerException
-    }
-    return 'other'
 }
 
 function Get-HostError {
@@ -1030,7 +1176,7 @@ function Wait-ForDuplicateSearch {
     param([string]$DataDir, $Text, $Process, $Roots)
     $progress = $null
     try {
-        $progress = $Salamander.ui.Progress([string]$Text.searchTitle, 0, $false, $true, $true)
+        $progress = $Salamander.ui.Progress([string]$Text.searchTitle, 0, $false, $true, $true, -1)
     } catch { $progress = $null }
     if ($null -eq $progress) { return }
     $cancelled = $false
@@ -1076,8 +1222,10 @@ function Wait-ForDuplicateSearch {
     }
     if ($cancelled -or $repair -eq 'cancelled') {
         if ($cancelled) {
-            $encoding = New-Object Text.UTF8Encoding $false
-            [IO.File]::WriteAllText((Join-Path $DataDir 'cancel.flag'), 'stop', $encoding)
+            if ([IO.Directory]::Exists($DataDir)) {
+                $encoding = New-Object Text.UTF8Encoding $false
+                [IO.File]::WriteAllText((Join-Path $DataDir 'cancel.flag'), 'stop', $encoding)
+            }
             Show-SameFilesMessage $Text ([string]$Text.scanCancelled) 'Information'
             return
         }
@@ -1094,6 +1242,7 @@ function Wait-ForDuplicateSearch {
         Show-SameFilesMessage $Text (Format-Text ([string]$Text.scanComplete) @((Format-Count $count))) 'Information'
         if ($repair -ne 'cancelled') {
             $omitted = Read-JsonFile (Join-Path $DataDir 'omitted.json')
+            if ($null -eq $omitted) { $omitted = Read-StoredJson 'omitted' }
             $locked = @(ConvertTo-ItemArray (Get-ObjectProperty $omitted 'lockedFiles'))
             $names = New-Object System.Collections.Generic.List[string]
             foreach ($path in $locked) {
@@ -1122,21 +1271,23 @@ function Wait-ForDuplicateSearch {
             'failed' 'failed' 0 0 ([string]$Text.scanCancelled) 0
         Show-SameFilesMessage $Text (Format-Text ([string]$Text.scanFailed) @([string]$Text.scanCancelled)) 'Error'
     }
+    $finished = $true
+    try { if ($null -ne $Process) { $finished = [bool]$Process.HasExited } } catch { $finished = $true }
+    if ($finished) { Close-ScanWorkspace $DataDir }
 }
 
 function Start-DuplicateSearch {
     param($Roots, $Text)
-    $dataDir = Get-SameFilesDirectory
-    if ([string]::IsNullOrWhiteSpace($dataDir)) {
-        Show-SameFilesMessage $Text (Format-Text ([string]$Text.scanFailed) @('TEMP')) 'Error'
-        return
-    }
-    if (-not [IO.Directory]::Exists($dataDir)) {
-        [void][IO.Directory]::CreateDirectory($dataDir)
-    }
+    Complete-FinishedWorkspace
+    $dataDir = Get-ScanWorkspace
     $status = Read-ScanStatus $dataDir
     if (Test-ScanRunning $status $dataDir) {
         Show-SameFilesMessage $Text ([string]$Text.alreadyRunning) 'Information'
+        return
+    }
+    if ([string]::IsNullOrWhiteSpace($dataDir)) { $dataDir = New-ScanWorkspace }
+    if ([string]::IsNullOrWhiteSpace($dataDir)) {
+        Show-SameFilesMessage $Text (Format-Text ([string]$Text.scanFailed) @('TEMP')) 'Error'
         return
     }
     $normalized = New-Object System.Collections.Generic.List[string]
@@ -1187,7 +1338,8 @@ function Start-DuplicateSearch {
 
 function Stop-DuplicateSearch {
     param($Text)
-    $dataDir = Get-SameFilesDirectory
+    Complete-FinishedWorkspace
+    $dataDir = Get-ScanWorkspace
     $status = Read-ScanStatus $dataDir
     if (-not (Test-ScanRunning $status $dataDir)) {
         Show-SameFilesMessage $Text ([string]$Text.notRunning) 'Information'
@@ -1230,19 +1382,32 @@ function Show-DuplicatePreview {
     }
 }
 
-function Remove-DuplicateFile {
-    param([string]$Path)
-    $extended = ConvertTo-ExtendedPath $Path
-    $info = New-Object IO.FileInfo $extended
-    if (-not $info.Exists) { return $false }
-    if ($info.IsReadOnly) { $info.IsReadOnly = $false }
-    [IO.File]::Delete($extended)
-    return $true
+function Remove-FrameworkCopies {
+    param([string[]]$Paths)
+    $operations = Get-ObjectProperty $Salamander 'file_operations'
+    if ($null -eq $operations) { return 'missing' }
+    $stored = New-Object System.Collections.Generic.List[string]
+    foreach ($path in $Paths) {
+        $display = ConvertTo-StoredPath ([string]$path)
+        if (-not [string]::IsNullOrWhiteSpace($display)) { [void]$stored.Add($display) }
+    }
+    for ($offset = 0; $offset -lt $stored.Count; $offset += 1024) {
+        $count = [Math]::Min(1024, $stored.Count - $offset)
+        $batch = New-Object string[] $count
+        $stored.CopyTo($offset, $batch, 0, $count)
+        $result = $null
+        try { $result = $operations.DeletePaths($batch, $false) } catch { return 'error' }
+        $code = [string](Get-ObjectProperty $result 'result')
+        if ($code -eq 'cancel') { return 'cancel' }
+        if ($code -ne 'ok') { return 'error' }
+    }
+    return 'ok'
 }
 
 function Remove-ExtraCopies {
     param($Text)
-    $dataDir = Get-SameFilesDirectory
+    Complete-FinishedWorkspace
+    $dataDir = Get-ScanWorkspace
     $status = Read-ScanStatus $dataDir
     if (Test-ScanRunning $status $dataDir) {
         Show-SameFilesMessage $Text ([string]$Text.busy) 'Information'
@@ -1274,29 +1439,30 @@ function Remove-ExtraCopies {
         (Format-Text ([string]$Text.confirmDelete) @($decision.Paths.Count, ([string]::Join("`n", $lines.ToArray())))),
         [string]$Text.errorTitle, 'YesNo', 'Question')
     if ($answer -ne 6) { return }
+    $outcome = Remove-FrameworkCopies @($decision.Paths)
     $removed = New-Object System.Collections.Generic.List[string]
-    $otherFailure = $false
-    $lockNames = New-Object System.Collections.Generic.List[string]
     foreach ($path in $decision.Paths) {
-        $deleted = $false
-        $lockedThis = $false
-        try { $deleted = [bool](Remove-DuplicateFile ([string]$path)) }
-        catch {
-            $deleted = $false
-            if ((Get-IoKind $_) -eq 'locked') {
-                $lockedThis = $true
-                foreach ($holder in (Get-LockHolderNames ([string]$path))) {
-                    if ($lockNames.Count -ge 3) { break }
-                    $lockNames.Add([string]$holder)
-                }
-                if ($lockNames.Count -eq 0) {
-                    $file = [IO.Path]::GetFileName([string]$path)
-                    if (-not [string]::IsNullOrWhiteSpace($file)) { $lockNames.Add($file) }
-                }
-            } else { $otherFailure = $true }
+        $display = ConvertTo-StoredPath ([string]$path)
+        $stillThere = $false
+        try { $stillThere = [IO.File]::Exists((ConvertTo-ExtendedPath $display)) } catch { $stillThere = $true }
+        if (-not $stillThere) { $removed.Add([string]$path) }
+    }
+    if ($removed.Count -eq 0) {
+        if ($outcome -eq 'cancel') { return }
+        $names = New-Object System.Collections.Generic.List[string]
+        foreach ($path in $decision.Paths) {
+            if ($names.Count -ge 3) { break }
+            foreach ($holder in (Get-LockHolderNames ([string]$path))) {
+                if ($names.Count -ge 3) { break }
+                $names.Add([string]$holder)
+            }
         }
-        if ($deleted) { $removed.Add([string]$path) }
-        elseif (-not $lockedThis) { $otherFailure = $true }
+        if ($names.Count -gt 0) {
+            Show-SameFilesMessage $Text (Format-Text ([string]$Text.lockedFiles) @(([string]::Join(', ', $names.ToArray())))) 'Warning'
+        } else {
+            Show-SameFilesMessage $Text ([string]$Text.deleteIncomplete) 'Warning'
+        }
+        return
     }
     $remaining = New-Object System.Collections.Generic.List[object]
     $gone = @{}
@@ -1320,10 +1486,7 @@ function Remove-ExtraCopies {
     if ($decision.KeptGroup) {
         Show-SameFilesMessage $Text ([string]$Text.keptLastCopy) 'Information'
     }
-    if ($lockNames.Count -gt 0) {
-        Show-SameFilesMessage $Text (Format-Text ([string]$Text.lockedFiles) @(([string]::Join(', ', $lockNames.ToArray())))) 'Warning'
-    }
-    if ($otherFailure) {
+    if ($outcome -ne 'cancel' -and $removed.Count -lt @($decision.Paths).Count) {
         Show-SameFilesMessage $Text ([string]$Text.deleteIncomplete) 'Warning'
     }
 }
@@ -1333,7 +1496,7 @@ if (-not (Test-Path variable:Salamander)) { return }
 $handler = [string]$Salamander.command_handler
 $resource = Get-SameFilesResource (Get-HostLocale)
 $text = $resource.strings
-$dataDir = Get-SameFilesDirectory
+$dataDir = Get-ScanWorkspace
 
 if ($handler -eq 'scanFolder') {
     $status = Read-ScanStatus $dataDir

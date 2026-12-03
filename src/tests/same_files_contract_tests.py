@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require Salamatrix storage for the saved search. | The result must not stay in a private AppData folder. | | Grok 4.7 |
+# | 2026-12-03 | Require the Salamatrix file operation and file icon. | Delete and panel icons must use the framework features other extensions already use. | | Grok 4.7 |
 # | 2026-12-03 | Guard file progress, shared status writes, and protected reads. | A scan must stay visible and must not fail because the panel is reading its status. | | Grok 4.7 |
 # | 2026-12-03 | Guard the Same Files folder dialog and two-folder compare. | A prompt row opened Explorer, and the other panel was reported as not a disk folder. | | Grok 4.7 |
 """Same Files asks for folders in a Salamatrix dialog and compares two trees."""
@@ -75,6 +77,24 @@ def main():
             "protected files must use one elevated read")
     if "files.read" not in capabilities:
         fail("Same Files cannot read protected files without files.read")
+    if "file-operations" not in capabilities:
+        fail("Same Files must delete through the Salamatrix file operation")
+    if "icons" not in capabilities:
+        fail("Same Files must use the Salamatrix file icon feature")
+    if "storage" not in capabilities:
+        fail("Same Files must keep its result in Salamatrix storage")
+    require(main_script, "function Write-StoredText",
+            "the saved search must use Salamatrix storage")
+    require(main_script, "GetTempPath",
+            "the scanner scratch folder must be temporary")
+    if "Get-SameFilesDirectory" in main_script:
+        fail("Same Files must not keep a private AppData directory")
+    require(main_script, "file_operations",
+            "delete must use the Salamatrix file operation")
+    require(main_script, "DeletePaths",
+            "delete must use the explicit-path file operation")
+    require(main_script, "fileIcon",
+            "panel rows must use the Salamatrix file icon")
     forbid_status_delete(main_script)
 
     scan_script = (EXTENSION / "scan.ps1").read_text(encoding="utf-8")

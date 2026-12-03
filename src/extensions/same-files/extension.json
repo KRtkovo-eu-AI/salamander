@@ -16,7 +16,7 @@
   },
   "icon": "icon.svg",
   "iconDark": "icon-dark.svg",
-  "capabilities": ["file-system", "panels.read", "panels.write", "ui.dialogs", "files.read"],
+  "capabilities": ["file-system", "panels.read", "panels.write", "ui.dialogs", "files.read", "file-operations", "icons", "storage"],
   "events": [],
   "commands": [{
     "id": "SameFiles.open",
