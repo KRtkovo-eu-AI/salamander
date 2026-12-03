@@ -47,7 +47,7 @@
     "scanCancelled": "Pretraga je otkazana.",
     "scanFailed": "Pretraga je zaustavljena: {0}",
     "confirmDelete": "Izbrisati {0} suvišnih kopija?\n{1}",
-    "nothingToDelete": "Otvorite grupu i odaberite suvišne kopije za brisanje.",
+    "nothingToDelete": "Odaberite suvišne kopije za brisanje.",
     "keptLastCopy": "Od svake datoteke zadržana je barem jedna kopija.",
     "deleteDone": "Brisanje je gotovo. Izbrisano je {0} datoteka.",
     "deleteIncomplete": "Neke datoteke nije bilo moguće izbrisati.",

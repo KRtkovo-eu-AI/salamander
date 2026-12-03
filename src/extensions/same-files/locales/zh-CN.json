@@ -47,7 +47,7 @@
     "scanCancelled": "搜索已取消。",
     "scanFailed": "搜索已停止: {0}",
     "confirmDelete": "删除 {0} 个多余副本?\n{1}",
-    "nothingToDelete": "打开一个分组，然后选择要删除的多余副本。",
+    "nothingToDelete": "选择要删除的多余副本。",
     "keptLastCopy": "每个文件都至少保留了一个副本。",
     "deleteDone": "删除完成。已删除 {0} 个文件。",
     "deleteIncomplete": "有些文件无法删除。",

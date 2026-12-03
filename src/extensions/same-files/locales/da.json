@@ -47,7 +47,7 @@
     "scanCancelled": "Søgningen blev annulleret.",
     "scanFailed": "Søgningen stoppede: {0}",
     "confirmDelete": "Slet {0} ekstra kopier?\n{1}",
-    "nothingToDelete": "Åbn en gruppe, og vælg de ekstra kopier der skal slettes.",
+    "nothingToDelete": "Vælg de ekstra kopier der skal slettes.",
     "keptLastCopy": "Mindst én kopi af hver fil blev beholdt.",
     "deleteDone": "Sletningen er færdig. {0} filer blev slettet.",
     "deleteIncomplete": "Nogle filer kunne ikke slettes.",

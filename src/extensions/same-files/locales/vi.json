@@ -47,7 +47,7 @@
     "scanCancelled": "Tìm kiếm đã bị hủy.",
     "scanFailed": "Tìm kiếm đã dừng: {0}",
     "confirmDelete": "Xóa {0} bản sao thừa?\n{1}",
-    "nothingToDelete": "Mở một nhóm và chọn các bản sao thừa sẽ xóa.",
+    "nothingToDelete": "Chọn các bản sao thừa sẽ xóa.",
     "keptLastCopy": "Mỗi tệp được giữ lại ít nhất một bản sao.",
     "deleteDone": "Xóa hoàn tất. Đã xóa {0} tệp.",
     "deleteIncomplete": "Không xóa được một số tệp.",

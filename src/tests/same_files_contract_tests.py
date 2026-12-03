@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require a flat duplicate list and a sampled hash. | The panel must show every copy, and a shared prefix must not count as the same file. | | Grok 4.7 |
 # | 2026-12-03 | Require the copy progress dialog for a duplicate search. | The scan must show the current file, both bars, and pause. | | Grok 4.7 |
 # | 2026-12-03 | Require Salamatrix storage for the saved search. | The result must not stay in a private AppData folder. | | Grok 4.7 |
 # | 2026-12-03 | Require the Salamatrix file operation and file icon. | Delete and panel icons must use the framework features other extensions already use. | | Grok 4.7 |
@@ -109,7 +110,29 @@ def main():
             "the scanner must wait while the progress dialog is paused")
     require(scan_script, "fileDone",
             "the scanner must report progress inside the current file")
+    require(scan_script, "$script:PartialBytes",
+            "the scanner must sample a file before reading all of it")
+    require(scan_script, "$script:HashBuffer",
+            "the scanner must reuse one hash buffer")
+    require(scan_script, "FindFirstFileExW",
+            "directory listing must read each file name and size once")
+    hasher = function_source(scan_script, "Get-ContentHash")
+    if "New-Object byte[] 1048576" in hasher or "$sha.Dispose()" in hasher:
+        fail("each file must not allocate or destroy its own hash")
+    if ".Initialize()" not in hasher:
+        fail("the shared hash must be reset for every file")
     forbid_status_delete(scan_script)
+    listing = function_source(main_script, "Show-DuplicateListing")
+    rows = function_source(main_script, "Add-ListedDuplicateFiles")
+    if "-Directory $true" in listing:
+        fail("duplicate copies must be separate files, not one folder per set")
+    if "'f~' +" not in rows:
+        fail("every copy needs its own panel id")
+    running = listing.find("$state -eq 'running'")
+    listed = listing.find("$listed = ConvertTo-ItemArray")
+    early = listing.find("\n        return", running)
+    if running < 0 or listed < 0 or early < 0 or early > listed:
+        fail("a running search must keep the status row until every copy can be listed")
 
     for locale in sorted(LOCALES.glob("*.json")):
         document = json.loads(locale.read_text(encoding="utf-8-sig"))
@@ -156,6 +179,31 @@ def main():
         held = read_groups(data)
         if len(held) != 1 or set(names(held[0])) != {"same.txt", "pair.txt"}:
             fail(f"a shared status file should not stop the scan, got {held}")
+        prefix = b"P" * 65536
+        wide = folder / "wide"
+        other = folder / "wide-right"
+        wide.mkdir()
+        other.mkdir()
+        (wide / "same-a.bin").write_bytes(prefix + b"SAME")
+        (wide / "same-b.bin").write_bytes(prefix + b"SAME")
+        (wide / "full-a.bin").write_bytes(prefix + b"AAA")
+        (wide / "full-b.bin").write_bytes(prefix + b"BBB")
+        (wide / "only.bin").write_bytes(prefix + b"ONLY")
+        run_scan(data, [str(wide)])
+        sampled = read_groups(data)
+        if len(sampled) != 1 or set(names(sampled[0])) != {"same-a.bin", "same-b.bin"}:
+            fail(f"a shared prefix must not hide a different ending, got {sampled}")
+        (other / "same-c.bin").write_bytes(prefix + b"SAME")
+        (other / "tail.bin").write_bytes(prefix + b"AAA")
+        run_scan(data, [str(wide), str(other)])
+        compared_wide = read_groups(data)
+        found = {frozenset(names(group)) for group in compared_wide}
+        expected = {
+            frozenset({"same-a.bin", "same-b.bin", "same-c.bin"}),
+            frozenset({"full-a.bin", "tail.bin"}),
+        }
+        if found != expected:
+            fail(f"two folders must compare full contents after the sample, got {compared_wide}")
     print("PASS: Same Files folder dialog and compare")
     return 0
 

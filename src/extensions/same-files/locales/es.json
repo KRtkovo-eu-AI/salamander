@@ -47,7 +47,7 @@
     "scanCancelled": "La búsqueda se canceló.",
     "scanFailed": "La búsqueda se detuvo: {0}",
     "confirmDelete": "¿Eliminar {0} copias de más?\n{1}",
-    "nothingToDelete": "Abra un grupo y elija las copias de más que se eliminarán.",
+    "nothingToDelete": "Seleccione las copias de más que se eliminarán.",
     "keptLastCopy": "Se conservó al menos una copia de cada archivo.",
     "deleteDone": "Eliminación completa. Se eliminaron {0} archivos.",
     "deleteIncomplete": "No se pudieron eliminar algunos archivos.",

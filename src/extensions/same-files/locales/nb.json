@@ -47,7 +47,7 @@
     "scanCancelled": "Søket ble avbrutt.",
     "scanFailed": "Søket stoppet: {0}",
     "confirmDelete": "Slette {0} ekstra kopier?\n{1}",
-    "nothingToDelete": "Åpne en gruppe og velg de ekstra kopiene som skal slettes.",
+    "nothingToDelete": "Velg de ekstra kopiene som skal slettes.",
     "keptLastCopy": "Minst én kopi av hver fil ble beholdt.",
     "deleteDone": "Slettingen er fullført. {0} filer ble slettet.",
     "deleteIncomplete": "Noen filer kunne ikke slettes.",

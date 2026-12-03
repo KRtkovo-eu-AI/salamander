@@ -47,7 +47,7 @@
     "scanCancelled": "Paieška atšaukta.",
     "scanFailed": "Paieška sustojo: {0}",
     "confirmDelete": "Naikinti perteklines kopijas ({0})?\n{1}",
-    "nothingToDelete": "Atidarykite grupę ir pasirinkite naikintinas perteklines kopijas.",
+    "nothingToDelete": "Pasirinkite naikintinas perteklines kopijas.",
     "keptLastCopy": "Kiekvieno failo palikta bent viena kopija.",
     "deleteDone": "Naikinimas baigtas. Panaikinta failų: {0}.",
     "deleteIncomplete": "Kai kurių failų nepavyko panaikinti.",

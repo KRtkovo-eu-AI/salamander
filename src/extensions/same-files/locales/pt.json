@@ -47,7 +47,7 @@
     "scanCancelled": "A pesquisa foi cancelada.",
     "scanFailed": "A pesquisa parou: {0}",
     "confirmDelete": "Excluir {0} cópias extras?\n{1}",
-    "nothingToDelete": "Abra um grupo e escolha as cópias extras a excluir.",
+    "nothingToDelete": "Selecione as cópias extras a excluir.",
     "keptLastCopy": "Pelo menos uma cópia de cada arquivo foi mantida.",
     "deleteDone": "Exclusão concluída. {0} arquivos foram excluídos.",
     "deleteIncomplete": "Alguns arquivos não puderam ser excluídos.",

@@ -47,7 +47,7 @@
     "scanCancelled": "Arama iptal edildi.",
     "scanFailed": "Arama durdu: {0}",
     "confirmDelete": "{0} fazla kopya silinsin mi?\n{1}",
-    "nothingToDelete": "Bir grup açın ve silinecek fazla kopyaları seçin.",
+    "nothingToDelete": "Silinecek fazla kopyaları seçin.",
     "keptLastCopy": "Her dosyadan en az bir kopya saklandı.",
     "deleteDone": "Silme tamamlandı. {0} dosya silindi.",
     "deleteIncomplete": "Bazı dosyalar silinemedi.",

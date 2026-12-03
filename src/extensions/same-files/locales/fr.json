@@ -47,7 +47,7 @@
     "scanCancelled": "La recherche a été annulée.",
     "scanFailed": "La recherche s'est arrêtée : {0}",
     "confirmDelete": "Supprimer {0} copies en trop ?\n{1}",
-    "nothingToDelete": "Ouvrez un groupe et choisissez les copies en trop à supprimer.",
+    "nothingToDelete": "Sélectionnez les copies en trop à supprimer.",
     "keptLastCopy": "Au moins une copie de chaque fichier a été conservée.",
     "deleteDone": "Suppression terminée. {0} fichiers supprimés.",
     "deleteIncomplete": "Certains fichiers n'ont pas pu être supprimés.",

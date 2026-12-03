@@ -47,7 +47,7 @@
     "scanCancelled": "Iskanje je bilo preklicano.",
     "scanFailed": "Iskanje se je ustavilo: {0}",
     "confirmDelete": "Izbrišem {0} odvečnih kopij?\n{1}",
-    "nothingToDelete": "Odprite skupino in izberite odvečne kopije za brisanje.",
+    "nothingToDelete": "Izberite odvečne kopije za brisanje.",
     "keptLastCopy": "Od vsake datoteke je ostala vsaj ena kopija.",
     "deleteDone": "Brisanje je končano. Izbrisanih je {0} datotek.",
     "deleteIncomplete": "Nekaterih datotek ni bilo mogoče izbrisati.",

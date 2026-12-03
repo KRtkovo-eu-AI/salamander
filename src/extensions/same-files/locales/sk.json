@@ -47,7 +47,7 @@
     "scanCancelled": "Hľadanie bolo zrušené.",
     "scanFailed": "Hľadanie sa zastavilo: {0}",
     "confirmDelete": "Zmazať {0} kópií navyše?\n{1}",
-    "nothingToDelete": "Otvorte skupinu a vyberte kópie navyše, ktoré sa majú zmazať.",
+    "nothingToDelete": "Vyberte kópie navyše, ktoré sa majú zmazať.",
     "keptLastCopy": "Z každého súboru zostala aspoň jedna kópia.",
     "deleteDone": "Mazanie je hotové. Zmazaných {0} súborov.",
     "deleteIncomplete": "Niektoré súbory sa nepodarilo zmazať.",

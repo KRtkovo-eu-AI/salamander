@@ -47,7 +47,7 @@
     "scanCancelled": "The search was cancelled.",
     "scanFailed": "The search stopped: {0}",
     "confirmDelete": "Delete {0} extra copies?\n{1}",
-    "nothingToDelete": "Open a group and choose the extra copies to delete.",
+    "nothingToDelete": "Select the extra copies to delete.",
     "keptLastCopy": "At least one copy of each file was kept.",
     "deleteDone": "Deletion complete. Deleted {0} files.",
     "deleteIncomplete": "Some files could not be deleted.",

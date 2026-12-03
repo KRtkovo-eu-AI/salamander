@@ -47,7 +47,7 @@
     "scanCancelled": "Căutarea a fost anulată.",
     "scanFailed": "Căutarea s-a oprit: {0}",
     "confirmDelete": "Ștergeți {0} copii în plus?\n{1}",
-    "nothingToDelete": "Deschideți un grup și alegeți copiile în plus care vor fi șterse.",
+    "nothingToDelete": "Selectați copiile în plus care vor fi șterse.",
     "keptLastCopy": "A fost păstrată cel puțin o copie a fiecărui fișier.",
     "deleteDone": "Ștergerea s-a încheiat. Au fost șterse {0} fișiere.",
     "deleteIncomplete": "Unele fișiere nu au putut fi șterse.",

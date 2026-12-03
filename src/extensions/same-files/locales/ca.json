@@ -47,7 +47,7 @@
     "scanCancelled": "La cerca s'ha cancel·lat.",
     "scanFailed": "La cerca s'ha aturat: {0}",
     "confirmDelete": "Voleu suprimir {0} còpies de més?\n{1}",
-    "nothingToDelete": "Obriu un grup i trieu les còpies de més que es suprimiran.",
+    "nothingToDelete": "Trieu les còpies de més que es suprimiran.",
     "keptLastCopy": "S'ha conservat almenys una còpia de cada fitxer.",
     "deleteDone": "Supressió completa. S'han suprimit {0} fitxers.",
     "deleteIncomplete": "No s'han pogut suprimir alguns fitxers.",

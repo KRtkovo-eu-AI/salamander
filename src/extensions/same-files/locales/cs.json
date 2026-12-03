@@ -47,7 +47,7 @@
     "scanCancelled": "Hledání bylo zrušeno.",
     "scanFailed": "Hledání se zastavilo: {0}",
     "confirmDelete": "Smazat {0} kopií navíc?\n{1}",
-    "nothingToDelete": "Otevřete skupinu a vyberte kopie navíc, které se mají smazat.",
+    "nothingToDelete": "Vyberte kopie navíc, které se mají smazat.",
     "keptLastCopy": "Od každého souboru zůstala aspoň jedna kopie.",
     "deleteDone": "Mazání je hotové. Smazáno {0} souborů.",
     "deleteIncomplete": "Některé soubory se nepodařilo smazat.",

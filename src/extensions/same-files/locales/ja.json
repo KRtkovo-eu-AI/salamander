@@ -47,7 +47,7 @@
     "scanCancelled": "検索は取り消されました。",
     "scanFailed": "検索が停止しました: {0}",
     "confirmDelete": "余分なコピー {0} 個を削除しますか?\n{1}",
-    "nothingToDelete": "グループを開き、削除する余分なコピーを選んでください。",
+    "nothingToDelete": "削除する余分なコピーを選んでください。",
     "keptLastCopy": "各ファイルのコピーが少なくとも 1 つ残されました。",
     "deleteDone": "削除が完了しました。{0} 個のファイルを削除しました。",
     "deleteIncomplete": "一部のファイルを削除できませんでした。",

@@ -47,7 +47,7 @@
     "scanCancelled": "搜尋已取消。",
     "scanFailed": "搜尋已停止: {0}",
     "confirmDelete": "刪除 {0} 個多餘複本?\n{1}",
-    "nothingToDelete": "開啟一個群組，然後選取要刪除的多餘複本。",
+    "nothingToDelete": "選取要刪除的多餘複本。",
     "keptLastCopy": "每個檔案都至少保留了一個複本。",
     "deleteDone": "刪除完成。已刪除 {0} 個檔案。",
     "deleteIncomplete": "有些檔案無法刪除。",

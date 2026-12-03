@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | List every duplicate copy in the results panel. | One group row showed a single file name and the next refresh replaced it with another copy. | | Grok 4.7 |
 # | 2026-12-03 | Drive the scan with the copy progress dialog. | The search has to show the current file, both bars, pause, and minimize. | | Grok 4.7 |
 # | 2026-12-03 | Keep the search result in Salamatrix storage. | The scan cache was a private AppData folder instead of the extension store. | | Grok 4.7 |
 # | 2026-12-03 | Delete copies through the Salamatrix file operation. | The native delete already shows progress and files that are in use. | | Grok 4.7 |
@@ -418,7 +419,13 @@ function Write-GroupsFile {
         $sizeText = (Get-Number (Get-ObjectProperty $group 'size')).ToString(
             [Globalization.CultureInfo]::InvariantCulture)
         $paths = New-Object System.Collections.Generic.List[string]
+        $pathValues = New-Object System.Collections.Generic.List[string]
         foreach ($path in (ConvertTo-ItemArray (Get-ObjectProperty $group 'paths'))) {
+            $text = [string]$path
+            if (-not [string]::IsNullOrWhiteSpace($text)) { $pathValues.Add($text) }
+        }
+        $pathValues.Sort([StringComparer]::OrdinalIgnoreCase)
+        foreach ($path in $pathValues) {
             $paths.Add(([string]$path | ConvertTo-Json -Compress))
         }
         $hashJson = $hash | ConvertTo-Json -Compress
@@ -450,29 +457,6 @@ function Test-ScanRunning {
     } catch {
         return $false
     }
-}
-
-function Get-CommonFileName {
-    param($Paths)
-    $counts = @{}
-    $first = ''
-    foreach ($path in (ConvertTo-ItemArray $Paths)) {
-        $name = [IO.Path]::GetFileName([string]$path)
-        if ([string]::IsNullOrWhiteSpace($name)) { continue }
-        if ([string]::IsNullOrWhiteSpace($first)) { $first = $name }
-        if ($counts.ContainsKey($name)) { $counts[$name] = [int]$counts[$name] + 1 }
-        else { $counts[$name] = 1 }
-    }
-    $best = $first
-    $bestCount = -1
-    foreach ($key in @($counts.Keys)) {
-        if ([int]$counts[$key] -gt $bestCount) {
-            $best = [string]$key
-            $bestCount = [int]$counts[$key]
-        }
-    }
-    if ([string]::IsNullOrWhiteSpace($best)) { return 'file' }
-    return $best
 }
 
 function ConvertFrom-FileId {
@@ -625,6 +609,37 @@ function Format-Count {
     return $Value.ToString([Globalization.CultureInfo]::InvariantCulture)
 }
 
+function Get-DuplicatePanelName {
+    param([string]$Path, $Used)
+    $file = [IO.Path]::GetFileName($Path)
+    $parent = [IO.Path]::GetFileName((Get-ParentDirectory $Path))
+    $plain = ConvertTo-PanelName $file 'file'
+    $preferred = $file
+    if ($Used.ContainsKey($plain) -and
+        -not [string]::IsNullOrWhiteSpace($parent) -and
+        $parent -ne $plain) {
+        $preferred = $file + ' [' + $parent + ']'
+    }
+    return (Add-UniqueName $preferred $Used)
+}
+
+function Add-ListedDuplicateFiles {
+    param(
+        $Items, $Paths, [string]$Hash, [string]$Size, [string]$Copies,
+        $Used, [int]$Shown, [int]$Limit)
+    $added = 0
+    for ($i = 0; $i -lt $Paths.Length; $i++) {
+        if (($Shown + $added) -ge $Limit) { break }
+        $path = [string]$Paths[$i]
+        $name = Get-DuplicatePanelName $path $Used
+        $Items.Add((New-DuplicateItem -Id ('f~' + $Hash + '~' + (Format-Count $i)) `
+            -Name $name -Directory $false -Size $Size -Copies $Copies `
+            -Path (Get-ParentDirectory $path) -Hash $Hash -FileIcon $path -Note $false))
+        $added++
+    }
+    return $added
+}
+
 function Show-DuplicateListing {
     param([string]$DataDir, [string]$GroupId, $Text)
     Complete-FinishedWorkspace
@@ -661,17 +676,8 @@ function Show-DuplicateListing {
         $size = Format-Count (Get-Number (Get-ObjectProperty $group 'size'))
         $copies = Format-Count $paths.Length
         $used = @{}
-        $shown = 0
         $limit = 4000
-        for ($i = 0; $i -lt $paths.Length; $i++) {
-            if ($shown -ge $limit) { break }
-            $path = [string]$paths[$i]
-            $name = Add-UniqueName ([IO.Path]::GetFileName($path)) $used
-            $items.Add((New-DuplicateItem -Id ('f~' + $hash + '~' + (Format-Count $i)) `
-                -Name $name -Directory $false -Size $size -Copies $copies `
-                -Path (Get-ParentDirectory $path) -Hash $hash -FileIcon $path -Note $false))
-            $shown++
-        }
+        $shown = Add-ListedDuplicateFiles $items $paths $hash $size $copies $used 0 $limit
         if ($paths.Length -gt $shown) {
             $items.Add((New-DuplicateItem -Id 'note~more' `
                 -Name (Format-Text ([string]$Text.moreItems) @($shown, ($paths.Length - $shown))) `
@@ -692,6 +698,8 @@ function Show-DuplicateListing {
         }
         $items.Add((New-DuplicateItem -Id 'note~status' -Name $progress -Directory $false `
             -Size '' -Copies '' -Path $root -Hash '' -FileIcon '' -Note $true))
+        Publish-DuplicateItems $items
+        return
     } elseif ($state -eq 'failed') {
         $detail = [string](Get-ObjectProperty $status 'message')
         if ([string]::IsNullOrWhiteSpace($detail)) { $detail = [string]$Text.scanCancelled }
@@ -713,23 +721,25 @@ function Show-DuplicateListing {
     }
     $used = @{}
     $shown = 0
+    $fileCount = 0
     $limit = 4000
+    foreach ($group in $listed) {
+        $paths = Get-GroupPaths $group
+        if ($paths.Length -ge 2) { $fileCount += $paths.Length }
+    }
     foreach ($group in $listed) {
         if ($shown -ge $limit) { break }
         $paths = Get-GroupPaths $group
         if ($paths.Length -lt 2) { continue }
         $hash = [string](Get-ObjectProperty $group 'hash')
         if ([string]::IsNullOrWhiteSpace($hash)) { continue }
-        $name = Add-UniqueName (Get-CommonFileName $paths) $used
-        $items.Add((New-DuplicateItem -Id ('g~' + $hash) -Name $name -Directory $true `
-            -Size (Format-Count (Get-Number (Get-ObjectProperty $group 'size'))) `
-            -Copies (Format-Count $paths.Length) -Path $root -Hash $hash `
-            -FileIcon ([string]$paths[0]) -Note $false))
-        $shown++
+        $shown += Add-ListedDuplicateFiles $items $paths $hash `
+            (Format-Count (Get-Number (Get-ObjectProperty $group 'size'))) `
+            (Format-Count $paths.Length) $used $shown $limit
     }
-    if ($listed.Length -gt $shown) {
+    if ($fileCount -gt $shown) {
         $items.Add((New-DuplicateItem -Id 'note~more' `
-            -Name (Format-Text ([string]$Text.moreItems) @($shown, ($listed.Length - $shown))) `
+            -Name (Format-Text ([string]$Text.moreItems) @($shown, ($fileCount - $shown))) `
             -Directory $false -Size '' -Copies '' -Path $root -Hash '' -FileIcon '' -Note $true))
     }
     if ($items.Count -eq 0) {

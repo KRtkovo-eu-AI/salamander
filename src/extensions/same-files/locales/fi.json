@@ -47,7 +47,7 @@
     "scanCancelled": "Haku peruutettiin.",
     "scanFailed": "Haku pysähtyi: {0}",
     "confirmDelete": "Poistetaanko {0} ylimääräistä kopiota?\n{1}",
-    "nothingToDelete": "Avaa ryhmä ja valitse poistettavat ylimääräiset kopiot.",
+    "nothingToDelete": "Valitse poistettavat ylimääräiset kopiot.",
     "keptLastCopy": "Jokaisesta tiedostosta säilytettiin vähintään yksi kopio.",
     "deleteDone": "Poisto valmis. Poistettiin {0} tiedostoa.",
     "deleteIncomplete": "Joitakin tiedostoja ei voitu poistaa.",

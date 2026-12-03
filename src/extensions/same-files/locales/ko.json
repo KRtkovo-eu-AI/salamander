@@ -47,7 +47,7 @@
     "scanCancelled": "검색이 취소되었습니다.",
     "scanFailed": "검색이 중지되었습니다: {0}",
     "confirmDelete": "남은 복사본 {0}개를 삭제할까요?\n{1}",
-    "nothingToDelete": "그룹을 열고 삭제할 남은 복사본을 선택하세요.",
+    "nothingToDelete": "삭제할 남은 복사본을 선택하세요.",
     "keptLastCopy": "각 파일의 복사본이 하나 이상 남았습니다.",
     "deleteDone": "삭제가 완료되었습니다. 파일 {0}개를 삭제했습니다.",
     "deleteIncomplete": "일부 파일을 삭제하지 못했습니다.",

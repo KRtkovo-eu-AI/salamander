@@ -47,7 +47,7 @@
     "scanCancelled": "Wyszukiwanie zostało anulowane.",
     "scanFailed": "Wyszukiwanie zostało zatrzymane: {0}",
     "confirmDelete": "Usunąć {0} zbędnych kopii?\n{1}",
-    "nothingToDelete": "Otwórz grupę i wybierz zbędne kopie do usunięcia.",
+    "nothingToDelete": "Wybierz zbędne kopie do usunięcia.",
     "keptLastCopy": "Z każdego pliku została zachowana co najmniej jedna kopia.",
     "deleteDone": "Usuwanie zakończone. Usunięto {0} plików.",
     "deleteIncomplete": "Niektórych plików nie udało się usunąć.",

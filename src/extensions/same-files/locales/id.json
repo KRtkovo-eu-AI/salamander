@@ -47,7 +47,7 @@
     "scanCancelled": "Pencarian dibatalkan.",
     "scanFailed": "Pencarian berhenti: {0}",
     "confirmDelete": "Hapus {0} salinan berlebih?\n{1}",
-    "nothingToDelete": "Buka grup dan pilih salinan berlebih yang akan dihapus.",
+    "nothingToDelete": "Pilih salinan berlebih yang akan dihapus.",
     "keptLastCopy": "Setidaknya satu salinan dari setiap berkas dipertahankan.",
     "deleteDone": "Penghapusan selesai. {0} berkas dihapus.",
     "deleteIncomplete": "Beberapa berkas tidak dapat dihapus.",

@@ -47,7 +47,7 @@
     "scanCancelled": "Sökningen avbröts.",
     "scanFailed": "Sökningen stoppades: {0}",
     "confirmDelete": "Ta bort {0} extra kopior?\n{1}",
-    "nothingToDelete": "Öppna en grupp och välj de extra kopior som ska tas bort.",
+    "nothingToDelete": "Välj de extra kopior som ska tas bort.",
     "keptLastCopy": "Minst en kopia av varje fil behölls.",
     "deleteDone": "Borttagningen är klar. {0} filer togs bort.",
     "deleteIncomplete": "Vissa filer kunde inte tas bort.",

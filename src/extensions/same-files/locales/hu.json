@@ -47,7 +47,7 @@
     "scanCancelled": "A keresés meg lett szakítva.",
     "scanFailed": "A keresés leállt: {0}",
     "confirmDelete": "Töröl {0} felesleges másolatot?\n{1}",
-    "nothingToDelete": "Nyisson meg egy csoportot, és válassza ki a törlendő felesleges másolatokat.",
+    "nothingToDelete": "Válassza ki a törlendő felesleges másolatokat.",
     "keptLastCopy": "Minden fájlból legalább egy másolat megmaradt.",
     "deleteDone": "A törlés kész. {0} fájl törölve.",
     "deleteIncomplete": "Néhány fájlt nem sikerült törölni.",
