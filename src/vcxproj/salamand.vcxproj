@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Compile protected-read and file-lock helpers. | Extensions can hash a protected file and see which process holds it. | | Grok 4.7 |
 | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-12-02 | Compile ReFS block cloning and the operation journal. | The copy worker and startup recovery need both sources. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 | 2026-12-02 | Compile WSL navigation and explicit-path file operations. | The host needs both implementations in the main executable. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -857,6 +858,8 @@
     <ClCompile Include="..\worker.cpp">
     </ClCompile>
     <ClCompile Include="..\zip.cpp">
+    </ClCompile>
+    <ClCompile Include="..\salamatrix_file_access.cpp">
     </ClCompile>
     <ClCompile Include="..\common\dep\zlib\adler32.c">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">

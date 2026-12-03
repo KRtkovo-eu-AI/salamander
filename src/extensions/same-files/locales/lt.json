@@ -66,6 +66,9 @@
     "ok": "Gerai",
     "cancel": "Atšaukti",
     "needFolder": "Pasirinkite aplanką diske.",
-    "sameFolder": "Abu aplankai yra tas pats aplankas."
+    "sameFolder": "Abu aplankai yra tas pats aplankas.",
+    "protectedRead": "Skaitomi apsaugoti failai",
+    "protectedSkipped": "Apsaugoti failai buvo praleisti.",
+    "lockedFiles": "Kai kurie failai naudojami: {0}"
   }
 }

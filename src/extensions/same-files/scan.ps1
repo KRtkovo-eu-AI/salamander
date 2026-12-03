@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Keep the status file writable while the panel reads it. | A sharing failure on status.json cancelled the whole search. | | Grok 4.7 |
 # | 2026-12-03 | Compare two folders as well as one. | A second folder means files that occur in both trees, not only copies inside one folder. | | Grok 4.7 |
 # | 2026-12-03 | Find duplicate files by size and SHA-256. | A folder search has to keep running after the panel script returns. | | Grok 4.7 |
 param(
@@ -51,19 +52,127 @@ function Write-AtomicText {
     if (-not [IO.Directory]::Exists($directory)) {
         [void][IO.Directory]::CreateDirectory($directory)
     }
-    $temporary = $Path + '.tmp'
     $encoding = New-Object Text.UTF8Encoding $false
-    [IO.File]::WriteAllText($temporary, $Text, $encoding)
-    try {
-        if ([IO.File]::Exists($Path)) {
-            [IO.File]::Replace($temporary, $Path, $null)
-        } else {
-            [IO.File]::Move($temporary, $Path)
+    $bytes = $encoding.GetBytes([string]$Text)
+    $last = $null
+    for ($attempt = 0; $attempt -lt 8; $attempt++) {
+        $stream = $null
+        try {
+            $stream = New-Object IO.FileStream(
+                $Path,
+                [IO.FileMode]::Create,
+                [IO.FileAccess]::Write,
+                [IO.FileShare]::ReadWrite)
+            $stream.Write($bytes, 0, $bytes.Length)
+            $stream.Flush()
+            return
+        } catch {
+            $last = $_
+            Start-Sleep -Milliseconds (25 * ($attempt + 1))
+        } finally {
+            if ($null -ne $stream) { $stream.Dispose() }
         }
-    } catch {
-        if ([IO.File]::Exists($Path)) { [IO.File]::Delete($Path) }
-        if ([IO.File]::Exists($temporary)) { [IO.File]::Move($temporary, $Path) }
     }
+    if ($null -ne $last) { throw $last }
+}
+
+function Get-IoKind {
+    param($ErrorRecord)
+    $exception = $null
+    if ($ErrorRecord -is [System.Exception]) { $exception = $ErrorRecord }
+    elseif ($null -ne $ErrorRecord) { $exception = $ErrorRecord.Exception }
+    $current = $exception
+    while ($null -ne $current) {
+        if ($current -is [UnauthorizedAccessException]) { return 'denied' }
+        if ($current -is [IO.IOException]) {
+            $code = 0
+            try { $code = [int]($current.HResult -band 0xFFFF) } catch { $code = 0 }
+            if ($code -eq 5) { return 'denied' }
+            if ($code -eq 32 -or $code -eq 33) { return 'locked' }
+        }
+        $current = $current.InnerException
+    }
+    return 'other'
+}
+
+function Add-OmittedPath {
+    param($List, [string]$Path)
+    $stored = Get-IdentityPath (ConvertTo-StoredPath $Path)
+    if ([string]::IsNullOrWhiteSpace($stored)) { return }
+    foreach ($existing in $List) {
+        if (([string]$existing).Equals($stored, [StringComparison]::OrdinalIgnoreCase)) { return }
+    }
+    [void]$List.Add($stored)
+}
+
+function ConvertTo-JsonStringList {
+    param($Values)
+    $items = New-Object System.Collections.Generic.List[string]
+    foreach ($value in $Values) {
+        $items.Add(([string]$value | ConvertTo-Json -Compress))
+    }
+    return '[' + [string]::Join(',', $items.ToArray()) + ']'
+}
+
+function Write-OmittedDocument {
+    $json = '{"deniedDirectories":' + (ConvertTo-JsonStringList $script:DeniedDirectories) +
+        ',"deniedFiles":' + (ConvertTo-JsonStringList $script:DeniedFiles) +
+        ',"lockedFiles":' + (ConvertTo-JsonStringList $script:LockedFiles) + '}'
+    Write-AtomicText (Join-Path $script:DataDirectory 'omitted.json') $json
+}
+
+function Remove-RecoveryCatalog {
+    foreach ($name in @('hashes.txt', 'singles.txt')) {
+        $path = Join-Path $script:DataDirectory $name
+        try { if ([IO.File]::Exists($path)) { [IO.File]::Delete($path) } } catch {}
+    }
+}
+
+function Write-RecoveryFiles {
+    param($FirstSizes, $SecondSizes, $FirstHashes, $SecondHashes, $SizeByHash)
+    Write-OmittedDocument
+    if ((Test-ScanCancelled) -or
+        ($script:DeniedDirectories.Count -eq 0 -and $script:DeniedFiles.Count -eq 0)) {
+        if (-not (Test-ScanCancelled)) { Remove-RecoveryCatalog }
+        return
+    }
+    $hashed = [System.Collections.Generic.HashSet[string]]::new(
+        [StringComparer]::OrdinalIgnoreCase)
+    $lines = New-Object System.Collections.Generic.List[string]
+    foreach ($table in @($FirstHashes, $SecondHashes)) {
+        if ($null -eq $table) { continue }
+        foreach ($entry in $table.GetEnumerator()) {
+            $hash = [string]$entry.Key
+            $size = [int64]0
+            if ($null -ne $SizeByHash -and $SizeByHash.ContainsKey($hash)) {
+                $size = [int64]$SizeByHash[$hash]
+            }
+            foreach ($path in $entry.Value) {
+                if (-not $hashed.Add([string]$path)) { continue }
+                $lines.Add(
+                    '{"hash":' + ($hash | ConvertTo-Json -Compress) +
+                    ',"size":' + $size.ToString([Globalization.CultureInfo]::InvariantCulture) +
+                    ',"path":' + (([string]$path) | ConvertTo-Json -Compress) + '}')
+            }
+        }
+    }
+    Write-AtomicText (Join-Path $script:DataDirectory 'hashes.txt') (
+        [string]::Join("`n", $lines.ToArray()))
+    $singleLines = New-Object System.Collections.Generic.List[string]
+    foreach ($table in @($FirstSizes, $SecondSizes)) {
+        if ($null -eq $table) { continue }
+        foreach ($bucket in $table.GetEnumerator()) {
+            $size = [int64]$bucket.Key
+            foreach ($path in $bucket.Value) {
+                if ($hashed.Contains([string]$path)) { continue }
+                $singleLines.Add(
+                    '{"size":' + $size.ToString([Globalization.CultureInfo]::InvariantCulture) +
+                    ',"path":' + (([string]$path) | ConvertTo-Json -Compress) + '}')
+            }
+        }
+    }
+    Write-AtomicText (Join-Path $script:DataDirectory 'singles.txt') (
+        [string]::Join("`n", $singleLines.ToArray()))
 }
 
 function Test-ScanCancelled {
@@ -93,7 +202,7 @@ function Update-ScanProgress {
         ($script:Scanned - $script:LastReported) -lt 32) { return }
     $script:LastPhase = $Phase
     $script:LastReported = $script:Scanned
-    Write-ScanStatus 'running' $Phase $script:Scanned $script:Total ''
+    try { Write-ScanStatus 'running' $Phase $script:Scanned $script:Total '' } catch {}
 }
 
 function Write-DuplicateGroups {
@@ -124,7 +233,7 @@ function Get-ContentHash {
             (ConvertTo-ExtendedPath $Path),
             [IO.FileMode]::Open,
             [IO.FileAccess]::Read,
-            [IO.FileShare]::Read)
+            ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
         $buffer = New-Object byte[] 1048576
         while ($true) {
             if (Test-ScanCancelled) { return $null }
@@ -134,6 +243,9 @@ function Get-ContentHash {
         }
         [void]$sha.TransformFinalBlock($buffer, 0, 0)
         return ([BitConverter]::ToString($sha.Hash)).Replace('-', '')
+    } catch {
+        $script:LastIoKind = Get-IoKind $_
+        return $null
     } finally {
         if ($null -ne $stream) { $stream.Dispose() }
         $sha.Dispose()
@@ -168,19 +280,35 @@ function Add-TreeFiles {
         if (Test-ScanCancelled) { return }
         $current = $pending.Pop()
         $files = $null
-        try { $files = [IO.Directory]::GetFiles($current) } catch { $files = $null }
+        try { $files = [IO.Directory]::GetFiles($current) }
+        catch {
+            $kind = Get-IoKind $_
+            if ($kind -eq 'denied') { Add-OmittedPath $script:DeniedDirectories $current }
+            elseif ($kind -eq 'locked') { Add-OmittedPath $script:LockedFiles $current }
+            $files = $null
+        }
         if ($null -ne $files) {
             foreach ($file in $files) {
                 $stored = ConvertTo-StoredPath $file
                 $length = [int64]0
                 try { $length = (New-Object IO.FileInfo (ConvertTo-ExtendedPath $stored)).Length }
-                catch { continue }
+                catch {
+                    $kind = Get-IoKind $_
+                    if ($kind -eq 'denied') { Add-OmittedPath $script:DeniedFiles $stored }
+                    elseif ($kind -eq 'locked') { Add-OmittedPath $script:LockedFiles $stored }
+                    continue
+                }
                 Add-SizedFile $BySize $stored $length
             }
         }
         $directories = $null
         try { $directories = [IO.Directory]::GetDirectories($current) }
-        catch { $directories = $null }
+        catch {
+            $kind = Get-IoKind $_
+            if ($kind -eq 'denied') { Add-OmittedPath $script:DeniedDirectories $current }
+            elseif ($kind -eq 'locked') { Add-OmittedPath $script:LockedFiles $current }
+            $directories = $null
+        }
         if ($null -eq $directories) { continue }
         foreach ($directory in $directories) {
             $identity = Get-IdentityPath $directory
@@ -215,11 +343,16 @@ function Add-HashedFiles {
         }
         foreach ($path in $paths) {
             if (Test-ScanCancelled) { return }
+            $script:LastIoKind = ''
             $hash = $null
-            try { $hash = Get-ContentHash $path } catch { $hash = $null }
+            try { $hash = Get-ContentHash $path } catch { $script:LastIoKind = Get-IoKind $_; $hash = $null }
             $script:Scanned++
             Update-ScanProgress 'hashing' $false
-            if ([string]::IsNullOrWhiteSpace($hash)) { continue }
+            if ([string]::IsNullOrWhiteSpace($hash)) {
+                if ($script:LastIoKind -eq 'denied') { Add-OmittedPath $script:DeniedFiles $path }
+                elseif ($script:LastIoKind -eq 'locked') { Add-OmittedPath $script:LockedFiles $path }
+                continue
+            }
             Add-HashGroup $ByHash $hash $path
             if (-not $SizeByHash.ContainsKey($hash)) { $SizeByHash[$hash] = [int64]$bucket.Key }
         }
@@ -272,6 +405,11 @@ function Invoke-DuplicateScan {
     $script:LastReported = [int64]-1000
     $script:LastPhase = ''
     $script:Groups = New-Object System.Collections.Generic.List[object]
+    $script:DeniedDirectories = New-Object System.Collections.Generic.List[string]
+    $script:DeniedFiles = New-Object System.Collections.Generic.List[string]
+    $script:LockedFiles = New-Object System.Collections.Generic.List[string]
+    $script:LastIoKind = ''
+    Write-OmittedDocument
     $firstSizes = New-Object 'System.Collections.Generic.Dictionary[long,System.Collections.Generic.List[string]]'
     Write-ScanStatus 'running' 'listing' 0 0 ''
     Add-TreeFiles ([string]$roots[0]) $firstSizes
@@ -281,6 +419,7 @@ function Invoke-DuplicateScan {
         Add-TreeFiles ([string]$roots[1]) $secondSizes
     }
     if (Test-ScanCancelled) {
+        Write-RecoveryFiles $firstSizes $secondSizes $null $null @{}
         Write-DuplicateGroups
         Write-ScanStatus 'cancelled' 'cancelled' $script:Listed $script:Listed ''
         return
@@ -339,6 +478,7 @@ function Invoke-DuplicateScan {
         }
     }
 
+    Write-RecoveryFiles $firstSizes $secondSizes $firstHashes $secondHashes $sizeByHash
     Write-DuplicateGroups
     if (Test-ScanCancelled) {
         Write-ScanStatus 'cancelled' 'cancelled' $script:Scanned $script:Total ''

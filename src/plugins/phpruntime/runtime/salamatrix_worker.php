@@ -3,6 +3,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Expose protected reads and file locks. | PHP extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 // | 2026-12-03 | Update and remove file-system rows by id. | PHP listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 // | 2026-12-02 | Expose path file operations and icon lookup. | PHP extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
@@ -88,6 +89,15 @@ class SalamatrixFileOperations {
     public function deletePaths($paths, $permanent = false) { return $this->client->call('salamander.fileOperations.deletePaths', array('paths' => $this->paths($paths), 'permanent' => (bool)$permanent)); }
     public function renamePath($path, $newName = null) { $arguments = array('path' => (string)$path); if ($newName !== null) $arguments['newName'] = (string)$newName; return $this->client->call('salamander.fileOperations.renamePath', $arguments); }
     public function createDirectoryPath($path) { return $this->client->call('salamander.fileOperations.createDirectoryPath', array('path' => (string)$path)); }
+}
+class SalamatrixFiles {
+    private $client; public function __construct($client) { $this->client = $client; }
+    private function roots($roots) { return is_array($roots) ? array_values(array_map('strval', $roots)) : array((string)$roots); }
+    public function locks($path) { return $this->client->call('salamander.files.locks', array('path' => (string)$path)); }
+    public function beginElevatedRead($roots) { return $this->client->call('salamander.files.beginElevatedRead', array('roots' => $this->roots($roots))); }
+    public function endElevatedRead() { return $this->client->call('salamander.files.endElevatedRead', array()); }
+    public function list($path, $offset = 0, $limit = 100) { return $this->client->call('salamander.files.list', array('path' => (string)$path, 'offset' => (int)$offset, 'limit' => (int)$limit)); }
+    public function hash($path) { return $this->client->call('salamander.files.hash', array('path' => (string)$path)); }
 }
 class SalamatrixIcons {
     private $client; public function __construct($client) { $this->client = $client; }
@@ -349,6 +359,7 @@ if (!is_array($Salamander->invocation)) throw new RuntimeException('--invocation
 $Salamander->commands = new SalamatrixCommands($client);
 $Salamander->storage = new SalamatrixStorage($client);
 $Salamander->file_operations = new SalamatrixFileOperations($client);
+$Salamander->files = new SalamatrixFiles($client);
 $Salamander->icons = new SalamatrixIcons($client);
 $Salamander->file_system = new SalamatrixFileSystem($client);
 $Salamander->sides = new SalamatrixSides($client);

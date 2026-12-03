@@ -66,6 +66,9 @@
     "ok": "OK",
     "cancel": "Cancelar",
     "needFolder": "Escolha uma pasta no disco.",
-    "sameFolder": "As duas pastas são a mesma."
+    "sameFolder": "As duas pastas são a mesma.",
+    "protectedRead": "A ler ficheiros protegidos",
+    "protectedSkipped": "Os ficheiros protegidos foram omitidos.",
+    "lockedFiles": "Alguns ficheiros estão em utilização: {0}"
   }
 }

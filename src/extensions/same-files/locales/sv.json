@@ -66,6 +66,9 @@
     "ok": "OK",
     "cancel": "Avbryt",
     "needFolder": "Välj en mapp på disken.",
-    "sameFolder": "De två mapparna är samma mapp."
+    "sameFolder": "De två mapparna är samma mapp.",
+    "protectedRead": "Läser skyddade filer",
+    "protectedSkipped": "Skyddade filer utelämnades.",
+    "lockedFiles": "Vissa filer används: {0}"
   }
 }

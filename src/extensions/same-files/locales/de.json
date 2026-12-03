@@ -66,6 +66,9 @@
     "ok": "OK",
     "cancel": "Abbrechen",
     "needFolder": "Wählen Sie einen Ordner auf dem Datenträger.",
-    "sameFolder": "Die beiden Ordner sind identisch."
+    "sameFolder": "Die beiden Ordner sind identisch.",
+    "protectedRead": "Geschützte Dateien werden gelesen",
+    "protectedSkipped": "Geschützte Dateien wurden ausgelassen.",
+    "lockedFiles": "Einige Dateien werden verwendet: {0}"
   }
 }

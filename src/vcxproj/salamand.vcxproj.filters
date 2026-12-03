@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Show protected-read helpers in the project filters. | Keep the extension file-access source next to the host operations. | | Grok 4.7 |
 | 2026-12-02 | Show ReFS block cloning and the operation journal in the project filters. | Keep the copy and recovery sources next to the worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 | 2026-12-02 | Show WSL navigation and explicit-path file operations in the project filters. | Keep the new host sources discoverable beside the drive list and icon code. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 | 2026-11-28 | Show project-workspace path helpers in the core project filters. | Keep the shared containment implementation discoverable with the main application headers. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
@@ -477,6 +478,9 @@
       <Filter>cpp</Filter>
     </ClCompile>
     <ClCompile Include="..\zip.cpp">
+      <Filter>cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\salamatrix_file_access.cpp">
       <Filter>cpp</Filter>
     </ClCompile>
     <ClCompile Include="..\common\allochan.cpp">

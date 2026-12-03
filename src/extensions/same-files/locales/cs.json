@@ -66,6 +66,9 @@
     "ok": "OK",
     "cancel": "Storno",
     "needFolder": "Vyberte složku na disku.",
-    "sameFolder": "Obě složky jsou stejné."
+    "sameFolder": "Obě složky jsou stejné.",
+    "protectedRead": "Čtení chráněných souborů",
+    "protectedSkipped": "Chráněné soubory byly vynechány.",
+    "lockedFiles": "Některé soubory jsou používány: {0}"
   }
 }

@@ -66,6 +66,9 @@
     "ok": "确定",
     "cancel": "取消",
     "needFolder": "请选择磁盘上的文件夹。",
-    "sameFolder": "两个文件夹是同一个。"
+    "sameFolder": "两个文件夹是同一个。",
+    "protectedRead": "正在读取受保护的文件",
+    "protectedSkipped": "已跳过受保护的文件。",
+    "lockedFiles": "某些文件正在使用: {0}"
   }
 }

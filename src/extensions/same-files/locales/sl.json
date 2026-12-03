@@ -66,6 +66,9 @@
     "ok": "V redu",
     "cancel": "Prekliči",
     "needFolder": "Izberite mapo na disku.",
-    "sameFolder": "Obe mapi sta ista mapa."
+    "sameFolder": "Obe mapi sta ista mapa.",
+    "protectedRead": "Branje zaščitenih datotek",
+    "protectedSkipped": "Zaščitene datoteke so izpuščene.",
+    "lockedFiles": "Nekatere datoteke so v uporabi: {0}"
   }
 }

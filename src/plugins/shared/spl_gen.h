@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Append protected reads and file-lock queries. | Extensions reuse the UAC broker and the existing lock list without a vtable shift. | | Grok 4.7 |
 // | 2026-12-02 | Append icon lookup and explicit-path file operations. | Plug-ins share Salamander's native icons and file operations without a vtable shift. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-20 | Add optional source metadata for generated reports. | Preserve UnISO report navigation from its source list. | | gpt-6.2-sol |
 // | 2026-11-04 | Stop Ctrl+arrow on both sides of spaces too. | Spaces were still skipped while punctuation already stopped before and after. | | Composer |
@@ -3911,6 +3912,41 @@ public:
     // Creates the directory and any missing parents through the native helper.
     virtual void WINAPI CreateDirectoryPath(const wchar_t* path,
                                             CSalamanderPathOperationResult* result) = 0;
+
+    // One process that currently has the file open. Name is the Restart Manager
+    // application name, not a path. Appended so older plug-ins keep their vtable.
+    struct CSalamanderLockingProcess
+    {
+        DWORD ProcessId;
+        BOOL Service;
+        wchar_t Name[256];
+    };
+
+    // Returns the number of other processes holding path, or -1 when the query
+    // fails. Writes at most capacity entries. A refusal is not cached.
+    virtual int WINAPI QueryFileLockingProcesses(const wchar_t* path,
+                                                 CSalamanderLockingProcess* items,
+                                                 int capacity) = 0;
+
+    // Asks once for read consent covering these existing directory roots.
+    // Later ListDirectoryPage and HashFileSha256 calls reuse that consent
+    // until EndElevatedRead. The host process stays unelevated. Returns a
+    // Win32 error; ERROR_CANCELLED means the user refused this operation.
+    virtual DWORD WINAPI BeginElevatedRead(const wchar_t* const* roots, int rootCount,
+                                           HWND owner) = 0;
+    virtual void WINAPI EndElevatedRead() = 0;
+
+    // Lists one directory. A normal listing is tried first. ACCESS_DENIED uses
+    // the open elevated read when the directory is inside it. offset/limit page
+    // the cached result. total receives the full count.
+    virtual DWORD WINAPI ListDirectoryPage(const wchar_t* path, int offset, int limit,
+                                           WIN32_FIND_DATAW* items, int* returned,
+                                           int* total) = 0;
+
+    // SHA-256 of one file. A sharing violation is returned to the caller.
+    // ACCESS_DENIED uses the open elevated read when the path is inside it.
+    virtual DWORD WINAPI HashFileSha256(const wchar_t* path, BYTE hash[32],
+                                        ULONGLONG* size, BOOL* usedElevation) = 0;
 };
 
 #ifdef _MSC_VER

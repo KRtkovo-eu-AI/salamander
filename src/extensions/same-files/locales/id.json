@@ -66,6 +66,9 @@
     "ok": "OK",
     "cancel": "Batal",
     "needFolder": "Pilih folder di disk.",
-    "sameFolder": "Kedua folder itu sama."
+    "sameFolder": "Kedua folder itu sama.",
+    "protectedRead": "Membaca berkas yang dilindungi",
+    "protectedSkipped": "Berkas yang dilindungi dilewati.",
+    "lockedFiles": "Beberapa berkas sedang digunakan: {0}"
   }
 }

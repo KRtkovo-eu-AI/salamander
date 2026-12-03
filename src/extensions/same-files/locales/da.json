@@ -66,6 +66,9 @@
     "ok": "OK",
     "cancel": "Annuller",
     "needFolder": "Vælg en mappe på disken.",
-    "sameFolder": "De to mapper er den samme."
+    "sameFolder": "De to mapper er den samme.",
+    "protectedRead": "Læser beskyttede filer",
+    "protectedSkipped": "Beskyttede filer blev sprunget over.",
+    "lockedFiles": "Nogle filer er i brug: {0}"
   }
 }

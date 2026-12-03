@@ -66,6 +66,9 @@
     "ok": "OK",
     "cancel": "Peruuta",
     "needFolder": "Valitse levykansio.",
-    "sameFolder": "Molemmat kansiot ovat sama kansio."
+    "sameFolder": "Molemmat kansiot ovat sama kansio.",
+    "protectedRead": "Luetaan suojattuja tiedostoja",
+    "protectedSkipped": "Suojatut tiedostot jätettiin pois.",
+    "lockedFiles": "Jotkin tiedostot ovat käytössä: {0}"
   }
 }

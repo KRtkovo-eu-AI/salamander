@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require protected-read methods on every runtime worker. | Same Files and the other languages share one file-access contract. | | Grok 4.7 |
 # | 2026-12-03 | Require an empty adapter list to survive a function return. | PowerShell unrolled it to null and adding a panel row threw. | | Grok 4.7 |
 # | 2026-12-03 | Require the panel list to stay on the TCP/IP registry. | Interface and WMI queries left the panel loading with no rows. | | Grok 4.7 |
 # | 2026-12-03 | Require adapter lists that Windows PowerShell can enumerate. | New-Object List[object] threw before any subnet reached the panel. | | Grok 4.7 |
@@ -4043,6 +4044,27 @@ def main() -> int:
         require(worker, pattern, relative + " is missing explicit path copy")
         require(worker, r"salamander\.icons\.lookup",
                 relative + " is missing icon lookup")
+    protected_read = {
+        "src/plugins/javascriptruntime/runtime/salamatrix_worker.mjs":
+            r"beginElevatedRead",
+        "src/plugins/pythonruntime/runtime/salamatrix_worker.py":
+            r"begin_elevated_read",
+        "src/plugins/powershellruntime/runtime/salamatrix_worker.ps1":
+            r"BeginElevatedRead",
+        "src/plugins/phpruntime/runtime/salamatrix_worker.php":
+            r"beginElevatedRead",
+        "src/plugins/luaruntime/runtime/salamatrix_worker.lua":
+            r"begin_elevated_read",
+    }
+    for relative, pattern in protected_read.items():
+        worker = read(relative)
+        require(worker, r"salamander\.files\.beginElevatedRead",
+                relative + " does not open a protected read")
+        require(worker, r"salamander\.files\.hash",
+                relative + " does not hash through the host")
+        require(worker, r"salamander\.files\.locks",
+                relative + " does not query file locks")
+        require(worker, pattern, relative + " is missing the protected-read method")
 
     require(
         read("src/refsclone.cpp") + read("src/worker.cpp"),

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Expect protected reads after the path-operation methods. | File locks and elevated reads stay an appended SDK suffix. | | Grok 4.7 |
 # | 2026-12-02 | Expect the path-operation methods at the SDK tail. | Icon lookup and explicit paths are appended after GetSalamanderForOperations. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-12-02 | Compile production catalog-policy unit tests with the shutdown fixtures. | Verify package-kind and proxy matching without launching Salamander. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-02 | Assert settings persistence runs through the host UI thread. | Salamander rejects CallLoadOrSaveConfiguration from updater workers. | | openrouter/openai/gpt-6-luna-pro |
@@ -64,7 +65,8 @@ def abi_check():
         for name, old in methods(previous).items():
             assert current.get(name, [])[:len(old)] == old, f"Integration SDK prefix changed: {reference}:{name}"
     general = current["CSalamanderGeneralAbstract"]
-    assert "CreateDirectoryPath(const wchar_t* path" in general[-1]
+    assert "HashFileSha256(const wchar_t* path" in general[-1]
+    assert any("CreateDirectoryPath(const wchar_t* path" in method for method in general)
     concrete = block(read("src/plugins.h"), "class CSalamanderGeneral :")
     names = lambda text: re.findall(r"\bWINAPI\s+(\w+)\s*\(", text)
     concrete = re.sub(r"//[^\n]*|/\*.*?\*/", "", concrete, flags=re.S)
@@ -84,7 +86,9 @@ def abi_check():
                                  for x in re.findall(r"virtual\s+.*?;", previous, re.S)]
         assert concrete_declarations[:len(previous_declarations)] == previous_declarations, f"Concrete virtual declaration prefix changed: {reference}"
     expected_tail = ["GetSalamanderForOperations", "LookupFileIconPng", "CopyMovePaths",
-                     "DeletePaths", "RenamePath", "CreateDirectoryPath"]
+                     "DeletePaths", "RenamePath", "CreateDirectoryPath",
+                     "QueryFileLockingProcesses", "BeginElevatedRead", "EndElevatedRead",
+                     "ListDirectoryPage", "HashFileSha256"]
     abstract_names = [match for method in general for match in names(method)]
     concrete_names = [match for method in concrete_declarations for match in names(method)]
     assert abstract_names[-len(expected_tail):] == concrete_names[-len(expected_tail):] == expected_tail, "Path methods are not appended in both declarations"

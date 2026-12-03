@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Expose protected reads and file locks. | Python extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 # | 2026-12-03 | Update and remove file-system rows by id. | Python listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 # | 2026-12-02 | Expose path file operations and icon lookup. | Python extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
@@ -273,6 +274,33 @@ class _FileOperations:
     def create_directory_path(self, path: str) -> dict:
         return self._transport.call(
             "salamander.fileOperations.createDirectoryPath", path=path)
+
+
+class _Files:
+    def __init__(self, transport: _Transport) -> None:
+        self._transport = transport
+
+    def locks(self, path: str) -> dict:
+        return self._transport.call("salamander.files.locks", path=str(path))
+
+    def begin_elevated_read(self, roots: Any) -> dict:
+        if isinstance(roots, str):
+            values = [roots]
+        else:
+            values = [str(root) for root in roots]
+        return self._transport.call(
+            "salamander.files.beginElevatedRead", roots=values)
+
+    def end_elevated_read(self) -> dict:
+        return self._transport.call("salamander.files.endElevatedRead")
+
+    def list(self, path: str, offset: int = 0, limit: int = 100) -> dict:
+        return self._transport.call(
+            "salamander.files.list",
+            path=str(path), offset=int(offset), limit=int(limit))
+
+    def hash(self, path: str) -> dict:
+        return self._transport.call("salamander.files.hash", path=str(path))
 
 
 class _Icons:
@@ -873,6 +901,7 @@ class _Salamander:
         self.commands = _Commands(transport)
         self.storage = _Storage(transport)
         self.file_operations = _FileOperations(transport)
+        self.files = _Files(transport)
         self.icons = _Icons(transport)
         self.file_system = _FileSystem(transport)
         self.sides = _Sides(transport)

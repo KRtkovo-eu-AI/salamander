@@ -66,6 +66,9 @@
     "ok": "OK",
     "cancel": "Cancel",
     "needFolder": "Choose a folder on disk.",
-    "sameFolder": "The two folders are the same."
+    "sameFolder": "The two folders are the same.",
+    "protectedRead": "Reading protected files",
+    "protectedSkipped": "Protected files were left out.",
+    "lockedFiles": "Some files are in use: {0}"
   }
 }

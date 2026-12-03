@@ -66,6 +66,9 @@
     "ok": "אישור",
     "cancel": "ביטול",
     "needFolder": "בחרו תיקייה בכונן.",
-    "sameFolder": "שתי התיקיות זהות."
+    "sameFolder": "שתי התיקיות זהות.",
+    "protectedRead": "קורא קבצים מוגנים",
+    "protectedSkipped": "קבצים מוגנים הושמטו.",
+    "lockedFiles": "חלק מהקבצים בשימוש: {0}"
   }
 }

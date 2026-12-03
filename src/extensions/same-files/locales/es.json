@@ -66,6 +66,9 @@
     "ok": "Aceptar",
     "cancel": "Cancelar",
     "needFolder": "Elija una carpeta del disco.",
-    "sameFolder": "Las dos carpetas son la misma."
+    "sameFolder": "Las dos carpetas son la misma.",
+    "protectedRead": "Leyendo archivos protegidos",
+    "protectedSkipped": "Se omitieron los archivos protegidos.",
+    "lockedFiles": "Algunos archivos están en uso: {0}"
   }
 }

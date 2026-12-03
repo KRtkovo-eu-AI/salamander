@@ -66,6 +66,9 @@
     "ok": "OK",
     "cancel": "Mégse",
     "needFolder": "Válasszon egy mappát a lemezen.",
-    "sameFolder": "A két mappa ugyanaz."
+    "sameFolder": "A két mappa ugyanaz.",
+    "protectedRead": "Védett fájlok olvasása",
+    "protectedSkipped": "A védett fájlokat kihagytuk.",
+    "lockedFiles": "Néhány fájl használatban van: {0}"
   }
 }

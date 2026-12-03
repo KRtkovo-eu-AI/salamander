@@ -66,6 +66,9 @@
     "ok": "OK",
     "cancel": "キャンセル",
     "needFolder": "ディスク上のフォルダーを選んでください。",
-    "sameFolder": "2つのフォルダーは同じです。"
+    "sameFolder": "2つのフォルダーは同じです。",
+    "protectedRead": "保護されたファイルを読み取り中",
+    "protectedSkipped": "保護されたファイルは除外されました。",
+    "lockedFiles": "使用中のファイルがあります: {0}"
   }
 }

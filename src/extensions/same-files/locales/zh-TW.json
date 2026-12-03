@@ -66,6 +66,9 @@
     "ok": "確定",
     "cancel": "取消",
     "needFolder": "請選擇磁碟上的資料夾。",
-    "sameFolder": "兩個資料夾是同一個。"
+    "sameFolder": "兩個資料夾是同一個。",
+    "protectedRead": "正在讀取受保護的檔案",
+    "protectedSkipped": "已略過受保護的檔案。",
+    "lockedFiles": "某些檔案正在使用: {0}"
   }
 }

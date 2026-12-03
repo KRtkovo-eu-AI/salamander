@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Expose protected reads and file locks. | PowerShell extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 # | 2026-12-03 | Update and remove file-system rows by id. | PowerShell listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 # | 2026-12-02 | Expose path file operations and icon lookup. | PowerShell extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
@@ -640,6 +641,26 @@ $runtimes = [pscustomobject]@{}
 $runtimes | Add-Member ScriptMethod List {
     (Invoke-Host -Method 'salamander.runtimes.list' -Arguments @{}).runtimes
 }
+$files = [pscustomobject]@{}
+$files | Add-Member ScriptMethod Locks {
+    param([string]$Path)
+    Invoke-Host -Method 'salamander.files.locks' -Arguments @{ path = $Path }
+}
+$files | Add-Member ScriptMethod BeginElevatedRead {
+    param([string[]]$Roots)
+    Invoke-Host -Method 'salamander.files.beginElevatedRead' -Arguments @{ roots = @($Roots) }
+}
+$files | Add-Member ScriptMethod EndElevatedRead {
+    Invoke-Host -Method 'salamander.files.endElevatedRead' -Arguments @{}
+}
+$files | Add-Member ScriptMethod List {
+    param([string]$Path, [int]$Offset = 0, [int]$Limit = 100)
+    Invoke-Host -Method 'salamander.files.list' -Arguments @{ path = $Path; offset = $Offset; limit = $Limit }
+}
+$files | Add-Member ScriptMethod Hash {
+    param([string]$Path)
+    Invoke-Host -Method 'salamander.files.hash' -Arguments @{ path = $Path }
+}
 $application = [pscustomobject]@{}
 $application | Add-Member ScriptMethod Language {
     Invoke-Host -Method 'salamander.host.language' -Arguments @{}
@@ -660,6 +681,7 @@ $Salamander = [pscustomobject]@{
     commands = $commands
     storage = $storage
     file_operations = $fileOperations
+    files = $files
     icons = $icons
     file_system = $fileSystem
     sides = $sides

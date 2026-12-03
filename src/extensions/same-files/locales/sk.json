@@ -66,6 +66,9 @@
     "ok": "OK",
     "cancel": "Zrušiť",
     "needFolder": "Vyberte priečinok na disku.",
-    "sameFolder": "Oba priečinky sú ten istý."
+    "sameFolder": "Oba priečinky sú ten istý.",
+    "protectedRead": "Čítanie chránených súborov",
+    "protectedSkipped": "Chránené súbory boli vynechané.",
+    "lockedFiles": "Niektoré súbory sa používajú: {0}"
   }
 }

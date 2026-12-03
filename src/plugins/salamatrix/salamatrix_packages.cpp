@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Keep the file progress dialog alive during an extension action. | A search can report progress on the UI thread and read protected files through the host. | | Grok 4.7 |
 // | 2026-12-03 | Offer file-system actions on empty panel space. | A right-click past the rows had no menu, so Open KillerScan was unreachable. | | Grok 4.7 |
 // | 2026-12-03 | Accept delete and disk import when a manifest asks for them. | Windows Fonts can install a dropped font and uninstall with its own Yes/No dialog. | | Grok 4.7 |
 // | 2026-12-03 | Update listed file-system rows in place. | A refresh replaces changed rows and adds or removes only the difference. | | Grok 4.7 |
@@ -250,6 +251,8 @@ static const char* RuntimeCapabilityForMethod(const std::string& method)
         return "icons";
     if (StartsWith(method, "salamander.fileOperations."))
         return "file-operations";
+    if (StartsWith(method, "salamander.files."))
+        return "files.read";
     if (StartsWith(method, "salamander.storage."))
         return "storage";
     if (StartsWith(method, "salamander.events."))
@@ -4606,8 +4609,33 @@ BOOL PackageManager::ExecuteCommand(
     }
 
     const ULONGLONG startedAt = GetTickCount64();
-    while (session->IsAlive() && GetTickCount64() - startedAt < request.TimeoutMs)
-        session->Pump(250);
+    HWND mainWindow = General != NULL ? General->GetMainWindowHWND() : NULL;
+    const DWORD uiThread = mainWindow != NULL ? GetWindowThreadProcessId(mainWindow, NULL) : 0;
+    const bool onUiThread = uiThread != 0 && uiThread == GetCurrentThreadId();
+    while (session->IsAlive())
+    {
+        const bool progressOpen = package->Progress != NULL && package->Progress->IsOpen();
+        const ULONGLONG limit = progressOpen ? 60ULL * 60ULL * 1000ULL
+                                            : static_cast<ULONGLONG>(request.TimeoutMs);
+        if (GetTickCount64() - startedAt >= limit)
+            break;
+        if (onUiThread && progressOpen)
+        {
+            HWND progress = package->Progress->GetHWND();
+            MSG message;
+            for (int guard = 0; progress != NULL && IsWindow(progress) && guard < 32; ++guard)
+            {
+                if (!PeekMessage(&message, progress, 0, 0, PM_REMOVE))
+                    break;
+                if (!IsDialogMessage(progress, &message))
+                {
+                    TranslateMessage(&message);
+                    DispatchMessage(&message);
+                }
+            }
+        }
+        session->Pump(progressOpen && onUiThread ? 50 : 250);
+    }
 
     if (session->IsAlive())
         session->Stop();
@@ -4791,12 +4819,41 @@ BOOL PackageManager::ExecuteFileSystemAction(
         packageId, fileSystemId, actionId, invocationJson);
 }
 
+struct ActionOperationsRequest
+{
+    CSalamanderGeneralAbstract* General;
+    CSalamanderForOperationsAbstract* Operations;
+};
+
+static BOOL WINAPI ResolveActionOperations(void* context)
+{
+    ActionOperationsRequest* request = static_cast<ActionOperationsRequest*>(context);
+    if (request == NULL || request->General == NULL)
+        return FALSE;
+    request->Operations = request->General->GetSalamanderForOperations(NULL);
+    return TRUE;
+}
+
 BOOL PackageManager::ExecuteFileSystemActionNow(
     const std::string& packageId,
     const std::string& fileSystemId,
     const std::string& actionId,
     const char* invocationJson)
 {
+    CSalamanderForOperationsAbstract* operations = NULL;
+    if (General != NULL)
+    {
+        HWND mainWindow = General->GetMainWindowHWND();
+        const DWORD uiThread = mainWindow != NULL
+                                   ? GetWindowThreadProcessId(mainWindow, NULL)
+                                   : 0;
+        ActionOperationsRequest request = {General, NULL};
+        if (uiThread != 0 && uiThread != GetCurrentThreadId())
+            General->InvokeOnMainThread(ResolveActionOperations, &request, 30000);
+        else
+            ResolveActionOperations(&request);
+        operations = request.Operations;
+    }
     // Actions must not hold the listing lock while they synchronously marshal
     // a modal dialog to the UI thread. A panel reload can otherwise block the
     // UI on FileSystemExecutionLock while this worker is blocked waiting for
@@ -4824,13 +4881,13 @@ BOOL PackageManager::ExecuteFileSystemActionNow(
                     fileSystem.Actions[actionIndex];
                 if (_stricmp(action.Id.c_str(), actionId.c_str()) == 0)
                     return ExecuteCommand(
-                        package, NULL, action.Id.c_str(),
+                        package, operations, action.Id.c_str(),
                         action.Handler.c_str(), invocationJson);
             }
             if (!fileSystem.OpenHandler.empty() &&
                 (_stricmp(actionId.c_str(), "open") == 0 || actionId.empty()))
                 return ExecuteCommand(
-                    package, NULL, "salamatrix.fileSystem.open",
+                    package, operations, "salamatrix.fileSystem.open",
                     fileSystem.OpenHandler.c_str(), invocationJson);
         }
     }
@@ -5790,7 +5847,10 @@ BOOL WINAPI PackageManager::HostDispatch(
             method == "salamander.fileOperations.movePaths" ||
             method == "salamander.fileOperations.deletePaths" ||
             method == "salamander.fileOperations.renamePath" ||
-            method == "salamander.fileOperations.createDirectoryPath";
+            method == "salamander.fileOperations.createDirectoryPath" ||
+            method == "salamander.files.beginElevatedRead" ||
+            method == "salamander.files.hash" ||
+            method == "salamander.files.list";
         return owner->General->InvokeOnMainThread(
             HostDispatchOnMainThread, &call,
             interactiveModalCall ? INFINITE : 120000);
@@ -6514,6 +6574,169 @@ BOOL WINAPI PackageManager::HostDispatch(
                 free(png);
         }
         response += "]}";
+        return CopyResult(response, resultJson, resultCapacity, resultLength);
+    }
+    if (method == "salamander.files.locks" ||
+        method == "salamander.files.beginElevatedRead" ||
+        method == "salamander.files.endElevatedRead" ||
+        method == "salamander.files.list" ||
+        method == "salamander.files.hash")
+    {
+        if (owner->General == NULL)
+            return CopyResult(
+                "{\"ok\":false,\"error\":\"files service unavailable\"}",
+                resultJson, resultCapacity, resultLength);
+        if (method == "salamander.files.endElevatedRead")
+        {
+            owner->General->EndElevatedRead();
+            return CopyResult(
+                "{\"ok\":true,\"error\":0}",
+                resultJson, resultCapacity, resultLength);
+        }
+        std::vector<std::string> utf8Paths;
+        BOOL tooMany = FALSE;
+        if (method == "salamander.files.beginElevatedRead")
+        {
+            if (!CollectUtf8Values(payloadJson, "roots", "root", 8, &utf8Paths, &tooMany) ||
+                tooMany || utf8Paths.empty())
+            {
+                return CopyResult(
+                    "{\"ok\":true,\"error\":87}",
+                    resultJson, resultCapacity, resultLength);
+            }
+            std::vector<std::wstring> wideRoots;
+            wideRoots.reserve(utf8Paths.size());
+            for (size_t index = 0; index < utf8Paths.size(); ++index)
+            {
+                std::wstring wide;
+                if (!PackageManager::ToWide(utf8Paths[index], &wide) || wide.empty())
+                    return CopyResult(
+                        "{\"ok\":true,\"error\":87}",
+                        resultJson, resultCapacity, resultLength);
+                wideRoots.push_back(wide);
+            }
+            std::vector<const wchar_t*> pointers(wideRoots.size());
+            for (size_t index = 0; index < wideRoots.size(); ++index)
+                pointers[index] = wideRoots[index].c_str();
+            const DWORD error = owner->General->BeginElevatedRead(
+                &pointers[0], static_cast<int>(pointers.size()), NULL);
+            return CopyResult(
+                std::string("{\"ok\":true,\"error\":") + std::to_string(error) + "}",
+                resultJson, resultCapacity, resultLength);
+        }
+
+        std::string pathUtf8;
+        std::wstring path;
+        if (!Runtime::Protocol::Json::FindStringMember(payloadJson, "path", &pathUtf8) ||
+            pathUtf8.empty() || !PackageManager::ToWide(pathUtf8, &path))
+        {
+            return CopyResult(
+                "{\"ok\":true,\"error\":87}",
+                resultJson, resultCapacity, resultLength);
+        }
+        if (method == "salamander.files.locks")
+        {
+            const int count = owner->General->QueryFileLockingProcesses(path.c_str(), NULL, 0);
+            std::string response = std::string("{\"ok\":true,\"error\":") +
+                                   (count < 0 ? "-1" : "0") + ",\"count\":" +
+                                   std::to_string(count < 0 ? 0 : count) + ",\"processes\":[";
+            if (count > 0)
+            {
+                const int copy = std::min<int>(count, 16);
+                std::vector<CSalamanderGeneralAbstract::CSalamanderLockingProcess> processes(
+                    static_cast<size_t>(copy));
+                const int stored = owner->General->QueryFileLockingProcesses(
+                    path.c_str(), &processes[0], copy);
+                const int reported = stored < 0 ? 0 : std::min<int>(stored, copy);
+                for (int index = 0; index < reported; ++index)
+                {
+                    if (index > 0)
+                        response += ",";
+                    std::string name;
+                    PackageManager::ToUtf8(
+                        std::wstring(processes[static_cast<size_t>(index)].Name), &name);
+                    response += std::string("{\"pid\":") +
+                                std::to_string(processes[static_cast<size_t>(index)].ProcessId) +
+                                ",\"name\":\"" + JsonEscape(name.c_str()) +
+                                "\",\"service\":" +
+                                (processes[static_cast<size_t>(index)].Service ? "true" : "false") +
+                                "}";
+                }
+            }
+            response += "]}";
+            return CopyResult(response, resultJson, resultCapacity, resultLength);
+        }
+        if (method == "salamander.files.hash")
+        {
+            BYTE digest[32];
+            memset(digest, 0, sizeof(digest));
+            ULONGLONG size = 0;
+            BOOL elevated = FALSE;
+            const DWORD error = owner->General->HashFileSha256(
+                path.c_str(), digest, &size, &elevated);
+            std::string hex;
+            if (error == ERROR_SUCCESS)
+            {
+                hex.reserve(64);
+                static const char digits[] = "0123456789ABCDEF";
+                for (int index = 0; index < 32; ++index)
+                {
+                    hex.push_back(digits[(digest[index] >> 4) & 15]);
+                    hex.push_back(digits[digest[index] & 15]);
+                }
+            }
+            return CopyResult(
+                std::string("{\"ok\":true,\"error\":") + std::to_string(error) +
+                    ",\"hash\":\"" + hex + "\",\"size\":\"" + std::to_string(size) +
+                    "\",\"elevated\":" + (elevated ? "true}" : "false}"),
+                resultJson, resultCapacity, resultLength);
+        }
+
+        int offset = 0;
+        int limit = 100;
+        Runtime::Protocol::Json::FindIntegerMember(payloadJson, "offset", &offset);
+        Runtime::Protocol::Json::FindIntegerMember(payloadJson, "limit", &limit);
+        if (offset < 0)
+            offset = 0;
+        if (limit < 1)
+            limit = 1;
+        if (limit > 128)
+            limit = 128;
+        std::vector<WIN32_FIND_DATAW> entries(static_cast<size_t>(limit));
+        int returned = 0;
+        int total = 0;
+        const DWORD error = owner->General->ListDirectoryPage(
+            path.c_str(), offset, limit, &entries[0], &returned, &total);
+        std::string response = std::string("{\"ok\":true,\"error\":") + std::to_string(error) +
+                               ",\"total\":" + std::to_string(total) + ",\"entries\":[";
+        if (error == ERROR_SUCCESS)
+        {
+            bool first = true;
+            for (int index = 0; index < returned; ++index)
+            {
+                const WIN32_FIND_DATAW& entry = entries[static_cast<size_t>(index)];
+                if (wcscmp(entry.cFileName, L".") == 0 || wcscmp(entry.cFileName, L"..") == 0)
+                    continue;
+                std::string name;
+                if (!PackageManager::ToUtf8(std::wstring(entry.cFileName), &name) || name.empty())
+                    continue;
+                if (!first)
+                    response += ",";
+                first = false;
+                const ULONGLONG bytes =
+                    (static_cast<ULONGLONG>(entry.nFileSizeHigh) << 32) |
+                    entry.nFileSizeLow;
+                const bool directory = (entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+                const bool reparse = (entry.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+                response += std::string("{\"name\":\"") + JsonEscape(name.c_str()) +
+                            "\",\"directory\":" + (directory ? "true" : "false") +
+                            ",\"reparse\":" + (reparse ? "true" : "false") +
+                            ",\"size\":\"" + std::to_string(bytes) + "\"}";
+            }
+        }
+        const int nextOffset = offset + returned;
+        response += std::string("],\"nextOffset\":") + std::to_string(nextOffset) +
+                    ",\"more\":" + (error == ERROR_SUCCESS && nextOffset < total ? "true}" : "false}");
         return CopyResult(response, resultJson, resultCapacity, resultLength);
     }
     if (method == "salamander.fileOperations.copyPaths" ||

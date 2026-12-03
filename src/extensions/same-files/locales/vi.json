@@ -66,6 +66,9 @@
     "ok": "OK",
     "cancel": "Hủy",
     "needFolder": "Hãy chọn một thư mục trên đĩa.",
-    "sameFolder": "Hai thư mục này là một."
+    "sameFolder": "Hai thư mục này là một.",
+    "protectedRead": "Đang đọc các tệp được bảo vệ",
+    "protectedSkipped": "Các tệp được bảo vệ đã bị bỏ qua.",
+    "lockedFiles": "Một số tệp đang được dùng: {0}"
   }
 }

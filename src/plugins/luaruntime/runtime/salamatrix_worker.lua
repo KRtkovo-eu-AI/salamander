@@ -2,6 +2,7 @@
 -- SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 -- SPDX-License-Identifier: GPL-2.0-or-later
 -- | Date | Summary | Reason | Ticket | Model |
+-- | 2026-12-03 | Expose protected reads and file locks. | Lua extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 -- | 2026-12-03 | Update and remove file-system rows by id. | Lua listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 -- | 2026-12-02 | Expose path file operations and icon lookup. | Lua extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 -- | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
@@ -478,6 +479,36 @@ function file_operations.create_directory_path(path)
     return host_call("salamander.fileOperations.createDirectoryPath",
         {path = tostring(path)})
 end
+local files = {}
+function files.locks(path)
+    return host_call("salamander.files.locks", {path = tostring(path)})
+end
+function files.begin_elevated_read(roots)
+    local list = json_array()
+    if type(roots) == "string" then
+        list[1] = roots
+    elseif type(roots) == "table" then
+        local index = 1
+        for _, root in pairs(roots) do
+            list[index] = tostring(root)
+            index = index + 1
+        end
+    end
+    return host_call("salamander.files.beginElevatedRead", {roots = list})
+end
+function files.end_elevated_read()
+    return host_call("salamander.files.endElevatedRead", {})
+end
+function files.list(path, offset, limit)
+    return host_call("salamander.files.list", {
+        path = tostring(path),
+        offset = tonumber(offset) or 0,
+        limit = tonumber(limit) or 100
+    })
+end
+function files.hash(path)
+    return host_call("salamander.files.hash", {path = tostring(path)})
+end
 local icons = {}
 function icons.lookup(paths, size, fallback)
     local payload = {size = tonumber(size) or 16, fallback = fallback ~= false}
@@ -915,6 +946,7 @@ Salamander = {
     commands = commands,
     storage = storage,
     file_operations = file_operations,
+    files = files,
     icons = icons,
     file_system = file_system,
     sides = sides,

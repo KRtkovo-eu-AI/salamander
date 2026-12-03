@@ -66,6 +66,9 @@
     "ok": "Tamam",
     "cancel": "İptal",
     "needFolder": "Diskte bir klasör seçin.",
-    "sameFolder": "İki klasör aynı."
+    "sameFolder": "İki klasör aynı.",
+    "protectedRead": "Korunan dosyalar okunuyor",
+    "protectedSkipped": "Korunan dosyalar atlandı.",
+    "lockedFiles": "Bazı dosyalar kullanımda: {0}"
   }
 }

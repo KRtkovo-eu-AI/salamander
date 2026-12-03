@@ -1,8 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Guard file progress, shared status writes, and protected reads. | A scan must stay visible and must not fail because the panel is reading its status. | | Grok 4.7 |
 # | 2026-12-03 | Guard the Same Files folder dialog and two-folder compare. | A prompt row opened Explorer, and the other panel was reported as not a disk folder. | | Grok 4.7 |
 """Same Files asks for folders in a Salamatrix dialog and compares two trees."""
+import ctypes
 import json
 import subprocess
 import tempfile
@@ -14,6 +16,7 @@ LOCALES = EXTENSION / "locales"
 STRINGS = (
     "folderHint", "firstFolder", "secondFolder", "browse",
     "ok", "cancel", "needFolder", "sameFolder",
+    "protectedRead", "protectedSkipped", "lockedFiles",
 )
 
 
@@ -25,6 +28,23 @@ def fail(message):
 def require(text, pattern, message):
     if pattern not in text:
         fail(message)
+
+
+def function_source(text, name):
+    marker = f"function {name}"
+    start = text.find(marker)
+    if start < 0:
+        fail(f"{name} is missing")
+    next_function = text.find("\nfunction ", start + len(marker))
+    if next_function < 0:
+        next_function = len(text)
+    return text[start:next_function]
+
+
+def forbid_status_delete(text):
+    writer = function_source(text, "Write-AtomicText")
+    if "[IO.File]::Delete" in writer or "[IO.File]::Replace" in writer:
+        fail("the status writer must not delete or replace a file a reader may hold")
 
 
 def main():
@@ -47,10 +67,22 @@ def main():
     require(main_script, "function Read-SearchFolders", "one dialog collects one or two folders")
     if "System.Windows.Forms" in main_script or "PickFolder(" in main_script:
         fail("Same Files must use the Salamatrix dialog instead of a private or single-folder picker")
+    require(main_script, "$false, $true, $true",
+            "the search must open the native file progress dialog")
+    require(main_script, "if ($null -eq $progress) { return }",
+            "a missing progress dialog must not block the panel")
+    require(main_script, "BeginElevatedRead",
+            "protected files must use one elevated read")
+    if "files.read" not in capabilities:
+        fail("Same Files cannot read protected files without files.read")
+    forbid_status_delete(main_script)
 
     scan_script = (EXTENSION / "scan.ps1").read_text(encoding="utf-8")
     require(scan_script, "$secondSizes", "two folders are compared separately from one folder")
     require(scan_script, "secondHashes", "a compare keeps only content that exists in both folders")
+    require(scan_script, "FileShare]::ReadWrite",
+            "status and file reads must allow a concurrent writer")
+    forbid_status_delete(scan_script)
 
     for locale in sorted(LOCALES.glob("*.json")):
         document = json.loads(locale.read_text(encoding="utf-8-sig"))
@@ -83,6 +115,20 @@ def main():
         compared = read_groups(data)
         if len(compared) != 1 or set(names(compared[0])) != {"same.txt", "pair.txt", "same-right.txt"}:
             fail(f"two folders should list the shared content, got {compared}")
+        shared = folder / "shared"
+        shared.mkdir()
+        (shared / "same.txt").write_bytes(b"hello")
+        (shared / "pair.txt").write_bytes(b"hello")
+        status = data / "status.json"
+        status.write_text('{"state":"running"}', encoding="utf-8")
+        kernel32, handle = hold_shared(status)
+        try:
+            run_scan(data, [str(shared)])
+        finally:
+            close_shared(kernel32, handle)
+        held = read_groups(data)
+        if len(held) != 1 or set(names(held[0])) != {"same.txt", "pair.txt"}:
+            fail(f"a shared status file should not stop the scan, got {held}")
     print("PASS: Same Files folder dialog and compare")
     return 0
 
@@ -93,7 +139,31 @@ def names(group):
 
 def read_groups(data):
     document = json.loads((data / "groups.json").read_text(encoding="utf-8-sig"))
+    omitted = json.loads((data / "omitted.json").read_text(encoding="utf-8-sig"))
+    for name in ("deniedDirectories", "deniedFiles", "lockedFiles"):
+        if not isinstance(omitted.get(name), list):
+            fail(f"omitted.json has no {name} list")
     return document["groups"]
+
+
+def hold_shared(path):
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateFileW.argtypes = [
+        ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p,
+        ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p,
+    ]
+    kernel32.CreateFileW.restype = ctypes.c_void_p
+    handle = kernel32.CreateFileW(
+        str(path), 0x80000000, 0x1 | 0x2, None, 3, 0x80, None)
+    if not handle or handle == ctypes.c_void_p(-1).value:
+        fail(f"could not hold {path}")
+    return kernel32, handle
+
+
+def close_shared(kernel32, handle):
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+    kernel32.CloseHandle.restype = ctypes.c_int
+    kernel32.CloseHandle(handle)
 
 
 def run_scan(data, roots):

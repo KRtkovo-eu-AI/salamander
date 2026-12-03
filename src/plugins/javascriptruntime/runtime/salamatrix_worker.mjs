@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Expose protected reads and file locks. | JavaScript extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 // | 2026-12-03 | Update and remove file-system rows by id. | JavaScript listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 // | 2026-12-02 | Expose path file operations and icon lookup. | JavaScript extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
@@ -573,6 +574,20 @@ fileOperations.renamePath = (path, newName) => {
 };
 fileOperations.createDirectoryPath = (path) =>
   hostCall("salamander.fileOperations.createDirectoryPath", { path: String(path) });
+
+const files = {
+  locks: (path) => hostCall("salamander.files.locks", { path: String(path) }),
+  beginElevatedRead: (roots) => hostCall("salamander.files.beginElevatedRead", {
+    roots: Array.isArray(roots) ? roots.map((root) => String(root)) : [String(roots)],
+  }),
+  endElevatedRead: () => hostCall("salamander.files.endElevatedRead", {}),
+  list: (path, offset = 0, limit = 100) => hostCall("salamander.files.list", {
+    path: String(path),
+    offset: Number(offset),
+    limit: Number(limit),
+  }),
+  hash: (path) => hostCall("salamander.files.hash", { path: String(path) }),
+};
 const icons = {
   lookup(paths, size = 16, fallback = true) {
     const payload = { size: Number(size), fallback: !!fallback };
@@ -632,6 +647,7 @@ const Salamander = {
   },
   fileOperations,
   file_operations: fileOperations,
+  files,
   icons,
   fileSystem: {
     addItem: (id, name, options = {}) => hostCall(

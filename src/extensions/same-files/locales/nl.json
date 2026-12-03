@@ -66,6 +66,9 @@
     "ok": "OK",
     "cancel": "Annuleren",
     "needFolder": "Kies een map op de schijf.",
-    "sameFolder": "De twee mappen zijn dezelfde map."
+    "sameFolder": "De twee mappen zijn dezelfde map.",
+    "protectedRead": "Beveiligde bestanden lezen",
+    "protectedSkipped": "Beveiligde bestanden zijn overgeslagen.",
+    "lockedFiles": "Sommige bestanden zijn in gebruik: {0}"
   }
 }

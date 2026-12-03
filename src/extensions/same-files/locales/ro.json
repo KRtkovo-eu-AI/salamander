@@ -66,6 +66,9 @@
     "ok": "OK",
     "cancel": "Anulare",
     "needFolder": "Alegeți un folder de pe disc.",
-    "sameFolder": "Cele două foldere sunt același folder."
+    "sameFolder": "Cele două foldere sunt același folder.",
+    "protectedRead": "Se citesc fișierele protejate",
+    "protectedSkipped": "Fișierele protejate au fost omise.",
+    "lockedFiles": "Unele fișiere sunt utilizate: {0}"
   }
 }

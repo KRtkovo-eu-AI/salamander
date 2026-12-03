@@ -66,6 +66,9 @@
     "ok": "D'acord",
     "cancel": "Cancel·la",
     "needFolder": "Trieu una carpeta del disc.",
-    "sameFolder": "Les dues carpetes són la mateixa."
+    "sameFolder": "Les dues carpetes són la mateixa.",
+    "protectedRead": "S'estan llegint els fitxers protegits",
+    "protectedSkipped": "S'han omès els fitxers protegits.",
+    "lockedFiles": "Alguns fitxers estan en ús: {0}"
   }
 }

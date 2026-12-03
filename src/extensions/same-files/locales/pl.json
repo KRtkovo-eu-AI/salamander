@@ -66,6 +66,9 @@
     "ok": "OK",
     "cancel": "Anuluj",
     "needFolder": "Wybierz folder na dysku.",
-    "sameFolder": "Oba foldery są tym samym folderem."
+    "sameFolder": "Oba foldery są tym samym folderem.",
+    "protectedRead": "Odczyt chronionych plików",
+    "protectedSkipped": "Chronione pliki zostały pominięte.",
+    "lockedFiles": "Niektóre pliki są używane: {0}"
   }
 }
