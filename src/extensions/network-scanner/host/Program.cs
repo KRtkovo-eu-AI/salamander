@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Read each adapter prefix when the IPv4 mask is empty. | A zero mask dropped every card and the panel reported no IPv4 network. | | Grok 4.7 |
 // | 2026-12-03 | List every IPv4 adapter and expose the engine tools. | One detected subnet hid the other network cards, and the panel had no report. | | Grok 4.7 |
 // | 2026-12-02 | Ignore spaces when naming a scan result. | A spaced range still has to map to one result file. | | Grok 4.7 |
 // | 2026-12-02 | Host quick scans and single-host deep probes. | Salamatrix listings cannot wait for a whole subnet scan. | | Grok 4.7 |
@@ -82,9 +83,18 @@ namespace OpenSamandarin.ScannerHost
             {
                 Console.Error.WriteLine(ex.GetBaseException().Message);
             }
+            var path = Path.Combine(options.DataDirectory, "networks.json");
+            var adapters = DetectAdapters();
+            if (adapters.Count == 0)
+            {
+                var existing = ReadJson<NetworksDocument>(path);
+                if (existing != null && existing.adapters != null &&
+                    existing.adapters.Length > 0)
+                    return 0;
+            }
             var document = new NetworksDocument();
-            document.adapters = DetectAdapters().ToArray();
-            WriteJson(Path.Combine(options.DataDirectory, "networks.json"), document);
+            document.adapters = adapters.ToArray();
+            WriteJson(path, document);
             return 0;
         }
 
@@ -573,12 +583,13 @@ namespace OpenSamandarin.ScannerHost
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             NetworkInterface[] adapters;
             try { adapters = NetworkInterface.GetAllNetworkInterfaces(); }
-            catch (NetworkInformationException) { return found; }
+            catch (Exception) { return found; }
             foreach (var iface in adapters)
             {
                 try
                 {
-                    if (iface.OperationalStatus != OperationalStatus.Up)
+                    if (iface.OperationalStatus != OperationalStatus.Up &&
+                        iface.OperationalStatus != OperationalStatus.Unknown)
                         continue;
                     if (iface.NetworkInterfaceType == NetworkInterfaceType.Loopback ||
                         iface.NetworkInterfaceType == NetworkInterfaceType.Tunnel)
@@ -591,13 +602,10 @@ namespace OpenSamandarin.ScannerHost
                         if (unicast.Address == null ||
                             unicast.Address.AddressFamily != AddressFamily.InterNetwork)
                             continue;
-                        var mask = unicast.IPv4Mask;
-                        if (mask == null)
-                            continue;
-                        var prefix = PrefixLength(mask);
+                        var prefix = AddressPrefix(unicast);
                         if (prefix <= 0 || prefix > 32)
                             continue;
-                        var subnet = NetworkAddress(unicast.Address, mask) + "/" +
+                        var subnet = NetworkAddress(unicast.Address, prefix) + "/" +
                             prefix.ToString(CultureInfo.InvariantCulture);
                         var local = unicast.Address.ToString();
                         var identity = subnet + "|" + local;
@@ -620,10 +628,10 @@ namespace OpenSamandarin.ScannerHost
                         });
                     }
                 }
-                catch (NetworkInformationException) { }
+                catch (Exception) { }
             }
             return found
-                .OrderByDescending(item => item.gateway.Length > 0)
+                .OrderByDescending(item => !string.IsNullOrEmpty(item.gateway))
                 .ThenBy(item => item.subnet, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(item => item.localIp, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -639,6 +647,31 @@ namespace OpenSamandarin.ScannerHost
                     return address.ToString();
             }
             return "";
+        }
+
+        private static int AddressPrefix(UnicastIPAddressInformation unicast)
+        {
+            if (unicast == null)
+                return 0;
+            try
+            {
+                var prefix = unicast.PrefixLength;
+                if (prefix > 0 && prefix <= 32)
+                    return prefix;
+            }
+            catch (Exception) { }
+            try
+            {
+                var mask = unicast.IPv4Mask;
+                if (mask != null)
+                {
+                    var prefix = PrefixLength(mask);
+                    if (prefix > 0 && prefix <= 32)
+                        return prefix;
+                }
+            }
+            catch (Exception) { }
+            return 0;
         }
 
         private static int PrefixLength(IPAddress mask)
@@ -663,13 +696,22 @@ namespace OpenSamandarin.ScannerHost
             return prefix;
         }
 
-        private static string NetworkAddress(IPAddress address, IPAddress mask)
+        private static string NetworkAddress(IPAddress address, int prefix)
         {
             var ip = address.GetAddressBytes();
-            var bits = mask.GetAddressBytes();
+            if (ip.Length != 4 || prefix <= 0)
+                return address.ToString();
             var network = new byte[4];
+            var remaining = prefix;
             for (var index = 0; index < 4; ++index)
-                network[index] = (byte)(ip[index] & bits[index]);
+            {
+                var bits = remaining > 8 ? 8 : remaining;
+                if (bits < 0)
+                    bits = 0;
+                remaining -= bits;
+                var maskByte = bits == 0 ? (byte)0 : (byte)(0xFF << (8 - bits));
+                network[index] = (byte)(ip[index] & maskByte);
+            }
             return new IPAddress(network).ToString();
         }
 

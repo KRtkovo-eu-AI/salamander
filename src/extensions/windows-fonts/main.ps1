@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Publish font rows while the shell folder is still scanning. | The panel stayed empty until every family had been collected and sorted. | | Grok 4.7 |
 # | 2026-12-03 | List the fonts shown by the Fonts control panel. | Registry property reads and one oversized batch left the panel empty. | | Grok 4.7 |
 # | 2026-12-02 | Resolve host locale tags and cover packed Windows locales. | Samandarin reports cs-CZ-style names; Plugin Manager needs those aliases. | | Cursor Grok 4.6 |
 Set-StrictMode -Version 2.0
@@ -171,7 +172,8 @@ function Add-FontRecord {
     try { $fullPath = [IO.Path]::GetFullPath($Path) } catch { return }
     if (-not [IO.File]::Exists($fullPath)) { return }
     $key = $fullPath.ToUpperInvariant()
-    if (-not $Records.ContainsKey($key)) {
+    $created = -not $Records.ContainsKey($key)
+    if ($created) {
         $Records[$key] = [pscustomobject]@{
             Path = $fullPath
             ShellName = ''
@@ -183,6 +185,7 @@ function Add-FontRecord {
     } elseif ($Source -eq 'registry' -and [string]::IsNullOrWhiteSpace($Records[$key].RegistryName)) {
         $Records[$key].RegistryName = $Name
     }
+    if ($created) { Queue-FontRecord $Records[$key] }
 }
 
 function Add-ShellFontFolder {
@@ -314,7 +317,7 @@ function Submit-PanelItems {
     $batch = New-Object System.Collections.Generic.List[hashtable]
     foreach ($item in @($Items)) {
         $batch.Add($item)
-        if ($batch.Count -ge 200) {
+        if ($batch.Count -ge 32) {
             [void]$Salamander.file_system.AddItems($batch.ToArray())
             $batch.Clear()
         }
@@ -334,6 +337,37 @@ function Submit-PanelItems {
     }
 }
 
+function Queue-FontRecord {
+    param($Record)
+    if ($null -eq $script:FontQueue -or $null -eq $Record) { return }
+    $key = ''
+    try { $key = ([string]$Record.Path).ToUpperInvariant() } catch { return }
+    if ([string]::IsNullOrWhiteSpace($key) -or $script:FontQueued.ContainsKey($key)) { return }
+    if (-not (Test-FontVisible $Record.Path $script:FontInactive)) { return }
+    $displayName = ConvertTo-PanelName (Select-FontName $Record) $Record.Path
+    $id = ConvertTo-FontId $Record.Path $script:FontAliases
+    if ([Text.Encoding]::UTF8.GetByteCount($id) -gt 255) { return }
+    $script:FontQueued[$key] = $true
+    $pathText = Limit-Utf8Text ([string]$Record.Path) 1023
+    $script:FontQueue.Add(@{
+        id = $id
+        name = $displayName
+        compactName = $displayName
+        directory = $false
+        enabled = $true
+        icon = 'icon.svg'
+        iconDark = 'icon-dark.svg'
+        columns = @{ style = $displayName; path = $pathText }
+    })
+    if ($script:FontQueue.Count -ge 32) { Submit-FontQueue }
+}
+
+function Submit-FontQueue {
+    if ($null -eq $script:FontQueue -or $script:FontQueue.Count -eq 0) { return }
+    Submit-PanelItems @($script:FontQueue.ToArray())
+    $script:FontQueue.Clear()
+}
+
 function Show-FontPreview {
     param([string]$Path, $Strings)
     try {
@@ -347,6 +381,11 @@ function Show-FontPreview {
             [string]$Strings.strings.errorTitle, 'OK', 'Error')
     }
 }
+
+$script:FontQueue = $null
+$script:FontQueued = @{}
+$script:FontInactive = @{}
+$script:FontAliases = @{}
 
 $handler = [string]$Salamander.command_handler
 $locale = Get-HostLocale
@@ -374,37 +413,15 @@ if (-not [string]::IsNullOrWhiteSpace([string]$env:WINDIR)) {
 if (-not [string]::IsNullOrWhiteSpace([string]$env:LOCALAPPDATA)) {
     $fontDirectories.Add((Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'))
 }
+$script:FontInactive = Get-InactiveFontNames
+$script:FontAliases = @{}
+$script:FontQueued = @{}
+$script:FontQueue = New-Object System.Collections.Generic.List[hashtable]
 $records = @{}
-Get-ShellFontRecords $records
+# Registry names are ready immediately. The shell Fonts folder is the slow
+# part, and it only adds families that were not already published.
 Get-RegistryFontRecords $records $fontDirectories
-$inactive = Get-InactiveFontNames
-$aliases = @{}
-$items = New-Object System.Collections.Generic.List[object]
-foreach ($record in $records.Values) {
-    if (-not (Test-FontVisible $record.Path $inactive)) { continue }
-    $displayName = ConvertTo-PanelName (Select-FontName $record) $record.Path
-    $id = ConvertTo-FontId $record.Path $aliases
-    if ([Text.Encoding]::UTF8.GetByteCount($id) -gt 255) { continue }
-    $items.Add([pscustomobject]@{
-        id = $id
-        name = $displayName
-        path = $record.Path
-    })
-}
-try { Save-FontAliases $aliases } catch {}
-$ordered = @($items | Sort-Object @{ Expression = { [string]$_.name } }, @{ Expression = { [string]$_.path } })
-$panelItems = New-Object System.Collections.Generic.List[hashtable]
-foreach ($item in $ordered) {
-    $pathText = Limit-Utf8Text ([string]$item.path) 1023
-    $panelItems.Add(@{
-        id = [string]$item.id
-        name = [string]$item.name
-        compactName = [string]$item.name
-        directory = $false
-        enabled = $true
-        icon = 'icon.svg'
-        iconDark = 'icon-dark.svg'
-        columns = @{ style = [string]$item.name; path = $pathText }
-    })
-}
-Submit-PanelItems $panelItems
+Get-ShellFontRecords $records
+Submit-FontQueue
+try { Save-FontAliases $script:FontAliases } catch {}
+$script:FontQueue = $null

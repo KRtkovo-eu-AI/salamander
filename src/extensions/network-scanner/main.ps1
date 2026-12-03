@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Read live IPv4 adapters when detection returns none. | An empty adapter list replaced the subnet fallback and the panel reported no network. | | Grok 4.7 |
 # | 2026-12-03 | Show every adapter and open a network report. | One subnet and a message box were not the scanner's device, service, and topology views. | | Grok 4.7 |
 # | 2026-12-02 | Keep panel ids inside the 255-byte item limit. | Base64 of a long target was rejected by the file-system host. | | Grok 4.7 |
 # | 2026-12-02 | List cached network scans and start KillerScan.Engine beside the panel. | A subnet scan does not fit in the file-system worker timeout. | | Grok 4.7 |
@@ -588,9 +589,193 @@ function Limit-PanelText {
     return $encoding.GetString($bytes, 0, $count)
 }
 
+function ConvertTo-JsonString {
+    param([string]$Text)
+    $builder = New-Object Text.StringBuilder
+    foreach ($char in ([string]$Text).ToCharArray()) {
+        $code = [int]$char
+        if ($char -eq '"') { [void]$builder.Append('\"') }
+        elseif ($char -eq '\') { [void]$builder.Append('\\') }
+        elseif ($char -eq "`b") { [void]$builder.Append('\b') }
+        elseif ($char -eq "`f") { [void]$builder.Append('\f') }
+        elseif ($char -eq "`n") { [void]$builder.Append('\n') }
+        elseif ($char -eq "`r") { [void]$builder.Append('\r') }
+        elseif ($char -eq "`t") { [void]$builder.Append('\t') }
+        elseif ($code -lt 32) { [void]$builder.Append(('\u{0:x4}' -f $code)) }
+        else { [void]$builder.Append($char) }
+    }
+    return $builder.ToString()
+}
+
+function ConvertTo-PrefixLength {
+    param([string]$Mask)
+    $parts = ([string]$Mask).Split('.')
+    if ($parts.Count -ne 4) { return 0 }
+    $prefix = 0
+    $seenZero = $false
+    foreach ($part in $parts) {
+        $octet = 0
+        if (-not [int]::TryParse($part, [ref]$octet) -or $octet -lt 0 -or $octet -gt 255) { return 0 }
+        for ($bit = 7; $bit -ge 0; $bit--) {
+            if (($octet -band (1 -shl $bit)) -ne 0) {
+                if ($seenZero) { return 0 }
+                $prefix++
+            } else { $seenZero = $true }
+        }
+    }
+    return $prefix
+}
+
+function ConvertTo-Ipv4Network {
+    param([string]$Address, [int]$Prefix)
+    $parts = ([string]$Address).Split('.')
+    if ($parts.Count -ne 4) { return [string]$Address }
+    $octets = New-Object int[] 4
+    $remaining = $Prefix
+    for ($index = 0; $index -lt 4; $index++) {
+        $octet = 0
+        if (-not [int]::TryParse($parts[$index], [ref]$octet) -or $octet -lt 0 -or $octet -gt 255) {
+            return [string]$Address
+        }
+        $bits = $remaining
+        if ($bits -gt 8) { $bits = 8 }
+        if ($bits -lt 0) { $bits = 0 }
+        $remaining -= $bits
+        $maskByte = 0
+        if ($bits -gt 0) { $maskByte = ((0xFF -shl (8 - $bits)) -band 0xFF) }
+        $octets[$index] = $octet -band $maskByte
+    }
+    return ($octets -join '.')
+}
+
+function Format-LinkSpeed {
+    param($Bits)
+    $value = [int64]0
+    try { $value = [int64]$Bits } catch { return '' }
+    if ($value -le 0) { return '' }
+    $culture = [Globalization.CultureInfo]::InvariantCulture
+    if ($value -ge 1000000000L) {
+        return (([double]$value / 1000000000).ToString('0.##', $culture) + ' Gbps')
+    }
+    return (([double]$value / 1000000).ToString('0.##', $culture) + ' Mbps')
+}
+
+function Select-FirstIpv4 {
+    param($Values)
+    foreach ($value in @($Values)) {
+        $text = [string]$value
+        if ($text -match '^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$') {
+            return $text
+        }
+    }
+    return ''
+}
+
+function Write-AdapterSnapshot {
+    param([string]$Path, $Adapters)
+    $builder = New-Object Text.StringBuilder
+    [void]$builder.Append('{"adapters":[')
+    $first = $true
+    foreach ($adapter in @($Adapters)) {
+        if (-not $first) { [void]$builder.Append(',') }
+        $first = $false
+        $wireless = 'false'
+        $wirelessValue = Get-ObjectProperty $adapter 'wireless'
+        if ($wirelessValue -eq $true) { $wireless = 'true' }
+        [void]$builder.Append('{')
+        [void]$builder.Append('"subnet":"' + (ConvertTo-JsonString (Get-ObjectProperty $adapter 'subnet')) + '"')
+        [void]$builder.Append(',"localIp":"' + (ConvertTo-JsonString (Get-ObjectProperty $adapter 'localIp')) + '"')
+        [void]$builder.Append(',"gateway":"' + (ConvertTo-JsonString (Get-ObjectProperty $adapter 'gateway')) + '"')
+        [void]$builder.Append(',"dns":"' + (ConvertTo-JsonString (Get-ObjectProperty $adapter 'dns')) + '"')
+        [void]$builder.Append(',"adapter":"' + (ConvertTo-JsonString (Get-ObjectProperty $adapter 'adapter')) + '"')
+        [void]$builder.Append(',"name":"' + (ConvertTo-JsonString (Get-ObjectProperty $adapter 'name')) + '"')
+        [void]$builder.Append(',"interface":"' + (ConvertTo-JsonString (Get-ObjectProperty $adapter 'interface')) + '"')
+        [void]$builder.Append(',"linkSpeed":"' + (ConvertTo-JsonString (Get-ObjectProperty $adapter 'linkSpeed')) + '"')
+        [void]$builder.Append(',"wireless":' + $wireless + '}')
+    }
+    [void]$builder.Append(']}')
+    $directory = Split-Path -Parent $Path
+    if (-not [string]::IsNullOrWhiteSpace($directory) -and -not (Test-Path -LiteralPath $directory)) {
+        New-Item -ItemType Directory -Path $directory -Force | Out-Null
+    }
+    $temporary = $Path + '.tmp'
+    [IO.File]::WriteAllText($temporary, $builder.ToString(), (New-Object Text.UTF8Encoding $false))
+    if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Force }
+    [IO.File]::Move($temporary, $Path)
+}
+
+function Get-LiveAdapters {
+    # The host skips an address when Windows reports a zero IPv4 mask.
+    # IPEnabled configurations still carry the address and the dotted subnet.
+    $withGateway = New-Object System.Collections.Generic.List[object]
+    $withoutGateway = New-Object System.Collections.Generic.List[object]
+    $byIndex = @{}
+    try {
+        foreach ($adapter in @(Get-CimInstance -ClassName Win32_NetworkAdapter -ErrorAction Stop)) {
+            $byIndex[[string]$adapter.Index] = $adapter
+        }
+    } catch {}
+    $configs = @()
+    try {
+        $configs = @(Get-CimInstance -ClassName Win32_NetworkAdapterConfiguration -Filter 'IPEnabled=True' -ErrorAction Stop)
+    } catch { return ,(New-Object System.Collections.Generic.List[object]) }
+    $seen = @{}
+    foreach ($config in $configs) {
+        $adapter = $null
+        $adapterIndex = [string]$config.Index
+        if ($byIndex.ContainsKey($adapterIndex)) { $adapter = $byIndex[$adapterIndex] }
+        $addresses = @($config.IPAddress)
+        $masks = @($config.IPSubnet)
+        $count = [Math]::Min($addresses.Count, $masks.Count)
+        for ($addressIndex = 0; $addressIndex -lt $count; $addressIndex++) {
+            $localIp = [string]$addresses[$addressIndex]
+            if ($localIp -notmatch '^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$' -or $localIp.StartsWith('127.')) { continue }
+            $prefix = ConvertTo-PrefixLength ([string]$masks[$addressIndex])
+            if ($prefix -le 0 -or $prefix -gt 32) { continue }
+            $subnet = (ConvertTo-Ipv4Network $localIp $prefix) + '/' + [string]$prefix
+            $identity = $subnet + '|' + $localIp
+            if ($seen.ContainsKey($identity)) { continue }
+            $seen[$identity] = $true
+            $gateway = Select-FirstIpv4 $config.DefaultIPGateway
+            $dns = Select-FirstIpv4 $config.DNSServerSearchOrder
+            $description = ''
+            $connection = ''
+            $speed = ''
+            $kind = 'Ethernet'
+            $wireless = $false
+            if ($null -ne $adapter) {
+                $description = [string]$adapter.Description
+                $connection = [string]$adapter.NetConnectionID
+                $speed = Format-LinkSpeed $adapter.Speed
+                $type = [string]$adapter.AdapterType
+                if ($type -match '802\.11|Wireless|Wi-Fi' -or $connection -match 'Wi-Fi|Wireless') {
+                    $kind = 'Wi-Fi'
+                    $wireless = $true
+                }
+            }
+            $item = [pscustomobject]@{
+                subnet = $subnet
+                localIp = $localIp
+                gateway = $gateway
+                dns = $dns
+                adapter = $description
+                name = $connection
+                interface = $kind
+                linkSpeed = $speed
+                wireless = $wireless
+            }
+            if ([string]::IsNullOrWhiteSpace($gateway)) { $withoutGateway.Add($item) }
+            else { $withGateway.Add($item) }
+        }
+    }
+    foreach ($item in $withoutGateway) { $withGateway.Add($item) }
+    return ,$withGateway
+}
+
 function Get-Adapters {
     param([string]$DataRoot)
-    $network = Read-JsonFile (Join-Path $DataRoot 'networks.json')
+    $path = Join-Path $DataRoot 'networks.json'
+    $network = Read-JsonFile $path
     $found = New-Object System.Collections.Generic.List[object]
     foreach ($adapter in @(Get-ObjectProperty $network 'adapters')) {
         if ($null -eq $adapter) { continue }
@@ -601,6 +786,13 @@ function Get-Adapters {
     if ($found.Count -eq 0) {
         $subnet = [string](Get-ObjectProperty $network 'subnet')
         if (-not [string]::IsNullOrWhiteSpace($subnet)) { $found.Add($network) }
+    }
+    if ($found.Count -eq 0) {
+        $live = @(Get-LiveAdapters)
+        foreach ($adapter in $live) { $found.Add($adapter) }
+        if ($found.Count -gt 0) {
+            try { Write-AdapterSnapshot $path $found } catch {}
+        }
     }
     return ,$found
 }

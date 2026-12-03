@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | List every screensaver Change Screen Saver can offer. | Third-party savers live beside System32, in Windows, and in the selected saver's folder. | | Grok 4.7 |
 # | 2026-12-03 | Launch screensaver preview with CreateProcess. | ShellExecute followed the file association and opened the saver in Notepad. | | Grok 4.7 |
 # | 2026-12-03 | Use the Change Screen Saver titles and native System32 list. | File names omitted localized titles such as Blank, 3D Text, and Photos. | | Grok 4.7 |
 # | 2026-12-02 | Resolve host locale tags and cover packed Windows locales. | Samandarin reports cs-CZ-style names; Plugin Manager needs those aliases. | | Cursor Grok 4.6 |
@@ -233,6 +234,62 @@ function ConvertTo-ScreensaverLaunchPath {
     return ($Path -replace '(?i)\\System32\\', '\Sysnative\')
 }
 
+function Add-ScreensaverFiles {
+    param($Files, $KnownNames, [string]$Directory)
+    if ([string]::IsNullOrWhiteSpace($Directory)) { return }
+    if (-not (Test-Path -LiteralPath $Directory -PathType Container)) { return }
+    # Change Screen Saver keeps the first copy of a file name. System32 is
+    # added before SysWOW64, so a 32-bit twin of a system saver stays hidden
+    # while a third-party saver that exists only in SysWOW64 is kept.
+    foreach ($file in @(Get-ChildItem -LiteralPath $Directory -Filter '*.scr' -File -Force -ErrorAction SilentlyContinue)) {
+        $leaf = $file.Name.ToUpperInvariant()
+        if ($KnownNames.ContainsKey($leaf)) { continue }
+        $KnownNames[$leaf] = $true
+        $Files.Add([string]$file.FullName)
+    }
+}
+
+function Add-ConfiguredScreensaver {
+    param($Files, $KnownNames, [string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return }
+    $full = ''
+    try {
+        if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return }
+        $full = (Get-Item -LiteralPath $Path).FullName
+    } catch { return }
+    $directory = [IO.Path]::GetDirectoryName($full)
+    Add-ScreensaverFiles $Files $KnownNames $directory
+    $leaf = [IO.Path]::GetFileName($full).ToUpperInvariant()
+    if ($KnownNames.ContainsKey($leaf)) { return }
+    $KnownNames[$leaf] = $true
+    $Files.Add($full)
+}
+
+function Add-ConfiguredScreensaverKeys {
+    param($Files, $KnownNames)
+    $locations = @(
+        @([Microsoft.Win32.RegistryHive]::CurrentUser, 'Control Panel\Desktop'),
+        @([Microsoft.Win32.RegistryHive]::CurrentUser, 'Software\Policies\Microsoft\Windows\Control Panel\Desktop'),
+        @([Microsoft.Win32.RegistryHive]::LocalMachine, 'SOFTWARE\Policies\Microsoft\Windows\Control Panel\Desktop')
+    )
+    foreach ($view in @([Microsoft.Win32.RegistryView]::Registry64, [Microsoft.Win32.RegistryView]::Default)) {
+        foreach ($location in $locations) {
+            $base = $null
+            $key = $null
+            try {
+                $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($location[0], $view)
+                $key = $base.OpenSubKey([string]$location[1])
+                if ($null -eq $key) { continue }
+                Add-ConfiguredScreensaver $Files $KnownNames ([string]$key.GetValue('SCRNSAVE.EXE'))
+            } catch {
+            } finally {
+                if ($null -ne $key) { $key.Dispose() }
+                if ($null -ne $base) { $base.Dispose() }
+            }
+        }
+    }
+}
+
 function Start-ScreensaverVerb {
     param([string]$Path, [string]$Verb, $Strings)
     try {
@@ -280,20 +337,11 @@ try { Initialize-ScreensaverTitleReader } catch {}
 $seen = @{}
 $aliases = @{}
 $files = New-Object System.Collections.Generic.List[string]
-$system32 = Get-NativeSystem32
-try {
-    foreach ($file in @(Get-ChildItem -LiteralPath $system32 -Filter '*.scr' -File -Force -ErrorAction SilentlyContinue)) {
-        $files.Add([string]$file.FullName)
-    }
-} catch {}
-try {
-    $configured = [string](Get-ItemPropertyValue -LiteralPath `
-        'Registry::HKEY_CURRENT_USER\Control Panel\Desktop' `
-        -Name 'SCRNSAVE.EXE' -ErrorAction Stop)
-    if (-not [string]::IsNullOrWhiteSpace($configured) -and (Test-Path -LiteralPath $configured -PathType Leaf)) {
-        $files.Add((Get-Item -LiteralPath $configured).FullName)
-    }
-} catch {}
+$knownNames = @{}
+Add-ScreensaverFiles $files $knownNames (Get-NativeSystem32)
+Add-ScreensaverFiles $files $knownNames ([string]$env:WINDIR)
+Add-ScreensaverFiles $files $knownNames ([IO.Path]::Combine([string]$env:WINDIR, 'SysWOW64'))
+Add-ConfiguredScreensaverKeys $files $knownNames
 
 $items = New-Object System.Collections.Generic.List[object]
 foreach ($filePath in $files) {

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require third-party savers, live IPv4 recovery, and progressive font rows. | The screensaver dialog, the empty network list, and the blocked font panel were each short of the Windows view. | | Grok 4.7 |
 # | 2026-12-03 | Require direct screensaver launch and multi-adapter reports. | Preview followed the file association, and the scanner showed one subnet. | | Grok 4.7 |
 # | 2026-12-03 | Require Fonts-folder names and Change Screen Saver titles. | An empty font panel and filename titles did not match the Windows dialogs. | | Grok 4.7 |
 # | 2026-12-03 | Require the screensaver and font packages in the Salamatrix build copy. | A local build staged Network Scanner and left the other two panels out of the extensions folder. | | Grok 4.7 |
@@ -1533,6 +1534,11 @@ def main() -> int:
         "FS items are still synchronously dispatched through the UI thread")
     require(
         packages,
+        r'publishes each accepted batch.*?CacheReady = TRUE.*?'
+        r'PostPanelRefresh\(TRUE\)',
+        "file-system listings do not show accepted batches before the handler returns")
+    require(
+        packages,
         r'InterlockedExchange\(&package->Stopping,\s*TRUE\).*?'
         r'WaitForThreadWithSentMessageDispatch.*?'
         r'package->Session->Release\(\)',
@@ -2794,7 +2800,7 @@ def main() -> int:
         r"NameSpace\(20\).*?"
         r"RegistryView\]::Registry64.*?"
         r"Inactive Fonts.*?"
-        r"Count -ge 200.*?"
+        r"Count -ge 32.*?"
         r"file_system\.AddItems",
         "Windows Fonts does not list the control-panel Fonts folder in safe batches")
     require_absent(
@@ -2814,10 +2820,10 @@ def main() -> int:
         windows_screensavers,
         r"Arguments = \$arguments.*?UseShellExecute = \$false",
         "Windows Screensavers still open through the file association")
-    require_absent(
+    require(
         windows_screensavers,
-        r"Join-Path \$env:WINDIR 'SysWOW64'",
-        "Windows Screensavers lists 32-bit copies omitted by Change Screen Saver")
+        r"ContainsKey\(\$leaf\).*?SCRNSAVE\.EXE.*?SysWOW64",
+        "Windows Screensavers omit third-party savers kept by Change Screen Saver")
     scanner_security = network_scanner_manifest.get("security", {})
     if (scanner_security.get("networkAccess") != "yes" or
             scanner_security.get("externalProcesses") != "yes" or
@@ -2896,14 +2902,17 @@ def main() -> int:
         "Network Scanner host does not keep quick scans and one-host probes")
     require(
         network_scanner_host,
-        r"document\.adapters = DetectAdapters\(\).*?"
+        r"DetectAdapters\(\).*?"
+        r"existing\.adapters.*?"
         r"GetAllNetworkInterfaces.*?"
+        r"PrefixLength.*?"
         r"VendorDbUpdater\.UpdateAsync.*?"
         r"new SpeedTestEngine",
         "Network Scanner does not list every adapter or call the engine tools")
     require(
         network_scanner,
-        r"function Get-Adapters.*?renderer = 'document'",
+        r"Win32_NetworkAdapterConfiguration.*?IPEnabled=True.*?function Get-Adapters.*?"
+        r"renderer = 'document'",
         "Network Scanner does not report every adapter in the document viewer")
     require_absent(
         network_scanner_host,

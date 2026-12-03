@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Publish file-system rows while the listing handler is still running. | A large folder stayed blank until the worker returned every item at once. | | Grok 4.7 |
 // | 2026-12-02 | Convert path lists inside the package manager. | The wide conversion helper is private, so the host dispatch calls it directly. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-12-02 | Dispatch explicit path operations and native icon lookup. | Extensions can copy, move, delete, rename, create directories, and request PNG icons by path. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-27 | Preserve extension dropdowns in Change Drive. | Keep package commands grouped like Extension Bar while retaining every unique action. | | openrouter/openai/gpt-6-luna-pro |
@@ -797,6 +798,8 @@ struct PackageManager::Package
     BOOL FileSystemListing;
     const CExtensionManifestFileSystem* ListingFileSystem;
     std::vector<PackageManager::FileSystemItem> PendingFileSystemItems;
+    void (*PublishPartialFileSystemItems)(void*);
+    void* PartialListingView;
 
     Package(PackageManager* owner)
         : Owner(owner),
@@ -813,7 +816,9 @@ struct PackageManager::Package
           FileSystemActionGeneration(0),
           FileSystemActionPending(FALSE),
           FileSystemListing(FALSE),
-          ListingFileSystem(NULL)
+          ListingFileSystem(NULL),
+          PublishPartialFileSystemItems(NULL),
+          PartialListingView(NULL)
     {
         InitializeSRWLock(&FileSystemExecutionLock);
         InitializeSRWLock(&FileSystemActionExecutionLock);
@@ -1710,6 +1715,8 @@ private:
     std::string RefreshFileSystemId;
     std::string RefreshPath;
     LONG RefreshGeneration;
+    DWORD LastPartialPublishTick;
+    size_t LastPartialPublishCount;
 
     BOOL ShouldRefreshPeriodically()
     {
@@ -1738,10 +1745,71 @@ private:
         return FALSE;
     }
 
-    void PostPanelRefresh()
+    void PostPanelRefresh(BOOL force = FALSE)
     {
+        if (force)
+            InterlockedExchange(&RefreshPosted, 0);
         if (InterlockedCompareExchange(&RefreshPosted, 1, 0) == 0)
             SalamanderGeneral->PostRefreshPanelFS(this);
+    }
+
+    static void PublishPartialThunk(void* packagePointer)
+    {
+        Package* package = static_cast<Package*>(packagePointer);
+        if (package == NULL || package->PartialListingView == NULL)
+            return;
+        static_cast<OpenFileSystem*>(package->PartialListingView)->
+            PublishPartialListing(package);
+    }
+
+    void PublishPartialListing(Package* package)
+    {
+        if (package == NULL ||
+            RefreshGeneration != InterlockedCompareExchange(&PathGeneration, 0, 0) ||
+            InterlockedCompareExchange(&ShuttingDown, 0, 0) != 0)
+            return;
+        const size_t count = package->PendingFileSystemItems.size();
+        if (count == 0 || count < LastPartialPublishCount)
+            return;
+        std::vector<FileSystemItem> published;
+        published.reserve(count);
+        for (size_t index = 0; index < count; ++index)
+        {
+            FileSystemItem item = package->PendingFileSystemItems[index];
+            std::wstring relative;
+            if (!item.Icon.empty() && PackageManager::ToWide(item.Icon, &relative))
+                PackageManager::ToUtf8(package->Directory + L"\\" + relative, &item.Icon);
+            if (!item.IconDark.empty() && PackageManager::ToWide(item.IconDark, &relative))
+                PackageManager::ToUtf8(package->Directory + L"\\" + relative, &item.IconDark);
+            published.push_back(item);
+        }
+        const DWORD now = GetTickCount();
+        const DWORD elapsed = now - LastPartialPublishTick;
+        const BOOL refreshWaiting =
+            InterlockedCompareExchange(&RefreshPosted, 0, 0) != 0;
+        const BOOL forceFollowUp = refreshWaiting &&
+            LastPartialPublishCount != 0 &&
+            (elapsed >= 400 || count >= LastPartialPublishCount + 128);
+        const BOOL due = LastPartialPublishCount == 0 ||
+            forceFollowUp || !refreshWaiting;
+        BOOL shouldPost = FALSE;
+        EnterCriticalSection(&CacheLock);
+        if (RefreshGeneration == InterlockedCompareExchange(&PathGeneration, 0, 0) &&
+            InterlockedCompareExchange(&ShuttingDown, 0, 0) == 0)
+        {
+            CachedItems.swap(published);
+            // publishes each accepted batch
+            CacheReady = TRUE;
+            if (due)
+            {
+                LastPartialPublishTick = now;
+                LastPartialPublishCount = count;
+                shouldPost = TRUE;
+            }
+        }
+        LeaveCriticalSection(&CacheLock);
+        if (shouldPost)
+            PostPanelRefresh(forceFollowUp);
     }
 
     void ClearCacheForPathChange()
@@ -1771,17 +1839,21 @@ private:
             RefreshPackageId, RefreshFileSystemId,
             Invocation("list", RefreshPackageId, RefreshFileSystemId, NULL,
                        NULL, RefreshPath.c_str()).c_str(),
-            &items, &interval);
+            &items, &interval, &OpenFileSystem::PublishPartialThunk, this);
         const BOOL currentPath =
             RefreshGeneration == InterlockedCompareExchange(&PathGeneration, 0, 0);
         EnterCriticalSection(&CacheLock);
         if (currentPath &&
             InterlockedCompareExchange(&ShuttingDown, 0, 0) == 0)
         {
-            CachedItems.clear();
+            // A failed handler must still mark the cache ready, or the panel
+            // asks for the same listing again. Rows already published stay.
+            if (succeeded || !CacheReady)
+                CachedItems.clear();
             if (succeeded)
                 CachedItems.swap(items);
-            CacheReady = TRUE;
+            if (succeeded || !CacheReady)
+                CacheReady = TRUE;
             if (succeeded)
                 InterlockedExchange(&RefreshIntervalMs, static_cast<LONG>(interval));
         }
@@ -1789,7 +1861,7 @@ private:
         // Keep the activity state running through the final object access.
         // RefreshThread itself remains the authoritative lifetime handle.
         if (InterlockedCompareExchange(&ShuttingDown, 0, 0) == 0)
-            PostPanelRefresh();
+            PostPanelRefresh(TRUE);
         InterlockedCompareExchange(
             &RefreshThreadRunning,
             RefreshThreadIdle, RefreshThreadRunningState);
@@ -1823,6 +1895,8 @@ private:
         RefreshFileSystemId = fileSystemId;
         RefreshPath = Path;
         RefreshGeneration = InterlockedCompareExchange(&PathGeneration, 0, 0);
+        LastPartialPublishTick = 0;
+        LastPartialPublishCount = 0;
         RefreshThread = CreateThread(
             NULL, 0, RefreshThreadProc, this, CREATE_SUSPENDED, NULL);
         if (RefreshThread == NULL)
@@ -2030,7 +2104,8 @@ public:
           RefreshThreadRunning(0), ShuttingDown(0), CloseState(0),
           CloseCompleteEvent(CreateEvent(NULL, TRUE, FALSE, NULL)),
           PathGeneration(0), RefreshIntervalMs(3000), RefreshDepth(0),
-          RefreshThread(NULL), CacheReady(FALSE), RefreshGeneration(0)
+          RefreshThread(NULL), CacheReady(FALSE), RefreshGeneration(0),
+          LastPartialPublishTick(0), LastPartialPublishCount(0)
     {
         InitializeCriticalSection(&RefreshThreadLock);
         InitializeCriticalSection(&CacheLock);
@@ -4169,7 +4244,9 @@ BOOL PackageManager::ListFileSystem(
     const std::string& fileSystemId,
     const char* invocationJson,
     std::vector<FileSystemItem>* items,
-    unsigned int* refreshIntervalMs)
+    unsigned int* refreshIntervalMs,
+    void (*publishPartial)(void*),
+    void* publishContext)
 {
     if (items == NULL)
         return FALSE;
@@ -4191,6 +4268,8 @@ BOOL PackageManager::ListFileSystem(
             if (_stricmp(fileSystem.Id.c_str(), fileSystemId.c_str()) != 0)
                 continue;
             package->PendingFileSystemItems.clear();
+            package->PublishPartialFileSystemItems = publishPartial;
+            package->PartialListingView = publishContext;
             package->FileSystemListing = TRUE;
             package->ListingFileSystem = &fileSystem;
             const BOOL executed = ExecuteCommand(
@@ -4198,6 +4277,8 @@ BOOL PackageManager::ListFileSystem(
                 fileSystem.ListHandler.c_str(), invocationJson);
             package->FileSystemListing = FALSE;
             package->ListingFileSystem = NULL;
+            package->PublishPartialFileSystemItems = NULL;
+            package->PartialListingView = NULL;
             if (!executed)
             {
                 package->PendingFileSystemItems.clear();
@@ -5545,6 +5626,8 @@ BOOL WINAPI PackageManager::HostDispatch(
             }
             package->PendingFileSystemItems.push_back(item);
         }
+        if (package->PublishPartialFileSystemItems != NULL)
+            package->PublishPartialFileSystemItems(package);
         char addedCount[32];
         _ui64toa_s(itemPayloads.size(), addedCount, _countof(addedCount), 10);
         return CopyResult(
