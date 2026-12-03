@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-03 | Replace the primary-tab flag glyph with the Salamander hand icon. | Use the existing artwork in both appearance schemes. | | openai/gpt-6-luna-pro |
 // | 2026-12-02 | Move the Backspace menu shortcut and add Extensions. | Go To follows the Keyboard setting, and Extensions mirrors the Salamatrix Change Drive menu. | | Grok 4.7 |
 // | 2026-12-02 | Show operation recovery after the main window. | The prompt no longer opens while startup is still hidden. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Offer recovery for an interrupted file operation. | The main window shows pending, verified, and failed items once. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -931,9 +932,7 @@ static std::wstring BuildTabDisplayText(CFilesWindow* panel, int index)
 {
     std::wstring name = BuildTabName(panel);
     std::wstring result;
-    if (index == 0)
-        result = L"\u2691";
-    else if (panel->IsTabLocked())
+    if (index > 0 && panel->IsTabLocked())
         result = L"\U0001F512";
     if (panel->IsProjectWorkspaceRestricted())
     {

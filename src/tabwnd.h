@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Cache the primary tab's hand icon by size and appearance. | Keep SVG rendering correct when DPI or theme changes. | | openai/gpt-6-luna-pro |
 // | 2026-11-04 | Always scroll the selected tab into view when it is clipped. | Startup cleared the one-shot pending flag while the first tab was still visible, so a later active overflow tab stayed hidden. | | Composer |
 // | 2026-11-04 | Fix first-launch "+" selection and startup overflow scroll-to-active tab. | Clean default config left the new-tab button selected, and initial overflow positioning cleared its pending flag before the selected tab was actually visible. | | Composer |
 
@@ -88,6 +89,7 @@ private:
     void HideTabToolTip();
     void EnsureTabTipWnd();
     void RefreshTabToolTipFont();
+    void RefreshPrimaryTabIcon();
 
     struct STabColor
     {
@@ -104,10 +106,11 @@ private:
     bool TryResolveTabColor(int index, COLORREF& color) const;
     void PaintWithBase(HDC hdc, const RECT* clipRect, bool paintTabs, bool paintIndicator);
     bool PaintBuffered(HDC targetDC, const RECT& updateRect, bool paintTabs, bool paintIndicator);
-    void PaintCustomTabs(HDC hdc, const RECT* clipRect) const;
+    void PaintCustomTabs(HDC hdc, const RECT* clipRect);
     void DrawColoredTab(HDC hdc, const RECT& itemRect, const wchar_t* text, COLORREF baseColor,
                         bool selected, bool hot, bool hasFocus, bool hasCustomColor,
-                        int tabIndex, int selectedIndex) const;
+                        int tabIndex, int selectedIndex, HBITMAP leadingIcon,
+                        int leadingIconSize) const;
 
     CMainWindow* MainWindow;
     CPanelSide Side;
@@ -143,6 +146,10 @@ private:
     HFONT HDPIFont;
     HFONT HDPIFontBold;
     int DPIFontHeight;
+    HBITMAP HPrimaryTabIcon;
+    int PrimaryTabIconSize;
+    bool PrimaryTabIconDarkMode;
+    bool PrimaryTabIconCacheValid;
 
     static RECT GetTabCloseButtonRect(const RECT& tabRect);
     bool ShouldShowCloseButton(int tabIndex, int selectedIndex) const;

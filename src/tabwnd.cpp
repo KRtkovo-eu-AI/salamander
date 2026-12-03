@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Render the primary panel tab with the Salamander hand SVG. | Reuse the light/dark artwork and reserve space for its caption. | | openai/gpt-6-luna-pro |
 // | 2026-11-04 | Always scroll the selected tab into view when it is clipped. | Startup cleared the one-shot pending flag while the first tab was still visible, so a later active overflow tab stayed hidden. | | Composer |
 // | 2026-11-04 | Fix first-launch "+" selection and startup overflow scroll-to-active tab. | Clean default config left the new-tab button selected, and initial overflow positioning cleared its pending flag before the selected tab was actually visible. | | Composer |
 
@@ -17,6 +18,7 @@
 #include "fileswnd.h"
 #include "consts.h"
 #include "darkmode.h"
+#include "svg.h"
 
 #ifndef TCM_SETINSERTMARK
 #define TCM_SETINSERTMARK (TCM_FIRST + 44)
@@ -60,6 +62,7 @@ namespace
 {
     constexpr LPARAM kNewTabButtonParam = static_cast<LPARAM>(-1);
     constexpr wchar_t kTabWidthPaddingChar = L'\x2007';
+    const wchar_t kPrimaryTabIconTextPlaceholder[] = L"\u2003 ";
     const wchar_t kNewTabButtonText[] = L"+";
     const wchar_t kEllipsisText[] = L"...";
 
@@ -294,6 +297,10 @@ CTabWindow::CTabWindow(CMainWindow* mainWindow, CPanelSide side)
     HDPIFont = NULL;
     HDPIFontBold = NULL;
     DPIFontHeight = 0;
+    HPrimaryTabIcon = NULL;
+    PrimaryTabIconSize = 0;
+    PrimaryTabIconDarkMode = false;
+    PrimaryTabIconCacheValid = false;
 }
 
 CTabWindow::~CTabWindow()
@@ -306,6 +313,8 @@ CTabWindow::~CTabWindow()
         HANDLES(DeleteObject(HDPIFontBold));
     if (HTabTipFont != NULL)
         HANDLES(DeleteObject(HTabTipFont));
+    if (HPrimaryTabIcon != NULL)
+        HANDLES(DeleteObject(HPrimaryTabIcon));
 }
 
 void CTabWindow::RequestEnsureSelectedTabVisible()
@@ -412,8 +421,31 @@ void CTabWindow::RefreshDPIResources()
     HDPIFont = font;
     HDPIFontBold = bold;
     DPIFontHeight = tm.tmHeight;
+    RefreshPrimaryTabIcon();
     RefreshLayout();
     InvalidateRect(HWindow, NULL, TRUE);
+}
+
+void CTabWindow::RefreshPrimaryTabIcon()
+{
+    int iconSize = DPIFontHeight > 0 ? DPIFontHeight : EnvFontCharHeight;
+    if (iconSize <= 0)
+        iconSize = 16;
+    bool useDarkMode = Configuration.UseWindowsDarkMode != FALSE;
+    if (PrimaryTabIconCacheValid && PrimaryTabIconSize == iconSize &&
+        PrimaryTabIconDarkMode == useDarkMode)
+        return;
+
+    if (HPrimaryTabIcon != NULL)
+    {
+        HANDLES(DeleteObject(HPrimaryTabIcon));
+        HPrimaryTabIcon = NULL;
+    }
+
+    PrimaryTabIconSize = iconSize;
+    PrimaryTabIconDarkMode = useDarkMode;
+    PrimaryTabIconCacheValid = true;
+    RenderSVGIconBitmap("Salamander_hand", iconSize, TRUE, &HPrimaryTabIcon);
 }
 
 int CTabWindow::AddTab(int index, const wchar_t* text, LPARAM data)
@@ -492,6 +524,8 @@ void CTabWindow::SetTabText(int index, const wchar_t* text)
     if (HWindow == NULL || index < 0 || index >= GetTabCount())
         return;
     std::wstring desired = (text != NULL) ? text : L"";
+    if (index == 0)
+        desired.insert(0, kPrimaryTabIconTextPlaceholder);
 
     auto setItemText = [&](const std::wstring& value) {
         TCITEMW item;
@@ -2262,7 +2296,7 @@ bool CTabWindow::PaintBuffered(HDC targetDC, const RECT& updateRect, bool paintT
     return true;
 }
 
-void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect) const
+void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect)
 {
     if (hdc == NULL)
         return;
@@ -2272,6 +2306,8 @@ void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect) const
     int total = GetDisplayedTabCount();
     if (total <= 0)
         return;
+
+    RefreshPrimaryTabIcon();
 
     int selected = TabCtrl_GetCurSel(HWindow);
     int focus = TabCtrl_GetCurFocus(HWindow);
@@ -2314,6 +2350,7 @@ void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect) const
             textBuffer[0] = L'\0';
 
         bool isNewTab = IsNewTabButtonIndex(i);
+        bool isPrimaryTab = !isNewTab && i == 0;
 
         COLORREF baseColor = defaultBaseColor;
         bool hasCustomColor = false;
@@ -2329,10 +2366,18 @@ void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect) const
         if (!isNewTab)
         {
             drawTextBuffer = textBuffer;
+            const size_t placeholderLength = _countof(kPrimaryTabIconTextPlaceholder) - 1;
+            if (isPrimaryTab &&
+                drawTextBuffer.compare(0, placeholderLength, kPrimaryTabIconTextPlaceholder) == 0)
+            {
+                drawTextBuffer.erase(0, HPrimaryTabIcon != NULL ? 1 : placeholderLength);
+            }
             TrimTabWidthPadding(drawTextBuffer);
             drawText = drawTextBuffer.c_str();
         }
-        DrawColoredTab(hdc, itemRect, drawText, baseColor, isSelected, isHot, hasFocus, hasCustomColor, i, selected);
+        DrawColoredTab(hdc, itemRect, drawText, baseColor, isSelected, isHot, hasFocus, hasCustomColor,
+                       i, selected, isPrimaryTab ? HPrimaryTabIcon : NULL,
+                       isPrimaryTab ? PrimaryTabIconSize : 0);
     }
 
     // Draw separator lines between tabs (not after the last tab or the new-tab button).
@@ -2369,7 +2414,8 @@ void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect) const
 
 void CTabWindow::DrawColoredTab(HDC hdc, const RECT& itemRect, const wchar_t* text, COLORREF baseColor,
                                 bool selected, bool hot, bool hasFocus, bool hasCustomColor,
-                                int tabIndex, int selectedIndex) const
+                                int tabIndex, int selectedIndex, HBITMAP leadingIcon,
+                                int leadingIconSize) const
 {
     if (hdc == NULL)
         return;
@@ -2464,6 +2510,31 @@ void CTabWindow::DrawColoredTab(HDC hdc, const RECT& itemRect, const wchar_t* te
         textRect.right -= closeBtnWidth;
         if (textRect.right < textRect.left)
             textRect.right = textRect.left;
+    }
+
+    if (leadingIcon != NULL && leadingIconSize > 0)
+    {
+        int availableWidth = textRect.right - textRect.left;
+        int availableHeight = textRect.bottom - textRect.top;
+        int iconSize = min(leadingIconSize, min(availableWidth, availableHeight));
+        if (iconSize > 0)
+        {
+            HDC iconDC = HANDLES(CreateCompatibleDC(hdc));
+            if (iconDC != NULL)
+            {
+                HGDIOBJ oldBitmap = SelectObject(iconDC, leadingIcon);
+                if (oldBitmap != NULL && oldBitmap != HGDI_ERROR)
+                {
+                    BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+                    int iconY = textRect.top + (availableHeight - iconSize) / 2;
+                    if (AlphaBlend(hdc, textRect.left, iconY, iconSize, iconSize,
+                                   iconDC, 0, 0, leadingIconSize, leadingIconSize, blend))
+                        textRect.left += iconSize;
+                    SelectObject(iconDC, oldBitmap);
+                }
+                HANDLES(DeleteDC(iconDC));
+            }
+        }
     }
 
     HFONT oldFont = NULL;
