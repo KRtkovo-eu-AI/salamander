@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Allow Open Samandarin 0.16 to load PictView. | The viewer uses the interfaces available in SDK 106. | | GPT-6 |
 // | 2026-11-21 | Persist whether to offer to disable slow prefetch. | Remember the user's preference across sessions. | | gpt-6.2-sol |
 // | 2026-11-21 | Persist the five-level prefetch budget. | Retain user preferences across sessions. | | gpt-6.2-sol |
 // | 2026-11-21 | Persist prefetch and serialize EXIF library initialization. | Make the Performance option and first-image autorotation reliable. | | gpt-6.2-sol |
@@ -666,6 +667,11 @@ BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved)
 
 int WINAPI SalamanderPluginGetReqVer()
 {
+    return 106; // Open Samandarin 0.16
+}
+
+int WINAPI SalamanderPluginGetSDKVer()
+{
     return LAST_VERSION_OF_SALAMANDER;
 }
 
@@ -685,11 +691,10 @@ CPluginInterfaceAbstract* WINAPI SalamanderPluginEntry(CSalamanderPluginEntryAbs
 
     CALL_STACK_MESSAGE1("SalamanderPluginEntry()");
 
-    // this plugin is made for the current Salamander version and higher - perform the check
-    if (SalamanderVersion < LAST_VERSION_OF_SALAMANDER)
-    { // reject older versions
+    if (SalamanderVersion < SalamanderPluginGetReqVer())
+    {
         MessageBox(hParentWnd,
-                   REQUIRE_LAST_VERSION_OF_SALAMANDER,
+                   "PictView requires Open Samandarin 0.16 (" SAL_VER_PLATFORM ") or later.",
                    PLUGIN_NAME_EN, MB_OK | MB_ICONERROR);
         return NULL;
     }

@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Route camera RAW files to the file-based EXIF reader. | Read metadata that is separate from preview images. | | GPT-6 (Codex) |
+// | 2026-12-03 | Read Canon CR3 EXIF from the original file. | Show camera metadata stored outside the JPEG preview. | | GPT-6 (Codex) |
 // | 2026-11-21 | Use the standard warning dialog and expose its preference. | Allow dismissing or restoring prefetch warnings. | | gpt-6.2-sol |
 // | 2026-11-21 | Show five prefetch memory levels with image estimates. | Make the cost and reach of each level visible. | | gpt-6.2-sol |
 // | 2026-11-21 | Bind the Performance page to the prefetch option. | Enable the feature from the existing configuration dialog. | | gpt-6.2-sol |
@@ -1998,7 +2000,19 @@ CExifDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         {
             DWORD exifVer = getVer();
             CALL_STACK_MESSAGE2("EXIFGetInfo() EXIF.DLL version %u", exifVer);
-            if (Format == PVF_TIFF)
+            LPCTSTR extension = _tcsrchr(FileName, _T('.'));
+            if (Format == PVF_RAW || (extension && _tcsicmp(extension, _T(".cr3")) == 0))
+            {
+                // RAW files can store shooting information separately from their preview.
+#ifdef _UNICODE
+                if (getInfoW)
+                    getInfoW(FileName, 0, ExifEnumProc, (LPARAM)this);
+#else
+                if (getInfo)
+                    getInfo(FileName, 0, ExifEnumProc, (LPARAM)this);
+#endif
+            }
+            else if (Format == PVF_TIFF)
             {
 #define MAX_EXIF_SIZE 60000 /* Pentax .PEF need nearly 60KB */
                 char* buf = (char*)malloc(MAX_EXIF_SIZE + 6);

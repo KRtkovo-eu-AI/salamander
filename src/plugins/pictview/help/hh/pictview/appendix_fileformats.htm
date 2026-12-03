@@ -1,5 +1,6 @@
 ﻿<!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | List supported camera RAW families and describe DNG viewing. | Clarify when Windows codecs provide a full-size image. | | GPT-6 (Codex) |
 | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
 -->
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
@@ -33,6 +34,8 @@ are not implemented again are not listed here.</p>
  <li>JPEG - JPG, JPE, JPEG, JFIF, and aliases JFF, JIF, THM, THUMB (content sniff)</li>
  <li>PNG</li>
  <li>TIFF - TIF, TIFF</li>
+ <li>DNG - Adobe Digital Negative. If the Windows DNG decoder supplies a reduced
+ image, PictView can use a larger frame from an installed RAW decoder.</li>
  <li>JPEG XR / HD Photo - JXR, WDP</li>
  <li>DDS - DirectDraw/DXGI surfaces: uncompressed RGBA, DXT1/3/5, ATI1/ATI2, and DX10 BC1/BC2/BC3/BC4/BC5 plus common 32-bit UNORM formats. Cubemaps, BC7, and other DXGI formats are not decoded natively.</li>
 </ul>
@@ -75,7 +78,10 @@ are not implemented again are not listed here.</p>
 codec is installed. They are not a built-in PictView guarantee.</p>
 <ul>
  <li>WebP - WebP Image Extension</li>
- <li>Camera RAW and DNG (ARW, CR2, CRW, NEF, ORF, PEF, RAF, DNG, and others) - Raw Image Extension or a vendor codec</li>
+ <li>Camera RAW (ARW, CR2, CR3, CRW, NEF, NRW, ORF, PEF, RAF, RW2, SR2, SRF,
+ and others) - Raw Image Extension or a vendor codec. Supported models depend on
+ the installed codec. Use the viewer's <a href="basic_showexif.htm">Show EXIF</a>
+ command to see available shooting information.</li>
  <li>HEIF/HEIC and AVIF - HEIF Image Extensions / AV1 Video Extension</li>
 </ul>
 

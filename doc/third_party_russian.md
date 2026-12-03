@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
 | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
 | 2026-12-02 | Attribute KillerScan.Engine 1.9.9. | Record the MPL-2.0 library used by Network Scanner. | | Grok 4.7 |
@@ -61,6 +62,7 @@
 | Внутренний просмотрщик | Части просмотрщика Unicode | Samandarin содержит код и реализации, производные от форка [Sally](https://github.com/0xeb/sally) авторства [Elias Bachaalany (0xeb)](https://github.com/0xeb), или существенно вдохновлённые им. Лицензировано под GNU Library General Public License. |
 | Jan Patera | Плагин PictView | Части плагина PictView лицензированы от Jan Patera. Copyright (C) 1994-2026 Jan Patera. |
 | libexif | Плагин PictView | Части плагина PictView используют libexif. Copyright (C) 2001-2019 Curtis Galloway и Lutz Muller. |
+| Phil Harvey (ExifTool) | Плагин PictView | При разработке модуля чтения метаданных PictView использовались [описание формата Canon CRW (CIFF)](https://exiftool.org/canon_raw.html) и [справочник по тегам](https://exiftool.org/TagNames/CanonRaw.html). |
 | Newtonsoft.Json 13.0.3 | Плагин JSON Viewer | Автор: James Newton-King, выпущено под лицензией MIT. |
 | Microsoft .NET Framework 4.8 | Плагин JSON Viewer | Предоставлено Microsoft Corporation по условиям лицензии Microsoft .NET Framework. |
 | pd4d10/json-viewer 2.2.0 | Расширение Salamatrix JSON Viewer (nodeJS) | Порт JSON Viewer из Firefox для Chromium от Rongjian Zhang ([pd4d10/json-viewer](https://github.com/pd4d10/json-viewer)). Лицензия MIT для обёртки; в состав UI входит код Mozilla DevTools JSON Viewer под MPL-2.0 и React под MIT. Поставляется как `src/extensions/json-viewer-nodejs/vendor/pd4d10-json-viewer/` (`content-script.js` из пакета Chrome Web Store). |

@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
 | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
 | 2026-12-02 | Attribute KillerScan.Engine 1.9.9. | Record the MPL-2.0 library used by Network Scanner. | | Grok 4.7 |
@@ -61,6 +62,7 @@ szerepel, hogy hozzáférhetővé tették munkájukat.
 | Belső nézegető | Unicode nézegető részek | Samandarin tartalmaz kódot és megvalósítási munkákat, amelyek a fork [Sally](https://github.com/0xeb/sally) [Elias Bachaalany (0xeb)](https://github.com/0xeb) származékai, vagy jelentősen abból inspiráltak. A GNU Library General Public License alatt licencelve. |
 | Jan Patera | PictView bővítmény | A PictView bővítmény egyes részei Jan Patera licencéből származnak. Copyright (C) 1994-2026 Jan Patera. |
 | libexif | PictView bővítmény | A PictView bővítmény egyes részei libexif-et használnak. Copyright (C) 2001-2019 Curtis Galloway és Lutz Muller. |
+| Phil Harvey (ExifTool) | PictView bővítmény | A PictView metaadat-olvasójának fejlesztéséhez a [Canon CRW (CIFF) fájlformátum leírása](https://exiftool.org/canon_raw.html) és a [címkék meghatározásai](https://exiftool.org/TagNames/CanonRaw.html) szolgáltak forrásul. |
 | Newtonsoft.Json 13.0.3 | JSON Viewer bővítmény | James Newton-King, MIT Licenc alatt kiadva. |
 | Microsoft .NET Framework 4.8 | JSON Viewer bővítmény | A Microsoft Corporation biztosítja a Microsoft .NET Framework licenc feltételei szerint. |
 | pd4d10/json-viewer 2.2.0 | JSON Viewer (nodeJS) Salamatrix bővítmény | A Firefox JSON Viewer Chromium-portja Rongjian Zhangtól ([pd4d10/json-viewer](https://github.com/pd4d10/json-viewer)). A burkoló MIT licenc alatt; a mellékelt UI Mozilla DevTools JSON Viewer kódot tartalmaz MPL-2.0 alatt és Reactet MIT alatt. Szállítva: `src/extensions/json-viewer-nodejs/vendor/pd4d10-json-viewer/` (`content-script.js` a Chrome Web Store csomagból). |

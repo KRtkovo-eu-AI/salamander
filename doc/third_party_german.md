@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
 | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
 | 2026-12-02 | Attribute KillerScan.Engine 1.9.9. | Record the MPL-2.0 library used by Network Scanner. | | Grok 4.7 |
@@ -61,6 +62,7 @@ alle hier Genannten für die Bereitstellung ihrer Arbeit.
 | Interner Viewer | Unicode-Viewer-Teile | Samandarin enthält Code und Implementierungsarbeiten, die von Fork [Sally](https://github.com/0xeb/sally) von [Elias Bachaalany (0xeb)](https://github.com/0xeb) abgeleitet oder wesentlich davon inspiriert sind. Lizentiert unter der GNU Library General Public License. |
 | Jan Patera | PictView-Plugin | Teile des PictView-Plugins sind von Jan Patera lizenziert. Copyright (C) 1994-2026 Jan Patera. |
 | libexif | PictView-Plugin | Teile des PictView-Plugins verwenden libexif. Copyright (C) 2001-2019 Curtis Galloway und Lutz Muller. |
+| Phil Harvey (ExifTool) | PictView-Plugin | Die [Beschreibung des Canon-CRW-Dateiformats (CIFF)](https://exiftool.org/canon_raw.html) und die [Tag-Definitionen](https://exiftool.org/TagNames/CanonRaw.html) dienten als Grundlage für die Entwicklung des Metadatenlesers von PictView. |
 | Newtonsoft.Json 13.0.3 | JSON Viewer Plugin | Von James Newton-King, veröffentlicht unter der MIT-Lizenz. |
 | Microsoft .NET Framework 4.8 | JSON Viewer Plugin | Bereitgestellt von Microsoft Corporation unter den Lizenzbedingungen des Microsoft .NET Framework. |
 | pd4d10/json-viewer 2.2.0 | JSON Viewer (nodeJS) Salamatrix-Erweiterung | Port des Firefox-JSON-Viewers für Chromium von Rongjian Zhang ([pd4d10/json-viewer](https://github.com/pd4d10/json-viewer)). MIT-Lizenz für den Wrapper; die mitgelieferte UI enthält Mozilla-DevTools-JSON-Viewer-Code unter MPL-2.0 und React unter MIT. Mitgeliefert als `src/extensions/json-viewer-nodejs/vendor/pd4d10-json-viewer/` (`content-script.js` aus dem Chrome-Web-Store-Paket). |

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Identify RAW frames and select larger DNG images for viewing. | Expose readable camera metadata and avoid displaying a reduced DNG preview. | | GPT-6 (Codex) |
 // | 2026-11-21 | Drop the duplicate opaque bitmap when caching. | Leave more space for preparing the next image. | | gpt-6.2-sol |
 // | 2026-11-21 | Detach displayed still images without copying their pixels. | Make immediate return reuse the existing bitmap. | | gpt-6.2-sol |
 // | 2026-11-21 | Admit speculative decode by dimensions and account for completed images. | Bound memory and permit larger images at higher levels. | | gpt-6.2-sol |
@@ -37,6 +38,7 @@
 #include <wincodecsdk.h>
 
 #include "../Thumbnailer.h"
+#include "../exif/exif.h"
 #include "../native/NativeDecoder.h"
 #include "../performance.h"
 #include "../prefetchbudget.h"
@@ -831,6 +833,19 @@ bool FrameContainsExif(IWICBitmapFrameDecode* frame)
     return false;
 }
 
+bool RawReaderHasCameraModel(IWICMetadataQueryReader* query)
+{
+    if (!query)
+        return false;
+    PROPVARIANT model{};
+    const HRESULT hr = query->GetMetadataByName(L"/ifd/{ushort=272}", &model);
+    const bool present = SUCCEEDED(hr) &&
+                         ((model.vt == VT_LPSTR && model.pszVal && *model.pszVal) ||
+                          (model.vt == VT_LPWSTR && model.pwszVal && *model.pwszVal));
+    PropVariantClear(&model);
+    return present;
+}
+
 bool TryExtractDelayHundredths(const PROPVARIANT& value, UINT& hundredths)
 {
     switch (value.vt)
@@ -1421,6 +1436,45 @@ HRESULT CreateDecoder(Backend& backend, const std::wstring& path, IWICBitmapDeco
         return hr;
     }
     return factory->CreateDecoderFromStream(stream.Get(), nullptr, WICDecodeMetadataCacheOnDemand, decoder);
+}
+
+bool FirstFrameSize(IWICBitmapDecoder* decoder, UINT& width, UINT& height)
+{
+    ComPtr<IWICBitmapFrameDecode> frame;
+    return SUCCEEDED(decoder->GetFrame(0, &frame)) && frame &&
+           SUCCEEDED(frame->GetSize(&width, &height)) && width && height;
+}
+
+bool IsReducedDngFrame(UINT width, UINT height, UINT rawWidth, UINT rawHeight)
+{
+    // Keep the default crop when the RAW codec merely adds sensor border pixels.
+    return rawWidth >= width && rawHeight >= height &&
+           static_cast<ULONGLONG>(rawWidth) * rawHeight / 2 >= static_cast<ULONGLONG>(width) * height;
+}
+
+void ChooseDngViewerDecoders(IWICImagingFactory* factory, const std::wstring& path,
+                             ComPtr<IWICBitmapDecoder>& preferred, ComPtr<IWICBitmapDecoder>& fallback)
+{
+    GUID format{};
+    UINT count = 0;
+    if (FAILED(preferred->GetContainerFormat(&format)) || format != GUID_ContainerFormatAdng ||
+        (SUCCEEDED(preferred->GetFrameCount(&count)) && count > 1))
+        return;
+
+    ComPtr<IWICBitmapDecoder> raw;
+    ComPtr<IWICStream> stream;
+    if (FAILED(factory->CreateDecoder(GUID_ContainerFormatRaw, nullptr, &raw)) ||
+        FAILED(factory->CreateStream(&stream)) || FAILED(stream->InitializeFromFilename(path.c_str(), GENERIC_READ)) ||
+        FAILED(raw->Initialize(stream.Get(), WICDecodeMetadataCacheOnDemand)))
+        return;
+
+    UINT rawWidth = 0, rawHeight = 0;
+    if (!FirstFrameSize(raw.Get(), rawWidth, rawHeight))
+        return;
+    fallback = std::move(raw);
+    UINT width = 0, height = 0;
+    if (!FirstFrameSize(preferred.Get(), width, height) || IsReducedDngFrame(width, height, rawWidth, rawHeight))
+        preferred.Swap(fallback);
 }
 
 HRESULT CreateDecoderFromMemory(Backend& backend, const BYTE* data, size_t size, IWICBitmapDecoder** decoder)
@@ -4559,6 +4613,7 @@ PVCODE PopulateImageInfo(ImageHandle& handle, LPPVImageInfo info, DWORD bufferSi
 
     static constexpr FormatLabel kFormatLabels[] = {
         {PVF_BMP, "BMP"},
+        {PVF_RAW, "RAW"},
         {PVF_PNG, "PNG"},
         {PVF_JPG, "JPEG"},
         {PVF_TIFF, "TIFF"},
@@ -4690,6 +4745,8 @@ PVCODE PopulateImageInfo(ImageHandle& handle, LPPVImageInfo info, DWORD bufferSi
 
 DWORD MapFormatToPvFormat(const GUID& container)
 {
+    if (container == GUID_ContainerFormatRaw || container == GUID_ContainerFormatAdng)
+        return PVF_RAW;
     if (container == GUID_ContainerFormatBmp)
         return PVF_BMP;
     if (container == GUID_ContainerFormatPng)
@@ -4742,8 +4799,11 @@ HRESULT CollectFrames(Backend& backend, IWICBitmapDecoder* decoder, ImageHandle&
         decoderQuery = nullptr;
     }
 
-    bool hasExif = SourceContainsExif(decoder);
-    if (!hasExif && decoderQuery)
+    const bool isRaw = mappedFormat == PVF_RAW;
+    // RAW codecs can supply an IFD for an image with no shooting information.
+    // A real camera tag avoids reopening the file in the common case.
+    bool hasExif = isRaw ? RawReaderHasCameraModel(decoderQuery.Get()) : SourceContainsExif(decoder);
+    if (!isRaw && !hasExif && decoderQuery)
     {
         hasExif = QueryReaderContainsExif(decoderQuery.Get());
     }
@@ -5041,9 +5101,9 @@ HRESULT CollectFrames(Backend& backend, IWICBitmapDecoder* decoder, ImageHandle&
             data.gifFrameRect = data.rect;
             data.hasGifFrameRect = true;
         }
-        if (!hasExif && FrameContainsExif(data.frame.Get()))
+        if (!hasExif)
         {
-            hasExif = true;
+            hasExif = isRaw ? RawReaderHasCameraModel(frameQuery.Get()) : FrameContainsExif(data.frame.Get());
         }
         handle.frames[i] = std::move(data);
     }
@@ -5101,6 +5161,15 @@ HRESULT CollectFrames(Backend& backend, IWICBitmapDecoder* decoder, ImageHandle&
         handle.baseInfo.Flags |= PVFF_IMAGESEQUENCE;
     }
     return S_OK;
+}
+
+HRESULT OpenFirstWicFrame(Backend& backend, IWICBitmapDecoder* decoder, ImageHandle& handle)
+{
+    ReleaseImageFrames(handle);
+    const HRESULT hr = CollectFrames(backend, decoder, handle);
+    if (FAILED(hr))
+        return hr;
+    return handle.frames.empty() ? WINCODEC_ERR_FRAMEMISSING : DecodeFrame(handle, 0);
 }
 
 PVCODE DrawFrame(ImageHandle& handle, FrameData& frame, HDC dc, int x, int y, LPRECT rect)
@@ -6739,16 +6808,16 @@ PVCODE WINAPI Backend::sPVOpenImageEx(LPPVHandle* Img, LPPVOpenImageExInfo pOpen
         }
         if (!opened && wicCodecAvailable && !nativeDecoderRegistered)
         {
-            ReleaseImageFrames(*image);
             hr = CreateDecoder(backend, image->fileName, &decoder);
             if (SUCCEEDED(hr) && decoder)
             {
-                hr = CollectFrames(backend, decoder.Get(), *image);
-                if (SUCCEEDED(hr) && !image->frames.empty())
-                {
-                    hr = DecodeFrame(*image, 0);
-                    opened = SUCCEEDED(hr);
-                }
+                ComPtr<IWICBitmapDecoder> fallback;
+                if (!(image->openFlags & (PVOF_THUMBNAIL | PVFF_FAST)))
+                    ChooseDngViewerDecoders(backend.Factory(), image->fileName, decoder, fallback);
+                hr = OpenFirstWicFrame(backend, decoder.Get(), *image);
+                if (FAILED(hr) && fallback)
+                    hr = OpenFirstWicFrame(backend, fallback.Get(), *image);
+                opened = SUCCEEDED(hr);
             }
         }
         if (!opened && !triedNative)
@@ -6768,12 +6837,8 @@ PVCODE WINAPI Backend::sPVOpenImageEx(LPPVHandle* Img, LPPVOpenImageExInfo pOpen
             }
             else if (SUCCEEDED(hr) && decoder)
             {
-                hr = CollectFrames(backend, decoder.Get(), *image);
-                if (SUCCEEDED(hr) && !image->frames.empty())
-                {
-                    hr = DecodeFrame(*image, 0);
-                    opened = SUCCEEDED(hr);
-                }
+                hr = OpenFirstWicFrame(backend, decoder.Get(), *image);
+                opened = SUCCEEDED(hr);
             }
         }
         if (!opened && !isStl)
@@ -6809,6 +6874,15 @@ PVCODE WINAPI Backend::sPVOpenImageEx(LPPVHandle* Img, LPPVOpenImageExInfo pOpen
         {
             return HResultToPvCode(hr);
         }
+    }
+
+    if (image->baseInfo.Format == PVF_RAW && !(image->baseInfo.Flags & PVFF_EXIF) &&
+        !(image->openFlags & (PVOF_THUMBNAIL | PVFF_FAST)) && InitEXIF(nullptr, TRUE))
+    {
+        const auto hasMetadata =
+            reinterpret_cast<EXIFHASRAWMETADATAW>(GetProcAddress(EXIFLibrary, "EXIFHasRawMetadataW"));
+        if (hasMetadata && hasMetadata(image->fileName.c_str()))
+            image->baseInfo.Flags |= PVFF_EXIF;
     }
 
     if (pImgInfo)

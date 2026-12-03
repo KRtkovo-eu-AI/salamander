@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Samandarin Contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
+# | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Exercise WIC camera container mapping. | Compile the same format identification used in the viewer. | | GPT-6 |
 """Compile the actual WIC prefix and stream/callback adapter with a deterministic encoder dependency."""
 import argparse
 from pathlib import Path
@@ -12,6 +14,8 @@ def main():
     source=(ROOT/'src/plugins/pictview/wic/WicBackend.cpp').read_text(encoding='utf-8-sig')
     code=(ROOT/'src/tests/pictview_wic_output_tests.cpp.in').read_text(encoding='utf-8-sig')
     code=code.replace('@@PV_HEADER@@',(ROOT/'src/plugins/pictview/lib/pvw32dll.h').as_posix()).replace('@@PREFIX@@',block(source,'std::wstring AddExtendedPrefixIfNeeded(')).replace('@@ADAPTER@@',block(source,'static PVCODE SaveFrameToCallback('))
+    code = code.replace('@@CONTAINER@@', block(source, 'DWORD MapFormatToPvFormat('))
+    code = code.replace('@@DNG_SIZE@@', block(source, 'bool IsReducedDngFrame('))
     assert '@@' not in code
     environment=compiler_environment();compiler=shutil.which('cl',path=environment['PATH'])
     with tempfile.TemporaryDirectory(prefix='pictview-wic-output-') as temporary:
@@ -20,7 +24,7 @@ def main():
             if args.configuration!='Both' and configuration!=args.configuration:continue
             flags=['/MDd','/D_DEBUG','/Od'] if configuration=='Debug' else ['/MD','/DNDEBUG','/O2']
             print('Actual WIC output adapter:',configuration,flush=True)
-            for command in ([compiler,'/nologo','/std:c++17','/EHsc','/utf-8','/W4','/WX','/wd4100',*flags,str(cpp),'/Fe:'+str(exe),'ole32.lib'],[str(exe)]):
+            for command in ([compiler,'/nologo','/std:c++17','/EHsc','/utf-8','/W4','/WX','/wd4100',*flags,str(cpp),'/Fe:'+str(exe),'ole32.lib','windowscodecs.lib'],[str(exe)]):
                 result=run(command,cwd=directory,env=environment)
                 if result.returncode:return result.returncode
     return 0
