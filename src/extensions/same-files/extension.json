@@ -107,7 +107,7 @@
       {"id": "size", "name": "Size", "description": "Length of one copy", "width": 90, "numeric": true, "size": true},
       {"id": "copies", "name": "Copies", "description": "Number of files with the same contents", "width": 80, "numeric": true},
       {"id": "path", "name": "Path", "description": "Folder that contains the file", "width": 320},
-      {"id": "hash", "name": "Hash", "description": "SHA-256 of the file contents", "width": 180}
+      {"id": "hash", "name": "Hash", "description": "SHA-256 and SHA-512 of the file contents", "width": 180}
     ],
     "actions": [
       {"id": "scanFolder", "title": "Choose folders...", "handler": "scanFolder", "refresh": true, "panelMenu": true},

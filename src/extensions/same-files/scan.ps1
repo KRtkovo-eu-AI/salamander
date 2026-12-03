@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Compare full-file SHA-256 and SHA-512 in one read pass. | Avoid edge sampling and repeated reads while rejecting same-size non-matches. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Sample both file edges before full SHA-256 verification. | Shared headers alone sent many unrelated same-size files through full hashing. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Hash a short sample before reading a whole file. | A full SHA-256 and a fresh buffer made every file look stuck. | | Grok 4.7 |
 # | 2026-12-03 | Report the current file and honor pause. | The copy dialog needs the file name, both bars, and a pause the scanner waits on. | | Grok 4.7 |
@@ -154,6 +155,7 @@ function Write-RecoveryFiles {
                 if (-not $hashed.Add([string]$path)) { continue }
                 $lines.Add(
                     '{"hash":' + ($hash | ConvertTo-Json -Compress) +
+                    ',"sha256":' + ((Get-PrimaryContentHash $hash) | ConvertTo-Json -Compress) +
                     ',"size":' + $size.ToString([Globalization.CultureInfo]::InvariantCulture) +
                     ',"path":' + (([string]$path) | ConvertTo-Json -Compress) + '}')
             }
@@ -204,21 +206,25 @@ function Wait-IfScanPaused {
 }
 
 function Initialize-ContentHash {
-    if ($null -eq $script:HashAlgorithm) {
-        $script:HashAlgorithm = [Security.Cryptography.SHA256]::Create()
+    if ($null -eq $script:Sha256Algorithm) {
+        $script:Sha256Algorithm = [Security.Cryptography.SHA256]::Create()
+    }
+    if ($null -eq $script:Sha512Algorithm) {
+        $script:Sha512Algorithm = [Security.Cryptography.SHA512]::Create()
     }
     if ($null -eq $script:HashBuffer -or $script:HashBuffer.Length -lt 1048576) {
         $script:HashBuffer = New-Object byte[] 1048576
     }
-    if ($null -eq $script:EmptyHashBuffer) {
-        $script:EmptyHashBuffer = New-Object byte[] 0
-    }
 }
 
 function Close-ContentHash {
-    if ($null -ne $script:HashAlgorithm) {
-        $script:HashAlgorithm.Dispose()
-        $script:HashAlgorithm = $null
+    if ($null -ne $script:Sha256Algorithm) {
+        $script:Sha256Algorithm.Dispose()
+        $script:Sha256Algorithm = $null
+    }
+    if ($null -ne $script:Sha512Algorithm) {
+        $script:Sha512Algorithm.Dispose()
+        $script:Sha512Algorithm = $null
     }
     $script:HashBuffer = $null
 }
@@ -384,9 +390,10 @@ function Write-DuplicateGroups {
             $paths.Add(($path | ConvertTo-Json -Compress))
         }
         $hashJson = $group.hash | ConvertTo-Json -Compress
+        $sha256Json = (Get-PrimaryContentHash ([string]$group.hash)) | ConvertTo-Json -Compress
         $sizeText = ([int64]$group.size).ToString(
             [Globalization.CultureInfo]::InvariantCulture)
-        $items.Add('{"hash":' + $hashJson + ',"size":' + $sizeText +
+        $items.Add('{"hash":' + $hashJson + ',"sha256":' + $sha256Json + ',"size":' + $sizeText +
             ',"paths":[' + [string]::Join(',', $paths.ToArray()) + ']}')
     }
     $json = '{"root":' + $rootJson + ',"groups":[' +
@@ -415,14 +422,23 @@ function ConvertTo-HashText {
     return ([BitConverter]::ToString($Hash)).Replace('-', '')
 }
 
-function Get-ContentHash {
-    param([string]$Path, [int64]$Length, [int64]$ReadLimit)
-    if ($ReadLimit -lt 0 -or $ReadLimit -gt $Length) { $ReadLimit = $Length }
+function Get-PrimaryContentHash {
+    param([string]$Hash)
+    $separator = $Hash.IndexOf(':')
+    if ($separator -gt 0) { return $Hash.Substring(0, $separator) }
+    return $Hash
+}
+
+function Get-ContentHashes {
+    param([string]$Path, [int64]$Length)
     $script:CurrentPath = $Path
-    $script:FileSize = if ($ReadLimit -gt 0) { $ReadLimit } else { [int64]1 }
+    $script:FileSize = if ($Length -gt 0) { $Length } else { [int64]1 }
     $script:FileDone = [int64]0
     Initialize-ContentHash
-    $sha = $script:HashAlgorithm
+    $sha256 = $script:Sha256Algorithm
+    $sha512 = $script:Sha512Algorithm
+    $sha256.Initialize()
+    $sha512.Initialize()
     $stream = $null
     try {
         $stream = New-Object IO.FileStream(
@@ -437,62 +453,7 @@ function Get-ContentHash {
             return $null
         }
         $buffer = $script:HashBuffer
-        if ($ReadLimit -le [int64]$buffer.Length) {
-            $sampled = $ReadLimit -lt $Length
-            $firstLimit = $ReadLimit
-            $tailLimit = [int64]0
-            if ($sampled) {
-                $firstLimit = [int64][Math]::Floor($ReadLimit / 2)
-                $tailLimit = $ReadLimit - $firstLimit
-            }
-            $got = [int64]0
-            while ($got -lt $firstLimit) {
-                Wait-IfScanPaused
-                if (Test-ScanCancelled) { return $null }
-                $want = [int]([Math]::Min([int64]$buffer.Length - $got, $firstLimit - $got))
-                $read = $stream.Read($buffer, [int]$got, $want)
-                if ($read -le 0) { break }
-                $got += [int64]$read
-                $script:FileDone = $got
-                Update-ScanProgress 'hashing' $false
-            }
-            if ($got -ne $firstLimit) {
-                $script:LastIoKind = 'changed'
-                return $null
-            }
-            $tailGot = [int64]0
-            if ($tailLimit -gt 0) {
-                $tailOffset = $Length - $tailLimit
-                [void]$stream.Seek($tailOffset, [IO.SeekOrigin]::Begin)
-                while ($tailGot -lt $tailLimit) {
-                    Wait-IfScanPaused
-                    if (Test-ScanCancelled) { return $null }
-                    $want = [int]([Math]::Min(
-                        [int64]$buffer.Length - $firstLimit - $tailGot,
-                        $tailLimit - $tailGot))
-                    $read = $stream.Read(
-                        $buffer, [int]($firstLimit + $tailGot), $want)
-                    if ($read -le 0) { break }
-                    $tailGot += [int64]$read
-                    $script:FileDone = $firstLimit + $tailGot
-                    Update-ScanProgress 'hashing' $false
-                }
-            }
-            if ($tailGot -ne $tailLimit -or [int64]$stream.Length -ne $Length) {
-                $script:LastIoKind = 'changed'
-                return $null
-            }
-            $got += $tailGot
-            $script:FileDone = $got
-            $hashBytes = if ($got -le 0) {
-                $sha.ComputeHash($script:EmptyHashBuffer)
-            } else {
-                $sha.ComputeHash($buffer, 0, [int]$got)
-            }
-            return (ConvertTo-HashText $hashBytes)
-        }
-        $sha.Initialize()
-        $remaining = $ReadLimit
+        $remaining = $Length
         while ($remaining -gt 0) {
             Wait-IfScanPaused
             if (Test-ScanCancelled) { return $null }
@@ -500,7 +461,8 @@ function Get-ContentHash {
             if ([int64]$want -gt $remaining) { $want = [int]$remaining }
             $read = $stream.Read($buffer, 0, $want)
             if ($read -le 0) { break }
-            [void]$sha.TransformBlock($buffer, 0, $read, $buffer, 0)
+            [void]$sha256.TransformBlock($buffer, 0, $read, $buffer, 0)
+            [void]$sha512.TransformBlock($buffer, 0, $read, $buffer, 0)
             $script:FileDone += [int64]$read
             $remaining -= [int64]$read
             Update-ScanProgress 'hashing' $false
@@ -509,8 +471,10 @@ function Get-ContentHash {
             $script:LastIoKind = 'changed'
             return $null
         }
-        [void]$sha.TransformFinalBlock($buffer, 0, 0)
-        return (ConvertTo-HashText $sha.Hash)
+        [void]$sha256.TransformFinalBlock($buffer, 0, 0)
+        [void]$sha512.TransformFinalBlock($buffer, 0, 0)
+        return (ConvertTo-HashText $sha256.Hash) + ':' +
+            (ConvertTo-HashText $sha512.Hash)
     } catch {
         $script:LastIoKind = Get-IoKind $_
         return $null
@@ -675,13 +639,8 @@ function Add-HashFailure {
     elseif ($script:LastIoKind -eq 'locked') { Add-OmittedPath $script:LockedFiles $Path }
 }
 
-function Get-SampleKey {
-    param([int64]$Size, [string]$Hash)
-    return $Size.ToString([Globalization.CultureInfo]::InvariantCulture) + '|' + $Hash
-}
-
-function Add-SampledHashes {
-    param($BySize, $OtherSizes, $ByHash, $SizeByHash, $Pending)
+function Add-ContentHashes {
+    param($BySize, $OtherSizes, $ByHash, $SizeByHash)
     foreach ($bucket in $BySize.GetEnumerator()) {
         if (Test-ScanCancelled) { return }
         $paths = $bucket.Value
@@ -700,61 +659,8 @@ function Add-SampledHashes {
             Wait-IfScanPaused
             if (Test-ScanCancelled) { return }
             $script:LastIoKind = ''
-            $limit = $script:PartialBytes
-            if ($size -le $limit) { $limit = $size }
             $hash = $null
-            try { $hash = Get-ContentHash ([string]$path) $size $limit }
-            catch { $script:LastIoKind = Get-IoKind $_; $hash = $null }
-            if (Test-ScanCancelled) { return }
-            if ([string]::IsNullOrWhiteSpace($hash)) {
-                Add-HashFailure ([string]$path)
-                Add-FinishedFile
-                continue
-            }
-            if ($size -le $script:PartialBytes) {
-                Add-HashGroup $ByHash $hash ([string]$path)
-                if (-not $SizeByHash.ContainsKey($hash)) { $SizeByHash[$hash] = $size }
-                Add-FinishedFile
-                continue
-            }
-            Add-HashGroup $Pending (Get-SampleKey $size $hash) ([string]$path)
-            Add-DoneBytes ([int64]$script:FileDone)
-            $script:FileDone = [int64]0
-            Update-ScanProgress 'hashing' $false
-        }
-    }
-}
-
-function Add-FullHashes {
-    param($Pending, $OtherPending, $ByHash, $SizeByHash)
-    foreach ($entry in $Pending.GetEnumerator()) {
-        if (Test-ScanCancelled) { return }
-        $keep = $false
-        if ($null -eq $OtherPending) { $keep = $entry.Value.Count -ge 2 }
-        else { $keep = $OtherPending.ContainsKey([string]$entry.Key) }
-        $split = ([string]$entry.Key).IndexOf('|')
-        $size = [int64]0
-        if ($split -gt 0) {
-            [void][int64]::TryParse(
-                ([string]$entry.Key).Substring(0, $split),
-                [Globalization.NumberStyles]::Integer,
-                [Globalization.CultureInfo]::InvariantCulture,
-                [ref]$size)
-        }
-        if (-not $keep) {
-            if ($entry.Value.Count -gt 0) { $script:CurrentPath = [string]$entry.Value[0] }
-            $script:FileDone = [int64]0
-            $script:FileSize = [int64]0
-            $script:Scanned += [int64]$entry.Value.Count
-            Update-ScanProgress 'hashing' $false
-            continue
-        }
-        foreach ($path in $entry.Value) {
-            Wait-IfScanPaused
-            if (Test-ScanCancelled) { return }
-            $script:LastIoKind = ''
-            $hash = $null
-            try { $hash = Get-ContentHash ([string]$path) $size $size }
+            try { $hash = Get-ContentHashes ([string]$path) $size }
             catch { $script:LastIoKind = Get-IoKind $_; $hash = $null }
             if (Test-ScanCancelled) { return }
             if ([string]::IsNullOrWhiteSpace($hash)) {
@@ -860,20 +766,11 @@ function Invoke-DuplicateScan {
     Initialize-ContentHash
     $firstHashes = New-Object 'System.Collections.Generic.Dictionary[string,System.Collections.Generic.List[string]]'
     $sizeByHash = @{}
-    $firstPending = New-Object 'System.Collections.Generic.Dictionary[string,System.Collections.Generic.List[string]]'
-    Add-SampledHashes $firstSizes $secondSizes $firstHashes $sizeByHash $firstPending
+    Add-ContentHashes $firstSizes $secondSizes $firstHashes $sizeByHash
     $secondHashes = $null
-    $secondPending = $null
     if ($null -ne $secondSizes -and -not (Test-ScanCancelled)) {
         $secondHashes = New-Object 'System.Collections.Generic.Dictionary[string,System.Collections.Generic.List[string]]'
-        $secondPending = New-Object 'System.Collections.Generic.Dictionary[string,System.Collections.Generic.List[string]]'
-        Add-SampledHashes $secondSizes $firstSizes $secondHashes $sizeByHash $secondPending
-    }
-    if (-not (Test-ScanCancelled)) {
-        Add-FullHashes $firstPending $secondPending $firstHashes $sizeByHash
-    }
-    if ($null -ne $secondPending -and -not (Test-ScanCancelled)) {
-        Add-FullHashes $secondPending $firstPending $secondHashes $sizeByHash
+        Add-ContentHashes $secondSizes $firstSizes $secondHashes $sizeByHash
     }
     if (-not (Test-ScanCancelled)) {
         if ($null -eq $secondHashes) {
@@ -920,10 +817,9 @@ $script:LastTick = 0
 $script:ControlTick = 0
 $script:CancelCached = $false
 $script:PauseCached = $false
-$script:PartialBytes = [int64]65536
-$script:HashAlgorithm = $null
+$script:Sha256Algorithm = $null
+$script:Sha512Algorithm = $null
 $script:HashBuffer = $null
-$script:EmptyHashBuffer = $null
 $script:FinderReady = $false
 $script:FinderNative = $false
 $script:PendingDirectories = $null

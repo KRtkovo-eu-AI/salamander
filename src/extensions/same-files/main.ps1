@@ -418,6 +418,7 @@ function Write-GroupsFile {
     $items = New-Object System.Collections.Generic.List[string]
     foreach ($group in (ConvertTo-ItemArray $Groups)) {
         $hash = [string](Get-ObjectProperty $group 'hash')
+        $sha256 = Get-ContentSha256 $group
         $sizeText = (Get-Number (Get-ObjectProperty $group 'size')).ToString(
             [Globalization.CultureInfo]::InvariantCulture)
         $paths = New-Object System.Collections.Generic.List[string]
@@ -431,7 +432,8 @@ function Write-GroupsFile {
             $paths.Add(([string]$path | ConvertTo-Json -Compress))
         }
         $hashJson = $hash | ConvertTo-Json -Compress
-        $items.Add('{"hash":' + $hashJson + ',"size":' + $sizeText +
+        $sha256Json = $sha256 | ConvertTo-Json -Compress
+        $items.Add('{"hash":' + $hashJson + ',"sha256":' + $sha256Json + ',"size":' + $sizeText +
             ',"paths":[' + [string]::Join(',', $paths.ToArray()) + ']}')
     }
     $json = '{"root":' + $rootJson + ',"groups":[' +
@@ -1089,6 +1091,16 @@ function Add-MergedHash {
     return $true
 }
 
+function Get-ContentSha256 {
+    param($Record)
+    $sha256 = [string](Get-ObjectProperty $Record 'sha256')
+    if (-not [string]::IsNullOrWhiteSpace($sha256)) { return $sha256 }
+    $hash = [string](Get-ObjectProperty $Record 'hash')
+    $separator = $hash.IndexOf(':')
+    if ($separator -gt 0) { return $hash.Substring(0, $separator) }
+    return $hash
+}
+
 function Read-CatalogRows {
     param([string]$Path)
     $rows = New-Object System.Collections.Generic.List[object]
@@ -1148,11 +1160,15 @@ function Repair-ProtectedDuplicates {
 
         $byHash = New-Object 'System.Collections.Generic.Dictionary[string,System.Collections.Generic.List[string]]'
         $sizeByHash = @{}
+        $hashBySha256 = @{}
         $known = [System.Collections.Generic.HashSet[string]]::new(
             [StringComparer]::OrdinalIgnoreCase)
         $document = Read-DuplicateGroups $DataDir
         foreach ($group in (ConvertTo-ItemArray (Get-ObjectProperty $document 'groups'))) {
-            $hash = [string](Get-ObjectProperty $group 'hash')
+            $hash = Get-ContentSha256 $group
+            if (-not $hashBySha256.ContainsKey($hash)) {
+                $hashBySha256[$hash] = [string](Get-ObjectProperty $group 'hash')
+            }
             $size = Get-Number (Get-ObjectProperty $group 'size')
             foreach ($path in (Get-GroupPaths $group)) {
                 [void](Add-MergedHash $byHash $sizeByHash $known $hash $size ([string]$path))
@@ -1160,7 +1176,7 @@ function Repair-ProtectedDuplicates {
         }
         foreach ($row in (Read-CatalogRows (Join-Path $DataDir 'hashes.txt'))) {
             [void](Add-MergedHash $byHash $sizeByHash $known `
-                ([string](Get-ObjectProperty $row 'hash')) `
+                (Get-ContentSha256 $row) `
                 (Get-Number (Get-ObjectProperty $row 'size')) `
                 ([string](Get-ObjectProperty $row 'path')))
         }
@@ -1259,8 +1275,13 @@ function Repair-ProtectedDuplicates {
                     }
                     if (-not ($left -and $right)) { continue }
                 }
+                $groupHash = [string]$entry.Key
+                if ($hashBySha256.ContainsKey($groupHash)) {
+                    $groupHash = [string]$hashBySha256[$groupHash]
+                }
                 $groups.Add(@{
-                    hash = [string]$entry.Key
+                    hash = $groupHash
+                    sha256 = [string]$entry.Key
                     size = [int64]$sizeByHash[$entry.Key]
                     paths = $paths.ToArray()
                 })

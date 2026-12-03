@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require full-file dual hashing in one pass. | Avoid edge sampling and repeated reads while rejecting same-size non-matches. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require per-extension hidden operation status and PNG row icons. | Same Files hides transfer-only text and publishes Salamatrix native icons. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require a flat duplicate list and a sampled hash. | The panel must show every copy, and a shared prefix must not count as the same file. | | Grok 4.7 |
 # | 2026-12-03 | Require the copy progress dialog for a duplicate search. | The scan must show the current file, both bars, and pause. | | Grok 4.7 |
@@ -10,6 +11,7 @@
 # | 2026-12-03 | Guard the Same Files folder dialog and two-folder compare. | A prompt row opened Explorer, and the other panel was reported as not a disk folder. | | Grok 4.7 |
 """Same Files asks for folders in a Salamatrix dialog and compares two trees."""
 import ctypes
+import hashlib
 import json
 import subprocess
 import tempfile
@@ -105,6 +107,11 @@ def main():
             "panel rows must use the Salamatrix file icon")
     require(main_script, "function Get-DuplicateIconPngMap",
             "duplicate rows must request native Salamatrix PNG icons")
+    manifest_hash = next(
+        column for column in manifest["fileSystems"][0].get("columns", [])
+        if column.get("id") == "hash")
+    require(manifest_hash.get("description", ""), "SHA-256 and SHA-512",
+            "the hash column must identify both content hashes")
     icons = function_source(main_script, "Get-DuplicateIconPngMap")
     require(icons, "$iconsApi.Lookup($batch.ToArray(), 48, $true)",
             "duplicate rows must use the batched Salamatrix icon lookup result")
@@ -119,6 +126,8 @@ def main():
     scan_script = (EXTENSION / "scan.ps1").read_text(encoding="utf-8")
     require(scan_script, "$secondSizes", "two folders are compared separately from one folder")
     require(scan_script, "secondHashes", "a compare keeps only content that exists in both folders")
+    require(scan_script, ',"sha256":',
+            "recovery rows must keep the SHA-256 lookup key alongside the dual-hash key")
     writer = function_source(scan_script, "Write-AtomicText")
     require(writer, "[IO.FileShare]::ReadWrite",
             "the scanner status writer must allow the panel to read concurrently")
@@ -126,26 +135,47 @@ def main():
             "the scanner must wait while the progress dialog is paused")
     require(scan_script, "fileDone",
             "the scanner must report progress inside the current file")
-    require(scan_script, "$script:PartialBytes",
-            "the scanner must sample a file before reading all of it")
     require(scan_script, "$script:HashBuffer",
             "the scanner must reuse one hash buffer")
+    require(scan_script, "$script:Sha256Algorithm",
+            "the scanner must compute a SHA-256 digest")
+    require(scan_script, "$script:Sha512Algorithm",
+            "the scanner must compute a SHA-512 digest")
+    for obsolete in ("$script:PartialBytes", "Add-SampledHashes", "Add-FullHashes",
+                     "Get-SampleKey", "function Get-ContentHash {"):
+        if obsolete in scan_script:
+            fail(f"the scanner must not retain sample or second-pass hashing: {obsolete}")
     require(scan_script, "FindFirstFileExW",
             "directory listing must read each file name and size once")
-    hasher = function_source(scan_script, "Get-ContentHash")
+    hasher = function_source(scan_script, "Get-ContentHashes")
     require(hasher, "[IO.FileShare]::Read",
             "hash reads must prevent concurrent writers from changing bytes mid-hash")
-    require(hasher, "$tailOffset = $Length - $tailLimit",
-            "large-file sample hashes must read from both file edges")
-    require(hasher, "[IO.SeekOrigin]::Begin",
-            "the sample reader must seek to the file tail")
-    if "New-Object byte[] 1048576" in hasher or "$sha.Dispose()" in hasher:
+    require(hasher, "$sha256.TransformBlock",
+            "SHA-256 must process every streamed file block")
+    require(hasher, "$sha512.TransformBlock",
+            "SHA-512 must process the same streamed file blocks")
+    require(hasher, "$sha256.TransformFinalBlock",
+            "SHA-256 must finalize after the entire file is read")
+    require(hasher, "$sha512.TransformFinalBlock",
+            "SHA-512 must finalize after the entire file is read")
+    require(hasher, "while ($remaining -gt 0)",
+            "hashing must read the full file rather than sample its edges")
+    if ".Seek(" in hasher or "SeekOrigin" in hasher:
+        fail("full-file hashing must not seek to a sample region")
+    if "New-Object byte[] 1048576" in hasher or "$sha256.Dispose()" in hasher or "$sha512.Dispose()" in hasher:
         fail("each file must not allocate or destroy its own hash")
-    if ".Initialize()" not in hasher:
-        fail("the shared hash must be reset for every file")
-    full_hashes = function_source(scan_script, "Add-FullHashes")
-    require(full_hashes, "Get-ContentHash ([string]$path) $size $size",
-            "sample matches must be verified with a full-file hash")
+    if "$sha256.Initialize()" not in hasher or "$sha512.Initialize()" not in hasher:
+        fail("both shared hashes must be reset for every file")
+    content_hashes = function_source(scan_script, "Add-ContentHashes")
+    require(content_hashes, "Get-ContentHashes ([string]$path) $size",
+            "each same-size candidate must be fully hashed once")
+    require(main_script, "function Get-ContentSha256",
+            "protected-file recovery must keep using the host SHA-256 lookup")
+    repair = function_source(main_script, "Repair-ProtectedDuplicates")
+    require(repair, "Get-ContentSha256 $group",
+            "recovery must look up existing dual-hash groups by their SHA-256 digest")
+    require(repair, "Get-ContentSha256 $row",
+            "recovery catalogs must expose the primary SHA-256 lookup digest")
     forbid_status_delete(scan_script)
     listing = function_source(main_script, "Show-DuplicateListing")
     rows = function_source(main_script, "Add-ListedDuplicateFiles")
@@ -186,6 +216,11 @@ def main():
         single = read_groups(data)
         if len(single) != 1 or set(names(single[0])) != {"same.txt", "pair.txt"}:
             fail(f"one folder should list only its own duplicate, got {single}")
+        expected_hash = (
+            hashlib.sha256(b"hello").hexdigest().upper() + ":" +
+            hashlib.sha512(b"hello").hexdigest().upper())
+        if single[0].get("hash") != expected_hash:
+            fail("duplicate groups must store both complete content hashes")
         run_scan(data, [str(left), str(right)])
         compared = read_groups(data)
         if len(compared) != 1 or set(names(compared[0])) != {"same.txt", "pair.txt", "same-right.txt"}:
@@ -219,9 +254,21 @@ def main():
         (wide / "middle-a.bin").write_bytes(edge_prefix + b"A" * 1024 + edge_suffix)
         (wide / "middle-b.bin").write_bytes(edge_prefix + b"B" * 1024 + edge_suffix)
         run_scan(data, [str(wide)])
-        sampled = read_groups(data)
-        if len(sampled) != 1 or set(names(sampled[0])) != {"same-a.bin", "same-b.bin"}:
-            fail(f"a shared prefix must not hide a different ending, got {sampled}")
+        full_hashed = read_groups(data)
+        if len(full_hashed) != 1 or set(names(full_hashed[0])) != {"same-a.bin", "same-b.bin"}:
+            fail(f"full-file hashes must reject same-size files with different contents, got {full_hashed}")
+        large = folder / "large"
+        large.mkdir()
+        large_content = bytes(index & 0xff for index in range(2 * 1024 * 1024 + 4096))
+        changed_content = bytearray(large_content)
+        changed_content[1024 * 1024 + 17] ^= 0xff
+        (large / "large-a.bin").write_bytes(large_content)
+        (large / "large-b.bin").write_bytes(large_content)
+        (large / "large-middle-diff.bin").write_bytes(changed_content)
+        run_scan(data, [str(large)])
+        streamed = read_groups(data)
+        if len(streamed) != 1 or set(names(streamed[0])) != {"large-a.bin", "large-b.bin"}:
+            fail(f"dual hashes must cover every streamed block, got {streamed}")
         (other / "same-c.bin").write_bytes(prefix + b"SAME")
         (other / "tail.bin").write_bytes(prefix + b"AAA")
         run_scan(data, [str(wide), str(other)])
@@ -232,7 +279,7 @@ def main():
             frozenset({"full-a.bin", "tail.bin"}),
         }
         if found != expected:
-            fail(f"two folders must compare full contents after the sample, got {compared_wide}")
+            fail(f"two folders must compare complete file contents, got {compared_wide}")
     print("PASS: Same Files folder dialog and compare")
     return 0
 
