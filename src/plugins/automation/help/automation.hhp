@@ -17,8 +17,8 @@ $global_ssdefault=,"salamand.chm::\salamand.hhc","automation.hhk","hh\automation
 
 
 [FILES]
-hh\salamander_help.css
-hh\salamander_help_shared.css
+hh\samandarin_help.css
+hh\samandarin_help_shared.css
 hh\automation\appendix_engines.htm
 hh\automation\appendix_samples.htm
 hh\automation\dlgboxes_config.htm
@@ -116,4 +116,5 @@ diskmap.chm
 demomenu.chm
 
 [INFOTYPES]
+
 

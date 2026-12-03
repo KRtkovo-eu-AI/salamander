@@ -1,4 +1,5 @@
 ; | Date | Summary | Reason | Ticket | Model |
+; | 2026-12-03 | Rename help CSS files to samandarin_help. | Rebrand help CSS filenames for Open Samandarin. | | nvidia/nemotron-3.5-super-vl:free |
 ; | 2026-12-03 | Include administrator access help. | Ship the new UAC guidance in the compiled help. | | GPT-6 |
 ; | 2026-12-03 | Register the Branch View help topic. | Route F1 and menu help to the compiled topic. | | GPT-6 (Codex) |
 ; | 2026-12-03 | Add Samandarin logo and dark mode CSS support. | Rebrand help images and prepare dark mode styling. | | nvidia/nemotron-3.5-super-vl:free |
@@ -25,8 +26,8 @@ $global_ssdefault=,"salamand.hhc","salamand.hhk","hh\salamand\introduction_intro
 hh\salamand\security_administrator.htm
 hh\salamand\images\opensal.png
 hh\salamand\images\samandarin.png
-hh\salamander_help.css
-hh\salamander_help_shared.css
+hh\salamand\samandarin_help.css
+hh\salamand\samandarin_help_shared.css
 
 [ALIAS]
 IDH_INTRODUCTION=hh\salamand\introduction_intro.htm

@@ -16,8 +16,8 @@ Title=Checksum Help
 $global_ssdefault=,"salamand.chm::\salamand.hhc","checksum.hhk","hh\checksum\introduction_intro.htm","hh\checksum\introduction_intro.htm",,,,"Web Help",0x3520,,0x180e,,,,,,,,0
 
 [FILES]
-hh\salamander_help.css
-hh\salamander_help_shared.css
+hh\samandarin_help.css
+hh\samandarin_help_shared.css
 
 [ALIAS]
 IDD_CONFIGURATION=hh\checksum\dlgboxes_config.htm
@@ -65,4 +65,5 @@ diskmap.chm
 demomenu.chm
 
 [INFOTYPES]
+
 
