@@ -1,0 +1,63 @@
+{
+  "name": "Enake datoteke",
+  "description": "Poišče datoteke z enako vsebino in lahko izbriše odvečne kopije.",
+  "commands": {
+    "SameFiles.open": "Odpri enake datoteke"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Podvojene datoteke",
+      "columns": {
+        "size": {
+          "name": "Velikost",
+          "description": "Dolžina ene kopije"
+        },
+        "copies": {
+          "name": "Kopije",
+          "description": "Število datotek z enako vsebino"
+        },
+        "path": {
+          "name": "Pot",
+          "description": "Mapa, v kateri je datoteka"
+        },
+        "hash": {
+          "name": "Razpršilo",
+          "description": "SHA-256 vsebine datoteke"
+        }
+      },
+      "actions": {
+        "scanFolder": "Preišči mapo...",
+        "scanOther": "Preišči drugo ploščo",
+        "stopScan": "Ustavi iskanje",
+        "showLocation": "Pokaži v Raziskovalcu",
+        "preview": "Predogled",
+        "deleteDuplicates": "Izbriši"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Izberite mapo za preiskovanje",
+    "alreadyRunning": "Iskanje že poteka.",
+    "notAFolder": "Druga plošča ni mapa na disku.",
+    "noScan": "Izberite mapo, v kateri naj se iščejo podvojene datoteke.",
+    "noDuplicates": "Podvojene datoteke niso bile najdene.",
+    "listing": "Navajanje datotek: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Iskanje je končano. Najdenih je {0} podvojenih datotek.",
+    "scanCancelled": "Iskanje je bilo preklicano.",
+    "scanFailed": "Iskanje se je ustavilo: {0}",
+    "confirmDelete": "Izbrišem {0} odvečnih kopij?\n{1}",
+    "nothingToDelete": "Odprite skupino in izberite odvečne kopije za brisanje.",
+    "keptLastCopy": "Od vsake datoteke je ostala vsaj ena kopija.",
+    "deleteDone": "Brisanje je končano. Izbrisanih je {0} datotek.",
+    "deleteIncomplete": "Nekaterih datotek ni bilo mogoče izbrisati.",
+    "errorTitle": "Enake datoteke",
+    "showFailed": "Datoteke ni bilo mogoče pokazati v Raziskovalcu. {0}",
+    "previewFailed": "Datoteke ni bilo mogoče odpreti. {0}",
+    "busy": "Počakajte, da se iskanje konča.",
+    "notRunning": "Nobeno iskanje ne poteka.",
+    "groupGone": "Ta skupina ni več nabor podvojenih datotek.",
+    "moreItems": "Prikazanih je {0} elementov. Še {1} ni na seznamu.",
+    "searchTitle": "Iskanje podvojenih datotek"
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "name": "Iste datoteke",
+  "description": "Pronalazi datoteke istog sadržaja i može obrisati suvišne kopije.",
+  "commands": {
+    "SameFiles.open": "Otvori iste datoteke"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Dvostruke datoteke",
+      "columns": {
+        "size": {
+          "name": "Veličina",
+          "description": "Duljina jedne kopije"
+        },
+        "copies": {
+          "name": "Kopije",
+          "description": "Broj datoteka s istim sadržajem"
+        },
+        "path": {
+          "name": "Put",
+          "description": "Mapa u kojoj je datoteka"
+        },
+        "hash": {
+          "name": "Sažetak",
+          "description": "SHA-256 sadržaja datoteke"
+        }
+      },
+      "actions": {
+        "scanFolder": "Pretraži mapu...",
+        "scanOther": "Pretraži drugu ploču",
+        "stopScan": "Zaustavi pretragu",
+        "showLocation": "Prikaži u Exploreru",
+        "preview": "Pretpregled",
+        "deleteDuplicates": "Izbriši"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Odaberite mapu za pretragu",
+    "alreadyRunning": "Pretraga je već u tijeku.",
+    "notAFolder": "Druga ploča nije mapa na disku.",
+    "noScan": "Odaberite mapu u kojoj se traže dvostruke datoteke.",
+    "noDuplicates": "Nisu pronađene dvostruke datoteke.",
+    "listing": "Popis datoteka: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Pretraga je gotova. Pronađeno je {0} dvostrukih datoteka.",
+    "scanCancelled": "Pretraga je otkazana.",
+    "scanFailed": "Pretraga je zaustavljena: {0}",
+    "confirmDelete": "Izbrisati {0} suvišnih kopija?\n{1}",
+    "nothingToDelete": "Otvorite grupu i odaberite suvišne kopije za brisanje.",
+    "keptLastCopy": "Od svake datoteke zadržana je barem jedna kopija.",
+    "deleteDone": "Brisanje je gotovo. Izbrisano je {0} datoteka.",
+    "deleteIncomplete": "Neke datoteke nije bilo moguće izbrisati.",
+    "errorTitle": "Iste datoteke",
+    "showFailed": "Datoteku nije bilo moguće prikazati u Exploreru. {0}",
+    "previewFailed": "Datoteku nije bilo moguće otvoriti. {0}",
+    "busy": "Pričekajte da pretraga završi.",
+    "notRunning": "Nijedna pretraga nije u tijeku.",
+    "groupGone": "Ova grupa više nije skup dvostrukih datoteka.",
+    "moreItems": "Prikazano je {0} stavki. Još {1} nije na popisu.",
+    "searchTitle": "Traženje dvostrukih datoteka"
+  }
+}

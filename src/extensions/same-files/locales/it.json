@@ -1,0 +1,63 @@
+{
+  "name": "File uguali",
+  "description": "Trova i file con lo stesso contenuto e può eliminare le copie in più.",
+  "commands": {
+    "SameFiles.open": "Apri file uguali"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "File duplicati",
+      "columns": {
+        "size": {
+          "name": "Dimensione",
+          "description": "Lunghezza di una copia"
+        },
+        "copies": {
+          "name": "Copie",
+          "description": "Numero di file con lo stesso contenuto"
+        },
+        "path": {
+          "name": "Percorso",
+          "description": "Cartella che contiene il file"
+        },
+        "hash": {
+          "name": "Hash",
+          "description": "SHA-256 del contenuto del file"
+        }
+      },
+      "actions": {
+        "scanFolder": "Esamina cartella...",
+        "scanOther": "Esamina l'altro pannello",
+        "stopScan": "Interrompi la ricerca",
+        "showLocation": "Mostra in Esplora file",
+        "preview": "Anteprima",
+        "deleteDuplicates": "Elimina"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Selezionare la cartella da esaminare",
+    "alreadyRunning": "Una ricerca è già in corso.",
+    "notAFolder": "L'altro pannello non è una cartella sul disco.",
+    "noScan": "Scegliere una cartella in cui cercare i file duplicati.",
+    "noDuplicates": "Non sono stati trovati file duplicati.",
+    "listing": "Elenco dei file: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Ricerca completata. Trovati {0} file duplicati.",
+    "scanCancelled": "La ricerca è stata annullata.",
+    "scanFailed": "La ricerca si è fermata: {0}",
+    "confirmDelete": "Eliminare {0} copie in più?\n{1}",
+    "nothingToDelete": "Aprire un gruppo e scegliere le copie in più da eliminare.",
+    "keptLastCopy": "È stata conservata almeno una copia di ogni file.",
+    "deleteDone": "Eliminazione completata. Eliminati {0} file.",
+    "deleteIncomplete": "Alcuni file non sono stati eliminati.",
+    "errorTitle": "File uguali",
+    "showFailed": "Impossibile mostrare il file in Esplora file. {0}",
+    "previewFailed": "Impossibile aprire il file. {0}",
+    "busy": "Attendere la fine della ricerca.",
+    "notRunning": "Nessuna ricerca è in corso.",
+    "groupGone": "Questo gruppo non è più un insieme di file duplicati.",
+    "moreItems": "{0} elementi visualizzati. Altri {1} non sono nell'elenco.",
+    "searchTitle": "Ricerca dei file duplicati"
+  }
+}

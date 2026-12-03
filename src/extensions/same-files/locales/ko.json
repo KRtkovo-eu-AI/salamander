@@ -1,0 +1,63 @@
+{
+  "name": "같은 파일",
+  "description": "내용이 같은 파일을 찾고 남은 복사본을 삭제할 수 있습니다.",
+  "commands": {
+    "SameFiles.open": "같은 파일 열기"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "중복 파일",
+      "columns": {
+        "size": {
+          "name": "크기",
+          "description": "복사본 하나의 길이"
+        },
+        "copies": {
+          "name": "복사본",
+          "description": "내용이 같은 파일 수"
+        },
+        "path": {
+          "name": "경로",
+          "description": "파일이 들어 있는 폴더"
+        },
+        "hash": {
+          "name": "해시",
+          "description": "파일 내용의 SHA-256"
+        }
+      },
+      "actions": {
+        "scanFolder": "폴더 검색...",
+        "scanOther": "다른 패널 검색",
+        "stopScan": "검색 중지",
+        "showLocation": "탐색기에 표시",
+        "preview": "미리 보기",
+        "deleteDuplicates": "삭제"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "검색할 폴더를 선택하세요",
+    "alreadyRunning": "검색이 이미 실행 중입니다.",
+    "notAFolder": "다른 패널은 디스크의 폴더가 아닙니다.",
+    "noScan": "중복 파일을 찾을 폴더를 선택하세요.",
+    "noDuplicates": "중복 파일을 찾지 못했습니다.",
+    "listing": "파일을 나열하는 중: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "검색이 완료되었습니다. 중복 파일 {0}개를 찾았습니다.",
+    "scanCancelled": "검색이 취소되었습니다.",
+    "scanFailed": "검색이 중지되었습니다: {0}",
+    "confirmDelete": "남은 복사본 {0}개를 삭제할까요?\n{1}",
+    "nothingToDelete": "그룹을 열고 삭제할 남은 복사본을 선택하세요.",
+    "keptLastCopy": "각 파일의 복사본이 하나 이상 남았습니다.",
+    "deleteDone": "삭제가 완료되었습니다. 파일 {0}개를 삭제했습니다.",
+    "deleteIncomplete": "일부 파일을 삭제하지 못했습니다.",
+    "errorTitle": "같은 파일",
+    "showFailed": "탐색기에서 파일을 표시하지 못했습니다. {0}",
+    "previewFailed": "파일을 열지 못했습니다. {0}",
+    "busy": "검색이 끝날 때까지 기다리세요.",
+    "notRunning": "실행 중인 검색이 없습니다.",
+    "groupGone": "이 그룹은 더 이상 중복 파일 묶음이 아닙니다.",
+    "moreItems": "{0}개 항목을 표시합니다. {1}개는 목록에 없습니다.",
+    "searchTitle": "중복 파일을 검색하는 중"
+  }
+}

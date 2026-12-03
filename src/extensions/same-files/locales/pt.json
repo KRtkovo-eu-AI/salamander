@@ -1,0 +1,63 @@
+{
+  "name": "Arquivos iguais",
+  "description": "Encontra arquivos com o mesmo conteúdo e pode apagar as cópias extras.",
+  "commands": {
+    "SameFiles.open": "Abrir arquivos iguais"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Arquivos duplicados",
+      "columns": {
+        "size": {
+          "name": "Tamanho",
+          "description": "Tamanho de uma cópia"
+        },
+        "copies": {
+          "name": "Cópias",
+          "description": "Número de arquivos com o mesmo conteúdo"
+        },
+        "path": {
+          "name": "Caminho",
+          "description": "Pasta que contém o arquivo"
+        },
+        "hash": {
+          "name": "Hash",
+          "description": "SHA-256 do conteúdo do arquivo"
+        }
+      },
+      "actions": {
+        "scanFolder": "Examinar pasta...",
+        "scanOther": "Examinar o outro painel",
+        "stopScan": "Parar a pesquisa",
+        "showLocation": "Mostrar no Explorer",
+        "preview": "Visualizar",
+        "deleteDuplicates": "Excluir"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Selecione a pasta a examinar",
+    "alreadyRunning": "Já existe uma pesquisa em andamento.",
+    "notAFolder": "O outro painel não é uma pasta no disco.",
+    "noScan": "Escolha uma pasta para procurar arquivos duplicados.",
+    "noDuplicates": "Nenhum arquivo duplicado foi encontrado.",
+    "listing": "Listando arquivos: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Pesquisa concluída. {0} arquivos duplicados foram encontrados.",
+    "scanCancelled": "A pesquisa foi cancelada.",
+    "scanFailed": "A pesquisa parou: {0}",
+    "confirmDelete": "Excluir {0} cópias extras?\n{1}",
+    "nothingToDelete": "Abra um grupo e escolha as cópias extras a excluir.",
+    "keptLastCopy": "Pelo menos uma cópia de cada arquivo foi mantida.",
+    "deleteDone": "Exclusão concluída. {0} arquivos foram excluídos.",
+    "deleteIncomplete": "Alguns arquivos não puderam ser excluídos.",
+    "errorTitle": "Arquivos iguais",
+    "showFailed": "Não foi possível mostrar o arquivo no Explorer. {0}",
+    "previewFailed": "Não foi possível abrir o arquivo. {0}",
+    "busy": "Aguarde até a pesquisa terminar.",
+    "notRunning": "Nenhuma pesquisa está em andamento.",
+    "groupGone": "Este grupo não é mais um conjunto de arquivos duplicados.",
+    "moreItems": "Mostrando {0} itens. Mais {1} não estão na lista.",
+    "searchTitle": "Procurando arquivos duplicados"
+  }
+}

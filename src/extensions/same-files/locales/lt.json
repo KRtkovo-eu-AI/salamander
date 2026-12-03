@@ -1,0 +1,63 @@
+{
+  "name": "Vienodi failai",
+  "description": "Randa failus su tuo pačiu turiniu ir gali ištrinti perteklines kopijas.",
+  "commands": {
+    "SameFiles.open": "Atidaryti vienodus failus"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Pasikartojantys failai",
+      "columns": {
+        "size": {
+          "name": "Dydis",
+          "description": "Vienos kopijos ilgis"
+        },
+        "copies": {
+          "name": "Kopijos",
+          "description": "Failų su tuo pačiu turiniu skaičius"
+        },
+        "path": {
+          "name": "Kelias",
+          "description": "Aplankas, kuriame yra failas"
+        },
+        "hash": {
+          "name": "Maiša",
+          "description": "Failo turinio SHA-256"
+        }
+      },
+      "actions": {
+        "scanFolder": "Peržiūrėti aplanką...",
+        "scanOther": "Peržiūrėti kitą skydelį",
+        "stopScan": "Stabdyti paiešką",
+        "showLocation": "Rodyti naršyklėje",
+        "preview": "Peržiūra",
+        "deleteDuplicates": "Naikinti"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Pasirinkite aplanką, kurį reikia peržiūrėti",
+    "alreadyRunning": "Paieška jau vyksta.",
+    "notAFolder": "Kitas skydelis nėra aplankas diske.",
+    "noScan": "Pasirinkite aplanką, kuriame bus ieškoma pasikartojančių failų.",
+    "noDuplicates": "Pasikartojančių failų nerasta.",
+    "listing": "Failai vardijami: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Paieška baigta. Rasta pasikartojančių failų: {0}.",
+    "scanCancelled": "Paieška atšaukta.",
+    "scanFailed": "Paieška sustojo: {0}",
+    "confirmDelete": "Naikinti perteklines kopijas ({0})?\n{1}",
+    "nothingToDelete": "Atidarykite grupę ir pasirinkite naikintinas perteklines kopijas.",
+    "keptLastCopy": "Kiekvieno failo palikta bent viena kopija.",
+    "deleteDone": "Naikinimas baigtas. Panaikinta failų: {0}.",
+    "deleteIncomplete": "Kai kurių failų nepavyko panaikinti.",
+    "errorTitle": "Vienodi failai",
+    "showFailed": "Failo nepavyko parodyti naršyklėje. {0}",
+    "previewFailed": "Failo nepavyko atidaryti. {0}",
+    "busy": "Palaukite, kol paieška baigsis.",
+    "notRunning": "Jokia paieška nevyksta.",
+    "groupGone": "Ši grupė nebėra pasikartojančių failų rinkinys.",
+    "moreItems": "Rodoma elementų: {0}. Dar {1} nėra sąraše.",
+    "searchTitle": "Ieškoma pasikartojančių failų"
+  }
+}

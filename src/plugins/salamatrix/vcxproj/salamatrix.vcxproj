@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Stage the Same Files extension. | Debug and release builds need the duplicate-file panel beside the other Salamatrix extensions. | | Grok 4.7 |
 | 2026-12-03 | Stage Windows Screensavers and Windows Fonts. | Debug and release builds need both panels beside the other Salamatrix extensions. | | Grok 4.7 |
 | 2026-12-02 | Stage and publish the Network Scanner host. | Ship ScannerHost.exe when the .NET SDK is installed. | | Grok 4.7 |
 | 2026-12-02 | Stage Share Link, Delivery Package, and Folder Plan. | Debug and release builds need the PowerShell extensions beside Salamatrix. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 | -->
@@ -253,6 +254,7 @@
     <WindowsFontFiles Include="..\..\..\extensions\windows-fonts\**\*.*" />
     <NetworkScannerFiles Include="..\..\..\extensions\network-scanner\**\*.*"
                          Exclude="..\..\..\extensions\network-scanner\host\bin\**\*.*;..\..\..\extensions\network-scanner\host\obj\**\*.*" />
+    <SameFilesFiles Include="..\..\..\extensions\same-files\**\*.*" />
     <AutomationProgressDemoFiles Include="..\..\automation\sample-scripts\Salamatrix Progress Demo\**\*.*" />
   </ItemGroup>
   <Target Name="CopySalamatrixDemoPackages" AfterTargets="Build"
@@ -309,6 +311,10 @@
     <MakeDir Directories="$(OutDir)..\..\extensions\network-scanner" />
     <Copy SourceFiles="@(NetworkScannerFiles)"
           DestinationFiles="@(NetworkScannerFiles->'$(OutDir)..\..\extensions\network-scanner\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <MakeDir Directories="$(OutDir)..\..\extensions\same-files" />
+    <Copy SourceFiles="@(SameFilesFiles)"
+          DestinationFiles="@(SameFilesFiles->'$(OutDir)..\..\extensions\same-files\%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
     <MakeDir Directories="$(OutDir)..\..\plugins\automation\scripts\Salamatrix Progress Demo" />
     <Copy SourceFiles="@(AutomationProgressDemoFiles)"

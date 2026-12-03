@@ -1,0 +1,63 @@
+{
+  "name": "Same Files",
+  "description": "Finds files that have the same contents and can delete the extra copies.",
+  "commands": {
+    "SameFiles.open": "Open Same Files"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Duplicate Files",
+      "columns": {
+        "size": {
+          "name": "Size",
+          "description": "Length of one copy"
+        },
+        "copies": {
+          "name": "Copies",
+          "description": "Number of files with the same contents"
+        },
+        "path": {
+          "name": "Path",
+          "description": "Folder that contains the file"
+        },
+        "hash": {
+          "name": "Hash",
+          "description": "SHA-256 of the file contents"
+        }
+      },
+      "actions": {
+        "scanFolder": "Scan folder...",
+        "scanOther": "Scan other panel",
+        "stopScan": "Stop search",
+        "showLocation": "Show in Explorer",
+        "preview": "Preview",
+        "deleteDuplicates": "Delete"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Select the folder to search",
+    "alreadyRunning": "A search is already running.",
+    "notAFolder": "The other panel is not a folder on disk.",
+    "noScan": "Choose a folder to search for duplicate files.",
+    "noDuplicates": "No duplicate files were found.",
+    "listing": "Listing files: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Scan complete. Found {0} duplicate files.",
+    "scanCancelled": "The search was cancelled.",
+    "scanFailed": "The search stopped: {0}",
+    "confirmDelete": "Delete {0} extra copies?\n{1}",
+    "nothingToDelete": "Open a group and choose the extra copies to delete.",
+    "keptLastCopy": "At least one copy of each file was kept.",
+    "deleteDone": "Deletion complete. Deleted {0} files.",
+    "deleteIncomplete": "Some files could not be deleted.",
+    "errorTitle": "Same Files",
+    "showFailed": "Explorer could not show the file. {0}",
+    "previewFailed": "The file could not be opened. {0}",
+    "busy": "Wait until the search finishes.",
+    "notRunning": "No search is running.",
+    "groupGone": "This group is no longer a set of duplicate files.",
+    "moreItems": "Showing {0} items. {1} more are not listed.",
+    "searchTitle": "Searching for duplicate files"
+  }
+}

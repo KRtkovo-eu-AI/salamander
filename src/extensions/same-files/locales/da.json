@@ -1,0 +1,63 @@
+{
+  "name": "Ens filer",
+  "description": "Finder filer med samme indhold og kan slette ekstra kopier.",
+  "commands": {
+    "SameFiles.open": "Åbn ens filer"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Duplikerede filer",
+      "columns": {
+        "size": {
+          "name": "Størrelse",
+          "description": "Længde af én kopi"
+        },
+        "copies": {
+          "name": "Kopier",
+          "description": "Antal filer med samme indhold"
+        },
+        "path": {
+          "name": "Sti",
+          "description": "Mappe som indeholder filen"
+        },
+        "hash": {
+          "name": "Hash",
+          "description": "SHA-256 for filindholdet"
+        }
+      },
+      "actions": {
+        "scanFolder": "Gennemsøg mappe...",
+        "scanOther": "Gennemsøg det andet panel",
+        "stopScan": "Stop søgningen",
+        "showLocation": "Vis i Stifinder",
+        "preview": "Vis eksempel",
+        "deleteDuplicates": "Slet"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Vælg den mappe der skal gennemsøges",
+    "alreadyRunning": "En søgning kører allerede.",
+    "notAFolder": "Det andet panel er ikke en mappe på disken.",
+    "noScan": "Vælg en mappe, hvor der skal søges efter duplikerede filer.",
+    "noDuplicates": "Der blev ikke fundet duplikerede filer.",
+    "listing": "Opretter filliste: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Søgningen er færdig. Der blev fundet {0} duplikerede filer.",
+    "scanCancelled": "Søgningen blev annulleret.",
+    "scanFailed": "Søgningen stoppede: {0}",
+    "confirmDelete": "Slet {0} ekstra kopier?\n{1}",
+    "nothingToDelete": "Åbn en gruppe, og vælg de ekstra kopier der skal slettes.",
+    "keptLastCopy": "Mindst én kopi af hver fil blev beholdt.",
+    "deleteDone": "Sletningen er færdig. {0} filer blev slettet.",
+    "deleteIncomplete": "Nogle filer kunne ikke slettes.",
+    "errorTitle": "Ens filer",
+    "showFailed": "Filen kunne ikke vises i Stifinder. {0}",
+    "previewFailed": "Filen kunne ikke åbnes. {0}",
+    "busy": "Vent til søgningen er færdig.",
+    "notRunning": "Der kører ingen søgning.",
+    "groupGone": "Denne gruppe er ikke længere et sæt duplikerede filer.",
+    "moreItems": "Viser {0} elementer. {1} flere er ikke på listen.",
+    "searchTitle": "Søger efter duplikerede filer"
+  }
+}

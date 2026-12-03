@@ -1,0 +1,63 @@
+{
+  "name": "Fichiers identiques",
+  "description": "Trouve les fichiers au contenu identique et peut supprimer les copies en trop.",
+  "commands": {
+    "SameFiles.open": "Ouvrir les fichiers identiques"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Fichiers en double",
+      "columns": {
+        "size": {
+          "name": "Taille",
+          "description": "Longueur d'une copie"
+        },
+        "copies": {
+          "name": "Copies",
+          "description": "Nombre de fichiers au contenu identique"
+        },
+        "path": {
+          "name": "Chemin",
+          "description": "Dossier qui contient le fichier"
+        },
+        "hash": {
+          "name": "Empreinte",
+          "description": "SHA-256 du contenu du fichier"
+        }
+      },
+      "actions": {
+        "scanFolder": "Analyser un dossier...",
+        "scanOther": "Analyser l'autre panneau",
+        "stopScan": "Arrêter la recherche",
+        "showLocation": "Afficher dans l'Explorateur",
+        "preview": "Aperçu",
+        "deleteDuplicates": "Supprimer"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Sélectionner le dossier à analyser",
+    "alreadyRunning": "Une recherche est déjà en cours.",
+    "notAFolder": "L'autre panneau n'est pas un dossier sur le disque.",
+    "noScan": "Choisissez un dossier où chercher les fichiers en double.",
+    "noDuplicates": "Aucun fichier en double n'a été trouvé.",
+    "listing": "Liste des fichiers : {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Recherche terminée. {0} fichiers en double trouvés.",
+    "scanCancelled": "La recherche a été annulée.",
+    "scanFailed": "La recherche s'est arrêtée : {0}",
+    "confirmDelete": "Supprimer {0} copies en trop ?\n{1}",
+    "nothingToDelete": "Ouvrez un groupe et choisissez les copies en trop à supprimer.",
+    "keptLastCopy": "Au moins une copie de chaque fichier a été conservée.",
+    "deleteDone": "Suppression terminée. {0} fichiers supprimés.",
+    "deleteIncomplete": "Certains fichiers n'ont pas pu être supprimés.",
+    "errorTitle": "Fichiers identiques",
+    "showFailed": "Impossible d'afficher le fichier dans l'Explorateur. {0}",
+    "previewFailed": "Impossible d'ouvrir le fichier. {0}",
+    "busy": "Attendez la fin de la recherche.",
+    "notRunning": "Aucune recherche n'est en cours.",
+    "groupGone": "Ce groupe n'est plus un ensemble de fichiers en double.",
+    "moreItems": "{0} éléments affichés. {1} autres ne sont pas dans la liste.",
+    "searchTitle": "Recherche de fichiers en double"
+  }
+}

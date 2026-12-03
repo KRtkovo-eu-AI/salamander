@@ -1,0 +1,63 @@
+{
+  "name": "Archivos iguales",
+  "description": "Busca archivos con el mismo contenido y puede borrar las copias de más.",
+  "commands": {
+    "SameFiles.open": "Abrir archivos iguales"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Archivos duplicados",
+      "columns": {
+        "size": {
+          "name": "Tamaño",
+          "description": "Longitud de una copia"
+        },
+        "copies": {
+          "name": "Copias",
+          "description": "Número de archivos con el mismo contenido"
+        },
+        "path": {
+          "name": "Ruta",
+          "description": "Carpeta que contiene el archivo"
+        },
+        "hash": {
+          "name": "Hash",
+          "description": "SHA-256 del contenido del archivo"
+        }
+      },
+      "actions": {
+        "scanFolder": "Examinar carpeta...",
+        "scanOther": "Examinar el otro panel",
+        "stopScan": "Detener la búsqueda",
+        "showLocation": "Mostrar en el Explorador",
+        "preview": "Vista previa",
+        "deleteDuplicates": "Eliminar"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Seleccione la carpeta que se va a examinar",
+    "alreadyRunning": "Ya hay una búsqueda en curso.",
+    "notAFolder": "El otro panel no es una carpeta del disco.",
+    "noScan": "Elija una carpeta en la que buscar archivos duplicados.",
+    "noDuplicates": "No se encontraron archivos duplicados.",
+    "listing": "Listando archivos: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Búsqueda completa. Se encontraron {0} archivos duplicados.",
+    "scanCancelled": "La búsqueda se canceló.",
+    "scanFailed": "La búsqueda se detuvo: {0}",
+    "confirmDelete": "¿Eliminar {0} copias de más?\n{1}",
+    "nothingToDelete": "Abra un grupo y elija las copias de más que se eliminarán.",
+    "keptLastCopy": "Se conservó al menos una copia de cada archivo.",
+    "deleteDone": "Eliminación completa. Se eliminaron {0} archivos.",
+    "deleteIncomplete": "No se pudieron eliminar algunos archivos.",
+    "errorTitle": "Archivos iguales",
+    "showFailed": "No se pudo mostrar el archivo en el Explorador. {0}",
+    "previewFailed": "No se pudo abrir el archivo. {0}",
+    "busy": "Espere a que termine la búsqueda.",
+    "notRunning": "No hay ninguna búsqueda en curso.",
+    "groupGone": "Este grupo ya no es un conjunto de archivos duplicados.",
+    "moreItems": "Se muestran {0} elementos. {1} más no están en la lista.",
+    "searchTitle": "Buscando archivos duplicados"
+  }
+}

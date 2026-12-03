@@ -1,0 +1,63 @@
+{
+  "name": "Tệp trùng nhau",
+  "description": "Tìm các tệp có cùng nội dung và có thể xóa các bản sao thừa.",
+  "commands": {
+    "SameFiles.open": "Mở tệp trùng nhau"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Tệp trùng lặp",
+      "columns": {
+        "size": {
+          "name": "Kích thước",
+          "description": "Độ dài của một bản sao"
+        },
+        "copies": {
+          "name": "Bản sao",
+          "description": "Số tệp có cùng nội dung"
+        },
+        "path": {
+          "name": "Đường dẫn",
+          "description": "Thư mục chứa tệp"
+        },
+        "hash": {
+          "name": "Hàm băm",
+          "description": "SHA-256 của nội dung tệp"
+        }
+      },
+      "actions": {
+        "scanFolder": "Quét thư mục...",
+        "scanOther": "Quét bảng điều khiển kia",
+        "stopScan": "Dừng tìm kiếm",
+        "showLocation": "Hiện trong Explorer",
+        "preview": "Xem trước",
+        "deleteDuplicates": "Xóa"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Chọn thư mục cần quét",
+    "alreadyRunning": "Một lượt tìm kiếm đang chạy.",
+    "notAFolder": "Bảng điều khiển kia không phải thư mục trên đĩa.",
+    "noScan": "Chọn thư mục để tìm các tệp trùng lặp.",
+    "noDuplicates": "Không tìm thấy tệp trùng lặp.",
+    "listing": "Đang liệt kê tệp: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Tìm kiếm hoàn tất. Đã tìm thấy {0} tệp trùng lặp.",
+    "scanCancelled": "Tìm kiếm đã bị hủy.",
+    "scanFailed": "Tìm kiếm đã dừng: {0}",
+    "confirmDelete": "Xóa {0} bản sao thừa?\n{1}",
+    "nothingToDelete": "Mở một nhóm và chọn các bản sao thừa sẽ xóa.",
+    "keptLastCopy": "Mỗi tệp được giữ lại ít nhất một bản sao.",
+    "deleteDone": "Xóa hoàn tất. Đã xóa {0} tệp.",
+    "deleteIncomplete": "Không xóa được một số tệp.",
+    "errorTitle": "Tệp trùng nhau",
+    "showFailed": "Không thể hiện tệp trong Explorer. {0}",
+    "previewFailed": "Không thể mở tệp. {0}",
+    "busy": "Hãy đợi cho đến khi tìm kiếm kết thúc.",
+    "notRunning": "Không có lượt tìm kiếm nào đang chạy.",
+    "groupGone": "Nhóm này không còn là một tập tệp trùng lặp.",
+    "moreItems": "Đang hiện {0} mục. {1} mục nữa không có trong danh sách.",
+    "searchTitle": "Đang tìm tệp trùng lặp"
+  }
+}

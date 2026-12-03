@@ -1,0 +1,63 @@
+{
+  "name": "Fișiere identice",
+  "description": "Găsește fișierele cu același conținut și poate șterge copiile în plus.",
+  "commands": {
+    "SameFiles.open": "Deschide fișierele identice"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Fișiere duplicate",
+      "columns": {
+        "size": {
+          "name": "Dimensiune",
+          "description": "Lungimea unei copii"
+        },
+        "copies": {
+          "name": "Copii",
+          "description": "Numărul de fișiere cu același conținut"
+        },
+        "path": {
+          "name": "Cale",
+          "description": "Dosarul care conține fișierul"
+        },
+        "hash": {
+          "name": "Hash",
+          "description": "SHA-256 al conținutului fișierului"
+        }
+      },
+      "actions": {
+        "scanFolder": "Caută în dosar...",
+        "scanOther": "Caută în celălalt panou",
+        "stopScan": "Oprește căutarea",
+        "showLocation": "Arată în Explorer",
+        "preview": "Previzualizare",
+        "deleteDuplicates": "Șterge"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Selectați dosarul de căutat",
+    "alreadyRunning": "O căutare este deja în curs.",
+    "notAFolder": "Celălalt panou nu este un dosar de pe disc.",
+    "noScan": "Alegeți un dosar în care să fie căutate fișierele duplicate.",
+    "noDuplicates": "Nu au fost găsite fișiere duplicate.",
+    "listing": "Se enumeră fișierele: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Căutarea s-a încheiat. Au fost găsite {0} fișiere duplicate.",
+    "scanCancelled": "Căutarea a fost anulată.",
+    "scanFailed": "Căutarea s-a oprit: {0}",
+    "confirmDelete": "Ștergeți {0} copii în plus?\n{1}",
+    "nothingToDelete": "Deschideți un grup și alegeți copiile în plus care vor fi șterse.",
+    "keptLastCopy": "A fost păstrată cel puțin o copie a fiecărui fișier.",
+    "deleteDone": "Ștergerea s-a încheiat. Au fost șterse {0} fișiere.",
+    "deleteIncomplete": "Unele fișiere nu au putut fi șterse.",
+    "errorTitle": "Fișiere identice",
+    "showFailed": "Fișierul nu a putut fi arătat în Explorer. {0}",
+    "previewFailed": "Fișierul nu a putut fi deschis. {0}",
+    "busy": "Așteptați până se termină căutarea.",
+    "notRunning": "Nu rulează nicio căutare.",
+    "groupGone": "Acest grup nu mai este un set de fișiere duplicate.",
+    "moreItems": "Sunt afișate {0} elemente. Încă {1} nu sunt în listă.",
+    "searchTitle": "Se caută fișiere duplicate"
+  }
+}

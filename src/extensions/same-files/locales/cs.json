@@ -1,0 +1,63 @@
+{
+  "name": "Stejné soubory",
+  "description": "Najde soubory se stejným obsahem a může smazat kopie navíc.",
+  "commands": {
+    "SameFiles.open": "Otevřít stejné soubory"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Duplicitní soubory",
+      "columns": {
+        "size": {
+          "name": "Velikost",
+          "description": "Délka jedné kopie"
+        },
+        "copies": {
+          "name": "Kopie",
+          "description": "Počet souborů se stejným obsahem"
+        },
+        "path": {
+          "name": "Cesta",
+          "description": "Složka, ve které je soubor"
+        },
+        "hash": {
+          "name": "Otisk",
+          "description": "SHA-256 obsahu souboru"
+        }
+      },
+      "actions": {
+        "scanFolder": "Prohledat složku...",
+        "scanOther": "Prohledat druhý panel",
+        "stopScan": "Zastavit hledání",
+        "showLocation": "Zobrazit v Průzkumníkovi",
+        "preview": "Náhled",
+        "deleteDuplicates": "Smazat"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Vyberte složku k prohledání",
+    "alreadyRunning": "Hledání už probíhá.",
+    "notAFolder": "Druhý panel není složka na disku.",
+    "noScan": "Vyberte složku, ve které se mají hledat duplicitní soubory.",
+    "noDuplicates": "Nebyly nalezeny žádné duplicitní soubory.",
+    "listing": "Procházení souborů: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Hledání je hotové. Nalezeno {0} duplicitních souborů.",
+    "scanCancelled": "Hledání bylo zrušeno.",
+    "scanFailed": "Hledání se zastavilo: {0}",
+    "confirmDelete": "Smazat {0} kopií navíc?\n{1}",
+    "nothingToDelete": "Otevřete skupinu a vyberte kopie navíc, které se mají smazat.",
+    "keptLastCopy": "Od každého souboru zůstala aspoň jedna kopie.",
+    "deleteDone": "Mazání je hotové. Smazáno {0} souborů.",
+    "deleteIncomplete": "Některé soubory se nepodařilo smazat.",
+    "errorTitle": "Stejné soubory",
+    "showFailed": "Soubor se nepodařilo zobrazit v Průzkumníkovi. {0}",
+    "previewFailed": "Soubor se nepodařilo otevřít. {0}",
+    "busy": "Počkejte, až hledání skončí.",
+    "notRunning": "Žádné hledání neprobíhá.",
+    "groupGone": "Tahle skupina už není sada duplicitních souborů.",
+    "moreItems": "Zobrazeno {0} položek. Dalších {1} není v seznamu.",
+    "searchTitle": "Hledání duplicitních souborů"
+  }
+}

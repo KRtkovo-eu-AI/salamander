@@ -1,0 +1,63 @@
+{
+  "name": "Like filer",
+  "description": "Finner filer med samme innhold og kan slette ekstra kopier.",
+  "commands": {
+    "SameFiles.open": "Åpne like filer"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Dupliserte filer",
+      "columns": {
+        "size": {
+          "name": "Størrelse",
+          "description": "Lengde på én kopi"
+        },
+        "copies": {
+          "name": "Kopier",
+          "description": "Antall filer med samme innhold"
+        },
+        "path": {
+          "name": "Bane",
+          "description": "Mappe som inneholder filen"
+        },
+        "hash": {
+          "name": "Hash",
+          "description": "SHA-256 for filinnholdet"
+        }
+      },
+      "actions": {
+        "scanFolder": "Søk i mappe...",
+        "scanOther": "Søk i det andre panelet",
+        "stopScan": "Stopp søket",
+        "showLocation": "Vis i Filutforsker",
+        "preview": "Forhåndsvis",
+        "deleteDuplicates": "Slett"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Velg mappen som skal gjennomsøkes",
+    "alreadyRunning": "Et søk kjører allerede.",
+    "notAFolder": "Det andre panelet er ikke en mappe på disken.",
+    "noScan": "Velg en mappe der dupliserte filer skal søkes etter.",
+    "noDuplicates": "Ingen dupliserte filer ble funnet.",
+    "listing": "Lister filer: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Søket er fullført. Fant {0} dupliserte filer.",
+    "scanCancelled": "Søket ble avbrutt.",
+    "scanFailed": "Søket stoppet: {0}",
+    "confirmDelete": "Slette {0} ekstra kopier?\n{1}",
+    "nothingToDelete": "Åpne en gruppe og velg de ekstra kopiene som skal slettes.",
+    "keptLastCopy": "Minst én kopi av hver fil ble beholdt.",
+    "deleteDone": "Slettingen er fullført. {0} filer ble slettet.",
+    "deleteIncomplete": "Noen filer kunne ikke slettes.",
+    "errorTitle": "Like filer",
+    "showFailed": "Filen kunne ikke vises i Filutforsker. {0}",
+    "previewFailed": "Filen kunne ikke åpnes. {0}",
+    "busy": "Vent til søket er ferdig.",
+    "notRunning": "Ingen søk kjører.",
+    "groupGone": "Denne gruppen er ikke lenger et sett med dupliserte filer.",
+    "moreItems": "Viser {0} elementer. {1} flere er ikke i listen.",
+    "searchTitle": "Søker etter dupliserte filer"
+  }
+}

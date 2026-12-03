@@ -1,0 +1,63 @@
+{
+  "name": "Fitxers iguals",
+  "description": "Troba fitxers amb el mateix contingut i pot esborrar les còpies de més.",
+  "commands": {
+    "SameFiles.open": "Obre els fitxers iguals"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Fitxers duplicats",
+      "columns": {
+        "size": {
+          "name": "Mida",
+          "description": "Longitud d'una còpia"
+        },
+        "copies": {
+          "name": "Còpies",
+          "description": "Nombre de fitxers amb el mateix contingut"
+        },
+        "path": {
+          "name": "Camí",
+          "description": "Carpeta que conté el fitxer"
+        },
+        "hash": {
+          "name": "Resum",
+          "description": "SHA-256 del contingut del fitxer"
+        }
+      },
+      "actions": {
+        "scanFolder": "Examina la carpeta...",
+        "scanOther": "Examina l'altre plafó",
+        "stopScan": "Atura la cerca",
+        "showLocation": "Mostra a l'Explorador",
+        "preview": "Previsualitza",
+        "deleteDuplicates": "Suprimeix"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Seleccioneu la carpeta que voleu examinar",
+    "alreadyRunning": "Ja hi ha una cerca en curs.",
+    "notAFolder": "L'altre plafó no és una carpeta del disc.",
+    "noScan": "Trieu una carpeta on cercar fitxers duplicats.",
+    "noDuplicates": "No s'han trobat fitxers duplicats.",
+    "listing": "S'estan llistant els fitxers: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Cerca completa. S'han trobat {0} fitxers duplicats.",
+    "scanCancelled": "La cerca s'ha cancel·lat.",
+    "scanFailed": "La cerca s'ha aturat: {0}",
+    "confirmDelete": "Voleu suprimir {0} còpies de més?\n{1}",
+    "nothingToDelete": "Obriu un grup i trieu les còpies de més que es suprimiran.",
+    "keptLastCopy": "S'ha conservat almenys una còpia de cada fitxer.",
+    "deleteDone": "Supressió completa. S'han suprimit {0} fitxers.",
+    "deleteIncomplete": "No s'han pogut suprimir alguns fitxers.",
+    "errorTitle": "Fitxers iguals",
+    "showFailed": "No s'ha pogut mostrar el fitxer a l'Explorador. {0}",
+    "previewFailed": "No s'ha pogut obrir el fitxer. {0}",
+    "busy": "Espereu que acabi la cerca.",
+    "notRunning": "No hi ha cap cerca en curs.",
+    "groupGone": "Aquest grup ja no és un conjunt de fitxers duplicats.",
+    "moreItems": "Es mostren {0} elements. {1} més no són a la llista.",
+    "searchTitle": "S'estan cercant fitxers duplicats"
+  }
+}

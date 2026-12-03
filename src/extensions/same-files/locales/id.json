@@ -1,0 +1,63 @@
+{
+  "name": "Berkas yang sama",
+  "description": "Mencari berkas dengan isi yang sama dan dapat menghapus salinan berlebih.",
+  "commands": {
+    "SameFiles.open": "Buka berkas yang sama"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Berkas duplikat",
+      "columns": {
+        "size": {
+          "name": "Ukuran",
+          "description": "Panjang satu salinan"
+        },
+        "copies": {
+          "name": "Salinan",
+          "description": "Jumlah berkas dengan isi yang sama"
+        },
+        "path": {
+          "name": "Jalur",
+          "description": "Folder yang berisi berkas"
+        },
+        "hash": {
+          "name": "Hash",
+          "description": "SHA-256 isi berkas"
+        }
+      },
+      "actions": {
+        "scanFolder": "Pindai folder...",
+        "scanOther": "Pindai panel lain",
+        "stopScan": "Hentikan pencarian",
+        "showLocation": "Tampilkan di Explorer",
+        "preview": "Pratinjau",
+        "deleteDuplicates": "Hapus"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Pilih folder yang akan dipindai",
+    "alreadyRunning": "Pencarian sudah berjalan.",
+    "notAFolder": "Panel lain bukan folder di disk.",
+    "noScan": "Pilih folder tempat berkas duplikat akan dicari.",
+    "noDuplicates": "Tidak ada berkas duplikat yang ditemukan.",
+    "listing": "Mendaftarkan berkas: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Pencarian selesai. Ditemukan {0} berkas duplikat.",
+    "scanCancelled": "Pencarian dibatalkan.",
+    "scanFailed": "Pencarian berhenti: {0}",
+    "confirmDelete": "Hapus {0} salinan berlebih?\n{1}",
+    "nothingToDelete": "Buka grup dan pilih salinan berlebih yang akan dihapus.",
+    "keptLastCopy": "Setidaknya satu salinan dari setiap berkas dipertahankan.",
+    "deleteDone": "Penghapusan selesai. {0} berkas dihapus.",
+    "deleteIncomplete": "Beberapa berkas tidak dapat dihapus.",
+    "errorTitle": "Berkas yang sama",
+    "showFailed": "Berkas tidak dapat ditampilkan di Explorer. {0}",
+    "previewFailed": "Berkas tidak dapat dibuka. {0}",
+    "busy": "Tunggu sampai pencarian selesai.",
+    "notRunning": "Tidak ada pencarian yang berjalan.",
+    "groupGone": "Grup ini bukan lagi kumpulan berkas duplikat.",
+    "moreItems": "Menampilkan {0} item. {1} lainnya tidak ada dalam daftar.",
+    "searchTitle": "Mencari berkas duplikat"
+  }
+}

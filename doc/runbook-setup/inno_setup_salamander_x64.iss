@@ -1,4 +1,5 @@
 ; | Date | Summary | Reason | Ticket | Model |
+; | 2026-12-03 | Offer the Same Files extension. | Install the duplicate-file panel with the PowerShell runtime. | | Grok 4.7 |
 ; | 2026-12-02 | Offer Share Link, Delivery Package, and Folder Plan. | Install the PowerShell extensions with the PowerShell runtime. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
 ; | 2026-12-02 | Package the Network Scanner extension and its host license. | Install the KillerScan.Engine-based panel with the PowerShell runtime. | | Grok 4.7 |
 ; | 2026-11-26 | Package the favorite badge for working directory history. | Make the corner star available in both themes. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
