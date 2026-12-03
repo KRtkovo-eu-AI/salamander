@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-02 | Report whether an explicit copy or move started. | Path operations need cancel, busy, and failure apart from a started progress dialog. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-28 | Store fixed project-workspace roots and their independent navigation restriction. | Keep project tabs navigable within their root without reusing the general tab lock. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-27 | Support probing an unclassified ZIP during default open. | Keep Enter and double-click consistent with Ctrl+PgDown when the ZIP extension is absent from the panel table. | https://github.com/KRtkovo-eu-AI/salamander/issues/873 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-15 | Expose a temporary ZIP viewer read handle. | Keep entry data outside the viewer memory budget. | #731 | GPT-6 |
@@ -1635,7 +1636,7 @@ public:
     enum class RenameDialogConsent { None, Plain, Shielded };
     void RenameFileInternalW(CFileData* f, const std::wstring& newNameW, BOOL isDir, BOOL* mayChange, BOOL* tryAgain,
                              RenameDialogConsent consent = RenameDialogConsent::None);
-    void DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data);
+    int DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data);
 
     // performs deletion using the SHFileOperation API function (only when deleting to the Recycle Bin)
     BOOL DeleteThroughRecycleBin(int* selection, int selCount, CFileData* oneFile);
@@ -2120,5 +2121,5 @@ CTreeViewNodeData* GetTreeViewItemDataPtr(HWND hTreeView, HTREEITEM hItem);
 HTREEITEM InsertTreeViewItem(HWND hTreeView, HTREEITEM hParent, const char* text,
                               CTreeViewNodeTypeEnum type, const char* fullPath,
                               const char* focusPath, const char* focusName, BOOL hasChildren);
-void RefreshTreeViewImageList(HWND hTreeView, HIMAGELIST systemImageList);
+void RebuildTreeViewFileIcons(HWND hTreeView);
 void SetTreeViewItemChildren(HWND hTreeView, HTREEITEM hItem, int children);

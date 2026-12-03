@@ -1,0 +1,38 @@
+{
+  "name": "Rencana Folder",
+  "description": "Mempratinjau penataan ulang folder, menerapkan pemindahan yang sudah ditinjau melalui operasi berkas bawaan, dan menyimpan rencana yang dapat diselaraskan setelah gangguan.",
+  "commands": {
+    "FolderPlan.preview": "Pratinjau rencana folder...",
+    "FolderPlan.apply": "Terapkan rencana folder...",
+    "FolderPlan.reconcile": "Selaraskan rencana folder",
+    "FolderPlan.editRules": "Sunting rencana folder..."
+  },
+  "strings": {
+    "title": "Rencana folder",
+    "rulesPrompt": "Satu pemetaan per baris: pattern=folder. Berkas tetap memakai namanya. Contoh: *.jpg=Photos",
+    "rulesSaved": "Rencana folder disimpan.",
+    "rulesInvalid": "Ada pemetaan yang tidak valid. Periksa baris {0}.",
+    "needPanels": "Buka sumber di panel aktif dan tujuan di panel lainnya.",
+    "samePlace": "Tujuan harus berada di luar folder sumber.",
+    "tooMany": "Sumber berisi lebih dari {0} berkas. Persempit folder sebelum merencanakan.",
+    "noRules": "Tambahkan setidaknya satu pemetaan yang valid terlebih dahulu.",
+    "noMatches": "Tidak ada berkas yang cocok dengan pemetaan.",
+    "previewIntro": "Sumber: {0}\nTujuan: {1}\nSiap: {2}. Terblokir: {3}. Folder kosong tetap ada.",
+    "conflict": "Konflik",
+    "exists": "Tujuan sudah ada",
+    "reversible": "Dapat dibalikkan",
+    "keepName": "Pemindahan terencana",
+    "apply": "Terapkan",
+    "planBusy": "Rencana sebelumnya masih memiliki pemindahan yang sedang berlangsung. Selaraskan rencana itu sebelum menerapkan rencana lain.",
+    "dirsFailed": "Folder tujuan tidak dapat dibuat. Tidak ada berkas yang dipindahkan.",
+    "applyFailed": "Pemindahan tidak dimulai ({0}). Tidak ada berkas yang dilaporkan sudah dipindahkan.",
+    "applyStarted": "Dipindahkan: {0}\nTidak berubah: {1}\nGagal: {2}\n\nFolder sumber yang kosong tidak dihapus.",
+    "planMissing": "Tidak ditemukan rencana folder.",
+    "reconcileBody": "Sudah dipindahkan: {0}\nMasih tertunda: {1}\nHilang: {2}\n\nFolder sumber yang kosong tidak dihapus.",
+    "close": "Tutup",
+    "save": "Simpan",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "Pilihan terlalu besar untuk direncanakan. Pilih lebih sedikit item, atau hapus pilihan untuk merencanakan seluruh folder.",
+    "cancelledMove": "Pemindahan dibatalkan.\nDipindahkan: {0}\nTidak berubah: {1}\nGagal: {2}\n\nBerkas yang sudah dipindahkan tetap di tempat baru."
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "name": "Pachet de livrare",
+  "description": "Verifică un folder în raport cu o specificație reutilizabilă, construiește un pachet de pregătire revizuit și scrie sume de control care pot fi verificate ulterior.",
+  "commands": {
+    "DeliveryPackage.scan": "Scanează pachetul de livrare...",
+    "DeliveryPackage.build": "Construiește pachetul de livrare...",
+    "DeliveryPackage.verify": "Verifică pachetul de livrare",
+    "DeliveryPackage.editSpec": "Editează specificația de livrare..."
+  },
+  "strings": {
+    "title": "Pachet de livrare",
+    "specPrompt": "O regulă pe linie: name, output, pattern, required, unique sau optional. Un format opțional urmează modelul, de exemplu: optional: *.pdf pdf",
+    "specSaved": "Specificația de livrare a fost salvată.",
+    "specInvalid": "Specificația nu este validă ({0}).",
+    "needFolder": "Deschideți folderul sursă în panoul activ.",
+    "scanTitle": "Constatări",
+    "missing": "Lipsește: {0}",
+    "conflict": "Conflict: {0}",
+    "nameRule": "Regulă de nume: {0}",
+    "formatRule": "Regulă de format: {0}",
+    "ready": "Fișiere care vor fi împachetate",
+    "nothingToCopy": "Specificația nu a selectat niciun fișier.",
+    "buildRefused": "Pachetul nu a fost construit, deoarece scanarea a găsit o problemă.",
+    "pickFolder": "Alegeți folderul care va conține pachetul",
+    "destinationExists": "Folderul pachetului conține deja fișiere. Alegeți o altă locație.",
+    "building": "Se copiază {0}",
+    "incomplete": "Pachetul nu a fost finalizat. Nu a fost scrisă nicio listă de conținut.",
+    "manifestWritten": "Pachetul și lista sa de sume de control au fost scrise în:\n{0}",
+    "verifyMissing": "CONTENTS.txt nu a fost găsit în acest folder.",
+    "verifyOk": "Fiecare fișier din listă corespunde sumei sale de control.",
+    "verifyMismatch": "Aceste fișiere lipsesc sau nu corespund:\n{0}",
+    "close": "Închide",
+    "save": "Salvează",
+    "build": "Construiește",
+    "summary": "Sursă: {0}\nDestinație: {1}\nFișiere: {2}. Probleme: {3}.",
+    "scanSummary": "Fișiere: {0}. Probleme: {1}.",
+    "moreItems": "Lista este scurtată. Toate cele {0} fișiere fac totuși parte din pachet.",
+    "tooMany": "Folderul conține mai mult de {0} fișiere. Restrângeți-l înainte de scanare.",
+    "selectionTruncated": "Selecția este prea mare pentru scanare. Selectați mai puține elemente sau anulați selecția pentru a scana tot folderul."
+  }
+}

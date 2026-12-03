@@ -1,0 +1,38 @@
+{
+  "name": "Plan de carpeta",
+  "description": "Muestra una vista previa de la reorganización de una carpeta, aplica los movimientos revisados con las operaciones de archivos integradas y guarda un plan que se puede conciliar tras una interrupción.",
+  "commands": {
+    "FolderPlan.preview": "Vista previa del plan de carpeta...",
+    "FolderPlan.apply": "Aplicar plan de carpeta...",
+    "FolderPlan.reconcile": "Conciliar plan de carpeta",
+    "FolderPlan.editRules": "Editar plan de carpeta..."
+  },
+  "strings": {
+    "title": "Plan de carpeta",
+    "rulesPrompt": "Una asignación por línea: pattern=folder. El archivo conserva su nombre. Ejemplo: *.jpg=Photos",
+    "rulesSaved": "El plan de carpeta se guardó.",
+    "rulesInvalid": "Una asignación no es válida. Compruebe la línea {0}.",
+    "needPanels": "Abra el origen en el panel activo y el destino en el otro panel.",
+    "samePlace": "El destino debe estar fuera de la carpeta de origen.",
+    "tooMany": "El origen contiene más de {0} archivos. Reduzca la carpeta antes de planificar.",
+    "noRules": "Agregue primero al menos una asignación válida.",
+    "noMatches": "Ningún archivo coincide con las asignaciones.",
+    "previewIntro": "Origen: {0}\nDestino: {1}\nListos: {2}. Bloqueados: {3}. Las carpetas vacías se quedan.",
+    "conflict": "Conflicto",
+    "exists": "El destino existe",
+    "reversible": "Reversible",
+    "keepName": "Movimiento previsto",
+    "apply": "Aplicar",
+    "planBusy": "Un plan anterior todavía tiene un movimiento en curso. Concílielo antes de aplicar otro plan.",
+    "dirsFailed": "No se pudo crear una carpeta de destino. No se movió ningún archivo.",
+    "applyFailed": "El movimiento no se inició ({0}). Ningún archivo se notificó como movido.",
+    "applyStarted": "Movidos: {0}\nSin cambios: {1}\nFallidos: {2}\n\nNo se eliminaron las carpetas de origen vacías.",
+    "planMissing": "No se encontró ningún plan de carpeta.",
+    "reconcileBody": "Movidos: {0}\nAún pendientes: {1}\nFaltan: {2}\n\nLas carpetas de origen vacías no se eliminaron.",
+    "close": "Cerrar",
+    "save": "Guardar",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "La selección es demasiado grande para planificarla. Seleccione menos elementos o quite la selección para planificar toda la carpeta.",
+    "cancelledMove": "El movimiento se canceló.\nMovidos: {0}\nSin cambios: {1}\nFallidos: {2}\n\nLos archivos ya movidos permanecen en el lugar nuevo."
+  }
+}

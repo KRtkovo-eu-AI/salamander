@@ -1,4 +1,10 @@
 ﻿// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name the Extensions menu and its manager. | The menu bar needs both captions in every language. | | Grok 4.7 |
+// | 2026-12-02 | Name the WSL block and its missing-installation tooltip. | The Change Drive checkbox and order list share one localized name. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
+// | 2026-12-02 | Name Discard and Cancel on the recovery prompt. | Discard forgets the record, and Cancel keeps it for the next start. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
+// | 2026-12-02 | Describe Yes as finishing the interrupted copy. | The recovery prompt no longer tells the user to press Yes when the dialog has only OK. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
+// | 2026-12-02 | Localize interrupted-operation recovery. | The prompt names pending, verified, and failed items. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
+// | 2026-12-02 | Localize explicit path-operation failures. | Tree View and Salamatrix report a busy operation, a non-disk panel, and a bad name. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-29 | Add the F7 template error strings. | Explain invalid variable syntax and unavailable values. | | GPT-6.2-sol |
 // | 2026-11-29 | Add F7 context menu labels. | Describe each variable in the name field. | | GPT-6.2-sol |
 // | 2026-11-29 | Add F7 preview labels. | Show the resolved path or a short correction hint. | | GPT-6.2-sol |
@@ -251,6 +257,8 @@ STRINGTABLE
  IDS_MENU_PLG,               "&Plugins"
  IDS_MENU_PLG_PLUGINS,       "&Plugins Manager..."
  IDS_MENU_PLG_LASTCMD,       "Last Command\tCtrl+I"
+ IDS_MENU_EXT,               "E&xtensions"
+ IDS_MENU_EXT_MANAGER,       "&Extensions Manager..."
 
  IDS_MENU_OPT,               "&Options"
  IDS_MENU_OPT_SKILLLEVEL,    "User's Skill &Level..."
@@ -2705,4 +2713,15 @@ STRINGTABLE
  IDS_FILELAUNCH_LONGPATH_GUIDE_BUTTON, "Windows settings guide"
  IDS_FILELAUNCH_LONGPATH_GUIDE_TITLE, "Windows long-path support"
  IDS_FILELAUNCH_LONGPATH_GUIDE, "An administrator can enable the Windows policy:\nComputer Configuration > Administrative Templates > System > Filesystem > Enable Win32 long paths.\n\nIts registry equivalent is REG_DWORD LongPathsEnabled = 1 under:\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\FileSystem\n\nRestart affected applications; restarting Windows may also be necessary. Applications must support long paths themselves. This is not a way to override a security denial, and Shell or the target program may still reject the path. Salamander does not change this setting."
+ IDS_PATHOP_BUSY, "Another file operation is already running."
+ IDS_PATHOP_NOTDISK, "The other panel does not show a disk path."
+ IDS_PATHOP_BADNAME, "The name cannot contain a path separator."
+ IDS_OPJOURNAL_TITLE, "Incomplete file operation"
+ IDS_OPJOURNAL_BODY, "A file operation was interrupted.\n\nPending: %d\nVerified copies whose sources are still present: %d\nFailed: %d\n\nYes finishes interrupted copies and moves and removes sources of verified copies. A different existing file is left in place. Discard forgets this record and leaves every file unchanged. Cancel asks again at the next start."
+ IDS_OPJOURNAL_DEST_MISMATCH, "The destination does not match the source. The source file was kept."
+ IDS_OPJOURNAL_DEST_TITLE, "Move was not completed"
+ IDS_OPJOURNAL_DISCARD, "&Discard"
+ IDS_CHD_WSL, "Windows Subsystem for &Linux"
+ IDS_CHD_WSL_NOTFOUND, "Windows Subsystem for Linux was not found."
+ IDS_CHD_BLOCKORDER, "&Order in Change Drive menu:"
 }

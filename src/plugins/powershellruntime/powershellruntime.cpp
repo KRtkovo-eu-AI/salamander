@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Salamander Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Accept icon batches up to the runtime frame limit. | A 64 KiB reply cannot carry several PNG icons. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 
 #include "precomp.h"
 #include "powershellruntime.h"
@@ -431,7 +433,7 @@ public:
             return FALSE;
         }
 
-        std::vector<char> response(65536);
+        std::vector<char> response(Salamatrix::Runtime::Protocol::MaxFrameBytes);
         DWORD responseLength = 0;
         BOOL dispatched = m_pHostDispatch(
             m_pHostDispatchContext,

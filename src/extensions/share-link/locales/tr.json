@@ -1,0 +1,35 @@
+{
+  "name": "Paylaşım bağlantısı",
+  "description": "Onaylanan bir dosyayı yapılandırılmış bir HTTPS hizmetine karşıya yükler ve döndürülen bağlantıyı metin ve QR kodu olarak gösterir.",
+  "commands": {
+    "ShareLink.share": "Dosyayı paylaş...",
+    "ShareLink.configure": "Dosya paylaşımını yapılandır...",
+    "ShareLink.showQr": "Paylaşım QR kodunu göster"
+  },
+  "strings": {
+    "title": "Dosyayı paylaş",
+    "needFile": "Paylaşmak için bir dosya seçin veya bir dosyaya odaklanın.",
+    "needOneFile": "Her seferinde bir dosya paylaşın. Klasörler ve birden fazla dosya karşıya yüklenmez.",
+    "foldersNotShared": "Klasörler karşıya yüklenmez.",
+    "endpointPrompt": "HTTPS adresi",
+    "tokenPrompt": "Bearer belirteci",
+    "endpointInvalid": "Paylaşım hizmeti bir https adresi olmalıdır.",
+    "confirm": "Bu dosya karşıya yüklensin mi?\n\nDosya:\n{0}\n\nHizmet:\n{1}\n\nDosya, siz onaylayana kadar bu bilgisayarda kalır.",
+    "uploading": "{0} karşıya yükleniyor",
+    "cancelled": "Karşıya yükleme iptal edildi. Bağlantı oluşturulmadı.",
+    "failedNoLink": "Karşıya yükleme başarısız oldu. Bağlantı oluşturulmadı.\n\n{0}",
+    "responseNoLink": "Hizmet bir https bağlantısı döndürmedi. Bağlantı oluşturulmadı.",
+    "success": "Dosya yüklendi. Bağlantıyı kopyalayın veya QR kodu olarak gösterin.",
+    "copied": "Bağlantı panoya kopyalandı.",
+    "qrSaved": "QR kodu",
+    "qrFailed": "QR kodu açılamadı.\n\n{0}",
+    "qrTooLong": "Bağlantı, QR kodu olarak çizilemeyecek kadar uzun. Yine de kopyalanabilir.",
+    "close": "Kapat",
+    "copyLink": "Bağlantıyı kopyala",
+    "configureSaved": "Paylaşım hizmeti bu uzantının ayarlarına kaydedildi.",
+    "lastMissing": "Henüz gösterilecek paylaşılan bir bağlantı yok.",
+    "serviceHelp": "Dosyayı POST ile istek gövdesi olarak gönderin. Adı X-File-Name üstbilgisinde, belirteç Authorization: Bearer üstbilgisinde olur. Yanıt bir JSON url alanı veya https bağlantısının kendisidir.",
+    "showQr": "QR kodunu göster",
+    "save": "Kaydet"
+  }
+}

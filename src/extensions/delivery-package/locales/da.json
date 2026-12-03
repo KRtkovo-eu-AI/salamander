@@ -1,0 +1,41 @@
+{
+  "name": "Leveringspakke",
+  "description": "Kontrollerer en mappe mod en genbrugelig specifikation, opbygger en gennemgået klargøringspakke og skriver kontrolsummer, der kan verificeres senere.",
+  "commands": {
+    "DeliveryPackage.scan": "Skan leveringspakke...",
+    "DeliveryPackage.build": "Byg leveringspakke...",
+    "DeliveryPackage.verify": "Verificér leveringspakke",
+    "DeliveryPackage.editSpec": "Redigér leveringsspecifikation..."
+  },
+  "strings": {
+    "title": "Leveringspakke",
+    "specPrompt": "Én regel pr. linje: name, output, pattern, required, unique eller optional. Et valgfrit format kan følge efter pattern, for eksempel: optional: *.pdf pdf",
+    "specSaved": "Leveringsspecifikationen blev gemt.",
+    "specInvalid": "Specifikationen er ikke gyldig ({0}).",
+    "needFolder": "Åbn kildemappen i det aktive panel.",
+    "scanTitle": "Fund",
+    "missing": "Mangler: {0}",
+    "conflict": "Konflikt: {0}",
+    "nameRule": "Navneregel: {0}",
+    "formatRule": "Formatregel: {0}",
+    "ready": "Filer, der bliver pakket",
+    "nothingToCopy": "Specifikationen valgte ingen filer.",
+    "buildRefused": "Pakken blev ikke bygget, fordi skanningen fandt et problem.",
+    "pickFolder": "Vælg den mappe, der skal indeholde pakken",
+    "destinationExists": "Pakkemappen indeholder allerede filer. Vælg en anden placering.",
+    "building": "Kopierer {0}",
+    "incomplete": "Pakken blev ikke færdig. Der blev ikke skrevet en indholdsliste.",
+    "manifestWritten": "Pakken og listen over kontrolsummer blev skrevet til:\n{0}",
+    "verifyMissing": "CONTENTS.txt blev ikke fundet i denne mappe.",
+    "verifyOk": "Alle angivne filer matcher deres kontrolsum.",
+    "verifyMismatch": "Disse filer mangler eller stemmer ikke overens:\n{0}",
+    "close": "Luk",
+    "save": "Gem",
+    "build": "Byg",
+    "summary": "Kilde: {0}\nDestination: {1}\nFiler: {2}. Problemer: {3}.",
+    "scanSummary": "Filer: {0}. Problemer: {1}.",
+    "moreItems": "Listen er forkortet. Alle {0} filer er stadig en del af pakken.",
+    "tooMany": "Mappen indeholder mere end {0} filer. Begræns den, før du gennemsøger.",
+    "selectionTruncated": "Markeringen er for stor til at gennemsøge. Markér færre elementer, eller ryd markeringen for at gennemsøge hele mappen."
+  }
+}

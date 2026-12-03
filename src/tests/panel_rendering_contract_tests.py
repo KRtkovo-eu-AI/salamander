@@ -2,6 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Expect the WSL row inside Additional items. | The Change Drive page grew for the subsystem checkbox and the order list. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
+# | 2026-12-02 | Require a disabled icon-overlay list to ignore hover. | The dimmed list was still lighting the row under the pointer. | | Grok 4.7 |
+# | 2026-12-02 | Require Tree View icons from GetFileIcon. | DPI refresh must not copy the process-wide shell image list. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-11-28 | Guard custom tabs and disabled icon-overlay painting. | Prevent a native tab frame from lingering and avoid compounding dim overlays during partial paints. | https://github.com/KRtkovo-eu-AI/salamander/issues/858, https://github.com/KRtkovo-eu-AI/salamander/issues/863 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-26 | Guard custom tab rendering during a dark-mode refresh. | Catch a second dark-mode pass taking over the panel tabs at startup. | | GPT-6 |
 # | 2026-11-12 | Keep file panels visible during shell launches and listing replacement. | Guard shell-helper parenting and refresh paint suppression against regression. | | openai/gpt-6-luna-pro |
@@ -237,6 +240,16 @@ def main() -> int:
         or "DrawIconOverlaysDisabledOverlay(hwnd, listView, reinterpret_cast<HDC>(wParam), NULL)" not in overlay_subclass_source
     ):
         print("disabled icon-overlay blending must respect the current paint/print clip")
+        return 1
+    hot_item_clear = overlay_subclass_source.find("ListView_SetHotItem(listView, -1)")
+    if (
+        "WM_MOUSEMOVE" not in overlay_subclass_source
+        or hot_item_clear < 0
+        or not hot_item_clear < default_paint
+        or "LVN_HOTTRACK" not in dialogs6
+        or "uItemState &= ~CDIS_HOT" not in dialogs6
+    ):
+        print("disabled icon-overlay list must not highlight a row under the pointer")
         return 1
     if "ScrollFixSubclass" in toolbar3 or "kScrollFixSubclassId" in toolbar3:
         print("Customize toolbar must not use a synchronous scroll repaint workaround")
@@ -632,17 +645,22 @@ def main() -> int:
         fileswnd2,
         re.DOTALL | re.MULTILINE,
     )
+    tree_icons = re.search(
+        r"static int AddTreeViewFileIcon\(.*?void RebuildTreeViewFileIcons\(HWND hTreeView\)\n\{.*?\n\}",
+        fileswnd,
+        re.DOTALL,
+    )
     if (
         tree_dpi_refresh is None
         or "ImageList_GetImageCount(systemImageList)" in tree_dpi_refresh.group(0)
-        or "RefreshTreeViewImageList(HTreeView, systemImageList);"
-        not in tree_dpi_refresh.group(0)
-        or "ImageList_SetImageCount(targetImageList, imageIndex + 1)" not in fileswnd
-        or "ImageList_GetImageCount(targetImageList) > imageIndex" in fileswnd
-        or "leaves those slots rendered\n    // as black squares" not in fileswnd
-        or "Copy only the shell" not in fileswnd
+        or "SHGetFileInfo" in tree_dpi_refresh.group(0)
+        or "RebuildTreeViewFileIcons(HTreeView);" not in tree_dpi_refresh.group(0)
+        or tree_icons is None
+        or "GetFileIcon(" not in tree_icons.group(0)
+        or "ImageList_AddIcon(images, icon)" not in tree_icons.group(0)
+        or "SHGFI_SYSICONINDEX" in tree_icons.group(0)
     ):
-        print("Tree View DPI images must be copied lazily instead of freezing first reveal")
+        print("Tree View icons must be resolved with GetFileIcon into a private image list")
         return 1
     if (
         "PopulateTreeViewItem(hCurrent, FALSE, TRUE, sourcePath);" not in fileswnd
@@ -705,14 +723,17 @@ def main() -> int:
         not re.search(r'IDC_CHD_SHOWMOUNTFOLDERS,\s*\n\s*"Button".*?,9,97,175,12', lang_rc)
         or
         additional_items is None
-        or 'IDC_STATIC_9,1,164,294,65' not in additional_items.group(0)
+        or 'IDC_STATIC_9,1,164,294,82' not in additional_items.group(0)
         or not re.search(r'IDC_CHD_SHOWMYDOC.*?,9,176,55,12', additional_items.group(0))
         or not re.search(r'IDC_CHD_SHOWNET.*?,103,176,44,12', additional_items.group(0))
         or not re.search(r'IDC_CHD_SHOWCLOUDSTORAGE,.*?,197,176,89,12', additional_items.group(0), re.DOTALL)
         or not re.search(r'IDC_CHD_SHOWANOTHER,.*?,9,215,161,12', additional_items.group(0), re.DOTALL)
-        or 'IDC_STATIC_6,1,252,91,8' not in additional_items.group(0)
+        or not re.search(r'IDC_CHD_SHOWWSLDRIVEBAR,.*?,9,228,270,12', additional_items.group(0), re.DOTALL)
+        or 'IDC_CHD_BLOCKORDER,"SysListView32"' not in additional_items.group(0)
+        or '1,264,294,40' not in additional_items.group(0)
+        or 'IDC_STATIC_6,1,306,91,8' not in additional_items.group(0)
     ):
-        print("Change Drive Additional items must use the compact four-row layout")
+        print("Change Drive Additional items must keep the four item rows, the WSL row, and the order list")
         return 1
     if (
         'L"Darkmodelib.Button.UseGroupboxCaptionStyle"' not in dialogs5

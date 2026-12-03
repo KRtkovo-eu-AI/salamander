@@ -1,3 +1,8 @@
+<!--
+| Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Record the larger runtime reply buffer. | Icon batches use the protocol frame limit. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
+-->
+
 # S00 read-only donor boundary audit
 
 ## S31 — konečné lokální uzavření s přijatými validačními limity
@@ -1554,7 +1559,7 @@ explicit follow-up defects; no host/diagnostic suppression included in S10.
 S10 TestSides/TestDynamicJsonContext and all five forwarding contracts now run
 in All scope. Native new coverage compiles actual PackageManager::CopyResult
 and salamatrix_runtime_protocol.h, then independently parses emitted JSON.
-All five providers retain response(65536); protocol whole-frame limit is 1MiB,
+All five providers and the automation bridge size host replies with MaxFrameBytes; the protocol whole-frame limit is 1MiB,
 including framing overhead. Dynamic context exceeding either capacity is an
 explicit failure, not a promise of unbounded transport. Native fixed ItemInfo
 ABI remains unchanged and retains insufficient-buffer error for valid CJK names.

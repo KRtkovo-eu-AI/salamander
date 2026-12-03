@@ -1,0 +1,38 @@
+{
+  "name": "Plan folderu",
+  "description": "Pokazuje podgląd reorganizacji folderu, wykonuje przejrzane przeniesienia wbudowanymi operacjami na plikach i zachowuje plan, który można uzgodnić po przerwaniu.",
+  "commands": {
+    "FolderPlan.preview": "Podgląd planu folderu...",
+    "FolderPlan.apply": "Zastosuj plan folderu...",
+    "FolderPlan.reconcile": "Uzgodnij plan folderu",
+    "FolderPlan.editRules": "Edytuj plan folderu..."
+  },
+  "strings": {
+    "title": "Plan folderu",
+    "rulesPrompt": "Jedno przypisanie w wierszu: pattern=folder. Plik zachowuje swoją nazwę. Przykład: *.jpg=Photos",
+    "rulesSaved": "Plan folderu został zapisany.",
+    "rulesInvalid": "Przypisanie jest nieprawidłowe. Sprawdź wiersz {0}.",
+    "needPanels": "Otwórz źródło w aktywnym panelu, a miejsce docelowe w drugim panelu.",
+    "samePlace": "Miejsce docelowe musi znajdować się poza folderem źródłowym.",
+    "tooMany": "Źródło zawiera więcej niż {0} plików. Przed planowaniem zawęź folder.",
+    "noRules": "Najpierw dodaj co najmniej jedno poprawne przypisanie.",
+    "noMatches": "Żaden plik nie pasuje do przypisań.",
+    "previewIntro": "Źródło: {0}\nCel: {1}\nGotowe: {2}. Zablokowane: {3}. Puste foldery zostają.",
+    "conflict": "Konflikt",
+    "exists": "Miejsce docelowe istnieje",
+    "reversible": "Odwracalny",
+    "keepName": "Planowane przeniesienie",
+    "apply": "Zastosuj",
+    "planBusy": "Poprzedni plan nadal ma przeniesienie w toku. Uzgodnij go, zanim zastosujesz inny plan.",
+    "dirsFailed": "Nie można utworzyć folderu docelowego. Żadne pliki nie zostały przeniesione.",
+    "applyFailed": "Przeniesienie nie zostało uruchomione ({0}). Żaden plik nie został zgłoszony jako przeniesiony.",
+    "applyStarted": "Przeniesiono: {0}\nBez zmian: {1}\nNiepowodzenie: {2}\n\nPuste foldery źródłowe nie zostały usunięte.",
+    "planMissing": "Nie znaleziono planu folderu.",
+    "reconcileBody": "Przeniesione: {0}\nNadal oczekuje: {1}\nBrakuje: {2}\n\nPuste foldery źródłowe nie zostały usunięte.",
+    "close": "Zamknij",
+    "save": "Zapisz",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "Zaznaczenie jest za duże do zaplanowania. Zaznacz mniej elementów albo wyczyść zaznaczenie, aby zaplanować cały folder.",
+    "cancelledMove": "Przenoszenie zostało anulowane.\nPrzeniesiono: {0}\nBez zmian: {1}\nNiepowodzenie: {2}\n\nJuż przeniesione pliki zostają w nowym miejscu."
+  }
+}
