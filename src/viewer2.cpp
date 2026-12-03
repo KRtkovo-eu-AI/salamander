@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Fall back to the hex viewer if the wrap index exceeds available storage. | Keep the document open when a long line exhausts index memory. | https://github.com/KRtkovo-eu-AI/salamander/issues/894 | GPT-6 |
+| 2026-12-03 | Index plain UTF-8 wrap rows in blocks and reuse their offsets for navigation. | Opening a long logical line repeatedly shaped overlapping text. | https://github.com/KRtkovo-eu-AI/salamander/issues/894 | GPT-6 |
 | 2026-11-28 | Route viewer keys through its custom menu bar. | Alt mnemonics and F10 were missing from the viewer message loop. | https://github.com/KRtkovo-eu-AI/salamander/issues/862 | openrouter/openai/gpt-6-luna-pro |
 | 2026-11-25 | Open a protected document and record its report source together. | Viewer startup keeps the approved bytes and the plug-in that produced the report. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 | 2026-11-20 | Initialize optional report source metadata before starting the viewer. | Preserve UnISO report navigation from its source list. | | gpt-6.2-sol |
@@ -17,6 +19,9 @@
 #include "precomp.h"
 #include "viewerpath.h"
 
+#include <algorithm>
+#include <new>
+#include <stdexcept>
 #include <string>
 #include <usp10.h>
 
@@ -971,7 +976,7 @@ void CViewerWindow::HeightChanged(BOOL& fatalErr)
     CachedTotalLines = CachedVerticalPageSize = -1; // invalidate viewport metrics (line checkpoints stay valid)
     PrevLineSizeCacheSeekY = -1;                    // wrap columns / row sizes may have changed
     DecodedWrapCacheLineBegin = -1;
-    DecodedWrapRowStarts.DestroyMembers();
+    DecodedWrapRowStarts.clear();
     switch (Type)
     {
     case vtHex:
@@ -1146,8 +1151,7 @@ void CViewerWindow::FileChanged(HANDLE file, BOOL testOnlyFileSize, BOOL& fatalE
             ReleaseMouseDrag();
             FirstLineSize = LastLineSize = ViewSize = 0;
             PrevLineSizeCache = PrevLineSizeCacheSeekY = -1;
-            DecodedWrapCacheLineBegin = -1;
-            DecodedWrapRowStarts.DestroyMembers();
+            ReleaseDecodedWrapRowStarts();
             LastFindSeekY = -1;
             free(FileName);
             FileName = NULL;
@@ -1176,8 +1180,7 @@ void CViewerWindow::FileChanged(HANDLE file, BOOL testOnlyFileSize, BOOL& fatalE
                 LogicalLineIndexComplete = FALSE;
                 LineNumberCacheOffset = LineNumberCacheLine = LineNumberCacheLineStart = -1;
                 PrevLineSizeCache = PrevLineSizeCacheSeekY = -1;
-                DecodedWrapCacheLineBegin = -1;
-                DecodedWrapRowStarts.DestroyMembers();
+                ReleaseDecodedWrapRowStarts();
                 Seek = 0;
                 Loaded = 0;
                 FindOffset = 0;
@@ -1346,8 +1349,7 @@ void CViewerWindow::FileChanged(HANDLE file, BOOL testOnlyFileSize, BOOL& fatalE
         ReleaseMouseDrag();
         FirstLineSize = LastLineSize = ViewSize = 0;
         PrevLineSizeCache = PrevLineSizeCacheSeekY = -1;
-        DecodedWrapCacheLineBegin = -1;
-        DecodedWrapRowStarts.DestroyMembers();
+        ReleaseDecodedWrapRowStarts();
         LastFindSeekY = -1;
         free(FileName);
         FileName = NULL;
@@ -1388,8 +1390,7 @@ void CViewerWindow::FatalFileErrorOccured(DWORD repeatCmd)
     FirstLineSize = 0;
     LastLineSize = 0;
     PrevLineSizeCache = PrevLineSizeCacheSeekY = -1;
-    DecodedWrapCacheLineBegin = -1;
-    DecodedWrapRowStarts.DestroyMembers();
+    ReleaseDecodedWrapRowStarts();
     LogicalLineStarts.DestroyMembers();
     LogicalLineIndexComplete = FALSE;
     StartSelection = -1;
@@ -1855,6 +1856,24 @@ BOOL CViewerWindow::FindPreviousDecodedEOL(HANDLE* hFile, __int64 seek, __int64 
                     break;
             }
 
+            // UTF-8 represents every supported EOL with its ASCII byte. Skip
+            // stretches without one before allocating decoded runs and offsets.
+            if (TextEncoding == Salamander::Unicode::BomEncoding::Utf8)
+            {
+                __int64 len = Prepare(hFile, chunkStart, cursor - chunkStart, fatalErr);
+                if (fatalErr)
+                    return FALSE;
+                if (len == cursor - chunkStart)
+                {
+                    const BYTE* bytes = Buffer + (chunkStart - Seek);
+                    if (std::none_of(bytes, bytes + len, [](BYTE ch) { return ch == '\r' || ch == '\n' || ch == 0; }))
+                    {
+                        cursor = chunkStart;
+                        continue;
+                    }
+                }
+            }
+
             Salamander::Unicode::DecodedRun decoded;
             if (!DecodeTextRange(hFile, chunkStart, cursor, decoded, fatalErr, TRUE))
                 return FALSE;
@@ -1979,56 +1998,14 @@ BOOL CViewerWindow::FindPreviousDecodedEOL(HANDLE* hFile, __int64 seek, __int64 
         // Build (or reuse) visual-row starts for this logical line once.  Line-up
         // through a long wrapped row used to re-walk from originalLineBegin on
         // every ZeroLineSize() call, which was O(wraps^2) while scrolling up.
-        int columns = max(1, (Width - GetTextLeft()) / CharWidth);
-        if (DecodedWrapCacheLineBegin != originalLineBegin)
-        {
-            DecodedWrapRowStarts.DestroyMembers();
-            DecodedWrapCacheLineBegin = originalLineBegin;
-            __int64 rowStart = originalLineBegin;
-            while (rowStart < FileSize)
-            {
-                DecodedWrapRowStarts.Add(rowStart);
-
-                Salamander::Unicode::DecodedRun row;
-                __int64 rowEnd = rowStart;
-                __int64 nextRow = rowStart;
-                BOOL eol = FALSE;
-                BOOL wrapped = FALSE;
-                int eolBytes = 0;
-                if (!ReadDecodedTextLine(hFile, rowStart, columns, row, rowEnd, nextRow, eol, wrapped, eolBytes, fatalErr))
-                {
-                    DecodedWrapCacheLineBegin = -1;
-                    return FALSE;
-                }
-                if (fatalErr)
-                {
-                    DecodedWrapCacheLineBegin = -1;
-                    return FALSE;
-                }
-                if (nextRow <= rowStart || !wrapped)
-                    break;
-                rowStart = nextRow;
-            }
-        }
-
-        TDirectArray<__int64>& visualStarts = DecodedWrapRowStarts;
-        if (visualStarts.Count == 0)
-            visualStarts.Add(originalLineBegin);
+        if (!BuildDecodedWrapRowStarts(hFile, originalLineBegin, fatalErr))
+            return FALSE;
+        const auto& visualStarts = DecodedWrapRowStarts;
 
         // Index of the visual row that contains / ends at seek.
-        int rowAtSeek = 0;
-        for (int i = 0; i < visualStarts.Count; i++)
-        {
-            __int64 rowStart = visualStarts[i];
-            __int64 rowEnd = (i + 1 < visualStarts.Count) ? visualStarts[i + 1] : FileSize;
-            BOOL rowReachesSeek = takeLineBegin ? (rowEnd > seek) : (rowEnd >= seek);
-            if (rowReachesSeek || rowStart == seek)
-            {
-                rowAtSeek = i;
-                break;
-            }
-            rowAtSeek = i;
-        }
+        auto following = takeLineBegin ? std::upper_bound(visualStarts.begin(), visualStarts.end(), seek) :
+                                         std::lower_bound(visualStarts.begin(), visualStarts.end(), seek);
+        size_t rowAtSeek = following == visualStarts.begin() ? 0 : (size_t)(following - visualStarts.begin() - 1);
 
         // firstLineEndOff for the row at the original seek: when that row is a
         // wrap continuation, its start is the end of the previous visual row
@@ -2043,7 +2020,7 @@ BOOL CViewerWindow::FindPreviousDecodedEOL(HANDLE* hFile, __int64 seek, __int64 
             addLineIfSeekIsWrap = FALSE;
         }
 
-        int index = rowAtSeek;
+        size_t index = rowAtSeek;
         while (lines != NULL && *lines > 0 && index > 0)
         {
             (*lines)--;
@@ -2057,7 +2034,7 @@ BOOL CViewerWindow::FindPreviousDecodedEOL(HANDLE* hFile, __int64 seek, __int64 
 
         if (!takeLineBegin && firstLineCharLen != NULL)
         {
-            __int64 countEnd = (index + 1 < visualStarts.Count) ? visualStarts[index + 1] : max(lineBegin, min(seek, FileSize));
+            __int64 countEnd = (index + 1 < visualStarts.size()) ? visualStarts[index + 1] : max(lineBegin, min(seek, FileSize));
             Salamander::Unicode::DecodedRun visual;
             if (countEnd > lineBegin)
             {
@@ -2116,40 +2093,71 @@ CViewerWindow::FindSeekBefore(__int64 seek, int lines, BOOL& fatalErr, __int64* 
     return beg;
 }
 
-BOOL CViewerWindow::BuildDecodedWrapRowStarts(__int64 logicalBegin, BOOL& fatalErr)
+void CViewerWindow::ReleaseDecodedWrapRowStarts()
+{
+    DecodedWrapCacheLineBegin = -1;
+    DecodedWrapRowStarts.clear();
+    DecodedWrapRowStarts.shrink_to_fit();
+}
+
+BOOL CViewerWindow::BuildDecodedWrapRowStarts(HANDLE* hFile, __int64 logicalBegin, BOOL& fatalErr)
 {
     fatalErr = FALSE;
-    if (DecodedWrapCacheLineBegin == logicalBegin && DecodedWrapRowStarts.Count > 0)
+    if (ExitTextMode)
+        return FALSE;
+    if (DecodedWrapCacheLineBegin == logicalBegin)
         return TRUE;
 
-    DecodedWrapRowStarts.DestroyMembers();
-    DecodedWrapCacheLineBegin = logicalBegin;
-    int columns = max(1, (Width - GetTextLeft()) / CharWidth);
-    __int64 rowStart = logicalBegin;
-    while (rowStart < FileSize)
+    DecodedWrapCacheLineBegin = -1;
+    DecodedWrapRowStarts.clear();
+    try
     {
-        DecodedWrapRowStarts.Add(rowStart);
-        Salamander::Unicode::DecodedRun row;
-        __int64 rowEnd = rowStart;
-        __int64 nextRow = rowStart;
-        BOOL eol = FALSE;
-        BOOL wrapped = FALSE;
-        int eolBytes = 0;
-        if (!ReadDecodedTextLine(NULL, rowStart, columns, row, rowEnd, nextRow, eol, wrapped, eolBytes, fatalErr))
+        DecodedWrapRowStarts.push_back(logicalBegin);
+        int columns = max(1, (Width - GetTextLeft()) / CharWidth);
+        __int64 rowStart = logicalBegin;
+        while (rowStart < FileSize)
         {
-            DecodedWrapCacheLineBegin = -1;
-            return FALSE;
+            if (TextEncoding == Salamander::Unicode::BomEncoding::Utf8)
+            {
+                if (Prepare(hFile, rowStart, 1, fatalErr) <= 0 || fatalErr)
+                    return FALSE;
+                const BYTE* bytes = Buffer + (rowStart - Seek);
+                Salamander::Unicode::AppendPlainUtf8WrapRows(bytes, (size_t)((Buffer + Loaded) - bytes),
+                                                            columns, DecodedWrapRowStarts);
+                rowStart = DecodedWrapRowStarts.back();
+            }
+
+            Salamander::Unicode::DecodedRun row;
+            __int64 rowEnd = rowStart;
+            __int64 nextRow = rowStart;
+            BOOL eol = FALSE;
+            BOOL wrapped = FALSE;
+            int eolBytes = 0;
+            if (!ReadDecodedTextLine(hFile, rowStart, columns, row, rowEnd, nextRow, eol, wrapped, eolBytes, fatalErr) ||
+                fatalErr || ExitTextMode)
+                return FALSE;
+            if (!wrapped || nextRow <= rowStart || nextRow >= FileSize)
+                break;
+            rowStart = nextRow;
+            DecodedWrapRowStarts.push_back(rowStart);
         }
-        if (fatalErr || ExitTextMode)
-        {
-            DecodedWrapCacheLineBegin = -1;
-            return FALSE;
-        }
-        if (nextRow <= rowStart || !wrapped)
-            break;
-        rowStart = nextRow;
+        DecodedWrapCacheLineBegin = logicalBegin;
+        return TRUE;
     }
-    return DecodedWrapRowStarts.Count > 0;
+    catch (const std::bad_alloc&)
+    {
+        // Continue in hex when the next block of rows cannot be allocated.
+    }
+    catch (const std::length_error&)
+    {
+        // The container can also reach max_size() before the allocator runs.
+    }
+    ReleaseDecodedWrapRowStarts();
+    CanSwitchQuietlyToHex = FALSE;
+    ExitTextMode = TRUE;
+    ReleaseMouseDrag();
+    PostMessage(HWindow, WM_COMMAND, CM_TO_HEX, 0);
+    return FALSE;
 }
 
 __int64
@@ -2191,35 +2199,27 @@ CViewerWindow::ZeroLineSize(BOOL& fatalErr, __int64* firstLineEndOff, __int64* f
 
                 if (WrapText && Width > 0 && Height > 0 && HasDecodedTextMode())
                 {
-                    if (!BuildDecodedWrapRowStarts(logicalBegin, fatalErr))
+                    if (!BuildDecodedWrapRowStarts(NULL, logicalBegin, fatalErr))
                     {
                         if (fatalErr || ExitTextMode)
                             return 0;
                     }
                     else
                     {
-                        int row = -1;
-                        for (int i = 0; i < DecodedWrapRowStarts.Count; i++)
-                        {
-                            if (DecodedWrapRowStarts[i] == SeekY)
-                            {
-                                row = i;
-                                break;
-                            }
-                        }
-                        if (row > 0)
-                            prevSeek = DecodedWrapRowStarts[row - 1];
-                        else if (row == 0 && idx > 0)
+                        auto row = std::lower_bound(DecodedWrapRowStarts.begin(), DecodedWrapRowStarts.end(), SeekY);
+                        if (row != DecodedWrapRowStarts.end() && *row == SeekY && row != DecodedWrapRowStarts.begin())
+                            prevSeek = *(row - 1);
+                        else if (SeekY == logicalBegin && idx > 0)
                         {
                             __int64 prevLogical = LogicalLineStarts[idx - 1];
-                            if (!BuildDecodedWrapRowStarts(prevLogical, fatalErr))
+                            if (!BuildDecodedWrapRowStarts(NULL, prevLogical, fatalErr))
                             {
                                 if (fatalErr || ExitTextMode)
                                     return 0;
                                 prevSeek = prevLogical;
                             }
                             else
-                                prevSeek = DecodedWrapRowStarts[DecodedWrapRowStarts.Count - 1];
+                                prevSeek = DecodedWrapRowStarts.back();
                         }
                     }
                 }

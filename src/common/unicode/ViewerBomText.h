@@ -1,6 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Sally Authors (0xeb)
 // SPDX-FileCopyrightText: 2026 Open Salamander Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+/*
+| Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Expose suffix mapping and plain UTF-8 wrap indexing. | Avoid repeated work when laying out long viewer lines. | https://github.com/KRtkovo-eu-AI/salamander/issues/894 | GPT-6 |
+*/
 
 #pragma once
 
@@ -44,7 +48,7 @@ struct DecodedRun
 
 // Maps user-visible text elements (caret stops / grapheme clusters) back to
 // the scalar cells and raw file offsets kept by DecodedRun.  CellBoundary
-// always contains zero and, for a non-empty run, the final CellCount().
+// starts at the supplied cell and ends at CellCount(), in coordinates of the original run.
 struct TextElementMap
 {
     std::vector<std::size_t> CellBoundary;
@@ -71,7 +75,12 @@ std::int64_t AlignToCodeUnit(BomEncoding encoding, std::int64_t offset, std::int
 
 DecodedRun DecodeBytes(BomEncoding encoding, const std::uint8_t* data, std::size_t size,
                        std::int64_t rawOffset, bool flush);
-TextElementMap BuildTextElementMap(const DecodedRun& run);
+TextElementMap BuildTextElementMap(const DecodedRun& run, std::size_t firstCell = 0);
+
+// bytes[0] starts the last row in rowStarts. Append each wrap inside a run of
+// single-cell ASCII characters. Leave the remaining row to full Unicode layout.
+void AppendPlainUtf8WrapRows(const std::uint8_t* bytes, std::size_t size, int columns,
+                             std::vector<std::int64_t>& rowStarts);
 
 std::size_t CountPatternCells(const std::wstring& pattern);
 bool FindLiteralForward(const DecodedRun& run, const std::wstring& pattern, bool caseSensitive,

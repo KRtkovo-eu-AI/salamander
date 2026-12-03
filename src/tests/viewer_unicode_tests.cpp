@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Check suffix maps and plain UTF-8 wrap boundaries against full text layout. | Preserve source offsets around tabs, mixed scripts and buffer edges in long viewer lines. | https://github.com/KRtkovo-eu-AI/salamander/issues/894 | GPT-6 |
 | 2026-11-04 | Assert precomposed Czech letters stay separate text elements. | Wrap used merged diacritic letters and hid characters at wrap boundaries. | https://github.com/KRtkovo-eu-AI/salamander/issues/746 | Composer |
 */
 
@@ -41,10 +42,76 @@ void CheckElementCount(const std::string& text, std::size_t expected, const char
     Check(BuildTextElementMap(run).Count() == expected, message);
 }
 
+void CheckSuffixBoundaries(const std::string& text)
+{
+    const auto run = DecodeUtf8(text);
+    const auto full = BuildTextElementMap(run);
+    for (std::size_t first = 0; first < full.Count(); ++first)
+    {
+        const auto suffix = BuildTextElementMap(run, full.CellStart(first));
+        Check(suffix.Count() == full.Count() - first, "suffix element count must match the full line");
+        for (std::size_t i = 0; i < suffix.Count(); ++i)
+        {
+            Check(suffix.CellStart(i) == full.CellStart(first + i) &&
+                      suffix.CellEnd(i) == full.CellEnd(first + i),
+                  "suffix boundaries must use the original scalar offsets");
+        }
+    }
+    Check(BuildTextElementMap(run, run.CellCount()).Count() == 0, "empty suffix at end of line");
+}
+
+void CheckPlainUtf8WrapRows()
+{
+    using Salamander::Unicode::AppendPlainUtf8WrapRows;
+    // Include all single-cell printable ASCII. Vary the viewport width and
+    // amount of data left in the viewer's current read buffer.
+    std::string text;
+    for (char ch = ' '; ch <= '~'; ++ch)
+    {
+        if (BuildTextElementMap(DecodeUtf8(std::string("a") + ch)).Count() == 2)
+            text.push_back(ch);
+    }
+    const std::size_t asciiSize = text.size() + 1; // count the 'e' before the accent below
+    text += u8"e\u0301\t日本";
+    const auto run = DecodeUtf8(text);
+    const auto elements = BuildTextElementMap(run);
+    const auto* bytes = reinterpret_cast<const std::uint8_t*>(text.data());
+    const std::int64_t fileOffset = 123;
+    for (int columns : {1, 2, 8, 24, 95, 96})
+    {
+        for (std::size_t size = 0; size <= text.size(); ++size)
+        {
+            std::vector<std::int64_t> rows{fileOffset};
+            AppendPlainUtf8WrapRows(bytes, size, columns, rows);
+            // The final ASCII 'e' can combine with the accent beyond this
+            // buffer. Leave its row to the full decoder at that boundary.
+            const std::size_t plainSize = size < asciiSize ? size : asciiSize;
+            const std::size_t expected = plainSize == 0 ? 1 : 1 + (plainSize - 1) / columns;
+            Check(rows.size() == expected, "index every complete plain row, with lookahead");
+            for (std::size_t i = 0; i < rows.size(); ++i)
+                Check(rows[i] == fileOffset + run.RawStart[elements.CellStart(i * columns)],
+                      "plain UTF-8 row must start at the full layout's raw offset");
+        }
+    }
+
+    for (const std::string& tail : {std::string("\tXYZ"), std::string("\r\nXYZ"),
+                                    std::string("\0XYZ", 4), std::string(u8"\u0301XYZ"),
+                                    std::string("^XYZ"), std::string("`XYZ"), std::string()})
+    {
+        const std::string line = "abcdefgh" + tail;
+        std::vector<std::int64_t> rows{fileOffset};
+        AppendPlainUtf8WrapRows(reinterpret_cast<const std::uint8_t*>(line.data()), line.size(), 4, rows);
+        Check(rows == std::vector<std::int64_t>({fileOffset, fileOffset + 4}),
+              "tabs, EOL, combining text and EOF require full layout of the last row");
+    }
+}
+
 } // namespace
 
 int main()
 {
+    CheckPlainUtf8WrapRows();
+    CheckSuffixBoundaries(u8"Příliš   👩‍💻   A\u0301    日");
     // Precomposed Czech letters must each be their own wrap/caret column.
     // Windows marks them C3_DIACRITIC|C3_ALPHA; merging them hid characters at
     // Internal Viewer wrap boundaries.
