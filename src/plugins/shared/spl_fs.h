@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Add an opt-in incremental file-system refresh. | A same-path refresh can update listed rows and add or remove only the difference. | | Grok 4.7 |
 // | 2026-11-27 | Append an optional Change Drive submenu callback. | Salamatrix needs a real icon-bearing cascade on its Change Drive item without changing older plug-in vtable slots. | | openrouter/openai/gpt-6-luna-pro |
 
 //****************************************************************************
@@ -227,6 +228,12 @@ public:
 // panel refreshes do not change the mouse cursor to the wait cursor; the FS provides its own
 // non-modal loading feedback (for example the Directory Line throbber)
 #define FS_SERVICE_NO_REFRESH_WAIT_CURSOR 0x04000000
+// same-path refresh updates rows that are already listed and adds or removes only the
+// difference. A prefix published while enumeration is still running must not remove
+// rows that have not been enumerated yet. Older plug-ins leave this bit clear and keep
+// the full listing rebuild. The methods below are appended and are called only when
+// this bit is set.
+#define FS_SERVICE_INCREMENTAL_REFRESH 0x08000000
 
 // chybi: Change Case, Convert, Properties, Make File List
 
@@ -759,6 +766,44 @@ public:
     // uzivatel kliknul na ikone zabezpeceni (viz CSalamanderGeneralAbstract::ShowSecurityIcon;
     // napr. FTPS zobrazi dialog s certifikatem serveru); 'parent' je navrzeny parent dialogu
     virtual void WINAPI ShowSecurityInfo(HWND parent) = 0;
+
+    // Only when GetSupportedServices() includes FS_SERVICE_INCREMENTAL_REFRESH.
+    // Copy the new data for an existing same-path row into 'target'. Returns TRUE
+    // when painted content changed. Sets 'reloadIcon' when the icon source changed.
+    virtual BOOL WINAPI UpdateFileSystemItem(CFileData* target, const CFileData* source,
+                                             BOOL isDir, BOOL* reloadIcon)
+    {
+        (void)target;
+        (void)source;
+        (void)isDir;
+        if (reloadIcon != NULL)
+            *reloadIcon = FALSE;
+        return FALSE;
+    }
+
+    // Only when GetSupportedServices() includes FS_SERVICE_INCREMENTAL_REFRESH.
+    // Write the row's stable key, not its display name. Returns FALSE when the
+    // row has no key or the key does not fit.
+    virtual BOOL WINAPI CopyFileSystemItemKey(const CFileData* file, char* key, int keySize)
+    {
+        (void)file;
+        (void)key;
+        (void)keySize;
+        return FALSE;
+    }
+
+    // Only when GetSupportedServices() includes FS_SERVICE_INCREMENTAL_REFRESH.
+    // TRUE once the snapshot contains the whole listing. An incomplete snapshot
+    // must not remove rows that have not been enumerated yet.
+    virtual BOOL WINAPI IsIncrementalListingComplete() { return TRUE; }
+
+    // Only when GetSupportedServices() includes FS_SERVICE_INCREMENTAL_REFRESH.
+    // Release a plugin-data interface the panel did not install. The object must
+    // not have created an image list or another shared cache.
+    virtual void WINAPI ReleaseUninstalledFileSystemPluginData(CPluginDataInterfaceAbstract* pluginData)
+    {
+        (void)pluginData;
+    }
 
     /* zbyva dokoncit:
 // calculate occupied space on FS (Alt+F10 + Ctrl+Shift+F10 + calc. needed space + spacebar key in panel)

@@ -1,5 +1,8 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<!-- | Date | Summary | Reason | Ticket | Model |
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+| Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Stage Windows Screensavers and Windows Fonts. | Debug and release builds need both panels beside the other Salamatrix extensions. | | Grok 4.7 |
+| 2026-12-02 | Stage and publish the Network Scanner host. | Ship ScannerHost.exe when the .NET SDK is installed. | | Grok 4.7 |
 | 2026-12-02 | Stage Share Link, Delivery Package, and Folder Plan. | Debug and release builds need the PowerShell extensions beside Salamatrix. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 | -->
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
@@ -246,6 +249,10 @@
     <HardwareMonitorFiles Include="..\..\..\extensions\hardware-monitor\**\*.*"
                           Exclude="..\..\..\extensions\hardware-monitor\hardview-lib\**\*.*;..\..\..\extensions\hardware-monitor\copy-sensor-dlls.bat" />
     <EventViewerFiles Include="..\..\..\extensions\event-viewer\**\*.*" />
+    <WindowsScreensaverFiles Include="..\..\..\extensions\windows-screensavers\**\*.*" />
+    <WindowsFontFiles Include="..\..\..\extensions\windows-fonts\**\*.*" />
+    <NetworkScannerFiles Include="..\..\..\extensions\network-scanner\**\*.*"
+                         Exclude="..\..\..\extensions\network-scanner\host\bin\**\*.*;..\..\..\extensions\network-scanner\host\obj\**\*.*" />
     <AutomationProgressDemoFiles Include="..\..\automation\sample-scripts\Salamatrix Progress Demo\**\*.*" />
   </ItemGroup>
   <Target Name="CopySalamatrixDemoPackages" AfterTargets="Build"
@@ -291,6 +298,18 @@
     <Copy SourceFiles="@(EventViewerFiles)"
           DestinationFiles="@(EventViewerFiles->'$(OutDir)..\..\extensions\event-viewer\%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
+    <MakeDir Directories="$(OutDir)..\..\extensions\windows-screensavers" />
+    <Copy SourceFiles="@(WindowsScreensaverFiles)"
+          DestinationFiles="@(WindowsScreensaverFiles->'$(OutDir)..\..\extensions\windows-screensavers\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <MakeDir Directories="$(OutDir)..\..\extensions\windows-fonts" />
+    <Copy SourceFiles="@(WindowsFontFiles)"
+          DestinationFiles="@(WindowsFontFiles->'$(OutDir)..\..\extensions\windows-fonts\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <MakeDir Directories="$(OutDir)..\..\extensions\network-scanner" />
+    <Copy SourceFiles="@(NetworkScannerFiles)"
+          DestinationFiles="@(NetworkScannerFiles->'$(OutDir)..\..\extensions\network-scanner\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
     <MakeDir Directories="$(OutDir)..\..\plugins\automation\scripts\Salamatrix Progress Demo" />
     <Copy SourceFiles="@(AutomationProgressDemoFiles)"
           DestinationFiles="@(AutomationProgressDemoFiles->'$(OutDir)..\..\plugins\automation\scripts\Salamatrix Progress Demo\%(RecursiveDir)%(Filename)%(Extension)')"
@@ -317,6 +336,10 @@
     <Copy SourceFiles="@(_ViewerPrismPage)"
           DestinationFiles="@(_ViewerPrismPage->'$(OutDir)prism\viewer\%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="PublishNetworkScannerHost" AfterTargets="CopySalamatrixDemoPackages"
+        Condition="'$(Configuration)' == 'Debug' Or '$(Configuration)' == 'Release' Or '$(Configuration)' == 'Release clean'">
+    <Exec Command="where dotnet &gt;nul 2&gt;&amp;1 || exit /b 0 &amp; dotnet publish &quot;$(ProjectDir)..\..\..\extensions\network-scanner\host\ScannerHost.csproj&quot; -c Release -f net48 -o &quot;$(OutDir)..\..\extensions\network-scanner\lib&quot; || exit /b 1" />
   </Target>
   <Target Name="PublishViewerMarkdigRenderer" AfterTargets="Build" Condition="'$(Platform)' != 'Win32'">
     <Exec Command="dotnet publish &quot;$(ProjectDir)..\..\shared\webviewviewer\markdighelper\MarkdigRenderer.csproj&quot; --configuration Release --runtime $(MarkdigRuntimeIdentifier) --output &quot;$(IntDir)MarkdigRenderer&quot;" />

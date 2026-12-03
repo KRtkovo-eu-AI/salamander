@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Document in-place file-system row refresh. | A same-path refresh updates listed rows and adds or removes only the difference. | | Grok 4.7 |
 | 2026-12-02 | Document explicit path operations and native icon lookup. | Extensions can target paths and request transport-safe PNG icons. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 -->
 
@@ -128,9 +129,15 @@ Schema 2 adds two optional native roles while schema 1 remains accepted:
   UTC instant and displays date and time using the user's Windows regional
   format and time zone.
   The list handler calls `Salamander.fileSystem.addItems` /
-  `file_system.add_items` once for a snapshot (or `addItem` / `add_item` for a
-  small incremental list). The batch call returns the number of accepted items
-  and avoids one synchronous worker/host round-trip per row. Item records contain
+  `file_system.add_items`, or `updateItems` / `update_items`, for a snapshot
+  (or `addItem` / `updateItem` for a small list). `updateItems` inserts a new
+  id and replaces an id that is already in the snapshot. `removeItems` /
+  `remove_items` drops ids. The batch call returns how many items it accepted
+  and avoids one synchronous worker/host round-trip per row. A refresh of the
+  same path keeps rows whose ids are still present, updates their names,
+  columns, and icons in place, and adds or removes only the difference. A
+  prefix published while the handler is still running does not remove rows
+  that have not been enumerated yet. Item records contain
   `id`, `name`, optional `compactName` used outside Detailed view, optional package-relative SVG `icon`/`iconDark`, optional
   `fileIcon` containing the fully qualified Unicode path of a file whose embedded
   icon resource should be displayed, `directory`, and `enabled`, and an optional

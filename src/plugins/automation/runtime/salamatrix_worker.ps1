@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Update and remove file-system rows by id. | The automation PowerShell worker stays equivalent to the runtime worker. | | Grok 4.7 |
 # | 2026-12-02 | Expose path file operations and icon lookup. | The automation PowerShell worker stays equivalent to the runtime worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 
 [CmdletBinding()]
@@ -296,6 +297,32 @@ $fileSystem | Add-Member ScriptMethod AddItems {
     [int](Invoke-Host -Method 'salamander.fileSystem.addItems' -Arguments @{
         items = @($Items)
     }).addedCount
+}
+$fileSystem | Add-Member ScriptMethod UpdateItem {
+    param([string]$Id, [string]$Name, [hashtable]$Options = @{})
+    $arguments = @{ id = $Id; name = $Name }
+    foreach ($key in $Options.Keys) { $arguments[$key] = $Options[$key] }
+    $result = Invoke-Host -Method 'salamander.fileSystem.updateItem' -Arguments $arguments
+    [bool]($result.updated -or $result.added)
+}
+$fileSystem | Add-Member ScriptMethod UpdateItems {
+    param([object[]]$Items)
+    $result = Invoke-Host -Method 'salamander.fileSystem.updateItems' -Arguments @{
+        items = @($Items)
+    }
+    [int]$result.updatedCount + [int]$result.addedCount
+}
+$fileSystem | Add-Member ScriptMethod RemoveItem {
+    param([string]$Id)
+    [bool](Invoke-Host -Method 'salamander.fileSystem.removeItem' -Arguments @{
+        id = $Id
+    }).removed
+}
+$fileSystem | Add-Member ScriptMethod RemoveItems {
+    param([string[]]$Ids)
+    [int](Invoke-Host -Method 'salamander.fileSystem.removeItems' -Arguments @{
+        ids = @($Ids)
+    }).removedCount
 }
 $sides = [pscustomobject]@{}
 $sides | Add-Member ScriptMethod ActiveTab {

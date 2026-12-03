@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-03 | Initialize incremental plugin-listing refresh state. | A panel starts without an in-place file-system update pending. | | Grok 4.7 |
 // | 2026-12-02 | Resolve Tree View icons with GetFileIcon. | Each node stores an image-list index from the same lookup the panels use. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-28 | Confirm navigation leaving project roots and route Go to Root to the stored workspace root. | Keep project navigation independent of the general tab lock. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | Date | Summary | Reason | Ticket | Model |
@@ -1369,6 +1370,13 @@ CFilesWindowAncestor::CFilesWindowAncestor()
     GetRootPath(Path, buf);
 
     OnlyDetachFSListing = FALSE;
+    IncrementalPluginFSRefreshRequested = FALSE;
+    IncrementalPluginFSRefresh = FALSE;
+    IncrementalPluginFSPaintSuppressed = FALSE;
+    IncrementalListingComplete = FALSE;
+    IncrementalFocusIsUpDir = FALSE;
+    IncrementalFocusPluginData = 0;
+    IncrementalSavedFocusIndex = 0;
     NewFSFiles = NULL;
     NewFSDirs = NULL;
     NewFSPluginFSDir = NULL;

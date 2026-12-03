@@ -1,5 +1,16 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require an empty adapter list to survive a function return. | PowerShell unrolled it to null and adding a panel row threw. | | Grok 4.7 |
+# | 2026-12-03 | Require the panel list to stay on the TCP/IP registry. | Interface and WMI queries left the panel loading with no rows. | | Grok 4.7 |
+# | 2026-12-03 | Require adapter lists that Windows PowerShell can enumerate. | New-Object List[object] threw before any subnet reached the panel. | | Grok 4.7 |
+# | 2026-12-03 | Require the IPv4 table, the KillerScan launch, and the empty-panel menu. | The panel still hid every subnet and Open KillerScan did not start. | | Grok 4.7 |
+# | 2026-12-03 | Require every adapter, the KillerScan window, and font install. | The empty network row and the font panel still lacked the Windows actions. | | Grok 4.7 |
+# | 2026-12-03 | Require in-place file-system row refresh. | A progressive listing must not clear every panel row on refresh. | | Grok 4.7 |
+# | 2026-12-03 | Require paged panel rows and a live IPv4 list. | Bulk listings stayed blank, and the scanner still reported no network. | | Grok 4.7 |
+# | 2026-12-03 | Require third-party savers, live IPv4 recovery, and progressive font rows. | The screensaver dialog, the empty network list, and the blocked font panel were each short of the Windows view. | | Grok 4.7 |
+# | 2026-12-03 | Require direct screensaver launch and multi-adapter reports. | Preview followed the file association, and the scanner showed one subnet. | | Grok 4.7 |
+# | 2026-12-03 | Require Fonts-folder names and Change Screen Saver titles. | An empty font panel and filename titles did not match the Windows dialogs. | | Grok 4.7 |
+# | 2026-12-03 | Require the screensaver and font packages in the Salamatrix build copy. | A local build staged Network Scanner and left the other two panels out of the extensions folder. | | Grok 4.7 |
 # | 2026-12-02 | Require the WSL order row to follow its checkbox. | The order list hides that block while the option is off and keeps its place. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 # | 2026-12-02 | Require the Extensions menu and the Backspace shortcut move. | The menu mirrors Salamatrix commands, and Go To follows the Keyboard setting. | | Grok 4.7 |
 # | 2026-12-02 | Require a journal header and an operation recorded before the first file. | A clean configuration must not offer an old failure, and killing a copy must leave a resumable row. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -11,6 +22,8 @@
 # | 2026-12-02 | Guard ReFS cloning, the operation journal, and the three extensions. | Same-volume cloning, crash recovery, and localized packages stay tied to their tickets. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 https://github.com/KRtkovo-eu-AI/salamander/issues/880 https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
 # | 2026-12-02 | Guard the optional WSL block and its menu order. | The checkbox covers the menu and the bar, and an empty block does not add a separator. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 # | 2026-12-02 | Guard WSL enumeration and explicit path operations. | Distro listing stays in the registry, and every runtime exposes the same path and icon methods. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
+# | 2026-12-02 | Guard the Network Scanner package, host license, and catalog entry. | Keep the KillerScan.Engine panel on the MPL library and off the GPLv3 application. | | Grok 4.7 |
+# | 2026-12-02 | Require screensaver/font locale aliases for packed Windows locales. | Samandarin reports cs-CZ-style tags from language-pack LANGIDs. | | Cursor Grok 4.6 |
 # | 2026-12-02 | Guard leading-space TC proxy registration labels. | Match and display the two proxy registrations in the supplied test installation. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-02 | Guard proxy matching from contaminating regular catalog rows. | Reproduce the reported list-wide duplicate proxy regression. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-02 | Guard against generic proxy-wrapper rows without TC module names. | Enforce the requested name format for every installed proxy entry. | | openrouter/openai/gpt-6-luna-pro |
@@ -343,6 +356,29 @@ def main() -> int:
         r"GetSupportedServices\(\).*?FS_SERVICE_NO_REFRESH_WAIT_CURSOR",
         "Salamatrix FS does not suppress the redundant refresh wait cursor")
     require(
+        fs_contract,
+        r"#define FS_SERVICE_INCREMENTAL_REFRESH 0x08000000",
+        "Plugin FS contract does not expose incremental refresh")
+    require(
+        packages,
+        r"GetSupportedServices\(\).*?FS_SERVICE_INCREMENTAL_REFRESH",
+        "Salamatrix FS does not opt into incremental refresh")
+    require(
+        fileswn2,
+        r"ListCurrentPath\(workDir.*?ApplyIncrementalPluginFSRefresh.*?SetItemsCount\(0",
+        "Plugin FS refresh still clears the panel before an incremental listing is applied")
+    require(
+        fileswn0,
+        r"noChange && IncrementalPluginFSRefresh.*?FinishIncrementalPluginFSRefresh",
+        "An incremental plugin refresh still rebuilds the panel listing")
+    require(
+        packages,
+        r"if \(succeeded\).*?CacheReady = TRUE.*?"
+        r"if \(succeeded\)\s*ListingSnapshotComplete = TRUE.*?"
+        r"else if \(LastPartialPublishCount == 0\)\s*"
+        r"ListingSnapshotComplete = previousComplete",
+        "A failed partial file-system listing is treated as a complete snapshot")
+    require(
         packages,
         r"needsPersistentWorker.*?!package->Manifest.EventsDeclared.*?"
         r"!package->Manifest.Events.empty\(\).*?ActivateExtension",
@@ -400,6 +436,22 @@ def main() -> int:
     event_viewer = read("src/extensions/event-viewer/main.ps1")
     event_viewer_manifest = json.loads(
         read("src/extensions/event-viewer/extension.json"))
+    windows_screensavers = read("src/extensions/windows-screensavers/main.ps1")
+    windows_screensavers_manifest = json.loads(
+        read("src/extensions/windows-screensavers/extension.json"))
+    windows_fonts = read("src/extensions/windows-fonts/main.ps1")
+    windows_fonts_manifest = json.loads(
+        read("src/extensions/windows-fonts/extension.json"))
+    network_scanner = read("src/extensions/network-scanner/main.ps1")
+    network_scanner_manifest = json.loads(
+        read("src/extensions/network-scanner/extension.json"))
+    network_scanner_host = read("src/extensions/network-scanner/host/Program.cs")
+    network_scanner_project = read(
+        "src/extensions/network-scanner/host/ScannerHost.csproj")
+    network_scanner_notice = read(
+        "src/extensions/network-scanner/host/THIRD-PARTY-NOTICES.txt")
+    network_scanner_license = read(
+        "src/extensions/network-scanner/host/KillerScan.Engine.LICENSE")
     menu_builder = read("src/extensions/extension-menu-builder/main.ps1")
     menu_builder_manifest = json.loads(
         read("src/extensions/extension-menu-builder/extension.json"))
@@ -408,7 +460,8 @@ def main() -> int:
         powershell_demo_manifest, php_demo_manifest, navigator_manifest,
         lock_inspector_manifest, process_explorer_manifest,
         hardware_monitor_manifest, event_viewer_manifest,
-        menu_builder_manifest)
+        windows_screensavers_manifest, windows_fonts_manifest,
+        network_scanner_manifest, menu_builder_manifest)
     if any(item.get("events") != []
            for item in bundled_one_shot_manifests):
         raise AssertionError(
@@ -1389,6 +1442,10 @@ def main() -> int:
                 f"{name} worker does not expose flat file-system item publication")
         require(worker, r'salamander\.fileSystem\.addItems.*?addedCount',
                 f"{name} worker does not expose batch file-system publication")
+        require(worker, r'salamander\.fileSystem\.updateItems',
+                f"{name} worker does not update file-system rows by id")
+        require(worker, r'salamander\.fileSystem\.removeItems',
+                f"{name} worker does not remove file-system rows by id")
     require(manifest,
             r'SchemaVersion != 1 && SchemaVersion != 2.*?viewers.*?fileSystems.*?File-system actions',
             "manifest schema 2 does not validate Viewer and flat FS contributions")
@@ -1509,6 +1566,11 @@ def main() -> int:
         r'backgroundFileSystemItem.*?salamander\.fileSystem\.addItem.*?'
         r'FileSystemListing.*?!backgroundFileSystemItem',
         "FS items are still synchronously dispatched through the UI thread")
+    require(
+        packages,
+        r'publishes each accepted batch.*?CacheReady = TRUE.*?'
+        r'PostPanelRefresh\(TRUE\)',
+        "file-system listings do not show accepted batches before the handler returns")
     require(
         packages,
         r'InterlockedExchange\(&package->Stopping,\s*TRUE\).*?'
@@ -2735,6 +2797,293 @@ def main() -> int:
     if set(process_explorer_manifest.get("locales", {})) != expected_locales:
         raise AssertionError(
             "Process Explorer does not declare every supported locale")
+    packed_windows_locales = expected_locales | {
+        "ar-SA", "bg-BG", "ca-ES", "cs-CZ", "da-DK", "de-DE", "el-GR", "en-US",
+        "es-ES", "fi-FI", "fr-FR", "he-IL", "hr-HR", "hu-HU", "id-ID", "it-IT",
+        "ja-JP", "ko-KR", "lt-LT", "nb-NO", "nl-NL", "pl-PL", "pt-BR", "ro-RO",
+        "ru-RU", "sk-SK", "sl-SI", "sv-SE", "tr-TR", "uk-UA", "vi-VN",
+    }
+    for package_name, package_manifest, package_source, relative_root in (
+            ("Windows Screensavers", windows_screensavers_manifest,
+             windows_screensavers, "src/extensions/windows-screensavers/"),
+            ("Windows Fonts", windows_fonts_manifest, windows_fonts,
+             "src/extensions/windows-fonts/"),
+            ("Network Scanner", network_scanner_manifest, network_scanner,
+             "src/extensions/network-scanner/")):
+        if set(package_manifest.get("locales", {})) != packed_windows_locales:
+            raise AssertionError(
+                f"{package_name} does not declare every packed Samandarin locale")
+        if "function Get-HostLocale" not in package_source:
+            raise AssertionError(
+                f"{package_name} does not resolve the host locale tag")
+        package_english_keys = None
+        for locale, relative in package_manifest["locales"].items():
+            localized = json.loads(read(relative_root + relative))
+            if not localized.get("name") or not localized.get("description"):
+                raise AssertionError(
+                    f"{package_name} locale metadata is incomplete: {locale}")
+            keys = set(localized.get("strings", {}))
+            if package_english_keys is None:
+                package_english_keys = keys
+            elif keys != package_english_keys:
+                raise AssertionError(
+                    f"{package_name} runtime strings are incomplete: {locale}")
+    require(
+        windows_fonts,
+        r"GetByteCount\(\$id\) -le 255.*?"
+        r"NameSpace\(20\).*?"
+        r"RegistryView\]::Registry64.*?"
+        r"Inactive Fonts.*?"
+        r"Count -ge 32.*?"
+        r"file_system\.UpdateItems",
+        "Windows Fonts does not list the control-panel Fonts folder in safe batches")
+    require(
+        windows_fonts,
+        r"AddFontResource.*?RemoveFontResource",
+        "Windows Fonts does not install or remove a font resource")
+    require(
+        windows_fonts,
+        r"confirmDelete.*?YesNo",
+        "Windows Fonts does not confirm uninstall with the Salamatrix dialog")
+    require(
+        windows_screensavers,
+        r"Get-ScreensaverTitle.*?Count -ge 4.*?file_system\.UpdateItems",
+        "Windows Screensavers still wait for every title before the first panel row")
+    require_absent(
+        windows_fonts,
+        r"Get-ItemProperty|Sort-Object\s+name,\s*columns\.path",
+        "Windows Fonts still uses the registry read or sort that drops the whole panel")
+    fonts_file_system = windows_fonts_manifest["fileSystems"][0]
+    if (fonts_file_system.get("deleteHandler") != "deleteFonts" or
+            fonts_file_system.get("importHandler") != "importFonts"):
+        raise AssertionError("Windows Fonts does not opt into delete and import")
+    require(
+        manifest,
+        r'deleteHandler.*?importHandler',
+        "Salamatrix manifests cannot declare delete or import handlers")
+    require(
+        packages,
+        r"DeleteHandler\.empty\(\).*?FS_SERVICE_DELETE.*?"
+        r"ImportHandler\.empty\(\).*?FS_SERVICE_COPYFROMDISKTOFS.*?"
+        r"FS_SERVICE_MOVEFROMDISKTOFS.*?"
+        r"ExecuteFileSystemActionNow",
+        "Salamatrix file systems cannot opt into delete or a drop from disk")
+    require(
+        windows_screensavers,
+        r"LoadString\(module, 1,.*?"
+        r"FileDescription.*?"
+        r"Sysnative.*?"
+        r"Is64BitProcess.*?"
+        r"Filter '\*\.scr'.*?"
+        r"SCRNSAVE\.EXE",
+        "Windows Screensavers do not use Change Screen Saver titles from native System32")
+    require(
+        windows_screensavers,
+        r"Arguments = \$arguments.*?UseShellExecute = \$false",
+        "Windows Screensavers still open through the file association")
+    require(
+        windows_screensavers,
+        r"ContainsKey\(\$leaf\).*?SCRNSAVE\.EXE.*?SysWOW64",
+        "Windows Screensavers omit third-party savers kept by Change Screen Saver")
+    scanner_security = network_scanner_manifest.get("security", {})
+    if (scanner_security.get("networkAccess") != "yes" or
+            scanner_security.get("externalProcesses") != "yes" or
+            scanner_security.get("scriptExecution") != "yes" or
+            scanner_security.get("activeWebContent") != "no" or
+            scanner_security.get("elevation") != "never" or
+            network_scanner_manifest.get("events") != [] or
+            set(network_scanner_manifest.get("capabilities", [])) !=
+            {"file-system", "panels.write", "ui.dialogs", "clipboard"}):
+        raise AssertionError(
+            "Network Scanner manifest security or capabilities are wrong")
+    scanner_file_system = network_scanner_manifest["fileSystems"][0]
+    if (scanner_file_system.get("id") != "scan" or
+            scanner_file_system.get("refreshIntervalMs") != 2000 or
+            scanner_file_system.get("refreshDepth") != 1 or
+            scanner_file_system.get("refreshPaths")):
+        raise AssertionError(
+            "Network Scanner does not poll only below the network root")
+    scanner_actions = {
+        action.get("id") for action in scanner_file_system.get("actions", [])
+        if not action.get("separator")}
+    english_scanner = json.loads(read(
+        "src/extensions/network-scanner/locales/en.json"))
+    if (set(english_scanner["fileSystems"]["scan"]["actions"]) != scanner_actions or
+            set(english_scanner["commands"]) != {"NetworkScanner.open"} or
+            "KillerScan.Engine" not in english_scanner["description"]):
+        raise AssertionError("Network Scanner locale actions do not match the manifest")
+    placeholders = {
+        "scanFailed": ("{0}",),
+        "targetRejected": ("{0}",),
+        "launchFailed": ("{0}",),
+        "openFailed": ("{0}", "{1}"),
+        "portRow": ("{0}",),
+        "reportFailed": ("{0}",),
+        "viewerPrompt": ("{0}",),
+        "viewerFailed": ("{0}",),
+        "detectDetail": ("{0}",),
+        "pingDone": ("{0}", "{1}", "{2}"),
+        "pingNone": ("{0}",),
+        "wolSent": ("{0}",),
+        "watchStarted": ("{0}",),
+        "vendorUpdated": ("{0}",),
+        "vendorFailed": ("{0}",),
+    }
+    for locale, relative in network_scanner_manifest["locales"].items():
+        localized = json.loads(read("src/extensions/network-scanner/" + relative))
+        if "KillerScan.Engine" not in localized.get("description", ""):
+            raise AssertionError(f"Network Scanner {locale} omits KillerScan.Engine")
+        for key, marks in placeholders.items():
+            text = localized.get("strings", {}).get(key, "")
+            if any(mark not in text for mark in marks):
+                raise AssertionError(
+                    f"Network Scanner {locale} string {key} lost a placeholder")
+        if (set(localized.get("fileSystems", {}).get("scan", {}).get("actions", {})) !=
+                set(english_scanner["fileSystems"]["scan"]["actions"]) or
+                set(localized.get("strings", {})) != set(english_scanner["strings"])):
+            raise AssertionError(
+                f"Network Scanner {locale} is missing actions or strings")
+    if "escaneamento" not in json.loads(read(
+            "src/extensions/network-scanner/locales/pt.json"))["description"]:
+        raise AssertionError("Portuguese Network Scanner text is not Brazilian")
+    if not network_scanner_license.startswith("Mozilla Public License Version 2.0"):
+        raise AssertionError("Network Scanner does not ship the MPL-2.0 engine license")
+    if ("1.9.9" not in network_scanner_notice or
+            "MPL-2.0" not in network_scanner_notice or
+            "3fdb6c81df3ae663e6c71344a6eece56e2783a8d" not in network_scanner_notice or
+            "not marked \"Incompatible With Secondary Licenses\"" not in network_scanner_notice or
+            "GPLv3" not in network_scanner_notice):
+        raise AssertionError("Network Scanner notice does not explain the MPL engine")
+    require(
+        network_scanner_project,
+        r'PackageReference Include="KillerScan\.Engine" Version="1\.9\.9"',
+        "Network Scanner host does not pin KillerScan.Engine 1.9.9")
+    require(
+        network_scanner_host,
+        r"fullScan:\s*false.*?DeepProbeHostAsync\(.*?"
+        r"portConcurrency:\s*128.*?flushLocalDnsCache:\s*false.*?"
+        r"FileShare\.None",
+        "Network Scanner host does not keep quick scans and one-host probes")
+    require(
+        network_scanner_host,
+        r"LocalNetwork\.Detect\(\).*?"
+        r"DetectAdapters\(\).*?"
+        r"existing\.adapters.*?"
+        r"scanner\.Binding.*?"
+        r"ScanBinding\.Available\(\).*?"
+        r"GetIpAddrTable.*?"
+        r"Tcpip\\Parameters\\Interfaces.*?"
+        r"GetAdaptersAddresses.*?"
+        r"GetAllNetworkInterfaces.*?"
+        r"PrefixLength.*?"
+        r"VendorDbUpdater\.UpdateAsync.*?"
+        r"new SpeedTestEngine",
+        "Network Scanner does not list every adapter or call the engine tools")
+    require(
+        network_scanner,
+        r"Get-NetIPAddress.*?Win32_NetworkAdapterConfiguration.*?IPEnabled=True.*?"
+        r"GetAdaptersAddresses.*?GetIpAddrTable.*?Tcpip\\Parameters\\Interfaces.*?"
+        r"function Get-Adapters.*?/uiscan",
+        "Network Scanner does not list every adapter or open the KillerScan window")
+    require_absent(
+        network_scanner_host,
+        r"DeepPortsOverride|speed\.killerscan\.net",
+        "Network Scanner host reaches a private engine hook or hard-codes the speed endpoint")
+    engine_sources = [
+        path for path in (ROOT / "src/extensions/network-scanner").rglob("*.cs")
+        if "bin" not in path.parts and "obj" not in path.parts]
+    if [path.name for path in engine_sources] != ["Program.cs"]:
+        raise AssertionError("Network Scanner vendors KillerScan engine source")
+    require(
+        network_scanner,
+        r"function Get-HostLocale.*?function New-NetworkItemId.*?"
+        r"return 'net~' \+ \$key.*?function New-DeviceItemId.*?'dev~web~'.*?"
+        r"@\('scan','--data',\$DataRoot,'--target',\$Target,'--quick'\)\) -WaitMs 800",
+        "Network Scanner does not detach the subnet scan or bound its item ids")
+    require(
+        network_scanner_host,
+        r"character == ' ' \|\| character == '\\t'",
+        "Network Scanner cannot store a target that contains spaces")
+    require_absent(
+        network_scanner,
+        r"-ExecutionPolicy|bypass|speed\.killerscan\.net",
+        "Network Scanner script bypasses execution policy or calls the speed test")
+    require_absent(
+        network_scanner,
+        r"IsNullOrWhiteSpace\(\$subject\)\) \{\s*Show-ScannerMessage",
+        "Open KillerScan still stops when no subnet is selected")
+    require_absent(
+        network_scanner,
+        r"New-Object System\.Collections\.Generic\.List\[object\]|\[OpenSamandarinNetwork\.IpAddressTable\]",
+        "Network Scanner builds a list PowerShell cannot enumerate or looks up a missing type")
+    require(
+        network_scanner,
+        r"return ,\(\[System\.Collections\.Generic\.List\[object\]\]::new\(\)\)",
+        "Network Scanner unrolls an empty adapter list to null")
+    require(
+        network_scanner,
+        r"List\[object\]\]::new\(\).*?Get-ListItems",
+        "Network Scanner does not copy adapter lists without the array binder")
+    live_adapters = re.search(
+        r"function Get-LiveAdapters\b.*?function Get-Adapters\b",
+        network_scanner, re.S)
+    if (live_adapters is None or
+            "Get-RegistryAdapters" not in live_adapters.group(0) or
+            re.search(r"Get-IpAddressTableAdapters|Get-NetIpAdapters|Get-CimAdapters|"
+                      r"Get-DotNetAdapters|Get-AddressTableAdapters|Invoke-ScannerHost|"
+                      r"GetAllNetworkInterfaces|GetIPv4Properties",
+                      live_adapters.group(0))):
+        raise AssertionError(
+            "Network Scanner listing waits on a provider that does not return")
+    show_root = re.search(
+        r"function Show-Root\b.*?function Show-Subnet\b", network_scanner, re.S)
+    if show_root is None or "Invoke-ScannerHost" in show_root.group(0):
+        raise AssertionError("Network Scanner root listing waits for ScannerHost")
+    require(
+        packages,
+        r"fscmPanel.*?action\.PanelMenu.*?data->Item\.Id\.compare",
+        "Empty panel space has no limited file-system menu")
+    require(
+        manifest,
+        r'panelMenu.*?action\.PanelMenu',
+        "File-system manifests cannot mark an action for empty panel space")
+    require(
+        setup,
+        r"extensions\\network-scanner.*?IsPluginSelected\('networkscanner'\).*?"
+        r"AddPluginDependency\('networkscanner',\s*'powershellruntime'\).*?"
+        r"AddPlugin\('networkscanner',\s*'Network Scanner',\s*'1\.0\.0 \(x64\)'",
+        "x64 installer does not package Network Scanner with its runtime")
+    require(
+        salamatrix_project,
+        r"NetworkScannerFiles.*?network-scanner\\host\\bin.*?"
+        r"Copy SourceFiles=\"@\(NetworkScannerFiles\)\".*?extensions\\network-scanner.*?"
+        r"where dotnet.*?ScannerHost\.csproj",
+        "Salamatrix build does not stage Network Scanner or skip a missing dotnet")
+    require(
+        salamatrix_project,
+        r"WindowsScreensaverFiles.*?extensions\\windows-screensavers.*?"
+        r"WindowsFontFiles.*?extensions\\windows-fonts.*?"
+        r"Copy SourceFiles=\"@\(WindowsScreensaverFiles\)\".*?extensions\\windows-screensavers.*?"
+        r"Copy SourceFiles=\"@\(WindowsFontFiles\)\".*?extensions\\windows-fonts",
+        "Salamatrix build does not stage Windows Screensavers or Windows Fonts")
+    scanner_catalog = next(
+        item for item in stable_extensions_catalog.get("plugins", [])
+        if item.get("id") == "network-scanner")
+    if (scanner_catalog.get("security") != scanner_security or
+            scanner_catalog.get("packageType") != "extension" or
+            scanner_catalog.get("latestVersion") != "1.0.0 (x64)" or
+            "packageSha256" in scanner_catalog or
+            scanner_catalog.get("dependencies") != ["powershellruntime"]):
+        raise AssertionError("Network Scanner catalog entry does not match the package")
+    if "\"network-scanner\": SECURITY_SCRIPT_NETWORK" not in read(
+            "tools/catalogs/update_stable_plugin_catalog.py"):
+        raise AssertionError("Catalog updater has no Network Scanner security map")
+    for notice in (ROOT / "doc").glob("third_party*.md"):
+        notice_text = notice.read_text(encoding="utf-8")
+        if ("KillerScan.Engine 1.9.9" not in notice_text or
+                "3fdb6c81df3ae663e6c71344a6eece56e2783a8d" not in notice_text or
+                "MPL-2.0" not in notice_text):
+            raise AssertionError(f"{notice.name} does not attribute KillerScan.Engine")
     process_english_keys = None
     for locale, relative in process_explorer_manifest["locales"].items():
         localized = json.loads(read(
@@ -2786,7 +3135,7 @@ def main() -> int:
         r"GetPrivateWorkingSet.*?compactName=.*?columns=@\{.*?pid=.*?"
         r"status=.*?userName=.*?cpu=.*?memory=.*?fileIcon.*?"
         r"knownExecutablePaths.*?minimumSampleSeconds.*?ProcessorCount.*?"
-        r"TotalProcessorTime",
+        r"TotalProcessorTime.*?Count -ge 32",
         "Process Explorer does not publish Task Manager fields and executable icons")
     require(
         process_explorer,
@@ -2804,7 +3153,7 @@ def main() -> int:
     require(
         process_explorer,
         r"List\[hashtable\].*?\$item = @\{.*?\.Add\(\$item\).*?"
-        r"file_system\.AddItems",
+        r"file_system\.UpdateItems",
         "Process Explorer does not publish its snapshot in one batch")
     require(
         process_explorer,
@@ -3010,7 +3359,7 @@ def main() -> int:
             "Hardware Monitor incorrectly uses an action handler to list a directory")
     require(
         hardware_monitor,
-        r"invocation\.path.*?categoryId.*?viewId.*?file_system\.AddItems",
+        r"invocation\.path.*?categoryId.*?viewId.*?file_system\.UpdateItems",
         "Hardware Monitor does not list category contents from its FS path")
     if "param([hashtable]$Strings)" in hardware_monitor:
         raise AssertionError(
@@ -3254,9 +3603,14 @@ def main() -> int:
     require(
         event_viewer,
         r"subPath = @\(\).*?parts\.Count -gt 2.*?"
-        r"subPath\[0\].*?-replace '\^log-'.*?Get-WinEvent -LogName \$logName.*?"
+        r"subPath\[0\].*?-replace '\^log-'.*?Add-PagedEventRows \$logName.*?"
         r"decodedPath.*?-replace '\^log-node-'.*?decodedPath -join '/'",
         "Event Viewer does not decode nested log ids before querying Windows")
+    require(
+        event_viewer,
+        r"function Add-PagedEventRows.*?Get-WinEvent -LogName \$logName.*?"
+        r"-MaxEvents \$take.*?GetLogNames\(\)",
+        "Event Viewer still loads a whole log before the first panel row")
     require(
         setup,
         r"extensions\\event-viewer.*?IsPluginSelected\('eventviewer'\).*?"
@@ -3338,7 +3692,8 @@ def main() -> int:
     require(
         hardware_monitor,
         r"ConvertTo-SafeHardwareItemName.*?Replace\('\\', ' - '\).*?"
-        r"Replace\('/', ' - '\).*?subItem\.name = ConvertTo-SafeHardwareItemName",
+        r"Replace\('/', ' - '\).*?subItem\.name = ConvertTo-SafeHardwareItemName.*?"
+        r"Count -ge 32.*?Get-CimInstance Win32_PnPEntity -ErrorAction Stop \| ForEach-Object",
         "Hardware Monitor does not sanitize FS item names before atomic AddItems")
     for redundant_library in (
             "HardwareWrapper.deps.json", "HardwareWrapper.runtimeconfig.json",

@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Update and remove file-system rows by id. | JavaScript listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 // | 2026-12-02 | Expose path file operations and icon lookup. | JavaScript extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
 // | 2026-11-06 | Normalize shared viewer options across all five workers. | Invalid optional fields are omitted consistently while valid chrome options preserve their types. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
@@ -639,6 +640,18 @@ const Salamander = {
     addItems: (items) => hostCall(
       "salamander.fileSystem.addItems", { items }
     ).then((result) => Number(result.addedCount || 0)),
+    updateItem: (id, name, options = {}) => hostCall(
+      "salamander.fileSystem.updateItem", { id, name, ...options }
+    ).then((result) => result.updated === true || result.added === true),
+    updateItems: (items) => hostCall(
+      "salamander.fileSystem.updateItems", { items }
+    ).then((result) => Number(result.updatedCount || 0) + Number(result.addedCount || 0)),
+    removeItem: (id) => hostCall(
+      "salamander.fileSystem.removeItem", { id }
+    ).then((result) => result.removed === true),
+    removeItems: (ids) => hostCall(
+      "salamander.fileSystem.removeItems", { ids }
+    ).then((result) => Number(result.removedCount || 0)),
   },
   file_system: {
     add_item: (id, name, options = {}) => hostCall(
@@ -647,6 +660,18 @@ const Salamander = {
     add_items: (items) => hostCall(
       "salamander.fileSystem.addItems", { items }
     ).then((result) => Number(result.addedCount || 0)),
+    update_item: (id, name, options = {}) => hostCall(
+      "salamander.fileSystem.updateItem", { id, name, ...options }
+    ).then((result) => result.updated === true || result.added === true),
+    update_items: (items) => hostCall(
+      "salamander.fileSystem.updateItems", { items }
+    ).then((result) => Number(result.updatedCount || 0) + Number(result.addedCount || 0)),
+    remove_item: (id) => hostCall(
+      "salamander.fileSystem.removeItem", { id }
+    ).then((result) => result.removed === true),
+    remove_items: (ids) => hostCall(
+      "salamander.fileSystem.removeItems", { ids }
+    ).then((result) => Number(result.removedCount || 0)),
   },
   sides: {
     activeTab: (side = "source") =>

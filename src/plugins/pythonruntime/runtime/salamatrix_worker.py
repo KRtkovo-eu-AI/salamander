@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Update and remove file-system rows by id. | Python listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 # | 2026-12-02 | Expose path file operations and icon lookup. | Python extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
 # | 2026-11-06 | Normalize shared viewer options across all five workers. | Invalid optional fields are omitted consistently while valid chrome options preserve their types. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
@@ -192,6 +193,23 @@ class _FileSystem:
     def add_items(self, items: list[dict[str, Any]]) -> int:
         return int(self._transport.call(
             "salamander.fileSystem.addItems", items=items).get("addedCount", 0))
+
+    def update_item(self, item_id: str, name: str, **options: Any) -> bool:
+        payload = {"id": item_id, "name": name, **options}
+        result = self._transport.call("salamander.fileSystem.updateItem", **payload)
+        return bool(result.get("updated") or result.get("added"))
+
+    def update_items(self, items: list[dict[str, Any]]) -> int:
+        result = self._transport.call("salamander.fileSystem.updateItems", items=items)
+        return int(result.get("updatedCount", 0)) + int(result.get("addedCount", 0))
+
+    def remove_item(self, item_id: str) -> bool:
+        return bool(self._transport.call(
+            "salamander.fileSystem.removeItem", id=item_id).get("removed"))
+
+    def remove_items(self, ids: list[str]) -> int:
+        return int(self._transport.call(
+            "salamander.fileSystem.removeItems", ids=list(ids)).get("removedCount", 0))
 
 
 class _FileOperations:

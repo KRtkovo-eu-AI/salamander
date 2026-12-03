@@ -2,6 +2,7 @@
 -- SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 -- SPDX-License-Identifier: GPL-2.0-or-later
 -- | Date | Summary | Reason | Ticket | Model |
+-- | 2026-12-03 | Update and remove file-system rows by id. | Lua listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 -- | 2026-12-02 | Expose path file operations and icon lookup. | Lua extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 -- | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
 -- | 2026-11-06 | Normalize shared viewer options across all five workers. | Invalid optional fields are omitted consistently while valid chrome options preserve their types. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
@@ -495,6 +496,25 @@ end
 function file_system.add_items(items)
     local result = host_call("salamander.fileSystem.addItems", {items = items or {}})
     return tonumber(result.addedCount) or 0
+end
+function file_system.update_item(id, name, options)
+    local arguments = options or {}
+    arguments.id = tostring(id)
+    arguments.name = tostring(name)
+    local result = host_call("salamander.fileSystem.updateItem", arguments)
+    return result.updated == true or result.added == true
+end
+function file_system.update_items(items)
+    local result = host_call("salamander.fileSystem.updateItems", {items = items or {}})
+    return (tonumber(result.updatedCount) or 0) + (tonumber(result.addedCount) or 0)
+end
+function file_system.remove_item(id)
+    local result = host_call("salamander.fileSystem.removeItem", {id = tostring(id)})
+    return result.removed == true
+end
+function file_system.remove_items(ids)
+    local result = host_call("salamander.fileSystem.removeItems", {ids = ids or {}})
+    return tonumber(result.removedCount) or 0
 end
 
 local sides = {}
