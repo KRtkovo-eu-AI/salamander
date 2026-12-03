@@ -37,7 +37,6 @@
 // | 2026-11-04 | Re-ensure the active tab is visible after rebuild/show. | Startup overflow scroll must run again after the tab strip gets its final width. | | Composer |
 // | 2026-11-04 | Open panel-toolbar Hot Paths in that panel. | The button sits beside Change Drive, so it must change the panel that owns the toolbar. | https://github.com/KRtkovo-eu-AI/salamander/issues/777 | Grok 4.7 |
 // | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 #ifdef SAM_UAC_THIN_COPY_TEST

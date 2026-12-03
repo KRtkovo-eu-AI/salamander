@@ -10,7 +10,6 @@
 // | 2026-11-04 | Draw About static text without an opaque background. | An opaque text band covered the logo. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
 // | 2026-11-04 | Draw the splash copyright as two lines under the logo. | The single copyright line overflowed the yellow bar. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
 // | 2026-11-04 | Keep the original splash width and show the fork line under a bold version. | The second copyright line is only the Samandarin authors, so it fits without widening the window. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 #include "mainwnd.h"

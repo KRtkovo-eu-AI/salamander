@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-05 | Survive faulty shell extension SEH instead of terminating. | In-process third-party shell extensions must not take Salamander down. | https://github.com/KRtkovo-eu-AI/salamander/issues/773 | Composer |
-// CommentsTranslationProject: TRANSLATED
 
 #pragma once
 

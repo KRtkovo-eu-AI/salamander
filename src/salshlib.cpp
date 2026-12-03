@@ -4,7 +4,6 @@
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-10 | Clean staged clipboard files without shell-extension state. | Real CF_HDROP clipboard items own their extracted temporary files. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
 // | 2026-11-10 | Return a valid HGLOBAL for the archive clipboard marker. | OLE proxies reject data objects whose advertised private format returns an empty medium. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

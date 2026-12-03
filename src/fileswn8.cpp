@@ -58,7 +58,6 @@
 // | 2026-11-08 | Enable the broker copy pilot for a single disk-panel F5. | Keep directory and multi-selection transfers on their current route. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-08 | Allow the one-file broker move from disk-panel F6. | Preserve the existing operation queue. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-08 | Show the protected subtree inventory from Alt+F10. | Report logical bytes only after a complete scan of the selected directory. | | GPT-6.1 Sol (Codex) |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

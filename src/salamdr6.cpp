@@ -5,7 +5,6 @@
 // | 2026-12-01 | Resume FS viewer navigation from the failed row. | PictView retains its index after an image fails to open. | https://github.com/KRtkovo-eu-AI/salamander/issues/895 | GPT-6 |
 // | 2026-11-29 | Serve snapshots through the existing viewer enumeration protocol. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
 // | 2026-11-20 | Carry the report provider through wide enumeration. | Preserve UnISO report navigation from its source list. | | gpt-6.2-sol |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 #include "viewerpath.h"

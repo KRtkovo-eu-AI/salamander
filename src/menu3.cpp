@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-26 | Paint optional actions on the highlighted menu row. | Reserve the right column without repeating the label and keep it reachable on narrow displays. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

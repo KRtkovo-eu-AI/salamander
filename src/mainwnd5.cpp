@@ -1,6 +1,5 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
-// CommentsTranslationProject: TRANSLATED
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-15 | Explain protected comparison state. | Document per-side consent and content identity. | #731 | GPT-6 |
 // | 2026-11-14 | Format comparison errors without interpreting input. | Preserve localized messages while avoiding format-string injection. | #731 | GPT-6 |

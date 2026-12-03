@@ -5,7 +5,6 @@
 // | 2026-11-27 | Keep clicked cascade rows' original command behavior. | Allow hover to open a submenu while a mouse click activates the parent item. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-26 | Route optional menu row actions through the popup command result. | Keep normal row activation while providing a mouse and keyboard route to the alternate command. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-10 | Convert native menu labels to the active menu text encoding. | Preserve localized shell menu labels when the system code page is not UTF-8. | https://github.com/KRtkovo-eu-AI/salamander/issues/752 | GPT-6 (Codex) |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

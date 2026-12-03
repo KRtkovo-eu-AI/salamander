@@ -5,7 +5,6 @@
 // | 2026-12-03 | Open Branch View help from the focused panel. | Make F1 explain the active panel mode. | | GPT-6 (Codex) |
 // | 2026-11-12 | Keep the previous panel frame visible during directory replacement. | Avoid exposing the temporary empty listing while activation refresh re-enumerates the directory. | | openai/gpt-6-luna-pro |
 // | 2026-11-05 | Forward panel ContextMenu messages to SafeHandleContextMenuMsg2. | Owner-draw HandleMenuMsg SEH must stay out of WindowProc (C2712). | https://github.com/KRtkovo-eu-AI/salamander/issues/773 | Composer |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

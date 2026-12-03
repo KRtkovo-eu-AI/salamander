@@ -4,7 +4,6 @@
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-27 | Initialize private popup click-through state. | Ordinary popup rows must keep the default expand-on-hover behavior. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-26 | Measure an optional secondary action label in the right column. | Keep command text and its accelerators independent. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

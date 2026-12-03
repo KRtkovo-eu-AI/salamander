@@ -53,7 +53,6 @@
 // | 2026-11-07 | Separate local F7 leaf creation from panel UI. | Verify or preserve the F7 local creation contract. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-14 | Select matching user association targets explicitly. | Do not let runtime mask order or a rejected fallback handler override the Viewer, Alternate View, or Editor target shown in the matrix. |  | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-06 | Keep archive metadata cache invalidation with strict path decoding. | Preserve upstream fixes and Branch View path and lifetime contracts. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 
