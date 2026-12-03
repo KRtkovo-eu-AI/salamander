@@ -62,6 +62,9 @@ public:
     // GroupChipParam. Chips are resolved to a group by their display order
     // (the Nth chip item corresponds to the Nth non-default group).
     bool IsChipIndex(int index) const;
+    // Translate a tab-control display hit index to a model tab index, or -1 for
+    // chips / the new-tab button / out-of-range.
+    int GetModelHitIndex(int displayHit) const;
 
 protected:
     virtual LRESULT WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam);
