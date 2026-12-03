@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Match bitmap query size to the API's return type. | Keep the thumbnail-size validation warning-clean. | https://github.com/KRtkovo-eu-AI/salamander/pull/916 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Render thumbnails inside panel item tooltips. | Let users preview supported files at the configured thumbnail size. | | openrouter/openai/gpt-6-luna-pro |
 
 #include "precomp.h"
@@ -281,7 +282,7 @@ BOOL CToolTip::GetText()
         if (ThumbnailBitmap != NULL)
         {
             BITMAP bitmap;
-            if (GetObject(ThumbnailBitmap, sizeof(bitmap), &bitmap) == sizeof(bitmap) &&
+            if (GetObject(ThumbnailBitmap, sizeof(bitmap), &bitmap) == (int)sizeof(bitmap) &&
                 bitmap.bmWidth > 0 && bitmap.bmHeight > 0)
             {
                 ThumbnailWidth = bitmap.bmWidth;

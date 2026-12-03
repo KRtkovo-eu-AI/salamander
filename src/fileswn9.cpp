@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Guard thumbnail data before creating a tooltip bitmap. | Avoid dereferencing an absent payload after a cache lookup. | https://github.com/KRtkovo-eu-AI/salamander/pull/916 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Return cached supported thumbnails for panel tooltips. | Use the same cache entry and dimensions as the panel's thumbnail loader. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Implement project-workspace state and physical path-boundary checks. | Preserve fixed roots, titles, and restriction state independently of generic tab locking. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Keep clipboard transfer disabled for the protected ZIP pilot. | Preserve the listing-only boundary. | | GPT-6.1 Sol (Codex) |
-// | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-15 | Explain the protected ZIP clipboard boundary. | Keep clipboard operations within the supported archive paths. | #731 | GPT-6 |
 // | 2026-11-10 | Retain staged clipboard files until archive/FS paste completes. | Clipboard lifetime can end before queued archive or plugin FS uploads read their sources. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
 // | 2026-11-10 | Recognize this instance's archive clipboard data through OLE proxies. | Private marker formats can be hidden, which sent Ctrl+V through the fake directory path. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
@@ -1782,6 +1783,7 @@ HBITMAP CFilesWindow::GetPanelItemToolTipThumbnail(DWORD id)
         CThumbnailData* thumbnailData = NULL;
         if ((flag == 5 || flag == 6) &&
             IconCache->GetThumbnail(thumbnail.GetIndex(), &thumbnailData) &&
+            thumbnailData != NULL &&
             thumbnailData->Bits != NULL && thumbnailData->Width > 0 && thumbnailData->Height > 0)
         {
             bitmap = HANDLES(CreateBitmap(thumbnailData->Width, thumbnailData->Height,
