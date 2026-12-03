@@ -17,7 +17,7 @@
 #include <optional>
 #include <string>
 
-namespace UacF7 {
+namespace Uac {
 enum class ThinOpenKind { Source, TargetCreate, TargetRetry, TargetProbe, TargetOverwrite, TargetReopenWrite };
 enum class TransferPromptKind { ThinPlainCopy };
 struct MoveFileIdentity { ULONGLONG serial = 0; unsigned char id[16]{}; };
@@ -91,11 +91,11 @@ struct ThinCopySession {
     }
 };
 }
-struct SourcePlan { std::unique_ptr<UacF7::ThinCopySession> Session; };
+struct SourcePlan { std::unique_ptr<Uac::ThinCopySession> Session; };
 struct Script { SourcePlan* CopySource = nullptr; int Count = 1; };
-struct Operation { std::wstring SourceNameW = L"source", TargetNameW = L"target"; UacF7::ArchiveRevision ScannedTargetRevision{}; };
+struct Operation { std::wstring SourceNameW = L"source", TargetNameW = L"target"; Uac::ArchiveRevision ScannedTargetRevision{}; };
 static HANDLE testEvent = nullptr;
-struct Dialog { std::list<UacF7::ThinCopySession> ThinCopyJobs; std::optional<UacF7::TransferJobScope> PendingThinConsent; BOOL* CancelWorker = nullptr; HANDLE CancelWorkerEvent = testEvent; bool ConflictDecisionInjected = false, InjectedTargetIdentityValid = false; DWORD InjectedTargetVolumeSerial = 0; ULONGLONG InjectedTargetFileIndex = 0; };
+struct Dialog { std::list<Uac::ThinCopySession> ThinCopyJobs; std::optional<Uac::TransferJobScope> PendingThinConsent; BOOL* CancelWorker = nullptr; HANDLE CancelWorkerEvent = testEvent; bool ConflictDecisionInjected = false, InjectedTargetIdentityValid = false; DWORD InjectedTargetVolumeSerial = 0; ULONGLONG InjectedTargetFileIndex = 0; };
 constexpr UINT WM_USER_DIALOG = WM_USER + 42;
 constexpr WPARAM WORKER_DIALOG_UAC_TRANSFER = 1;
 static int prompts = 0, reported = 0, waits = 0;
@@ -106,24 +106,24 @@ static std::string SalWideToMultiBytePath(const wchar_t*, UINT) { return "path";
 #define SendMessage Prompt
 static LRESULT Prompt(HWND, UINT, WPARAM, LPARAM value) {
     ++prompts;
-    auto* prompt = reinterpret_cast<UacF7::TransferPrompt*>(value);
+    auto* prompt = reinterpret_cast<Uac::TransferPrompt*>(value);
     prompt->approved = approval;
     prompt->batchScopeShownAndApproved = approval && scopeShown;
     return 0;
 }
-static void ThinCopyTestHandleGate(UacF7::ThinOpenKind, HANDLE) {}
+static void ThinCopyTestHandleGate(Uac::ThinOpenKind, HANDLE) {}
 struct CThinCopyWorker {
     Dialog dialog;
     Script script;
     Operation operation;
     HWND progress = nullptr;
     HANDLE* sourceHandle = nullptr;
-    std::unique_ptr<UacF7::PreparedTransfer> request = std::make_unique<UacF7::PreparedTransfer>();
-    UacF7::ThinCopySession* session = nullptr;
-    UacF7::ThinCopySession plannedSession;
+    std::unique_ptr<Uac::PreparedTransfer> request = std::make_unique<Uac::PreparedTransfer>();
+    Uac::ThinCopySession* session = nullptr;
+    Uac::ThinCopySession plannedSession;
     SourcePlan* claimedPlan = nullptr;
     bool plannedTaken = false;
-    UacF7::MoveFileIdentity target{};
+    Uac::MoveFileIdentity target{};
     bool active = true, terminal = false, sourceVerified = true, targetKnown = true;
     bool scopeMayHaveStarted = false, pendingConsent = false, brokerHandleDelivered = false, targetCreatedByBroker = false, batchScopeApproved = false, nativeTargetOverwrite = false;
     bool WaitBeforeElevation() {
@@ -137,17 +137,17 @@ struct CThinCopyWorker {
         if (!*dialog.CancelWorker && WaitForSingleObject(dialog.CancelWorkerEvent, 0) != WAIT_OBJECT_0) return false;
         terminal = true; SetLastError(ERROR_CANCELLED); return true;
     }
-    HANDLE CancelReceivedHandle(UacF7::ThinOpenKind, HANDLE, DWORD reason = ERROR_CANCELLED) { terminal = true; SetLastError(reason); return INVALID_HANDLE_VALUE; }
+    HANDLE CancelReceivedHandle(Uac::ThinOpenKind, HANDLE, DWORD reason = ERROR_CANCELLED) { terminal = true; SetLastError(reason); return INVALID_HANDLE_VALUE; }
     bool ReportTargetFailure(DWORD) { ++reported; terminal = true; return false; }
-    HANDLE Open(UacF7::ThinOpenKind kind, bool overlapped);
+    HANDLE Open(Uac::ThinOpenKind kind, bool overlapped);
 };
 @@ACTUAL_OPEN@@
 struct ProbeJob { bool open = false; int closes = 0; void Close() { ++closes; open = false; } };
 struct ProbeHarness {
     int markersCleared = 0;
     void ClearMarker() { ++markersCleared; }
-    UacF7::ThinOpenResult Failure(ProbeJob* job, bool preProbeEligible, bool transportEntered) {
-        UacF7::ThinOpenResult output;
+    Uac::ThinOpenResult Failure(ProbeJob* job, bool preProbeEligible, bool transportEntered) {
+        Uac::ThinOpenResult output;
         try { throw std::bad_alloc(); }
 @@ACTUAL_TRANSPORT_CATCH@@
     }
@@ -155,7 +155,7 @@ struct ProbeHarness {
 enum { Ok, Failed, Cancelled };
 struct ProbeResult { DWORD error = ERROR_GEN_FAILURE; bool unknown = false; };
 static bool ReturnedPrelaunch(DWORD error, bool unknown, int launched, bool transportEntered, bool preProbeEligible) {
-    UacF7::ThinOpenResult output;
+    Uac::ThinOpenResult output;
     ProbeResult result{error, unknown};
 @@ACTUAL_RETURN_CLASSIFICATION@@
     return output.preProbeFailure;
@@ -164,10 +164,10 @@ static void Check(bool value, const char* label, int& failures) {
     std::printf("%s %s\n", value ? "PASS" : "FAIL", label); if (!value) ++failures;
 }
 static void Reset() {
-    prompts = reported = waits = UacF7::opens = 0; approval = waitOkay = true; scopeShown = false; UacF7::failScope = false;
-    UacF7::nextResult = {}; UacF7::nextSessionOpen = false;
-    UacF7::scanCaptured = false; UacF7::capturedScan = {};
-    UacF7::cancelDuringOpen = UacF7::invalidateDuringOpen = false;
+    prompts = reported = waits = Uac::opens = 0; approval = waitOkay = true; scopeShown = false; Uac::failScope = false;
+    Uac::nextResult = {}; Uac::nextSessionOpen = false;
+    Uac::scanCaptured = false; Uac::capturedScan = {};
+    Uac::cancelDuringOpen = Uac::invalidateDuringOpen = false;
 }
 int main() {
     int failures = 0; BOOL cancelled = FALSE;
@@ -176,50 +176,50 @@ int main() {
     const HANDLE file = reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(0x1234));
     {
         Reset(); CThinCopyWorker worker; worker.dialog.CancelWorker = &cancelled;
-        UacF7::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; UacF7::nextResult.preProbeFailure = true;
-        Check(worker.Open(UacF7::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
+        Uac::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; Uac::nextResult.preProbeFailure = true;
+        Check(worker.Open(Uac::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
               GetLastError() == ERROR_NOT_ENOUGH_MEMORY && worker.pendingConsent && !worker.scopeMayHaveStarted &&
-              worker.session && prompts == 1 && UacF7::opens == 1, "pre-probe failure keeps approved consent", failures);
-        UacF7::nextResult = {}; UacF7::nextResult.file = file; UacF7::nextResult.error = ERROR_SUCCESS;
-        UacF7::nextSessionOpen = true;
-        Check(worker.Open(UacF7::ThinOpenKind::Source, false) == file && !worker.pendingConsent &&
-              worker.scopeMayHaveStarted && worker.brokerHandleDelivered && prompts == 1 && UacF7::opens == 2,
+              worker.session && prompts == 1 && Uac::opens == 1, "pre-probe failure keeps approved consent", failures);
+        Uac::nextResult = {}; Uac::nextResult.file = file; Uac::nextResult.error = ERROR_SUCCESS;
+        Uac::nextSessionOpen = true;
+        Check(worker.Open(Uac::ThinOpenKind::Source, false) == file && !worker.pendingConsent &&
+              worker.scopeMayHaveStarted && worker.brokerHandleDelivered && prompts == 1 && Uac::opens == 2,
               "retry uses same approved session without a second prompt", failures);
-        UacF7::nextSessionOpen = false; worker.session->isOpen = false;
-        Check(worker.Open(UacF7::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
-              GetLastError() == ERROR_BROKEN_PIPE && worker.terminal && UacF7::opens == 2,
+        Uac::nextSessionOpen = false; worker.session->isOpen = false;
+        Check(worker.Open(Uac::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
+              GetLastError() == ERROR_BROKEN_PIPE && worker.terminal && Uac::opens == 2,
               "closed previously started session cannot restart", failures);
     }
     {
         Reset(); CThinCopyWorker worker; worker.dialog.CancelWorker = &cancelled;
-        UacF7::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; UacF7::nextResult.preProbeFailure = true;
-        if (worker.Open(UacF7::ThinOpenKind::Source, false) != INVALID_HANDLE_VALUE) return 4;
+        Uac::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; Uac::nextResult.preProbeFailure = true;
+        if (worker.Open(Uac::ThinOpenKind::Source, false) != INVALID_HANDLE_VALUE) return 4;
         waitOkay = false;
-        Check(worker.Open(UacF7::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
+        Check(worker.Open(Uac::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
               GetLastError() == ERROR_INVALID_HANDLE && worker.pendingConsent && !worker.scopeMayHaveStarted &&
-              prompts == 1 && UacF7::opens == 1, "wait failure preserves pending consent without broker", failures);
-        waitOkay = true; UacF7::nextResult.file = file; UacF7::nextResult.error = ERROR_SUCCESS;
-        UacF7::nextResult.preProbeFailure = false; UacF7::nextSessionOpen = true;
-        Check(worker.Open(UacF7::ThinOpenKind::Source, false) == file && prompts == 1 && UacF7::opens == 2,
+              prompts == 1 && Uac::opens == 1, "wait failure preserves pending consent without broker", failures);
+        waitOkay = true; Uac::nextResult.file = file; Uac::nextResult.error = ERROR_SUCCESS;
+        Uac::nextResult.preProbeFailure = false; Uac::nextSessionOpen = true;
+        Check(worker.Open(Uac::ThinOpenKind::Source, false) == file && prompts == 1 && Uac::opens == 2,
               "retry after wait recovery reuses pending consent", failures);
     }
     {
         Reset(); CThinCopyWorker worker; worker.dialog.CancelWorker = &cancelled;
-        UacF7::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; UacF7::nextResult.preProbeFailure = true;
-        if (worker.Open(UacF7::ThinOpenKind::Source, false) != INVALID_HANDLE_VALUE) return 4;
+        Uac::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; Uac::nextResult.preProbeFailure = true;
+        if (worker.Open(Uac::ThinOpenKind::Source, false) != INVALID_HANDLE_VALUE) return 4;
         if (!SetEvent(testEvent)) return 5;
-        Check(worker.Open(UacF7::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
-              GetLastError() == ERROR_CANCELLED && worker.terminal && UacF7::opens == 1 && prompts == 1,
+        Check(worker.Open(Uac::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
+              GetLastError() == ERROR_CANCELLED && worker.terminal && Uac::opens == 1 && prompts == 1,
               "cancellation while pending never starts broker", failures);
         if (!ResetEvent(testEvent)) return 6;
     }
     {
         Reset(); CThinCopyWorker worker; worker.dialog.CancelWorker = &cancelled;
-        UacF7::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; UacF7::nextResult.preProbeFailure = true;
-        UacF7::cancelDuringOpen = true;
-        Check(worker.Open(UacF7::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
+        Uac::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; Uac::nextResult.preProbeFailure = true;
+        Uac::cancelDuringOpen = true;
+        Check(worker.Open(Uac::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
               GetLastError() == ERROR_CANCELLED && worker.terminal && !worker.pendingConsent &&
-              worker.scopeMayHaveStarted && UacF7::opens == 1,
+              worker.scopeMayHaveStarted && Uac::opens == 1,
               "cancel during prelaunch error prevents pending restoration", failures);
         if (!ResetEvent(testEvent)) return 7;
     }
@@ -227,19 +227,19 @@ int main() {
         Reset(); CThinCopyWorker worker; worker.dialog.CancelWorker = &cancelled;
         worker.dialog.CancelWorkerEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         if (!worker.dialog.CancelWorkerEvent) return 8;
-        UacF7::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; UacF7::nextResult.preProbeFailure = true;
-        UacF7::invalidateDuringOpen = true;
-        Check(worker.Open(UacF7::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
+        Uac::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; Uac::nextResult.preProbeFailure = true;
+        Uac::invalidateDuringOpen = true;
+        Check(worker.Open(Uac::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
               GetLastError() == ERROR_INVALID_HANDLE && !worker.pendingConsent && worker.scopeMayHaveStarted &&
-              UacF7::opens == 1, "invalid cancel event prevents pending restoration", failures);
+              Uac::opens == 1, "invalid cancel event prevents pending restoration", failures);
     }
     {
         Reset(); CThinCopyWorker worker; worker.dialog.CancelWorker = &cancelled;
         worker.dialog.CancelWorkerEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         if (!worker.dialog.CancelWorkerEvent) return 8;
-        UacF7::nextResult.error = ERROR_SUCCESS; UacF7::nextResult.file = file;
-        UacF7::nextSessionOpen = true; UacF7::invalidateDuringOpen = true;
-        Check(worker.Open(UacF7::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
+        Uac::nextResult.error = ERROR_SUCCESS; Uac::nextResult.file = file;
+        Uac::nextSessionOpen = true; Uac::invalidateDuringOpen = true;
+        Check(worker.Open(Uac::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
               GetLastError() == ERROR_INVALID_HANDLE && worker.terminal && worker.brokerHandleDelivered,
               "invalid cancel event rejects an already received handle", failures);
     }
@@ -248,98 +248,98 @@ int main() {
         if (mode == 0) worker.scopeMayHaveStarted = true;
         if (mode == 1) worker.brokerHandleDelivered = true;
         if (mode == 2) worker.targetCreatedByBroker = true;
-        if (mode == 3) UacF7::nextSessionOpen = true;
-        UacF7::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; UacF7::nextResult.preProbeFailure = true;
-        Check(worker.Open(UacF7::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
+        if (mode == 3) Uac::nextSessionOpen = true;
+        Uac::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; Uac::nextResult.preProbeFailure = true;
+        Check(worker.Open(Uac::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
               !worker.pendingConsent && worker.scopeMayHaveStarted,
               "defensive gate rejects a previously used or open scope", failures);
     }
     {
         Reset(); CThinCopyWorker worker; worker.dialog.CancelWorker = &cancelled;
-        UacF7::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; UacF7::nextResult.unknown = true;
-        Check(worker.Open(UacF7::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
+        Uac::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; Uac::nextResult.unknown = true;
+        Check(worker.Open(Uac::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
               GetLastError() == ERROR_PARTIAL_COPY && worker.terminal && !worker.pendingConsent &&
               worker.scopeMayHaveStarted && reported == 1, "unknown result is terminal", failures);
     }
     {
         Reset(); CThinCopyWorker worker; worker.dialog.CancelWorker = &cancelled;
-        UacF7::nextResult.error = ERROR_CANCELLED; UacF7::nextResult.declined = true;
-        Check(worker.Open(UacF7::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
+        Uac::nextResult.error = ERROR_CANCELLED; Uac::nextResult.declined = true;
+        Check(worker.Open(Uac::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
               GetLastError() == ERROR_CANCELLED && worker.terminal && !worker.pendingConsent,
               "declined elevation is terminal", failures);
     }
     {
         Reset(); CThinCopyWorker worker; worker.dialog.CancelWorker = &cancelled;
-        UacF7::ThinCopySession prior{}; prior.isOpen = true; prior.matches = true;
+        Uac::ThinCopySession prior{}; prior.isOpen = true; prior.matches = true;
         worker.dialog.ThinCopyJobs.push_back(prior);
-        UacF7::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; UacF7::nextResult.preProbeFailure = true;
-        Check(worker.Open(UacF7::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
+        Uac::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; Uac::nextResult.preProbeFailure = true;
+        Check(worker.Open(Uac::ThinOpenKind::Source, false) == INVALID_HANDLE_VALUE &&
               worker.scopeMayHaveStarted && !worker.pendingConsent && prompts == 0,
               "existing batch session never becomes pre-probe again", failures);
     }
     for (bool matching : {true, false}) {
-        Reset(); scopeShown = true; UacF7::nextSessionOpen = true;
-        UacF7::nextResult.error = ERROR_SUCCESS; UacF7::nextResult.file = file;
+        Reset(); scopeShown = true; Uac::nextSessionOpen = true;
+        Uac::nextResult.error = ERROR_SUCCESS; Uac::nextResult.file = file;
         CThinCopyWorker first; first.dialog.CancelWorker = &cancelled; first.script.Count = 2;
-        const bool firstOpened = first.Open(UacF7::ThinOpenKind::Source, false) == file && prompts == 1 &&
+        const bool firstOpened = first.Open(Uac::ThinOpenKind::Source, false) == file && prompts == 1 &&
                                  first.dialog.ThinCopyJobs.size() == 1;
         if (!firstOpened) { Check(false, "first batch item opens a session", failures); continue; }
         first.dialog.ThinCopyJobs.front().matches = matching;
         CThinCopyWorker next; next.dialog.CancelWorker = &cancelled; next.script.Count = 2;
         next.dialog.ThinCopyJobs.splice(next.dialog.ThinCopyJobs.end(), first.dialog.ThinCopyJobs);
-        const bool opened = next.Open(UacF7::ThinOpenKind::Source, false) == file;
-        Check(opened && prompts == (matching ? 1 : 2) && UacF7::opens == 2 &&
+        const bool opened = next.Open(Uac::ThinOpenKind::Source, false) == file;
+        Check(opened && prompts == (matching ? 1 : 2) && Uac::opens == 2 &&
               next.dialog.ThinCopyJobs.size() == (matching ? 1u : 2u),
               matching ? "next matching item reuses the live batch session without another prompt" :
                          "nonmatching item obtains a separate consent and session", failures);
     }
     for (bool revision : {false, true}) {
-        Reset(); UacF7::nextSessionOpen = true;
-        UacF7::nextResult.error = ERROR_SUCCESS; UacF7::nextResult.file = file;
+        Reset(); Uac::nextSessionOpen = true;
+        Uac::nextResult.error = ERROR_SUCCESS; Uac::nextResult.file = file;
         CThinCopyWorker worker; worker.dialog.CancelWorker = &cancelled;
         HANDLE source = file; worker.sourceHandle = &source;
         worker.dialog.ConflictDecisionInjected = worker.dialog.InjectedTargetIdentityValid = true;
         worker.dialog.InjectedTargetVolumeSerial = 37; worker.dialog.InjectedTargetFileIndex = 123;
         worker.operation.ScannedTargetRevision.attributes = revision ? FILE_ATTRIBUTE_ARCHIVE : 0;
-        const bool opened = worker.Open(UacF7::ThinOpenKind::TargetOverwrite, false) == file;
-        Check(opened && UacF7::scanCaptured &&
-              (revision ? UacF7::capturedScan.kind == UacF7::ThinScanEvidence::Kind::Revision &&
-                          UacF7::capturedScan.revision.attributes == FILE_ATTRIBUTE_ARCHIVE :
-                          UacF7::capturedScan.kind == UacF7::ThinScanEvidence::Kind::LegacyIdentity &&
-                          UacF7::capturedScan.legacyVolume == 37 && UacF7::capturedScan.legacyIndex == 123),
+        const bool opened = worker.Open(Uac::ThinOpenKind::TargetOverwrite, false) == file;
+        Check(opened && Uac::scanCaptured &&
+              (revision ? Uac::capturedScan.kind == Uac::ThinScanEvidence::Kind::Revision &&
+                          Uac::capturedScan.revision.attributes == FILE_ATTRIBUTE_ARCHIVE :
+                          Uac::capturedScan.kind == Uac::ThinScanEvidence::Kind::LegacyIdentity &&
+                          Uac::capturedScan.legacyVolume == 37 && Uac::capturedScan.legacyIndex == 123),
               "deferred overwrite forwards its native Scan Ahead evidence", failures);
     }
     for (int missing = 0; missing < 2; ++missing) {
-        Reset(); UacF7::nextSessionOpen = true;
-        UacF7::nextResult.error = ERROR_SUCCESS; UacF7::nextResult.file = file;
+        Reset(); Uac::nextSessionOpen = true;
+        Uac::nextResult.error = ERROR_SUCCESS; Uac::nextResult.file = file;
         CThinCopyWorker worker; worker.dialog.CancelWorker = &cancelled;
         HANDLE source = file; worker.sourceHandle = &source;
         worker.dialog.ConflictDecisionInjected = missing != 0;
         worker.dialog.InjectedTargetIdentityValid = missing != 1;
         worker.operation.ScannedTargetRevision.attributes = FILE_ATTRIBUTE_ARCHIVE;
-        Check(worker.Open(UacF7::ThinOpenKind::TargetOverwrite, false) == file && !UacF7::scanCaptured,
+        Check(worker.Open(Uac::ThinOpenKind::TargetOverwrite, false) == file && !Uac::scanCaptured,
               "ordinary overwrite does not acquire a deferred Scan Ahead check", failures);
     }
     {
         Reset(); scopeShown = true;
         CThinCopyWorker first; first.dialog.CancelWorker = &cancelled; first.script.Count = 2;
-        UacF7::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; UacF7::nextResult.preProbeFailure = true;
-        first.Open(UacF7::ThinOpenKind::Source, false);
+        Uac::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; Uac::nextResult.preProbeFailure = true;
+        first.Open(Uac::ThinOpenKind::Source, false);
         Check(first.dialog.PendingThinConsent.has_value() && prompts == 1,
               "displayed batch scope saved after proven prelaunch failure", failures);
         CThinCopyWorker next; next.dialog.CancelWorker = &cancelled; next.script.Count = 2;
         next.dialog.PendingThinConsent = std::move(first.dialog.PendingThinConsent);
-        UacF7::nextResult = {}; UacF7::nextResult.file = file; UacF7::nextResult.error = ERROR_SUCCESS;
-        UacF7::nextSessionOpen = true;
-        Check(next.Open(UacF7::ThinOpenKind::Source, false) == file && prompts == 1 &&
+        Uac::nextResult = {}; Uac::nextResult.file = file; Uac::nextResult.error = ERROR_SUCCESS;
+        Uac::nextSessionOpen = true;
+        Check(next.Open(Uac::ThinOpenKind::Source, false) == file && prompts == 1 &&
               !next.dialog.PendingThinConsent && next.scopeMayHaveStarted,
               "next same-scope item reuses only displayed consent and consumes it before launch", failures);
     }
     for (int changed = 0; changed < 6; ++changed) {
         Reset(); scopeShown = true;
         CThinCopyWorker first; first.dialog.CancelWorker = &cancelled; first.script.Count = 2;
-        UacF7::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; UacF7::nextResult.preProbeFailure = true;
-        first.Open(UacF7::ThinOpenKind::Source, false);
+        Uac::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; Uac::nextResult.preProbeFailure = true;
+        first.Open(Uac::ThinOpenKind::Source, false);
         CThinCopyWorker next; next.dialog.CancelWorker = &cancelled; next.script.Count = 2;
         next.dialog.PendingThinConsent = std::move(first.dialog.PendingThinConsent);
         auto& scope = next.request->scope;
@@ -348,39 +348,39 @@ int main() {
         if (changed == 2) ++scope.target.id[0];
         if (changed == 3) scope.sourcePath += L"different";
         if (changed == 4) scope.targetSuffix = L"different";
-        if (changed == 5) scope.operation = UacF7::Operation::Move;
+        if (changed == 5) scope.operation = Uac::Operation::Move;
         approval = false;
-        next.Open(UacF7::ThinOpenKind::Source, false);
+        next.Open(Uac::ThinOpenKind::Source, false);
         Check(prompts == 2 && next.terminal && !next.dialog.PendingThinConsent,
               "changed scope requires new consent and refusal clears it", failures);
     }
     for (int mode = 0; mode < 4; ++mode) {
         Reset(); scopeShown = true;
         CThinCopyWorker worker; worker.dialog.CancelWorker = &cancelled; worker.script.Count = 2;
-        UacF7::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; UacF7::nextResult.preProbeFailure = true;
+        Uac::nextResult.error = ERROR_NOT_ENOUGH_MEMORY; Uac::nextResult.preProbeFailure = true;
         if (mode == 0) scopeShown = false; // shielded OK, no displayed batch scope
         if (mode == 1) worker.script.Count = 1;
         if (mode == 2) worker.request->tree = true;
-        if (mode == 3) UacF7::failScope = true;
-        worker.Open(UacF7::ThinOpenKind::Source, false);
+        if (mode == 3) Uac::failScope = true;
+        worker.Open(Uac::ThinOpenKind::Source, false);
         Check(!worker.dialog.PendingThinConsent, "undisclosed, single, tree or unallocatable scope is not saved", failures);
     }
     for (int mode = 0; mode < 4; ++mode) {
         Reset(); scopeShown = true;
         CThinCopyWorker worker; worker.dialog.CancelWorker = &cancelled; worker.script.Count = 2;
-        UacF7::nextResult.error = mode == 1 || mode == 3 ? ERROR_CANCELLED : ERROR_NOT_ENOUGH_MEMORY;
-        UacF7::nextResult.unknown = mode == 0;
-        UacF7::nextResult.declined = mode == 1;
-        UacF7::nextSessionOpen = mode == 2;
-        UacF7::nextResult.preProbeFailure = true;
-        worker.Open(UacF7::ThinOpenKind::Source, false);
+        Uac::nextResult.error = mode == 1 || mode == 3 ? ERROR_CANCELLED : ERROR_NOT_ENOUGH_MEMORY;
+        Uac::nextResult.unknown = mode == 0;
+        Uac::nextResult.declined = mode == 1;
+        Uac::nextSessionOpen = mode == 2;
+        Uac::nextResult.preProbeFailure = true;
+        worker.Open(Uac::ThinOpenKind::Source, false);
         Check(!worker.dialog.PendingThinConsent, "unknown, cancellation, refusal or started job cannot restore batch consent", failures);
     }
     {
         Reset(); scopeShown = true;
         CThinCopyWorker worker; worker.dialog.CancelWorker = &cancelled; worker.script.Count = 2;
-        worker.dialog.PendingThinConsent.emplace(); UacF7::failScope = true;
-        worker.Open(UacF7::ThinOpenKind::Source, false);
+        worker.dialog.PendingThinConsent.emplace(); Uac::failScope = true;
+        worker.Open(Uac::ThinOpenKind::Source, false);
         Check(GetLastError() == ERROR_NOT_ENOUGH_MEMORY && !worker.dialog.PendingThinConsent && !prompts,
               "scope comparison OOM discards pending authority", failures);
     }

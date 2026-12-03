@@ -1,3 +1,7 @@
+// | 2026-12-02 | Reserve Extensions menu strings. | The new menu and its manager item are localized. | | Grok 4.7 |
+// | 2026-12-02 | Reserve the WSL order and availability strings. | Name the block and explain a missing Windows Subsystem for Linux. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
+// | 2026-12-02 | Reserve the recovery Discard button. | The interrupted-operation prompt can forget its record. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
+// | 2026-12-02 | Reserve interrupted-operation recovery strings. | Explain pending work and a destination that does not match its source. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-11-28 | Reserve localized project-workspace menu and confirmation strings. | Keep workspace setup and leaving-root confirmation translatable. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-27 | Reserve File Associations pattern-delete confirmation. | Localize the prompt before removing selected patterns and all their action assignments. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Reserve custom-handler action, confirmation, and safety strings. | Localize handler management and assigned-handler deletion protection. | | openrouter/openai/gpt-6-luna-pro |
@@ -23,6 +27,7 @@
 // | 2026-11-07 | Reserve the elevation confirmation for rename. | Prompt with the source and destination paths. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-07 | Reserve F7 elevation message IDs. | Localize consent and uncertain-result handling. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Reserve path-operation messages for tree and explicit paths. | Explain a busy operation, a non-disk target, and an invalid new name. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-29 | Reserve labels for the expanded F7 variable menu. | Localize groups, variables and numbering errors. | | GPT-6.2-sol |
 // | 2026-11-29 | Reserve the F7 variable button tooltip. | Identify the arrow button in each language. | | GPT-6.2-sol |
 // | 2026-11-29 | Reserve inline F7 preview text. | Keep the preview localizable. | | GPT-6.2-sol |
@@ -2343,6 +2348,8 @@
 #define IDS_MENU_PLG                 13130
 #define IDS_MENU_PLG_PLUGINS         13131
 #define IDS_MENU_PLG_LASTCMD         13132
+#define IDS_MENU_EXT                 13133
+#define IDS_MENU_EXT_MANAGER         13134
 
 #define IDS_MENU_OPT                 13140
 #define IDS_MENU_OPT_CONFIGURATION   13141
@@ -3464,5 +3471,16 @@
 #define IDS_MKDIR_SEQUENCE                           14759
 #define IDS_MKDIR_SEQUENCE_ERROR                     14760
 #define IDS_MKDIR_SEQUENCE_POSITION                  14761
+#define IDS_PATHOP_BUSY                              14762
+#define IDS_PATHOP_NOTDISK                           14763
+#define IDS_PATHOP_BADNAME                           14764
+#define IDS_OPJOURNAL_TITLE                          15006
+#define IDS_OPJOURNAL_BODY                           15007
+#define IDS_OPJOURNAL_DEST_MISMATCH                  15008
+#define IDS_OPJOURNAL_DEST_TITLE                     15009
+#define IDS_OPJOURNAL_DISCARD                        15010
+#define IDS_CHD_WSL                                  15011
+#define IDS_CHD_WSL_NOTFOUND                         15012
+#define IDS_CHD_BLOCKORDER                           15013
 
 #endif // __TEXTS_RH2

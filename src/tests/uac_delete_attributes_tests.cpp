@@ -70,7 +70,7 @@ bool Create(const std::wstring& path, DWORD attributes, bool directory = false)
         if (!DeviceIoControl(file.get(), FSCTL_SET_COMPRESSION, &compression, sizeof(compression),
                              nullptr, 0, &returned, nullptr)) return false;
     }
-    const DWORD writable = attributes & UacF7::basicAttributes;
+    const DWORD writable = attributes & Uac::basicAttributes;
     DWORD actual = 0;
     return SetAttributes(file.get(), writable ? writable : FILE_ATTRIBUTE_NORMAL) && Attributes(file.get(), actual) &&
            (actual & attributes) == attributes && ((actual & FILE_ATTRIBUTE_DIRECTORY) != 0) == directory;
@@ -114,7 +114,7 @@ bool CreateJunction(const std::wstring& path, const std::wstring& target)
 bool Exists(const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; }
 
 bool Unlink(HANDLE parent, const UacDirectoryLeaf::ParentIdentity& parentId, const std::wstring& path,
-            const std::wstring& leaf, UacF7::Operation operation, const char* description)
+            const std::wstring& leaf, Uac::Operation operation, const char* description)
 {
     const auto pin = Open(path);
     FILE_ID_INFO identity{};
@@ -145,7 +145,7 @@ int wmain(int argc, wchar_t** argv)
     {
         const auto leaf = L"file-" + std::to_wstring(++index) + L"-東";
         const auto path = root + L"\\" + leaf;
-        if (!Create(path, attributes) || !Unlink(parent.get(), parentId, path, leaf, UacF7::Operation::Delete,
+        if (!Create(path, attributes) || !Unlink(parent.get(), parentId, path, leaf, Uac::Operation::Delete,
             "delete the exact attributed file without changing its attributes")) return 2;
     }
     for (DWORD attributes : {common, common | FILE_ATTRIBUTE_COMPRESSED})
@@ -153,7 +153,7 @@ int wmain(int argc, wchar_t** argv)
         const auto leaf = L"directory-" + std::to_wstring(++index) + L"-日";
         const auto path = root + L"\\" + leaf;
         if (!Create(path, attributes, true) || !Unlink(parent.get(), parentId, path, leaf,
-            UacF7::Operation::DeleteDirectory, "delete an empty attributed directory without clearing ReadOnly")) return 2;
+            Uac::Operation::DeleteDirectory, "delete an empty attributed directory without clearing ReadOnly")) return 2;
     }
 
     const auto negative = root + L"\\negative-東";
@@ -197,7 +197,7 @@ int wmain(int argc, wchar_t** argv)
     Check(error == ERROR_ACCESS_DENIED && Exists(negative) && SameAttributes(negativePin.get(), original),
           "denied WRITE_ATTRIBUTES preserves ReadOnly instead of clearing it", error);
     if (!SetDacl(negative, L"D:P(A;;FA;;;WD)")) return 2;
-    if (!Unlink(parent.get(), parentId, negative, L"negative-東", UacF7::Operation::Delete,
+    if (!Unlink(parent.get(), parentId, negative, L"negative-東", Uac::Operation::Delete,
                 "retry after a failed ReadOnly open removes only the original identity")) return 2;
 
     const auto deleteOnly = root + L"\\delete-only";
@@ -206,7 +206,7 @@ int wmain(int argc, wchar_t** argv)
     const auto deniedRead = Open(deleteOnly, FILE_READ_DATA);
     const DWORD readError = GetLastError();
     Check(!deniedRead && readError == ERROR_ACCESS_DENIED, "fixture denies data reads and attribute writes", readError);
-    if (!Unlink(parent.get(), parentId, deleteOnly, L"delete-only", UacF7::Operation::Delete,
+    if (!Unlink(parent.get(), parentId, deleteOnly, L"delete-only", Uac::Operation::Delete,
                 "ordinary deletion needs neither data access nor WRITE_ATTRIBUTES")) return 2;
 
     const auto directory = root + L"\\nonempty";
@@ -214,7 +214,7 @@ int wmain(int argc, wchar_t** argv)
     auto directoryPin = Open(directory);
     if (!directoryPin || UacRenameLeaf::Detail::ReadSourceIdentity(directoryPin.get(), identity,
         UacRenameLeaf::MoveKind::RenameDirectory) || !Attributes(directoryPin.get(), original)) return 2;
-    error = UacDeleteLeaf::DeleteVerifiedLeaf(parent.get(), parentId, identity, L"nonempty", UacF7::Operation::DeleteDirectory);
+    error = UacDeleteLeaf::DeleteVerifiedLeaf(parent.get(), parentId, identity, L"nonempty", Uac::Operation::DeleteDirectory);
     Check(error == ERROR_DIR_NOT_EMPTY && Exists(directory + L"\\child") && GetFileAttributesW(directory.c_str()) == original,
           "nonempty directory refusal preserves its child and attributes", error);
 
@@ -226,7 +226,7 @@ int wmain(int argc, wchar_t** argv)
         const auto writable = Open(junction, FILE_WRITE_ATTRIBUTES | FILE_READ_ATTRIBUTES);
         if (!writable || !SetAttributes(writable.get(), common)) return 2;
     }
-    if (!Unlink(parent.get(), parentId, junction, L"junction", UacF7::Operation::DeleteJunction,
+    if (!Unlink(parent.get(), parentId, junction, L"junction", Uac::Operation::DeleteJunction,
                 "detach a ReadOnly Hidden System junction without following it")) return 2;
     Check(Exists(target + L"\\sentinel") && GetFileAttributesW(target.c_str()) == targetAttributes,
           "junction target and its metadata survive unlink");
@@ -248,7 +248,7 @@ int wmain(int argc, wchar_t** argv)
             if (!writable || !SetAttributes(writable.get(), common)) return 2;
         }
         if (!Unlink(parent.get(), parentId, path, leaf,
-            isDirectory ? UacF7::Operation::DeleteDirectorySymlink : UacF7::Operation::DeleteSymlink,
+            isDirectory ? Uac::Operation::DeleteDirectorySymlink : Uac::Operation::DeleteSymlink,
             "delete only the attributed symbolic link")) return 2;
         Check(Exists(linked) && GetFileAttributesW(linked.c_str()) == linkedAttributes,
               "the symbolic link target and its attributes remain");
@@ -282,10 +282,10 @@ int wmain(int argc, wchar_t** argv)
               std::memcmp(actual, "preserve-the-target", sizeof(actual)) == 0,
           "verified ReadOnly retirement preserves the exact destination and content", error);
 
-    Check(!UacF7::IsEligibleDeleteFile(FILE_ATTRIBUTE_REPARSE_POINT) &&
-              !UacF7::IsEligibleDeleteFile(FILE_ATTRIBUTE_OFFLINE) && !UacF7::IsEligibleDeleteFile(FILE_ATTRIBUTE_DEVICE) &&
-              !UacF7::IsEligibleDeleteLink(FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_OFFLINE) &&
-              !UacF7::IsEligibleDeleteDirectory(FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT),
+    Check(!Uac::IsEligibleDeleteFile(FILE_ATTRIBUTE_REPARSE_POINT) &&
+              !Uac::IsEligibleDeleteFile(FILE_ATTRIBUTE_OFFLINE) && !Uac::IsEligibleDeleteFile(FILE_ATTRIBUTE_DEVICE) &&
+              !Uac::IsEligibleDeleteLink(FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_OFFLINE) &&
+              !Uac::IsEligibleDeleteDirectory(FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT),
           "unknown, offline and mismatched object types stay ineligible");
     std::printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

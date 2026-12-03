@@ -1,6 +1,10 @@
 <?php
 // SPDX-FileCopyrightText: 2026 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Update and remove file-system rows by id. | The automation PHP worker stays equivalent to the runtime worker. | | Grok 4.7 |
+// | 2026-12-02 | Expose path file operations and icon lookup. | The automation PHP worker stays equivalent to the runtime worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 
 const SALAMATRIX_MAX_FRAME_BYTES = 1048576;
 
@@ -75,6 +79,21 @@ class SalamatrixFileOperations {
     public function createDirectory() { return $this->run('createDirectory'); }
     public function refresh() { return $this->run('refresh'); }
     public function properties() { return $this->run('properties'); }
+    private function paths($paths) { return is_array($paths) ? array_values(array_map('strval', $paths)) : array((string)$paths); }
+    public function copyPaths($paths, $destination) { return $this->client->call('salamander.fileOperations.copyPaths', array('paths' => $this->paths($paths), 'destination' => (string)$destination)); }
+    public function movePaths($paths, $destination) { return $this->client->call('salamander.fileOperations.movePaths', array('paths' => $this->paths($paths), 'destination' => (string)$destination)); }
+    public function deletePaths($paths, $permanent = false) { return $this->client->call('salamander.fileOperations.deletePaths', array('paths' => $this->paths($paths), 'permanent' => (bool)$permanent)); }
+    public function renamePath($path, $newName = null) { $arguments = array('path' => (string)$path); if ($newName !== null) $arguments['newName'] = (string)$newName; return $this->client->call('salamander.fileOperations.renamePath', $arguments); }
+    public function createDirectoryPath($path) { return $this->client->call('salamander.fileOperations.createDirectoryPath', array('path' => (string)$path)); }
+}
+class SalamatrixIcons {
+    private $client; public function __construct($client) { $this->client = $client; }
+    public function lookup($paths, $size = 16, $fallback = true) {
+        $arguments = array('size' => (int)$size, 'fallback' => (bool)$fallback);
+        if (is_array($paths)) $arguments['paths'] = array_values(array_map('strval', $paths));
+        else $arguments['path'] = (string)$paths;
+        return $this->client->call('salamander.icons.lookup', $arguments);
+    }
 }
 class SalamatrixFileSystem {
     private $client; public function __construct($client) { $this->client = $client; }
@@ -86,6 +105,25 @@ class SalamatrixFileSystem {
     public function add_items($items) {
         $result = $this->client->call('salamander.fileSystem.addItems', array('items' => array_values($items)));
         return isset($result['addedCount']) ? (int)$result['addedCount'] : 0;
+    }
+    public function update_item($id, $name, $options = array()) {
+        $arguments = array_merge(array('id' => (string)$id, 'name' => (string)$name), $options);
+        $result = $this->client->call('salamander.fileSystem.updateItem', $arguments);
+        return !empty($result['updated']) || !empty($result['added']);
+    }
+    public function update_items($items) {
+        $result = $this->client->call('salamander.fileSystem.updateItems', array('items' => array_values($items)));
+        $updated = isset($result['updatedCount']) ? (int)$result['updatedCount'] : 0;
+        $added = isset($result['addedCount']) ? (int)$result['addedCount'] : 0;
+        return $updated + $added;
+    }
+    public function remove_item($id) {
+        $result = $this->client->call('salamander.fileSystem.removeItem', array('id' => (string)$id));
+        return !empty($result['removed']);
+    }
+    public function remove_items($ids) {
+        $result = $this->client->call('salamander.fileSystem.removeItems', array('ids' => array_values($ids)));
+        return isset($result['removedCount']) ? (int)$result['removedCount'] : 0;
     }
 }
 class SalamatrixSides {
@@ -278,6 +316,7 @@ if (!is_array($Salamander->invocation)) throw new RuntimeException('--invocation
 $Salamander->commands = new SalamatrixCommands($client);
 $Salamander->storage = new SalamatrixStorage($client);
 $Salamander->file_operations = new SalamatrixFileOperations($client);
+$Salamander->icons = new SalamatrixIcons($client);
 $Salamander->file_system = new SalamatrixFileSystem($client);
 $Salamander->sides = new SalamatrixSides($client);
 $Salamander->left_side = new SalamatrixSideView($Salamander->sides, 'left');

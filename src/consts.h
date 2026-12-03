@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
+// | 2026-12-02 | Post the operation-recovery prompt. | The dialog waits until the main window is visible. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-11-29 | Declare the FS viewer source service and request handler. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
 // | 2026-11-26 | Reserve the history Hot Path icon index. | Use the shared menu image lists. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-25 | Keep protected viewer parameters beside Branch View admission. | One declaration serves scoped reads and generated-report navigation. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
@@ -677,15 +679,15 @@ void RemoveEmptyDirs(const char* dir);
 // popsany parametry a navratove hodnoty
 // Optional viewer context keeps the selected protected identity and its
 // listing session tied to the invoking panel or Find result.
-namespace UacF7 { class ElevatedEditor; class ListingSession; class PreparedLeaf; }
+namespace Uac { class ElevatedEditor; class ListingSession; class PreparedLeaf; }
 
 BOOL ViewFileInt(HWND parent, const char* name, BOOL altView, DWORD handlerID, BOOL returnLock,
                  HANDLE& lock, BOOL& lockOwner, BOOL addToHistory, int enumFileNamesSourceUID,
                  int enumFileNamesLastFileIndex, BOOL fromBranchView = FALSE,
                  const std::wstring* protectedCandidate = nullptr,
-                 UacF7::ListingSession* protectedListing = nullptr,
-                 const UacF7::PreparedLeaf* foundView = nullptr, bool deniedParent = false,
-                 const UacF7::PreparedLeaf* panelView = nullptr,
+                 Uac::ListingSession* protectedListing = nullptr,
+                 const Uac::PreparedLeaf* foundView = nullptr, bool deniedParent = false,
+                 const Uac::PreparedLeaf* panelView = nullptr,
                  bool (*panelStillCurrent)(void*) = nullptr, void* panelContext = nullptr);
 
 // prevede string ('str' o delce 'len') na unsigned __int64 (muze predchazet
@@ -1076,7 +1078,7 @@ struct COpenViewerData
     // Carry the Find owner and selected identity through synchronous UI dispatch.
     HWND FindOwner = nullptr;
     DWORD FoundAttributes = INVALID_FILE_ATTRIBUTES;
-    const UacF7::PreparedLeaf* FoundView = nullptr;
+    const Uac::PreparedLeaf* FoundView = nullptr;
 };
 
 //
@@ -1085,7 +1087,7 @@ struct COpenEditorData
 {
     char* FileName;
     DWORD Attributes;
-    UacF7::ElevatedEditor& Editor;
+    Uac::ElevatedEditor& Editor;
     DWORD DirectoryError = ERROR_SUCCESS;
     bool NeedsConsent = false;
     bool UntrustedEditor = false;
@@ -1194,6 +1196,7 @@ struct COpenEditorData
 
 #define WM_USER_HELPHITTEST WM_APP + 172  // lResult = dwContext, lParam = MAKELONG(x,y)
 #define WM_USER_EXITHELPMODE WM_APP + 173 // [0, 0]
+#define WM_USER_OPERATIONRECOVERY WM_APP + 174 // [0, 0] interrupted-operation prompt after the main window is visible
 
 #define WM_USER_POSTCMDORUNLOADPLUGIN WM_APP + 180 // [plug-in iface, 0, 1 nebo salCmd+2 nebo menuCmd+502] - nastavi ShouldUnload nebo ShouldRebuildMenu nebo prida salCmd/menuCmd do dat plug-inu
 #define WM_USER_POSTMENUEXTCMD WM_APP + 181        // [plug-in iface, cmdID] - post menu-ext-cmd z plug-inu

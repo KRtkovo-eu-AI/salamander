@@ -1,6 +1,9 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Update the F3 consent fix against current upstream. | Preserve new translations and distinguish renewed verification from earlier evidence. | #900 | GPT-6 |
 | 2026-12-02 | Correct protected F3 consent wording. | Remove an obsolete size claim without changing viewer access checks. | #900 | GPT-6 (Codex) |
+| 2026-12-03 | Record the UAC naming merge against current upstream. | Preserve new upstream worker behavior and distinguish renewed verification. | | GPT-6 |
+| 2026-12-02 | Record the shared UAC naming cleanup. | Separate current integration names and verification from historical pilots. | | GPT-6 |
 | 2026-11-16 | Integrate the 0.17 release branch. | Preserve UAC localization and identify the remaining viewer prompt discrepancy. | #731 | GPT-6 |
 | 2026-11-15 | Record the protected F3 test build. | Associate later user feedback with the verified deployed binaries. | #731 | GPT-6 |
 | 2026-11-15 | Remove the protected F3 snapshot limit. | Preserve verified read handles and bounded ZIP streaming. | #731 | GPT-6 |
@@ -662,8 +665,30 @@
 ## Potvrzení chráněného F3 — issue #900, 2. prosince 2026
 
 - **Implementováno:** běžné i ověřené potvrzení popisuje otevření souboru jen pro čtení bez neplatného limitu 16 MB; upravena angličtina a všech 32 jazykových katalogů. Kontroly identity a vlastní F3 se nemění.
-- **Automatické ověření:** oba lokalizační testy prošly pro všech 32 katalogů; nativní test identity F3 prošel v Debug i Release. Host Release x64 a anglický jazykový modul byly sestaveny a obě opravené věty ověřeny přímo v jejich prostředcích. Host SHA-256: `D95C76C70CCDF343F91054FB76DBA0C41606C39B85C186ADE639F3004D4F3891`.
+- **Automatické ověření na commitu `ac24decae`:** oba lokalizační testy prošly pro všech 32 katalogů; nativní test identity F3 prošel v Debug i Release. Host Release x64 a anglický jazykový modul byly sestaveny a obě opravené věty ověřeny přímo v jejich prostředcích. Host SHA-256: `D95C76C70CCDF343F91054FB76DBA0C41606C39B85C186ADE639F3004D4F3891`.
 - **Rozsah:** aktuální F3 používá čtecí handle; jiné starší snapshotové API a jeho limity zůstávají beze změny. Uživatelské ověření nových textů čeká.
+
+- **Aktualizace proti upstreamu `d554c864`:** při sloučení zachovány nové upstreamové překlady i obě upravené F3 zprávy ve všech 32 katalozích; nezávislé porovnání potvrdilo shodu ostatních řádků s upstreamem. Prošly `uac_verified_view_localization_tests.py`, `uac_find_limit_localization_tests.py`, `find_view_identity_tests.py` (25 kontrol v Debug i Release) a `localized_text_tests.py` (871 kontrol v Debug i Release). Sestavení hosta a anglického jazykového modulu Release x64 prošlo; oba nové řetězce byly ověřeny přímo v modulu. Host SHA-256 `7CE983DD4B818A8CBEAD2F8CDDF6C65FCB9B14B445905DEBD2867899527EAC6C`, modul `F56B0EC5A39485970583E6BBD0CD896C9B49BE60133C3A261A0CF8F6AE83A84C`. Související `uac_find_view_identity_localization_tests.py` selhává na šesti jazycích stejně i bez opravy #900, protože očekává starý stav anglických fallbacků místo již přeložených textů; není to regrese této opravy.
+
+## Sjednocení názvů UAC — 2. prosince 2026
+
+- **Implementováno:** sdílená hlavička `uacoperations.h`, namespace `Uac`, hostitelský přepínač a příznaky způsobilosti popisují současné použití. Název omezené kopírovací hranice se změnil bez změny její hodnoty nebo použití. Aktualizovány jsou i odkazy ve stávajících testech a současné návody; skutečné experimenty a historické záznamy zůstávají označené. Nezávislé porovnání produkčního diffu po normalizaci názvů ověřilo zachování vykonávaného kódu, hodnot protokolu a kontrol.
+- **Automaticky ověřeno na commitu `262c15e86`:** Release x64 a Win32 sestavení hosta a brokeru; existující testy `worker_copy_path_contract_tests.py` (28 kontrol), `directory_size_cancel_tests.py` (362 kontrol v Debug i Release), `uac_directory_leaf_tests.py`, `uacbroker_transport_tests.py`, `find_search_schedule_contract_tests.py`, `find_protected_scan_incomplete_tests.py` (36 kontrol), `uac_paged_dispatch_tests.py`, `uac_consent_foreground_native_tests.py` (25 kontrol, stubs Windows), `uac_size_allocation_controller_tests.py` (84 kontrol) a `uac_transfer_prompt_worker_oom_tests.py` (23 kontrol). Testy proběhly neinteraktivně.
+- **Dřívější selhání testů:** `find_protected_provenance_tests.py` hlásí tři neúspěchy kolem staré hranice chráněného F3; `uac_single_worker_pipe_tests.py` nenajde očekávaný výřez workeru a `uac_thin_preprobe_retry_tests.py` má zastaralé náhrady. Stejná selhání byla reprodukována na nezměněném základu `f6c3d621` (ověřovací checkout se liší pouze metadaty brokeru). Nejsou považována za výsledek tohoto přejmenování a jejich oprava zůstává samostatná práce.
+- **Ruční ověření:** neprovedeno; systémové UAC, aplikace ani piloty nebyly spouštěny. Starší uživatelské a VM důkazy níže nadále platí pouze pro uvedená sestavení.
+
+- **Sloučení s upstreamem `97189dcf`:** zachována oprava F5/F6 z PR #901 a její ověření přesné identity cíle. Po sloučení prošlo sestavení hosta a brokeru Release x64 a neinteraktivní testy `disk_target_identity_tests.py` (538 kontrol v Debug i Release), `uac_paged_dispatch_tests.py` (Release) a `worker_copy_path_contract_tests.py` (28 kontrol). Předchozí doklady se nevydávají za měření tohoto sloučeného sestavení.
+
+- **Sloučení s upstreamem `ff50ea30`:** zachovány upstreamové změny včetně obnovy operací, ReFS a WSL i stávající přejmenování UAC. Nezávislé srovnání po normalizaci názvů nenašlo nechtěnou změnu vykonávaného kódu. Prošlo sestavení hosta a brokeru Release x64 a neinteraktivní testy `disk_target_identity_tests.py` (538 kontrol v Debug i Release), `uac_paged_dispatch_tests.py` (Release), `worker_copy_path_contract_tests.py` (28 kontrol), `operations_queue_tests.py` (191 kontrol) a `panel_rendering_contract_tests.py`. Interaktivní ani úplné běhové ověření nových upstreamových funkcí provedeno nebylo.
+
+## F5/F6 a chráněný cíl v panelu — issue #898, prosinec 2026
+
+- **Implementováno:** pro běžný zdrojový soubor a nezměněný implicitní cíl v již otevřeném chráněném panelu se identita cíle získá ze živé čtecí relace. Přesun vyžaduje samostatný souhlas a broker znovu ověřuje identitu; čtecí relace sama zápis nepovoluje.
+- **Automatické ověření:** Release x64 host a broker a cílené neinteraktivní testy parseru, identity cíle, transportu a brokeru. Testy používají oddělená dočasná data.
+- **Computer Use — 1. prosince 2026:** na Release x64 sestavení zdrojového commitu `a839501c` otevřel uživatel systémovým souhlasem čtecí relaci chráněného stromu. Ve vnořené složce ukázal F6 štít a samostatnou systémovou výzvu. Po odmítnutí zůstal zdroj beze změny (ověřeno SHA-256); po schválení se druhý soubor přesunul do cílového panelu a jeho obsah odpovídal testu. Souhlasy obsloužil uživatel, aplikaci Computer Use.
+- **F5 — hlášení a reprodukce 2. prosince 2026:** uživatel oznámil chybějící štít pro stejný cíl; Computer Use na sestavení `a839501c` potvrdil také následnou chybu 5 bez nabídky UAC. Oprava rozšiřuje předání přesné identity cíle na F5, zachovává samostatný souhlas a ověření cíle brokerem.
+- **F5 — automatické a praktické ověření 2. prosince 2026:** cílené testy identity, brokeru a workeru prošly. V opraveném Release x64 sestavení (host SHA-256 `6A90CBE0872572F62F803E2BDF269C18C1B63A8C7A7FF9C69C4123B7B3936EFC`, broker `D7CBB5A198A4DC5FAD0D6A35A6B660E292C10CBD59199460B6652661814A4B94`) Computer Use ověřil štít na OK, přímou systémovou výzvu a kopii do vnořené chráněné složky. Souhlas potvrdil uživatel; zdroj zůstal zachován a obsah kopie odpovídal testu.
+- **Čeká na uživatelské ověření:** samostatná zkouška uživatelem. Nová cesta nepokrývá přesun složek, chráněný zdroj ani ručně zadaný nepřístupný cíl; přepis existujícího nepřístupného cíle nebyl ověřen. Stávající ostatní cesty se nemění.
 
 ## Integrace upstreamu 0.17 — 16. listopadu 2026
 

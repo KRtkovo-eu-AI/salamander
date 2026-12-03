@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Explain protected file-list workspace ownership. | Document the generated source's lifecycle and identity. | #731 | GPT-6 |
 // | 2026-11-11 | Hide native file-list workspace details behind a host interface. | Avoid SDK identity and header-order requirements in panel consumers. | #731 | GPT-6.1 Sol |
 // | 2026-11-11 | Isolate a generated file-list source. | Bind its eventual copy and cleanup to the created NTFS objects. | #731 | GPT-6.1 Sol |
 #pragma once
 #include <memory>
 #include <string>
-#include "uacbroker/f7pilot.h"
+#include "uacbroker/uacoperations.h"
 
 namespace UacFileList
 {
@@ -29,8 +30,8 @@ public:
     const std::wstring& Path() const;
     const std::wstring& DirectoryName() const;
     ULONGLONG Size() const;
-    UacF7::MoveFileIdentity Identity() const;
-    UacF7::MoveFileIdentity ParentIdentity() const;
+    Uac::MoveFileIdentity Identity() const;
+    Uac::MoveFileIdentity ParentIdentity() const;
 #ifdef SAM_UAC_FILELIST_TEST
     void ReleaseReaderForTest();
 #endif

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-11-28 | Resume Samandarin's updater after an aborted process-close unload. | Restore its worker when another plugin refuses shutdown. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Refresh menu state through the CPlugins public helper. | CPluginData must not call the protected state-cache implementation directly. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Forward the version-gated Change Drive submenu callback. | Keep plug-in calls inside the existing EnterPlugin/LeavePlugin boundary. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-13 | Resolve plug-in language keys from the containing directory. | Match embedded resource names for plug-ins stored in nested directories. | | openrouter/openai/gpt-6-luna-pro |
@@ -13,7 +14,6 @@
 // | 2026-11-04 | Use a literal format string when expanding plugin language errors. | CodeQL rejects LoadStr() as a non-constant printf format. | | Composer |
 // | 2026-11-04 | Load plug-in languages from host English, langpack.dll, then .slg. | Official languages ship in one pack; .slg remains for legacy/3rd-party plug-ins. | | Composer |
 // | 2026-11-04 | Keep plug-in DLLs mapped until every plug-in Release returns. | Unloading a runtime plug-in before Salamatrix joins its pump thread crashes on exit. | https://github.com/KRtkovo-eu-AI/salamander/issues/770 https://github.com/KRtkovo-eu-AI/salamander/issues/750 | Grok 4.7 |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 
@@ -3256,6 +3256,17 @@ BOOL CPluginData::PrepareNativeProcessExit(BOOL finalize)
     return prepare == NULL || prepare(2000, finalize);
 }
 
+void CPluginData::ResumeNativeProcessExit()
+{
+    if (!UnloadingPluginsForMainWindowClose || DLL == NULL || !IsSamandarinPlugin(DLLName))
+        return;
+    typedef void(WINAPI* FResumeAfterProcessExit)(void);
+    FResumeAfterProcessExit resume = reinterpret_cast<FResumeAfterProcessExit>(
+        GetProcAddress(DLL, "Samandarin_ResumeAfterProcessExit"));
+    if (resume != NULL)
+        resume();
+}
+
 BOOL CPluginData::Unload(HWND parent, BOOL ask, BOOL freeLibrary)
 {
     CALL_STACK_MESSAGE5("CPluginData::Unload(0x%p, %d) (%s v. %s)", parent, ask, DLLName, Version);
@@ -3354,8 +3365,8 @@ BOOL CPluginData::Unload(HWND parent, BOOL ask, BOOL freeLibrary)
                     }
                 }
                 // the plugin may unload: let it delete any remaining temp files from the disk cache
-                // New Samandarin builds can drain native initialization without
-                // invoking the managed callbacks skipped on process close.
+                // Samandarin drains its native updater before host callbacks are
+                // skipped during process close.
                 // A timeout leaves interfaces/module ownership intact.
                 if (skipSamandarinShutdown)
                 {

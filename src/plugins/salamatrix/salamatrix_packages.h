@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Publish file-system rows while the listing handler is still running. | A large folder stayed blank until the worker returned every item at once. | | Grok 4.7 |
 // | 2026-11-27 | Declare the Salamatrix Change Drive submenu builder. | Expose the manifest-backed union to the real Change Drive cascade. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-06 | Remember ViewFile placement for ui.viewer.open. | JSON Viewer chrome must not depend on the script round-tripping geometry. |  | Composer |
 // | 2026-11-04 | Pick up extension installs that finish after startup. | The install helper copies files only after Samandarin exits, so a restart that overlaps that copy never saw the new package. | | Grok 4.7 |
@@ -209,7 +210,9 @@ private:
         const std::string& fileSystemId,
         const char* invocationJson,
         std::vector<FileSystemItem>* items,
-        unsigned int* refreshIntervalMs);
+        unsigned int* refreshIntervalMs,
+        void (*publishPartial)(void*) = NULL,
+        void* publishContext = NULL);
     BOOL ExecuteFileSystemAction(
         const std::string& packageId,
         const std::string& fileSystemId,

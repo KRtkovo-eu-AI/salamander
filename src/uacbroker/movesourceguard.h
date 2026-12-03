@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Explain guarded move-source lifetime. | Document why the source remains pinned during publication. | | GPT-6 |
 // | 2026-11-12 | Add a test-only stream-lock allocation checkpoint. | Exercise source recovery after a move job throws. | #731 | GPT-6 (Codex) |
 // | 2026-11-11 | Retire read-only move sources through their guarded handles. | Keep attributes intact during publication, cancellation and unlink of the recovery alias. | | GPT-6.1 Sol |
@@ -113,7 +114,7 @@ public:
         if (error)
             return error;
         std::vector<UacCopyLeaf::Detail::DataStream> snapshot;
-        error = UacCopyLeaf::Detail::ReadDataStreams(main, snapshot, UacF7::maxCrossVolumeMoveBytes);
+        error = UacCopyLeaf::Detail::ReadDataStreams(main, snapshot, Uac::maxCrossVolumeMoveBytes);
         if (error)
             return error;
 
@@ -146,7 +147,7 @@ public:
             LARGE_INTEGER size{};
             if (!GetFileInformationByHandleEx(raw, FileBasicInfo, &basic, sizeof(basic)) || !GetFileSizeEx(raw, &size))
                 return GetLastError();
-            if (!UacF7::IsNativeDefaultCopyFile(basic.FileAttributes) && !UacF7::IsNativeCompressedCopyFile(basic.FileAttributes))
+            if (!Uac::IsNativeDefaultCopyFile(basic.FileAttributes) && !Uac::IsNativeCompressedCopyFile(basic.FileAttributes))
                 return ERROR_NOT_SUPPORTED;
             if (size.QuadPart < 0 || static_cast<ULONGLONG>(size.QuadPart) != stream.size)
                 return ERROR_FILE_INVALID;
@@ -171,7 +172,7 @@ public:
         if (DWORD error = Detail::CheckIdentity(main, identity))
             return error;
         std::vector<UacCopyLeaf::Detail::DataStream> current;
-        if (DWORD error = UacCopyLeaf::Detail::ReadDataStreams(main, current, UacF7::maxCrossVolumeMoveBytes))
+        if (DWORD error = UacCopyLeaf::Detail::ReadDataStreams(main, current, Uac::maxCrossVolumeMoveBytes))
             return error;
         if (current != inventory)
             return ERROR_FILE_INVALID;
@@ -199,7 +200,7 @@ public:
     DWORD CheckTarget(HANDLE target) const
     {
         std::vector<UacCopyLeaf::Detail::DataStream> current;
-        if (DWORD error = UacCopyLeaf::Detail::ReadDataStreams(target, current, UacF7::maxCrossVolumeMoveBytes))
+        if (DWORD error = UacCopyLeaf::Detail::ReadDataStreams(target, current, Uac::maxCrossVolumeMoveBytes))
             return error;
         return current == inventory ? ERROR_SUCCESS : ERROR_FILE_INVALID;
     }
@@ -331,11 +332,11 @@ public:
             return error;
         FILE_BASIC_INFO basic{};
         if ((error = UacCopyLeaf::Detail::ReadPlainMetadata(target, basic, false,
-                UacCopyLeaf::StreamPolicy::RequireDefault, UacF7::nativeCopyAttributes)) != ERROR_SUCCESS)
+                UacCopyLeaf::StreamPolicy::RequireDefault, Uac::nativeCopyAttributes)) != ERROR_SUCCESS)
             return error;
         FILE_BASIC_INFO sourceBasic{};
         if ((error = UacCopyLeaf::Detail::ReadPlainMetadata(source.get(), sourceBasic, false,
-                UacCopyLeaf::StreamPolicy::RequireDefault, UacF7::nativeCopyAttributes)) != ERROR_SUCCESS)
+                UacCopyLeaf::StreamPolicy::RequireDefault, Uac::nativeCopyAttributes)) != ERROR_SUCCESS)
             return error;
         if (sourceBasic.LastWriteTime.QuadPart != basic.LastWriteTime.QuadPart)
             return ERROR_FILE_INVALID;
@@ -464,7 +465,7 @@ public:
             return ERROR_FILE_INVALID;
         FILE_BASIC_INFO metadata{};
         const DWORD allowed = (originalAttributes & FILE_ATTRIBUTE_COMPRESSED)
-                                  ? UacF7::nativeCompressedCopyAttributes : UacF7::crossVolumeMoveAttributes;
+                                  ? Uac::nativeCompressedCopyAttributes : Uac::crossVolumeMoveAttributes;
         if (DWORD error = UacCopyLeaf::Detail::ReadPlainMetadata(source.get(), metadata, false,
                 StreamPolicy(), allowed))
             return error;

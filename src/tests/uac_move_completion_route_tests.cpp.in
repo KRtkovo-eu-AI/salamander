@@ -7,7 +7,7 @@
 #include <cstdio>
 #include <string>
 
-namespace UacF7
+namespace Uac
 {
 struct MoveFileIdentity { unsigned long long serial = 0; };
 constexpr unsigned long long maxCrossVolumeMoveBytes = 0x7fffffffffffffffULL;
@@ -45,7 +45,7 @@ struct COperation
 struct COperations { bool CopyAttrs = false, CopySecurity = false, OverwriteOlder = false; };
 struct MoveCopyReceipt
 {
-    UacF7::MoveFileIdentity source{}, target{};
+    Uac::MoveFileIdentity source{}, target{};
     bool sourceCaptured = false;
     bool captured = false;
 };
@@ -66,7 +66,7 @@ constexpr WPARAM WORKER_DIALOG_UAC_TRANSFER_UNKNOWN = 333;
 constexpr int IDS_ERRORDELETINGFILE = 444, IDB_SKIPALL = 445, IDB_SKIP = 446;
 static BOOL DenyLocalDelete(const wchar_t*) { ++DeniedDeletes; SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
 static bool ExecuteWorkerTransfer(HWND, const COperation&, COperations&, CQuadWord&, CProgressDlgData&,
-                                  BOOL& success, UacF7::PreparedTransfer&, DWORD& error)
+                                  BOOL& success, Uac::PreparedTransfer&, DWORD& error)
 {
     ++BrokerCalls;
     success = FALSE;
@@ -149,10 +149,10 @@ int main()
     if (!ReceiptPolicy(&op, &script, false, false)) return 3;
     if (!CaptureAfterTimes(&script, false, false) || CaptureAfterTimes(&script, true, false) ||
         CaptureAfterTimes(&script, false, true) || CaptureAfterTimes(&script, false, false, false) ||
-        UacF7::CaptureCalls != 1) return 10;
-    if (!ResetForCopyRetry(&script) || UacF7::CaptureCalls != 1) return 12;
+        Uac::CaptureCalls != 1) return 10;
+    if (!ResetForCopyRetry(&script) || Uac::CaptureCalls != 1) return 12;
     script.OverwriteOlder = false;
-    if (!CaptureAfterTimes(&script, true, false) || UacF7::CaptureCalls != 2) return 11;
+    if (!CaptureAfterTimes(&script, true, false) || Uac::CaptureCalls != 2) return 11;
     script.CopySecurity = true;
     if (ReceiptPolicy(&op, &script, false, false)) return 4;
     script.CopySecurity = false;
@@ -172,7 +172,7 @@ int main()
         receipt.source.serial = 1;
         receipt.target.serial = 2;
         const DWORD result = LocalRemoval(&op, &script, receipt);
-        if (result || GetFileAttributesW(fixture) != INVALID_FILE_ATTRIBUTES || ClearCalls != test + 1 || UacF7::LocalIdentityCalls)
+        if (result || GetFileAttributesW(fixture) != INVALID_FILE_ATTRIBUTES || ClearCalls != test + 1 || Uac::LocalIdentityCalls)
         {
             DeleteFileW(fixture);
             return 7;
@@ -188,7 +188,7 @@ int main()
     const DWORD pinnedResult = LocalRemoval(&op, &script, receipt);
     const bool retained = GetFileAttributesW(fixture) != INVALID_FILE_ATTRIBUTES;
     DeleteFileW(fixture);
-    if (pinnedResult != ERROR_SHARING_VIOLATION || !retained || UacF7::LocalIdentityCalls != 1 || ClearCalls != 2)
+    if (pinnedResult != ERROR_SHARING_VIOLATION || !retained || Uac::LocalIdentityCalls != 1 || ClearCalls != 2)
         return 9;
     script.OverwriteOlder = true;
     if (UnknownCompletionDoesNotRetry(&op, &script, receipt) || DeniedDeletes != 1 || BrokerCalls != 1)

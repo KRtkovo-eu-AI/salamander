@@ -165,7 +165,7 @@ struct FakeDialog {
 };
 static std::atomic_bool* stopDuringScopePreparation;
 static int preparedScopeCount;
-namespace UacF7 {
+namespace Uac {
 struct PreparedLeaf { bool PrepareView(const std::wstring&) { return true; } };
 struct ListingSession {
     bool covers = false, open = true;
@@ -195,7 +195,7 @@ struct ListingSession {
 struct FixtureSize { DWORD LoDWord = 0, HiDWord = 0; };
 struct CFoundFilesData {
     DWORD Attr = 0; FixtureSize Size; FILETIME LastWrite{};
-    std::shared_ptr<const UacF7::PreparedLeaf> FoundView;
+    std::shared_ptr<const Uac::PreparedLeaf> FoundView;
     bool IsDir = false, ProtectedOrigin = false;
     std::wstring path = L"C:\\file";
     std::wstring GetFullNameW() const { return path; }
@@ -214,8 +214,8 @@ static bool failPrepare, stopAfterPrepare, failStart, failAllocation;
 static DWORD finishError;
 static int starts, preparations, finishes, omitted, reused;
 static std::vector<size_t> preparedScopes;
-static UacF7::ListingSession* reusedSession;
-static UacF7::ListingSession* lastStartedSession;
+static Uac::ListingSession* reusedSession;
+static Uac::ListingSession* lastStartedSession;
 static bool mismatchedSession;
 static bool preparedKnownIdentity;
 struct FindProtectedRequest {
@@ -223,11 +223,11 @@ struct FindProtectedRequest {
     CMaskGroup* masks = nullptr;
     bool singleFile = false;
     DWORD attributes = 0;
-    UacF7::ListingSession session;
-    UacF7::ListingSession* borrowed = nullptr;
+    Uac::ListingSession session;
+    Uac::ListingSession* borrowed = nullptr;
     bool Prepare(CGrepData* data, std::wstring name, CMaskGroup* mask, BOOL, int,
                  const std::shared_ptr<CFindIgnore>&, size_t scope, const WIN32_FIND_DATAW* file, const std::wstring&,
-                 std::shared_ptr<const UacF7::PreparedLeaf> known, bool) {
+                 std::shared_ptr<const Uac::PreparedLeaf> known, bool) {
         if (failAllocation) throw std::bad_alloc();
         preparedScopes.push_back(scope);
         preparedKnownIdentity = known != nullptr;
@@ -240,10 +240,10 @@ struct FindProtectedRequest {
         return path == name && masks == mask && singleFile == file;
     }
     bool MergeRefinedRow(const WIN32_FIND_DATAW& file) const { return attributes == file.dwFileAttributes; }
-    bool Start(UacF7::ListingSession* selection) { borrowed = lastStartedSession = selection; ++starts; return !failStart; }
-    UacF7::ListingSession* Finish(CDuplicateCandidates*) { ++finishes; return nullptr; }
-    UacF7::ListingSession& ActiveSession() { return borrowed ? *borrowed : session; }
-    UacF7::ListingSession* FinishWithSession(UacF7::ListingSession& approved, CDuplicateCandidates*) {
+    bool Start(Uac::ListingSession* selection) { borrowed = lastStartedSession = selection; ++starts; return !failStart; }
+    Uac::ListingSession* Finish(CDuplicateCandidates*) { ++finishes; return nullptr; }
+    Uac::ListingSession& ActiveSession() { return borrowed ? *borrowed : session; }
+    Uac::ListingSession* FinishWithSession(Uac::ListingSession& approved, CDuplicateCandidates*) {
         if (reusedSession && reusedSession != &approved) mismatchedSession = true;
         reusedSession = &approved; ++finishes; ++reused; return nullptr;
     }
@@ -255,25 +255,25 @@ std::wstring SalPathRemoveExtendedPrefixW(const wchar_t* path) { return path; }
 static int digestAuthorizations;
 static DWORD digestAuthorizationResult;
 static bool usedPreparedDigestSelection;
-static UacF7::ListingSession* authorizedDigestSession;
-DWORD AuthorizeFindFile(CGrepData*, const std::wstring&, UacF7::ListingSession& session, bool, bool prepared) {
+static Uac::ListingSession* authorizedDigestSession;
+DWORD AuthorizeFindFile(CGrepData*, const std::wstring&, Uac::ListingSession& session, bool, bool prepared) {
     usedPreparedDigestSelection = prepared; authorizedDigestSession = &session;
     ++digestAuthorizations; if (!digestAuthorizationResult) { session.open = true; session.covers = true; } return digestAuthorizationResult;
 }
 std::wstring FindSearchRootForFile(CGrepData*, const std::wstring&, bool& recursive) { recursive = false; return L"C:\\"; }
 static DWORD DigestDenied(CGrepData* data, CFoundFilesData* file, size_t& remainingFileConsents,
-                          UacF7::ListingSession* approved = nullptr, UacF7::ListingSession* existingDigest = nullptr,
+                          Uac::ListingSession* approved = nullptr, Uac::ListingSession* existingDigest = nullptr,
                           bool preparedSelection = false)
 {
     DWORD error = ERROR_ACCESS_DENIED;
     bool scoped = false;
     const std::wstring fullPath = L"C:\\file";
-    UacF7::ListingSession localSession;
+    Uac::ListingSession localSession;
     localSession.open = false;
     auto& digestSession = existingDigest ? *existingDigest : localSession;
-    UacF7::PreparedLeaf deniedFile;
+    Uac::PreparedLeaf deniedFile;
     bool verifyDeniedFile = false;
-    UacF7::ListingSession* protectedSession = approved;
+    Uac::ListingSession* protectedSession = approved;
 @@DIGEST_DENIED@@
     if (scoped && !protectedSession) return ERROR_INVALID_DATA;
     return error;
@@ -316,7 +316,7 @@ int main() {
     }
     {
         CGrepData stopped; FakeRefineList rows; stopped.FoundFilesListView = &rows;
-        CFoundFilesData item; item.ProtectedOrigin = true; item.FoundView = std::make_shared<UacF7::PreparedLeaf>();
+        CFoundFilesData item; item.ProtectedOrigin = true; item.FoundView = std::make_shared<Uac::PreparedLeaf>();
         rows.rows = {item, item}; FindProtectedQueue pending;
         preparedScopeCount = 0; stopDuringScopePreparation = &stopped.StopSearch;
         pending.PrepareRefineSelection(&stopped); stopDuringScopePreparation = nullptr;
@@ -341,7 +341,7 @@ int main() {
     {
         CGrepData refine; FakeRefineList rows; refine.FoundFilesListView = &rows;
         CFoundFilesData first; first.path = L"C:\\first\\one"; first.ProtectedOrigin = true;
-        first.FoundView = std::make_shared<UacF7::PreparedLeaf>();
+        first.FoundView = std::make_shared<Uac::PreparedLeaf>();
         CFoundFilesData second = first; second.path = L"D:\\second\\two";
         CFoundFilesData missing = first; missing.path = L"C:\\first\\missing"; missing.FoundView.reset();
         rows.rows = {first, second, missing};
@@ -514,7 +514,7 @@ int main() {
           !FindFileConsentLimit(ERROR_BROKEN_PIPE, 0, 0),
           "duplicate-content limit is used only for otherwise eligible denied files");
     {
-        CGrepData digest; CFoundFilesData row; size_t remaining = 1; UacF7::ListingSession session; session.open = false;
+        CGrepData digest; CFoundFilesData row; size_t remaining = 1; Uac::ListingSession session; session.open = false;
         digestAuthorizations = 0; digestAuthorizationResult = ERROR_SUCCESS;
         usedPreparedDigestSelection = false; authorizedDigestSession = nullptr;
         Check(DigestDenied(&digest, &row, remaining, nullptr, &session, true) == ERROR_SUCCESS &&
@@ -523,7 +523,7 @@ int main() {
               "duplicate digest shares the prepared selection and one authorization across files");
     }
     {
-        CGrepData digest; CFoundFilesData row; size_t remaining = 0; UacF7::ListingSession approved; approved.covers = true;
+        CGrepData digest; CFoundFilesData row; size_t remaining = 0; Uac::ListingSession approved; approved.covers = true;
         digestAuthorizations = 0;
         Check(DigestDenied(&digest, &row, remaining, &approved) == ERROR_SUCCESS && digestAuthorizations == 0 && !digest.IncompleteReasons,
               "ordinary duplicate candidate reuses an approved covering session without another prompt");
@@ -546,7 +546,7 @@ int main() {
     {
         CGrepData refine; refine.Refine = 1; FindProtectedQueue items; CFoundFilesData row;
         items.PrepareSearchSelection(&refine);
-        row.FoundView = std::make_shared<UacF7::PreparedLeaf>(); preparedKnownIdentity = false;
+        row.FoundView = std::make_shared<Uac::PreparedLeaf>(); preparedKnownIdentity = false;
         Check(items.AddRefined(&refine, L"C:\\identity-file", &mask, row) == FindQueueResult::Added && preparedKnownIdentity,
               "refine forwards the captured identity to its protected request");
     }

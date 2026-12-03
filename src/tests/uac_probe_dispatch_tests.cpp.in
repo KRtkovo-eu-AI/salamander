@@ -65,22 +65,22 @@ bool ReadFrame(JobPipe& pipe, void* data, DWORD size)
                            GetTickCount64() + 5000) == ERROR_SUCCESS;
 }
 
-bool Send(JobPipe& pipe, const Payload& request, DWORD& status, UacF7::OverwriteProbeReply& reply)
+bool Send(JobPipe& pipe, const Payload& request, DWORD& status, Uac::OverwriteProbeReply& reply)
 {
     return WriteFrame(pipe, &request.header, sizeof(request.header)) &&
            WriteFrame(pipe, request.body.data(), static_cast<DWORD>(request.body.size() * sizeof(wchar_t))) &&
            ReadFrame(pipe, &status, sizeof(status)) && ReadFrame(pipe, &reply, sizeof(reply));
 }
 
-bool Commit(JobPipe& pipe, const Payload& request, const UacF7::ArchiveRevision& target,
+bool Commit(JobPipe& pipe, const Payload& request, const Uac::ArchiveRevision& target,
             const GUID& nonce, DWORD& status, bool sendNonce = true,
-            UacF7::OverwriteProbeReply* changed = nullptr)
+            Uac::OverwriteProbeReply* changed = nullptr)
 {
     if (!WriteFrame(pipe, &request.header, sizeof(request.header)) ||
         !WriteFrame(pipe, request.body.data(), static_cast<DWORD>(request.body.size() * sizeof(wchar_t))) ||
         !WriteFrame(pipe, &target, sizeof(target))) return false;
     if (!sendNonce) return true;
-    UacF7::OverwriteProbeReply discarded{};
+    Uac::OverwriteProbeReply discarded{};
     return WriteFrame(pipe, &nonce, sizeof(nonce)) && ReadFrame(pipe, &status, sizeof(status)) &&
            ReadFrame(pipe, changed ? changed : &discarded, sizeof(discarded));
 }
@@ -94,7 +94,7 @@ bool Skip(JobPipe& pipe, const GUID& nonce)
            ReadFrame(pipe, &status, sizeof(status)) && status == ERROR_SUCCESS;
 }
 
-bool RewriteByte(const std::wstring& path, BYTE value, const UacF7::ArchiveRevision& old)
+bool RewriteByte(const std::wstring& path, BYTE value, const Uac::ArchiveRevision& old)
 {
     const auto file = Adopt(CreateFileW(path.c_str(), FILE_WRITE_DATA | FILE_WRITE_ATTRIBUTES | FILE_READ_ATTRIBUTES,
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
@@ -140,7 +140,7 @@ void ForcedRecovery(const Directory& source, const Directory& target)
     before.reset();
     Payload request = Make(source, target, sourceName, targetName);
     JobPipe job;
-    UacF7::OverwriteProbeReply initial{}, updated{};
+    Uac::OverwriteProbeReply initial{}, updated{};
     DWORD status = MAXDWORD;
     const bool prepared = job.Open() && Send(job, request, status, initial) && !status && initial.present;
     request.header.operation = Operation::CopyOverwrite;
@@ -172,7 +172,7 @@ void Run(const Directory& source, const Directory& target, const Directory& outs
     }
     const Payload request = Make(source, target, sourceLeaf, targetLeaf);
     DWORD status = MAXDWORD;
-    UacF7::OverwriteProbeReply reply{};
+    Uac::OverwriteProbeReply reply{};
     JobPipe success;
     const bool got = success.Open() && Send(success, request, status, reply);
     Check(got && status == ERROR_SUCCESS && reply.size == sizeof(reply) && reply.version == 1 &&
@@ -205,7 +205,7 @@ void Run(const Directory& source, const Directory& target, const Directory& outs
         DWORD abortStatus = MAXDWORD;
         const bool skipped = WriteFrame(skip, &abort, sizeof(abort)) &&
             WriteFrame(skip, &firstNonce, sizeof(firstNonce)) && ReadFrame(skip, &abortStatus, sizeof(abortStatus));
-        UacF7::OverwriteProbeReply second{}; status = MAXDWORD;
+        Uac::OverwriteProbeReply second{}; status = MAXDWORD;
         Check(skipped && !abortStatus && Send(skip, request, status, second) && !status && second.present &&
               !IsEqualGUID(firstNonce, second.nonce) && skip.CancelIdle() == ERROR_SUCCESS &&
               HasByte(target.File(targetLeaf), 22), "Skip consumes pending and allows another probe on same pipe");
@@ -332,7 +332,7 @@ void Run(const Directory& source, const Directory& target, const Directory& outs
         { Check(false, "prepare commit substitution test"); continue; }
         Payload altered = request;
         GUID nonce = reply.nonce;
-        UacF7::ArchiveRevision targetRevision = reply.target;
+        Uac::ArchiveRevision targetRevision = reply.target;
         if (kind == 0) nonce.Data4[7] ^= 1;
         if (kind == 1) altered.header.sourceId.Identifier[15] ^= 1;
         if (kind == 2) altered.header.targetParentId.Identifier[15] ^= 1;
@@ -357,7 +357,7 @@ void Run(const Directory& source, const Directory& target, const Directory& outs
 
     JobPipe left, right;
     DWORD leftStatus = MAXDWORD, rightStatus = MAXDWORD;
-    UacF7::OverwriteProbeReply leftReply{}, rightReply{};
+    Uac::OverwriteProbeReply leftReply{}, rightReply{};
     if (left.Open() && right.Open() && Send(left, request, leftStatus, leftReply) && !leftStatus &&
         Send(right, request, rightStatus, rightReply) && !rightStatus &&
         !IsEqualGUID(leftReply.nonce, rightReply.nonce))
@@ -385,12 +385,12 @@ void Run(const Directory& source, const Directory& target, const Directory& outs
                                             RewriteByte(target.File(targetName), 44, reply.target);
         r.header.operation = Operation::CopyOverwrite;
         status = MAXDWORD;
-        UacF7::OverwriteProbeReply updated{};
+        Uac::OverwriteProbeReply updated{};
         const bool received = prepared && changed && Commit(stale, r, reply.target, reply.nonce, status, true, &updated);
         const bool correctRetry = changeSource ? !updated.present :
             updated.present == 1 && !IsEqualGUID(updated.nonce, reply.nonce) &&
-            UacF7::SameFileRevision(updated.source, reply.source) &&
-            !UacF7::SameFileRevision(updated.target, reply.target) && Skip(stale, updated.nonce);
+            Uac::SameFileRevision(updated.source, reply.source) &&
+            !Uac::SameFileRevision(updated.target, reply.target) && Skip(stale, updated.nonce);
         // An unsuccessful commit has still consumed its one-shot grant. Do not
         // let the same job silently fall back to the older overwrite protocol.
         Payload replay = r;
@@ -419,12 +419,12 @@ void Run(const Directory& source, const Directory& target, const Directory& outs
         const bool changed = prepared && MoveFileW(path.c_str(), parkedPath.c_str()) && WriteByte(path, 53);
         r.header.operation = Operation::CopyOverwrite;
         status = MAXDWORD;
-        UacF7::OverwriteProbeReply updated{};
+        Uac::OverwriteProbeReply updated{};
         const bool received = changed && Commit(replaced, r, reply.target, reply.nonce, status, true, &updated);
         const bool correctRetry = replaceSource ? !updated.present :
             updated.present == 1 && !IsEqualGUID(updated.nonce, reply.nonce) &&
-            UacF7::SameFileRevision(updated.source, reply.source) &&
-            !UacF7::SameFileRevision(updated.target, reply.target) && Skip(replaced, updated.nonce);
+            Uac::SameFileRevision(updated.source, reply.source) &&
+            !Uac::SameFileRevision(updated.target, reply.target) && Skip(replaced, updated.nonce);
         replaced.Finish();
         Check(received && status == ERROR_FILE_INVALID && correctRetry && HasByte(path, 53) &&
               HasByte(parkedPath, replaceSource ? 51 : 52) &&
@@ -442,7 +442,7 @@ void Run(const Directory& source, const Directory& target, const Directory& outs
         {
             Payload r = Make(source, target, sourceName, targetName);
             JobPipe twice;
-            UacF7::OverwriteProbeReply initial{}, first{}, second{};
+            Uac::OverwriteProbeReply initial{}, first{}, second{};
             DWORD firstStatus = MAXDWORD, secondStatus = MAXDWORD;
             status = MAXDWORD;
             const bool prepared = twice.Open() && Send(twice, r, status, initial) && !status && initial.present;
@@ -455,15 +455,15 @@ void Run(const Directory& source, const Directory& target, const Directory& outs
             const auto latest = Adopt(CreateFileW(target.File(targetName).c_str(), FILE_READ_ATTRIBUTES,
                 FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
                 FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
-            UacF7::ArchiveRevision actual{};
+            Uac::ArchiveRevision actual{};
             const bool matchesLatest = latest && !UacZipUpdate::ReadRevision(latest.get(), actual) &&
-                                       UacF7::SameFileRevision(second.target, actual);
+                                       Uac::SameFileRevision(second.target, actual);
             Check(secondReply && secondStatus == ERROR_FILE_INVALID && second.present == 1 &&
                   !IsEqualGUID(initial.nonce, first.nonce) && !IsEqualGUID(first.nonce, second.nonce) &&
-                  UacF7::SameFileRevision(initial.source, first.source) &&
-                  UacF7::SameFileRevision(initial.source, second.source) &&
-                  !UacF7::SameFileRevision(initial.target, first.target) &&
-                  !UacF7::SameFileRevision(first.target, second.target) && matchesLatest &&
+                  Uac::SameFileRevision(initial.source, first.source) &&
+                  Uac::SameFileRevision(initial.source, second.source) &&
+                  !Uac::SameFileRevision(initial.target, first.target) &&
+                  !Uac::SameFileRevision(first.target, second.target) && matchesLatest &&
                   twice.CancelIdle() == ERROR_SUCCESS && HasByte(source.File(sourceName), 91) &&
                   HasByte(target.File(targetName), 94) && IsAbsent(DiskOverwriteJournalName(target.identity)),
                   "two target changes return two fresh typed snapshots on one pipe; Cancel preserves latest data");
@@ -481,7 +481,7 @@ void Run(const Directory& source, const Directory& target, const Directory& outs
         {
             Payload r = Make(source, movingParent, sourceName, targetName);
             JobPipe parentJob;
-            UacF7::OverwriteProbeReply initial{}, updated{};
+            Uac::OverwriteProbeReply initial{}, updated{};
             status = MAXDWORD;
             const bool prepared = parentJob.Open() && Send(parentJob, r, status, initial) && !status && initial.present;
             const std::wstring parentPath = movingParent.path, oldPath = parentPath + L"-old";
@@ -516,7 +516,7 @@ void Run(const Directory& source, const Directory& target, const Directory& outs
             { Check(false, "prepare stale-target cancellation fixture"); continue; }
             Payload r = Make(source, target, sourceName, targetName);
             JobPipe fault;
-            UacF7::OverwriteProbeReply initial{}, updated{};
+            Uac::OverwriteProbeReply initial{}, updated{};
             status = MAXDWORD;
             const bool prepared = fault.Open() && Send(fault, r, status, initial) && !status && initial.present &&
                                   RewriteByte(target.File(targetName), 113, initial.target);
@@ -556,7 +556,7 @@ void Run(const Directory& source, const Directory& target, const Directory& outs
         const bool changed = prepared && RewriteByte(target.File(targetName), 63, reply.target);
         r.header.operation = Operation::CopyOverwriteIgnoreAds;
         status = MAXDWORD;
-        UacF7::OverwriteProbeReply updated{};
+        Uac::OverwriteProbeReply updated{};
         const bool received = changed && Commit(ignored, r, reply.target, reply.nonce, status, true, &updated);
         const bool skipped = updated.present == 1 && Skip(ignored, updated.nonce);
         if (differentLeaf) r.body.back() ^= 1;
@@ -728,7 +728,7 @@ void Run(const Directory& source, const Directory& target, const Directory& outs
         {
             Payload recoveryRequest = Make(source, target, recoverySource, recoveryTarget);
             JobPipe recovery;
-            UacF7::OverwriteProbeReply initial{}, updated{};
+            Uac::OverwriteProbeReply initial{}, updated{};
             status = MAXDWORD;
             const bool preparedRecovery = recovery.Open() && Send(recovery, recoveryRequest, status, initial) && !status && initial.present;
             recoveryRequest.header.operation = Operation::CopyOverwrite;

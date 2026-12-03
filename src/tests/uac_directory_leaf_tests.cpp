@@ -658,7 +658,7 @@ bool CheckTreeCopy(const std::wstring& fixture, HANDLE parent, bool high)
             return false;
         const Handle fileHandle(raw);
         LARGE_INTEGER size{};
-        size.QuadPart = UacF7::maxPilotCopyBytes + 1;
+        size.QuadPart = Uac::maxBoundedCopyBytes + 1;
         if (!SetFilePointerEx(fileHandle.get(), size, nullptr, FILE_BEGIN) || !SetEndOfFile(fileHandle.get()))
             return false;
     }
@@ -2652,7 +2652,7 @@ bool CheckMoveSourceJournal(const std::wstring& fixture, const std::wstring& tar
           "verify and clear the compressed move receipt", error);
 
     const std::wstring namedSuffix = L":\u6771-stream";
-    std::vector<BYTE> namedPayload(UacF7::maxPilotCopyBytes + 17);
+    std::vector<BYTE> namedPayload(Uac::maxBoundedCopyBytes + 17);
     for (size_t i = 0; i < namedPayload.size(); ++i)
         namedPayload[i] = static_cast<BYTE>((i ^ (i >> 16)) & 0xff);
     const std::wstring sparseSuffix = L":sparse";
@@ -2869,7 +2869,7 @@ bool CheckDirectoryMetadata(const std::wstring& fixture, HANDLE root)
     if (!GetFileInformationByHandleEx(directory.get(), FileBasicInfo, &before, sizeof(before)))
         return false;
 
-    UacF7::MetadataChange change{};
+    Uac::MetadataChange change{};
     change.expectedAttributes = before.FileAttributes;
     change.created = 132000000000000000LL;
     change.modified = 133000000000000000LL;
@@ -2894,14 +2894,14 @@ bool CheckDirectoryMetadata(const std::wstring& fixture, HANDLE root)
 
     change.accessed = 0;
     change.modified = 131000000000000000LL;
-    change.attributes = UacF7::basicAttributes;
+    change.attributes = Uac::basicAttributes;
     error = set(directoryId.file, leaf);
     Check(error == ERROR_SUCCESS &&
               GetFileInformationByHandleEx(directory.get(), FileBasicInfo, &after, sizeof(after)) &&
-              after.FileAttributes == (FILE_ATTRIBUTE_DIRECTORY | UacF7::basicAttributes) &&
+              after.FileAttributes == (FILE_ATTRIBUTE_DIRECTORY | Uac::basicAttributes) &&
               after.LastWriteTime.QuadPart == change.modified && after.CreationTime.QuadPart == 132000000000000000LL,
           "set all basic directory flags and the requested time", error);
-    change.expectedAttributes = FILE_ATTRIBUTE_DIRECTORY | UacF7::basicAttributes;
+    change.expectedAttributes = FILE_ATTRIBUTE_DIRECTORY | Uac::basicAttributes;
     change.attributes = FILE_ATTRIBUTE_NORMAL;
     change.modified = 0;
     error = set(directoryId.file, leaf);
@@ -2983,7 +2983,7 @@ bool CheckSpecialTimestampMetadata(const std::wstring& fixture, HANDLE root)
             !ReadDacl(path, beforeAcl, rawBefore))
             return false;
         const std::unique_ptr<void, decltype(&LocalFree)> beforeDescriptor(rawBefore, LocalFree);
-        UacF7::MetadataChange change{};
+        Uac::MetadataChange change{};
         change.expectedAttributes = before.FileAttributes;
         change.modified = 133000000000000000LL;
         const DWORD required = kind == 0 ? FILE_ATTRIBUTE_SPARSE_FILE :
@@ -3023,7 +3023,7 @@ bool CheckSpecialTimestampMetadata(const std::wstring& fixture, HANDLE root)
 
 static bool CheckFindTagStream()
 {
-    using UacF7::Operation;
+    using Uac::Operation;
     using UacListing::ValidRequestScope;
     Check(ValidRequestScope(Operation::FindFile, 0, false, true) &&
               !ValidRequestScope(Operation::FindFile, 1, false, true),
@@ -3131,7 +3131,7 @@ static bool CheckViewerSnapshot(const std::wstring& fixture, HANDLE root)
         return false;
     Handle writer(writerRaw);
     LARGE_INTEGER limit{};
-    limit.QuadPart = UacF7::maxViewerSnapshotBytes + 1;
+    limit.QuadPart = Uac::maxViewerSnapshotBytes + 1;
     if (!SetFilePointerEx(writer.get(), limit, nullptr, FILE_BEGIN) || !SetEndOfFile(writer.get()))
         return false;
     writer.reset();
@@ -3145,16 +3145,16 @@ static bool CheckViewerSnapshot(const std::wstring& fixture, HANDLE root)
     Check(archiveError == ERROR_SUCCESS && archive && archiveSize.QuadPart == limit.QuadPart,
           "open a verified archive above the viewer snapshot limit", archiveError);
     const ULONGLONG zip64Size = 5ULL * 1024 * 1024 * 1024;
-    const DWORD block = UacF7::archiveReadBlock;
-    Check(UacF7::ValidArchiveRange({zip64Size - block, block, 0}, zip64Size, block),
+    const DWORD block = Uac::archiveReadBlock;
+    Check(Uac::ValidArchiveRange({zip64Size - block, block, 0}, zip64Size, block),
           "accept an archive range beyond the 32-bit offset limit", 0);
-    Check(!UacF7::ValidArchiveRange({MAXULONGLONG - 5, 8, 0}, MAXULONGLONG, block) &&
-              !UacF7::ValidArchiveRange({zip64Size, 1, 0}, zip64Size, block),
+    Check(!Uac::ValidArchiveRange({MAXULONGLONG - 5, 8, 0}, MAXULONGLONG, block) &&
+              !Uac::ValidArchiveRange({zip64Size, 1, 0}, zip64Size, block),
           "reject archive range overflow and reads beyond EOF", 0);
-    Check(!UacF7::ValidArchiveRange({0, block + 1, 0}, zip64Size, block + 1) &&
-              !UacF7::ValidArchiveRange({0, block, 0}, zip64Size, block - 1) &&
-              !UacF7::ValidArchiveRange({0, 1, 1}, zip64Size, block) &&
-              !UacF7::ValidArchiveRange({0, 0, 0}, zip64Size, block),
+    Check(!Uac::ValidArchiveRange({0, block + 1, 0}, zip64Size, block + 1) &&
+              !Uac::ValidArchiveRange({0, block, 0}, zip64Size, block - 1) &&
+              !Uac::ValidArchiveRange({0, 1, 1}, zip64Size, block) &&
+              !Uac::ValidArchiveRange({0, 0, 0}, zip64Size, block),
           "reject oversized, over-budget and malformed archive ranges", 0);
 
     std::vector<BYTE> snapshot;
@@ -3179,7 +3179,7 @@ static bool CheckViewerSnapshot(const std::wstring& fixture, HANDLE root)
     error = UacViewLeaf::ReadVerifiedSnapshot(parent.get(), parentIdentity, identity, L"..\\empty.txt", MAXULONGLONG, snapshot);
     Check(error == ERROR_INVALID_NAME && snapshot.empty(), "reject a path in a single viewer leaf request", error);
 
-    UacF7::ArchiveRevision firstFindRevision{}, currentFindRevision{};
+    Uac::ArchiveRevision firstFindRevision{}, currentFindRevision{};
     HANDLE scopedRaw = nullptr;
     FILE_BASIC_INFO scopedInfo{};
     LARGE_INTEGER scopedSize{};
@@ -3196,7 +3196,7 @@ static bool CheckViewerSnapshot(const std::wstring& fixture, HANDLE root)
         if (error || UacZipUpdate::ReadRevision(scoped.get(), firstFindRevision) ||
             UacZipUpdate::ReadRevision(scoped.get(), currentFindRevision))
             return false;
-        Check(UacF7::SameFileRevision(firstFindRevision, currentFindRevision),
+        Check(Uac::SameFileRevision(firstFindRevision, currentFindRevision),
               "accept the same verified Find revision");
     }
     {
@@ -3219,7 +3219,7 @@ static bool CheckViewerSnapshot(const std::wstring& fixture, HANDLE root)
         Check(currentFindRevision.size == firstFindRevision.size &&
                   currentFindRevision.modified == firstFindRevision.modified &&
                   UacRenameLeaf::Detail::SameSource(UacZipUpdate::RevisionIdentity(currentFindRevision), identity) &&
-                  !UacF7::SameFileRevision(firstFindRevision, currentFindRevision),
+                  !Uac::SameFileRevision(firstFindRevision, currentFindRevision),
               "reject an edited Find candidate with the same identity, size and last-write time");
     }
     error = UacViewLeaf::OpenScopedRead(root, component + L"\\large.txt", MAXULONGLONG,
@@ -3274,7 +3274,7 @@ static bool CheckCompatibilityLink(const std::wstring& fixture, HANDLE root)
 
     Check(!UacListing::IsCompatibilityLink(raw),
           "hidden system attributes alone do not make an arbitrary junction a compatibility alias");
-    UacF7::DirectoryInventory direct;
+    Uac::DirectoryInventory direct;
     DWORD selected = UacListing::InventoryBelowRoot(root, L"junction", MAXULONGLONG, direct, nullptr);
     Check(selected && !direct.flags, "reject direct inventory of an unverified junction", selected);
     PSECURITY_DESCRIPTOR newDescriptor = nullptr;
@@ -3291,14 +3291,14 @@ static bool CheckCompatibilityLink(const std::wstring& fixture, HANDLE root)
     Check(UacListing::IsCompatibilityLink(raw),
           "a hidden system junction explicitly denying Everyone list access is a compatibility alias");
     selected = UacListing::InventoryBelowRoot(root, L"junction", MAXULONGLONG, direct, nullptr);
-    Check(!selected && direct.flags == UacF7::inventoryCompatibilityAlias && !direct.bytes && !direct.files,
+    Check(!selected && direct.flags == Uac::inventoryCompatibilityAlias && !direct.bytes && !direct.files,
           "direct inventory skips a verified compatibility alias without reading its target", selected);
     selected = UacListing::InventoryBelowRoot(root, L"junction\\nested", MAXULONGLONG, direct, nullptr);
     Check(selected && !direct.flags && !direct.bytes, "reject a direct request through the alias", selected);
     const auto sentinel = fixture + L"\\destination\\nested\\size-sentinel.txt";
     if (!WriteFixture(sentinel, {1, 2, 3}))
         return false;
-    UacF7::DirectoryInventory inventory;
+    Uac::DirectoryInventory inventory;
     const DWORD sized = UacListing::Inventory(root, MAXULONGLONG, inventory);
     Check(sized == ERROR_SUCCESS && inventory.files == 1 && inventory.bytes == 3,
           "count the real file once and never scan the compatibility alias", sized);
@@ -3353,7 +3353,7 @@ static bool CheckInventoryWithoutTraverse(const std::wstring& fixture, HANDLE ro
         return false;
     }
     const Handle readable(raw);
-    UacF7::DirectoryInventory totals;
+    Uac::DirectoryInventory totals;
     const DWORD sized = UacListing::Inventory(raw, MAXULONGLONG, totals);
     Check(sized == ERROR_SUCCESS && totals.files == 1 && totals.bytes == 3,
           "measure a directory that grants list access without explicit traversal", sized);
@@ -3399,8 +3399,8 @@ static bool CheckDetailedInventory(const std::wstring& fixture, HANDLE root)
     if (!GetDiskFreeSpaceW((identity.volume + L"\\").c_str(), &sectors, &bytes, &freeClusters, &totalClusters))
         return false;
     const ULONGLONG cluster = sectors * bytes;
-    UacF7::DirectoryInventory inventory;
-    UacF7::DirectorySizeDetails details;
+    Uac::DirectoryInventory inventory;
+    Uac::DirectorySizeDetails details;
     const DWORD error = UacListing::Inventory(folder.get(), MAXULONGLONG, inventory, &details);
     std::sort(details.fileSizes.begin(), details.fileSizes.end());
     Check(error == ERROR_SUCCESS && inventory.files == 4 && inventory.directories == 0 &&
@@ -3436,7 +3436,7 @@ bool CheckZipSelection(const std::wstring& fixture, HANDLE root)
     const auto append = [&](DWORD index, std::wstring_view name, bool directory, const std::vector<BYTE>& contents) {
         FILETIME time{};
         GetSystemTimeAsFileTime(&time);
-        const UacF7::ZipSelectionEntry entry{index, static_cast<DWORD>(name.size()),
+        const Uac::ZipSelectionEntry entry{index, static_cast<DWORD>(name.size()),
                                             static_cast<DWORD>(contents.size()), directory ? 1U : 0U, time};
         const auto* header = reinterpret_cast<const BYTE*>(&entry);
         manifest.insert(manifest.end(), header, header + sizeof(entry));
@@ -3445,7 +3445,7 @@ bool CheckZipSelection(const std::wstring& fixture, HANDLE root)
         manifest.insert(manifest.end(), contents.begin(), contents.end());
     };
 
-    constexpr DWORD top = UacF7::zipSelectionRoot;
+    constexpr DWORD top = Uac::zipSelectionRoot;
     append(top, L"root", true, {});
     append(0, L"\u6771.txt", false, {1, 2, 3});
     append(0, L"empty", true, {});
@@ -4754,12 +4754,12 @@ bool CheckLargeDeepInventory(const std::wstring& fixture)
                                    FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     Handle directory(raw == INVALID_HANDLE_VALUE ? nullptr : raw);
     if (!directory) return false;
-    UacF7::DirectoryInventory inventory{};
+    Uac::DirectoryInventory inventory{};
     DWORD error = UacListing::Inventory(directory.get(), MAXULONGLONG, inventory);
     Check(error == ERROR_SUCCESS && inventory.files == fillers + 1 && inventory.directories == depth &&
               inventory.bytes == fillers + 3 && !inventory.firstOmission,
           "count every file and directory beyond both size inventory limits", error);
-    UacF7::DirectorySizeDetails details{};
+    Uac::DirectorySizeDetails details{};
     error = UacListing::Inventory(directory.get(), MAXULONGLONG, inventory, &details);
     ULONGLONG detailBytes = 0;
     for (const auto bytes : details.fileSizes) detailBytes += bytes;
@@ -4864,7 +4864,7 @@ bool CheckLargeDirectoryListing(const std::wstring& fixture)
           "capture the exact file identity in a parent beyond the old listing limit", error);
     error = UacListing::CaptureChildId(parent.get(), L"missing", false, captured, attributes);
     Check(error == ERROR_FILE_NOT_FOUND, "reject a missing file in a large parent", error);
-    UacF7::ArchiveRevision revision{};
+    Uac::ArchiveRevision revision{};
     FILE_BASIC_INFO basic{};
     LARGE_INTEGER size{};
     if (!GetFileInformationByHandleEx(fileHandle.get(), FileBasicInfo, &basic, sizeof(basic)) ||
@@ -4877,13 +4877,13 @@ bool CheckLargeDirectoryListing(const std::wstring& fixture)
           "capture the exact overwrite revision in a parent beyond the old listing limit", error);
     const auto priorRevision = revision;
     error = UacListing::CaptureChildRevision(parent.get(), L"missing", fileId.VolumeSerialNumber, revision);
-    Check(error == ERROR_FILE_NOT_FOUND && UacF7::SameFileRevision(revision, priorRevision),
+    Check(error == ERROR_FILE_NOT_FOUND && Uac::SameFileRevision(revision, priorRevision),
           "a missing overwrite target cannot publish a revision", error);
     error = UacListing::CaptureChildRevision(parent.get(), L"z-junction", fileId.VolumeSerialNumber, revision);
-    Check(error == ERROR_NOT_SUPPORTED && UacF7::SameFileRevision(revision, priorRevision),
+    Check(error == ERROR_NOT_SUPPORTED && Uac::SameFileRevision(revision, priorRevision),
           "a junction cannot publish an overwrite revision", error);
     error = UacListing::CaptureChildRevision(parent.get(), L"a-selected-\u6771", fileId.VolumeSerialNumber, revision);
-    Check(error == ERROR_NOT_SUPPORTED && UacF7::SameFileRevision(revision, priorRevision),
+    Check(error == ERROR_NOT_SUPPORTED && Uac::SameFileRevision(revision, priorRevision),
           "a directory cannot publish a file overwrite revision", error);
     firstHandle.reset();
     lastHandle.reset();
@@ -4998,7 +4998,7 @@ int wmain(int argc, wchar_t** argv)
     listingError = OpenParentBelowRoot(listing.get(), L"..\\junction", rawListing, listingIdentity, FILE_LIST_DIRECTORY);
     Check(listingError == ERROR_INVALID_NAME && !rawListing, "reject escape from approved listing root", listingError);
 
-    UacF7::DirectoryInventory inventory;
+    Uac::DirectoryInventory inventory;
     const auto inventoryFile = fixture + L"\\destination\\nested\\\u65e5.bin";
     if (!WriteFixture(inventoryFile, {1, 2, 3}))
         return 2;
@@ -5381,7 +5381,7 @@ int wmain(int argc, wchar_t** argv)
         original.get(), expected, denseLeaf, nullptr, nullptr, MAXULONGLONG,
         content.size(), UacCopyLeaf::StreamPolicy::PreserveNamed, trustedFixture);
     Check(copyError == ERROR_SUCCESS && HasContents(denseTarget, content) &&
-              UacF7::IsPlainCopyFile(GetFileAttributesW(denseTarget.c_str())) &&
+              Uac::IsPlainCopyFile(GetFileAttributesW(denseTarget.c_str())) &&
               HasContents(denseTarget + sparseNamedSuffix, sparseNamedBytes) &&
               hasHole(denseTarget + sparseNamedSuffix),
           "preserve a sparse named stream while leaving the F5 main stream dense", copyError);
@@ -5518,10 +5518,10 @@ int wmain(int argc, wchar_t** argv)
               hasStreamFormat(mixedTarget + packedSuffix, COMPRESSION_FORMAT_LZNT1),
           "keep the existing compressed destination and its streams on collision", copyError);
 
-    Check(UacF7::IsEfsCopyFailure(FILE_ATTRIBUTE_ENCRYPTED, ERROR_ACCESS_DENIED) &&
-              UacF7::IsEfsCopyFailure(0, ERROR_NO_USER_KEYS) &&
-              !UacF7::IsEfsCopyFailure(FILE_ATTRIBUTE_NORMAL, ERROR_ACCESS_DENIED) &&
-              !UacF7::IsEfsCopyFailure(FILE_ATTRIBUTE_ENCRYPTED, ERROR_SHARING_VIOLATION),
+    Check(Uac::IsEfsCopyFailure(FILE_ATTRIBUTE_ENCRYPTED, ERROR_ACCESS_DENIED) &&
+              Uac::IsEfsCopyFailure(0, ERROR_NO_USER_KEYS) &&
+              !Uac::IsEfsCopyFailure(FILE_ATTRIBUTE_NORMAL, ERROR_ACCESS_DENIED) &&
+              !Uac::IsEfsCopyFailure(FILE_ATTRIBUTE_ENCRYPTED, ERROR_SHARING_VIOLATION),
           "classify protected EFS failures without masking ordinary access and sharing errors");
 
     const auto securitySource = fixture + L"\\destination\\security-\u6771.bin";
@@ -5536,27 +5536,27 @@ int wmain(int argc, wchar_t** argv)
     };
     copyError = copySecurity(trustedFixture);
     constexpr DWORD encrypted = FILE_ATTRIBUTE_ENCRYPTED | FILE_ATTRIBUTE_ARCHIVE;
-    Check(UacF7::IsFileCopy(UacF7::Operation::CopyEncrypted) &&
-              UacF7::IsEligibleFileCopy(encrypted, false, false, false) &&
-              UacF7::IsEligibleFileCopy(encrypted, true, false, false) &&
-              !UacF7::IsEligibleFileCopy(encrypted, false, true, false) &&
-              !UacF7::IsEligibleFileCopy(encrypted, false, false, true) &&
-              !UacF7::IsEligibleFileCopy(encrypted | FILE_ATTRIBUTE_REPARSE_POINT, false, false, false),
+    Check(Uac::IsFileCopy(Uac::Operation::CopyEncrypted) &&
+              Uac::IsEligibleFileCopy(encrypted, false, false, false) &&
+              Uac::IsEligibleFileCopy(encrypted, true, false, false) &&
+              !Uac::IsEligibleFileCopy(encrypted, false, true, false) &&
+              !Uac::IsEligibleFileCopy(encrypted, false, false, true) &&
+              !Uac::IsEligibleFileCopy(encrypted | FILE_ATTRIBUTE_REPARSE_POINT, false, false, false),
           "route only supported EFS combinations through the encrypted request");
-    UacF7::TransferJobScope scope{UacF7::Operation::Copy, {1, {}}, {2, {}}, L"source", L"target"};
+    Uac::TransferJobScope scope{Uac::Operation::Copy, {1, {}}, {2, {}}, L"source", L"target"};
     scope.source.id[0] = 3;
     scope.target.id[0] = 4;
-    Check(UacF7::CanShareTransferJob(scope.operation) && scope.Matches(scope) &&
-              UacF7::CanShareTransferJob(UacF7::Operation::CopyEncrypted) &&
-              UacF7::CanShareTransferJob(UacF7::Operation::CopyOverwrite) &&
-              UacF7::CanShareTransferJob(UacF7::Operation::Delete) &&
-              UacF7::CanShareTransferJob(UacF7::Operation::DeleteJunction) &&
-              UacF7::CanShareTransferJob(UacF7::Operation::Metadata) &&
-              !UacF7::CanShareTransferJob(UacF7::Operation::Rename) &&
-              !UacF7::CanShareTransferJob(UacF7::Operation::CopyTree),
+    Check(Uac::CanShareTransferJob(scope.operation) && scope.Matches(scope) &&
+              Uac::CanShareTransferJob(Uac::Operation::CopyEncrypted) &&
+              Uac::CanShareTransferJob(Uac::Operation::CopyOverwrite) &&
+              Uac::CanShareTransferJob(Uac::Operation::Delete) &&
+              Uac::CanShareTransferJob(Uac::Operation::DeleteJunction) &&
+              Uac::CanShareTransferJob(Uac::Operation::Metadata) &&
+              !Uac::CanShareTransferJob(Uac::Operation::Rename) &&
+              !Uac::CanShareTransferJob(Uac::Operation::CopyTree),
           "limit shared consent to supported disk operations");
     auto another = scope;
-    another.operation = UacF7::Operation::CopyOverwrite;
+    another.operation = Uac::Operation::CopyOverwrite;
     Check(scope.Matches(another), "reuse a copy job for an independently revision-approved overwrite");
     another = scope;
     ++another.source.id[0];
@@ -5567,8 +5567,8 @@ int wmain(int argc, wchar_t** argv)
     another = scope;
     another.targetPath += L"\\subfolder";
     Check(!scope.Matches(another), "reject a wider destination path even when the supplied ID matches");
-    UacF7::TransferJobScope metadataScope = scope;
-    metadataScope.operation = UacF7::Operation::Metadata;
+    Uac::TransferJobScope metadataScope = scope;
+    metadataScope.operation = Uac::Operation::Metadata;
     metadataScope.policy = {FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_HIDDEN};
     metadataScope.change = {132000000000000000LL, 0, 0, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_ARCHIVE};
     auto nextMetadata = metadataScope;
@@ -5589,16 +5589,16 @@ int wmain(int argc, wchar_t** argv)
     nextMetadata.policy.set |= FILE_ATTRIBUTE_READONLY;
     Check(!metadataScope.Matches(nextMetadata), "require new consent for a different attribute policy");
     auto deletion = scope;
-    deletion.operation = UacF7::Operation::DeleteSymlink;
+    deletion.operation = Uac::Operation::DeleteSymlink;
     auto junction = deletion;
-    junction.operation = UacF7::Operation::DeleteJunction;
+    junction.operation = Uac::Operation::DeleteJunction;
     Check(!deletion.Matches(junction), "a file symlink deletion scope cannot authorize a junction deletion");
-    Check(UacF7::CanContinueTransferJob(ERROR_ALREADY_EXISTS) &&
-              UacF7::CanContinueTransferJob(ERROR_ACCESS_DENIED) &&
-              !UacF7::CanContinueTransferJob(ERROR_CANCELLED) &&
-              !UacF7::CanContinueTransferJob(ERROR_PARTIAL_COPY),
+    Check(Uac::CanContinueTransferJob(ERROR_ALREADY_EXISTS) &&
+              Uac::CanContinueTransferJob(ERROR_ACCESS_DENIED) &&
+              !Uac::CanContinueTransferJob(ERROR_CANCELLED) &&
+              !Uac::CanContinueTransferJob(ERROR_PARTIAL_COPY),
           "retain a transfer job after a confirmed collision and close it after cancellation or uncertain publication");
-    UacF7::OverwriteApproval approval{};
+    Uac::OverwriteApproval approval{};
     Check(!approval.Matches(approval), "an empty overwrite approval never bypasses confirmation");
     approval.captured = true;
     approval.revision.fileId[0] = 3;
@@ -5678,7 +5678,7 @@ int wmain(int argc, wchar_t** argv)
     const auto sparseOriginalSecurity = openSecurity(sparseSource);
     const auto sparseCopiedSecurity = openSecurity(securitySparseTarget);
     UacCopyLeaf::Detail::CopySecuritySnapshot sparseSecurity;
-    Check(UacF7::IsEligibleFileCopy(FILE_ATTRIBUTE_SPARSE_FILE | FILE_ATTRIBUTE_ARCHIVE, false, false, true) &&
+    Check(Uac::IsEligibleFileCopy(FILE_ATTRIBUTE_SPARSE_FILE | FILE_ATTRIBUTE_ARCHIVE, false, false, true) &&
               copyError == ERROR_SUCCESS && sparseOriginalSecurity && sparseCopiedSecurity &&
               sparseSecurity.Read(sparseOriginalSecurity.get()) == ERROR_SUCCESS &&
               sparseSecurity.Verify(sparseCopiedSecurity.get()) == ERROR_SUCCESS &&
@@ -5711,15 +5711,15 @@ int wmain(int argc, wchar_t** argv)
     copyError = combinedCopy();
     Check(copyError == ERROR_ALREADY_EXISTS && HasContents(combinedPath + packedSuffix, compressedBytes),
           "keep the compressed and secured copy unchanged on a collision", copyError);
-    const auto combinedOperation = UacF7::Operation::CopyCompressedSecurity;
+    const auto combinedOperation = Uac::Operation::CopyCompressedSecurity;
     auto compressedScope = scope;
-    compressedScope.operation = UacF7::Operation::CopyCompressed;
+    compressedScope.operation = Uac::Operation::CopyCompressed;
     auto combinedScope = compressedScope;
     combinedScope.operation = combinedOperation;
-    Check(UacF7::IsEligibleFileCopy(FILE_ATTRIBUTE_COMPRESSED, true, false, true) &&
-              !UacF7::IsEligibleFileCopy(FILE_ATTRIBUTE_COMPRESSED, true, true, true) &&
-              UacF7::IsFileCopy(combinedOperation) && UacF7::CopiesCompression(combinedOperation) &&
-              UacF7::CopiesSecurity(combinedOperation) && !compressedScope.Matches(combinedScope),
+    Check(Uac::IsEligibleFileCopy(FILE_ATTRIBUTE_COMPRESSED, true, false, true) &&
+              !Uac::IsEligibleFileCopy(FILE_ATTRIBUTE_COMPRESSED, true, true, true) &&
+              Uac::IsFileCopy(combinedOperation) && Uac::CopiesCompression(combinedOperation) &&
+              Uac::CopiesSecurity(combinedOperation) && !compressedScope.Matches(combinedScope),
           "require separate consent for the combined compression and security scope");
 
     PSECURITY_DESCRIPTOR labelDescriptor = nullptr;
@@ -6127,7 +6127,7 @@ int wmain(int argc, wchar_t** argv)
     Check(error == ERROR_REPARSE_TAG_INVALID && !Exists(moved + L"\\ordinary-as-link"),
           "the symbolic-link operation rejects an ordinary file", error);
 
-    error = UacDeleteLeaf::DeleteVerifiedLeaf(original.get(), expected, verifiedId, L"verified-\u6771\u4eac", UacF7::Operation::DeleteSymlink);
+    error = UacDeleteLeaf::DeleteVerifiedLeaf(original.get(), expected, verifiedId, L"verified-\u6771\u4eac", Uac::Operation::DeleteSymlink);
     Check(error == ERROR_REPARSE_TAG_INVALID && Exists(moved + L"\\verified-\u6771\u4eac"),
           "typed symbolic-link deletion rejects an ordinary file", error);
 
@@ -6225,14 +6225,14 @@ int wmain(int argc, wchar_t** argv)
                   HasContents(sentinel, content) && HasContents(dirTarget + L"\\sentinel.txt", content),
               "rename a Unicode directory link and preserve the link and its referent", error);
 
-        error = UacDeleteLeaf::DeleteVerifiedLeaf(original.get(), expected, renamedDirectoryLinkId, L"directory-link-\u4eac", UacF7::Operation::DeleteSymlink);
+        error = UacDeleteLeaf::DeleteVerifiedLeaf(original.get(), expected, renamedDirectoryLinkId, L"directory-link-\u4eac", Uac::Operation::DeleteSymlink);
         Check(error != ERROR_SUCCESS && DirectoryExists(dirTarget) && HasContents(sentinel, content),
               "typed file-link deletion refuses a directory symbolic link", error);
         error = UacDeleteLeaf::DeleteVerifiedLeaf(original.get(), expected, renamedDirectoryLinkId, L"directory-link-\u4eac",
-                                                UacF7::Operation::DeleteJunction);
+                                                Uac::Operation::DeleteJunction);
         Check(error == ERROR_REPARSE_TAG_INVALID && DirectoryExists(dirTarget) && HasContents(sentinel, content),
               "typed junction deletion rejects a directory symbolic link", error);
-        constexpr auto deleteDirectoryLink = UacF7::Operation::DeleteDirectorySymlink;
+        constexpr auto deleteDirectoryLink = Uac::Operation::DeleteDirectorySymlink;
         error = UacDeleteLeaf::DeleteVerifiedLeaf(original.get(), expected, renamedLinkId, L"symbolic-\u4eac", deleteDirectoryLink);
         Check(error == ERROR_NOT_SUPPORTED && Exists(linkTarget),
               "typed directory-link deletion refuses a file symbolic link", error);
@@ -6255,13 +6255,13 @@ int wmain(int argc, wchar_t** argv)
         error = UacDeleteLeaf::DeleteVerifiedLeaf(original.get(), expected, renamedLinkId, L"symbolic-\u4eac");
         Check(error == ERROR_REPARSE_TAG_INVALID && Exists(linkTarget),
               "ordinary deletion refuses a file symbolic link", error);
-        error = UacDeleteLeaf::DeleteVerifiedLeaf(original.get(), expected, verifiedId, L"symbolic-\u4eac", UacF7::Operation::DeleteSymlink);
+        error = UacDeleteLeaf::DeleteVerifiedLeaf(original.get(), expected, verifiedId, L"symbolic-\u4eac", Uac::Operation::DeleteSymlink);
         Check(error == ERROR_FILE_INVALID && Exists(linkTarget),
               "typed symbolic-link deletion rejects a stale source identity", error);
-        error = UacDeleteLeaf::DeleteVerifiedLeaf(original.get(), expected, renamedLinkId, L"symbolic-\u4eac", UacF7::Operation::DeleteSymlink);
+        error = UacDeleteLeaf::DeleteVerifiedLeaf(original.get(), expected, renamedLinkId, L"symbolic-\u4eac", Uac::Operation::DeleteSymlink);
         Check(error == ERROR_SUCCESS && !Exists(linkTarget) && HasContents(referent, content),
               "delete the Unicode link while its identity is held and preserve the linked file", error);
-        error = UacDeleteLeaf::DeleteVerifiedLeaf(original.get(), expected, renamedDanglingId, L"dangling-target", UacF7::Operation::DeleteSymlink);
+        error = UacDeleteLeaf::DeleteVerifiedLeaf(original.get(), expected, renamedDanglingId, L"dangling-target", Uac::Operation::DeleteSymlink);
         Check(error == ERROR_SUCCESS && !Exists(moved + L"\\dangling-target") && !Exists(moved + L"\\missing-referent"),
               "delete a dangling file link without requiring its target", error);
     }
@@ -6281,7 +6281,7 @@ int wmain(int argc, wchar_t** argv)
               !Exists(fixture + L"\\junction-renamed"),
           "directory link rename rejects the junction tag", error);
     error = UacDeleteLeaf::DeleteVerifiedLeaf(root.get(), junctionParent, junctionId, L"junction",
-                                            UacF7::Operation::DeleteDirectorySymlink);
+                                            Uac::Operation::DeleteDirectorySymlink);
     Check(error == ERROR_REPARSE_TAG_INVALID && DirectoryExists(fixture + L"\\junction"),
           "typed directory-link deletion refuses a junction", error);
 
@@ -6290,13 +6290,13 @@ int wmain(int argc, wchar_t** argv)
     FILE_BASIC_INFO before{};
     if (!metadataFile || !GetFileInformationByHandleEx(metadataFile.get(), FileBasicInfo, &before, sizeof(before)))
         return 2;
-    UacF7::MetadataChange metadata{};
+    Uac::MetadataChange metadata{};
     metadata.expectedAttributes = before.FileAttributes;
     metadata.attributes = FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM;
     metadata.created = 132224078450000000;
     metadata.accessed = 132224078460000000;
     metadata.modified = 132224078470000000;
-    const auto setMetadata = [&](const UacF7::MetadataChange& change, const FILE_ID_INFO& id) {
+    const auto setMetadata = [&](const Uac::MetadataChange& change, const FILE_ID_INFO& id) {
         return UacMetadataLeaf::SetVerifiedMetadata(original.get(), expected, id, L"verified-\u6771\u4eac", change);
     };
     error = setMetadata(metadata, targetId);
@@ -6321,7 +6321,7 @@ int wmain(int argc, wchar_t** argv)
           "one metadata request applies exact attributes and all three times", error);
     error = setMetadata(metadata, verifiedId);
     Check(error == ERROR_FILE_INVALID, "metadata rejects stale attributes instead of replacing them", error);
-    UacF7::MetadataChange timesOnly{};
+    Uac::MetadataChange timesOnly{};
     timesOnly.expectedAttributes = applied.FileAttributes;
     timesOnly.modified = metadata.modified + 10000000;
     error = setMetadata(timesOnly, verifiedId);
@@ -6333,7 +6333,7 @@ int wmain(int argc, wchar_t** argv)
               updated.LastAccessTime.QuadPart == applied.LastAccessTime.QuadPart &&
               updated.LastWriteTime.QuadPart == timesOnly.modified,
           "modify only last write time while keeping read-only and unspecified times", error);
-    UacF7::MetadataChange attrsOnly{};
+    Uac::MetadataChange attrsOnly{};
     attrsOnly.expectedAttributes = updated.FileAttributes;
     attrsOnly.attributes = FILE_ATTRIBUTE_NORMAL;
     error = setMetadata(attrsOnly, verifiedId);
@@ -6398,7 +6398,7 @@ int wmain(int argc, wchar_t** argv)
     if (!CreateDirectoryW(deleteDirectory.c_str(), nullptr) ||
         !WriteFixture(deleteChild, {1, 2, 3}) || !OpenIdentity(deleteDirectory, deleteDirectoryId, true))
         return 2;
-    constexpr auto removeDirectory = UacF7::Operation::DeleteDirectory;
+    constexpr auto removeDirectory = Uac::Operation::DeleteDirectory;
     error = UacDeleteLeaf::DeleteVerifiedLeaf(original.get(), expected, deleteDirectoryId, L"delete-dir-\u6771",
                                               removeDirectory);
     Check(error == ERROR_DIR_NOT_EMPTY && HasContents(deleteChild, {1, 2, 3}),
@@ -6604,7 +6604,7 @@ int wmain(int argc, wchar_t** argv)
               "rename a Unicode junction below a long path without changing its identity, data or target", junctionRename);
         if (junctionRename == ERROR_SUCCESS && afterJunction)
         {
-            constexpr auto deleteJunction = UacF7::Operation::DeleteJunction;
+            constexpr auto deleteJunction = Uac::Operation::DeleteJunction;
             const DWORD stale = UacDeleteLeaf::DeleteVerifiedLeaf(longParent.get(), expected, expected.file,
                                                                  L"junction-\u672c", deleteJunction);
             Check(stale == ERROR_FILE_INVALID && DirectoryExists(renamedJunction),
@@ -6677,7 +6677,7 @@ int wmain(int argc, wchar_t** argv)
         return 2;
     const DWORD longRename = UacRenameLeaf::RenameVerifiedFile(longParent.get(), expected, longId, L"source-\u65e5", L"target-\u672c");
     Check(longRename == ERROR_SUCCESS && !Exists(longSource) && Exists(longTarget), "rename exact Unicode leaf on a long path", longRename);
-    UacF7::MetadataChange longChange{};
+    Uac::MetadataChange longChange{};
     longChange.expectedAttributes = GetFileAttributesW(longTarget.c_str());
     longChange.attributes = FILE_ATTRIBUTE_ARCHIVE | FILE_ATTRIBUTE_HIDDEN;
     const DWORD longMetadata = UacMetadataLeaf::SetVerifiedMetadata(longParent.get(), expected, longId, L"target-\u672c", longChange);

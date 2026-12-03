@@ -1,0 +1,35 @@
+{
+  "name": "Collegamento di condivisione",
+  "description": "Dopo la conferma, carica un file su un servizio HTTPS configurato e mostra il collegamento restituito come testo e come codice QR.",
+  "commands": {
+    "ShareLink.share": "Condividi file...",
+    "ShareLink.configure": "Configura la condivisione dei file...",
+    "ShareLink.showQr": "Mostra il codice QR di condivisione"
+  },
+  "strings": {
+    "title": "Condividi file",
+    "needFile": "Selezionare o attivare un file da condividere.",
+    "needOneFile": "Condividere un solo file alla volta. Le cartelle e più file non vengono caricati.",
+    "foldersNotShared": "Le cartelle non vengono caricate.",
+    "endpointPrompt": "Indirizzo HTTPS",
+    "tokenPrompt": "Token Bearer",
+    "endpointInvalid": "Il servizio di condivisione deve essere un indirizzo https.",
+    "confirm": "Caricare questo file?\n\nFile:\n{0}\n\nServizio:\n{1}\n\nIl file resta su questo computer finché non viene confermato il caricamento.",
+    "uploading": "Caricamento di {0}",
+    "cancelled": "Il caricamento è stato annullato. Non è stato creato alcun collegamento.",
+    "failedNoLink": "Il caricamento non è riuscito. Non è stato creato alcun collegamento.\n\n{0}",
+    "responseNoLink": "Il servizio non ha restituito un collegamento https. Non è stato creato alcun collegamento.",
+    "success": "Il file è stato caricato. Copia il collegamento oppure mostralo come codice QR.",
+    "copied": "Il collegamento è stato copiato negli appunti.",
+    "qrSaved": "Codice QR",
+    "qrFailed": "Non è stato possibile aprire il codice QR.\n\n{0}",
+    "qrTooLong": "Il collegamento è troppo lungo per essere disegnato come codice QR. Può comunque essere copiato.",
+    "close": "Chiudi",
+    "copyLink": "Copia collegamento",
+    "configureSaved": "Il servizio di condivisione è stato salvato nelle impostazioni di questa estensione.",
+    "lastMissing": "Non c’è ancora un collegamento condiviso da mostrare.",
+    "serviceHelp": "Invia il file con POST come corpo della richiesta. Il nome va in X-File-Name e il token in Authorization: Bearer. La risposta è un campo JSON url oppure il collegamento https.",
+    "showQr": "Mostra codice QR",
+    "save": "Salva"
+  }
+}

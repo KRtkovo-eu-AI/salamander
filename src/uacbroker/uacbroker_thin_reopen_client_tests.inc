@@ -68,7 +68,7 @@ void CheckThinClientReopen(const Directory& source, const Directory& target, boo
     Directory from;
     if (!from.Open(source.File(root).c_str()) || !WriteByte(from.File(leaf), 0x67))
     { Check(false, "prepare isolated Unicode source for reopen"); return; }
-    UacF7::PreparedTransfer treePlan;
+    Uac::PreparedTransfer treePlan;
     if (!treePlan.PrepareTreePlan(sourceRoot, targetRoot))
     { Check(false, "prepare the actual planned tree scope"); return; }
     JobPipe pipe;
@@ -94,7 +94,7 @@ void CheckThinClientReopen(const Directory& source, const Directory& target, boo
     }
     DWORD status = ERROR_GEN_FAILURE;
     ListingReply listing{};
-    std::vector<UacF7::TreeCopySourceEntry> rows;
+    std::vector<Uac::TreeCopySourceEntry> rows;
     const bool planned = (externalLoss ? (checkTransportCrash ? pipe.OpenExternal() : pipe.OpenExternal(crashEventName.c_str(), crashMappingName.c_str())) :
         pipe.Open(nullptr, nullptr, Operation::FindContent, nullptr, false,
                   nullptr, failOverwriteHandoff, false, nullptr, lostSourceReply ? &lostHandle : nullptr)) &&
@@ -105,41 +105,41 @@ void CheckThinClientReopen(const Directory& source, const Directory& target, boo
     Check(planned, "plan and list actual source on the dispatcher pipe for reopen");
     if (!planned) return;
     auto handle = pipe.DetachClient();
-    auto job = UacF7::ThinClientPipeTestAccess::Adopt(handle.get(), treePlan);
+    auto job = Uac::ThinClientPipeTestAccess::Adopt(handle.get(), treePlan);
     (void)handle.release();
-    UacF7::MoveFileIdentity rootIdentity{};
+    Uac::MoveFileIdentity rootIdentity{};
     rootIdentity.serial = from.identity.file.VolumeSerialNumber;
     std::memcpy(rootIdentity.id, from.identity.file.FileId.Identifier, sizeof(rootIdentity.id));
-    UacF7::PreparedLeaf listed;
-    UacF7::PreparedTransfer createRoot;
+    Uac::PreparedLeaf listed;
+    Uac::PreparedTransfer createRoot;
     if (!job->PrepareTreeSource({}, rootIdentity, rows.front(), listed) ||
         !createRoot.Prepare(sourceRoot, targetRoot, 0, Operation::CopyDirectoryEntry))
     { Check(false, "prepare listed source and target root for reopen"); return; }
     const auto createdRoot = createRoot.Execute(nullptr, nullptr, job.get());
     if (createdRoot.error || createdRoot.unknown || job->NeedsTreeRoot())
     { Check(false, "create planned root before reopening a target"); return; }
-    UacF7::PreparedTransfer request;
-    UacF7::ThinCopySession thin;
+    Uac::PreparedTransfer request;
+    Uac::ThinCopySession thin;
     if (!request.Prepare(sourcePath, targetPath, 1, Operation::Copy, &listed) ||
         !thin.TakePlanned(job, request))
     { Check(false, "take actual planned client session for reopen"); return; }
     auto cancelledEvent = Adopt(CreateEventW(nullptr, TRUE, TRUE, nullptr));
     if (!cancelledEvent) { Check(false, "create cancellation fixture"); return; }
-    const auto cancelled = thin.Open(nullptr, request, UacF7::ThinOpenKind::Source, false, false, nullptr,
-                                     UacF7::ThinOpenedSource{}, UacF7::ThinCancelEvent{cancelledEvent.get()});
+    const auto cancelled = thin.Open(nullptr, request, Uac::ThinOpenKind::Source, false, false, nullptr,
+                                     Uac::ThinOpenedSource{}, Uac::ThinCancelEvent{cancelledEvent.get()});
     Check(cancelled.error == ERROR_CANCELLED && !cancelled.unknown && thin.IsOpen(),
           "signalled cancellation stops before the broker request");
     HANDLE invalidEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!invalidEvent || !CloseHandle(invalidEvent)) { Check(false, "create invalid cancellation fixture"); return; }
-    const auto invalid = thin.Open(nullptr, request, UacF7::ThinOpenKind::Source, false, false, nullptr,
-                                   UacF7::ThinOpenedSource{}, UacF7::ThinCancelEvent{invalidEvent});
+    const auto invalid = thin.Open(nullptr, request, Uac::ThinOpenKind::Source, false, false, nullptr,
+                                   Uac::ThinOpenedSource{}, Uac::ThinCancelEvent{invalidEvent});
     Check(invalid.error == ERROR_INVALID_HANDLE && !invalid.unknown && thin.IsOpen(),
           "invalid cancellation handle stops before the broker request");
     if (copyAttributes)
     {
-        for (auto kind : {UacF7::ThinOpenKind::Source, UacF7::ThinOpenKind::TargetProbe,
-                          UacF7::ThinOpenKind::TargetRetry, UacF7::ThinOpenKind::TargetReopenWrite,
-                          UacF7::ThinOpenKind::Discard, UacF7::ThinOpenKind::Release})
+        for (auto kind : {Uac::ThinOpenKind::Source, Uac::ThinOpenKind::TargetProbe,
+                          Uac::ThinOpenKind::TargetRetry, Uac::ThinOpenKind::TargetReopenWrite,
+                          Uac::ThinOpenKind::Discard, Uac::ThinOpenKind::Release})
         {
             const auto denied = thin.Open(nullptr, request, kind, asynchronous, true, nullptr);
             Check(denied.error == ERROR_NOT_SUPPORTED && !denied.unknown && thin.IsOpen(),
@@ -153,7 +153,7 @@ void CheckThinClientReopen(const Directory& source, const Directory& target, boo
             reachedCrash = WaitForSingleObject(crashReady.get(), 10000) == WAIT_OBJECT_0;
             crashed = pipe.CrashExternal();
         });
-    const auto opened = thin.Open(nullptr, request, UacF7::ThinOpenKind::Source, false, false, nullptr);
+    const auto opened = thin.Open(nullptr, request, Uac::ThinOpenKind::Source, false, false, nullptr);
     if (killer.joinable()) killer.join();
     if (crashValue) { lostHandle = *crashValue; crashView.reset(); crashValue = nullptr; }
     auto input = Adopt(opened.file);
@@ -178,7 +178,7 @@ void CheckThinClientReopen(const Directory& source, const Directory& target, boo
     {
         if (expectBudget)
         {
-            UacF7::MoveFileIdentity unused{};
+            Uac::MoveFileIdentity unused{};
             const DWORD control = thin.ReleaseTarget(request, unused);
             Check(opened.error == ERROR_NOT_ENOUGH_QUOTA && !opened.unknown && !input && thin.IsOpen() &&
                   !lostHandle && control == ERROR_FILE_INVALID && HasByte(sourcePath, 0x67) && IsAbsent(targetPath),
@@ -199,21 +199,21 @@ void CheckThinClientReopen(const Directory& source, const Directory& target, boo
     }
     if (opened.error || opened.unknown || !input)
     { Check(false, "open verified source through actual client"); return; }
-    const auto initialKind = overwrite ? UacF7::ThinOpenKind::TargetOverwrite : UacF7::ThinOpenKind::TargetCreate;
+    const auto initialKind = overwrite ? Uac::ThinOpenKind::TargetOverwrite : Uac::ThinOpenKind::TargetCreate;
     if (overwrite && (!WriteByte(targetPath, 0x31) || !WriteByte(targetPath + L":data", 0x32)))
     { Check(false, "prepare actual-client overwrite including ADS"); return; }
-    UacF7::ThinScanEvidence scan{};
+    Uac::ThinScanEvidence scan{};
     if (overwrite)
     {
         auto metadata = Adopt(CreateFileW(targetPath.c_str(), FILE_READ_ATTRIBUTES,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr));
-        scan.kind = UacF7::ThinScanEvidence::Kind::Revision;
+        scan.kind = Uac::ThinScanEvidence::Kind::Revision;
         if (!metadata || UacZipUpdate::ReadRevision(metadata.get(), scan.revision))
         { Check(false, "capture actual-client deferred evidence"); return; }
     }
     const auto cancelledCreate = thin.Open(nullptr, request, initialKind, asynchronous, false,
-                                           nullptr, UacF7::ThinOpenedSource{input.get()},
-                                           UacF7::ThinCancelEvent{cancelledEvent.get()}, overwrite ? &scan : nullptr);
+                                           nullptr, Uac::ThinOpenedSource{input.get()},
+                                           Uac::ThinCancelEvent{cancelledEvent.get()}, overwrite ? &scan : nullptr);
     Check(cancelledCreate.error == ERROR_CANCELLED && !cancelledCreate.unknown &&
           cancelledCreate.file == INVALID_HANDLE_VALUE && thin.IsOpen() &&
           (overwrite ? HasByte(targetPath, 0x31) && HasByte(targetPath + L":data", 0x32) : IsAbsent(targetPath)),
@@ -222,14 +222,14 @@ void CheckThinClientReopen(const Directory& source, const Directory& target, boo
     {
         ++scan.revision.size;
         const auto rejected = thin.Open(nullptr, request, initialKind, asynchronous, false,
-            nullptr, UacF7::ThinOpenedSource{input.get()}, {}, &scan);
+            nullptr, Uac::ThinOpenedSource{input.get()}, {}, &scan);
         Check(rejected.error == ERROR_REVISION_MISMATCH && !rejected.unknown &&
               rejected.file == INVALID_HANDLE_VALUE && thin.IsOpen() && HasByte(targetPath, 0x31) &&
               HasByte(targetPath + L":data", 0x32), "stale conflict evidence preserves target and keeps session");
         --scan.revision.size;
     }
     const auto created = thin.Open(nullptr, request, initialKind, asynchronous, copyAttributes,
-                                   nullptr, UacF7::ThinOpenedSource{input.get()}, {}, overwrite ? &scan : nullptr);
+                                   nullptr, Uac::ThinOpenedSource{input.get()}, {}, overwrite ? &scan : nullptr);
     auto output = Adopt(created.file);
     if (failOverwriteHandoff)
     {
@@ -282,19 +282,19 @@ void CheckThinClientReopen(const Directory& source, const Directory& target, boo
         Check(SetFilePointerEx(output.get(), offset, nullptr, FILE_BEGIN) != FALSE,
               "set original synchronous file object's position");
     }
-    const auto busy = thin.Open(nullptr, request, UacF7::ThinOpenKind::TargetRetry, asynchronous, false,
-                                &created.targetIdentity, UacF7::ThinOpenedSource{input.get()});
+    const auto busy = thin.Open(nullptr, request, Uac::ThinOpenKind::TargetRetry, asynchronous, false,
+                                &created.targetIdentity, Uac::ThinOpenedSource{input.get()});
     auto busyHandle = Adopt(busy.file);
     Check(busy.error == ERROR_SHARING_VIOLATION && !busy.unknown && !busyHandle,
           "retry refuses while the original exclusive writer is still open");
     output.reset();
-    const auto missingIdentity = thin.Open(nullptr, request, UacF7::ThinOpenKind::TargetReopenWrite,
-        asynchronous, false, nullptr, UacF7::ThinOpenedSource{input.get()});
+    const auto missingIdentity = thin.Open(nullptr, request, Uac::ThinOpenKind::TargetReopenWrite,
+        asynchronous, false, nullptr, Uac::ThinOpenedSource{input.get()});
     Check(missingIdentity.error == ERROR_INVALID_PARAMETER && !missingIdentity.unknown &&
           missingIdentity.file == INVALID_HANDLE_VALUE && thin.IsOpen(),
           "write-only reopen requires the approved target identity");
-    const auto writeOnly = thin.Open(nullptr, request, UacF7::ThinOpenKind::TargetReopenWrite, asynchronous, false,
-                                    &created.targetIdentity, UacF7::ThinOpenedSource{input.get()});
+    const auto writeOnly = thin.Open(nullptr, request, Uac::ThinOpenKind::TargetReopenWrite, asynchronous, false,
+                                    &created.targetIdentity, Uac::ThinOpenedSource{input.get()});
     auto writeOnlyHandle = Adopt(writeOnly.file);
     LARGE_INTEGER writeOnlySize{};
     BYTE forbiddenByte = 0;
@@ -307,8 +307,8 @@ void CheckThinClientReopen(const Directory& source, const Directory& target, boo
                     asynchronous ? &forbiddenIo : nullptr) && GetLastError() == ERROR_ACCESS_DENIED,
           "fresh write-only reopen supports size check but denies content read");
     writeOnlyHandle.reset();
-    const auto metadata = thin.Open(nullptr, request, UacF7::ThinOpenKind::TargetProbe, false, false,
-                                    nullptr, UacF7::ThinOpenedSource{input.get()});
+    const auto metadata = thin.Open(nullptr, request, Uac::ThinOpenKind::TargetProbe, false, false,
+                                    nullptr, Uac::ThinOpenedSource{input.get()});
     auto metadataHandle = Adopt(metadata.file);
     FILETIME modified{};
     FILE_ATTRIBUTE_TAG_INFO tag{};
@@ -338,21 +338,21 @@ void CheckThinClientReopen(const Directory& source, const Directory& target, boo
           GetLastError() == ERROR_ACCESS_DENIED,
           "target probe cannot delete the existing file");
     metadataHandle.reset();
-    const auto cancelledRetry = thin.Open(nullptr, request, UacF7::ThinOpenKind::TargetRetry, asynchronous, false,
-                                          &created.targetIdentity, UacF7::ThinOpenedSource{input.get()},
-                                          UacF7::ThinCancelEvent{cancelledEvent.get()});
+    const auto cancelledRetry = thin.Open(nullptr, request, Uac::ThinOpenKind::TargetRetry, asynchronous, false,
+                                          &created.targetIdentity, Uac::ThinOpenedSource{input.get()},
+                                          Uac::ThinCancelEvent{cancelledEvent.get()});
     Check(cancelledRetry.error == ERROR_CANCELLED && !cancelledRetry.unknown &&
           cancelledRetry.file == INVALID_HANDLE_VALUE && HasByte(targetPath, 0x67) && thin.IsOpen(),
           "cancelled target retry preserves existing content and the job");
-    UacF7::MoveFileIdentity wrong = created.targetIdentity;
+    Uac::MoveFileIdentity wrong = created.targetIdentity;
     wrong.id[0] ^= 1;
-    const auto refused = thin.Open(nullptr, request, UacF7::ThinOpenKind::TargetRetry, asynchronous, false,
-                                   &wrong, UacF7::ThinOpenedSource{input.get()});
+    const auto refused = thin.Open(nullptr, request, Uac::ThinOpenKind::TargetRetry, asynchronous, false,
+                                   &wrong, Uac::ThinOpenedSource{input.get()});
     auto refusedHandle = Adopt(refused.file);
     Check(refused.error == ERROR_FILE_INVALID && !refused.unknown && !refusedHandle,
           "retry refuses an incorrect expected target identity");
-    const auto reopened = thin.Open(nullptr, request, UacF7::ThinOpenKind::TargetRetry, asynchronous, false,
-                                    &created.targetIdentity, UacF7::ThinOpenedSource{input.get()});
+    const auto reopened = thin.Open(nullptr, request, Uac::ThinOpenKind::TargetRetry, asynchronous, false,
+                                    &created.targetIdentity, Uac::ThinOpenedSource{input.get()});
     auto retried = Adopt(reopened.file);
     Check(!reopened.error && !reopened.unknown && retried, "retry opens the same verified target");
     if (reopened.error || reopened.unknown || !retried) return;
@@ -374,14 +374,14 @@ void CheckThinClientReopen(const Directory& source, const Directory& target, boo
 
     if (!MoveFileW(targetPath.c_str(), parkedPath.c_str()))
     { Check(false, "park the anchored target without removing its original identity"); return; }
-    const auto missing = thin.Open(nullptr, request, UacF7::ThinOpenKind::TargetRetry, asynchronous, false,
-                                   &created.targetIdentity, UacF7::ThinOpenedSource{input.get()});
+    const auto missing = thin.Open(nullptr, request, Uac::ThinOpenKind::TargetRetry, asynchronous, false,
+                                   &created.targetIdentity, Uac::ThinOpenedSource{input.get()});
     auto missingHandle = Adopt(missing.file);
     Check(missing.error == ERROR_FILE_NOT_FOUND && !missing.unknown && !missingHandle &&
           IsAbsent(targetPath) && HasByte(parkedPath, 0x67), "retry does not recreate a missing target");
     if (!WriteByte(targetPath, 0x72)) { Check(false, "create replacement fixture"); return; }
-    const auto replaced = thin.Open(nullptr, request, UacF7::ThinOpenKind::TargetRetry, asynchronous, false,
-                                    &created.targetIdentity, UacF7::ThinOpenedSource{input.get()});
+    const auto replaced = thin.Open(nullptr, request, Uac::ThinOpenKind::TargetRetry, asynchronous, false,
+                                    &created.targetIdentity, Uac::ThinOpenedSource{input.get()});
     auto replacedHandle = Adopt(replaced.file);
     Check(replaced.error == ERROR_FILE_INVALID && !replaced.unknown && !replacedHandle &&
           HasByte(targetPath, 0x72) && HasByte(parkedPath, 0x67),
@@ -393,8 +393,8 @@ void CheckThinClientReopen(const Directory& source, const Directory& target, boo
     Check(thin.DiscardTarget(request, created.targetIdentity) == ERROR_FILE_INVALID && HasByte(targetPath, 0x67),
           "released target is no longer eligible for privileged cleanup");
     if (!DeleteFileW(targetPath.c_str())) { Check(false, "reset released test target"); return; }
-    const auto next = thin.Open(nullptr, request, UacF7::ThinOpenKind::TargetCreate, asynchronous, false,
-                               nullptr, UacF7::ThinOpenedSource{input.get()});
+    const auto next = thin.Open(nullptr, request, Uac::ThinOpenKind::TargetCreate, asynchronous, false,
+                               nullptr, Uac::ThinOpenedSource{input.get()});
     auto nextHandle = Adopt(next.file);
     Check(!next.error && !next.unknown && nextHandle, "create another partial in the same verified scope");
     if (next.error || next.unknown || !nextHandle) return;

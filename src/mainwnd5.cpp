@@ -1,7 +1,7 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
-// CommentsTranslationProject: TRANSLATED
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Explain protected comparison state. | Document per-side consent and content identity. | #731 | GPT-6 |
 // | 2026-11-14 | Format comparison errors without interpreting input. | Preserve localized messages while avoiding format-string injection. | #731 | GPT-6 |
 // | 2026-11-10 | Hand off comparison activation before closing progress. | Keep a foreground comparison with its owner after UAC. | #731 | GPT-6.1 Sol |
@@ -18,7 +18,7 @@
 #include "cfgdlg.h"
 #include "dialogs.h"
 #include "common/widepath.h"
-#include "uacbroker/f7pilot.h"
+#include "uacbroker/uacoperations.h"
 
 void GetFileDateAndTimeFromPanel(DWORD validFileData, CPluginDataInterfaceEncapsulation* pluginData,
                                  const CFileData* f, BOOL isDir, SYSTEMTIME* st, BOOL* validDate,
@@ -315,15 +315,15 @@ public:
     // using its captured identity when available instead of widening the grant.
     DWORD RetryList(HWND owner, const std::wstring& path, std::vector<WIN32_FIND_DATAW>& entries)
     {
-        UacF7::MoveFileIdentity identity{};
-        const bool verified = UacF7::ListingSession::CaptureDirectoryIdentity(path, identity);
+        Uac::MoveFileIdentity identity{};
+        const bool verified = Uac::ListingSession::CaptureDirectoryIdentity(path, identity);
         if (!verified && !ContentRequested)
             return ERROR_ACCESS_DENIED;
         const DWORD authorized = AuthorizeJob(owner, path);
         return authorized ? authorized : Content.List(path, entries, verified ? &identity : nullptr);
     }
 
-    DWORD AuthorizeContent(HWND owner, const std::wstring& path, UacF7::PreparedLeaf& file)
+    DWORD AuthorizeContent(HWND owner, const std::wstring& path, Uac::PreparedLeaf& file)
     {
         if (!IsCurrent())
             return ERROR_INVALID_HANDLE;
@@ -347,7 +347,7 @@ public:
         return AuthorizeJob(owner, path);
     }
 
-    DWORD OpenContent(const std::wstring& path, ULONGLONG& size, UacF7::ArchiveRevision& revision)
+    DWORD OpenContent(const std::wstring& path, ULONGLONG& size, Uac::ArchiveRevision& revision)
     {
         if (!IsCurrent())
             return ERROR_INVALID_HANDLE;
@@ -356,7 +356,7 @@ public:
     }
 
     bool HasProtectedWork() const { return Listing || ContentRequested; }
-    UacF7::ListingSession& ContentSession() { return Content; }
+    Uac::ListingSession& ContentSession() { return Content; }
 
 private:
     // One comparison side owns one scoped read session. Preserve its start
@@ -372,7 +372,7 @@ private:
 
         if (Listing)
         {
-            UacF7::FindRootIdentity identity;
+            Uac::FindRootIdentity identity;
             const DWORD captured = Listing->CaptureFindRoot(Root, identity);
             if (captured)
                 return captured;
@@ -402,8 +402,8 @@ private:
     const bool CompareContents;
     const std::wstring Root;
     const ULONGLONG Generation;
-    UacF7::ListingSession* const Listing;
-    UacF7::ListingSession Content;
+    Uac::ListingSession* const Listing;
+    Uac::ListingSession Content;
     bool ContentRequested = false;
     DWORD ContentStartError = ERROR_SUCCESS;
 };
@@ -455,7 +455,7 @@ public:
     {
         if (!ProtectedSide)
             return ERROR_SUCCESS;
-        UacF7::ArchiveRevision revision;
+        Uac::ArchiveRevision revision;
         const DWORD opened = ProtectedSide->OpenContent(ProtectedPath, Size, revision);
         if (opened)
             return opened;
@@ -482,7 +482,7 @@ public:
         const DWORD count = static_cast<DWORD>(min(static_cast<ULONGLONG>(bytes), Size - Offset));
         while (received < count)
         {
-            const DWORD block = min(count - received, UacF7::archiveReadBlock);
+            const DWORD block = min(count - received, Uac::archiveReadBlock);
             const DWORD error = Content->ReadContent(Offset, buffer + received, block);
             if (error)
                 return error;
@@ -505,10 +505,10 @@ private:
     HANDLE File = INVALID_HANDLE_VALUE;
     CCompareDirectorySide* ProtectedSide = nullptr;
     std::wstring ProtectedPath;
-    UacF7::PreparedLeaf Identity;
+    Uac::PreparedLeaf Identity;
     ULONGLONG ExpectedSize = 0;
     FILETIME ExpectedWriteTime{};
-    UacF7::ListingSession* Content = nullptr;
+    Uac::ListingSession* Content = nullptr;
     ULONGLONG Size = 0;
     ULONGLONG Offset = 0;
 };

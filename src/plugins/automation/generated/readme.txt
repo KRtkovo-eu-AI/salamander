@@ -1,1 +1,2 @@
-V tomto adresari jsou jen automaticky generovane soubory.
+
+This directory contains only automatically generated files.

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-02 | Open a selected WSL distribution as a disk path. | Change Drive uses the same panel navigation as other disk roots. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-28 | Defer navigation confirmation until a resolved destination is available. | Allow in-root project navigation while keeping the central path gates authoritative. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-15 | Restart access probes when either panel array is reordered. | Preserve complete file and directory coverage across sort changes. | #731 | GPT-6 |
@@ -9,7 +10,6 @@
 // | 2026-11-11 | Initialize disk rows with the private data marker. | Leave archive and plugin rows on the released ABI. | #731 | GPT-6.1 Sol |
 // | 2026-11-10 | Initialize partial disk size state. | A new listing starts without an observed size. | #731 | GPT-6.1 Sol |
 // | 2026-11-07 | Render the verified broker listing through the existing disk panel. | Use exact wide names and keep preview providers out of protected listings. | | GPT-6.1 Sol (Codex) |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 
@@ -23,6 +23,7 @@
 #include "shellib.h"
 #include "pack.h"
 #include "drivelst.h"
+#include "wslnav.h"
 #include "snooper.h"
 #include "zip.h"
 #include "shiconov.h"
@@ -3668,6 +3669,13 @@ void CFilesWindow::ChangeDrive(char drive)
         case drvtMountPoint:
         {
             ChangePathToDisk(HWindow, (const char*)driveTypeParam);
+            free((char*)driveTypeParam);
+            return;
+        }
+
+        case drvtWsl:
+        {
+            OpenWslDistributionPath(this, HWindow, (const char*)driveTypeParam);
             free((char*)driveTypeParam);
             return;
         }

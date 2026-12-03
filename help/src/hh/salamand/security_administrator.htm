@@ -1,0 +1,113 @@
+﻿<!--
+| Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Document administrator access for file operations. | Explain UAC prompts, operation scope, and incomplete results. | | GPT-6 |
+-->
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<head>
+<title>Administrator Access for File Operations</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<link rel="stylesheet" type="text/css" href="../salamander_help.css" />
+<link rel="stylesheet" type="text/css" href="../salamander_help_shared.css" />
+</head>
+
+<body>
+<div id="help_page">
+<div class="header">Open Samandarin: Securing Files and Directories</div>
+<div class="page">
+<h1>Administrator Access for File Operations</h1>
+
+<p>Some files and directories cannot be accessed or changed with your usual
+Windows permissions. For supported local operations, Open Samandarin can ask
+Windows for administrator access when it is needed. The file manager itself
+continues to run with your usual permissions; a separate helper performs the
+necessary administrator steps.</p>
+
+<h3>Requesting administrator access</h3>
+<ol>
+<li>Start the operation as usual. If administrator access is available and
+needed, the operation may show an <b>Administrator</b> button with a shield,
+or a shield on its confirmation button.</li>
+<li>Choose that button to request access. If a new approval is needed, Windows
+displays its User Account Control (UAC) prompt. Review it and choose <b>Yes</b>
+to continue. Depending on your account, Windows may ask for administrator
+credentials; enter them only in the Windows prompt.</li>
+<li>Choose <b>No</b> in the Windows prompt or cancel the operation if you do not
+want to grant access. If the operation has already processed other items,
+those completed changes are not automatically undone.</li>
+</ol>
+
+<p>A shield on a file or directory icon indicates that an access check found a
+restriction for an operation on that item. It does not mean that every operation
+on the item requires administrator access or that administrator access will
+necessarily succeed. Checks are not available for every kind of path or item, so
+the absence of a shield does not guarantee access. A shield in a confirmation
+dialog indicates that the operation can request administrator access.</p>
+
+<h3>What an approval covers</h3>
+<p>Approval applies to the operation and paths for which access was requested;
+it does not give the file manager unrestricted administrator rights. A running
+operation can reuse an approved helper for later eligible items within its
+approved scope. A separate operation or a different kind of access can require
+another approval. Normal decisions, such as confirming a file overwrite, remain
+separate from the Windows prompt.</p>
+
+<p>When a protected directory is open in a panel, its live approved read session
+can be reused within its scope for navigation, refreshing the listing, calculating
+sizes, and opening eligible files in the internal viewer (<b>F3</b>). Reading a directory
+does not grant permission to change its contents. A copy, move, rename, delete,
+or other change may require separate approval. An external viewer, editor, or
+other application does not automatically inherit the panel's approved access.</p>
+
+<h3>Incomplete results and access denied</h3>
+<p>If access is declined or some items cannot be read, a size calculation or
+search can continue with the accessible items. The result is incomplete if any
+items are skipped. A directory size marked <b>&gt;=</b> is a lower bound: it
+includes the items that could be counted, but not necessarily all items in the
+directory. Check the Find log for locations or files that could not be searched.</p>
+
+<p>Windows can deny access even after an administrator approves the request.
+For example, the account may not have the necessary permission to a protected
+system object. Administrator approval does not change the object's owner or
+permissions and does not guarantee access. If a copy, move, or Recycle Bin
+operation reports that its outcome could not be confirmed, check both the source
+and destination before retrying.</p>
+
+<h3>Supported operations and limitations</h3>
+<p>Administrator access is available for eligible local file and directory
+operations, including supported copies and moves (<b>F5</b> and <b>F6</b>),
+permanent deletion (<b>Shift+Delete</b>), creating a directory (<b>F7</b>),
+renaming (<b>F2</b>), changing supported attributes and times, directory size
+calculation, Find, and internal viewing. Availability depends on the operation,
+path, file type and selected options. Network shares, mapped drives, and general
+plug-in operations are outside the supported administrator scope.</p>
+
+<p><b>Delete</b> uses the Windows Recycle Bin. For an eligible protected file,
+an administrator retry is available only when the operation can use the original
+user's Recycle Bin. A failed request does not automatically switch to permanent
+deletion. Check the original location and Recycle Bin if Windows cannot confirm
+the result.</p>
+
+<p>The built-in ZIP integration supports eligible protected archive reads and
+updates. Extraction to a protected destination and modification of an archive
+require their own applicable approval. Protected extraction is limited to 16 MiB
+per expanded file, 4,096 entries, 32 levels, and a 64 MiB serialized selection
+including file contents. These limits are not a general size limit for viewing
+protected files with <b>F3</b>.</p>
+
+<h4>See Also</h4>
+<p>
+<a href="basicwork_copy.htm">Copying Files and Directories</a><br />
+<a href="basicwork_move.htm">Moving Files and Directories</a><br />
+<a href="basicwork_delete.htm">Deleting Files and Directories</a><br />
+<a href="advwork_calcsize.htm">Calculating Directory Sizes</a><br />
+<a href="advwork_calcspace.htm">Calculating Occupied Space</a><br />
+<a href="basicwork_find.htm">Finding Files and Directories</a><br />
+<a href="basicwork_view.htm">Viewing Files</a><br />
+</p>
+
+</div>
+<div class="footer">&#169; 2023 Open Salamander Authors, Open Samandarin Authors</div>
+</div>
+</body>
+</html>

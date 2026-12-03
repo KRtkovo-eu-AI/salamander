@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Clarify scoped ZIP selection publication. | Explain destination identity and create-only behavior. | #731 | GPT-6 |
 // | 2026-11-15 | Explain ZIP selection validation. | Document the boundary between decoded entries and privileged publication. | | GPT-6 |
 // | 2026-11-08 | Validate and publish a bounded ZIP selection. | Bind every output component to a verified destination handle. | | GPT-6.1 Sol (Codex) |
@@ -15,7 +16,7 @@ inline constexpr wchar_t marker[] = L".samandarin-zip-selection";
 
 struct Entry
 {
-    UacF7::ZipSelectionEntry header;
+    Uac::ZipSelectionEntry header;
     std::wstring name;
     size_t offset;
     DWORD depth;
@@ -35,29 +36,29 @@ struct EntryNameLess
 // to precede their children and reject invalid or duplicate path components.
 inline DWORD Decode(const std::vector<BYTE>& bytes, std::vector<Entry>& entries)
 {
-    if (bytes.empty() || bytes.size() > UacF7::maxZipSelectionBytes)
+    if (bytes.empty() || bytes.size() > Uac::maxZipSelectionBytes)
         return ERROR_INVALID_DATA;
     std::set<std::pair<DWORD, std::wstring>, EntryNameLess> names;
     size_t offset = 0;
     while (offset < bytes.size())
     {
-        UacF7::ZipSelectionEntry header{};
-        if (entries.size() == UacF7::maxZipSelectionEntries || bytes.size() - offset < sizeof(header))
+        Uac::ZipSelectionEntry header{};
+        if (entries.size() == Uac::maxZipSelectionEntries || bytes.size() - offset < sizeof(header))
             return ERROR_INVALID_DATA;
         std::memcpy(&header, bytes.data() + offset, sizeof(header));
         offset += sizeof(header);
         if (!header.nameLength || header.nameLength > UacDirectoryLeaf::maxComponent ||
-            header.directory > 1 || header.size > UacF7::maxPilotCopyBytes ||
+            header.directory > 1 || header.size > Uac::maxBoundedCopyBytes ||
             (header.directory && header.size))
             return ERROR_INVALID_DATA;
 
         DWORD depth = 1;
-        if (header.parent != UacF7::zipSelectionRoot)
+        if (header.parent != Uac::zipSelectionRoot)
         {
             if (header.parent >= entries.size() || !entries[header.parent].header.directory)
                 return ERROR_INVALID_DATA;
             depth = entries[header.parent].depth + 1;
-            if (depth > UacF7::maxZipSelectionDepth)
+            if (depth > Uac::maxZipSelectionDepth)
                 return ERROR_INVALID_DATA;
         }
 
@@ -99,7 +100,7 @@ inline DWORD Publish(HANDLE root, const UacDirectoryLeaf::ParentIdentity& expect
         // rename still refuse late collisions, including in the new subtrees.
         for (const auto& entry : entries)
         {
-            if (entry.header.parent != UacF7::zipSelectionRoot)
+            if (entry.header.parent != Uac::zipSelectionRoot)
                 continue;
             if ((error = UacCopyLeaf::Detail::CheckCancelled(nullptr, connection, deadline)) != ERROR_SUCCESS)
                 return error;
@@ -121,7 +122,7 @@ inline DWORD Publish(HANDLE root, const UacDirectoryLeaf::ParentIdentity& expect
         parents.reserve(entries.size());
         for (const auto& entry : entries)
         {
-            HANDLE parent = entry.header.parent == UacF7::zipSelectionRoot ? root : parents[entry.header.parent].get();
+            HANDLE parent = entry.header.parent == Uac::zipSelectionRoot ? root : parents[entry.header.parent].get();
             error = UacCopyLeaf::Detail::CheckCancelled(nullptr, connection, deadline);
             HANDLE directory = nullptr;
             if (!error && entry.header.directory)

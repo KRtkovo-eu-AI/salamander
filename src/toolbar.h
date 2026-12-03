@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Expose the drive bar's cached WSL distribution list. | Installing or removing a distro can refresh the bar without a drive-letter change. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-04 | Pass the toolbar layout buffer size into Save. | Panel toolbars can now persist the full shared button catalog. | https://github.com/KRtkovo-eu-AI/salamander/issues/777 | Grok 4.7 |
 
 #pragma once
@@ -472,6 +473,7 @@ public:
     // pokud BuildData() jeste neprobehlo, vraci 0
     // lze pouzit pro rychlou detekci, zda nedoslo k nejake zmene dostupnosti cloud storages
     DWORD GetCachedCloudStoragesMask();
+    const char* GetCachedWslSignature();
 
 protected:
     virtual LRESULT WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam);

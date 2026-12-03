@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace UacF7 {
+namespace Uac {
 struct MoveFileIdentity { ULONGLONG serial = 0; BYTE id[16]{}; };
 enum class Operation { View, Other };
 struct PreparedLeaf {
@@ -35,8 +35,8 @@ struct CFoundFilesData {
     DWORD Attr = 0; CQuadWord Size{0, 0}; FILETIME LastWrite{}; bool IsDir = false, ProtectedOrigin = false;
     size_t ProtectedScope = 0; const char* Path = "C:\\x"; const char* Name = "file.txt";
     std::wstring PathW = L"C:\\x", NameW = L"file.txt";
-    std::shared_ptr<const UacF7::PreparedLeaf> FoundView;
-    std::shared_ptr<const UacF7::MoveFileIdentity> ProtectedListedIdentity;
+    std::shared_ptr<const Uac::PreparedLeaf> FoundView;
+    std::shared_ptr<const Uac::MoveFileIdentity> ProtectedListedIdentity;
     BOOL Set(const char*, const char*, const CQuadWord& size, DWORD attr, const FILETIME* time, BOOL dir) {
         Size = size; Attr = attr; LastWrite = *time; IsDir = dir != FALSE; return TRUE;
     }
@@ -72,17 +72,17 @@ static void AddFindLog(CGrepData*, DWORD, const char*, const char*) { ++logs; }
 static void RecordFindWatchdogResult(void*, int) {}
 static void RequestFindResultsRefresh(CGrepData*) {}
 @@ADD@@
-namespace UacF7 {
+namespace Uac {
 struct ListingSession {
     std::wstring root = L"C:\\x";
     int exactCalls = 0, viewerCalls = 0;
     const std::wstring& GetRoot() const { return root; }
-    bool PrepareExactFindViewer(const std::wstring&, DWORD, UacF7::PreparedLeaf&) {
+    bool PrepareExactFindViewer(const std::wstring&, DWORD, Uac::PreparedLeaf&) {
         ++exactCalls;
         if (throwIdentity) throw std::bad_alloc();
         return allowExact;
     }
-    DWORD PrepareViewer(const std::wstring& path, UacF7::PreparedLeaf&, DWORD) {
+    DWORD PrepareViewer(const std::wstring& path, Uac::PreparedLeaf&, DWORD) {
         ++viewerCalls;
         if (throwIdentity) throw std::bad_alloc();
         return failIdentity || path == root ? ERROR_ACCESS_DENIED : ERROR_SUCCESS;
@@ -91,9 +91,9 @@ struct ListingSession {
 }
 static void SalPathAppendW(std::wstring& path, const wchar_t* leaf) { path += L"\\"; path += leaf; }
 struct Publisher {
-    bool singleFile = false; unsigned scopeId = 1; UacF7::ListingSession session;
-    UacF7::ListingSession* borrowedSession = nullptr;
-    std::shared_ptr<const UacF7::PreparedLeaf> knownFile;
+    bool singleFile = false; unsigned scopeId = 1; Uac::ListingSession session;
+    Uac::ListingSession* borrowedSession = nullptr;
+    std::shared_ptr<const Uac::PreparedLeaf> knownFile;
     CGrepData* data = nullptr;
 @@ACTIVE_SESSION@@
 @@PUBLISH@@
@@ -114,14 +114,14 @@ struct FindProtectedQueue {
     CMaskGroup* receivedMasks = nullptr;
     std::wstring receivedPath, root;
     WIN32_FIND_DATAW receivedFile{};
-    std::shared_ptr<const UacF7::PreparedLeaf> known;
+    std::shared_ptr<const Uac::PreparedLeaf> known;
     BOOL recursive = TRUE;
     int rootLength = -1;
     bool scopeRecursive = true, hadFile = false;
     FindQueueResult AddPath(CGrepData* incoming, std::wstring itemPath, CMaskGroup* itemMasks,
                             BOOL itemRecursive, int itemRootLength, const std::shared_ptr<CFindIgnore>&,
                             const WIN32_FIND_DATAW* item, const std::wstring& itemRoot,
-                            std::shared_ptr<const UacF7::PreparedLeaf> itemKnown, bool itemScopeRecursive) {
+                            std::shared_ptr<const Uac::PreparedLeaf> itemKnown, bool itemScopeRecursive) {
         if (throwQueue) throw std::bad_alloc();
         ++calls;
         receivedSearch = incoming; receivedPath = std::move(itemPath); receivedMasks = itemMasks;
@@ -208,7 +208,7 @@ int main() {
     publisher.PublishCandidate(L"C:\\x", entry, nullptr);
     Check(list.rows.size() == 5 && list.rows[4]->ProtectedOrigin && list.rows[4]->FoundView,
           "successful identity preparation retains protected provenance and identity");
-    { WIN32_FIND_DATAW large = entry; large.nFileSizeLow = UacF7::maxViewerSnapshotBytes + 1;
+    { WIN32_FIND_DATAW large = entry; large.nFileSizeLow = Uac::maxViewerSnapshotBytes + 1;
       publisher.PublishCandidate(L"C:\\x", large, nullptr);
       Check(list.rows.back()->ProtectedOrigin && list.rows.back()->FoundView &&
             list.rows.back()->Size.LoDWord == large.nFileSizeLow,
@@ -219,7 +219,7 @@ int main() {
             list.rows.back()->Size.HiDWord == 1,
             "protected Refine retains an identity for files larger than 4 GiB"); }
     {
-        UacF7::MoveFileIdentity expected{}; expected.serial=3; expected.id[0]=7;
+        Uac::MoveFileIdentity expected{}; expected.serial=3; expected.id[0]=7;
         CDuplicateCandidates candidates; duplicateContent=true;
         publisher.PublishCandidate(L"C:\\x",entry,&candidates,&expected);
         Check(candidates.rows.size()==1 && candidates.rows[0]->ProtectedListedIdentity &&
@@ -236,13 +236,13 @@ int main() {
         Check(!list.rows.back()->FoundView && list.rows.back()->ProtectedOrigin,
               "all bytes of the file identity are checked");
     }
-    { publisher.singleFile = true; publisher.knownFile = std::make_shared<UacF7::PreparedLeaf>();
+    { publisher.singleFile = true; publisher.knownFile = std::make_shared<Uac::PreparedLeaf>();
       const auto known = publisher.knownFile; const int before = publisher.session.exactCalls;
       publisher.PublishCandidate(L"C:\\x", entry, nullptr);
       Check(list.rows.back()->FoundView == known && publisher.session.exactCalls == before,
             "a previously captured exact-file identity is reused");
       publisher.knownFile.reset(); publisher.singleFile = false; }
-    { UacF7::ListingSession borrowed; publisher.borrowedSession = &borrowed;
+    { Uac::ListingSession borrowed; publisher.borrowedSession = &borrowed;
       const int before = publisher.session.viewerCalls;
       publisher.PublishCandidate(L"C:\\x", entry, nullptr);
       Check(list.rows.back()->FoundView && borrowed.viewerCalls == 1 && publisher.session.viewerCalls == before,
@@ -255,7 +255,7 @@ int main() {
     Check(continued, "F3 allows a protected result with a captured identity into the verified controller");
     continued = false; WithGuard(nullptr, &list, 4, continued);
     Check(!continued && messages == 2, "View With fails before presenting a pathname-only handler");
-    { auto boundary = *list.rows[4]; boundary.Size = CQuadWord(UacF7::maxViewerSnapshotBytes, 0);
+    { auto boundary = *list.rows[4]; boundary.Size = CQuadWord(Uac::maxViewerSnapshotBytes, 0);
       continued = false; F3Guard(nullptr, &boundary, continued);
       Check(continued && messages == 2, "F3 permits a protected snapshot exactly at the size limit");
       continued = false; F3Guard(nullptr, list.rows[5], continued);
@@ -306,14 +306,14 @@ int main() {
             !contentReads && !tagReads && !probeReads,
             "queue allocation failure marks the result incomplete without pathname reads");
       throwQueue = false; }
-    { auto* retained = list.rows[0]; retained->ProtectedListedIdentity = std::make_shared<UacF7::MoveFileIdentity>();
+    { auto* retained = list.rows[0]; retained->ProtectedListedIdentity = std::make_shared<Uac::MoveFileIdentity>();
       const auto identity = retained->ProtectedListedIdentity; data.Refine = 2; const size_t before = list.rows.size();
       PublishRefined(&data, retained, FALSE);
       Check(list.rows.size() == before + 1 && list.rows.back()->ProtectedOrigin && !list.rows.back()->FoundView &&
             list.rows.back()->ProtectedListedIdentity == identity,
             "actual Subtract publication preserves listed identity and protected provenance"); }
     { auto* retained = list.rows[4]; data.Refine = 1; const auto identity = retained->FoundView;
-      retained->ProtectedListedIdentity = std::make_shared<UacF7::MoveFileIdentity>();
+      retained->ProtectedListedIdentity = std::make_shared<Uac::MoveFileIdentity>();
       const auto listed = retained->ProtectedListedIdentity;
       PublishRefined(&data, retained, TRUE);
       Check(list.rows.back()->ProtectedOrigin && list.rows.back()->FoundView == identity &&
@@ -338,23 +338,23 @@ int main() {
     { FakeList rows; activeList = &rows; CFindDialog dialog; dialog.FoundFilesListView = &rows;
       auto* a = new CFoundFilesData; auto* b = new CFoundFilesData;
       a->ProtectedOrigin = b->ProtectedOrigin = true;
-      a->FoundView = std::make_shared<UacF7::PreparedLeaf>(); b->FoundView = std::make_shared<UacF7::PreparedLeaf>();
+      a->FoundView = std::make_shared<Uac::PreparedLeaf>(); b->FoundView = std::make_shared<Uac::PreparedLeaf>();
       rows.rows = {a, b}; dialog.OnHideDuplicateNamesSorted(2);
       Check(rows.rows.size() == 2, "actual dedup retains different captured identities at the same path"); }
     { FakeList rows; activeList = &rows; CFindDialog dialog; dialog.FoundFilesListView = &rows;
       auto* a = new CFoundFilesData; auto* b = new CFoundFilesData;
-      a->ProtectedOrigin = b->ProtectedOrigin = true; a->FoundView = std::make_shared<UacF7::PreparedLeaf>(); b->FoundView = a->FoundView;
+      a->ProtectedOrigin = b->ProtectedOrigin = true; a->FoundView = std::make_shared<Uac::PreparedLeaf>(); b->FoundView = a->FoundView;
       rows.rows = {a, b}; dialog.OnHideDuplicateNamesSorted(2);
       Check(rows.rows.size() == 1 && rows.rows[0]->ProtectedOrigin && rows.rows[0]->FoundView,
             "actual dedup merges only equal shared protected identity"); }
     { FakeList rows; activeList = &rows; CFindDialog dialog; dialog.FoundFilesListView = &rows;
       auto* a = new CFoundFilesData; auto* b = new CFoundFilesData; auto* c = new CFoundFilesData;
-      a->ProtectedOrigin = c->ProtectedOrigin = true; a->FoundView = std::make_shared<UacF7::PreparedLeaf>(); c->FoundView = a->FoundView;
+      a->ProtectedOrigin = c->ProtectedOrigin = true; a->FoundView = std::make_shared<Uac::PreparedLeaf>(); c->FoundView = a->FoundView;
       rows.rows = {a, b, c}; dialog.OnHideDuplicateNamesSorted(3);
       Check(rows.rows.size() == 3, "an intervening incompatible result does not cause a nonadjacent merge"); }
     { FakeList rows; activeList = &rows; CFindDialog dialog; dialog.FoundFilesListView = &rows;
       auto* a = new CFoundFilesData; auto* b = new CFoundFilesData;
-      a->ProtectedOrigin = b->ProtectedOrigin = true; b->FoundView = std::make_shared<UacF7::PreparedLeaf>();
+      a->ProtectedOrigin = b->ProtectedOrigin = true; b->FoundView = std::make_shared<Uac::PreparedLeaf>();
       rows.rows = {a, b}; dialog.OnHideDuplicateNamesSorted(2);
       Check(rows.rows.size() == 2, "missing and captured protected identity never merge"); }
     { FakeList rows; activeList = &rows; CFindDialog dialog; dialog.FoundFilesListView = &rows;
@@ -365,8 +365,8 @@ int main() {
     { FakeList rows; activeList = &rows; CFindDialog dialog; dialog.FoundFilesListView = &rows;
       auto* a = new CFoundFilesData; auto* b = new CFoundFilesData;
       a->ProtectedOrigin = b->ProtectedOrigin = true;
-      auto first = std::make_shared<UacF7::MoveFileIdentity>();
-      auto second = std::make_shared<UacF7::MoveFileIdentity>();
+      auto first = std::make_shared<Uac::MoveFileIdentity>();
+      auto second = std::make_shared<Uac::MoveFileIdentity>();
       first->serial = second->serial = 3; first->id[0] = second->id[0] = 7;
       a->ProtectedListedIdentity = first; b->ProtectedListedIdentity = second;
       rows.rows = {a, b}; dialog.OnHideDuplicateNamesSorted(2);
@@ -374,13 +374,13 @@ int main() {
     { FakeList rows; activeList = &rows; CFindDialog dialog; dialog.FoundFilesListView = &rows;
       auto* a = new CFoundFilesData; auto* b = new CFoundFilesData;
       a->ProtectedOrigin = b->ProtectedOrigin = true;
-      a->ProtectedListedIdentity = std::make_shared<UacF7::MoveFileIdentity>();
+      a->ProtectedListedIdentity = std::make_shared<Uac::MoveFileIdentity>();
       rows.rows = {a, b}; dialog.OnHideDuplicateNamesSorted(2);
       Check(rows.rows.size() == 2, "known and unknown listed identities never merge"); }
     { FakeList rows; activeList = &rows; CFindDialog dialog; dialog.FoundFilesListView = &rows;
       auto* a = new CFoundFilesData; auto* b = new CFoundFilesData;
       a->ProtectedOrigin = b->ProtectedOrigin = true;
-      a->ProtectedListedIdentity = std::make_shared<UacF7::MoveFileIdentity>();
+      a->ProtectedListedIdentity = std::make_shared<Uac::MoveFileIdentity>();
       b->ProtectedListedIdentity = a->ProtectedListedIdentity;
       rows.rows = {a, b}; dialog.OnHideDuplicateNamesSorted(2);
       Check(rows.rows.size() == 1 && rows.rows[0]->ProtectedListedIdentity,

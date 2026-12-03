@@ -1,0 +1,38 @@
+{
+  "name": "文件夹计划",
+  "description": "先预览文件夹将如何重组，再通过程序自带的文件操作应用已复查的移动，并保留一份中断后仍可核对的计划。",
+  "commands": {
+    "FolderPlan.preview": "预览文件夹计划...",
+    "FolderPlan.apply": "应用文件夹计划...",
+    "FolderPlan.reconcile": "核对文件夹计划",
+    "FolderPlan.editRules": "编辑文件夹计划..."
+  },
+  "strings": {
+    "title": "文件夹计划",
+    "rulesPrompt": "每行一条映射：pattern=folder。文件会保留原来的名称。例如：*.jpg=Photos",
+    "rulesSaved": "文件夹计划已保存。",
+    "rulesInvalid": "有一条映射无效。请检查第 {0} 行。",
+    "needPanels": "请在活动面板中打开源位置，并在另一个面板中打开目标位置。",
+    "samePlace": "目标位置必须在源文件夹之外。",
+    "tooMany": "源位置的文件超过 {0} 个。规划前请缩小文件夹范围。",
+    "noRules": "请先添加至少一条有效映射。",
+    "noMatches": "没有文件与这些映射相符。",
+    "previewIntro": "源: {0}\n目标: {1}\n可移动: {2}。已阻止: {3}。空文件夹会保留。",
+    "conflict": "冲突",
+    "exists": "目标已存在",
+    "reversible": "可还原",
+    "keepName": "计划的移动",
+    "apply": "应用",
+    "planBusy": "上一份计划仍有移动正在进行。请先核对那份计划，再应用另一份。",
+    "dirsFailed": "无法创建目标文件夹。没有移动任何文件。",
+    "applyFailed": "移动没有开始（{0}）。没有文件被报告为已移动。",
+    "applyStarted": "已移动: {0}\n未更改: {1}\n失败: {2}\n\n没有删除空的源文件夹。",
+    "planMissing": "没有找到文件夹计划。",
+    "reconcileBody": "已移动：{0}\n仍待处理：{1}\n缺失：{2}\n\n没有删除空的源文件夹。",
+    "close": "关闭",
+    "save": "保存",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "所选项目太多，无法规划。请少选一些，或取消选择以规划整个文件夹。",
+    "cancelledMove": "移动已取消。\n已移动: {0}\n未更改: {1}\n失败: {2}\n\n已经移走的文件留在新位置。"
+  }
+}

@@ -2,6 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Update and remove file-system rows by id. | PowerShell listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
+# | 2026-12-02 | Expose path file operations and icon lookup. | PowerShell extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
 # | 2026-11-06 | Bind SMX1 pipes to strict BOM-free UTF-8 streams. | Preserve Unicode wire payloads independently of the Windows console code page. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
 # | 2026-11-06 | Normalize shared viewer options across all five workers. | Invalid optional fields are omitted consistently while valid chrome options preserve their types. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
@@ -256,6 +258,47 @@ $fileOperations | Add-Member ScriptMethod Delete { (Invoke-Host -Method 'salaman
 $fileOperations | Add-Member ScriptMethod CreateDirectory { (Invoke-Host -Method 'salamander.fileOperations.createDirectory' -Arguments @{}).result }
 $fileOperations | Add-Member ScriptMethod Refresh { (Invoke-Host -Method 'salamander.fileOperations.refresh' -Arguments @{}).result }
 $fileOperations | Add-Member ScriptMethod Properties { (Invoke-Host -Method 'salamander.fileOperations.properties' -Arguments @{}).result }
+function ConvertTo-SalamatrixPathList {
+    param($Paths)
+    if ($Paths -is [string]) { return @($Paths) }
+    return @($Paths | ForEach-Object { [string]$_ })
+}
+$fileOperations | Add-Member ScriptMethod CopyPaths {
+    param($Paths, [string]$Destination)
+    Invoke-Host -Method 'salamander.fileOperations.copyPaths' -Arguments @{
+        paths = @(ConvertTo-SalamatrixPathList $Paths); destination = $Destination
+    }
+}
+$fileOperations | Add-Member ScriptMethod MovePaths {
+    param($Paths, [string]$Destination)
+    Invoke-Host -Method 'salamander.fileOperations.movePaths' -Arguments @{
+        paths = @(ConvertTo-SalamatrixPathList $Paths); destination = $Destination
+    }
+}
+$fileOperations | Add-Member ScriptMethod DeletePaths {
+    param($Paths, [bool]$Permanent = $false)
+    Invoke-Host -Method 'salamander.fileOperations.deletePaths' -Arguments @{
+        paths = @(ConvertTo-SalamatrixPathList $Paths); permanent = $Permanent
+    }
+}
+$fileOperations | Add-Member ScriptMethod RenamePath {
+    param([string]$Path, [string]$NewName)
+    $arguments = @{ path = $Path }
+    if ($PSBoundParameters.ContainsKey('NewName') -and $NewName) { $arguments.newName = $NewName }
+    Invoke-Host -Method 'salamander.fileOperations.renamePath' -Arguments $arguments
+}
+$fileOperations | Add-Member ScriptMethod CreateDirectoryPath {
+    param([string]$Path)
+    Invoke-Host -Method 'salamander.fileOperations.createDirectoryPath' -Arguments @{ path = $Path }
+}
+$icons = [pscustomobject]@{}
+$icons | Add-Member ScriptMethod Lookup {
+    param($Paths, [int]$Size = 16, [bool]$Fallback = $true)
+    $arguments = @{ size = $Size; fallback = $Fallback }
+    if ($Paths -is [string]) { $arguments.path = $Paths }
+    else { $arguments.paths = @(ConvertTo-SalamatrixPathList $Paths) }
+    Invoke-Host -Method 'salamander.icons.lookup' -Arguments $arguments
+}
 $fileSystem = [pscustomobject]@{}
 $fileSystem | Add-Member ScriptMethod AddItem {
     param([string]$Id, [string]$Name, [hashtable]$Options = @{})
@@ -268,6 +311,32 @@ $fileSystem | Add-Member ScriptMethod AddItems {
     [int](Invoke-Host -Method 'salamander.fileSystem.addItems' -Arguments @{
         items = @($Items)
     }).addedCount
+}
+$fileSystem | Add-Member ScriptMethod UpdateItem {
+    param([string]$Id, [string]$Name, [hashtable]$Options = @{})
+    $arguments = @{ id = $Id; name = $Name }
+    foreach ($key in $Options.Keys) { $arguments[$key] = $Options[$key] }
+    $result = Invoke-Host -Method 'salamander.fileSystem.updateItem' -Arguments $arguments
+    [bool]($result.updated -or $result.added)
+}
+$fileSystem | Add-Member ScriptMethod UpdateItems {
+    param([object[]]$Items)
+    $result = Invoke-Host -Method 'salamander.fileSystem.updateItems' -Arguments @{
+        items = @($Items)
+    }
+    [int]$result.updatedCount + [int]$result.addedCount
+}
+$fileSystem | Add-Member ScriptMethod RemoveItem {
+    param([string]$Id)
+    [bool](Invoke-Host -Method 'salamander.fileSystem.removeItem' -Arguments @{
+        id = $Id
+    }).removed
+}
+$fileSystem | Add-Member ScriptMethod RemoveItems {
+    param([string[]]$Ids)
+    [int](Invoke-Host -Method 'salamander.fileSystem.removeItems' -Arguments @{
+        ids = @($Ids)
+    }).removedCount
 }
 $sides = [pscustomobject]@{}
 $sides | Add-Member ScriptMethod ActiveTab {
@@ -591,6 +660,7 @@ $Salamander = [pscustomobject]@{
     commands = $commands
     storage = $storage
     file_operations = $fileOperations
+    icons = $icons
     file_system = $fileSystem
     sides = $sides
     left_side = $leftSide

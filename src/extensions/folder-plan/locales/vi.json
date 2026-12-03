@@ -1,0 +1,38 @@
+{
+  "name": "Kế hoạch thư mục",
+  "description": "Xem trước việc sắp xếp lại thư mục, áp dụng các lần di chuyển đã rà soát bằng thao tác tệp tích hợp, và giữ một kế hoạch có thể đối soát sau khi bị gián đoạn.",
+  "commands": {
+    "FolderPlan.preview": "Xem trước kế hoạch thư mục...",
+    "FolderPlan.apply": "Áp dụng kế hoạch thư mục...",
+    "FolderPlan.reconcile": "Đối soát kế hoạch thư mục",
+    "FolderPlan.editRules": "Sửa kế hoạch thư mục..."
+  },
+  "strings": {
+    "title": "Kế hoạch thư mục",
+    "rulesPrompt": "Mỗi dòng một ánh xạ: pattern=folder. Tệp giữ nguyên tên. Ví dụ: *.jpg=Photos",
+    "rulesSaved": "Đã lưu kế hoạch thư mục.",
+    "rulesInvalid": "Một ánh xạ không hợp lệ. Hãy kiểm tra dòng {0}.",
+    "needPanels": "Hãy mở nguồn trong ngăn đang hoạt động và đích trong ngăn còn lại.",
+    "samePlace": "Đích phải nằm ngoài thư mục nguồn.",
+    "tooMany": "Nguồn có hơn {0} tệp. Hãy thu hẹp thư mục trước khi lập kế hoạch.",
+    "noRules": "Hãy thêm ít nhất một ánh xạ hợp lệ trước.",
+    "noMatches": "Không có tệp nào khớp với các ánh xạ.",
+    "previewIntro": "Nguồn: {0}\nĐích: {1}\nSẵn sàng: {2}. Bị chặn: {3}. Thư mục trống được giữ lại.",
+    "conflict": "Xung đột",
+    "exists": "Đích đã tồn tại",
+    "reversible": "Có thể đảo ngược",
+    "keepName": "Lần di chuyển đã lập kế hoạch",
+    "apply": "Áp dụng",
+    "planBusy": "Một kế hoạch trước đó vẫn còn lần di chuyển đang thực hiện. Hãy đối soát kế hoạch đó trước khi áp dụng kế hoạch khác.",
+    "dirsFailed": "Không thể tạo thư mục đích. Không có tệp nào được di chuyển.",
+    "applyFailed": "Lần di chuyển không bắt đầu ({0}). Không có tệp nào được báo là đã di chuyển.",
+    "applyStarted": "Đã chuyển: {0}\nKhông đổi: {1}\nThất bại: {2}\n\nKhông xóa thư mục nguồn trống.",
+    "planMissing": "Không tìm thấy kế hoạch thư mục.",
+    "reconcileBody": "Đã chuyển: {0}\nVẫn đang chờ: {1}\nThiếu: {2}\n\nThư mục nguồn trống không bị xóa.",
+    "close": "Đóng",
+    "save": "Lưu",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "Phần chọn quá lớn để lập kế hoạch. Hãy chọn ít mục hơn, hoặc bỏ chọn để lập kế hoạch cho cả thư mục.",
+    "cancelledMove": "Đã hủy việc chuyển.\nĐã chuyển: {0}\nKhông đổi: {1}\nThất bại: {2}\n\nTệp đã chuyển vẫn ở chỗ mới."
+  }
+}

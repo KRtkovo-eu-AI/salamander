@@ -1,5 +1,7 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Link the administrator access help topic. | Make protected file operation guidance discoverable. | | GPT-6 |
+| 2026-12-03 | Index Branch View. | Make the topic available by name. | | GPT-6 (Codex) |
 | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
 -->
 <!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
@@ -12,6 +14,26 @@
 <OBJECT type="text/site properties">
 </OBJECT>
 <UL>
+	<LI> <OBJECT type="text/sitemap">
+		<param name="Name" value="Administrator Access">
+		<param name="Local" value="hh\salamand\security_administrator.htm">
+		</OBJECT>
+	<LI> <OBJECT type="text/sitemap">
+		<param name="Name" value="User Account Control (UAC)">
+		<param name="Local" value="hh\salamand\security_administrator.htm">
+		</OBJECT>
+	<LI> <OBJECT type="text/sitemap">
+		<param name="Name" value="UAC">
+		<param name="Local" value="hh\salamand\security_administrator.htm">
+		</OBJECT>
+	<LI> <OBJECT type="text/sitemap">
+		<param name="Name" value="Access Denied">
+		<param name="Local" value="hh\salamand\security_administrator.htm">
+		</OBJECT>
+	<LI> <OBJECT type="text/sitemap">
+		<param name="Name" value="Branch View">
+		<param name="Local" value="hh\salamand\navigating_branchview.htm">
+		</OBJECT>
 	<LI> <OBJECT type="text/sitemap">
 		<param name="Name" value="Dialog Box">
 		<param name="See Also" value="Dialog Box">

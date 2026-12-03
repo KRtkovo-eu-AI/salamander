@@ -6,7 +6,6 @@
 // | 2026-11-15 | Explain protected ZIP drag-and-drop limits. | Avoid transferring a scoped session to an unrelated operation. | #731 | GPT-6 |
 // | 2026-11-08 | Separate the directory timestamp criterion. | Keep the ordinary copy option check unchanged. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-05 | Persist Copy/Move transfer, conflict, and wait defaults with CCriteriaData. | Save options as defaults ignored the newer dialog settings. | https://github.com/KRtkovo-eu-AI/salamander/issues/734 | Composer |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

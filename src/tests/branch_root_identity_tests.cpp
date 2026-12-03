@@ -12,7 +12,7 @@ static void Check(bool ok, const char* label) { std::printf("%s: %s\n", ok ? "PA
 int wmain(int argc, wchar_t** argv)
 {
     if (argc != 2) return 2;
-    using UacF7::Operation;
+    using Uac::Operation;
     Check(SAM_UAC_PROTOCOL_VERSION == 44, "protocol version is 44");
     Check(UacListing::ValidVerifiedListingScope(Operation::CompareList, 0), "verified metadata comparison accepts root");
     Check(!UacListing::ValidVerifiedListingScope(Operation::CompareContent, 0) &&
@@ -26,7 +26,7 @@ int wmain(int argc, wchar_t** argv)
         FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     UacDirectoryLeaf::ParentIdentity before{};
     if (first == INVALID_HANDLE_VALUE || UacDirectoryLeaf::ReadParentIdentity(first, before)) return 4;
-    UacF7::MoveFileIdentity expected{}; expected.serial = before.file.VolumeSerialNumber;
+    Uac::MoveFileIdentity expected{}; expected.serial = before.file.VolumeSerialNumber;
     memcpy(expected.id, before.file.FileId.Identifier, sizeof(expected.id));
     Check(UacListing::MatchesListingIdentity(before, expected), "original opened root matches captured ID");
     CloseHandle(first);

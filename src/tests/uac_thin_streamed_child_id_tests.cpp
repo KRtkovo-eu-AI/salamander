@@ -179,7 +179,7 @@ int wmain(int argc, wchar_t** argv)
                     result = UacListing::CaptureChildId(caseHandle, L"aCase.txt", false, sentinel, unchanged);
                     Check(result == ERROR_DUP_NAME && Sentinel(sentinel, unchanged),
                           "ordinary identity scan rejects ambiguous case-folded names");
-                    UacF7::ArchiveRevision revision{};
+                    Uac::ArchiveRevision revision{};
                     result = UacListing::CaptureChildRevision(caseHandle, L"aCase.txt", 0, revision);
                     Check(result == ERROR_DUP_NAME && revision.serial == 0 && revision.size == 0,
                           "overwrite revision scan rejects ambiguous case-folded names");

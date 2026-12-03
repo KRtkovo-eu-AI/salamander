@@ -81,7 +81,7 @@ struct TrackRows {
     }
     ~TrackRows() { liveListingRows -= rows; }
 };
-namespace UacF7 {
+namespace Uac {
 struct MoveFileIdentity { ULONGLONG serial = 0; BYTE id[16]{}; };
 struct FindRootIdentity { ULONGLONG serial = 0; FILE_ID_128 id{}; };
 struct PagedListingEntry { WIN32_FIND_DATAW data{}; BYTE id[16]{}; };
@@ -99,18 +99,18 @@ struct FakeSession {
     std::map<ULONGLONG, Cursor> cursors; ULONGLONG nextCursor = 1;
     bool IsOpen() const { return open; }
     std::wstring GetRoot() const { return L"C:\\root"; }
-    DWORD CaptureFindRoot(const std::wstring&, UacF7::FindRootIdentity& result, HANDLE) {
+    DWORD CaptureFindRoot(const std::wstring&, Uac::FindRootIdentity& result, HANDLE) {
         result.serial = 1; result.id.Identifier[0] = 1; return open ? ERROR_SUCCESS : ERROR_BROKEN_PIPE;
     }
-    bool GetPreparedFindRootIdentity(UacF7::MoveFileIdentity& identity) const { identity.serial = 1; identity.id[0] = 1; return open; }
-    DWORD OpenDirectoryCursor(const std::wstring& path, const UacF7::MoveFileIdentity& expected,
-                              UacF7::MoveFileIdentity& actual, ULONGLONG& lease, HANDLE) {
+    bool GetPreparedFindRootIdentity(Uac::MoveFileIdentity& identity) const { identity.serial = 1; identity.id[0] = 1; return open; }
+    DWORD OpenDirectoryCursor(const std::wstring& path, const Uac::MoveFileIdentity& expected,
+                              Uac::MoveFileIdentity& actual, ULONGLONG& lease, HANDLE) {
         ++lists; auto special = openErrors.find(path); if (special != openErrors.end()) return special->second;
         auto found = errors.find(path);
         if (found != errors.end()) return found->second;
         actual = expected; lease = nextCursor++; cursors.emplace(lease, Cursor{path, 0}); return ERROR_SUCCESS;
     }
-    DWORD NextDirectoryPage(ULONGLONG lease, std::vector<UacF7::PagedListingEntry>& out, bool& done, HANDLE) {
+    DWORD NextDirectoryPage(ULONGLONG lease, std::vector<Uac::PagedListingEntry>& out, bool& done, HANDLE) {
         auto it = cursors.find(lease); if (it == cursors.end()) return ERROR_INVALID_HANDLE;
         auto firstError = firstPageErrors.find(it->second.path);
         if (!it->second.next && firstError != firstPageErrors.end()) { const DWORD code = firstError->second; cursors.erase(it); return code; }
@@ -118,7 +118,7 @@ struct FakeSession {
         if (it->second.next && laterError != laterPageErrors.end()) { const DWORD code = laterError->second; cursors.erase(it); return code; }
         auto& source = entries[it->second.path];
         const size_t end = (std::min)(it->second.next + 64, source.size());
-        while (it->second.next < end) { UacF7::PagedListingEntry row{}; row.data=source[it->second.next++]; row.id[0]=1; out.push_back(row); }
+        while (it->second.next < end) { Uac::PagedListingEntry row{}; row.data=source[it->second.next++]; row.id[0]=1; out.push_back(row); }
         done = end == source.size(); if (done) cursors.erase(it);
         if (stopOnList) data->StopSearch = true;
         return ERROR_SUCCESS;
@@ -126,7 +126,7 @@ struct FakeSession {
     DWORD CloseDirectoryCursor(ULONGLONG lease) { cursors.erase(lease); return ERROR_SUCCESS; }
     DWORD OpenContent(const std::wstring&, ULONGLONG& size, FILETIME& modified, struct UacRevision&);
     DWORD CloseContent() { return closeError; }
-    DWORD List(const std::wstring& path, std::vector<WIN32_FIND_DATAW>& out, const UacF7::MoveFileIdentity* expected = nullptr) {
+    DWORD List(const std::wstring& path, std::vector<WIN32_FIND_DATAW>& out, const Uac::MoveFileIdentity* expected = nullptr) {
         if (expected) { legacyExpectedSeen = true; if (legacyRejectExpected) return ERROR_FILE_INVALID; }
         ++lists; out = entries[path];
         if (stopOnList) data->StopSearch = true;
@@ -137,7 +137,7 @@ struct UacRevision { ULONGLONG serial=0; BYTE fileId[16]{}; };
 DWORD FakeSession::OpenContent(const std::wstring&, ULONGLONG& size, FILETIME& modified, UacRevision&) {
     size = contentSize; modified = {}; if (stopOnOpen) data->StopSearch = true; return contentError;
 }
-namespace UacF7 { using ListingSession = FakeSession; using ArchiveRevision = UacRevision;
+namespace Uac { using ListingSession = FakeSession; using ArchiveRevision = UacRevision;
 struct PreparedLeaf { bool matches = true; bool MatchesReadSource(const UacRevision&) const { return matches; } }; }
 @@IDENTITY_MATCH@@
 struct CQuadWord { ULONGLONG Value = 0; };
@@ -159,17 +159,17 @@ struct Predicates {
     }
 };
 struct FindProtectedRequest {
-    CGrepData* data; FakeSession session; UacF7::PreparedLeaf capturedFile; std::shared_ptr<const UacF7::PreparedLeaf> knownFile; std::shared_ptr<CFindIgnore> ignoreSnapshot;
+    CGrepData* data; FakeSession session; Uac::PreparedLeaf capturedFile; std::shared_ptr<const Uac::PreparedLeaf> knownFile; std::shared_ptr<CFindIgnore> ignoreSnapshot;
     int rootLength = 0; bool includeSubDirs = true, singleFile = false, verifyCapturedFile = false, startOk = true; int starts = 0;
     HANDLE launchThread = nullptr; std::optional<Consent> consent; Predicates predicates;
     std::wstring path = L"C:\\root"; std::vector<std::pair<std::wstring, DWORD>> logs;
     std::vector<std::wstring> published; bool stopOnCandidate = false, closeOnCandidate = false, discardCandidates = false; size_t candidateCount = 0;
     explicit FindProtectedRequest(CGrepData& search) : data(&search) { session.data = data; }
     FakeSession& ActiveSession() { return session; }
-    UacF7::ListingSession* Process(CDuplicateCandidates* candidates) { (void)FindDuplicateContent(*data); Scan(path, 0, candidates); return nullptr; }
+    Uac::ListingSession* Process(CDuplicateCandidates* candidates) { (void)FindDuplicateContent(*data); Scan(path, 0, candidates); return nullptr; }
     bool Start() { ++starts; if (startOk) launchThread = reinterpret_cast<HANDLE>(1); return startOk; }
     void Log(const std::wstring& name, DWORD error, bool = false) { logs.emplace_back(name, error); }
-    void AddCandidate(const std::wstring& name, const WIN32_FIND_DATAW& entry, CDuplicateCandidates*, const UacF7::MoveFileIdentity* = nullptr) {
+    void AddCandidate(const std::wstring& name, const WIN32_FIND_DATAW& entry, CDuplicateCandidates*, const Uac::MoveFileIdentity* = nullptr) {
         ++candidateCount;
         if (!discardCandidates) published.push_back(name + L"\\" + entry.cFileName);
         if (stopOnCandidate) data->StopSearch = true;
@@ -374,16 +374,16 @@ int main() {
       Check(!scan.MatchFile(scan.path, file, size) && data.IncompleteReasons == FindIncompleteProtectedFailure &&
             scan.logs.size() == 1, "a changed content revision is not presented as a nonmatch"); }
     { CGrepData data; FindProtectedRequest scan(data); CQuadWord size{}; auto file = File(L"file");
-      UacF7::MoveFileIdentity identity{}; identity.id[0]=1;
+      Uac::MoveFileIdentity identity{}; identity.id[0]=1;
       Check(!scan.MatchFile(scan.path,file,size,&identity) && data.IncompleteReasons==FindIncompleteProtectedFailure &&
             scan.logs.size()==1 && scan.logs[0].second==ERROR_FILE_INVALID,
             "a same-size, same-time file with changed ID is rejected before content matching"); }
     { CGrepData data; FindProtectedRequest scan(data); CQuadWord size{}; auto file = File(L"file");
-      auto saved = std::make_shared<UacF7::PreparedLeaf>(); saved->matches = false; scan.knownFile = saved;
+      auto saved = std::make_shared<Uac::PreparedLeaf>(); saved->matches = false; scan.knownFile = saved;
       Check(!scan.MatchFile(scan.path,file,size) && data.IncompleteReasons==FindIncompleteProtectedFailure &&
             scan.logs.size()==1 && scan.logs[0].second==ERROR_FILE_INVALID,
             "refine rejects a replacement that differs from the saved protected identity"); }
-    { UacF7::MoveFileIdentity identity{}; UacF7::ArchiveRevision revision{}; identity.serial=7; identity.id[0]=4;
+    { Uac::MoveFileIdentity identity{}; Uac::ArchiveRevision revision{}; identity.serial=7; identity.id[0]=4;
       revision.serial=7; revision.fileId[0]=4;
       Check(FindListedIdentityMatches(&identity,revision), "matching identity allows the deferred content read");
       revision.fileId[0]=5;

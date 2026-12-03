@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-11-15 | Preserve malformed reparse rows for size scans. | Skip only that entry without following it or losing readable siblings. | #731 | GPT-6 |
 | 2026-11-15 | Explain protected listing page ownership. | Document cursor identity and pending I/O lifetime. | #731 | GPT-6 |
 | 2026-11-12 | Enumerate bounded identity-bearing directory pages. | Retain one verified handle, original row IDs and native short names. | #731 | GPT-6 (Codex) |
@@ -97,7 +98,7 @@ inline DWORD QueryError(NTSTATUS status)
 
 // Decode only the actual bytes returned by the kernel, never the unused tail.
 // `nextOffset` is zero for the last record; a dot entry is skipped explicitly.
-inline DWORD Decode(const BYTE* bytes, size_t size, size_t offset, UacF7::PagedListingEntry& entry,
+inline DWORD Decode(const BYTE* bytes, size_t size, size_t offset, Uac::PagedListingEntry& entry,
                     size_t& nextOffset, bool& skip, bool sizeScan = false)
 {
     entry = {};
@@ -164,12 +165,12 @@ public:
     PagedCursor(const PagedCursor&) = delete;
     PagedCursor& operator=(const PagedCursor&) = delete;
 
-    DWORD Open(HANDLE ownedDirectory, const UacF7::MoveFileIdentity* expected, UacF7::MoveFileIdentity& actual,
+    DWORD Open(HANDLE ownedDirectory, const Uac::MoveFileIdentity* expected, Uac::MoveFileIdentity& actual,
                bool sizeScan = false)
     {
         Close();
         const bool hasExpected = expected != nullptr;
-        const UacF7::MoveFileIdentity expectedValue = hasExpected ? *expected : UacF7::MoveFileIdentity{};
+        const Uac::MoveFileIdentity expectedValue = hasExpected ? *expected : Uac::MoveFileIdentity{};
         actual = {};
         if (!ownedDirectory || ownedDirectory == INVALID_HANDLE_VALUE)
             return ERROR_INVALID_HANDLE;
@@ -251,7 +252,7 @@ public:
 
     // Keep uncommitted rows local until the entire page has passed decoding.
     // A failed page closes the cursor instead of exposing a partial page.
-    DWORD Next(std::vector<UacF7::PagedListingEntry>& entries, bool& done)
+    DWORD Next(std::vector<Uac::PagedListingEntry>& entries, bool& done)
     {
         entries.clear();
         done = false;
@@ -264,9 +265,9 @@ public:
         }
         try
         {
-            std::vector<UacF7::PagedListingEntry> candidate;
-            candidate.reserve(UacF7::maxPagedListingEntries);
-            while (candidate.size() < UacF7::maxPagedListingEntries)
+            std::vector<Uac::PagedListingEntry> candidate;
+            candidate.reserve(Uac::maxPagedListingEntries);
+            while (candidate.size() < Uac::maxPagedListingEntries)
             {
                 if (!haveRows_)
                 {
@@ -295,7 +296,7 @@ public:
                     offset_ = 0;
                     haveRows_ = true;
                 }
-                UacF7::PagedListingEntry entry{};
+                Uac::PagedListingEntry entry{};
                 size_t next = 0;
                 bool skip = false;
                 const DWORD error = PagedDetail::Decode(reinterpret_cast<const BYTE*>(buffer_.get()), used_, offset_, entry, next, skip, sizeScan_);

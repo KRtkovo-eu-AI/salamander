@@ -1,0 +1,41 @@
+{
+  "name": "Pacchetto di consegna",
+  "description": "Controlla una cartella in base a una specifica riutilizzabile, crea un pacchetto di preparazione revisionato e scrive somme di controllo che si possono verificare in seguito.",
+  "commands": {
+    "DeliveryPackage.scan": "Controlla pacchetto di consegna...",
+    "DeliveryPackage.build": "Crea pacchetto di consegna...",
+    "DeliveryPackage.verify": "Verifica pacchetto di consegna",
+    "DeliveryPackage.editSpec": "Modifica specifica di consegna..."
+  },
+  "strings": {
+    "title": "Pacchetto di consegna",
+    "specPrompt": "Una regola per riga: name, output, pattern, required, unique oppure optional. Dopo pattern può seguire un formato facoltativo, ad esempio: optional: *.pdf pdf",
+    "specSaved": "La specifica di consegna è stata salvata.",
+    "specInvalid": "La specifica non è valida ({0}).",
+    "needFolder": "Aprire la cartella di origine nel pannello attivo.",
+    "scanTitle": "Riscontri",
+    "missing": "Mancante: {0}",
+    "conflict": "Conflitto: {0}",
+    "nameRule": "Regola del nome: {0}",
+    "formatRule": "Regola di formato: {0}",
+    "ready": "File che saranno inclusi nel pacchetto",
+    "nothingToCopy": "La specifica non ha selezionato alcun file.",
+    "buildRefused": "Il pacchetto non è stato creato perché il controllo ha trovato un problema.",
+    "pickFolder": "Scegliere la cartella che conterrà il pacchetto",
+    "destinationExists": "La cartella del pacchetto contiene già dei file. Scegliere un’altra posizione.",
+    "building": "Copia di {0}",
+    "incomplete": "Il pacchetto non è stato completato. L’elenco del contenuto non è stato scritto.",
+    "manifestWritten": "Il pacchetto e l’elenco delle somme di controllo sono stati scritti in:\n{0}",
+    "verifyMissing": "CONTENTS.txt non è stato trovato in questa cartella.",
+    "verifyOk": "Ogni file elencato corrisponde alla propria somma di controllo.",
+    "verifyMismatch": "Questi file mancano o non corrispondono:\n{0}",
+    "close": "Chiudi",
+    "save": "Salva",
+    "build": "Crea",
+    "summary": "Origine: {0}\nDestinazione: {1}\nFile: {2}. Problemi: {3}.",
+    "scanSummary": "File: {0}. Problemi: {1}.",
+    "moreItems": "Questo elenco è abbreviato. Tutti i {0} file fanno comunque parte del pacchetto.",
+    "tooMany": "La cartella contiene più di {0} file. Restringila prima dell'analisi.",
+    "selectionTruncated": "La selezione è troppo grande da analizzare. Seleziona meno elementi oppure annulla la selezione per analizzare l'intera cartella."
+  }
+}

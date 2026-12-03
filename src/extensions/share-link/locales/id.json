@@ -1,0 +1,35 @@
+{
+  "name": "Tautan Berbagi",
+  "description": "Mengunggah satu berkas yang sudah dikonfirmasi ke layanan HTTPS yang sudah dikonfigurasi, lalu menampilkan tautan yang dikembalikan sebagai teks dan kode QR.",
+  "commands": {
+    "ShareLink.share": "Bagikan berkas...",
+    "ShareLink.configure": "Konfigurasikan berbagi berkas...",
+    "ShareLink.showQr": "Tampilkan kode QR berbagi"
+  },
+  "strings": {
+    "title": "Bagikan berkas",
+    "needFile": "Pilih satu berkas untuk dibagikan, atau fokuskan berkas itu.",
+    "needOneFile": "Bagikan satu berkas setiap kali. Folder dan beberapa berkas tidak diunggah.",
+    "foldersNotShared": "Folder tidak diunggah.",
+    "endpointPrompt": "Alamat HTTPS",
+    "tokenPrompt": "Token Bearer",
+    "endpointInvalid": "Layanan berbagi harus berupa alamat https.",
+    "confirm": "Unggah berkas ini?\n\nBerkas:\n{0}\n\nLayanan:\n{1}\n\nBerkas tetap berada di komputer ini sampai Anda mengonfirmasi.",
+    "uploading": "Mengunggah {0}",
+    "cancelled": "Pengunggahan dibatalkan. Tidak ada tautan yang dibuat.",
+    "failedNoLink": "Pengunggahan gagal. Tidak ada tautan yang dibuat.\n\n{0}",
+    "responseNoLink": "Layanan tidak mengembalikan tautan https. Tidak ada tautan yang dibuat.",
+    "success": "Berkas sudah diunggah. Salin tautan, atau tampilkan sebagai kode QR.",
+    "copied": "Tautan disalin ke papan klip.",
+    "qrSaved": "Kode QR",
+    "qrFailed": "Kode QR tidak dapat dibuka.\n\n{0}",
+    "qrTooLong": "Tautan terlalu panjang untuk digambar sebagai kode QR. Tautan tetap dapat disalin.",
+    "close": "Tutup",
+    "copyLink": "Salin tautan",
+    "configureSaved": "Layanan berbagi disimpan di pengaturan ekstensi ini.",
+    "lastMissing": "Belum ada tautan berbagi yang dapat ditampilkan.",
+    "serviceHelp": "Kirim berkas dengan POST sebagai isi permintaan. Nama masuk ke X-File-Name dan token ke Authorization: Bearer. Balasan berupa bidang JSON url atau tautan https itu sendiri.",
+    "showQr": "Tampilkan kode QR",
+    "save": "Simpan"
+  }
+}

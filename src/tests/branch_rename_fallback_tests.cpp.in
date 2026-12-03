@@ -37,7 +37,7 @@ static DWORD ForcedRenameError=ERROR_SUCCESS,ForcedAttributesError=ERROR_SUCCESS
 static bool ExecutionUnknown=false,PrepareOrdinary=false,PrepareLink=false,PreparedDirectory=false;
 struct MSGBOXEX_PARAMS { HWND HParent; const char* Text; const char* Caption; UINT Flags; const char* AliasBtnNames; };
 static int SalMessageBoxEx(const MSGBOXEX_PARAMS*) { ++ConsentCalls; return ConsentAnswer; }
-namespace UacF7
+namespace Uac
 {
 struct PreparedLeaf
 {
@@ -95,7 +95,7 @@ class CFilesWindow {
 public:
  BOOL Branch=TRUE,Current=TRUE;HWND HWindow=NULL;Rows Storage,Empty;Rows* Files=&Storage;Rows* Dirs=&Empty;
  Visible VisibleItemsArray,VisibleItemsArraySurround;EditFacade QuickRenameWindow;FakeFS FS;
- UacF7::ListingSession* ProtectedListing=nullptr;
+ Uac::ListingSession* ProtectedListing=nullptr;
  char NextFocusName[32768]={};std::string Root;
  BOOL IsBranchView(){return Branch;}BOOL Is(int type){return type==ptDisk;}
  int GetCaretIndex(){return 0;}const char* GetPath(){return Root.c_str();}
@@ -154,7 +154,7 @@ static void CheckProtectedRenameController(HWND owner,const std::wstring& parent
 {
  using Consent=CFilesWindow::RenameDialogConsent;
  CFilesWindow panel;panel.Branch=FALSE;panel.HWindow=owner;panel.Storage.Count=1;
- UacF7::ListingSession listing;listing.Root=parent;panel.ProtectedListing=&listing;
+ Uac::ListingSession listing;listing.Root=parent;panel.ProtectedListing=&listing;
  auto& file=panel.Storage.Item;file.Parent=parent;
  const std::wstring source=L"source-\u6771.txt",target=L"renamed-\u017e.txt";
  BOOL change=FALSE,retry=FALSE;

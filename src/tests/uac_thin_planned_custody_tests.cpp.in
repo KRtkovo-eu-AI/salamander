@@ -43,7 +43,7 @@ public:
 };
 @@CUSTODY@@
 
-namespace UacF7 { using ::ThinCopySession; using ::TransferJobSession; using ::PreparedTransfer; }
+namespace Uac { using ::ThinCopySession; using ::TransferJobSession; using ::PreparedTransfer; }
 struct COperations {
     struct ThinCopyPlanAnchor { volatile LONG Claim = 0; };
     struct CopySourcePlan {

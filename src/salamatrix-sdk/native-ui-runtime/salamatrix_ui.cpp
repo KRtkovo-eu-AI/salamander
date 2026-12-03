@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Let an editable multiline box accept Enter. | Folder rules and delivery specifications are typed into the dialog, not only pasted. | https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -1427,7 +1429,11 @@ int WINAPI NativeDialog::ShowModal()
             classOrdinal = 0x0081; // EDIT
             style |= WS_BORDER;
             if (control->Multiline)
+            {
                 style |= ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL;
+                if (!control->ReadOnly)
+                    style |= ES_WANTRETURN;
+            }
             else
                 style |= ES_AUTOHSCROLL;
             if (control->ReadOnly)

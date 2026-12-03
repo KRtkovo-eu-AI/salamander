@@ -1,0 +1,41 @@
+{
+  "name": "Odovzdávací balík",
+  "description": "Skontroluje priečinok podľa znovupoužiteľnej špecifikácie, zostaví posúdený prípravný balík a zapíše kontrolné súčty na neskoršie overenie.",
+  "commands": {
+    "DeliveryPackage.scan": "Skontrolovať odovzdávací balík...",
+    "DeliveryPackage.build": "Zostaviť odovzdávací balík...",
+    "DeliveryPackage.verify": "Overiť odovzdávací balík",
+    "DeliveryPackage.editSpec": "Upraviť odovzdávaciu špecifikáciu..."
+  },
+  "strings": {
+    "title": "Odovzdávací balík",
+    "specPrompt": "Jedno pravidlo na riadok: name, output, pattern, required, unique alebo optional. Za pattern môže nasledovať voliteľný formát, napríklad: optional: *.pdf pdf",
+    "specSaved": "Odovzdávacia špecifikácia bola uložená.",
+    "specInvalid": "Špecifikácia nie je platná ({0}).",
+    "needFolder": "Otvorte zdrojový priečinok v aktívnom paneli.",
+    "scanTitle": "Zistenia",
+    "missing": "Chýba: {0}",
+    "conflict": "Konflikt: {0}",
+    "nameRule": "Pravidlo názvu: {0}",
+    "formatRule": "Pravidlo formátu: {0}",
+    "ready": "Súbory, ktoré sa zaradia do balíka",
+    "nothingToCopy": "Špecifikácia nevybrala žiadne súbory.",
+    "buildRefused": "Balík nebol zostavený, pretože kontrola našla problém.",
+    "pickFolder": "Vyberte priečinok, ktorý bude obsahovať balík",
+    "destinationExists": "Priečinok balíka už obsahuje súbory. Vyberte iné umiestnenie.",
+    "building": "Kopírovanie {0}",
+    "incomplete": "Balík nebol dokončený. Zoznam obsahu sa nezapísal.",
+    "manifestWritten": "Balík a zoznam kontrolných súčtov boli zapísané do:\n{0}",
+    "verifyMissing": "Súbor CONTENTS.txt sa v tomto priečinku nenašiel.",
+    "verifyOk": "Každý uvedený súbor sa zhoduje so svojím kontrolným súčtom.",
+    "verifyMismatch": "Tieto súbory chýbajú alebo sa nezhodujú:\n{0}",
+    "close": "Zavrieť",
+    "save": "Uložiť",
+    "build": "Zostaviť",
+    "summary": "Zdroj: {0}\nCieľ: {1}\nSúbory: {2}. Problémy: {3}.",
+    "scanSummary": "Súbory: {0}. Problémy: {1}.",
+    "moreItems": "Zoznam je skrátený. V balíku je aj tak všetkých {0} súborov.",
+    "tooMany": "Priečinok obsahuje viac než {0} súborov. Pred kontrolou ho zúžte.",
+    "selectionTruncated": "Výber je na kontrolu príliš veľký. Vyberte menej položiek, alebo výber zrušte a skontrolujte celý priečinok."
+  }
+}

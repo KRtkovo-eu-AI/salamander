@@ -16,7 +16,7 @@ def main():
     args = parser.parse_args()
     dialog = read('src/dialogs.cpp')
     pieces = {
-        'HEADER': str(ROOT / 'src/uacbroker/f7pilot.h').replace('\\', '/'),
+        'HEADER': str(ROOT / 'src/uacbroker/uacoperations.h').replace('\\', '/'),
         'EDITED': block(read('src/dialogs.h'), '    bool AnyAttributeEdited() const'),
         'READ_TIME': block(dialog, 'static bool ReadAttributeDialogTime('),
         'SHIELD': block(dialog, 'void CChangeAttrDialog::UpdateElevationShield('),

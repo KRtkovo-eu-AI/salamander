@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Accept file-system update and remove batches in the worker mock. | Listings publish changes by id. | | Grok 4.7 |
 
 #include "../precomp.h"
 #include <strsafe.h>
@@ -148,6 +150,18 @@ BOOL WINAPI WorkerHostDispatch(
         if (strstr(payloadJson, "__processruntime_event_error__") != NULL)
             std::fprintf(stderr, "Event Viewer script error: %s\n", payloadJson);
         response = "{\"ok\":true,\"result\":\"ok\"}";
+    }
+    else if (strstr(payloadJson, "salamander.fileSystem.updateItem") != NULL)
+    {
+        if (state != NULL)
+            ++state->FileSystemCalls;
+        response = "{\"ok\":true,\"updated\":true,\"updatedCount\":2,\"addedCount\":0}";
+    }
+    else if (strstr(payloadJson, "salamander.fileSystem.removeItem") != NULL)
+    {
+        if (state != NULL)
+            ++state->FileSystemCalls;
+        response = "{\"ok\":true,\"removed\":true,\"removedCount\":1}";
     }
     else if (strstr(payloadJson, "salamander.fileSystem.addItems") != NULL)
     {

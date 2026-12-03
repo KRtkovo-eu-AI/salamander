@@ -1,0 +1,35 @@
+{
+  "name": "Delingslenke",
+  "description": "Laster opp én bekreftet fil til en konfigurert HTTPS-tjeneste og viser den returnerte lenken som tekst og en QR-kode.",
+  "commands": {
+    "ShareLink.share": "Del fil...",
+    "ShareLink.configure": "Konfigurer fildeling...",
+    "ShareLink.showQr": "Vis QR-kode for deling"
+  },
+  "strings": {
+    "title": "Del fil",
+    "needFile": "Merk eller sett fokus på én fil som skal deles.",
+    "needOneFile": "Del én fil om gangen. Mapper og flere filer lastes ikke opp.",
+    "foldersNotShared": "Mapper lastes ikke opp.",
+    "endpointPrompt": "HTTPS-adresse",
+    "tokenPrompt": "Bearer-token",
+    "endpointInvalid": "Delingstjenesten må være en https-adresse.",
+    "confirm": "Last opp denne filen?\n\nFil:\n{0}\n\nTjeneste:\n{1}\n\nFilen blir på denne datamaskinen til du bekrefter.",
+    "uploading": "Laster opp {0}",
+    "cancelled": "Opplastingen ble avbrutt. Ingen lenke ble opprettet.",
+    "failedNoLink": "Opplastingen mislyktes. Ingen lenke ble opprettet.\n\n{0}",
+    "responseNoLink": "Tjenesten returnerte ikke en https-lenke. Ingen lenke ble opprettet.",
+    "success": "Filen ble lastet opp. Kopier lenken, eller vis den som QR-kode.",
+    "copied": "Lenken ble kopiert til utklippstavlen.",
+    "qrSaved": "QR-kode",
+    "qrFailed": "QR-koden kunne ikke åpnes.\n\n{0}",
+    "qrTooLong": "Lenken er for lang til å tegnes som en QR-kode. Den kan likevel kopieres.",
+    "close": "Lukk",
+    "copyLink": "Kopier lenke",
+    "configureSaved": "Delingstjenesten ble lagret i innstillingene for denne utvidelsen.",
+    "lastMissing": "Det finnes ingen delt lenke å vise ennå.",
+    "serviceHelp": "Send filen med POST som innhold. Navnet skal stå i X-File-Name og token i Authorization: Bearer. Svaret er et JSON-felt url eller selve https-lenken.",
+    "showQr": "Vis QR-kode",
+    "save": "Lagre"
+  }
+}

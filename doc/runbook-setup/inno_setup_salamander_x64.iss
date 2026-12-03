@@ -1,4 +1,6 @@
 ; | Date | Summary | Reason | Ticket | Model |
+; | 2026-12-02 | Offer Share Link, Delivery Package, and Folder Plan. | Install the PowerShell extensions with the PowerShell runtime. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
+; | 2026-12-02 | Package the Network Scanner extension and its host license. | Install the KillerScan.Engine-based panel with the PowerShell runtime. | | Grok 4.7 |
 ; | 2026-11-26 | Package the favorite badge for working directory history. | Make the corner star available in both themes. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 ; | 2026-11-26 | Show Extension Menu Builder 1.1.3 in the installer. | Keep the setup entry aligned with the extension manifest. | | Grok 4.7 |
 ; | 2026-11-20 | Generate the ownership inventory at installer compile time. | Validate the finished payload for both installer modes. |  | gpt-6.2-sol |
@@ -1625,7 +1627,11 @@ Name: "{app}\extensions\file-lock-inspector"
 Name: "{app}\extensions\process-explorer"
 Name: "{app}\extensions\hardware-monitor"
 Name: "{app}\extensions\event-viewer"
+Name: "{app}\extensions\network-scanner"
 Name: "{app}\extensions\json-viewer-nodejs"
+Name: "{app}\extensions\share-link"
+Name: "{app}\extensions\delivery-package"
+Name: "{app}\extensions\folder-plan"
 Name: "{app}\plugins\serviceexplorer"
 Name: "{app}\plugins\serviceexplorer\lang"
 Name: "{app}\plugins\splitcbn"
@@ -1929,7 +1935,11 @@ Source: "{#PayloadDir}\extensions\file-lock-inspector\*"; DestDir: "{app}\extens
 Source: "{#PayloadDir}\extensions\process-explorer\*"; DestDir: "{app}\extensions\process-explorer"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsPluginSelected('processexplorer')
 Source: "{#PayloadDir}\extensions\hardware-monitor\*"; DestDir: "{app}\extensions\hardware-monitor"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsPluginSelected('hardwaremonitor')
 Source: "{#PayloadDir}\extensions\event-viewer\*"; DestDir: "{app}\extensions\event-viewer"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsPluginSelected('eventviewer')
+Source: "{#PayloadDir}\extensions\network-scanner\*"; DestDir: "{app}\extensions\network-scanner"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsPluginSelected('networkscanner')
 Source: "{#PayloadDir}\extensions\json-viewer-nodejs\*"; DestDir: "{app}\extensions\json-viewer-nodejs"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsPluginSelected('jsonwebviewer')
+Source: "{#PayloadDir}\extensions\share-link\*"; DestDir: "{app}\extensions\share-link"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsPluginSelected('sharelink')
+Source: "{#PayloadDir}\extensions\delivery-package\*"; DestDir: "{app}\extensions\delivery-package"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsPluginSelected('deliverypackage')
+Source: "{#PayloadDir}\extensions\folder-plan\*"; DestDir: "{app}\extensions\folder-plan"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsPluginSelected('folderplan')
 Source: "{#PayloadDir}\plugins\extension-runtimes\javascriptruntime\javascriptruntime.spl"; DestDir: "{app}\plugins\extension-runtimes\javascriptruntime"; Flags: ignoreversion; Check: IsPluginSelected('javascriptruntime')
 Source: "{#PayloadDir}\plugins\extension-runtimes\javascriptruntime\runtime\salamatrix_worker.mjs"; DestDir: "{app}\plugins\extension-runtimes\javascriptruntime\runtime"; Flags: ignoreversion; Check: IsPluginSelected('javascriptruntime')
 Source: "{#PayloadDir}\plugins\extension-runtimes\luaruntime\luaruntime.spl"; DestDir: "{app}\plugins\extension-runtimes\luaruntime"; Flags: ignoreversion; Check: IsPluginSelected('luaruntime')
@@ -2396,7 +2406,11 @@ begin
   AddPluginDependency('processexplorer', 'powershellruntime');
   AddPluginDependency('hardwaremonitor', 'powershellruntime');
   AddPluginDependency('eventviewer', 'powershellruntime');
+  AddPluginDependency('networkscanner', 'powershellruntime');
   AddPluginDependency('jsonwebviewer', 'javascriptruntime');
+  AddPluginDependency('sharelink', 'powershellruntime');
+  AddPluginDependency('deliverypackage', 'powershellruntime');
+  AddPluginDependency('folderplan', 'powershellruntime');
 
   { The demo package contains one Automation extension and five runtime demos. }
   AddPluginDependency('salamatrixdemos', 'automation');
@@ -2585,7 +2599,11 @@ begin
   else if CompareText(PluginId, 'processexplorer') = 0 then ExpectedPath := 'extensions/process-explorer/'
   else if CompareText(PluginId, 'hardwaremonitor') = 0 then ExpectedPath := 'extensions/hardware-monitor/'
   else if CompareText(PluginId, 'eventviewer') = 0 then ExpectedPath := 'extensions/event-viewer/'
+  else if CompareText(PluginId, 'networkscanner') = 0 then ExpectedPath := 'extensions/network-scanner/'
   else if CompareText(PluginId, 'jsonwebviewer') = 0 then ExpectedPath := 'extensions/json-viewer-nodejs/'
+  else if CompareText(PluginId, 'sharelink') = 0 then ExpectedPath := 'extensions/share-link/'
+  else if CompareText(PluginId, 'deliverypackage') = 0 then ExpectedPath := 'extensions/delivery-package/'
+  else if CompareText(PluginId, 'folderplan') = 0 then ExpectedPath := 'extensions/folder-plan/'
   else if CompareText(PluginId, 'salamatrixdemos') = 0 then ExpectedPath := 'plugins/automation/scripts/Salamatrix Progress Demo/'
   else Exit;
   Count := StrToIntDef(GetIniString('InstalledPlugins', 'Count', '0', ExpandConstant('{app}\configstorage.ini')), 0);
@@ -2612,7 +2630,9 @@ begin
   if (CompareText(PluginId, 'extensionmenubuilder') = 0) or (CompareText(PluginId, 'gitworktreenavigator') = 0) or
      (CompareText(PluginId, 'filelockinspector') = 0) or (CompareText(PluginId, 'processexplorer') = 0) or
      (CompareText(PluginId, 'hardwaremonitor') = 0) or (CompareText(PluginId, 'eventviewer') = 0) or
-     (CompareText(PluginId, 'jsonwebviewer') = 0) or
+     (CompareText(PluginId, 'jsonwebviewer') = 0) or (CompareText(PluginId, 'sharelink') = 0) or
+     (CompareText(PluginId, 'networkscanner') = 0) or
+     (CompareText(PluginId, 'deliverypackage') = 0) or (CompareText(PluginId, 'folderplan') = 0) or
      (CompareText(PluginId, 'salamatrixdemos') = 0) then
   begin
     Result := GetInstalledExtensionVersion(PluginId);
@@ -2954,8 +2974,16 @@ begin
     ExpectedRoot := 'extensions\hardware-monitor\'
   else if CompareText(PluginId, 'eventviewer') = 0 then
     ExpectedRoot := 'extensions\event-viewer\'
+  else if CompareText(PluginId, 'networkscanner') = 0 then
+    ExpectedRoot := 'extensions\network-scanner\'
   else if CompareText(PluginId, 'jsonwebviewer') = 0 then
     ExpectedRoot := 'extensions\json-viewer-nodejs\'
+  else if CompareText(PluginId, 'sharelink') = 0 then
+    ExpectedRoot := 'extensions\share-link\'
+  else if CompareText(PluginId, 'deliverypackage') = 0 then
+    ExpectedRoot := 'extensions\delivery-package\'
+  else if CompareText(PluginId, 'folderplan') = 0 then
+    ExpectedRoot := 'extensions\folder-plan\'
   else if IsExtensionRuntimePlugin(PluginId) then
     ExpectedRoot := 'plugins\extension-runtimes\' + PluginId + '\'
   else
@@ -3847,7 +3875,11 @@ begin
   AddPlugin('processexplorer', 'Process Explorer', '1.3.0 (x64)', 'advanced,expert');
   AddPlugin('hardwaremonitor', 'Hardware Monitor', '1.0.0 (x64)', 'advanced,expert');
   AddPlugin('eventviewer', 'Event Viewer', '1.0.0 (x64)', 'advanced,expert');
+  AddPlugin('networkscanner', 'Network Scanner', '1.0.0 (x64)', 'advanced,expert');
   AddPlugin('jsonwebviewer', 'JSON Viewer (nodeJS)', '1.2.5 (x64)', 'advanced,expert');
+  AddPlugin('sharelink', 'Share Link', '1.0.0 (x64)', 'advanced,expert');
+  AddPlugin('deliverypackage', 'Delivery Package', '1.0.0 (x64)', 'advanced,expert');
+  AddPlugin('folderplan', 'Folder Plan', '1.0.0 (x64)', 'advanced,expert');
   AddPlugin('folders', 'Folders', '0.4 (x64)', 'advanced,expert');
   AddPlugin('ftp', 'FTP Client', '1.39 (x64)', 'standard,advanced,expert');
   AddPlugin('gitworktreenavigator', 'Git Worktree Navigator', '1.0.2 (x64)', 'advanced,expert');

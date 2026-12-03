@@ -15,8 +15,8 @@
 
 constexpr int ptDisk = 1, IDS_ERRORTITLE = 1, IDS_ERRORDELETINGDIR = 2,
     IDS_MAKEFILELIST_OUTPUT = 3, IDS_UAC_FILELIST_CREATE_CONFIRM = 4, IDS_UAC_DISK_RECOVERY_UNKNOWN = 5;
-namespace UacF7 { struct MoveFileIdentity { ULONGLONG serial = 0; BYTE id[16]{}; }; }
-struct CFileListExclusion { std::wstring Name; UacF7::MoveFileIdentity Identity{}; };
+namespace Uac { struct MoveFileIdentity { ULONGLONG serial = 0; BYTE id[16]{}; }; }
+struct CFileListExclusion { std::wstring Name; Uac::MoveFileIdentity Identity{}; };
 static DWORD AttributeError = ERROR_FILE_NOT_FOUND, ExecuteError = ERROR_SUCCESS;
 static bool Exists = false, Approval = true, Current = true, Match = true, Unknown = false;
 static int Creates = 0, Generates = 0, Confirms = 0, Executes = 0, Notices = 0, Messages = 0;
@@ -76,19 +76,19 @@ struct Workspace
 {
     using Reporter = void (*)(void*, const std::wstring&, DWORD);
     using Fallback = void (*)(void*, const std::wstring&, DWORD) noexcept;
-    UacF7::MoveFileIdentity id{};
+    Uac::MoveFileIdentity id{};
     Workspace(Reporter, void*, Fallback) {}
     DWORD Create() { ++Creates; return ERROR_SUCCESS; }
     HANDLE Writer() const { return reinterpret_cast<HANDLE>(1); }
     const std::wstring& DirectoryName() const { static const std::wstring s = L"private"; return s; }
     const std::wstring& Path() const { static const std::wstring s = L"temp\\list.tmp"; return s; }
-    const UacF7::MoveFileIdentity& Identity() const { return id; }
-    const UacF7::MoveFileIdentity& ParentIdentity() const { return id; }
+    const Uac::MoveFileIdentity& Identity() const { return id; }
+    const Uac::MoveFileIdentity& ParentIdentity() const { return id; }
     DWORD Seal() { return ERROR_SUCCESS; }
     ULONGLONG Size() const { return 3; }
 };
 }
-namespace UacF7
+namespace Uac
 {
 enum class Operation { CopyIgnoreAds };
 struct Result { DWORD error = ERROR_SUCCESS; bool unknown = false; };

@@ -20,13 +20,13 @@ def main():
     config = parser.parse_args().configuration
     worker_path = ROOT / 'src/worker.cpp'
     transport_path = ROOT / 'src/uacbroker/uacbroker.cpp'
-    header_path = ROOT / 'src/uacbroker/f7pilot.h'
+    header_path = ROOT / 'src/uacbroker/uacoperations.h'
     digest = hashlib.sha256(worker_path.read_bytes()).hexdigest()
     transport_digest = hashlib.sha256(transport_path.read_bytes()).hexdigest()
     header_digest = hashlib.sha256(header_path.read_bytes()).hexdigest()
     worker = read('src/worker.cpp')
     transport = read('src/uacbroker/uacbroker.cpp')
-    header = read('src/uacbroker/f7pilot.h')
+    header = read('src/uacbroker/uacoperations.h')
     scope_start = header.index('    bool Matches(const TransferJobScope& other) const')
     scope_end = header.index('\n};', scope_start)
     start = worker.index('HANDLE CThinCopyWorker::Open(')
@@ -86,10 +86,10 @@ def main():
     if hashlib.sha256(transport_path.read_bytes()).hexdigest() != transport_digest:
         raise RuntimeError('uacbroker.cpp changed during test')
     if hashlib.sha256(header_path.read_bytes()).hexdigest() != header_digest:
-        raise RuntimeError('f7pilot.h changed during test')
+        raise RuntimeError('uacoperations.h changed during test')
     print('worker.cpp SHA-256:', digest)
     print('uacbroker.cpp SHA-256:', transport_digest)
-    print('f7pilot.h SHA-256:', header_digest)
+    print('uacoperations.h SHA-256:', header_digest)
     print('Actual CThinCopyWorker::Open and transport catch; boundary checked structurally; broker outcomes are stubs.')
     print('This does not exercise complete DoCopyFile, real IPC, UAC, OTS or VM.')
     return 0

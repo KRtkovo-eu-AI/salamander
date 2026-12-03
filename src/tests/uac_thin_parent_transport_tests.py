@@ -72,7 +72,7 @@ def main():
         sources = [str(source)]
         if client_mode:
             client = Path(temp) / 'thin_client.cpp'
-            client.write_text('#define SAM_UAC_F7_HOST\n#define SAM_UAC_THIN_COPY_TEST\n'
+            client.write_text('#define SAM_UAC_HOST\n#define SAM_UAC_THIN_COPY_TEST\n'
                               f'#include "{(ROOT / "src/uacbroker/uacbroker.cpp").as_posix()}"\n',
                               encoding='utf-8')
             sources.append(str(client))

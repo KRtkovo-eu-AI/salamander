@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-29 | Attach an optional arrow-button tooltip. | Describe the variable insertion control in F7. | | GPT-6.2-sol |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 #include "common/winlibdpi.h"

@@ -2,6 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Update and remove file-system rows by id. | Python listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
+# | 2026-12-02 | Expose path file operations and icon lookup. | Python extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
 # | 2026-11-06 | Normalize shared viewer options across all five workers. | Invalid optional fields are omitted consistently while valid chrome options preserve their types. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
 # | 2026-11-06 | Accept title and window geometry for ui.viewer. | Keep Salamatrix runtime viewer options in parity. |  | Composer |
@@ -192,6 +194,23 @@ class _FileSystem:
         return int(self._transport.call(
             "salamander.fileSystem.addItems", items=items).get("addedCount", 0))
 
+    def update_item(self, item_id: str, name: str, **options: Any) -> bool:
+        payload = {"id": item_id, "name": name, **options}
+        result = self._transport.call("salamander.fileSystem.updateItem", **payload)
+        return bool(result.get("updated") or result.get("added"))
+
+    def update_items(self, items: list[dict[str, Any]]) -> int:
+        result = self._transport.call("salamander.fileSystem.updateItems", items=items)
+        return int(result.get("updatedCount", 0)) + int(result.get("addedCount", 0))
+
+    def remove_item(self, item_id: str) -> bool:
+        return bool(self._transport.call(
+            "salamander.fileSystem.removeItem", id=item_id).get("removed"))
+
+    def remove_items(self, ids: list[str]) -> int:
+        return int(self._transport.call(
+            "salamander.fileSystem.removeItems", ids=list(ids)).get("removedCount", 0))
+
 
 class _FileOperations:
     def __init__(self, transport: _Transport) -> None:
@@ -222,6 +241,51 @@ class _FileOperations:
 
     def properties(self) -> str:
         return self._run("properties")
+
+    @staticmethod
+    def _paths(paths: Any) -> list[str]:
+        if isinstance(paths, str):
+            return [paths]
+        return [str(path) for path in paths]
+
+    def copy_paths(self, paths: Any, destination: str) -> dict:
+        return self._transport.call(
+            "salamander.fileOperations.copyPaths",
+            paths=self._paths(paths), destination=destination)
+
+    def move_paths(self, paths: Any, destination: str) -> dict:
+        return self._transport.call(
+            "salamander.fileOperations.movePaths",
+            paths=self._paths(paths), destination=destination)
+
+    def delete_paths(self, paths: Any, permanent: bool = False) -> dict:
+        return self._transport.call(
+            "salamander.fileOperations.deletePaths",
+            paths=self._paths(paths), permanent=bool(permanent))
+
+    def rename_path(self, path: str, new_name: Optional[str] = None) -> dict:
+        payload: dict[str, Any] = {"path": path}
+        if new_name is not None:
+            payload["newName"] = new_name
+        return self._transport.call(
+            "salamander.fileOperations.renamePath", **payload)
+
+    def create_directory_path(self, path: str) -> dict:
+        return self._transport.call(
+            "salamander.fileOperations.createDirectoryPath", path=path)
+
+
+class _Icons:
+    def __init__(self, transport: _Transport) -> None:
+        self._transport = transport
+
+    def lookup(self, paths: Any, size: int = 16, fallback: bool = True) -> dict:
+        payload: dict[str, Any] = {"size": int(size), "fallback": bool(fallback)}
+        if isinstance(paths, str):
+            payload["path"] = paths
+        else:
+            payload["paths"] = [str(path) for path in paths]
+        return self._transport.call("salamander.icons.lookup", **payload)
 
 
 class _Sides:
@@ -809,6 +873,7 @@ class _Salamander:
         self.commands = _Commands(transport)
         self.storage = _Storage(transport)
         self.file_operations = _FileOperations(transport)
+        self.icons = _Icons(transport)
         self.file_system = _FileSystem(transport)
         self.sides = _Sides(transport)
         self.ui = _UI(transport, self.invocation)

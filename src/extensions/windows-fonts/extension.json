@@ -1,0 +1,150 @@
+{
+  "schema": 2,
+  "id": "WindowsFonts",
+  "name": "Windows Fonts",
+  "version": "1.0.0",
+  "description": "Lists fonts registered in Windows and opens the native font preview.",
+  "runtime": "PowerShell",
+  "entryPoint": "main.ps1",
+  "web": "https://samandarin.net/",
+  "security": {
+    "networkAccess": "no",
+    "externalProcesses": "yes",
+    "scriptExecution": "yes",
+    "activeWebContent": "no",
+    "elevation": "never"
+  },
+  "icon": "icon.svg",
+  "iconDark": "icon-dark.svg",
+  "capabilities": [
+    "file-system",
+    "panels.write"
+  ],
+  "events": [],
+  "commands": [
+    {
+      "id": "WindowsFonts.open",
+      "title": "Open Windows Fonts",
+      "path": "salamatrix:WindowsFonts!fonts",
+      "menu": "none",
+      "toolbar": true,
+      "icon": "icon.svg",
+      "iconDark": "icon-dark.svg",
+      "requires": "any"
+    }
+  ],
+  "locales": {
+    "ar": "locales/ar.json",
+    "bg": "locales/bg.json",
+    "ca": "locales/ca.json",
+    "cs": "locales/cs.json",
+    "da": "locales/da.json",
+    "de": "locales/de.json",
+    "el": "locales/el.json",
+    "en": "locales/en.json",
+    "es": "locales/es.json",
+    "fi": "locales/fi.json",
+    "fr": "locales/fr.json",
+    "he": "locales/he.json",
+    "hr": "locales/hr.json",
+    "hu": "locales/hu.json",
+    "id": "locales/id.json",
+    "it": "locales/it.json",
+    "ja": "locales/ja.json",
+    "ko": "locales/ko.json",
+    "lt": "locales/lt.json",
+    "nb": "locales/nb.json",
+    "nl": "locales/nl.json",
+    "pl": "locales/pl.json",
+    "pt": "locales/pt.json",
+    "ro": "locales/ro.json",
+    "ru": "locales/ru.json",
+    "sk": "locales/sk.json",
+    "sl": "locales/sl.json",
+    "sv": "locales/sv.json",
+    "tr": "locales/tr.json",
+    "uk": "locales/uk.json",
+    "vi": "locales/vi.json",
+    "zh-CN": "locales/zh-CN.json",
+    "zh-TW": "locales/zh-TW.json",
+    "ar-SA": "locales/ar.json",
+    "bg-BG": "locales/bg.json",
+    "ca-ES": "locales/ca.json",
+    "cs-CZ": "locales/cs.json",
+    "da-DK": "locales/da.json",
+    "de-DE": "locales/de.json",
+    "el-GR": "locales/el.json",
+    "en-US": "locales/en.json",
+    "es-ES": "locales/es.json",
+    "fi-FI": "locales/fi.json",
+    "fr-FR": "locales/fr.json",
+    "he-IL": "locales/he.json",
+    "hr-HR": "locales/hr.json",
+    "hu-HU": "locales/hu.json",
+    "id-ID": "locales/id.json",
+    "it-IT": "locales/it.json",
+    "ja-JP": "locales/ja.json",
+    "ko-KR": "locales/ko.json",
+    "lt-LT": "locales/lt.json",
+    "nb-NO": "locales/nb.json",
+    "nl-NL": "locales/nl.json",
+    "pl-PL": "locales/pl.json",
+    "pt-BR": "locales/pt.json",
+    "ro-RO": "locales/ro.json",
+    "ru-RU": "locales/ru.json",
+    "sk-SK": "locales/sk.json",
+    "sl-SI": "locales/sl.json",
+    "sv-SE": "locales/sv.json",
+    "tr-TR": "locales/tr.json",
+    "uk-UA": "locales/uk.json",
+    "vi-VN": "locales/vi.json"
+  },
+  "fileSystems": [
+    {
+      "id": "fonts",
+      "name": "Windows Fonts",
+      "listHandler": "listFonts",
+      "deleteHandler": "deleteFonts",
+      "importHandler": "importFonts",
+      "icon": "icon.svg",
+      "iconDark": "icon-dark.svg",
+      "refreshIntervalMs": 0,
+      "columns": [
+        {
+          "id": "style",
+          "name": "Style",
+          "description": "Registered font entry",
+          "width": 260
+        },
+        {
+          "id": "path",
+          "name": "Path",
+          "description": "Font file",
+          "width": 420
+        }
+      ],
+      "actions": [
+        {
+          "id": "preview",
+          "title": "Preview",
+          "handler": "preview",
+          "default": true,
+          "refresh": false
+        },
+        {
+          "id": "uninstall",
+          "title": "Uninstall",
+          "handler": "deleteFonts",
+          "refresh": true
+        },
+        {
+          "id": "install",
+          "title": "Install",
+          "handler": "importFonts",
+          "itemIdPrefix": "source-file",
+          "refresh": true
+        }
+      ]
+    }
+  ]
+}

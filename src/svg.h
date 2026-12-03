@@ -4,7 +4,6 @@
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-26 | Expose tinted variants of toolbar SVG icons. | Use source tab colors without changing the shared toolbar images. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-05 | Expose UnpremultiplySVGIconBitmap for HICON creation. | CreateSVGIcon needs straight alpha for the panel icon list. | | Composer |
-// CommentsTranslationProject: TRANSLATED
 
 #pragma once
 

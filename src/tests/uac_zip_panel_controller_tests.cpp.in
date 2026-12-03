@@ -46,7 +46,7 @@ struct Scenario {
 bool ConfirmProtectedRead(HWND, int, int, const std::wstring& path) {
     ++scenario.consentCalls; scenario.path = path; return scenario.consent;
 }
-namespace UacF7 {
+namespace Uac {
 constexpr DWORD archiveReadBlock = 65536;
 class ArchiveReadSession {
     bool opened = false;
@@ -91,8 +91,8 @@ void Check(bool ok, const char* message) {
     ++checks;
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(1); }
 }
-DWORD Setup(const char* path, UacF7::ArchiveReadSession* existing,
-            std::unique_ptr<UacF7::ArchiveReadSession>& created) {
+DWORD Setup(const char* path, Uac::ArchiveReadSession* existing,
+            std::unique_ptr<Uac::ArchiveReadSession>& created) {
     CSalamanderDirectory directory; CPluginData* plugin = nullptr; CPluginDataInterfaceAbstract* data = nullptr;
     CQuadWord size; FILETIME time{};
     const auto error = ReadProtectedZip(nullptr, path, directory, plugin, data, size, time, existing, created);
@@ -101,9 +101,9 @@ DWORD Setup(const char* path, UacF7::ArchiveReadSession* existing,
 }
 int main() {
     {
-        UacF7::ArchiveReadSession session;
+        Uac::ArchiveReadSession session;
         ProtectedZipListing listing{session}; listing.independentWindows = true;
-        std::vector<BYTE> bytes(UacF7::archiveReadBlock);
+        std::vector<BYTE> bytes(Uac::archiveReadBlock);
         for (ULONGLONG offset = 0; offset < 65ULL * 1024 * 1024; offset += bytes.size())
             Check(ProtectedZipListing::Read(&listing, offset, bytes.data(), static_cast<DWORD>(bytes.size())) == ERROR_SUCCESS, "large archive read continues across windows");
         Check(session.begins == session.reads && session.ends == session.reads && session.reads > 1024, "large archive uses paired bounded windows");
@@ -134,38 +134,38 @@ int main() {
         Check(window.ReadProtectedZipViewer(file, "short.bin", handle) == ERROR_HANDLE_EOF && !handle, "short entry publishes no handle");
     }
     {
-        scenario = {}; std::unique_ptr<UacF7::ArchiveReadSession> created;
+        scenario = {}; std::unique_ptr<Uac::ArchiveReadSession> created;
         Check(Setup("C:\\ordinary.zip", nullptr, created) == ERROR_SUCCESS, "new protected archive opens");
         Check(created && created->IsOpen() && scenario.prepareCalls == 1 && scenario.consentCalls == 1 && scenario.startCalls == 1, "one preparation, consent and launch");
     }
     {
-        scenario = {}; scenario.consent = false; std::unique_ptr<UacF7::ArchiveReadSession> created;
+        scenario = {}; scenario.consent = false; std::unique_ptr<Uac::ArchiveReadSession> created;
         Check(Setup("C:\\cancel.zip", nullptr, created) == ERROR_CANCELLED, "declined consent returns cancellation");
         Check(created && !created->IsOpen() && scenario.startCalls == 0, "decline does not launch broker");
     }
     {
-        scenario = {}; scenario.start = ERROR_ACCESS_DENIED; std::unique_ptr<UacF7::ArchiveReadSession> created;
+        scenario = {}; scenario.start = ERROR_ACCESS_DENIED; std::unique_ptr<Uac::ArchiveReadSession> created;
         Check(Setup("C:\\failed.zip", nullptr, created) == ERROR_ACCESS_DENIED, "launch failure propagated");
         Check(created && !created->IsOpen(), "failed launch does not expose an open session");
     }
     {
-        scenario = {}; scenario.prepare = false; std::unique_ptr<UacF7::ArchiveReadSession> created;
+        scenario = {}; scenario.prepare = false; std::unique_ptr<Uac::ArchiveReadSession> created;
         Check(Setup("C:\\failed.zip", nullptr, created) == ERROR_ACCESS_DENIED, "failed identity preparation rejected");
         Check(scenario.consentCalls == 0 && scenario.startCalls == 0, "failed preparation does not offer or start elevation");
     }
     {
-        scenario = {}; UacF7::ArchiveReadSession existing; Check(existing.Prepare(L"C:\\existing.zip") && !existing.Start(nullptr), "prepare existing session");
-        scenario = {}; std::unique_ptr<UacF7::ArchiveReadSession> created;
+        scenario = {}; Uac::ArchiveReadSession existing; Check(existing.Prepare(L"C:\\existing.zip") && !existing.Start(nullptr), "prepare existing session");
+        scenario = {}; std::unique_ptr<Uac::ArchiveReadSession> created;
         Check(Setup("C:\\existing.zip", &existing, created) == ERROR_SUCCESS && !created, "existing archive session reused");
         Check(scenario.prepareCalls == 0 && scenario.consentCalls == 0 && scenario.startCalls == 0, "refresh does not reauthorize");
     }
     {
-        scenario = {}; std::unique_ptr<UacF7::ArchiveReadSession> created;
+        scenario = {}; std::unique_ptr<Uac::ArchiveReadSession> created;
         Check(Setup("C:\\not-zip.7z", nullptr, created) == ERROR_NOT_SUPPORTED, "other formats remain unsupported");
         Check(scenario.prepareCalls == 0 && scenario.consentCalls == 0, "other formats never enter elevation");
     }
     {
-        scenario = {}; std::unique_ptr<UacF7::ArchiveReadSession> created;
+        scenario = {}; std::unique_ptr<Uac::ArchiveReadSession> created;
         const std::string path = "C:\\" + std::string(300, 'x') + "\\žluťoučký-東.zip";
         Check(Setup(path.c_str(), nullptr, created) == ERROR_SUCCESS, "long Unicode ZIP path accepted");
         Check(scenario.path == SalMultiByteToWidePath(path.c_str(), CP_UTF8), "exact path reaches preparation and consent");

@@ -110,7 +110,7 @@
 #include <thread>
 
 #if defined(SAM_UAC_CLIENT_PIPE_HARNESS) && defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_PLANNED_PROTOTYPE)
-namespace UacF7
+namespace Uac
 {
 // Only this harness may seed a post-handshake session. Production admission,
 // peer authentication and broker launch are not exercised by this seam.
@@ -344,7 +344,7 @@ public:
                     std::vector<BYTE> snapshot;
                     bool view = false, zip = false;
                     Operation scope = Operation::List;
-                    UacF7::ArchiveRevision revision;
+                    Uac::ArchiveRevision revision;
                     ExactAllocationScope exact;
                     std::vector<SelectedInventoryEntry> selected;
                     std::vector<SelectedReadScope> selectedReads;
@@ -403,9 +403,9 @@ public:
               const FILE_ID_INFO* expected, bool overlapped, DWORD& result, ThinWireReply& reply,
               HANDLE openedSource = INVALID_HANDLE_VALUE, HANDLE openedParent = INVALID_HANDLE_VALUE
 #ifdef SAM_UAC_THIN_COPY_TEST
-              , bool brokerParent = false, DWORD contract = 12u, const UacF7::ThinScanEvidence* scan = nullptr
+              , bool brokerParent = false, DWORD contract = 12u, const Uac::ThinScanEvidence* scan = nullptr
 #else
-              , DWORD contract = 0u, const UacF7::ThinScanEvidence* scan = nullptr
+              , DWORD contract = 0u, const Uac::ThinScanEvidence* scan = nullptr
 #endif
               )
     {
@@ -514,7 +514,7 @@ public:
         if (result)
             return true;
         DWORD bytes = 0;
-        if (TransferRequest(server.get(), &bytes, sizeof(bytes), false, deadline) || bytes > UacF7::maxViewerSnapshotBytes)
+        if (TransferRequest(server.get(), &bytes, sizeof(bytes), false, deadline) || bytes > Uac::maxViewerSnapshotBytes)
             return false;
         snapshot.resize(bytes);
         return !bytes || !TransferRequest(server.get(), snapshot.data(), bytes, false, deadline);
@@ -602,7 +602,7 @@ public:
     }
 
     bool StartExactAllocation(const Directory& parent, std::wstring_view leaf,
-                              const UacF7::FileAllocationRequest& expected, DWORD& result)
+                              const Uac::FileAllocationRequest& expected, DWORD& result)
     {
         RequestHeader header{};
         header.serial = expected.serial;
@@ -647,9 +647,9 @@ public:
     }
 
     bool Request(Operation operation, const Directory& source, std::wstring_view leaf, DWORD& result,
-                 const Directory* target = nullptr, UacF7::MetadataChange* change = nullptr,
-                 UacF7::MetadataJobPolicy* policy = nullptr, bool stopBeforePayload = false, HANDLE cancelBeforeDispatch = nullptr,
-                 UacF7::ArchiveRevision* revision = nullptr, ULONGLONG copySize = 1, std::wstring_view suffix = {},
+                 const Directory* target = nullptr, Uac::MetadataChange* change = nullptr,
+                 Uac::MetadataJobPolicy* policy = nullptr, bool stopBeforePayload = false, HANDLE cancelBeforeDispatch = nullptr,
+                 Uac::ArchiveRevision* revision = nullptr, ULONGLONG copySize = 1, std::wstring_view suffix = {},
                  const FILE_ID_128* reviewedSource = nullptr)
     {
         const DWORD flags = FILE_FLAG_OPEN_REPARSE_POINT |
@@ -702,7 +702,7 @@ public:
     }
 
     bool ListTreeSource(const Directory& root, std::wstring_view relative, const FILE_ID_INFO& expected,
-                        ListingReply& reply, std::vector<UacF7::TreeCopySourceEntry>& rows)
+                        ListingReply& reply, std::vector<Uac::TreeCopySourceEntry>& rows)
     {
         RequestHeader header{};
         header.operation = Operation::ListCopyTreeSource;
@@ -743,7 +743,7 @@ public:
         return ReadLeafIdentity(path, status, identity, parentOnly, directory, link) && status == expected;
     }
 
-    bool Allocation(std::wstring_view path, UacF7::FileAllocationRequest request, DWORD expected, ULONGLONG* bytes = nullptr)
+    bool Allocation(std::wstring_view path, Uac::FileAllocationRequest request, DWORD expected, ULONGLONG* bytes = nullptr)
     {
         const auto deadline = GetTickCount64() + timeoutMs;
         DWORD status = ERROR_GEN_FAILURE;
@@ -758,10 +758,10 @@ public:
         return true;
     }
 
-    bool OpenFindContent(std::wstring_view leaf, UacF7::ArchiveRevision* openedRevision = nullptr)
+    bool OpenFindContent(std::wstring_view leaf, Uac::ArchiveRevision* openedRevision = nullptr)
     {
         DWORD status = ERROR_GEN_FAILURE;
-        UacF7::ArchiveRevision localRevision{};
+        Uac::ArchiveRevision localRevision{};
         auto& revision = openedRevision ? *openedRevision : localRevision;
         const auto deadline = GetTickCount64() + timeoutMs;
         return SendFindRequest(UacListing::contentRequest, leaf, deadline) &&
@@ -769,7 +769,7 @@ public:
                !TransferRequest(server.get(), &revision, sizeof(revision), false, deadline) && revision.size == 1;
     }
 
-    bool OpenViewer(std::wstring_view path, UacF7::MoveFileIdentity identity, DWORD expected, Handle& file)
+    bool OpenViewer(std::wstring_view path, Uac::MoveFileIdentity identity, DWORD expected, Handle& file)
     {
         file.reset();
         const auto deadline = GetTickCount64() + timeoutMs;
@@ -788,7 +788,7 @@ public:
 
     bool ReadAndCloseFindContent(BYTE expected)
     {
-        UacF7::ArchiveReadRange range{0, 1, 0};
+        Uac::ArchiveReadRange range{0, 1, 0};
         DWORD status = ERROR_GEN_FAILURE;
         BYTE actual = 0;
         const auto deadline = GetTickCount64() + timeoutMs;
@@ -802,20 +802,20 @@ public:
     }
 
     bool PageRequest(UacListing::PagedListingOp operation, std::wstring_view path,
-                     const UacF7::MoveFileIdentity* identity, UacListing::PagedListingReply& reply,
-                     std::vector<UacF7::PagedListingEntry>& entries, ULONGLONG* selected = nullptr)
+                     const Uac::MoveFileIdentity* identity, UacListing::PagedListingReply& reply,
+                     std::vector<Uac::PagedListingEntry>& entries, ULONGLONG* selected = nullptr)
     {
         entries.clear();
         const auto deadline = GetTickCount64() + timeoutMs;
         ULONGLONG& active = selected ? *selected : pageCursor;
         const ULONGLONG token = operation == UacListing::PagedListingOp::Open ? nextPageCursor++ : active;
         UacListing::PagedListingFrame frame{operation, 0, token};
-        UacF7::MoveFileIdentity copy = identity ? *identity : UacF7::MoveFileIdentity{};
+        Uac::MoveFileIdentity copy = identity ? *identity : Uac::MoveFileIdentity{};
         if (!SendFindRequest(UacListing::pagedListingRequest, path, deadline) ||
             TransferRequest(server.get(), &frame, sizeof(frame), true, deadline) ||
             (identity && TransferRequest(server.get(), &copy, sizeof(copy), true, deadline)) ||
             TransferRequest(server.get(), &reply, sizeof(reply), false, deadline) ||
-            reply.count > UacF7::maxPagedListingEntries)
+            reply.count > Uac::maxPagedListingEntries)
             return false;
         if (operation == UacListing::PagedListingOp::Open && !reply.error) active = token;
         entries.resize(reply.count);
@@ -827,7 +827,7 @@ public:
     {
         const auto deadline = GetTickCount64() + timeoutMs;
         ListingReply reply{};
-        UacF7::MoveFileIdentity identity{expectedIdentity.VolumeSerialNumber};
+        Uac::MoveFileIdentity identity{expectedIdentity.VolumeSerialNumber};
         std::memcpy(identity.id, expectedIdentity.FileId.Identifier, sizeof(identity.id));
         if (!SendFindRequest(UacListing::verifiedListingRequest, path, deadline) ||
             TransferRequest(server.get(), &identity, sizeof(identity), true, deadline) ||
@@ -853,20 +853,20 @@ public:
                    DWORD omission = ERROR_SUCCESS, std::wstring_view expectedSkipped = {})
     {
         if (!SendFindRequest(UacListing::inventoryRequest, path, GetTickCount64() + timeoutMs)) return false;
-        UacF7::InventoryFrame frame{};
-        DWORD ack = UacF7::inventoryFrameAck;
+        Uac::InventoryFrame frame{};
+        DWORD ack = Uac::inventoryFrameAck;
         do
         {
             if (TransferRequest(server.get(), &frame, sizeof(frame), false, GetTickCount64() + timeoutMs) ||
-                frame.reserved || (frame.kind == UacF7::InventoryFrameKind::Heartbeat && (frame.count || frame.error)) ||
-                (frame.kind != UacF7::InventoryFrameKind::Heartbeat && frame.kind != UacF7::InventoryFrameKind::Complete))
+                frame.reserved || (frame.kind == Uac::InventoryFrameKind::Heartbeat && (frame.count || frame.error)) ||
+                (frame.kind != Uac::InventoryFrameKind::Heartbeat && frame.kind != Uac::InventoryFrameKind::Complete))
                 return false;
-            if (frame.kind == UacF7::InventoryFrameKind::Heartbeat &&
+            if (frame.kind == Uac::InventoryFrameKind::Heartbeat &&
                 TransferRequest(server.get(), &ack, sizeof(ack), true, GetTickCount64() + timeoutMs)) return false;
-        } while (frame.kind == UacF7::InventoryFrameKind::Heartbeat);
+        } while (frame.kind == Uac::InventoryFrameKind::Heartbeat);
         if (frame.error != expected || frame.count != expectedSkipped.size()) return false;
         if (expected) return !TransferRequest(server.get(), &ack, sizeof(ack), true, GetTickCount64() + timeoutMs);
-        UacF7::DirectoryInventory inventory;
+        Uac::DirectoryInventory inventory;
         std::wstring skipped(frame.count, L'\0');
         return !TransferRequest(server.get(), &inventory, sizeof(inventory), false, GetTickCount64() + timeoutMs) &&
                (!frame.count || !TransferRequest(server.get(), skipped.data(), frame.count * static_cast<DWORD>(sizeof(wchar_t)), false, GetTickCount64() + timeoutMs)) &&
@@ -896,7 +896,7 @@ public:
                Finish() == ERROR_ACCESS_DENIED;
     }
 
-    bool RejectFindRange(UacF7::ArchiveReadRange range)
+    bool RejectFindRange(Uac::ArchiveReadRange range)
     {
         return !TransferRequest(server.get(), &range, sizeof(range), true, GetTickCount64() + timeoutMs) &&
                EndedWithoutFindReply();
@@ -1089,7 +1089,7 @@ void CheckPanelViewerHandle(const Directory& source)
         Check(false, "prepare large viewer fixture");
         return;
     }
-    UacF7::MoveFileIdentity identity{};
+    Uac::MoveFileIdentity identity{};
     identity.serial = actual.VolumeSerialNumber;
     std::memcpy(identity.id, actual.FileId.Identifier, sizeof(identity.id));
     JobPipe job;
@@ -1399,7 +1399,7 @@ void CheckPanelMetadataGuards(const Directory& source)
         auto parent = source.identity;
         parent.file.FileId = identity.parent;
         FILE_ID_INFO expected{parent.file.VolumeSerialNumber, identity.file};
-        UacF7::MetadataChange change{132000000000000000LL, 0, 0, identity.attributes, FILE_ATTRIBUTE_ARCHIVE};
+        Uac::MetadataChange change{132000000000000000LL, 0, 0, identity.attributes, FILE_ATTRIBUTE_ARCHIVE};
         FILE_BASIC_INFO before{}, after{};
         auto staleParent = parent;
         staleParent.file.FileId.Identifier[0] ^= 1;
@@ -1461,8 +1461,8 @@ void CheckPanelMetadataGuards(const Directory& source)
         Check(false, "prepare a live List connection for the mutation authorization boundary");
         return;
     }
-    UacF7::MetadataChange change{132000000000000000LL, 0, 0, identity.attributes, FILE_ATTRIBUTE_HIDDEN};
-    UacF7::MetadataJobPolicy policy{FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_ARCHIVE};
+    Uac::MetadataChange change{132000000000000000LL, 0, 0, identity.attributes, FILE_ATTRIBUTE_HIDDEN};
+    Uac::MetadataJobPolicy policy{FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_ARCHIVE};
     DWORD error = ERROR_SUCCESS;
     FILE_BASIC_INFO before{}, after{};
     Check(ReadBasic(source.File(leaf), before) &&
@@ -1570,7 +1570,7 @@ void CheckPanelPreparationReparse(const Directory& source, const Directory& outs
                                               IO_REPARSE_TAG_SYMLINK) == ERROR_SUCCESS &&
                   UacListing::Detail::SameId(captured, reviewedDirectory.file),
               "a readable parent can supply the link ID only for the exact requested type");
-        UacF7::ArchiveRevision rejectedRevision{};
+        Uac::ArchiveRevision rejectedRevision{};
         Check(parent && UacListing::CaptureChildRevision(parent.get(), fileLink,
                   source.identity.file.VolumeSerialNumber, rejectedRevision) == ERROR_NOT_SUPPORTED &&
                   HasByte(outside.File(referent), 71),
@@ -1665,7 +1665,7 @@ void CheckComparisonContent(const Directory& root)
         Check(false, "prepare two independent comparison paths in one scope");
         return;
     }
-    UacF7::ArchiveRevision before{}, after{};
+    Uac::ArchiveRevision before{}, after{};
     Check(job.OpenFindContent(L"01-compare-\u6771", &before) && job.ReadAndCloseFindContent(31) &&
               job.OpenFindContent(L"02-compare-\u5b57\\leaf") && job.ReadAndCloseFindContent(42),
           "comparison reads two distinct files from one approved subtree");
@@ -1803,11 +1803,11 @@ void CheckFileAllocation(const Directory& source)
 {
     ULONGLONG queried = 0;
     SetLastError(ERROR_ACCESS_DENIED);
-    const DWORD sentinel = UacF7::QueryCompressedSize([](DWORD* high) { *high = 1; return INVALID_FILE_SIZE; }, queried);
+    const DWORD sentinel = Uac::QueryCompressedSize([](DWORD* high) { *high = 1; return INVALID_FILE_SIZE; }, queried);
     Check(!sentinel && queried == 0x1ffffffffULL, "a valid low-word sentinel clears stale last error and keeps all 64 bits");
-    const DWORD denied = UacF7::QueryCompressedSize([](DWORD*) { SetLastError(ERROR_ACCESS_DENIED); return INVALID_FILE_SIZE; }, queried);
+    const DWORD denied = Uac::QueryCompressedSize([](DWORD*) { SetLastError(ERROR_ACCESS_DENIED); return INVALID_FILE_SIZE; }, queried);
     Check(denied == ERROR_ACCESS_DENIED && queried == 0x1ffffffffULL, "a failed compressed-size query never replaces the last valid result");
-    const DWORD ordinary = UacF7::QueryCompressedSize([](DWORD* high) { *high = 2; SetLastError(ERROR_ACCESS_DENIED); return 7UL; }, queried);
+    const DWORD ordinary = Uac::QueryCompressedSize([](DWORD* high) { *high = 2; SetLastError(ERROR_ACCESS_DENIED); return 7UL; }, queried);
     Check(!ordinary && queried == 0x200000007ULL, "a non-sentinel low word ignores irrelevant last error");
 
     constexpr wchar_t leaf[] = L"allocation-\u6771.bin";
@@ -1836,14 +1836,14 @@ void CheckFileAllocation(const Directory& source)
         Check(false, "prepare a sparse allocation fixture over 4 GiB");
         return;
     }
-    UacF7::FileAllocationRequest request{};
+    Uac::FileAllocationRequest request{};
     request.serial = id.VolumeSerialNumber;
     CopyMemory(request.parentId, source.identity.file.FileId.Identifier, sizeof(request.parentId));
     CopyMemory(request.fileId, id.FileId.Identifier, sizeof(request.fileId));
     request.logicalSize = static_cast<ULONGLONG>(length.QuadPart);
     request.attributes = attrs.FileAttributes;
     ULONGLONG ordinaryAllocation = 0;
-    const DWORD ordinaryError = UacF7::QueryCompressedSize([&](DWORD* high) { return GetCompressedFileSizeW(path.c_str(), high); }, ordinaryAllocation);
+    const DWORD ordinaryError = Uac::QueryCompressedSize([&](DWORD* high) { return GetCompressedFileSizeW(path.c_str(), high); }, ordinaryAllocation);
     Check(!ordinaryError && ordinaryAllocation == static_cast<ULONGLONG>(compression.CompressedFileSize.QuadPart),
           "the sparse allocation equals GetCompressedFileSizeW for two allocated ranges");
     for (const auto scope : {Operation::List, Operation::Inventory})
@@ -1930,7 +1930,7 @@ void CheckFileAllocation(const Directory& source)
         compressedRequest.logicalSize = zeros.size();
         compressedRequest.attributes = compressedAttrs.FileAttributes;
         ULONGLONG ordinarySize = 0, measured = 0;
-        const DWORD query = UacF7::QueryCompressedSize([&](DWORD* high) { return GetCompressedFileSizeW(compressedPath.c_str(), high); }, ordinarySize);
+        const DWORD query = Uac::QueryCompressedSize([&](DWORD* high) { return GetCompressedFileSizeW(compressedPath.c_str(), high); }, ordinarySize);
         JobPipe job;
         Check(!query && ordinarySize == static_cast<ULONGLONG>(compressedInfo.CompressedFileSize.QuadPart) &&
                   job.Open(nullptr, source.handle.get(), Operation::Inventory) &&
@@ -1940,7 +1940,7 @@ void CheckFileAllocation(const Directory& source)
     {
         constexpr wchar_t selected[] = L"allocation-exact-\u6771";
         const auto exactPath = source.File(selected);
-        UacF7::FileAllocationRequest exactRequest{};
+        Uac::FileAllocationRequest exactRequest{};
         {
             const auto exactFile = Adopt(CreateFileW(exactPath.c_str(), GENERIC_WRITE | FILE_READ_ATTRIBUTES,
                 FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, CREATE_NEW, 0, nullptr));
@@ -1958,7 +1958,7 @@ void CheckFileAllocation(const Directory& source)
             CopyMemory(exactRequest.fileId, exactId.FileId.Identifier, sizeof(exactRequest.fileId));
             exactRequest.attributes = exactAttrs.FileAttributes;
         }
-        const auto start = [&](JobPipe& job, const UacF7::FileAllocationRequest& identity, DWORD wanted) {
+        const auto start = [&](JobPipe& job, const Uac::FileAllocationRequest& identity, DWORD wanted) {
             DWORD status = ERROR_GEN_FAILURE;
             return job.Open(nullptr, nullptr, Operation::FindContent, nullptr, true) &&
                    job.StartExactAllocation(source, selected, identity, status) && status == wanted;
@@ -2016,7 +2016,7 @@ void CheckFileAllocation(const Directory& source)
             return;
         }
         constexpr wchar_t selected[] = L"size.bin";
-        UacF7::FileAllocationRequest identity{};
+        Uac::FileAllocationRequest identity{};
         {
             const auto selectedFile = Adopt(CreateFileW(selectedParent.File(selected).c_str(), GENERIC_WRITE | FILE_READ_ATTRIBUTES,
                 FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, CREATE_NEW, 0, nullptr));
@@ -2304,14 +2304,14 @@ void CheckFlatFindScope(const Directory& source)
     {
         Check(false, "prepare flat Find fixture"); return;
     }
-    UacF7::MoveFileIdentity identity{};
+    Uac::MoveFileIdentity identity{};
     identity.serial = root.identity.file.VolumeSerialNumber;
     std::memcpy(identity.id, root.identity.file.FileId.Identifier, sizeof(identity.id));
     for (const auto scope : {Operation::FindFlatList, Operation::FindFlatContent})
     {
         JobPipe listing;
         UacListing::PagedListingReply reply{};
-        std::vector<UacF7::PagedListingEntry> rows;
+        std::vector<Uac::PagedListingEntry> rows;
         Check(listing.Open(nullptr, root.handle.get(), scope) &&
                   listing.PageRequest(UacListing::PagedListingOp::Open, {}, &identity, reply, rows) && !reply.error,
               "flat Find can list its exact root");
@@ -2441,10 +2441,10 @@ void CheckSelectedReadScope(const Directory& source)
         start.sourceLength = static_cast<DWORD>(manifest.size());
         JobPipe job;
         DWORD result = ERROR_GEN_FAILURE;
-        UacF7::MoveFileIdentity identity{first.identity.file.VolumeSerialNumber};
+        Uac::MoveFileIdentity identity{first.identity.file.VolumeSerialNumber};
         std::memcpy(identity.id, first.identity.file.FileId.Identifier, sizeof(identity.id));
         UacListing::PagedListingReply reply{};
-        std::vector<UacF7::PagedListingEntry> page;
+        std::vector<Uac::PagedListingEntry> page;
         ULONGLONG token = 0;
         const bool opened = job.Open(nullptr, nullptr, Operation::FindContent, nullptr, true) &&
             job.StartReadSelection(start, firstBody + manifest, result) && result == ERROR_SUCCESS &&
@@ -2517,7 +2517,7 @@ void CheckSelectedReadScope(const Directory& source)
             RequestHeader start = inventoryRoot;
             start.operation = Operation::ReadSelection;
             start.sourceLength = static_cast<DWORD>(manifest.size());
-            UacF7::FileAllocationRequest request{};
+            Uac::FileAllocationRequest request{};
             request.serial = identity.VolumeSerialNumber;
             std::memcpy(request.parentId, second.identity.file.FileId.Identifier, sizeof(request.parentId));
             std::memcpy(request.fileId, identity.FileId.Identifier, sizeof(request.fileId));
@@ -2703,7 +2703,7 @@ void CheckTransferSourceFromParentListing(const Directory& source, const Directo
     FILE_ID_128 captured{};
     DWORD attributes = 0;
     const DWORD listed = parent ? UacListing::CaptureChildId(parent.get(), leaf, false, captured, attributes) : ERROR_OPEN_FAILED;
-    UacF7::ArchiveRevision directRevision{}, listedRevision{};
+    Uac::ArchiveRevision directRevision{}, listedRevision{};
     const DWORD directStatus = UacZipUpdate::ReadRevision(controlHandle.get(), directRevision);
     const DWORD revisionStatus = parent ? UacListing::CaptureChildRevision(parent.get(), leaf, expected.VolumeSerialNumber,
                                                                            listedRevision) : ERROR_OPEN_FAILED;
@@ -2715,11 +2715,11 @@ void CheckTransferSourceFromParentListing(const Directory& source, const Directo
         std::printf("Source ACL fixture: open=%lu listed=%lu restore=%lu attrs=%lu\n", deniedRead, listed, restore, attributes);
     Check(deniedRead == ERROR_ACCESS_DENIED && !restore && !listed &&
               std::memcmp(captured.Identifier, expected.FileId.Identifier, sizeof(captured.Identifier)) == 0 &&
-              UacF7::IsPlainCopyFile(attributes),
+              Uac::IsPlainCopyFile(attributes),
           "the readable parent listing preserves an exact transfer identity when source metadata is denied");
     Check(!directStatus && !revisionStatus &&
               std::memcmp(listedRevision.fileId, expected.FileId.Identifier, sizeof(listedRevision.fileId)) == 0 &&
-              (UacF7::SameFileRevision(directRevision, listedRevision) ? listedValidation == ERROR_SUCCESS
+              (Uac::SameFileRevision(directRevision, listedRevision) ? listedValidation == ERROR_SUCCESS
                                                                        : listedValidation == ERROR_FILE_INVALID),
           "the denied child's listed revision is verified and stale NTFS directory metadata is rejected");
     auto mutate = Adopt(CreateFileW(file.c_str(), FILE_WRITE_DATA,
@@ -2733,7 +2733,7 @@ void CheckTransferSourceFromParentListing(const Directory& source, const Directo
     Check(mutate && SetFilePointerEx(mutate.get(), changedSize, nullptr, FILE_BEGIN) && SetEndOfFile(mutate.get()),
           "restore the fixture after changing the target revision");
     mutate.reset();
-    UacF7::ArchiveRevision rejected{};
+    Uac::ArchiveRevision rejected{};
     Check(parent && UacListing::CaptureChildRevision(parent.get(), L"..", expected.VolumeSerialNumber, rejected) == ERROR_INVALID_NAME &&
               UacListing::CaptureChildRevision(parent.get(), L"definitely-not-present-uac", expected.VolumeSerialNumber, rejected) == ERROR_FILE_NOT_FOUND,
           "listing fallback refuses traversal and missing names without inventing an identity");
@@ -2765,7 +2765,7 @@ void CheckTransferTargetFromParentListing(const Directory& source, const Directo
         Check(false, "capture the destination DACL before applying the test denial");
         return;
     }
-    UacF7::ArchiveRevision directoryRevision{};
+    Uac::ArchiveRevision directoryRevision{};
     Check(UacListing::CaptureChildRevision(listing.get(), selectedName, parent.identity.file.VolumeSerialNumber,
                                            directoryRevision) == ERROR_NOT_SUPPORTED,
           "overwrite listing refuses a directory as a file target");
@@ -3084,7 +3084,7 @@ void CheckTreeMergeJob(const Directory& source, const Directory& target)
         return;
     }
     ListingReply listing{};
-    std::vector<UacF7::TreeCopySourceEntry> rows;
+    std::vector<Uac::TreeCopySourceEntry> rows;
     Check(job.ListTreeSource(from, {}, from.identity.file, listing, rows) &&
               !listing.error && rows.size() == 3 &&
               std::any_of(rows.begin(), rows.end(), [&](const auto& row) {
@@ -3124,7 +3124,7 @@ void CheckTreeMergeJob(const Directory& source, const Directory& target)
           "refuse a source file substituted after the elevated listing and keep the completed copy");
     targetBranch.handle.reset();
 
-    UacF7::ArchiveRevision approval{};
+    Uac::ArchiveRevision approval{};
     auto old = Adopt(CreateFileW(into.File(replace).c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
                                 nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
     const bool captured = old && !UacZipUpdate::ReadRevision(old.get(), approval);
@@ -3197,7 +3197,7 @@ void CheckPlannedTreeJob(const Directory& source, const Directory& target, const
     };
 
     ListingReply listing{};
-    std::vector<UacF7::TreeCopySourceEntry> rows;
+    std::vector<Uac::TreeCopySourceEntry> rows;
     JobPipe job;
     Check(plan(job, root) && job.ListTreeSource(from, {}, from.identity.file, listing, rows) &&
               !listing.error && rows.size() == 1 && std::wstring_view(rows.front().data.cFileName) == payload &&
@@ -3258,7 +3258,7 @@ void CheckPlannedTreeThinJob(const Directory& source, const Directory& target, c
     JobPipe job;
     DWORD status = ERROR_GEN_FAILURE;
     ListingReply listing{};
-    std::vector<UacF7::TreeCopySourceEntry> rows;
+    std::vector<Uac::TreeCopySourceEntry> rows;
     const bool planned = job.Open() &&
         job.Request(Operation::PlanCopyTree, source, root, status, &target, nullptr, nullptr,
                     false, nullptr, nullptr, 0) && status == ERROR_SUCCESS &&
@@ -3385,9 +3385,9 @@ extern "C" BOOL RunLinkedPreallocationFallback(HANDLE*, HANDLE*, const wchar_t*,
 #endif
 struct LinkedThinContext
 {
-    UacF7::ThinCopySession* thin;
-    UacF7::PreparedTransfer* request;
-    UacF7::MoveFileIdentity target;
+    Uac::ThinCopySession* thin;
+    Uac::PreparedTransfer* request;
+    Uac::MoveFileIdentity target;
     HANDLE source;
     const wchar_t* targetPath;
     bool corruptBeforeRetry = false;
@@ -3403,7 +3403,7 @@ static DWORD LinkedThinCheck(void* context)
 static HANDLE LinkedThinRetrySource(void* context)
 {
     auto& state = *static_cast<LinkedThinContext*>(context);
-    const auto reopened = state.thin->Open(nullptr, *state.request, UacF7::ThinOpenKind::Source, true, false, nullptr);
+    const auto reopened = state.thin->Open(nullptr, *state.request, Uac::ThinOpenKind::Source, true, false, nullptr);
     if (reopened.error || reopened.unknown || reopened.file == INVALID_HANDLE_VALUE)
     {
         SetLastError(reopened.error ? reopened.error : ERROR_GEN_FAILURE);
@@ -3424,8 +3424,8 @@ static HANDLE LinkedThinRetry(void* context)
         if (!file || !WriteFile(file.get(), &changed, 1, &bytes, nullptr) || bytes != 1)
         { SetLastError(ERROR_WRITE_FAULT); return INVALID_HANDLE_VALUE; }
     }
-    const auto reopened = state.thin->Open(nullptr, *state.request, UacF7::ThinOpenKind::TargetRetry, linkedAsync, false,
-        &state.target, UacF7::ThinOpenedSource{state.source});
+    const auto reopened = state.thin->Open(nullptr, *state.request, Uac::ThinOpenKind::TargetRetry, linkedAsync, false,
+        &state.target, Uac::ThinOpenedSource{state.source});
     if (reopened.error || reopened.unknown || reopened.file == INVALID_HANDLE_VALUE)
     {
         SetLastError(reopened.error ? reopened.error : ERROR_GEN_FAILURE);
@@ -3515,7 +3515,7 @@ void CheckThinClientPlannedTree(const Directory& source, const Directory& target
     constexpr size_t sourceSize = 1;
 #endif
 
-    UacF7::PreparedTransfer treePlan;
+    Uac::PreparedTransfer treePlan;
     if (!treePlan.PrepareTreePlan(sourceRoot, targetRoot))
     {
         Check(false, "prepare the exact tree scope using the real client");
@@ -3524,7 +3524,7 @@ void CheckThinClientPlannedTree(const Directory& source, const Directory& target
     JobPipe pipe;
     DWORD status = ERROR_GEN_FAILURE;
     ListingReply listing{};
-    std::vector<UacF7::TreeCopySourceEntry> rows;
+    std::vector<Uac::TreeCopySourceEntry> rows;
     const bool planned = pipe.Open() &&
         pipe.Request(Operation::PlanCopyTree, source, root, status, &target, nullptr, nullptr,
                      false, nullptr, nullptr, 0) && !status &&
@@ -3542,27 +3542,27 @@ void CheckThinClientPlannedTree(const Directory& source, const Directory& target
     { Check(false, "find both independently listed source files"); return; }
 
     auto handle = pipe.DetachClient();
-    auto job = UacF7::ThinClientPipeTestAccess::Adopt(handle.get(), treePlan);
+    auto job = Uac::ThinClientPipeTestAccess::Adopt(handle.get(), treePlan);
     (void)handle.release(); // Exactly one owner moves to the real client session.
     auto* const address = job.get();
     const ULONGLONG generation = job->OpeningGeneration();
-    UacF7::MoveFileIdentity rootIdentity{};
+    Uac::MoveFileIdentity rootIdentity{};
     rootIdentity.serial = from.identity.file.VolumeSerialNumber;
     std::memcpy(rootIdentity.id, from.identity.file.FileId.Identifier, sizeof(rootIdentity.id));
-    UacF7::PreparedLeaf listed;
-    UacF7::PreparedTransfer provisional;
+    Uac::PreparedLeaf listed;
+    Uac::PreparedTransfer provisional;
     const bool preparedBeforeRoot = generation && job->NeedsTreeRoot() &&
         job->PrepareTreeSource({}, rootIdentity, *firstRow, listed) &&
         provisional.Prepare(sourceFile, outsideTarget, sourceSize, Operation::Copy, &listed);
     Check(preparedBeforeRoot, "prepare a listed child while the planned root is still absent");
     if (!preparedBeforeRoot) return;
-    UacF7::ThinCopySession thin;
+    Uac::ThinCopySession thin;
     const bool earlyRefusal = !thin.TakePlanned(job, provisional) && job.get() == address &&
         job->OpeningGeneration() == generation && IsAbsent(target.File(root));
     Check(earlyRefusal, "refuse client custody before the planned tree root is created");
     if (!earlyRefusal) return;
 
-    UacF7::PreparedTransfer createRoot;
+    Uac::PreparedTransfer createRoot;
     const bool preparedRoot = createRoot.Prepare(sourceRoot, targetRoot, 0, Operation::CopyDirectoryEntry);
     if (!preparedRoot)
     {
@@ -3575,11 +3575,11 @@ void CheckThinClientPlannedTree(const Directory& source, const Directory& target
     Check(rootCreated, "create the root through the real client and retain the same opening");
     if (!rootCreated) return;
 
-    UacF7::PreparedTransfer request;
+    Uac::PreparedTransfer request;
     const bool ready = request.Prepare(sourceFile, targetFile, sourceSize, Operation::Copy, &listed);
     Check(ready, "prepare the listed file and actual target through the real client");
     if (!ready) return;
-    UacF7::PreparedTransfer outside;
+    Uac::PreparedTransfer outside;
     const bool outsideReady = outside.Prepare(sourceFile, outsideTarget, sourceSize, Operation::Copy, &listed);
     if (!outsideReady)
     {
@@ -3613,7 +3613,7 @@ void CheckThinClientPlannedTree(const Directory& source, const Directory& target
 #else
     constexpr bool useOverlapped = false;
 #endif
-    const auto opened = thin.Open(nullptr, request, UacF7::ThinOpenKind::Source, useOverlapped, false, nullptr);
+    const auto opened = thin.Open(nullptr, request, Uac::ThinOpenKind::Source, useOverlapped, false, nullptr);
     auto input = Adopt(opened.file);
     BYTE value = 0;
     DWORD count = 0;
@@ -3627,8 +3627,8 @@ void CheckThinClientPlannedTree(const Directory& source, const Directory& target
         readOk && count == 1 && value == 0x67;
     Check(sourceOpened, "open the verified source through the real client on the original pipe");
     if (!sourceOpened) return;
-    auto created = thin.Open(nullptr, request, UacF7::ThinOpenKind::TargetCreate, useOverlapped, false,
-                             nullptr, UacF7::ThinOpenedSource{input.get()});
+    auto created = thin.Open(nullptr, request, Uac::ThinOpenKind::TargetCreate, useOverlapped, false,
+                             nullptr, Uac::ThinOpenedSource{input.get()});
     auto output = Adopt(created.file);
     count = 0;
 #ifdef SAM_UAC_LOOP_LINK_HARNESS
@@ -3643,8 +3643,8 @@ void CheckThinClientPlannedTree(const Directory& source, const Directory& target
     input.reset(allocationInput); output.reset(allocationOutput);
     Check(recovered, "preallocation failure discards actual owned target through client and dispatcher");
     if (!recovered) return;
-    created = thin.Open(nullptr, request, UacF7::ThinOpenKind::TargetCreate, useOverlapped, false,
-                        nullptr, UacF7::ThinOpenedSource{input.get()});
+    created = thin.Open(nullptr, request, Uac::ThinOpenKind::TargetCreate, useOverlapped, false,
+                        nullptr, Uac::ThinOpenedSource{input.get()});
     output = Adopt(created.file);
     Check(!created.error && !created.unknown && output && thin.IsOpen(),
           "create a new target on the same session after verified preallocation cleanup");
@@ -3684,12 +3684,12 @@ void CheckThinClientPlannedTree(const Directory& source, const Directory& target
               "changed copied prefix restarts and client deletes only the owned target");
         if (!targetCreated || input || output || !IsAbsent(targetFile) || !thin.IsOpen()) return;
         original.reset();
-        const auto restartedSource = thin.Open(nullptr, request, UacF7::ThinOpenKind::Source, useOverlapped, false, nullptr);
+        const auto restartedSource = thin.Open(nullptr, request, Uac::ThinOpenKind::Source, useOverlapped, false, nullptr);
         input = Adopt(restartedSource.file);
         if (restartedSource.error || restartedSource.unknown || !input)
         { Check(false, "reopen source on the same session after restart"); return; }
-        const auto restartedTarget = thin.Open(nullptr, request, UacF7::ThinOpenKind::TargetCreate, useOverlapped, false,
-                                               nullptr, UacF7::ThinOpenedSource{input.get()});
+        const auto restartedTarget = thin.Open(nullptr, request, Uac::ThinOpenKind::TargetCreate, useOverlapped, false,
+                                               nullptr, Uac::ThinOpenedSource{input.get()});
         output = Adopt(restartedTarget.file);
         if (restartedTarget.error || restartedTarget.unknown || !output)
         { Check(false, "create target on the same session after restart"); return; }
@@ -3732,7 +3732,7 @@ void CheckThinClientPlannedTree(const Directory& source, const Directory& target
                           job->IsOpen() && !thin.IsOpen();
     Check(returned, "return the identical open job and generation to the original owner");
     if (!returned) return;
-    std::vector<UacF7::TreeCopySourceEntry> again;
+    std::vector<Uac::TreeCopySourceEntry> again;
     const bool listedAgain = job->ListTreeSource({}, rootIdentity, again) == ERROR_SUCCESS && again.size() == 2;
 #ifdef SAM_UAC_LOOP_LINK_HARNESS
     const auto matches = [&](const std::wstring& path) {
@@ -3749,22 +3749,22 @@ void CheckThinClientPlannedTree(const Directory& source, const Directory& target
 #endif
     Check(reused, "reuse the returned pipe for a real listing with both files intact");
     if (!reused) return;
-    UacF7::PreparedLeaf secondListed;
-    UacF7::PreparedTransfer secondRequest;
+    Uac::PreparedLeaf secondListed;
+    Uac::PreparedTransfer secondRequest;
     const bool secondPrepared = job->PrepareTreeSource({}, rootIdentity, *secondRow, secondListed) &&
         secondRequest.Prepare(secondSourceFile, secondTargetFile, 1, Operation::Copy, &secondListed);
     Check(secondPrepared, "prepare the second independently listed item in the original scope");
     if (!secondPrepared || !thin.TakePlanned(job, secondRequest))
     { Check(false, "take the original job for the second item"); return; }
-    const auto secondOpened = thin.Open(nullptr, secondRequest, UacF7::ThinOpenKind::Source, false, false, nullptr);
+    const auto secondOpened = thin.Open(nullptr, secondRequest, Uac::ThinOpenKind::Source, false, false, nullptr);
     auto secondInput = Adopt(secondOpened.file);
     BYTE secondValue = 0; DWORD secondCount = 0;
     const bool secondRead = !secondOpened.error && !secondOpened.unknown && secondInput &&
         ReadFile(secondInput.get(), &secondValue, 1, &secondCount, nullptr) && secondCount == 1 && secondValue == 0x73;
     Check(secondRead, "open the second source on the same scoped client job");
     if (!secondRead) return;
-    const auto secondCreated = thin.Open(nullptr, secondRequest, UacF7::ThinOpenKind::TargetCreate, false, false,
-                                         nullptr, UacF7::ThinOpenedSource{secondInput.get()});
+    const auto secondCreated = thin.Open(nullptr, secondRequest, Uac::ThinOpenKind::TargetCreate, false, false,
+                                         nullptr, Uac::ThinOpenedSource{secondInput.get()});
     auto secondOutput = Adopt(secondCreated.file);
     secondCount = 0;
     const bool secondWritten = !secondCreated.error && !secondCreated.unknown && secondOutput &&
@@ -4122,7 +4122,7 @@ void CheckLateOverwriteJournal(const Directory& source, const Directory& target)
             if (UacZipUpdate::Detail::Open(target.handle.get(), leaf, raw, DELETE))
                 return;
             UacZipUpdate::Handle original(raw, CloseHandle);
-            UacF7::ArchiveRevision revision{};
+            Uac::ArchiveRevision revision{};
             std::wstring stageName;
             if (UacZipUpdate::ReadRevision(original.get(), revision) ||
                 UacCopyLeaf::Detail::StageFile(target.handle.get(), raw, stageName, false, nullptr, true))
@@ -4160,7 +4160,7 @@ void CheckStaleOverwriteJob(const Directory& source, const Directory& target)
     constexpr wchar_t leaf[] = L"\u6771-overwrite";
     const auto targetPath = target.File(leaf);
     const auto formerPath = target.File(L"former-overwrite");
-    UacF7::ArchiveRevision approved{};
+    Uac::ArchiveRevision approved{};
     const auto readRevision = [&] {
         const auto file = Adopt(CreateFileW(targetPath.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
                                             nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
@@ -4178,9 +4178,9 @@ void CheckStaleOverwriteJob(const Directory& source, const Directory& target)
     // A directory listing can lag even when the selected NTFS object has not
     // changed. Model that deterministically without waiting for cache timing:
     // the supplied receipt keeps the real file ID but has an older timestamp.
-    const UacF7::ArchiveRevision originalApproval = approved;
-    UacF7::ArchiveRevision staleTimestamp{};
-    UacF7::ArchiveRevision beforeTimestamp{}, afterTimestamp{};
+    const Uac::ArchiveRevision originalApproval = approved;
+    Uac::ArchiveRevision staleTimestamp{};
+    Uac::ArchiveRevision beforeTimestamp{}, afterTimestamp{};
     // The original has already moved to formerPath; inspect the replacement
     // instead, then perturb just its listed timestamp for the request.
     const bool replacementCaptured = readRevision();
@@ -4191,7 +4191,7 @@ void CheckStaleOverwriteJob(const Directory& source, const Directory& target)
         nullptr, nullptr, false, nullptr, &staleTimestamp) && error == ERROR_FILE_INVALID;
     const bool capturedAfter = readRevision();
     afterTimestamp = approved;
-    Check(refusedTimestamp && capturedAfter && UacF7::SameFileRevision(beforeTimestamp, afterTimestamp) &&
+    Check(refusedTimestamp && capturedAfter && Uac::SameFileRevision(beforeTimestamp, afterTimestamp) &&
               HasByte(targetPath, 10) && HasByte(formerPath, 9) && HasByte(source.File(leaf), 8),
           "stale listed timestamp on the same target identity refuses overwrite and preserves both files");
     // Continue with the initially approved identity to test replacement.
@@ -4214,7 +4214,7 @@ void CheckIgnoreAdsOverwriteJob(const Directory& source, const Directory& target
     constexpr wchar_t leaf[] = L"ignore-job-overwrite-東";
     if (!WriteByte(source.File(first), 1) || !WriteByte(source.File(leaf), 2) || !WriteByte(target.File(leaf), 3))
     { Check(false, "prepare an ignored-stream overwrite job"); return; }
-    UacF7::ArchiveRevision approved{};
+    Uac::ArchiveRevision approved{};
     const auto original = Adopt(CreateFileW(target.File(leaf).c_str(), FILE_READ_ATTRIBUTES,
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
         FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
@@ -4230,19 +4230,19 @@ void CheckIgnoreAdsOverwriteJob(const Directory& source, const Directory& target
                                  nullptr, nullptr, false, nullptr, &approved) && error == ERROR_FILE_INVALID &&
           HasByte(source.File(leaf), 2) && HasByte(target.File(leaf), 3),
           "reuse ignored-stream consent but reject a changed overwrite target");
-    UacF7::TransferJobScope normal{}, ignored{};
+    Uac::TransferJobScope normal{}, ignored{};
     normal.operation = Operation::Copy;
     ignored.operation = Operation::CopyIgnoreAds;
     auto ignoredOverwrite = ignored;
     ignoredOverwrite.operation = Operation::CopyOverwriteIgnoreAds;
     Check(ignored.Matches(ignoredOverwrite) && !normal.Matches(ignoredOverwrite) &&
           !ignored.Matches(normal), "ignored-stream and ordinary copy consents do not cross");
-    Check(UacF7::NeedsDiskRecoveryWarning(Operation::CopyOverwriteIgnoreAds, {ERROR_BROKEN_PIPE, true}) &&
-          UacF7::NeedsDiskRecoveryWarning(Operation::Copy, {ERROR_PARTIAL_COPY, true}) &&
-          UacF7::NeedsDiskRecoveryWarning(Operation::MoveOverwrite, {ERROR_BROKEN_PIPE, true}) &&
-          !UacF7::NeedsDiskRecoveryWarning(Operation::CopyOverwriteIgnoreAds, {ERROR_BROKEN_PIPE, false}) &&
-          !UacF7::NeedsDiskRecoveryWarning(Operation::CopyEncrypted, {ERROR_BROKEN_PIPE, true}) &&
-          !UacF7::NeedsDiskRecoveryWarning(Operation::Move, {ERROR_BROKEN_PIPE, true}),
+    Check(Uac::NeedsDiskRecoveryWarning(Operation::CopyOverwriteIgnoreAds, {ERROR_BROKEN_PIPE, true}) &&
+          Uac::NeedsDiskRecoveryWarning(Operation::Copy, {ERROR_PARTIAL_COPY, true}) &&
+          Uac::NeedsDiskRecoveryWarning(Operation::MoveOverwrite, {ERROR_BROKEN_PIPE, true}) &&
+          !Uac::NeedsDiskRecoveryWarning(Operation::CopyOverwriteIgnoreAds, {ERROR_BROKEN_PIPE, false}) &&
+          !Uac::NeedsDiskRecoveryWarning(Operation::CopyEncrypted, {ERROR_BROKEN_PIPE, true}) &&
+          !Uac::NeedsDiskRecoveryWarning(Operation::Move, {ERROR_BROKEN_PIPE, true}),
           "warn about disk recovery on uncertain replies only for matching operation types");
 }
 
@@ -4252,12 +4252,12 @@ void CheckMoveOverwriteJob(const Directory& source, const Directory& target, con
     constexpr wchar_t replace[] = L"move-job-replace-東";
     constexpr wchar_t denied[] = L"move-job-outside";
     constexpr wchar_t stale[] = L"move-job-stale";
-    const auto revisionOf = [&](const wchar_t* name, UacF7::ArchiveRevision& revision) {
+    const auto revisionOf = [&](const wchar_t* name, Uac::ArchiveRevision& revision) {
         const auto file = Adopt(CreateFileW(target.File(name).c_str(), FILE_READ_ATTRIBUTES,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
         return file && !UacZipUpdate::ReadRevision(file.get(), revision);
     };
-    UacF7::ArchiveRevision revision{};
+    Uac::ArchiveRevision revision{};
     FILE_ID_INFO originalSource{};
     JobPipe job;
     if (!WriteByte(source.File(fresh), 1) || !WriteByte(source.File(replace), 2) ||
@@ -4322,7 +4322,7 @@ void CheckMoveOverwriteJob(const Directory& source, const Directory& target, con
                   HasByte(source.File(stale), 3) && HasByte(target.File(stale), 8),
               "cross-volume transfer rejects a stale target parent before volume checks and preserves both files");
     }
-    UacF7::TransferJobScope copyScope{}, moveScope{};
+    Uac::TransferJobScope copyScope{}, moveScope{};
     copyScope.operation = Operation::Copy;
     auto copyOverwrite = copyScope; copyOverwrite.operation = Operation::CopyOverwrite;
     moveScope.operation = Operation::Move;
@@ -4346,12 +4346,12 @@ void CheckMoveOverwriteJob(const Directory& source, const Directory& target, con
     for (const auto operation : {Operation::MoveAcrossVolume, Operation::MoveCompressed, Operation::MoveAcrossVolumeOverwrite})
     {
         Handle inspect;
-        const DWORD access = UacF7::InspectsMoveTarget(operation) ? READ_CONTROL : 0;
+        const DWORD access = Uac::InspectsMoveTarget(operation) ? READ_CONTROL : 0;
         Check(root && !OpenRequestParent(root.get(), target.relative, inspect, actual, access) &&
                   UacDirectoryLeaf::SameParent(actual, target.identity) && !readSecurity(inspect.get()),
               "cross-volume destination policy opens a handle that can verify its actual DACL before named-stream publication");
     }
-    Check(!UacF7::InspectsMoveTarget(Operation::Copy) && !UacF7::InspectsMoveTarget(Operation::FinishCrossVolumeMove),
+    Check(!Uac::InspectsMoveTarget(Operation::Copy) && !Uac::InspectsMoveTarget(Operation::FinishCrossVolumeMove),
           "target DACL inspection remains confined to cross-volume copy publication");
 }
 
@@ -4416,13 +4416,13 @@ void CheckMoveSourceEligibility()
     constexpr DWORD plain = FILE_ATTRIBUTE_ARCHIVE;
     constexpr DWORD sparse = plain | FILE_ATTRIBUTE_SPARSE_FILE;
     constexpr DWORD compressed = plain | FILE_ATTRIBUTE_COMPRESSED;
-    Check(UacF7::IsEligibleMoveFile(plain, false, false) && UacF7::IsEligibleMoveFile(sparse, false, false) &&
-              UacF7::IsEligibleMoveFile(compressed, true, false) &&
-              !UacF7::IsEligibleMoveFile(compressed, false, false),
+    Check(Uac::IsEligibleMoveFile(plain, false, false) && Uac::IsEligibleMoveFile(sparse, false, false) &&
+              Uac::IsEligibleMoveFile(compressed, true, false) &&
+              !Uac::IsEligibleMoveFile(compressed, false, false),
           "admit plain and sparse move sources and require the explicit compression option");
-    Check(!UacF7::IsEligibleMoveFile(sparse, true, false) && !UacF7::IsEligibleMoveFile(plain, false, true) &&
-              !UacF7::IsEligibleMoveFile(plain | FILE_ATTRIBUTE_ENCRYPTED, false, false) &&
-              !UacF7::IsEligibleMoveFile(plain | FILE_ATTRIBUTE_REPARSE_POINT, false, false),
+    Check(!Uac::IsEligibleMoveFile(sparse, true, false) && !Uac::IsEligibleMoveFile(plain, false, true) &&
+              !Uac::IsEligibleMoveFile(plain | FILE_ATTRIBUTE_ENCRYPTED, false, false) &&
+              !Uac::IsEligibleMoveFile(plain | FILE_ATTRIBUTE_REPARSE_POINT, false, false),
           "refuse unsupported metadata and link combinations at move preparation");
 }
 
@@ -4461,19 +4461,19 @@ void CheckRejectedVolumeAliases(const Directory& source, const Directory& target
 
 void CheckTransferReplies()
 {
-    const auto oneShotMove = UacF7::TransferReply(Operation::MoveAcrossVolume, ERROR_PARTIAL_COPY);
-    const auto oneShotCompressed = UacF7::TransferReply(Operation::MoveCompressed, ERROR_PARTIAL_COPY);
-    const auto lateMove = UacF7::TransferReply(Operation::FinishCrossVolumeMove, ERROR_PARTIAL_COPY);
+    const auto oneShotMove = Uac::TransferReply(Operation::MoveAcrossVolume, ERROR_PARTIAL_COPY);
+    const auto oneShotCompressed = Uac::TransferReply(Operation::MoveCompressed, ERROR_PARTIAL_COPY);
+    const auto lateMove = Uac::TransferReply(Operation::FinishCrossVolumeMove, ERROR_PARTIAL_COPY);
     Check(oneShotMove.unknown && oneShotMove.error == ERROR_PARTIAL_COPY &&
               oneShotCompressed.unknown && lateMove.unknown,
           "retain a partial result for every cross-volume move after the one-shot done frame");
-    const auto encrypted = UacF7::TransferReply(Operation::CopyEncrypted, ERROR_PARTIAL_COPY);
-    Check(encrypted.unknown && !UacF7::CanContinueTransferJob(encrypted.error),
+    const auto encrypted = Uac::TransferReply(Operation::CopyEncrypted, ERROR_PARTIAL_COPY);
+    Check(encrypted.unknown && !Uac::CanContinueTransferJob(encrypted.error),
           "retain encrypted copy uncertainty and stop the job on a partial reply");
-    const auto cancelled = UacF7::TransferReply(Operation::MoveAcrossVolume, ERROR_CANCELLED, true);
-    const auto collision = UacF7::TransferReply(Operation::MoveAcrossVolume, ERROR_ALREADY_EXISTS);
-    Check(!cancelled.unknown && cancelled.error == ERROR_CANCELLED && !UacF7::CanContinueTransferJob(cancelled.error) &&
-              !collision.unknown && collision.error == ERROR_ALREADY_EXISTS && UacF7::CanContinueTransferJob(collision.error),
+    const auto cancelled = Uac::TransferReply(Operation::MoveAcrossVolume, ERROR_CANCELLED, true);
+    const auto collision = Uac::TransferReply(Operation::MoveAcrossVolume, ERROR_ALREADY_EXISTS);
+    Check(!cancelled.unknown && cancelled.error == ERROR_CANCELLED && !Uac::CanContinueTransferJob(cancelled.error) &&
+              !collision.unknown && collision.error == ERROR_ALREADY_EXISTS && Uac::CanContinueTransferJob(collision.error),
           "distinguish a confirmed cancellation or collision from a partial move");
 }
 
@@ -4583,7 +4583,7 @@ void CheckMalformedTransferProgress()
 
         size_t callbacks = 0;
         DWORD result = ERROR_GEN_FAILURE;
-        const UacF7::TransferProgress countUpdate = [](void* context, ULONGLONG, ULONGLONG) {
+        const Uac::TransferProgress countUpdate = [](void* context, ULONGLONG, ULONGLONG) {
             ++*static_cast<size_t*>(context);
         };
         const DWORD error = ReadTransferResult(host.get(), result, deadline, nullptr,
@@ -4598,7 +4598,7 @@ void CheckMalformedTransferProgress()
     check(Operation::CopyEncrypted, {{2, 1}}, 0, false, true, "reject encrypted progress beyond its total");
     check(Operation::CopyOverwrite, {{1, 2}}, 0, false, true, "reject an unexpected explicit total for overwrite progress");
     check(Operation::CopyOverwriteIgnoreAds, {{1, 2}}, 0, false, true, "reject an unexpected explicit total for ignored-stream overwrite progress");
-    check(Operation::MoveAcrossVolume, {{UacF7::maxCrossVolumeMoveBytes + 1, 0}}, 0, false, true,
+    check(Operation::MoveAcrossVolume, {{Uac::maxCrossVolumeMoveBytes + 1, 0}}, 0, false, true,
           "reject progress beyond the representable F6 range");
     check(Operation::CopyTree, {{1, 10}}, 0, true, true, "reject a truncated progress frame");
     check(Operation::CopyTree, {{1, 10}}, 0, false, false, "reject unsolicited progress frames");
@@ -4627,8 +4627,8 @@ void CheckRequestDelivery()
     RequestHeader header{};
     header.operation = Operation::WriteZipUpdate;
     std::wstring payload = L"fixture.zip";
-    UacF7::Result delivery;
-    const auto roundTrip = [&](void* extra, DWORD extraBytes, UacF7::MetadataJobPolicy* policy, bool more) {
+    Uac::Result delivery;
+    const auto roundTrip = [&](void* extra, DWORD extraBytes, Uac::MetadataJobPolicy* policy, bool more) {
         RequestHeader received{};
         std::wstring path(payload.size(), L'\0');
         return !SendOperationRequest(sender.get(), header, payload, extra, extraBytes, policy, more, deadline, delivery) &&
@@ -4640,17 +4640,17 @@ void CheckRequestDelivery()
     Check(roundTrip(nullptr, 0, nullptr, true) && !delivery.unknown,
           "a ZIP update request prefix cannot publish before the commit frame");
     header.operation = Operation::Metadata;
-    UacF7::MetadataChange change{};
-    UacF7::MetadataJobPolicy policy{FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_HIDDEN};
-    UacF7::MetadataJobPolicy receivedPolicy{};
-    UacF7::MetadataChange receivedChange{};
+    Uac::MetadataChange change{};
+    Uac::MetadataJobPolicy policy{FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_HIDDEN};
+    Uac::MetadataJobPolicy receivedPolicy{};
+    Uac::MetadataChange receivedChange{};
     Check(roundTrip(&change, sizeof(change), &policy, false) && delivery.unknown &&
               !TransferRequest(receiver.get(), &receivedChange, sizeof(receivedChange), false, deadline) &&
               !TransferRequest(receiver.get(), &receivedPolicy, sizeof(receivedPolicy), false, deadline) &&
               receivedPolicy.set == policy.set && receivedPolicy.clear == policy.clear,
           "the metadata policy is the last frame before a scoped mutation can run");
 
-    UacF7::Result rejected;
+    Uac::Result rejected;
     Check(SendOperationRequest(sender.get(), header, payload, &change, sizeof(change), &policy,
                                false, GetTickCount64(), rejected) == ERROR_TIMEOUT && !rejected.unknown,
           "an expired deadline before the header leaves the mutation unsubmitted");
@@ -4692,31 +4692,31 @@ void CheckCrossVolumeBoundary(const Directory& source, const Directory& target)
               TransferDeadline(Operation::CopyCompressed) == MAXULONGLONG &&
               TransferDeadline(Operation::CopySecurity) == MAXULONGLONG &&
               TransferDeadline(Operation::CopyCompressedSecurity) == MAXULONGLONG &&
-              TransferProgressLimit(Operation::Copy) == UacF7::maxNativeCopyBytes,
+              TransferProgressLimit(Operation::Copy) == Uac::maxNativeCopyBytes,
           "stream native copies without a total deadline using signed 64-bit progress");
     Check(TransferDeadline(Operation::CopyEncrypted) != MAXULONGLONG &&
               TransferDeadline(Operation::CopyOverwrite) == MAXULONGLONG &&
               TransferDeadline(Operation::CopyTree) != MAXULONGLONG &&
-              UacF7::NativeCopyByteLimit(Operation::CopyTree) == UacF7::maxPilotCopyBytes &&
-              TransferProgressLimit(Operation::CopyEncrypted) == 2 * UacF7::maxPilotCopyBytes &&
-              TransferProgressLimit(Operation::CopyOverwrite) == UacF7::maxNativeCopyBytes &&
-              TransferProgressLimit(Operation::CopyTree) == UacF7::maxPilotCopyBytes,
+              Uac::NativeCopyByteLimit(Operation::CopyTree) == Uac::maxBoundedCopyBytes &&
+              TransferProgressLimit(Operation::CopyEncrypted) == 2 * Uac::maxBoundedCopyBytes &&
+              TransferProgressLimit(Operation::CopyOverwrite) == Uac::maxNativeCopyBytes &&
+              TransferProgressLimit(Operation::CopyTree) == Uac::maxBoundedCopyBytes,
           "bound buffered encrypted/tree requests separately from streamed overwrite receipts");
     JobPipe oversized;
     Check(oversized.Open() && !oversized.Request(Operation::MoveAcrossVolume, source, leaf, error, &target,
-              nullptr, nullptr, false, nullptr, nullptr, UacF7::maxCrossVolumeMoveBytes + 1) &&
+              nullptr, nullptr, false, nullptr, nullptr, Uac::maxCrossVolumeMoveBytes + 1) &&
               oversized.Finish() == ERROR_INVALID_DATA && HasByte(source.File(leaf), 5) && IsAbsent(target.File(leaf)),
           "reject F6 above its limit before mutation");
     JobPipe copyLimit;
     Check(copyLimit.Open() && !copyLimit.Request(Operation::Copy, source, leaf, error, &target,
-              nullptr, nullptr, false, nullptr, nullptr, UacF7::maxNativeCopyBytes + 1) &&
+              nullptr, nullptr, false, nullptr, nullptr, Uac::maxNativeCopyBytes + 1) &&
               copyLimit.Finish() == ERROR_INVALID_DATA && HasByte(source.File(leaf), 5) && IsAbsent(target.File(leaf)),
           "reject native copy sizes beyond the signed 64-bit file range before mutation");
     for (const auto operation : {Operation::CopyEncrypted})
     {
         JobPipe bounded;
         Check(bounded.Open() && !bounded.Request(operation, source, leaf, error, &target,
-                  nullptr, nullptr, false, nullptr, nullptr, UacF7::maxPilotCopyBytes + 1) &&
+                  nullptr, nullptr, false, nullptr, nullptr, Uac::maxBoundedCopyBytes + 1) &&
                   bounded.Finish() == ERROR_INVALID_DATA && HasByte(source.File(leaf), 5) && IsAbsent(target.File(leaf)),
               operation == Operation::CopyEncrypted ? "reject oversized encrypted buffered requests before mutation" :
                                                        "reject oversized journaled overwrite requests before mutation");
@@ -4726,7 +4726,7 @@ void CheckCrossVolumeBoundary(const Directory& source, const Directory& target)
               error == ERROR_NOT_SAME_DEVICE && HasByte(source.File(leaf), 5) && IsAbsent(target.File(leaf)),
           "reject a compressed cross-volume move on the same volume before mutation");
     JobPipe completion;
-    UacF7::ArchiveRevision revision{};
+    Uac::ArchiveRevision revision{};
     if (!WriteByte(target.File(leaf), 5) || !completion.Open())
     {
         Check(false, "prepare the existing-copy boundary fixture");
@@ -4758,8 +4758,8 @@ void CheckMetadataJob(const Directory& source)
         Check(false, "read the initial metadata");
         return;
     }
-    UacF7::MetadataJobPolicy policy{FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_HIDDEN};
-    UacF7::MetadataChange change{132000000000000000LL, 0, 0, initial.FileAttributes, FILE_ATTRIBUTE_ARCHIVE};
+    Uac::MetadataJobPolicy policy{FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_HIDDEN};
+    Uac::MetadataChange change{132000000000000000LL, 0, 0, initial.FileAttributes, FILE_ATTRIBUTE_ARCHIVE};
     DWORD error = ERROR_GEN_FAILURE;
     FILE_BASIC_INFO final{};
     Check(job.Request(Operation::Metadata, source, first, error, nullptr, &change, &policy) && !error &&
@@ -4772,7 +4772,7 @@ void CheckMetadataJob(const Directory& source)
         return;
     }
     change.expectedAttributes = initial.FileAttributes;
-    change.attributes = (initial.FileAttributes & UacF7::basicAttributes) == FILE_ATTRIBUTE_ARCHIVE ? 0 : FILE_ATTRIBUTE_ARCHIVE;
+    change.attributes = (initial.FileAttributes & Uac::basicAttributes) == FILE_ATTRIBUTE_ARCHIVE ? 0 : FILE_ATTRIBUTE_ARCHIVE;
     Check(job.Request(Operation::Metadata, source, second, error, nullptr, &change, &policy) && !error &&
               ReadBasic(source.File(second), final) && final.CreationTime.QuadPart == change.created,
           "reuse metadata consent for an item with different starting attributes");
@@ -4804,11 +4804,11 @@ void CheckSpecialMetadataJobScope(const Directory& source)
         Check(false, "prepare sparse and ordinary NTFS files for metadata scope tests");
         return;
     }
-    UacF7::MetadataJobPolicy policy{};
-    UacF7::MetadataChange specialChange{132000000000000000LL, 0, 0, special.FileAttributes, 0};
-    UacF7::MetadataChange plainChange{specialChange.created, 0, 0, plain.FileAttributes, 0};
-    const auto exercise = [&](const wchar_t* initialLeaf, UacF7::MetadataChange initial,
-                              const wchar_t* otherLeaf, UacF7::MetadataChange other, const char* message) {
+    Uac::MetadataJobPolicy policy{};
+    Uac::MetadataChange specialChange{132000000000000000LL, 0, 0, special.FileAttributes, 0};
+    Uac::MetadataChange plainChange{specialChange.created, 0, 0, plain.FileAttributes, 0};
+    const auto exercise = [&](const wchar_t* initialLeaf, Uac::MetadataChange initial,
+                              const wchar_t* otherLeaf, Uac::MetadataChange other, const char* message) {
         JobPipe job;
         DWORD error = ERROR_GEN_FAILURE;
         if (!job.Open() || !job.Request(Operation::Metadata, source, initialLeaf, error, nullptr, &initial, &policy) || error)
@@ -5080,7 +5080,7 @@ void CheckThinVolumeRoot(const Directory& source)
     FILE_ID_128 listed{};
     DWORD attributes = 0;
     const auto root = OpenThinSourceRoot(source.identity.volume, {});
-    UacF7::MoveFileIdentity expected{};
+    Uac::MoveFileIdentity expected{};
     expected.serial = source.identity.file.VolumeSerialNumber;
     // The ID used for a root parent is the root itself, not this fixture's
     // nested source directory.
@@ -5280,7 +5280,7 @@ void CheckThinBrokerSourceParent(const Directory& source, const Directory& targe
         auto root = OpenVolumeRoot(restricted.identity.volume);
         std::vector<Handle> pins;
         HANDLE partialParent = nullptr;
-        UacF7::MoveFileIdentity parentId{};
+        Uac::MoveFileIdentity parentId{};
         parentId.serial = restricted.identity.file.VolumeSerialNumber;
         std::memcpy(parentId.id, restricted.identity.file.FileId.Identifier, sizeof(parentId.id));
         DWORD pinError = root ? PinPagedDirectory(root.get(), restricted.relative, &parentId, pins, partialParent)

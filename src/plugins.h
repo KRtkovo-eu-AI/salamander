@@ -2,6 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Forward incremental file-system refresh. | Same-path updates stay behind the service bit and the existing vtable prefix. | | Grok 4.7 |
+// | 2026-12-02 | Share the Last Command label with another menu. | Extensions mirrors the Plugins item, including its shortcut. | | Grok 4.7 |
+// | 2026-12-02 | Append icon lookup and explicit-path file operations. | Keep the plug-in vtable prefix and share the native host implementation. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
+// | 2026-11-28 | Resume the Samandarin worker after an aborted global unload. | A preflight pause must not leave the updater idle when another plugin refuses to close. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-29 | Expose source-aware viewer launch internally. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
 // | 2026-11-27 | Expose a narrow menu-state refresh for plugin-owned cascades. | Callers need current event masks without accessing CPlugins' protected cache implementation. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Expose the version-gated Change Drive submenu callback. | Forward the append-only SDK hook and preserve older plug-in vtables. | | openrouter/openai/gpt-6-luna-pro |
@@ -11,7 +15,6 @@
 // | 2026-11-06 | Combine native exit readiness with deferred module unload. | Preserve managed callback gates and runtime-provider mapping during upstream integration. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
 // | 2026-11-04 | Keep plug-in DLLs mapped until every plug-in Release returns. | Unloading a runtime plug-in before Salamatrix joins its pump thread crashes on exit. | https://github.com/KRtkovo-eu-AI/salamander/issues/770 https://github.com/KRtkovo-eu-AI/salamander/issues/750 | Grok 4.7 |
 // | 2026-11-04 | Return a panel operations object to plug-ins. | Portable Devices needs Salamander's standard progress dialog. | | Grok 4.7 |
-// CommentsTranslationProject: TRANSLATED
 
 #pragma once
 
@@ -1531,6 +1534,57 @@ public:
         }
     }
 
+    BOOL UpdateFileSystemItem(CFileData* target, const CFileData* source, BOOL isDir, BOOL* reloadIcon)
+    {
+        CALL_STACK_MESSAGE3("CPluginFSInterfaceEncapsulation::UpdateFileSystemItem() (%s v. %s)",
+                            DLLName, Version);
+        if (!IsServiceSupported(FS_SERVICE_INCREMENTAL_REFRESH))
+        {
+            if (reloadIcon != NULL)
+                *reloadIcon = FALSE;
+            return FALSE;
+        }
+        EnterPlugin();
+        BOOL ret = Interface->UpdateFileSystemItem(target, source, isDir, reloadIcon);
+        LeavePlugin();
+        return ret;
+    }
+
+    BOOL CopyFileSystemItemKey(const CFileData* file, char* key, int keySize)
+    {
+        CALL_STACK_MESSAGE4("CPluginFSInterfaceEncapsulation::CopyFileSystemItemKey(, %d) (%s v. %s)",
+                            keySize, DLLName, Version);
+        if (!IsServiceSupported(FS_SERVICE_INCREMENTAL_REFRESH))
+            return FALSE;
+        EnterPlugin();
+        BOOL ret = Interface->CopyFileSystemItemKey(file, key, keySize);
+        LeavePlugin();
+        return ret;
+    }
+
+    BOOL IsIncrementalListingComplete()
+    {
+        CALL_STACK_MESSAGE3("CPluginFSInterfaceEncapsulation::IsIncrementalListingComplete() (%s v. %s)",
+                            DLLName, Version);
+        if (!IsServiceSupported(FS_SERVICE_INCREMENTAL_REFRESH))
+            return TRUE;
+        EnterPlugin();
+        BOOL ret = Interface->IsIncrementalListingComplete();
+        LeavePlugin();
+        return ret;
+    }
+
+    void ReleaseUninstalledFileSystemPluginData(CPluginDataInterfaceAbstract* pluginData)
+    {
+        CALL_STACK_MESSAGE3("CPluginFSInterfaceEncapsulation::ReleaseUninstalledFileSystemPluginData() (%s v. %s)",
+                            DLLName, Version);
+        if (pluginData == NULL || !IsServiceSupported(FS_SERVICE_INCREMENTAL_REFRESH))
+            return;
+        EnterPlugin();
+        Interface->ReleaseUninstalledFileSystemPluginData(pluginData);
+        LeavePlugin();
+    }
+
     // ********************************************************************************
     // WARNING: lower the thread priority before launching an operation in the plugin !!!
     // ********************************************************************************
@@ -2440,6 +2494,19 @@ public:
         const char* stableId, const char* name,
         const char* description);
     virtual CSalamanderForOperationsAbstract* WINAPI GetSalamanderForOperations(HWND panel);
+    virtual BOOL WINAPI LookupFileIconPng(const char* path, int sizePixels,
+                                          BOOL fallbackToDefault, BOOL directoryHint,
+                                          BYTE** pngBytes, DWORD* pngSize,
+                                          int* width, int* height, BOOL* usedFallback);
+    virtual void WINAPI CopyMovePaths(BOOL copy, const wchar_t* const* paths, int pathCount,
+                                      const wchar_t* destination,
+                                      CSalamanderPathOperationResult* result);
+    virtual void WINAPI DeletePaths(const wchar_t* const* paths, int pathCount, BOOL permanent,
+                                    CSalamanderPathOperationResult* result);
+    virtual void WINAPI RenamePath(const wchar_t* path, const wchar_t* newName,
+                                   CSalamanderPathOperationResult* result);
+    virtual void WINAPI CreateDirectoryPath(const wchar_t* path,
+                                            CSalamanderPathOperationResult* result);
 };
 
 //
@@ -2666,6 +2733,8 @@ public:
     void FreeDeferredModule();
     // Optional Samandarin native exit hook; readiness does not release resources.
     BOOL PrepareNativeProcessExit(BOOL finalize);
+    // Restores native updater work when process-close unloading is aborted.
+    void ResumeNativeProcessExit();
 
     // checks if the plugin can be removed; 'parent' is the parent message box window,
     // 'index' is this plugin index in Plugins; returns TRUE if the plugin can be removed
@@ -3291,6 +3360,9 @@ public:
     // reacts to WM_USER_INITMENUPOPUP for the Plugins menu
     // 'parent' is the parent message box window, 'root' is the Plugins menu
     void InitMenuItems(HWND parent, CMenuPopup* root);
+
+    // refreshes the shared Last Command item in 'root' (Plugins and Extensions)
+    void UpdateLastCommandItem(HWND parent, CMenuPopup* root);
 
     // handles WM_USER_INITMENUPOPUP for individual plugin submenus from the Plugins menu
     // 'parent' is the parent window for message boxes, 'submenu' is the specific plugin menu

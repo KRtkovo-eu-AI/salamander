@@ -4,7 +4,6 @@
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-15 | Explain protected Find tag matching. | Apply the existing match mode to streamed properties. | #731 | GPT-6 |
 // | 2026-11-08 | Expose the active keyword match mode. | Apply the same filter to keywords read through a stream. | | GPT-6.1 Sol (Codex) |
-// CommentsTranslationProject: TRANSLATED
 
 #pragma once
 

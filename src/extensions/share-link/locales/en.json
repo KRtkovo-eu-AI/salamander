@@ -1,0 +1,35 @@
+{
+  "name": "Share Link",
+  "description": "Uploads one confirmed file to a configured HTTPS service and shows the returned link as text and a QR code.",
+  "commands": {
+    "ShareLink.share": "Share file...",
+    "ShareLink.configure": "Configure file sharing...",
+    "ShareLink.showQr": "Show share QR code"
+  },
+  "strings": {
+    "title": "Share file",
+    "needFile": "Select or focus one file to share.",
+    "needOneFile": "Share one file at a time. Folders and multiple files are not uploaded.",
+    "foldersNotShared": "Folders are not uploaded.",
+    "endpointPrompt": "HTTPS address",
+    "tokenPrompt": "Bearer token",
+    "endpointInvalid": "The sharing service must be an https address.",
+    "confirm": "Upload this file?\n\nFile:\n{0}\n\nService:\n{1}\n\nThe file stays on this computer until you confirm.",
+    "uploading": "Uploading {0}",
+    "cancelled": "The upload was cancelled. No link was created.",
+    "failedNoLink": "The upload failed. No link was created.\n\n{0}",
+    "responseNoLink": "The service did not return an https link. No link was created.",
+    "success": "The file was uploaded. Copy the link, or show it as a QR code.",
+    "copied": "The link was copied to the clipboard.",
+    "qrSaved": "QR code",
+    "qrFailed": "The QR code could not be opened.\n\n{0}",
+    "qrTooLong": "The link is too long to draw as a QR code. It can still be copied.",
+    "close": "Close",
+    "copyLink": "Copy link",
+    "configureSaved": "The sharing service was saved in this extension's settings.",
+    "lastMissing": "There is no shared link to show yet.",
+    "serviceHelp": "POST the file as the request body. Send its name in X-File-Name and the token as Authorization: Bearer. The response is a JSON url field or the https link itself.",
+    "showQr": "Show QR code",
+    "save": "Save"
+  }
+}

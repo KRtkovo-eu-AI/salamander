@@ -33,7 +33,7 @@ static std::string SalWideToMultiBytePath(const wchar_t* path, unsigned codepage
     if (!WideCharToMultiByte(codepage, 0, path, -1, result.data(), n, nullptr, nullptr)) return {};
     return result.data();
 }
-namespace UacF7
+namespace Uac
 {
 struct PreparedLeaf {};
 struct ListingSession
@@ -77,7 +77,7 @@ struct CFilesWindow
     FileArray* Files = &files;
     FileArray* Dirs = &dirs;
     std::wstring testPath;
-    std::unique_ptr<UacF7::ListingSession> ProtectedListing = std::make_unique<UacF7::ListingSession>();
+    std::unique_ptr<Uac::ListingSession> ProtectedListing = std::make_unique<Uac::ListingSession>();
     CViewerMasksItem viewer;
     bool branch = false;
     CFilesWindow() { dirs.Count = 0; }
@@ -104,8 +104,8 @@ struct CFilesActionDiskTarget
     { return main && main->live == expected ? expected : nullptr; }
 };
 static BOOL ViewFileInt(HWND, const char*, BOOL, DWORD, BOOL, HANDLE&, BOOL&, BOOL, int, int, BOOL,
-                        const std::wstring*, UacF7::ListingSession*, const UacF7::PreparedLeaf*, bool,
-                        const UacF7::PreparedLeaf* panelView, bool (*current)(void*), void* context)
+                        const std::wstring*, Uac::ListingSession*, const Uac::PreparedLeaf*, bool,
+                        const Uac::PreparedLeaf* panelView, bool (*current)(void*), void* context)
 {
     ++routed;
     capturedRequest = panelView != nullptr && current && current(context);

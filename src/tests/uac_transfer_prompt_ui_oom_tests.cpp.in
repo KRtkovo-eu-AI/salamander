@@ -10,7 +10,7 @@
 #include <string>
 #include <string_view>
 
-namespace UacF7 {
+namespace Uac {
 enum class TransferPromptKind { Standard, ThinPlainCopy };
 struct PreparedTransfer {
     bool matches = false, shareable = true, scopedTree = false;
@@ -78,36 +78,36 @@ int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     int failures = 0;
     FakeScript script;
-    UacF7::PreparedTransfer request;
+    Uac::PreparedTransfer request;
     bool cancelled = false;
     const char* src = "C:\\source\\a-very-long-test-source-name.txt";
     const char* dst = "C:\\target\\a-very-long-test-target-name.txt";
-    UacF7::TransferPrompt normal{request, src, dst};
+    Uac::TransferPrompt normal{request, src, dst};
     loadCount = 0; failLoad = 0; displayCount = 0; response = IDOK;
     Dispatch(&script, cancelled, nullptr, WORKER_DIALOG_UAC_TRANSFER, reinterpret_cast<LPARAM>(&normal));
     const int totalLoads = loadCount;
     Check(normal.approved && !normal.promptError && displayCount == 1 && totalLoads > 1,
           "normal transfer confirmation succeeds", failures);
     for (int step = 1; step <= totalLoads; ++step) {
-        UacF7::TransferPrompt prompt{request, src, dst};
+        Uac::TransferPrompt prompt{request, src, dst};
         loadCount = 0; failLoad = step; displayCount = 0;
         Dispatch(&script, cancelled, nullptr, WORKER_DIALOG_UAC_TRANSFER, reinterpret_cast<LPARAM>(&prompt));
         failLoad = 0;
         Check(!prompt.approved && prompt.promptError == ERROR_NOT_ENOUGH_MEMORY && displayCount == 0,
               "UI allocation failure returns error before dialog", failures);
     }
-    UacF7::TransferPrompt dialogFailure{request, src, dst};
+    Uac::TransferPrompt dialogFailure{request, src, dst};
     displayCount = 0; failDialog = true;
     Dispatch(&script, cancelled, nullptr, WORKER_DIALOG_UAC_TRANSFER, reinterpret_cast<LPARAM>(&dialogFailure));
     failDialog = false;
     Check(!dialogFailure.approved && dialogFailure.promptError == ERROR_NOT_ENOUGH_MEMORY && !displayCount,
           "dialog construction failure returns error", failures);
-    UacF7::TransferPrompt declined{request, src, dst};
+    Uac::TransferPrompt declined{request, src, dst};
     failLoad = 0; displayCount = 0; response = IDCANCEL;
     Dispatch(&script, cancelled, nullptr, WORKER_DIALOG_UAC_TRANSFER, reinterpret_cast<LPARAM>(&declined));
     Check(!declined.approved && !declined.promptError && displayCount == 1, "user refusal remains distinct", failures);
     script.ShieldedTransferTarget = std::make_unique<int>(1); request.matches = true;
-    UacF7::TransferPrompt shielded{request, src, dst, true};
+    Uac::TransferPrompt shielded{request, src, dst, true};
     displayCount = 0; failLoad = 1; loadCount = 0;
     Dispatch(&script, cancelled, nullptr, WORKER_DIALOG_UAC_TRANSFER, reinterpret_cast<LPARAM>(&shielded));
     failLoad = 0;
@@ -115,24 +115,24 @@ int main() {
           "matching shielded confirmation bypasses prompt allocation", failures);
     Check(!shielded.batchScopeShownAndApproved, "shielded OK does not claim displayed batch consent", failures);
     response = IDOK; request.matches = false;
-    UacF7::TransferPrompt batch{request, src, dst};
-    batch.kind = UacF7::TransferPromptKind::ThinPlainCopy;
+    Uac::TransferPrompt batch{request, src, dst};
+    batch.kind = Uac::TransferPromptKind::ThinPlainCopy;
     Dispatch(&script, cancelled, nullptr, WORKER_DIALOG_UAC_TRANSFER, reinterpret_cast<LPARAM>(&batch));
     Check(batch.approved && batch.batchScopeShownAndApproved, "thin batch marker requires accepted displayed scope", failures);
     for (int mode = 0; mode < 5; ++mode) {
-        UacF7::TransferPrompt prompt{request, src, dst};
-        prompt.kind = UacF7::TransferPromptKind::ThinPlainCopy;
+        Uac::TransferPrompt prompt{request, src, dst};
+        prompt.kind = Uac::TransferPromptKind::ThinPlainCopy;
         script.Count = mode == 0 ? 1 : 2;
         request.shareable = mode != 1;
         request.scopedTree = mode == 2;
         response = mode == 3 ? IDCANCEL : IDOK;
-        if (mode == 4) prompt.kind = UacF7::TransferPromptKind::Standard;
+        if (mode == 4) prompt.kind = Uac::TransferPromptKind::Standard;
         Dispatch(&script, cancelled, nullptr, WORKER_DIALOG_UAC_TRANSFER, reinterpret_cast<LPARAM>(&prompt));
         Check(!prompt.batchScopeShownAndApproved, "single, unshareable, tree, declined or non-thin marker absent", failures);
     }
     script.Count = 2; request.shareable = true; request.scopedTree = false; response = IDOK;
-    UacF7::TransferPrompt batchOom{request, src, dst};
-    batchOom.kind = UacF7::TransferPromptKind::ThinPlainCopy;
+    Uac::TransferPrompt batchOom{request, src, dst};
+    batchOom.kind = Uac::TransferPromptKind::ThinPlainCopy;
     failDialog = true;
     Dispatch(&script, cancelled, nullptr, WORKER_DIALOG_UAC_TRANSFER, reinterpret_cast<LPARAM>(&batchOom));
     failDialog = false;

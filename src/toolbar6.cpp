@@ -1,5 +1,8 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Open WSL drive-bar buttons and refresh their checked state. | A UNC root is longer than the two-character drive cache. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 
 #include "precomp.h"
 
@@ -10,6 +13,7 @@
 #include "cfgdlg.h"
 #include "execute.h"
 #include "drivelst.h"
+#include "wslnav.h"
 #include "plugins.h"
 #include "fileswnd.h"
 #include "shiconov.h"
@@ -208,6 +212,14 @@ void CDriveBar::Execute(DWORD id)
                 return;
             }
 
+            case drvtWsl:
+            {
+                char* unc = (char*)DriveTypeParam;
+                OpenWslDistributionPath(panel, HWindow, unc);
+                free(unc);
+                return;
+            }
+
             case drvtPluginCmd:
             {
                 // kod prevzaty z fileswn3.cpp, CFilesWindow::ChangeDrive()
@@ -225,10 +237,12 @@ void CDriveBar::Execute(DWORD id)
 void CDriveBar::SetCheckedDrive(CFilesWindow* panel, BOOL force)
 {
     BOOL isDiskOrArchive = panel->Is(ptDisk) || panel->Is(ptZIPArchive);
-    if (!force && isDiskOrArchive && strnicmp(CheckedDrive, panel->GetPath(), 2) == 0) // cache
+    const char* panelPath = panel->GetPath();
+    const BOOL uncPath = panelPath != NULL && panelPath[0] == '\\' && panelPath[1] == '\\';
+    if (!force && isDiskOrArchive && !uncPath && strnicmp(CheckedDrive, panelPath, 2) == 0) // cache
         return;
-    if (isDiskOrArchive)
-        lstrcpyn(CheckedDrive, panel->GetPath(), 3);
+    if (isDiskOrArchive && !uncPath)
+        lstrcpyn(CheckedDrive, panelPath, 3);
     else
         CheckedDrive[0] = 0; // pro FS tato cache nefunguje
     DWORD index;
@@ -368,4 +382,12 @@ CDriveBar::GetCachedCloudStoragesMask()
     if (List == NULL)
         return 0;
     return List->GetCachedCloudStoragesMask();
+}
+
+const char*
+CDriveBar::GetCachedWslSignature()
+{
+    if (List == NULL)
+        return "";
+    return List->GetCachedWslSignature();
 }

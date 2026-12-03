@@ -5,7 +5,6 @@
 // | 2026-11-15 | Explain deferred destination creation. | Preserve native path confirmation before scoped UAC handling. | #731 | GPT-6 |
 // | 2026-11-10 | Pass a denied missing destination back to the disk transfer controller. | Preserve path confirmation and packed mask before starting a scoped transfer. | #731 | GPT-6.1 Sol |
 // | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

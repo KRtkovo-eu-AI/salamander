@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-25 | Keep protected Find handoffs beside generated-report filtering. | Find still uses one consent scope, and report candidates stay tied to their plug-in. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 // | 2026-11-20 | Filter generated-report candidates using the originating plug-in associations. | Preserve UnISO report navigation from its source list. | | gpt-6.2-sol |
 // | 2026-11-15 | Allow large protected Find results in the viewer. | Retain identity checks without a snapshot size limit. | #731 | GPT-6 |
@@ -38,7 +39,6 @@
 // | 2026-11-07 | Publish Find results on the dialog timer. | Keep the message loop responsive and flush all results on completion or Stop. | https://github.com/KRtkovo-eu-AI/salamander/issues/819 | GPT-6 (Codex) |
 // | 2026-11-07 | Coalesce asynchronous Find result refreshes. | Keep large searches from synchronously blocking on list-view updates. | https://github.com/KRtkovo-eu-AI/salamander/issues/819 | OpenAI GPT-5.6 Luna Pro |
 // | 2026-11-05 | Forward Find ContextMenu messages to SafeHandleContextMenuMsg. | HandleMenuMsg SEH must stay out of WindowProc (C2712). | https://github.com/KRtkovo-eu-AI/salamander/issues/773 | Composer |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 #include "viewerpath.h"
@@ -1863,7 +1863,7 @@ BOOL CFoundFilesListView::InitColumns()
 //
 
 CFindDialog::CFindDialog(HWND hCenterAgainst, const char* initPath,
-                         std::shared_ptr<const UacF7::FindRootIdentity> protectedRoot)
+                         std::shared_ptr<const Uac::FindRootIdentity> protectedRoot)
     : CCommonDialog(HLanguage, IDD_FIND, NULL, ooStandard, hCenterAgainst),
       SearchForData(50, 10)
 {
@@ -3227,7 +3227,7 @@ void CFindDialog::OnEditFile()
     std::string longName = SalWideToMultiBytePath(path.c_str(), CP_UTF8);
     if (longName.empty())
         return;
-    UacF7::ElevatedEditor editor;
+    Uac::ElevatedEditor editor;
     COpenEditorData openData{longName.data(), result.Attr, editor};
 
     if (SalamanderBusy)
@@ -5264,8 +5264,8 @@ MENU_TEMPLATE_ITEM FindLookInBrowseMenu[] =
 
     // Foreground restoration belongs to the Find window's UI thread, not the
     // worker which waited for the system consent dialog.
-    case UacF7::restoreConsentForegroundMessage:
-        UacF7::RestoreConsentForeground(HWindow, reinterpret_cast<HWND>(wParam), static_cast<DWORD>(lParam));
+    case Uac::restoreConsentForegroundMessage:
+        Uac::RestoreConsentForeground(HWindow, reinterpret_cast<HWND>(wParam), static_cast<DWORD>(lParam));
         return TRUE;
 
     case WM_USER_FIND_PROTECTED_CONSENT:

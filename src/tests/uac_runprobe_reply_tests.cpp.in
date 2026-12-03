@@ -6,7 +6,7 @@
 // elevation gates. The peer is a same-process fake; this does not test real
 // elevation, image trust, UAC UI, or the production broker dispatcher.
 
-#define SAM_UAC_F7_HOST
+#define SAM_UAC_HOST
 #include <thread>
 #include "uac_runprobe_fixture.cpp"
 
@@ -57,7 +57,7 @@ HANDLE StartRunProbeFakePeer(const std::wstring& pipeName)
             (void)TransferRequest(pipe.get(), &discarded, sizeof(discarded), false, deadline);
             return;
         }
-        UacF7::OverwriteProbeReply reply{};
+        Uac::OverwriteProbeReply reply{};
         if (!status || currentScenario == Scenario::InvalidFailure)
         {
             reply.present = 1; reply.nonce.Data1 = 77;
@@ -104,8 +104,8 @@ bool Run(Scenario scenario, bool withCancel = true)
     request.serial = 7; request.targetSerial = 9; request.copySize = 3;
     request.parentId.Identifier[0] = 1; request.sourceId.Identifier[0] = 2; request.targetParentId.Identifier[0] = 3;
     std::wstring payload = L"fixture";
-    UacF7::Result result{}; result.error = ERROR_GEN_FAILURE; result.unknown = true;
-    UacF7::OverwriteProbeReply reply{};
+    Uac::Result result{}; result.error = ERROR_GEN_FAILURE; result.unknown = true;
+    Uac::OverwriteProbeReply reply{};
     HANDLE job = nullptr;
     const int run = RunProbe(unused, false, false, nullptr, &request, &payload, nullptr, &result,
                              nullptr, withCancel ? cancel.get() : nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &job,
@@ -135,7 +135,7 @@ bool Precancel()
     InstallLocation unused;
     RequestHeader request{}; request.operation = Operation::ProbeOverwrite;
     std::wstring payload = L"fixture";
-    UacF7::Result result{}; UacF7::OverwriteProbeReply reply{}; HANDLE job = nullptr;
+    Uac::Result result{}; Uac::OverwriteProbeReply reply{}; HANDLE job = nullptr;
     const int run = RunProbe(unused, false, false, nullptr, &request, &payload, nullptr, &result,
                              nullptr, cancel.get(), nullptr, nullptr, nullptr, nullptr, nullptr, &job,
                              nullptr, nullptr, nullptr, nullptr, &reply);

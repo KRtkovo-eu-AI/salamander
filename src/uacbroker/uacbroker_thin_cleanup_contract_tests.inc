@@ -116,7 +116,7 @@ void CheckThinCleanupContract(const Directory& source, const Directory& target)
                 Operation::ThinTargetCreate, nullptr, false, status, reply, input.get());
         Check(replied && status == ERROR_PARTIAL_COPY && !reply.value &&
               GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES &&
-              UacF7::TransferReply(Operation::ThinTargetCreate, status, true).unknown,
+              Uac::TransferReply(Operation::ThinTargetCreate, status, true).unknown,
               "failure after creation preserves target and reports an uncertain partial result");
         job.Finish();
     }
@@ -180,8 +180,8 @@ void CheckThinCleanupContract(const Directory& source, const Directory& target)
                   GetFileAttributesW(parked.c_str()) == INVALID_FILE_ATTRIBUTES,
                   "uncertain discard preserves the original retained target");
         if (scenario != 0)
-            Check(UacF7::TransferReply(Operation::ThinDiscardTarget, status, true).unknown &&
-                  !UacF7::CanContinueTransferJob(status), "partial cleanup remains unknown and stops job");
+            Check(Uac::TransferReply(Operation::ThinDiscardTarget, status, true).unknown &&
+                  !Uac::CanContinueTransferJob(status), "partial cleanup remains unknown and stops job");
         job.Finish();
     }
 #endif

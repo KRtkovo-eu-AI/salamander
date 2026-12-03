@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Record security for the new Salamatrix extensions. | Share Link is the only one of the three that uploads over HTTPS. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
+# | 2026-12-02 | Record Network Scanner script and network security. | Keep the catalog snapshot aligned with the extension manifest. | | Grok 4.7 |
 # | 2026-11-14 | Record changes to the generated package capability snapshot. | Keep the shipped trust metadata auditable when the installer package inventory changes. | | openrouter/openai/gpt-6-luna-pro |
 """Update shipped plugin and extension entries in the base catalogs.
 
@@ -100,6 +102,13 @@ SECURITY_PROCESSES = {
     "activeWebContent": "no",
     "elevation": "never",
 }
+SECURITY_SCRIPT_NETWORK = {
+    "networkAccess": "yes",
+    "externalProcesses": "yes",
+    "scriptExecution": "yes",
+    "activeWebContent": "no",
+    "elevation": "never",
+}
 PACKAGE_SECURITY: dict[str, dict[str, str]] = {
     "7zip": SECURITY_LOCAL,
     "automation": SECURITY_SCRIPT,
@@ -156,11 +165,15 @@ PACKAGE_SECURITY: dict[str, dict[str, str]] = {
     "phpruntime": SECURITY_SCRIPT,
     "javascriptruntime": SECURITY_SCRIPT,
     "file-lock-inspector": SECURITY_SCRIPT_LOCAL,
+    "share-link": SECURITY_NETWORK,
+    "delivery-package": SECURITY_SCRIPT_LOCAL,
+    "folder-plan": SECURITY_SCRIPT_LOCAL,
     "git-worktree-navigator": SECURITY_SCRIPT,
     "extension-menu-builder": SECURITY_SCRIPT_LOCAL,
     "hardware-monitor": SECURITY_SCRIPT,
     "process-explorer": SECURITY_SCRIPT_PROCESSES,
     "event-viewer": SECURITY_SCRIPT_LOCAL,
+    "network-scanner": SECURITY_SCRIPT_NETWORK,
     "json-viewer-nodejs": SECURITY_SCRIPT_WEB_LOCAL,
     "salamatrixdemos": SECURITY_SCRIPT_LOCAL,
     "certview": SECURITY_LOCAL,

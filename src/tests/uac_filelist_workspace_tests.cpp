@@ -35,7 +35,7 @@ void Check(bool value, const char* message)
     std::printf("%s: %s\n", value ? "PASS" : "FAIL", message);
     if (!value) ++failures;
 }
-FILE_ID_INFO NativeIdentity(const UacF7::MoveFileIdentity& identity)
+FILE_ID_INFO NativeIdentity(const Uac::MoveFileIdentity& identity)
 {
     FILE_ID_INFO native{};
     native.VolumeSerialNumber = identity.serial;

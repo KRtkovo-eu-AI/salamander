@@ -1,0 +1,41 @@
+{
+  "name": "Paket za dostavo",
+  "description": "Primerja mapo s specifikacijo za večkratno uporabo, sestavi pregledan pripravljalni paket in zapiše kontrolne vsote, ki jih je mogoče pozneje preveriti.",
+  "commands": {
+    "DeliveryPackage.scan": "Preglej paket za dostavo...",
+    "DeliveryPackage.build": "Sestavi paket za dostavo...",
+    "DeliveryPackage.verify": "Preveri paket za dostavo",
+    "DeliveryPackage.editSpec": "Uredi specifikacijo dostave..."
+  },
+  "strings": {
+    "title": "Paket za dostavo",
+    "specPrompt": "Eno pravilo na vrstico: name, output, pattern, required, unique ali optional. Neobvezni format sledi vzorcu, na primer: optional: *.pdf pdf",
+    "specSaved": "Specifikacija dostave je bila shranjena.",
+    "specInvalid": "Specifikacija ni veljavna ({0}).",
+    "needFolder": "Odprite izvorno mapo v aktivni plošči.",
+    "scanTitle": "Ugotovitve",
+    "missing": "Manjka: {0}",
+    "conflict": "Navzkrižje: {0}",
+    "nameRule": "Pravilo imena: {0}",
+    "formatRule": "Pravilo formata: {0}",
+    "ready": "Datoteke, ki bodo zapakirane",
+    "nothingToCopy": "Specifikacija ni izbrala nobene datoteke.",
+    "buildRefused": "Paket ni bil sestavljen, ker je pregled odkril težavo.",
+    "pickFolder": "Izberite mapo, ki bo vsebovala paket",
+    "destinationExists": "Mapa paketa že vsebuje datoteke. Izberite drugo mesto.",
+    "building": "Kopiranje {0}",
+    "incomplete": "Paket ni bil dokončan. Seznam vsebine ni bil zapisan.",
+    "manifestWritten": "Paket in seznam njegovih kontrolnih vsot sta bila zapisana v:\n{0}",
+    "verifyMissing": "CONTENTS.txt v tej mapi ni bil najden.",
+    "verifyOk": "Vsaka navedena datoteka se ujema s svojo kontrolno vsoto.",
+    "verifyMismatch": "Te datoteke manjkajo ali se ne ujemajo:\n{0}",
+    "close": "Zapri",
+    "save": "Shrani",
+    "build": "Sestavi",
+    "summary": "Vir: {0}\nCilj: {1}\nDatoteke: {2}. Težave: {3}.",
+    "scanSummary": "Datoteke: {0}. Težave: {1}.",
+    "moreItems": "Seznam je skrajšan. Vseh {0} datotek je vseeno del paketa.",
+    "tooMany": "Mapa vsebuje več kot {0} datotek. Pred pregledom jo omejite.",
+    "selectionTruncated": "Izbor je prevelik za pregled. Izberite manj elementov ali počistite izbor, da pregledate celotno mapo."
+  }
+}

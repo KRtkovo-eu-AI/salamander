@@ -62,7 +62,7 @@ struct CChangeAttrDialog : CCommonDialog {
     BOOL SelectionContainsDirectory = FALSE, FileBasedCompression = TRUE, FileBasedEncryption = TRUE;
     BOOL ArchiveDirty = FALSE, ReadOnlyDirty = FALSE, HiddenDirty = FALSE, SystemDirty = FALSE;
     BOOL CompressedDirty = FALSE, EncryptedDirty = FALSE;
-    bool (*ElevationShieldProbe)(DWORD, DWORD, const UacF7::MetadataChange&, void*) = nullptr;
+    bool (*ElevationShieldProbe)(DWORD, DWORD, const Uac::MetadataChange&, void*) = nullptr;
     void* ElevationShieldContext = nullptr;
     bool ElevationShieldShown = false, ElevationShieldAccepted = false;
     int Archive=0, ReadOnly=0, Hidden=0, System=0, Compressed=0, Encrypted=0;
@@ -80,7 +80,7 @@ struct CChangeAttrDialog : CCommonDialog {
 @@TRANSFER@@
 INT_PTR @@PROC@@
 
-static bool TimestampPreview(DWORD, DWORD, const UacF7::MetadataChange& times, void* context) {
+static bool TimestampPreview(DWORD, DWORD, const Uac::MetadataChange& times, void* context) {
     return (times.created || times.accessed || times.modified) &&
            !static_cast<CChangeAttrDialog*>(context)->AnyAttributeEdited();
 }

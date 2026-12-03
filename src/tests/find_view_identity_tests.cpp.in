@@ -11,9 +11,9 @@
 #include <memory>
 #include <string>
 #include <vector>
-#define UacF7 RealUacF7
+#define Uac RealUac
 #include "@@INCLUDES@@/viewleaf.h"
-#undef UacF7
+#undef Uac
 
 static int probes, preparations, listingPreparations, confirmations, messages;
 static int lastPrompt;
@@ -44,7 +44,7 @@ static bool ConfirmProtectedRead(HWND, int, int prompt, const std::wstring&)
 { ++confirmations; lastPrompt = prompt; if (invalidateOnConfirm && testCurrent) *testCurrent = false; return consent; }
 static std::wstring SalPathAddExtendedPrefixW(const wchar_t* path) { return path; }
 
-namespace UacF7 {
+namespace Uac {
 struct Result { DWORD error = ERROR_SUCCESS; bool unknown = false; };
 struct PreparedLeaf {
     HANDLE parent = nullptr;
@@ -82,7 +82,7 @@ static bool FirstByte(HANDLE h, BYTE expected) { DWORD n = 0; BYTE b = 0; LARGE_
 @@CONTROLLER@@
 constexpr int VIEWER_INTERNAL = 1, VIEWER_EXTERNAL = 2;
 struct FakeViewer { int ViewerType = 0; DWORD HandlerID = 17; };
-static bool SupportsVerifiedViewer(HWND parent, const UacF7::PreparedLeaf* foundView, const FakeViewer* viewer) {
+static bool SupportsVerifiedViewer(HWND parent, const Uac::PreparedLeaf* foundView, const FakeViewer* viewer) {
 @@HANDLER_GUARD@@
     return true;
 }
@@ -112,7 +112,7 @@ int wmain(int argc, wchar_t** argv) {
     DWORD written = 0; const BYTE originalByte = 42;
     if (file == INVALID_HANDLE_VALUE || !WriteFile(file, &originalByte, 1, &written, nullptr) || written != 1) return 2;
     FILETIME created{}, accessed{}, modified{};
-    UacF7::PreparedLeaf verified; verified.parent = parent; verified.leaf = L"result-\u6771.txt";
+    Uac::PreparedLeaf verified; verified.parent = parent; verified.leaf = L"result-\u6771.txt";
     if (UacDirectoryLeaf::ReadParentIdentity(parent, verified.parentIdentity) ||
         !GetFileInformationByHandleEx(file, FileIdInfo, &verified.fileIdentity, sizeof(verified.fileIdentity)) ||
         !GetFileTime(file, &created, &accessed, &modified)) return 2;
@@ -186,7 +186,7 @@ int wmain(int argc, wchar_t** argv) {
     Check(PrepareProtectedViewerRead(nullptr, &path, nullptr, nullptr, snapshot, readable, source, index) &&
           readable && probes == 1 && !snapshot, "an ordinary result retains its native readable path probe");
     forceDenied = true; readable = false;
-    UacF7::ListingSession listing;
+    Uac::ListingSession listing;
     Check(!PrepareProtectedViewerRead(nullptr, &path, &listing, nullptr, snapshot, readable, source, index) &&
           probes == 2 && preparations == 1 && listingPreparations == 1 && !snapshot,
           "ordinary denied result retains the existing listing fallback and failure");
@@ -253,7 +253,7 @@ int wmain(int argc, wchar_t** argv) {
     LARGE_INTEGER end{}; end.QuadPart = 17LL * 1024 * 1024;
     const BYTE tail = 123;
     if (!SetFilePointerEx(file, end, nullptr, FILE_BEGIN) || !WriteFile(file, &tail, 1, &written, nullptr) || written != 1) return 2;
-    UacF7::PreparedLeaf large; large.parent = parent; large.parentIdentity = verified.parentIdentity; large.leaf = L"large-\u6771.bin";
+    Uac::PreparedLeaf large; large.parent = parent; large.parentIdentity = verified.parentIdentity; large.leaf = L"large-\u6771.bin";
     if (!GetFileInformationByHandleEx(file, FileIdInfo, &large.fileIdentity, sizeof(large.fileIdentity))) return 2;
     CloseHandle(file);
     listing.open = true; snapshot.reset();
