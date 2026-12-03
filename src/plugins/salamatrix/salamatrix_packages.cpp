@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Offer file-system actions on empty panel space. | A right-click past the rows had no menu, so Open KillerScan was unreachable. | | Grok 4.7 |
 // | 2026-12-03 | Accept delete and disk import when a manifest asks for them. | Windows Fonts can install a dropped font and uninstall with its own Yes/No dialog. | | Grok 4.7 |
 // | 2026-12-03 | Update listed file-system rows in place. | A refresh replaces changed rows and adds or removes only the difference. | | Grok 4.7 |
 // | 2026-12-03 | Publish file-system rows while the listing handler is still running. | A large folder stayed blank until the worker returned every item at once. | | Grok 4.7 |
@@ -2904,43 +2905,84 @@ public:
     {
         if (IsShuttingDown()) return;
         UNREFERENCED_PARAMETER(fsName);
-        if (type != fscmItemsInPanel || Path.empty()) return;
-        int isDir = 0; const CFileData* file = NULL;
-        if (selectedFiles == 0 && selectedDirs == 0)
-            file = SalamanderGeneral->GetPanelFocusedItem(panel, &isDir);
-        else { int index = 0; file = SalamanderGeneral->GetPanelSelectedItem(panel, &index, &isDir); }
-        if (file == NULL || file->PluginData == 0 ||
-            file->PluginData == static_cast<DWORD_PTR>(-1))
-            return;
-        SalamatrixFileSystemItemData* data =
-            reinterpret_cast<SalamatrixFileSystemItemData*>(file->PluginData);
-        if (!data->Item.Enabled) return;
-        HMENU menu = CreatePopupMenu(); if (menu == NULL) return;
+        // fscmPanel is the click past the rows. fscmPathInPanel is the current path.
+        // Both offer the actions marked panelMenu, which do not need a selected row.
+        const BOOL panelSurface = type == fscmPanel || type == fscmPathInPanel;
+        if (type != fscmItemsInPanel && !panelSurface) return;
+        if (Path.empty()) return;
+        SalamatrixFileSystemItemData* data = NULL;
+        if (type == fscmItemsInPanel)
+        {
+            int isDir = 0; const CFileData* file = NULL;
+            if (selectedFiles == 0 && selectedDirs == 0)
+                file = SalamanderGeneral->GetPanelFocusedItem(panel, &isDir);
+            else { int index = 0; file = SalamanderGeneral->GetPanelSelectedItem(panel, &index, &isDir); }
+            if (file == NULL || file->PluginData == 0 ||
+                file->PluginData == static_cast<DWORD_PTR>(-1))
+                return;
+            data = reinterpret_cast<SalamatrixFileSystemItemData*>(file->PluginData);
+            if (!data->Item.Enabled) return;
+        }
+        std::string packageId;
+        std::string fileSystemId;
         const CExtensionManifestFileSystem* manifestFs = NULL;
-        for (size_t p = 0; p < Owner->Packages.size() && manifestFs == NULL; ++p)
-            if (_stricmp(Owner->Packages[p]->Id.c_str(), data->PackageId.c_str()) == 0)
-                for (size_t f = 0; f < Owner->Packages[p]->Manifest.FileSystems.size(); ++f)
-                    if (_stricmp(Owner->Packages[p]->Manifest.FileSystems[f].Id.c_str(), data->FileSystemId.c_str()) == 0)
-                    { manifestFs = &Owner->Packages[p]->Manifest.FileSystems[f]; break; }
-        if (manifestFs == NULL || manifestFs->Actions.empty()) { DestroyMenu(menu); return; }
+        if (data != NULL)
+        {
+            packageId = data->PackageId;
+            fileSystemId = data->FileSystemId;
+            for (size_t p = 0; p < Owner->Packages.size() && manifestFs == NULL; ++p)
+                if (_stricmp(Owner->Packages[p]->Id.c_str(), data->PackageId.c_str()) == 0)
+                    for (size_t f = 0; f < Owner->Packages[p]->Manifest.FileSystems.size(); ++f)
+                        if (_stricmp(Owner->Packages[p]->Manifest.FileSystems[f].Id.c_str(), data->FileSystemId.c_str()) == 0)
+                        { manifestFs = &Owner->Packages[p]->Manifest.FileSystems[f]; break; }
+        }
+        else
+            manifestFs = FindFileSystem(Path, &packageId, &fileSystemId);
+        if (manifestFs == NULL || manifestFs->Actions.empty() || packageId.empty()) return;
+        // A placeholder row is not a network or a device. Offer the same limited menu.
+        BOOL limited = panelSurface || data == NULL;
+        if (!limited && data->Item.Id.size() >= 5 &&
+            data->Item.Id.compare(0, 5, "note~") == 0)
+            limited = TRUE;
+        HMENU menu = CreatePopupMenu(); if (menu == NULL) return;
+        BOOL pendingSeparator = FALSE;
+        BOOL anyItem = FALSE;
         for (size_t a = 0; a < manifestFs->Actions.size(); ++a)
         {
             const CExtensionManifestFileSystem::Action& action = manifestFs->Actions[a];
-            if (!action.ItemIdPrefix.empty() &&
-                data->Item.Id.compare(0, action.ItemIdPrefix.size(),
-                                      action.ItemIdPrefix) != 0)
-                continue;
             if (action.Separator)
             {
-                AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
+                if (limited)
+                {
+                    if (anyItem)
+                        pendingSeparator = TRUE;
+                }
+                else
+                    AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
                 continue;
             }
+            if (limited)
+            {
+                if (!action.PanelMenu)
+                    continue;
+                if (pendingSeparator)
+                {
+                    AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
+                    pendingSeparator = FALSE;
+                }
+            }
+            else if (data != NULL && !action.ItemIdPrefix.empty() &&
+                     data->Item.Id.compare(0, action.ItemIdPrefix.size(),
+                                           action.ItemIdPrefix) != 0)
+                continue;
             std::wstring title;
             if (!PackageManager::ToWide(action.Title, &title))
                 continue;
             AppendMenuW(menu, MF_STRING, 4000 + static_cast<UINT>(a), title.c_str());
             if (action.Default) SetMenuDefaultItem(menu, 4000 + static_cast<UINT>(a), FALSE);
+            anyItem = TRUE;
         }
+        if (!anyItem) { DestroyMenu(menu); return; }
         const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, menuX, menuY, 0, parent, NULL);
         DestroyMenu(menu);
         if (selected >= 4000 && selected < 4000 + manifestFs->Actions.size())
@@ -2949,11 +2991,12 @@ public:
             if (action.Separator)
                 return;
             std::string invocation = Invocation(
-                "action", data->PackageId, data->FileSystemId,
-                data, action.Id.c_str(), NULL,
+                "action", packageId, fileSystemId,
+                data, action.Id.c_str(), data == NULL ? Path.c_str() : NULL,
                 SalamanderGeneral != NULL
                     ? SalamanderGeneral->GetMainWindowHWND() : NULL);
-            AppendPanelNavigation(&invocation, panel, data);
+            if (data != NULL)
+                AppendPanelNavigation(&invocation, panel, data);
             std::wstring listFile;
             if (!manifestFs->DeleteHandler.empty() &&
                 _stricmp(action.Handler.c_str(), manifestFs->DeleteHandler.c_str()) == 0)
@@ -2962,7 +3005,7 @@ public:
                 CollectSelectedItemIds(panel, &itemIds);
                 AppendJsonStringList(&invocation, "itemIds", itemIds, &listFile);
             }
-            Owner->ExecuteFileSystemAction(data->PackageId, data->FileSystemId, action.Id, invocation.c_str());
+            Owner->ExecuteFileSystemAction(packageId, fileSystemId, action.Id, invocation.c_str());
             if (!listFile.empty())
                 DeleteFileW(listFile.c_str());
             if (action.Refresh)

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require the IPv4 table, the KillerScan launch, and the empty-panel menu. | The panel still hid every subnet and Open KillerScan did not start. | | Grok 4.7 |
 # | 2026-12-03 | Require every adapter, the KillerScan window, and font install. | The empty network row and the font panel still lacked the Windows actions. | | Grok 4.7 |
 # | 2026-12-03 | Require in-place file-system row refresh. | A progressive listing must not clear every panel row on refresh. | | Grok 4.7 |
 # | 2026-12-03 | Require paged panel rows and a live IPv4 list. | Bulk listings stayed blank, and the scanner still reported no network. | | Grok 4.7 |
@@ -2917,6 +2918,7 @@ def main() -> int:
         "reportFailed": ("{0}",),
         "viewerPrompt": ("{0}",),
         "viewerFailed": ("{0}",),
+        "detectDetail": ("{0}",),
         "pingDone": ("{0}", "{1}", "{2}"),
         "pingNone": ("{0}",),
         "wolSent": ("{0}",),
@@ -2966,6 +2968,8 @@ def main() -> int:
         r"existing\.adapters.*?"
         r"scanner\.Binding.*?"
         r"ScanBinding\.Available\(\).*?"
+        r"GetIpAddrTable.*?"
+        r"Tcpip\\Parameters\\Interfaces.*?"
         r"GetAdaptersAddresses.*?"
         r"GetAllNetworkInterfaces.*?"
         r"PrefixLength.*?"
@@ -2975,7 +2979,8 @@ def main() -> int:
     require(
         network_scanner,
         r"Get-NetIPAddress.*?Win32_NetworkAdapterConfiguration.*?IPEnabled=True.*?"
-        r"GetAdaptersAddresses.*?function Get-Adapters.*?/uiscan",
+        r"GetAdaptersAddresses.*?GetIpAddrTable.*?Tcpip\\Parameters\\Interfaces.*?"
+        r"function Get-Adapters.*?/uiscan",
         "Network Scanner does not list every adapter or open the KillerScan window")
     require_absent(
         network_scanner_host,
@@ -3000,6 +3005,18 @@ def main() -> int:
         network_scanner,
         r"-ExecutionPolicy|bypass|speed\.killerscan\.net",
         "Network Scanner script bypasses execution policy or calls the speed test")
+    require_absent(
+        network_scanner,
+        r"IsNullOrWhiteSpace\(\$subject\)\) \{\s*Show-ScannerMessage",
+        "Open KillerScan still stops when no subnet is selected")
+    require(
+        packages,
+        r"fscmPanel.*?action\.PanelMenu.*?data->Item\.Id\.compare",
+        "Empty panel space has no limited file-system menu")
+    require(
+        manifest,
+        r'panelMenu.*?action\.PanelMenu',
+        "File-system manifests cannot mark an action for empty panel space")
     require(
         setup,
         r"extensions\\network-scanner.*?IsPluginSelected\('networkscanner'\).*?"

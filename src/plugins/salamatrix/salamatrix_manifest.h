@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Let a file-system action appear on empty panel space. | Network Scanner can open KillerScan where no row is selected. | | Grok 4.7 |
 // | 2026-12-03 | Let a file system opt into delete and import. | Windows Fonts installs dropped font files and uninstalls with a Salamatrix confirmation. | | Grok 4.7 |
 
 /*
@@ -118,8 +119,10 @@ struct CExtensionManifestFileSystem
         bool Default;
         bool Separator;
         bool Refresh;
+        // Shown on empty panel space and on the current-path menu.
+        bool PanelMenu;
 
-        Action() : Default(false), Separator(false), Refresh(true) {}
+        Action() : Default(false), Separator(false), Refresh(true), PanelMenu(false) {}
     };
     // A package-local stable id. All Salamatrix file systems are exposed
     // through the framework-owned salamatrix: namespace.

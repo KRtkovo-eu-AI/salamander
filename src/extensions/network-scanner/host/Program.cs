@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Read subnets from the IPv4 address table and the TCP/IP registry. | KillerScan's net48 mask skips cards whose prefix Windows still stores. | | Grok 4.7 |
 // | 2026-12-03 | List every IPv4 adapter from the engine and the address table. | A zero .NET mask hid every network card, so the panel stayed empty. | | Grok 4.7 |
 // | 2026-12-03 | Keep the adapter KillerScan detected when the full list is empty. | The panel stayed on the no-IPv4 row after every mask read failed. | | Grok 4.7 |
 // | 2026-12-03 | Read each adapter prefix when the IPv4 mask is empty. | A zero mask dropped every card and the panel reported no IPv4 network. | | Grok 4.7 |
@@ -15,6 +16,7 @@ using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using Microsoft.Win32;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -641,8 +643,6 @@ namespace OpenSamandarin.ScannerHost
                         ? NetworkAddress(binding.LocalAddress, prefix) + "/" +
                           prefix.ToString(CultureInfo.InvariantCulture)
                         : binding.Network;
-                    if (!seen.Add(subnet + "|" + local))
-                        continue;
                     var gateway = "";
                     try { gateway = binding.Gateway() ?? ""; }
                     catch (Exception) { }
@@ -665,7 +665,7 @@ namespace OpenSamandarin.ScannerHost
                         }
                     }
                     catch (Exception) { }
-                    found.Add(new AdapterDocument
+                    RememberAdapter(found, seen, new AdapterDocument
                     {
                         subnet = subnet,
                         localIp = local,
@@ -680,6 +680,401 @@ namespace OpenSamandarin.ScannerHost
                 }
                 catch (Exception) { }
             }
+        }
+
+        private sealed class ConfiguredIpv4
+        {
+            public string LocalIp = "";
+            public string Mask = "";
+            public string Gateway = "";
+            public string Dns = "";
+            public string Name = "";
+        }
+
+        // KillerScan.Engine on net48 reads UnicastIPAddressInformation.IPv4Mask and skips a
+        // prefix of zero. GetIpAddrTable is the IPv4 table Windows routes with, and the TCP/IP
+        // registry stores the configured address when that mask is 0.0.0.0.
+        [DllImport("iphlpapi.dll", SetLastError = true)]
+        private static extern int GetIpAddrTable(IntPtr table, ref int size, bool order);
+
+        private static void RememberAdapter(
+            List<AdapterDocument> found, HashSet<string> seen, AdapterDocument adapter)
+        {
+            if (found == null || seen == null || adapter == null ||
+                string.IsNullOrWhiteSpace(adapter.subnet) ||
+                string.IsNullOrWhiteSpace(adapter.localIp))
+                return;
+            var identity = adapter.subnet + "|" + adapter.localIp;
+            if (!seen.Add(identity))
+            {
+                foreach (var item in found)
+                {
+                    if (item == null ||
+                        !string.Equals(item.subnet, adapter.subnet, StringComparison.OrdinalIgnoreCase) ||
+                        !string.Equals(item.localIp, adapter.localIp, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if (string.IsNullOrEmpty(item.gateway))
+                        item.gateway = adapter.gateway ?? "";
+                    if (string.IsNullOrEmpty(item.dns))
+                        item.dns = adapter.dns ?? "";
+                    if (string.IsNullOrEmpty(item.name))
+                        item.name = adapter.name ?? "";
+                    if (string.IsNullOrEmpty(item.adapter))
+                        item.adapter = adapter.adapter ?? "";
+                    if (string.IsNullOrEmpty(item.@interface))
+                        item.@interface = adapter.@interface ?? "";
+                    if (string.IsNullOrEmpty(item.linkSpeed))
+                        item.linkSpeed = adapter.linkSpeed ?? "";
+                    if (!item.wireless)
+                        item.wireless = adapter.wireless;
+                    return;
+                }
+                return;
+            }
+            found.Add(adapter);
+        }
+
+        private static bool IsLocalIpv4(string text)
+        {
+            IPAddress address;
+            if (string.IsNullOrWhiteSpace(text) ||
+                text.StartsWith("127.", StringComparison.Ordinal) ||
+                !IPAddress.TryParse(text.Trim(), out address) ||
+                address.AddressFamily != AddressFamily.InterNetwork ||
+                address.Equals(IPAddress.Any))
+                return false;
+            return true;
+        }
+
+        private static string[] RegistryStrings(RegistryKey key, string name)
+        {
+            if (key == null || string.IsNullOrEmpty(name))
+                return new string[0];
+            var value = key.GetValue(name);
+            var many = value as string[];
+            if (many != null)
+                return many;
+            var one = value as string;
+            if (!string.IsNullOrWhiteSpace(one))
+                return new[] { one };
+            return new string[0];
+        }
+
+        private static string FirstRegistryIpv4(string[] values)
+        {
+            if (values == null)
+                return "";
+            foreach (var value in values)
+            {
+                var text = (value ?? "").Trim();
+                if (IsLocalIpv4(text))
+                    return text;
+            }
+            return "";
+        }
+
+        private static int PrefixFromMask(string mask)
+        {
+            IPAddress address;
+            if (string.IsNullOrWhiteSpace(mask) ||
+                !IPAddress.TryParse(mask.Trim(), out address) ||
+                address.AddressFamily != AddressFamily.InterNetwork)
+                return 0;
+            var prefix = PrefixLength(address);
+            return prefix > 0 && prefix <= 32 ? prefix : 0;
+        }
+
+        private static List<ConfiguredIpv4> ReadConfiguredAdapters()
+        {
+            var found = new List<ConfiguredIpv4>();
+            try
+            {
+                var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                using (var network = Registry.LocalMachine.OpenSubKey(
+                    @"SYSTEM\CurrentControlSet\Control\Network\{4D36E972-E325-11CE-BFC1-08002BE10318}"))
+                {
+                    if (network != null)
+                    {
+                        foreach (var guid in network.GetSubKeyNames())
+                        {
+                            using (var connection = network.OpenSubKey(guid + "\\Connection"))
+                            {
+                                var name = connection == null ? null : connection.GetValue("Name") as string;
+                                if (!string.IsNullOrWhiteSpace(name))
+                                    names[guid] = name.Trim();
+                            }
+                        }
+                    }
+                }
+                using (var interfaces = Registry.LocalMachine.OpenSubKey(
+                    @"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces"))
+                {
+                    if (interfaces == null)
+                        return found;
+                    foreach (var guid in interfaces.GetSubKeyNames())
+                    {
+                        using (var key = interfaces.OpenSubKey(guid))
+                        {
+                            if (key == null)
+                                continue;
+                            var connection = "";
+                            names.TryGetValue(guid, out connection);
+                            var gateway = FirstRegistryIpv4(RegistryStrings(key, "DefaultGateway"));
+                            if (gateway.Length == 0)
+                                gateway = FirstRegistryIpv4(RegistryStrings(key, "DhcpDefaultGateway"));
+                            var dns = FirstRegistryIpv4(SplitDns(RegistryStrings(key, "NameServer")));
+                            if (dns.Length == 0)
+                                dns = FirstRegistryIpv4(SplitDns(RegistryStrings(key, "DhcpNameServer")));
+                            AddConfiguredPairs(found, RegistryStrings(key, "IPAddress"),
+                                RegistryStrings(key, "SubnetMask"), gateway, dns, connection ?? "");
+                            AddConfiguredPairs(found, RegistryStrings(key, "DhcpIPAddress"),
+                                RegistryStrings(key, "DhcpSubnetMask"), gateway, dns, connection ?? "");
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(ex.GetBaseException().Message);
+            }
+            return found;
+        }
+
+        private static string[] SplitDns(string[] values)
+        {
+            if (values == null || values.Length == 0)
+                return new string[0];
+            var parts = new List<string>();
+            foreach (var value in values)
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                    continue;
+                foreach (var part in value.Split(new[] { ' ', ',', ';' }, StringSplitOptions.RemoveEmptyEntries))
+                    parts.Add(part);
+            }
+            return parts.ToArray();
+        }
+
+        private static void AddConfiguredPairs(
+            List<ConfiguredIpv4> found, string[] addresses, string[] masks,
+            string gateway, string dns, string name)
+        {
+            if (found == null || addresses == null)
+                return;
+            for (var index = 0; index < addresses.Length; ++index)
+            {
+                var local = (addresses[index] ?? "").Trim();
+                if (!IsLocalIpv4(local))
+                    continue;
+                var mask = masks != null && index < masks.Length ? (masks[index] ?? "").Trim() : "";
+                found.Add(new ConfiguredIpv4
+                {
+                    LocalIp = local,
+                    Mask = mask,
+                    Gateway = gateway ?? "",
+                    Dns = dns ?? "",
+                    Name = name ?? ""
+                });
+            }
+        }
+
+        private static void AddSystemAdapters(List<AdapterDocument> found, HashSet<string> seen)
+        {
+            var configured = ReadConfiguredAdapters();
+            var byAddress = new Dictionary<string, ConfiguredIpv4>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in configured)
+            {
+                if (item != null && !byAddress.ContainsKey(item.LocalIp))
+                    byAddress[item.LocalIp] = item;
+            }
+            AddIpAddressTable(found, seen, byAddress);
+            foreach (var item in configured)
+            {
+                var prefix = PrefixFromMask(item == null ? "" : item.Mask);
+                if (item == null || prefix <= 0)
+                    continue;
+                var address = IPAddress.Parse(item.LocalIp);
+                var wireless = LooksWireless(item.Name);
+                RememberAdapter(found, seen, new AdapterDocument
+                {
+                    subnet = NetworkAddress(address, prefix) + "/" +
+                        prefix.ToString(CultureInfo.InvariantCulture),
+                    localIp = item.LocalIp,
+                    gateway = item.Gateway ?? "",
+                    dns = item.Dns ?? "",
+                    adapter = "",
+                    name = item.Name ?? "",
+                    @interface = wireless ? "Wi-Fi" : "Ethernet",
+                    linkSpeed = "",
+                    wireless = wireless
+                });
+            }
+        }
+
+        private static bool LooksWireless(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+                return false;
+            return name.IndexOf("Wi-Fi", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("Wireless", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("WLAN", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static void AddIpAddressTable(
+            List<AdapterDocument> found, HashSet<string> seen,
+            Dictionary<string, ConfiguredIpv4> configured)
+        {
+            // MIB_IPADDRROW is 24 bytes: five DWORDs and two USHORTs. dwAddr and dwMask are
+            // network-order, so the first octet is the lowest byte. wType is at offset 22.
+            var interfaces = IndexInterfaces();
+            var size = 15000;
+            var buffer = Marshal.AllocHGlobal(size);
+            try
+            {
+                var error = 122;
+                for (var attempt = 0; attempt < 3 && error == 122; ++attempt)
+                {
+                    if (attempt > 0)
+                    {
+                        Marshal.FreeHGlobal(buffer);
+                        buffer = IntPtr.Zero;
+                        if (size <= 4 || size > 65536)
+                            return;
+                        buffer = Marshal.AllocHGlobal(size);
+                    }
+                    error = GetIpAddrTable(buffer, ref size, false);
+                }
+                if (error != 0)
+                    return;
+                var count = Marshal.ReadInt32(buffer);
+                var capacity = (size - 4) / 24;
+                if (count > capacity)
+                    count = capacity;
+                if (count < 0)
+                    count = 0;
+                for (var index = 0; index < count && index < 256; ++index)
+                {
+                    var offset = 4 + index * 24;
+                    var address = unchecked((uint)Marshal.ReadInt32(buffer, offset));
+                    var interfaceIndex = Marshal.ReadInt32(buffer, offset + 4);
+                    var maskValue = unchecked((uint)Marshal.ReadInt32(buffer, offset + 8));
+                    var flags = (ushort)Marshal.ReadInt16(buffer, offset + 22);
+                    if ((flags & 0x40) != 0)
+                        continue;
+                    var local = FormatIpv4(address);
+                    if (!IsLocalIpv4(local))
+                        continue;
+                    var prefix = PrefixLength(new IPAddress(new byte[]
+                    {
+                        (byte)(maskValue & 0xFF),
+                        (byte)((maskValue >> 8) & 0xFF),
+                        (byte)((maskValue >> 16) & 0xFF),
+                        (byte)((maskValue >> 24) & 0xFF)
+                    }));
+                    if (prefix <= 0 || prefix > 32)
+                        continue;
+                    ConfiguredIpv4 stored = null;
+                    if (configured != null)
+                        configured.TryGetValue(local, out stored);
+                    NetworkInterface iface = null;
+                    if (interfaces != null)
+                        interfaces.TryGetValue(interfaceIndex, out iface);
+                    var wireless = iface != null &&
+                        iface.NetworkInterfaceType == NetworkInterfaceType.Wireless80211;
+                    if (!wireless)
+                        wireless = LooksWireless(stored == null ? "" : stored.Name) ||
+                            (iface != null && LooksWireless(iface.Name));
+                    var kind = wireless ? "Wi-Fi" :
+                        iface != null && iface.NetworkInterfaceType == NetworkInterfaceType.Ethernet ? "Ethernet" :
+                        iface != null ? iface.NetworkInterfaceType.ToString() : "Adapter";
+                    var gateway = iface == null ? "" : InterfaceGateway(iface);
+                    if (gateway.Length == 0 && stored != null)
+                        gateway = stored.Gateway ?? "";
+                    var dns = "";
+                    if (iface != null)
+                    {
+                        try { dns = FirstIpv4(iface.GetIPProperties().DnsAddresses); }
+                        catch (Exception) { }
+                    }
+                    if (dns.Length == 0 && stored != null)
+                        dns = stored.Dns ?? "";
+                    RememberAdapter(found, seen, new AdapterDocument
+                    {
+                        subnet = NetworkAddress(new IPAddress(new byte[]
+                        {
+                            (byte)(address & 0xFF),
+                            (byte)((address >> 8) & 0xFF),
+                            (byte)((address >> 16) & 0xFF),
+                            (byte)((address >> 24) & 0xFF)
+                        }), prefix) + "/" + prefix.ToString(CultureInfo.InvariantCulture),
+                        localIp = local,
+                        gateway = gateway,
+                        dns = dns,
+                        adapter = iface == null ? "" : iface.Description ?? "",
+                        name = iface != null && !string.IsNullOrEmpty(iface.Name)
+                            ? iface.Name
+                            : stored == null ? "" : stored.Name ?? "",
+                        @interface = kind,
+                        linkSpeed = iface == null ? "" : FormatLinkSpeed(SafeSpeed(iface)),
+                        wireless = wireless
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(ex.GetBaseException().Message);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+
+        private static string FormatIpv4(uint value)
+        {
+            return string.Format(
+                CultureInfo.InvariantCulture, "{0}.{1}.{2}.{3}",
+                value & 0xFF, (value >> 8) & 0xFF, (value >> 16) & 0xFF, (value >> 24) & 0xFF);
+        }
+
+        private static Dictionary<int, NetworkInterface> IndexInterfaces()
+        {
+            var map = new Dictionary<int, NetworkInterface>();
+            try
+            {
+                foreach (var iface in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    try
+                    {
+                        var ipv4 = iface.GetIPProperties().GetIPv4Properties();
+                        if (ipv4 != null && !map.ContainsKey(ipv4.Index))
+                            map[ipv4.Index] = iface;
+                    }
+                    catch (Exception) { }
+                }
+            }
+            catch (Exception) { }
+            return map;
+        }
+
+        private static string InterfaceGateway(NetworkInterface iface)
+        {
+            try
+            {
+                if (iface == null)
+                    return "";
+                foreach (var gate in iface.GetIPProperties().GatewayAddresses)
+                {
+                    if (gate == null || gate.Address == null ||
+                        gate.Address.AddressFamily != AddressFamily.InterNetwork)
+                        continue;
+                    var text = gate.Address.ToString();
+                    if (text != "0.0.0.0")
+                        return text;
+                }
+            }
+            catch (Exception) { }
+            return "";
         }
 
         [DllImport("iphlpapi.dll", SetLastError = true)]
@@ -870,13 +1265,14 @@ namespace OpenSamandarin.ScannerHost
         {
             var found = new List<AdapterDocument>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            // ScanBinding.Available is the engine's own list of every up adapter.
-            // GetAdaptersAddresses still adds cards whose .NET IPv4 mask is empty.
+            // The address table and the TCP/IP registry see a mask that .NET reports as zero.
+            // ScanBinding.Available is still the engine's own list of every up adapter.
+            AddSystemAdapters(found, seen);
             AddEngineBindings(found, seen);
             AddAddressTable(found, seen);
-            NetworkInterface[] adapters;
+            NetworkInterface[] adapters = new NetworkInterface[0];
             try { adapters = NetworkInterface.GetAllNetworkInterfaces(); }
-            catch (Exception) { return found; }
+            catch (Exception) { adapters = new NetworkInterface[0]; }
             foreach (var iface in adapters)
             {
                 try
@@ -901,11 +1297,8 @@ namespace OpenSamandarin.ScannerHost
                         var subnet = NetworkAddress(unicast.Address, prefix) + "/" +
                             prefix.ToString(CultureInfo.InvariantCulture);
                         var local = unicast.Address.ToString();
-                        var identity = subnet + "|" + local;
-                        if (!seen.Add(identity))
-                            continue;
                         var wireless = iface.NetworkInterfaceType == NetworkInterfaceType.Wireless80211;
-                        found.Add(new AdapterDocument
+                        RememberAdapter(found, seen, new AdapterDocument
                         {
                             subnet = subnet,
                             localIp = local,

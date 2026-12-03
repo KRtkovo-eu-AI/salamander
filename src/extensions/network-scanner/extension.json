@@ -110,10 +110,10 @@
     "actions": [
       {"id": "details", "title": "Details", "handler": "showDetails", "itemIdPrefix": "row~", "refresh": false},
       {"id": "deviceDetails", "title": "Details", "handler": "showDetails", "itemIdPrefix": "dev~", "refresh": false},
-      {"id": "report", "title": "Open KillerScan", "handler": "openReport", "default": true, "refresh": false},
+      {"id": "report", "title": "Open KillerScan", "handler": "openReport", "default": true, "refresh": false, "panelMenu": true},
       {"id": "scan", "title": "Scan", "handler": "scanTarget", "refresh": true},
       {"id": "fullScan", "title": "Full scan", "handler": "fullScan", "itemIdPrefix": "net~", "refresh": true},
-      {"id": "scanAll", "title": "Scan all networks", "handler": "scanAll", "refresh": true},
+      {"id": "scanAll", "title": "Scan all networks", "handler": "scanAll", "refresh": true, "panelMenu": true},
       {"id": "probe", "title": "Deep probe", "handler": "probeHost", "itemIdPrefix": "dev~", "refresh": true},
       {"id": "ping", "title": "Ping", "handler": "pingHost", "itemIdPrefix": "dev~", "refresh": false},
       {"id": "trace", "title": "Traceroute", "handler": "traceHost", "itemIdPrefix": "dev~", "refresh": false},
@@ -125,11 +125,11 @@
       {"id": "copyPort", "title": "Copy address", "handler": "copyAddress", "itemIdPrefix": "row~", "refresh": false},
       {"id": "ssh", "title": "Open SSH", "handler": "openSsh", "itemIdPrefix": "dev~", "refresh": false},
       {"separator": true},
-      {"id": "stopWatch", "title": "Stop keep alive", "handler": "stopWatch", "refresh": true},
-      {"id": "speed", "title": "Speed test", "handler": "speedTest", "refresh": false},
-      {"id": "vendors", "title": "Update vendor database", "handler": "updateVendors", "refresh": false},
-      {"id": "options", "title": "Scan options...", "handler": "scanOptions", "refresh": false},
-      {"id": "addTarget", "title": "Add target...", "handler": "addTarget", "refresh": true}
+      {"id": "stopWatch", "title": "Stop keep alive", "handler": "stopWatch", "refresh": true, "panelMenu": true},
+      {"id": "speed", "title": "Speed test", "handler": "speedTest", "refresh": false, "panelMenu": true},
+      {"id": "vendors", "title": "Update vendor database", "handler": "updateVendors", "refresh": false, "panelMenu": true},
+      {"id": "options", "title": "Scan options...", "handler": "scanOptions", "refresh": false, "panelMenu": true},
+      {"id": "addTarget", "title": "Add target...", "handler": "addTarget", "refresh": true, "panelMenu": true}
     ]
   }]
 }

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | List subnets from the IPv4 table and open KillerScan with no selection. | A zero mask and a missing subnet made the panel and Open KillerScan look empty. | | Grok 4.7 |
 # | 2026-12-03 | Read every IPv4 adapter from the address table. | A zero .NET mask left the panel on the no-network row. | | Grok 4.7 |
 # | 2026-12-03 | Open the KillerScan window for the selected network. | The panel lists every adapter and the project's own window is the viewer. | | Grok 4.7 |
 # | 2026-12-03 | Refresh network rows that are already listed. | A panel refresh updates hosts in place instead of clearing every row. | | Grok 4.7 |
@@ -148,8 +149,9 @@ function Resolve-ScannerTarget {
     $scan = Read-JsonFile (Join-Path (Join-Path $DataRoot 'scans') ($Key + '.json'))
     $recorded = [string](Get-ObjectProperty $scan 'target')
     if ((Get-TargetKey $recorded) -eq $Key) { return $recorded }
-    foreach ($adapter in (Get-Adapters $DataRoot)) {
-        if ((Get-AdapterStorageKey $adapter (Get-Adapters $DataRoot)) -eq $Key) {
+    $adapters = @(Get-Adapters $DataRoot)
+    foreach ($adapter in $adapters) {
+        if ((Get-AdapterStorageKey $adapter $adapters) -eq $Key) {
             return [string](Get-ObjectProperty $adapter 'subnet')
         }
     }
@@ -222,6 +224,23 @@ function Get-ScanFilePath {
 function Get-InvocationItemId {
     $item = Get-ObjectProperty $Salamander.invocation 'item'
     return [string](Get-ObjectProperty $item 'id')
+}
+
+function Get-ScanPathSegments {
+    $path = [string](Get-ObjectProperty $Salamander.invocation 'path')
+    $marker = 'NetworkScanner!scan'
+    $index = $path.IndexOf($marker)
+    if ($index -lt 0) { return ,@() }
+    $relative = $path.Substring($index + $marker.Length).TrimStart('\','/')
+    if ([string]::IsNullOrWhiteSpace($relative)) { return ,@() }
+    $segments = @($relative -split '[\\/]+' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    return ,$segments
+}
+
+function Get-CurrentPathItemId {
+    $segments = @(Get-ScanPathSegments)
+    if ($null -eq $segments -or $segments.Count -eq 0) { return '' }
+    return [string]$segments[$segments.Count - 1]
 }
 
 function Get-IdentityFromItemId {
@@ -1090,29 +1109,224 @@ function Get-AddressTableAdapters {
     return ,$withGateway
 }
 
-function Get-LiveAdapters {
-    # Keep every reader. The first successful cmdlet can see only one card.
-    $merged = New-Object System.Collections.Generic.List[object]
+function Get-IpTableNative {
+    try {
+        if ($null -ne $script:IpTableNative) { return $script:IpTableNative }
+    } catch {}
+    $existing = [OpenSamandarinNetwork.IpAddressTable] -as [type]
+    if ($null -ne $existing) {
+        $script:IpTableNative = $existing
+        return $existing
+    }
+    $script:IpTableNative = Add-Type -Namespace OpenSamandarinNetwork -Name IpAddressTable -MemberDefinition @'
+[DllImport("iphlpapi.dll", SetLastError = true)]
+public static extern int GetIpAddrTable(IntPtr table, ref int size, bool order);
+'@ -PassThru
+    return $script:IpTableNative
+}
+
+function Format-TableIpv4 {
+    param([IntPtr]$Buffer, [int]$Offset)
+    $bytes = New-Object byte[] 4
+    [Runtime.InteropServices.Marshal]::Copy([IntPtr]::Add($Buffer, $Offset), $bytes, 0, 4)
+    return ('{0}.{1}.{2}.{3}' -f $bytes[0], $bytes[1], $bytes[2], $bytes[3])
+}
+
+function Get-InterfaceByIndex {
+    $map = @{}
+    try {
+        foreach ($iface in @([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces())) {
+            try {
+                $ipv4 = $iface.GetIPProperties().GetIPv4Properties()
+                if ($null -ne $ipv4) { $map[[string][int]$ipv4.Index] = $iface }
+            } catch {}
+        }
+    } catch {}
+    return $map
+}
+
+function Get-IpAddressTableAdapters {
+    # MIB_IPADDRROW is 24 bytes. dwAddr and dwMask are network-order, so the first
+    # memory byte is the first octet. wType at offset 22 has the deleted flag 0x40.
+    # This is the mask Windows routes with. UnicastIPAddressInformation.IPv4Mask is
+    # often 0.0.0.0 and is what made every card disappear.
+    $withGateway = New-Object System.Collections.Generic.List[object]
+    $withoutGateway = New-Object System.Collections.Generic.List[object]
     $seen = @{}
-    foreach ($reader in @(
-        { Get-AddressTableAdapters },
-        { Get-NetIpAdapters },
-        { Get-CimAdapters },
-        { Get-DotNetAdapters }
-    )) {
-        try {
-            foreach ($adapter in @(& $reader)) {
-                $subnet = [string](Get-ObjectProperty $adapter 'subnet')
-                $local = [string](Get-ObjectProperty $adapter 'localIp')
-                if ([string]::IsNullOrWhiteSpace($subnet)) { continue }
-                $identity = $subnet + '|' + $local
-                if ($seen.ContainsKey($identity)) { continue }
-                $seen[$identity] = $true
-                $merged.Add($adapter)
+    $native = Get-IpTableNative
+    $size = [int]15000
+    $buffer = [IntPtr]::Zero
+    $status = -1
+    $interfaces = Get-InterfaceByIndex
+    try {
+        for ($attempt = 0; $attempt -lt 3 -and $status -ne 0; $attempt++) {
+            if ($buffer -ne [IntPtr]::Zero) {
+                [Runtime.InteropServices.Marshal]::FreeHGlobal($buffer)
+                $buffer = [IntPtr]::Zero
             }
+            if ($size -le 4 -or $size -gt 65536) { throw 'GetIpAddrTable returned an unexpected size' }
+            $buffer = [Runtime.InteropServices.Marshal]::AllocHGlobal($size)
+            $status = [int]$native::GetIpAddrTable($buffer, [ref]$size, $false)
+            if ($status -ne 0 -and $status -ne 122) { throw "GetIpAddrTable returned $status" }
+        }
+        if ($status -ne 0) { throw "GetIpAddrTable returned $status" }
+        $count = [Runtime.InteropServices.Marshal]::ReadInt32($buffer)
+        $capacity = [int](($size - 4) / 24)
+        if ($count -gt $capacity) { $count = $capacity }
+        if ($count -lt 0) { $count = 0 }
+        for ($index = 0; $index -lt $count -and $index -lt 256; $index++) {
+            $offset = 4 + ($index * 24)
+            $flags = [int][Runtime.InteropServices.Marshal]::ReadInt16($buffer, ($offset + 22))
+            if ($flags -lt 0) { $flags += 65536 }
+            $localIp = Format-TableIpv4 $buffer $offset
+            $mask = Format-TableIpv4 $buffer ($offset + 8)
+            $prefix = ConvertTo-PrefixLength $mask
+            $usable = (($flags -band 0x40) -eq 0) -and ($localIp -match '^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$') -and
+                (-not $localIp.StartsWith('127.')) -and ($localIp -ne '0.0.0.0') -and
+                ($prefix -gt 0) -and ($prefix -le 32)
+            if ($usable) {
+                $interfaceIndex = [string][Runtime.InteropServices.Marshal]::ReadInt32($buffer, ($offset + 4))
+                $iface = $null
+                if ($interfaces.ContainsKey($interfaceIndex)) { $iface = $interfaces[$interfaceIndex] }
+                $gateway = ''
+                $dns = ''
+                $description = ''
+                $connection = ''
+                $speed = ''
+                $kind = 'Ethernet'
+                $wireless = $false
+                if ($null -ne $iface) {
+                    $description = [string]$iface.Description
+                    $connection = [string]$iface.Name
+                    try { $speed = Format-LinkSpeed $iface.Speed } catch {}
+                    $typeName = [string]$iface.NetworkInterfaceType
+                    if ($typeName -eq 'Wireless80211' -or $connection -match 'Wi-Fi|Wireless|WLAN') {
+                        $kind = 'Wi-Fi'
+                        $wireless = $true
+                    }
+                    try {
+                        foreach ($gate in @($iface.GetIPProperties().GatewayAddresses)) {
+                            $candidate = [string]$gate.Address
+                            if ($candidate -match '^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$' -and $candidate -ne '0.0.0.0') {
+                                $gateway = $candidate
+                                break
+                            }
+                        }
+                    } catch {}
+                    try {
+                        foreach ($server in @($iface.GetIPProperties().DnsAddresses)) {
+                            $candidate = [string]$server
+                            if ($candidate -match '^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$') {
+                                $dns = $candidate
+                                break
+                            }
+                        }
+                    } catch {}
+                }
+                $subnet = (ConvertTo-Ipv4Network $localIp $prefix) + '/' + [string]$prefix
+                $identity = $subnet + '|' + $localIp
+                if (-not $seen.ContainsKey($identity)) {
+                    $seen[$identity] = $true
+                    $item = New-AdapterRecord $subnet $localIp $gateway $dns `
+                        $description $connection $kind $speed $wireless
+                    if ([string]::IsNullOrWhiteSpace($gateway)) { $withoutGateway.Add($item) }
+                    else { $withGateway.Add($item) }
+                }
+            }
+        }
+    } finally {
+        if ($buffer -ne [IntPtr]::Zero) {
+            [Runtime.InteropServices.Marshal]::FreeHGlobal($buffer)
+        }
+    }
+    foreach ($item in $withoutGateway) { $withGateway.Add($item) }
+    return ,$withGateway
+}
+
+function Get-RegistryEntries {
+    param($Value)
+    $list = New-Object System.Collections.Generic.List[string]
+    if ($null -ne $Value) {
+        foreach ($item in @($Value)) {
+            $text = ([string]$item).Trim()
+            if (-not [string]::IsNullOrWhiteSpace($text)) { $list.Add($text) }
+        }
+    }
+    return ,$list
+}
+
+function Get-RegistryPropertyValue {
+    param($Item, [string]$Name)
+    if ($null -eq $Item) { return $null }
+    $property = $Item.PSObject.Properties[$Name]
+    if ($null -eq $property) { return $null }
+    return $property.Value
+}
+
+function Add-RegistryAddressPairs {
+    param($Found, $Seen, $Addresses, $Masks, [string]$Gateway, [string]$Dns, [string]$Name)
+    for ($index = 0; $index -lt $Addresses.Count; $index++) {
+        $localIp = [string]$Addresses[$index]
+        $accepted = ($localIp -match '^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$') -and
+            (-not $localIp.StartsWith('127.')) -and ($localIp -ne '0.0.0.0')
+        if (-not $accepted) { continue }
+        $mask = ''
+        if ($index -lt $Masks.Count) { $mask = [string]$Masks[$index] }
+        $prefix = ConvertTo-PrefixLength $mask
+        if ($prefix -le 0 -or $prefix -gt 32) { continue }
+        $subnet = (ConvertTo-Ipv4Network $localIp $prefix) + '/' + [string]$prefix
+        $identity = $subnet + '|' + $localIp
+        if ($Seen.ContainsKey($identity)) { continue }
+        $Seen[$identity] = $true
+        $wireless = $Name -match 'Wi-Fi|Wireless|WLAN'
+        $kind = if ($wireless) { 'Wi-Fi' } else { 'Ethernet' }
+        $Found.Add((New-AdapterRecord $subnet $localIp $Gateway $Dns '' $Name $kind '' $wireless))
+    }
+}
+
+function Get-RegistryAdapters {
+    # HKLM TCP/IP interface keys keep the address and subnet even when the .NET mask is empty.
+    $found = New-Object System.Collections.Generic.List[object]
+    $seen = @{}
+    $names = @{}
+    $networkClass = 'HKLM:\SYSTEM\CurrentControlSet\Control\Network\{4D36E972-E325-11CE-BFC1-08002BE10318}'
+    if (Test-Path -LiteralPath $networkClass) {
+        foreach ($key in @(Get-ChildItem -LiteralPath $networkClass -ErrorAction SilentlyContinue)) {
+            try {
+                $connectionKey = Join-Path $key.PSPath 'Connection'
+                if (Test-Path -LiteralPath $connectionKey) {
+                    $connection = Get-ItemProperty -LiteralPath $connectionKey -ErrorAction Stop
+                    $name = [string](Get-RegistryPropertyValue $connection 'Name')
+                    if (-not [string]::IsNullOrWhiteSpace($name)) { $names[$key.PSChildName] = $name }
+                }
+            } catch {}
+        }
+    }
+    $root = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces'
+    if (-not (Test-Path -LiteralPath $root)) { return ,$found }
+    foreach ($key in @(Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
+        try {
+            $properties = Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction Stop
+            $connection = ''
+            if ($names.ContainsKey($key.PSChildName)) { $connection = [string]$names[$key.PSChildName] }
+            $gateway = Select-FirstIpv4 (Get-RegistryEntries (Get-RegistryPropertyValue $properties 'DefaultGateway'))
+            if ([string]::IsNullOrWhiteSpace($gateway)) {
+                $gateway = Select-FirstIpv4 (Get-RegistryEntries (Get-RegistryPropertyValue $properties 'DhcpDefaultGateway'))
+            }
+            $dnsText = [string](Get-RegistryPropertyValue $properties 'NameServer')
+            if ([string]::IsNullOrWhiteSpace($dnsText)) {
+                $dnsText = [string](Get-RegistryPropertyValue $properties 'DhcpNameServer')
+            }
+            $dns = Select-FirstIpv4 ($dnsText -split '[,\s;]+')
+            $staticAddresses = Get-RegistryEntries (Get-RegistryPropertyValue $properties 'IPAddress')
+            $staticMasks = Get-RegistryEntries (Get-RegistryPropertyValue $properties 'SubnetMask')
+            Add-RegistryAddressPairs $found $seen $staticAddresses $staticMasks $gateway $dns $connection
+            $dhcpAddresses = Get-RegistryEntries (Get-RegistryPropertyValue $properties 'DhcpIPAddress')
+            $dhcpMasks = Get-RegistryEntries (Get-RegistryPropertyValue $properties 'DhcpSubnetMask')
+            Add-RegistryAddressPairs $found $seen $dhcpAddresses $dhcpMasks $gateway $dns $connection
         } catch {}
     }
-    return ,$merged
+    return ,$found
 }
 
 function Add-UniqueAdapters {
@@ -1120,12 +1334,58 @@ function Add-UniqueAdapters {
     foreach ($adapter in @($Adapters)) {
         if ($null -eq $adapter) { continue }
         $subnet = [string](Get-ObjectProperty $adapter 'subnet')
+        $local = [string](Get-ObjectProperty $adapter 'localIp')
         if ([string]::IsNullOrWhiteSpace($subnet)) { continue }
-        $identity = $subnet + '|' + [string](Get-ObjectProperty $adapter 'localIp')
-        if ($Seen.ContainsKey($identity)) { continue }
+        $identity = $subnet + '|' + $local
+        if ($Seen.ContainsKey($identity)) {
+            foreach ($existing in @($Found)) {
+                if ([string](Get-ObjectProperty $existing 'subnet') -ne $subnet) { continue }
+                if ([string](Get-ObjectProperty $existing 'localIp') -ne $local) { continue }
+                foreach ($field in @('gateway', 'dns', 'adapter', 'name', 'interface', 'linkSpeed')) {
+                    $current = [string](Get-ObjectProperty $existing $field)
+                    $incoming = [string](Get-ObjectProperty $adapter $field)
+                    if ([string]::IsNullOrWhiteSpace($current) -and
+                        -not [string]::IsNullOrWhiteSpace($incoming)) {
+                        $existing.$field = $incoming
+                    }
+                }
+                break
+            }
+            continue
+        }
         $Seen[$identity] = $true
         $Found.Add($adapter)
     }
+}
+
+function Get-LiveAdapters {
+    # The address table and the registry do not use the NetTCPIP module. That module
+    # can sit on WMI until the panel refresh gives up, so it runs only when both are empty.
+    $merged = New-Object System.Collections.Generic.List[object]
+    $seen = @{}
+    $script:ScannerDetectErrors = New-Object System.Collections.Generic.List[string]
+    $readers = @(
+        @{ name = 'ipv4-table'; slow = $false; body = { Get-IpAddressTableAdapters } },
+        @{ name = 'registry'; slow = $false; body = { Get-RegistryAdapters } },
+        @{ name = 'adapters'; slow = $false; body = { Get-AddressTableAdapters } },
+        @{ name = 'dotnet'; slow = $false; body = { Get-DotNetAdapters } },
+        @{ name = 'cim'; slow = $true; body = { Get-CimAdapters } },
+        @{ name = 'netip'; slow = $true; body = { Get-NetIpAdapters } }
+    )
+    foreach ($reader in $readers) {
+        if ($reader.slow -and $merged.Count -gt 0) { continue }
+        try {
+            Add-UniqueAdapters $merged $seen (& $reader.body)
+        } catch {
+            $message = [string]$_.Exception.Message
+            if ([string]::IsNullOrWhiteSpace($message)) { $message = [string]$_ }
+            [void]$script:ScannerDetectErrors.Add(([string]$reader.name + ': ' + $message))
+        }
+    }
+    if ($merged.Count -eq 0 -and $script:ScannerDetectErrors.Count -eq 0) {
+        [void]$script:ScannerDetectErrors.Add('The IPv4 address table and the TCP/IP registry have no local address.')
+    }
+    return ,$merged
 }
 
 function Get-Adapters {
@@ -1216,6 +1476,22 @@ function Get-KillerScanCandidates {
     if (-not [string]::IsNullOrWhiteSpace($programFiles32)) {
         $candidates.Add((Join-Path $programFiles32 'KillerScan\KillerScan.exe'))
     }
+    foreach ($root in @(
+        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\KillerScan.exe',
+        'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\KillerScan.exe'
+    )) {
+        try {
+            $item = Get-ItemProperty -LiteralPath $root -ErrorAction Stop
+            $registered = [string](Get-RegistryPropertyValue $item '(default)')
+            if (-not [string]::IsNullOrWhiteSpace($registered)) { $candidates.Add($registered) }
+        } catch {}
+    }
+    try {
+        $command = Get-Command -Name 'KillerScan.exe' -CommandType Application -ErrorAction Stop
+        if ($null -ne $command -and -not [string]::IsNullOrWhiteSpace([string]$command.Source)) {
+            $candidates.Add([string]$command.Source)
+        }
+    } catch {}
     return ,$candidates
 }
 
@@ -1244,24 +1520,62 @@ function Save-KillerScanExecutable {
         $client.DownloadFile(
             'https://github.com/SteveTheKiller/KillerScan/releases/download/v1.9.9/KillerScan.exe',
             $temporary)
+        $length = (Get-Item -LiteralPath $temporary).Length
+        if ($length -lt 1000000) { throw 'The downloaded KillerScan.exe is incomplete.' }
+        $stream = [IO.File]::Open($temporary, 'Open', 'Read', 'Read')
+        try {
+            $magic = New-Object byte[] 2
+            $read = $stream.Read($magic, 0, 2)
+            if ($read -ne 2 -or $magic[0] -ne 0x4D -or $magic[1] -ne 0x5A) {
+                throw 'The downloaded file is not a Windows executable.'
+            }
+        } finally { $stream.Dispose() }
+    } catch {
+        if (Test-Path -LiteralPath $temporary) {
+            Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue
+        }
+        throw
     } finally { $client.Dispose() }
     if (Test-Path -LiteralPath $destination) { Remove-Item -LiteralPath $destination -Force }
     [IO.File]::Move($temporary, $destination)
     return [IO.Path]::GetFullPath($destination)
 }
 
+function Get-KillerScanSubject {
+    param([string]$DataRoot, [string]$Target, [string]$Ip)
+    if ($Ip -match '^(?:\d{1,3}\.){3}\d{1,3}$' -and -not $Ip.StartsWith('127.')) { return $Ip }
+    if (-not [string]::IsNullOrWhiteSpace($Target)) { return $Target }
+    # ScanTargets.Parse accepts several CIDRs or hosts separated by commas.
+    $subjects = New-Object System.Collections.Generic.List[string]
+    foreach ($adapter in @(Get-Adapters $DataRoot)) {
+        $subnet = [string](Get-ObjectProperty $adapter 'subnet')
+        if (-not [string]::IsNullOrWhiteSpace($subnet) -and -not $subjects.Contains($subnet)) {
+            $subjects.Add($subnet)
+        }
+        if ($subjects.Count -ge 32) { break }
+    }
+    if ($subjects.Count -gt 0) { return ($subjects -join ',') }
+    foreach ($custom in @(Get-CustomTargets $DataRoot)) {
+        if (-not [string]::IsNullOrWhiteSpace($custom) -and -not $subjects.Contains($custom)) {
+            $subjects.Add($custom)
+        }
+        if ($subjects.Count -ge 32) { break }
+    }
+    if ($subjects.Count -eq 0) { return '' }
+    return ($subjects -join ',')
+}
+
 function Open-NetworkReport {
     param([string]$DataRoot, [string]$Target, [string]$Ip, $Strings)
-    $subject = $Target
-    if ($Ip -match '^(?:\d{1,3}\.){3}\d{1,3}$') { $subject = $Ip }
-    if ([string]::IsNullOrWhiteSpace($subject)) {
-        Show-ScannerMessage ([string]$Strings.strings.noSubnet) $Strings 'Warning'
-        return
-    }
+    # No selected subnet still opens the window. KillerScan fills the subnet box
+    # from LocalNetwork.Detect. /uiscan is only for a real target: it opens the
+    # window and starts the scan. The command has to be the first argument.
+    $subject = Get-KillerScanSubject $DataRoot $Target $Ip
     $executable = Find-KillerScanExecutable $DataRoot
     if ([string]::IsNullOrWhiteSpace($executable)) {
+        $shown = if ([string]::IsNullOrWhiteSpace($subject)) { 'KillerScan' } else { $subject }
         $answer = [int]$Salamander.ui.MessageBox(
-            ([string]::Format([string]$Strings.strings.viewerPrompt, $subject)),
+            ([string]::Format([string]$Strings.strings.viewerPrompt, $shown)),
             [string]$Strings.strings.errorTitle, 'YesNo', 'Question')
         if ($answer -ne 6) { return }
         try { $executable = Save-KillerScanExecutable $DataRoot }
@@ -1271,8 +1585,21 @@ function Open-NetworkReport {
             return
         }
     }
+    try { Unblock-File -LiteralPath $executable -ErrorAction SilentlyContinue } catch {}
     try {
-        Start-Process -FilePath $executable -ArgumentList @('/uiscan', $subject) | Out-Null
+        $start = New-Object System.Diagnostics.ProcessStartInfo
+        $start.FileName = $executable
+        $start.WorkingDirectory = [IO.Path]::GetDirectoryName($executable)
+        $start.UseShellExecute = $true
+        if (-not [string]::IsNullOrWhiteSpace($subject)) {
+            $start.Arguments = '/uiscan ' + (Format-ProcessArgument $subject)
+        }
+        $process = [Diagnostics.Process]::Start($start)
+        if ($null -eq $process) { throw 'KillerScan did not start.' }
+        Start-Sleep -Milliseconds 400
+        if ($process.HasExited -and [int]$process.ExitCode -ne 0) {
+            throw ('KillerScan exited with code ' + [string]$process.ExitCode)
+        }
     } catch {
         Show-ScannerMessage ([string]::Format(
             [string]$Strings.strings.viewerFailed, $_.Exception.Message)) $Strings 'Error'
@@ -1333,10 +1660,13 @@ function Show-ScanOptions {
 
 function Show-Root {
     param([string]$DataRoot, $Strings)
-    if (Test-ScannerHostPresent) {
-        [void](Invoke-ScannerHost -ArgumentList @('detect','--data',$DataRoot) -WaitMs 15000)
-    }
+    $script:ScannerDetectErrors = New-Object System.Collections.Generic.List[string]
     $adapters = @(Get-Adapters $DataRoot)
+    if ($adapters.Count -eq 0 -and (Test-ScannerHostPresent)) {
+        # The panel already tried the address table. Ask the host only when that found nothing.
+        [void](Invoke-ScannerHost -ArgumentList @('detect','--data',$DataRoot) -WaitMs 8000)
+        $adapters = @(Get-Adapters $DataRoot)
+    }
     $knownSubnets = New-Object 'System.Collections.Generic.HashSet[string]'
     $items = New-Object System.Collections.Generic.List[object]
     foreach ($adapter in $adapters) {
@@ -1382,8 +1712,15 @@ function Show-Root {
         $message = if (Test-ScannerHostPresent) {
             [string]$Strings.strings.noSubnet
         } else { [string]$Strings.strings.hostMissing }
+        $detail = ''
+        $template = [string](Get-ObjectProperty $Strings.strings 'detectDetail')
+        if (-not [string]::IsNullOrWhiteSpace($template) -and
+            $null -ne $script:ScannerDetectErrors -and $script:ScannerDetectErrors.Count -gt 0) {
+            $joined = ([string]::Join('; ', @($script:ScannerDetectErrors))).Replace('{', '(').Replace('}', ')')
+            $detail = Limit-PanelText ([string]::Format($template, $joined))
+        }
         $items.Add((New-ScanItem -Id (New-NoteItemId 'host' '') -Name (ConvertTo-PanelName $message $message) `
-            -Directory $false -Address '' -Kind '' -Detail ''))
+            -Directory $false -Address '' -Kind '' -Detail $detail))
     }
     Add-ScanItems $items.ToArray()
 }
@@ -1486,16 +1823,8 @@ function Show-Device {
 
 function Show-CurrentLevel {
     param([string]$DataRoot, $Strings)
-    $path = [string](Get-ObjectProperty $Salamander.invocation 'path')
-    $marker = 'NetworkScanner!scan'
-    $index = $path.IndexOf($marker)
-    $relative = ''
-    if ($index -ge 0) { $relative = $path.Substring($index + $marker.Length).TrimStart('\','/') }
-    $segments = @()
-    if (-not [string]::IsNullOrWhiteSpace($relative)) {
-        $segments = @($relative -split '[\\/]+' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-    }
-    if ($segments.Count -eq 0) { Show-Root $DataRoot $Strings; return }
+    $segments = @(Get-ScanPathSegments)
+    if ($null -eq $segments -or $segments.Count -eq 0) { Show-Root $DataRoot $Strings; return }
     $network = Complete-ScannerIdentity $DataRoot ([string]$segments[0])
     if ([string]::IsNullOrWhiteSpace($network.target)) { Show-Root $DataRoot $Strings; return }
     if ($segments.Count -eq 1) { Show-Subnet $DataRoot $network.target $Strings; return }
@@ -1545,15 +1874,28 @@ if ($handler -eq 'listScan') {
 } elseif ($handler -eq 'scanAll') {
     if (-not (Test-ScannerHostPresent)) { Show-HostMissing $strings }
     else {
+        $started = $false
         foreach ($adapter in (Get-Adapters $dataRoot)) {
-            Start-RecordedScan $dataRoot ([string](Get-ObjectProperty $adapter 'subnet')) $strings $false $true
+            $subnet = [string](Get-ObjectProperty $adapter 'subnet')
+            if ([string]::IsNullOrWhiteSpace($subnet)) { continue }
+            Start-RecordedScan $dataRoot $subnet $strings $false $true
+            $started = $true
         }
         foreach ($target in (Get-CustomTargets $dataRoot)) {
+            if ([string]::IsNullOrWhiteSpace([string]$target)) { continue }
             Start-RecordedScan $dataRoot $target $strings $false $true
+            $started = $true
+        }
+        if (-not $started) {
+            Show-ScannerMessage ([string]$strings.strings.selectNetwork) $strings 'Warning'
         }
     }
 } elseif ($handler -eq 'openReport') {
-    $identity = Complete-ScannerIdentity $dataRoot (Get-InvocationItemId)
+    $itemId = Get-InvocationItemId
+    if ([string]::IsNullOrWhiteSpace($itemId) -or $itemId.StartsWith('note~')) {
+        $itemId = Get-CurrentPathItemId
+    }
+    $identity = Complete-ScannerIdentity $dataRoot $itemId
     Open-NetworkReport $dataRoot $identity.target $identity.ip $strings
 } elseif ($handler -eq 'pingHost') {
     $identity = Complete-ScannerIdentity $dataRoot (Get-InvocationItemId)

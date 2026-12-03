@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Read which file-system actions belong on empty panel space. | The panel menu can list the actions that do not need a selected row. | | Grok 4.7 |
 // | 2026-12-03 | Read optional file-system delete and import handlers. | Only an extension that declares them accepts Delete or a drop from disk. | | Grok 4.7 |
 // | 2026-11-15 | Allow extension manifests to declare up to 64 locales. | Keep extensions registrable as their localized language sets grow. | | openai/gpt-6-luna-pro |
 
@@ -1671,7 +1672,8 @@ bool CExtensionManifest::Parse(
                         !ReadString(actionValue, "handler", !action.Separator, action.Handler, error) ||
                         !ReadString(actionValue, "itemIdPrefix", false, action.ItemIdPrefix, error) ||
                         !ReadBoolean(actionValue, "default", false, action.Default, error) ||
-                        !ReadBoolean(actionValue, "refresh", true, action.Refresh, error))
+                        !ReadBoolean(actionValue, "refresh", true, action.Refresh, error) ||
+                        !ReadBoolean(actionValue, "panelMenu", false, action.PanelMenu, error))
                         return false;
                     if (action.Separator)
                     {
