@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "掃描資料夾...",
+        "scanFolder": "選擇資料夾...",
         "scanOther": "掃描另一面板",
         "stopScan": "停止搜尋",
         "showLocation": "在檔案總管中顯示",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "選取要搜尋的資料夾",
     "alreadyRunning": "搜尋已在進行。",
-    "notAFolder": "另一個面板不是磁碟上的資料夾。",
-    "noScan": "選取要在其中尋找重複檔案的資料夾。",
+    "notAFolder": "另一個面板沒有顯示磁碟上的資料夾。",
+    "noScan": "請選擇要在其中尋找內容相同的檔案的資料夾。",
     "noDuplicates": "沒有找到重複檔案。",
     "listing": "正在列出檔案: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "沒有正在進行的搜尋。",
     "groupGone": "這個群組不再是一組重複檔案。",
     "moreItems": "正在顯示 {0} 項。另有 {1} 項未列出。",
-    "searchTitle": "正在搜尋重複檔案"
+    "searchTitle": "正在搜尋重複檔案",
+    "folderHint": "選擇一個資料夾，即在其中尋找重複檔案。再選擇第二個資料夾，則比較這兩個資料夾的內容。",
+    "firstFolder": "資料夾",
+    "secondFolder": "第二個資料夾",
+    "browse": "瀏覽...",
+    "ok": "確定",
+    "cancel": "取消",
+    "needFolder": "請選擇磁碟上的資料夾。",
+    "sameFolder": "兩個資料夾是同一個。"
   }
 }

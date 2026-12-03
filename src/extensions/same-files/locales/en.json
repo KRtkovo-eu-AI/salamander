@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Scan folder...",
+        "scanFolder": "Choose folders...",
         "scanOther": "Scan other panel",
         "stopScan": "Stop search",
         "showLocation": "Show in Explorer",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Select the folder to search",
     "alreadyRunning": "A search is already running.",
-    "notAFolder": "The other panel is not a folder on disk.",
-    "noScan": "Choose a folder to search for duplicate files.",
+    "notAFolder": "The other panel is not showing a folder on disk.",
+    "noScan": "Choose folders to search for files with the same contents.",
     "noDuplicates": "No duplicate files were found.",
     "listing": "Listing files: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "No search is running.",
     "groupGone": "This group is no longer a set of duplicate files.",
     "moreItems": "Showing {0} items. {1} more are not listed.",
-    "searchTitle": "Searching for duplicate files"
+    "searchTitle": "Searching for duplicate files",
+    "folderHint": "Choose one folder to find duplicate files inside it. Choose a second folder to compare the two folders.",
+    "firstFolder": "Folder",
+    "secondFolder": "Second folder",
+    "browse": "Browse...",
+    "ok": "OK",
+    "cancel": "Cancel",
+    "needFolder": "Choose a folder on disk.",
+    "sameFolder": "The two folders are the same."
   }
 }

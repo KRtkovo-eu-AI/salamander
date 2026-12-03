@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Etsi kansiosta...",
+        "scanFolder": "Valitse kansiot...",
         "scanOther": "Etsi toisesta paneelista",
         "stopScan": "Pysäytä haku",
         "showLocation": "Näytä Resurssienhallinnassa",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Valitse etsittävä kansio",
     "alreadyRunning": "Haku on jo käynnissä.",
-    "notAFolder": "Toinen paneeli ei ole levyllä oleva kansio.",
-    "noScan": "Valitse kansio, josta etsitään tiedostojen kaksoiskappaleita.",
+    "notAFolder": "Toinen paneeli ei näytä levykansiota.",
+    "noScan": "Valitse kansiot, joista etsitään saman sisältöisiä tiedostoja.",
     "noDuplicates": "Tiedostojen kaksoiskappaleita ei löytynyt.",
     "listing": "Luetteloidaan tiedostoja: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "Hakua ei ole käynnissä.",
     "groupGone": "Tämä ryhmä ei ole enää joukko tiedostojen kaksoiskappaleita.",
     "moreItems": "Näytetään {0} kohdetta. {1} muuta ei ole luettelossa.",
-    "searchTitle": "Etsitään tiedostojen kaksoiskappaleita"
+    "searchTitle": "Etsitään tiedostojen kaksoiskappaleita",
+    "folderHint": "Valitse yksi kansio, jos haluat etsiä kaksoiskappaleita sen sisältä. Valitse toinen kansio, jos haluat verrata kahta kansiota.",
+    "firstFolder": "Kansio",
+    "secondFolder": "Toinen kansio",
+    "browse": "Selaa...",
+    "ok": "OK",
+    "cancel": "Peruuta",
+    "needFolder": "Valitse levykansio.",
+    "sameFolder": "Molemmat kansiot ovat sama kansio."
   }
 }

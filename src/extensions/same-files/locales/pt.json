@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Examinar pasta...",
+        "scanFolder": "Escolher pastas...",
         "scanOther": "Examinar o outro painel",
         "stopScan": "Parar a pesquisa",
         "showLocation": "Mostrar no Explorer",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Selecione a pasta a examinar",
     "alreadyRunning": "Já existe uma pesquisa em andamento.",
-    "notAFolder": "O outro painel não é uma pasta no disco.",
-    "noScan": "Escolha uma pasta para procurar arquivos duplicados.",
+    "notAFolder": "O outro painel não mostra uma pasta no disco.",
+    "noScan": "Escolha as pastas em que devem ser procurados ficheiros com o mesmo conteúdo.",
     "noDuplicates": "Nenhum arquivo duplicado foi encontrado.",
     "listing": "Listando arquivos: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "Nenhuma pesquisa está em andamento.",
     "groupGone": "Este grupo não é mais um conjunto de arquivos duplicados.",
     "moreItems": "Mostrando {0} itens. Mais {1} não estão na lista.",
-    "searchTitle": "Procurando arquivos duplicados"
+    "searchTitle": "Procurando arquivos duplicados",
+    "folderHint": "Escolha uma pasta para procurar duplicados dentro dela. Escolha uma segunda pasta para comparar as duas.",
+    "firstFolder": "Pasta",
+    "secondFolder": "Segunda pasta",
+    "browse": "Procurar...",
+    "ok": "OK",
+    "cancel": "Cancelar",
+    "needFolder": "Escolha uma pasta no disco.",
+    "sameFolder": "As duas pastas são a mesma."
   }
 }

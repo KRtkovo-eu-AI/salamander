@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Quét thư mục...",
+        "scanFolder": "Chọn thư mục...",
         "scanOther": "Quét bảng điều khiển kia",
         "stopScan": "Dừng tìm kiếm",
         "showLocation": "Hiện trong Explorer",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Chọn thư mục cần quét",
     "alreadyRunning": "Một lượt tìm kiếm đang chạy.",
-    "notAFolder": "Bảng điều khiển kia không phải thư mục trên đĩa.",
-    "noScan": "Chọn thư mục để tìm các tệp trùng lặp.",
+    "notAFolder": "Panel còn lại không hiển thị thư mục trên đĩa.",
+    "noScan": "Hãy chọn các thư mục để tìm tệp có cùng nội dung.",
     "noDuplicates": "Không tìm thấy tệp trùng lặp.",
     "listing": "Đang liệt kê tệp: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "Không có lượt tìm kiếm nào đang chạy.",
     "groupGone": "Nhóm này không còn là một tập tệp trùng lặp.",
     "moreItems": "Đang hiện {0} mục. {1} mục nữa không có trong danh sách.",
-    "searchTitle": "Đang tìm tệp trùng lặp"
+    "searchTitle": "Đang tìm tệp trùng lặp",
+    "folderHint": "Chọn một thư mục để tìm các tệp trùng nhau bên trong nó. Chọn thêm thư mục thứ hai để so sánh hai thư mục.",
+    "firstFolder": "Thư mục",
+    "secondFolder": "Thư mục thứ hai",
+    "browse": "Duyệt...",
+    "ok": "OK",
+    "cancel": "Hủy",
+    "needFolder": "Hãy chọn một thư mục trên đĩa.",
+    "sameFolder": "Hai thư mục này là một."
   }
 }

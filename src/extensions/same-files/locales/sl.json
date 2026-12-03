@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Preišči mapo...",
+        "scanFolder": "Izberi mapi...",
         "scanOther": "Preišči drugo ploščo",
         "stopScan": "Ustavi iskanje",
         "showLocation": "Pokaži v Raziskovalcu",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Izberite mapo za preiskovanje",
     "alreadyRunning": "Iskanje že poteka.",
-    "notAFolder": "Druga plošča ni mapa na disku.",
-    "noScan": "Izberite mapo, v kateri naj se iščejo podvojene datoteke.",
+    "notAFolder": "Druga plošča ne prikazuje mape na disku.",
+    "noScan": "Izberite mapi, v katerih naj se iščejo datoteke z enako vsebino.",
     "noDuplicates": "Podvojene datoteke niso bile najdene.",
     "listing": "Navajanje datotek: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "Nobeno iskanje ne poteka.",
     "groupGone": "Ta skupina ni več nabor podvojenih datotek.",
     "moreItems": "Prikazanih je {0} elementov. Še {1} ni na seznamu.",
-    "searchTitle": "Iskanje podvojenih datotek"
+    "searchTitle": "Iskanje podvojenih datotek",
+    "folderHint": "Izberite eno mapo za iskanje dvojnikov v njej. Izberite še drugo mapo, če želite primerjati dve mapi.",
+    "firstFolder": "Mapa",
+    "secondFolder": "Druga mapa",
+    "browse": "Prebrskaj...",
+    "ok": "V redu",
+    "cancel": "Prekliči",
+    "needFolder": "Izberite mapo na disku.",
+    "sameFolder": "Obe mapi sta ista mapa."
   }
 }

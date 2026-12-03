@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Pretraži mapu...",
+        "scanFolder": "Odaberi mape...",
         "scanOther": "Pretraži drugu ploču",
         "stopScan": "Zaustavi pretragu",
         "showLocation": "Prikaži u Exploreru",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Odaberite mapu za pretragu",
     "alreadyRunning": "Pretraga je već u tijeku.",
-    "notAFolder": "Druga ploča nije mapa na disku.",
-    "noScan": "Odaberite mapu u kojoj se traže dvostruke datoteke.",
+    "notAFolder": "Druga ploča ne prikazuje mapu na disku.",
+    "noScan": "Odaberite mape u kojima se traže datoteke istog sadržaja.",
     "noDuplicates": "Nisu pronađene dvostruke datoteke.",
     "listing": "Popis datoteka: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "Nijedna pretraga nije u tijeku.",
     "groupGone": "Ova grupa više nije skup dvostrukih datoteka.",
     "moreItems": "Prikazano je {0} stavki. Još {1} nije na popisu.",
-    "searchTitle": "Traženje dvostrukih datoteka"
+    "searchTitle": "Traženje dvostrukih datoteka",
+    "folderHint": "Odaberite jednu mapu za traženje duplikata u njoj. Odaberite i drugu mapu za usporedbu dviju mapa.",
+    "firstFolder": "Mapa",
+    "secondFolder": "Druga mapa",
+    "browse": "Pregledaj...",
+    "ok": "U redu",
+    "cancel": "Odustani",
+    "needFolder": "Odaberite mapu na disku.",
+    "sameFolder": "Obje mape su ista mapa."
   }
 }

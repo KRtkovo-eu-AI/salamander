@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Compare two folders as well as one. | A second folder means files that occur in both trees, not only copies inside one folder. | | Grok 4.7 |
 # | 2026-12-03 | Find duplicate files by size and SHA-256. | A folder search has to keep running after the panel script returns. | | Grok 4.7 |
 param(
     [Parameter(Mandatory = $true)][string]$DataDir
@@ -139,58 +140,43 @@ function Get-ContentHash {
     }
 }
 
-function Add-ListedFile {
-    param([string]$Path)
-    $stored = ConvertTo-StoredPath $Path
-    $length = [int64]0
-    try { $length = (New-Object IO.FileInfo (ConvertTo-ExtendedPath $stored)).Length }
-    catch { return }
+function Add-SizedFile {
+    param($BySize, [string]$Path, [int64]$Length)
     $bucket = $null
-    if ($script:BySize.ContainsKey($length)) {
-        $script:BySize[$length].Add($stored)
+    if ($BySize.ContainsKey($Length)) {
+        $BySize[$Length].Add($Path)
     } else {
         $bucket = New-Object System.Collections.Generic.List[string]
-        $bucket.Add($stored)
-        $script:BySize.Add($length, $bucket)
+        $bucket.Add($Path)
+        $BySize.Add($Length, $bucket)
     }
     $script:Listed++
     $script:Scanned = $script:Listed
     Update-ScanProgress 'listing' $false
 }
 
-function Invoke-DuplicateScan {
-    $requestPath = Join-Path $script:DataDirectory 'request.json'
-    $request = Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $root = [string]$request.root
-    if ($root.Length -gt 3) { $root = $root.TrimEnd('\') }
-    try { $root = [IO.Path]::GetFullPath($root) } catch { }
-    if (-not [IO.Directory]::Exists((ConvertTo-ExtendedPath $root))) {
-        throw 'The folder does not exist.'
-    }
-    $script:ScanRoot = $root
-    $script:Listed = [int64]0
-    $script:Scanned = [int64]0
-    $script:Total = [int64]0
-    $script:LastReported = [int64]-1000
-    $script:LastPhase = ''
-    $script:Groups = New-Object System.Collections.Generic.List[object]
-    $script:BySize = New-Object 'System.Collections.Generic.Dictionary[long,System.Collections.Generic.List[string]]'
-    Write-ScanStatus 'running' 'listing' 0 0 ''
-
+function Add-TreeFiles {
+    param([string]$Root, $BySize)
     $pending = New-Object System.Collections.Generic.Stack[string]
     $seen = [System.Collections.Generic.HashSet[string]]::new(
         [StringComparer]::OrdinalIgnoreCase)
-    $rootIdentity = Get-IdentityPath $root
+    $rootIdentity = Get-IdentityPath $Root
     if ($seen.Add($rootIdentity)) {
         $pending.Push((ConvertTo-ExtendedPath $rootIdentity))
     }
     while ($pending.Count -gt 0) {
-        if (Test-ScanCancelled) { break }
+        if (Test-ScanCancelled) { return }
         $current = $pending.Pop()
         $files = $null
         try { $files = [IO.Directory]::GetFiles($current) } catch { $files = $null }
         if ($null -ne $files) {
-            foreach ($file in $files) { Add-ListedFile $file }
+            foreach ($file in $files) {
+                $stored = ConvertTo-StoredPath $file
+                $length = [int64]0
+                try { $length = (New-Object IO.FileInfo (ConvertTo-ExtendedPath $stored)).Length }
+                catch { continue }
+                Add-SizedFile $BySize $stored $length
+            }
         }
         $directories = $null
         try { $directories = [IO.Directory]::GetDirectories($current) }
@@ -203,55 +189,154 @@ function Invoke-DuplicateScan {
             $pending.Push((ConvertTo-ExtendedPath $identity))
         }
     }
+}
 
+function Add-HashGroup {
+    param($ByHash, [string]$Hash, [string]$Path)
+    if ($ByHash.ContainsKey($Hash)) {
+        $ByHash[$Hash].Add($Path)
+        return
+    }
+    $same = New-Object System.Collections.Generic.List[string]
+    $same.Add($Path)
+    $ByHash.Add($Hash, $same)
+}
+
+function Add-HashedFiles {
+    param($BySize, $OtherSizes, $ByHash, $SizeByHash)
+    foreach ($bucket in $BySize.GetEnumerator()) {
+        if (Test-ScanCancelled) { return }
+        if ($null -ne $OtherSizes -and -not $OtherSizes.ContainsKey($bucket.Key)) { continue }
+        $paths = $bucket.Value
+        if ($null -eq $OtherSizes -and $paths.Count -lt 2) {
+            $script:Scanned += [int64]$paths.Count
+            Update-ScanProgress 'hashing' $false
+            continue
+        }
+        foreach ($path in $paths) {
+            if (Test-ScanCancelled) { return }
+            $hash = $null
+            try { $hash = Get-ContentHash $path } catch { $hash = $null }
+            $script:Scanned++
+            Update-ScanProgress 'hashing' $false
+            if ([string]::IsNullOrWhiteSpace($hash)) { continue }
+            Add-HashGroup $ByHash $hash $path
+            if (-not $SizeByHash.ContainsKey($hash)) { $SizeByHash[$hash] = [int64]$bucket.Key }
+        }
+    }
+}
+
+function Get-ScanRoots {
+    param($Request)
+    $roots = New-Object System.Collections.Generic.List[string]
+    $seen = [System.Collections.Generic.HashSet[string]]::new(
+        [StringComparer]::OrdinalIgnoreCase)
+    $rawRoots = $null
+    $rootsProperty = $Request.PSObject.Properties['roots']
+    if ($null -ne $rootsProperty) { $rawRoots = $rootsProperty.Value }
+    $values = @()
+    if ($rawRoots -is [string]) { $values = @([string]$rawRoots) }
+    elseif ($null -ne $rawRoots) { $values = @($rawRoots) }
+    if ($values.Count -eq 0) {
+        $rootProperty = $Request.PSObject.Properties['root']
+        if ($null -ne $rootProperty) { $values = @([string]$rootProperty.Value) }
+    }
+    foreach ($value in $values) {
+        $root = [string]$value
+        if ([string]::IsNullOrWhiteSpace($root)) { continue }
+        if ($root.Length -gt 3) { $root = $root.TrimEnd('\') }
+        try { $root = [IO.Path]::GetFullPath($root) } catch { }
+        if (-not $seen.Add($root)) { continue }
+        if (-not [IO.Directory]::Exists((ConvertTo-ExtendedPath $root))) {
+            throw 'The folder does not exist.'
+        }
+        $roots.Add($root)
+        if ($roots.Count -ge 2) { break }
+    }
+    if ($roots.Count -eq 0) { throw 'The folder does not exist.' }
+    $script:RequestedRoots = $roots
+}
+
+function Invoke-DuplicateScan {
+    $requestPath = Join-Path $script:DataDirectory 'request.json'
+    $request = Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $script:RequestedRoots = $null
+    Get-ScanRoots $request
+    $roots = $script:RequestedRoots
+    $script:ScanRoot = if ($roots.Count -ge 2) {
+        [string]$roots[0] + ' | ' + [string]$roots[1]
+    } else { [string]$roots[0] }
+    $script:Listed = [int64]0
+    $script:Scanned = [int64]0
+    $script:Total = [int64]0
+    $script:LastReported = [int64]-1000
+    $script:LastPhase = ''
+    $script:Groups = New-Object System.Collections.Generic.List[object]
+    $firstSizes = New-Object 'System.Collections.Generic.Dictionary[long,System.Collections.Generic.List[string]]'
+    Write-ScanStatus 'running' 'listing' 0 0 ''
+    Add-TreeFiles ([string]$roots[0]) $firstSizes
+    $secondSizes = $null
+    if ($roots.Count -ge 2) {
+        $secondSizes = New-Object 'System.Collections.Generic.Dictionary[long,System.Collections.Generic.List[string]]'
+        Add-TreeFiles ([string]$roots[1]) $secondSizes
+    }
     if (Test-ScanCancelled) {
         Write-DuplicateGroups
         Write-ScanStatus 'cancelled' 'cancelled' $script:Listed $script:Listed ''
         return
     }
 
-    $script:Total = $script:Listed
+    $candidateCount = [int64]0
+    foreach ($bucket in $firstSizes.GetEnumerator()) {
+        if ($null -ne $secondSizes -and $secondSizes.ContainsKey($bucket.Key)) {
+            $candidateCount += [int64]$bucket.Value.Count
+            $candidateCount += [int64]$secondSizes[$bucket.Key].Count
+        }
+    }
+    $script:Total = if ($null -eq $secondSizes) { $script:Listed } else { $candidateCount }
     $script:Scanned = [int64]0
     $script:LastReported = [int64]-1000
     Update-ScanProgress 'hashing' $true
-    foreach ($bucket in $script:BySize.GetEnumerator()) {
-        if (Test-ScanCancelled) { break }
-        $paths = $bucket.Value
-        if ($paths.Count -lt 2) {
-            $script:Scanned += [int64]$paths.Count
-            Update-ScanProgress 'hashing' $false
-            continue
-        }
-        $byHash = New-Object 'System.Collections.Generic.Dictionary[string,System.Collections.Generic.List[string]]'
-        foreach ($path in $paths) {
-            if (Test-ScanCancelled) { break }
-            $hash = $null
-            try { $hash = Get-ContentHash $path } catch { $hash = $null }
-            if (Test-ScanCancelled) { break }
-            $script:Scanned++
-            Update-ScanProgress 'hashing' $false
-            if ([string]::IsNullOrWhiteSpace($hash)) { continue }
-            $same = $null
-            if ($byHash.ContainsKey($hash)) {
-                $byHash[$hash].Add($path)
-            } else {
-                $same = New-Object System.Collections.Generic.List[string]
-                $same.Add($path)
-                $byHash.Add($hash, $same)
+    $firstHashes = New-Object 'System.Collections.Generic.Dictionary[string,System.Collections.Generic.List[string]]'
+    $sizeByHash = @{}
+    Add-HashedFiles $firstSizes $secondSizes $firstHashes $sizeByHash
+    $secondHashes = $null
+    if ($null -ne $secondSizes -and -not (Test-ScanCancelled)) {
+        $secondHashes = New-Object 'System.Collections.Generic.Dictionary[string,System.Collections.Generic.List[string]]'
+        Add-HashedFiles $secondSizes $firstSizes $secondHashes $sizeByHash
+    }
+    if (-not (Test-ScanCancelled)) {
+        if ($null -eq $secondHashes) {
+            foreach ($sameHash in $firstHashes.GetEnumerator()) {
+                if ($sameHash.Value.Count -lt 2) { continue }
+                $script:Groups.Add(@{
+                    hash = [string]$sameHash.Key
+                    size = [int64]$sizeByHash[$sameHash.Key]
+                    paths = $sameHash.Value.ToArray()
+                })
+                Write-DuplicateGroups
+            }
+        } else {
+            foreach ($sameHash in $firstHashes.GetEnumerator()) {
+                if (-not $secondHashes.ContainsKey($sameHash.Key)) { continue }
+                $seen = [System.Collections.Generic.HashSet[string]]::new(
+                    [StringComparer]::OrdinalIgnoreCase)
+                $paths = New-Object System.Collections.Generic.List[string]
+                foreach ($path in $sameHash.Value) {
+                    if ($seen.Add([string]$path)) { $paths.Add([string]$path) }
+                }
+                foreach ($path in $secondHashes[$sameHash.Key]) {
+                    if ($seen.Add([string]$path)) { $paths.Add([string]$path) }
+                }
+                if ($paths.Count -lt 2) { continue }
+                $script:Groups.Add(@{
+                    hash = [string]$sameHash.Key
+                    size = [int64]$sizeByHash[$sameHash.Key]
+                    paths = $paths.ToArray()
+                })
+                Write-DuplicateGroups
             }
         }
-        $added = $false
-        foreach ($sameHash in $byHash.GetEnumerator()) {
-            if ($sameHash.Value.Count -lt 2) { continue }
-            $script:Groups.Add(@{
-                hash = [string]$sameHash.Key
-                size = [int64]$bucket.Key
-                paths = $sameHash.Value.ToArray()
-            })
-            $added = $true
-        }
-        if ($added) { Write-DuplicateGroups }
-        if (Test-ScanCancelled) { break }
     }
 
     Write-DuplicateGroups

@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Gennemsøg mappe...",
+        "scanFolder": "Vælg mapper...",
         "scanOther": "Gennemsøg det andet panel",
         "stopScan": "Stop søgningen",
         "showLocation": "Vis i Stifinder",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Vælg den mappe der skal gennemsøges",
     "alreadyRunning": "En søgning kører allerede.",
-    "notAFolder": "Det andet panel er ikke en mappe på disken.",
-    "noScan": "Vælg en mappe, hvor der skal søges efter duplikerede filer.",
+    "notAFolder": "Det andet panel viser ikke en mappe på disken.",
+    "noScan": "Vælg de mapper, der skal gennemsøges for filer med samme indhold.",
     "noDuplicates": "Der blev ikke fundet duplikerede filer.",
     "listing": "Opretter filliste: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "Der kører ingen søgning.",
     "groupGone": "Denne gruppe er ikke længere et sæt duplikerede filer.",
     "moreItems": "Viser {0} elementer. {1} flere er ikke på listen.",
-    "searchTitle": "Søger efter duplikerede filer"
+    "searchTitle": "Søger efter duplikerede filer",
+    "folderHint": "Vælg én mappe for at finde dubletter i den. Vælg en anden mappe for at sammenligne de to mapper.",
+    "firstFolder": "Mappe",
+    "secondFolder": "Anden mappe",
+    "browse": "Gennemse...",
+    "ok": "OK",
+    "cancel": "Annuller",
+    "needFolder": "Vælg en mappe på disken.",
+    "sameFolder": "De to mapper er den samme."
   }
 }

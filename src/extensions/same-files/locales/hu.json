@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Mappa vizsgálata...",
+        "scanFolder": "Mappák kiválasztása...",
         "scanOther": "A másik panel vizsgálata",
         "stopScan": "Keresés leállítása",
         "showLocation": "Megjelenítés az Intézőben",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Válassza ki a vizsgálandó mappát",
     "alreadyRunning": "Már fut egy keresés.",
-    "notAFolder": "A másik panel nem lemezen lévő mappa.",
-    "noScan": "Válasszon mappát, amelyben ismétlődő fájlokat kell keresni.",
+    "notAFolder": "A másik panel nem lemezen lévő mappát mutat.",
+    "noScan": "Válassza ki a mappákat, amelyekben azonos tartalmú fájlokat kell keresni.",
     "noDuplicates": "Nem találhatók ismétlődő fájlok.",
     "listing": "Fájlok felsorolása: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "Nem fut keresés.",
     "groupGone": "Ez a csoport már nem ismétlődő fájlok együttese.",
     "moreItems": "{0} elem látható. További {1} nincs a listában.",
-    "searchTitle": "Ismétlődő fájlok keresése"
+    "searchTitle": "Ismétlődő fájlok keresése",
+    "folderHint": "Válasszon egy mappát, ha azon belül keres duplikátumokat. Válasszon egy második mappát, ha a két mappa tartalmát hasonlítja össze.",
+    "firstFolder": "Mappa",
+    "secondFolder": "Második mappa",
+    "browse": "Tallózás...",
+    "ok": "OK",
+    "cancel": "Mégse",
+    "needFolder": "Válasszon egy mappát a lemezen.",
+    "sameFolder": "A két mappa ugyanaz."
   }
 }

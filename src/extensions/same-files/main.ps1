@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Open a native folder dialog and read the other panel. | The prompt row opened Explorer, and Scan other panel ignored a disk folder. | | Grok 4.7 |
 # | 2026-12-03 | Browse duplicate files from a Salamatrix panel. | Folder search, Explorer, and delete keep the Same Files rules. | | Grok 4.7 |
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
@@ -553,23 +554,145 @@ function Get-RequestedValues {
     return ,$values.ToArray()
 }
 
-function Get-SidePath {
+function Get-ContextPath {
     param($Side)
     if ($null -eq $Side) { return '' }
-    $context = $null
-    try { $context = $Side.Context() } catch { return '' }
-    return [string](Get-ObjectProperty $context 'path')
+    try {
+        $context = $Side.Context()
+        return [string](Get-ObjectProperty $context 'path')
+    } catch {
+        return ''
+    }
 }
 
-function Test-SearchRoot {
+function Get-NormalizedFolder {
     param([string]$Path)
-    if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
-    if ($Path.StartsWith('salamatrix:')) { return $false }
-    if ($Path.IndexOf('"') -ge 0 -or $Path.IndexOf("`n") -ge 0 -or $Path.IndexOf("`r") -ge 0) {
-        return $false
+    $path = ConvertTo-StoredPath ([string]$Path).Trim()
+    if ([string]::IsNullOrWhiteSpace($path)) { return '' }
+    if ($path.StartsWith('salamatrix:')) { return '' }
+    $path = $path.Replace('/', '\')
+    if ($path.Length -eq 2 -and $path[1] -eq ':') { $path = $path + '\' }
+    if ($path.Length -gt 3) { $path = $path.TrimEnd('\') }
+    if ($path.IndexOf('"') -ge 0 -or $path.IndexOf("`n") -ge 0 -or $path.IndexOf("`r") -ge 0) {
+        return ''
     }
-    try { return [IO.Directory]::Exists((ConvertTo-ExtendedPath $Path)) }
-    catch { return $false }
+    try { return [IO.Path]::GetFullPath($path) } catch { return '' }
+}
+
+function Test-FolderExists {
+    param([string]$Path)
+    $path = Get-NormalizedFolder $Path
+    if ([string]::IsNullOrWhiteSpace($path)) { return $false }
+    try {
+        if ([IO.Directory]::Exists((ConvertTo-ExtendedPath $path))) { return $true }
+    } catch {}
+    try { return [IO.Directory]::Exists($path) } catch { return $false }
+}
+
+function Get-PanelFolder {
+    param($Side)
+    $raw = Get-ContextPath $Side
+    if ([string]::IsNullOrWhiteSpace($raw) -or $raw.StartsWith('salamatrix:')) { return '' }
+    $folder = Get-NormalizedFolder $raw
+    if ([string]::IsNullOrWhiteSpace($folder) -or -not (Test-FolderExists $folder)) { return '' }
+    return $folder
+}
+
+function Get-OtherDiskFolder {
+    $sourceRaw = Get-ContextPath $Salamander.source_side
+    $targetRaw = Get-ContextPath $Salamander.target_side
+    if ($sourceRaw.StartsWith('salamatrix:') -and -not $targetRaw.StartsWith('salamatrix:')) {
+        $folder = Get-PanelFolder $Salamander.target_side
+        if (-not [string]::IsNullOrWhiteSpace($folder)) { return $folder }
+    }
+    if ($targetRaw.StartsWith('salamatrix:') -and -not $sourceRaw.StartsWith('salamatrix:')) {
+        $folder = Get-PanelFolder $Salamander.source_side
+        if (-not [string]::IsNullOrWhiteSpace($folder)) { return $folder }
+    }
+    foreach ($side in @(
+            $Salamander.target_side, $Salamander.source_side,
+            $Salamander.left_side, $Salamander.right_side)) {
+        $raw = Get-ContextPath $side
+        if ($raw.StartsWith('salamatrix:')) { continue }
+        $folder = Get-PanelFolder $side
+        if (-not [string]::IsNullOrWhiteSpace($folder)) { return $folder }
+    }
+    return ''
+}
+
+function ConvertTo-RootRequest {
+    param([string[]]$Roots)
+    $encoded = New-Object System.Collections.Generic.List[string]
+    foreach ($root in $Roots) { $encoded.Add(([string]$root | ConvertTo-Json -Compress)) }
+    return '{"root":' + $encoded[0] + ',"roots":[' + [string]::Join(',', $encoded.ToArray()) + ']}'
+}
+
+function Read-SearchFolders {
+    param($Text)
+    $initial = Get-OtherDiskFolder
+    if (-not (Test-FolderExists $initial)) {
+        $previous = ''
+        try {
+            $status = Read-ScanStatus (Get-SameFilesDirectory)
+            $previous = [string](Get-ObjectProperty $status 'root')
+        } catch { $previous = '' }
+        $split = $previous.IndexOf('|')
+        if ($split -ge 0) { $previous = $previous.Substring(0, $split) }
+        $initial = Get-NormalizedFolder $previous
+        if (-not (Test-FolderExists $initial)) { $initial = '' }
+    }
+    $browse = [string]$Text.browse
+    $firstText = if ([string]::IsNullOrWhiteSpace($initial)) { $browse } else { $initial }
+    $dialog = $null
+    $chosenRoots = $null
+    $problem = ''
+    try {
+        $dialog = $Salamander.ui.Dialog([string]$Text.errorTitle, 420, 146, $false)
+        $dialog.AddControl('label', 'hint', [string]$Text.folderHint, $false, $false, 0,
+            @{x = 8; y = 6; width = 404; height = 36})
+        $dialog.AddControl('label', 'firstLabel', [string]$Text.firstFolder, $false, $false, 0,
+            @{x = 8; y = 44; width = 404; height = 10})
+        $dialog.AddControl('folderpicker', 'first', $firstText, $false, $false, 0,
+            @{x = 8; y = 56; width = 404; height = 14})
+        $dialog.AddControl('label', 'secondLabel', [string]$Text.secondFolder, $false, $false, 0,
+            @{x = 8; y = 74; width = 404; height = 10})
+        $dialog.AddControl('folderpicker', 'second', $browse, $false, $false, 0,
+            @{x = 8; y = 86; width = 404; height = 14})
+        $dialog.AddControl('button', 'ok', [string]$Text.ok, $false, $false, 1,
+            @{x = 248; y = 112; width = 76; height = 18}, $false, $false, @{styleFlags = 0x100000})
+        $dialog.AddControl('button', 'cancel', [string]$Text.cancel, $false, $false, 2,
+            @{x = 332; y = 112; width = 76; height = 18})
+        $result = [int]$dialog.Show()
+        if ($result -ne 1) { return $null }
+        $first = [string](Get-ObjectProperty ($dialog.Get('first')) 'text')
+        $second = [string](Get-ObjectProperty ($dialog.Get('second')) 'text')
+        if ($first.Trim() -eq $browse) { $first = '' }
+        if ($second.Trim() -eq $browse) { $second = '' }
+        $first = Get-NormalizedFolder $first
+        $second = Get-NormalizedFolder $second
+        if (-not (Test-FolderExists $first)) { $problem = [string]$Text.needFolder }
+        else {
+            $chosen = New-Object System.Collections.Generic.List[string]
+            $chosen.Add($first)
+            if (-not [string]::IsNullOrWhiteSpace($second)) {
+                if (-not (Test-FolderExists $second)) { $problem = [string]$Text.needFolder }
+                elseif ($first.Equals($second, [StringComparison]::OrdinalIgnoreCase)) {
+                    $problem = [string]$Text.sameFolder
+                } else { $chosen.Add($second) }
+            }
+            if ([string]::IsNullOrWhiteSpace($problem)) { $chosenRoots = $chosen.ToArray() }
+        }
+    } finally {
+        if ($null -ne $dialog) {
+            try { $dialog.Close() } catch {}
+        }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($problem)) {
+        Show-SameFilesMessage $Text $problem 'Information'
+        return $null
+    }
+    if ($null -eq $chosenRoots) { return $null }
+    return ,$chosenRoots
 }
 
 function Show-SameFilesMessage {
@@ -669,7 +792,7 @@ function Wait-ForDuplicateSearch {
 }
 
 function Start-DuplicateSearch {
-    param([string]$Root, $Text)
+    param($Roots, $Text)
     $dataDir = Get-SameFilesDirectory
     if ([string]::IsNullOrWhiteSpace($dataDir)) {
         Show-SameFilesMessage $Text (Format-Text ([string]$Text.scanFailed) @('TEMP')) 'Error'
@@ -683,15 +806,29 @@ function Start-DuplicateSearch {
         Show-SameFilesMessage $Text ([string]$Text.alreadyRunning) 'Information'
         return
     }
-    $normalized = [string]$Root
-    if ($normalized.Length -gt 3) { $normalized = $normalized.TrimEnd('\') }
-    try { $normalized = [IO.Path]::GetFullPath($normalized) } catch { }
+    $normalized = New-Object System.Collections.Generic.List[string]
+    foreach ($root in (ConvertTo-ItemArray $Roots)) {
+        $folder = Get-NormalizedFolder ([string]$root)
+        if (-not (Test-FolderExists $folder)) { continue }
+        $duplicate = $false
+        foreach ($existing in $normalized) {
+            if ($existing.Equals($folder, [StringComparison]::OrdinalIgnoreCase)) { $duplicate = $true }
+        }
+        if (-not $duplicate) { $normalized.Add($folder) }
+        if ($normalized.Count -ge 2) { break }
+    }
+    if ($normalized.Count -eq 0) {
+        Show-SameFilesMessage $Text ([string]$Text.needFolder) 'Information'
+        return
+    }
+    $display = if ($normalized.Count -ge 2) {
+        $normalized[0] + ' | ' + $normalized[1]
+    } else { $normalized[0] }
     $cancelPath = Join-Path $dataDir 'cancel.flag'
     if ([IO.File]::Exists($cancelPath)) { [IO.File]::Delete($cancelPath) }
-    Write-AtomicText (Join-Path $dataDir 'request.json') (
-        (@{ root = $normalized } | ConvertTo-Json -Compress))
-    Write-GroupsFile $dataDir $normalized @()
-    Write-ScanStatusFile $dataDir $normalized 'running' 'listing' 0 0 '' 0
+    Write-AtomicText (Join-Path $dataDir 'request.json') (ConvertTo-RootRequest $normalized.ToArray())
+    Write-GroupsFile $dataDir $display @()
+    Write-ScanStatusFile $dataDir $display 'running' 'listing' 0 0 '' 0
     $scriptPath = Join-Path $PSScriptRoot 'scan.ps1'
     $start = New-Object Diagnostics.ProcessStartInfo
     $start.FileName = Get-WindowsPowerShell
@@ -703,12 +840,12 @@ function Start-DuplicateSearch {
     $process = $null
     try { $process = [Diagnostics.Process]::Start($start) }
     catch {
-        Write-ScanStatusFile $dataDir $normalized 'failed' 'failed' 0 0 $_.Exception.Message 0
+        Write-ScanStatusFile $dataDir $display 'failed' 'failed' 0 0 $_.Exception.Message 0
         Show-SameFilesMessage $Text (Format-Text ([string]$Text.scanFailed) @($_.Exception.Message)) 'Error'
         return
     }
     if ($null -eq $process) {
-        Write-ScanStatusFile $dataDir $normalized 'failed' 'failed' 0 0 ([string]$Text.scanCancelled) 0
+        Write-ScanStatusFile $dataDir $display 'failed' 'failed' 0 0 ([string]$Text.scanCancelled) 0
         Show-SameFilesMessage $Text (Format-Text ([string]$Text.scanFailed) @([string]$Text.scanCancelled)) 'Error'
         return
     }
@@ -847,23 +984,20 @@ $text = $resource.strings
 $dataDir = Get-SameFilesDirectory
 
 if ($handler -eq 'scanFolder') {
-    $initial = ''
     $status = Read-ScanStatus $dataDir
-    $initial = [string](Get-ObjectProperty $status 'root')
-    if (-not (Test-SearchRoot $initial)) { $initial = Get-SidePath $Salamander.target_side }
-    if (-not (Test-SearchRoot $initial)) { $initial = Get-SidePath $Salamander.source_side }
-    if (-not (Test-SearchRoot $initial)) { $initial = '' }
-    $picked = $Salamander.ui.PickFolder([string]$text.chooseFolder, $initial)
-    if ($picked.selected -and (Test-SearchRoot ([string]$picked.path))) {
-        Start-DuplicateSearch ([string]$picked.path) $text
+    if (Test-ScanRunning $status $dataDir) {
+        Show-SameFilesMessage $text ([string]$text.alreadyRunning) 'Information'
+        return
     }
+    $roots = Read-SearchFolders $text
+    if ($null -eq $roots) { return }
+    Start-DuplicateSearch $roots $text
     return
 }
 
 if ($handler -eq 'scanOther') {
-    $path = Get-SidePath $Salamander.target_side
-    if (-not (Test-SearchRoot $path)) { $path = Get-SidePath $Salamander.source_side }
-    if (-not (Test-SearchRoot $path)) {
+    $path = Get-OtherDiskFolder
+    if ([string]::IsNullOrWhiteSpace($path)) {
         Show-SameFilesMessage $text ([string]$text.notAFolder) 'Information'
         return
     }
@@ -877,10 +1011,22 @@ if ($handler -eq 'stopScan') {
 }
 
 if ($handler -eq 'showLocation' -or $handler -eq 'previewFile') {
-    $document = Read-DuplicateGroups $dataDir
     $item = Get-ObjectProperty $Salamander.invocation 'item'
-    $path = Resolve-DuplicatePath (Get-ObjectProperty $document 'groups') (
-        [string](Get-ObjectProperty $item 'id'))
+    $itemId = [string](Get-ObjectProperty $item 'id')
+    if ($itemId.StartsWith('note~')) {
+        if ($handler -eq 'showLocation') {
+            $status = Read-ScanStatus $dataDir
+            if (Test-ScanRunning $status $dataDir) {
+                Show-SameFilesMessage $text ([string]$text.alreadyRunning) 'Information'
+                return
+            }
+            $roots = Read-SearchFolders $text
+            if ($null -ne $roots) { Start-DuplicateSearch $roots $text }
+        }
+        return
+    }
+    $document = Read-DuplicateGroups $dataDir
+    $path = Resolve-DuplicatePath (Get-ObjectProperty $document 'groups') $itemId
     if ($handler -eq 'showLocation') { Show-DuplicateLocation $path $text }
     else { Show-DuplicatePreview $path $text }
     return

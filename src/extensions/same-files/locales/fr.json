@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Analyser un dossier...",
+        "scanFolder": "Choisir des dossiers...",
         "scanOther": "Analyser l'autre panneau",
         "stopScan": "Arrêter la recherche",
         "showLocation": "Afficher dans l'Explorateur",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Sélectionner le dossier à analyser",
     "alreadyRunning": "Une recherche est déjà en cours.",
-    "notAFolder": "L'autre panneau n'est pas un dossier sur le disque.",
-    "noScan": "Choisissez un dossier où chercher les fichiers en double.",
+    "notAFolder": "L'autre panneau n'affiche pas un dossier du disque.",
+    "noScan": "Choisissez les dossiers dans lesquels chercher des fichiers au contenu identique.",
     "noDuplicates": "Aucun fichier en double n'a été trouvé.",
     "listing": "Liste des fichiers : {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "Aucune recherche n'est en cours.",
     "groupGone": "Ce groupe n'est plus un ensemble de fichiers en double.",
     "moreItems": "{0} éléments affichés. {1} autres ne sont pas dans la liste.",
-    "searchTitle": "Recherche de fichiers en double"
+    "searchTitle": "Recherche de fichiers en double",
+    "folderHint": "Choisissez un dossier pour y chercher des doublons. Choisissez un second dossier pour comparer les deux.",
+    "firstFolder": "Dossier",
+    "secondFolder": "Second dossier",
+    "browse": "Parcourir...",
+    "ok": "OK",
+    "cancel": "Annuler",
+    "needFolder": "Choisissez un dossier sur le disque.",
+    "sameFolder": "Les deux dossiers sont identiques."
   }
 }

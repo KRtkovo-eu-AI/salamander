@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Prohledat složku...",
+        "scanFolder": "Vybrat složky...",
         "scanOther": "Prohledat druhý panel",
         "stopScan": "Zastavit hledání",
         "showLocation": "Zobrazit v Průzkumníkovi",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Vyberte složku k prohledání",
     "alreadyRunning": "Hledání už probíhá.",
-    "notAFolder": "Druhý panel není složka na disku.",
-    "noScan": "Vyberte složku, ve které se mají hledat duplicitní soubory.",
+    "notAFolder": "Druhý panel nezobrazuje složku na disku.",
+    "noScan": "Vyberte složky, ve kterých se mají hledat soubory se stejným obsahem.",
     "noDuplicates": "Nebyly nalezeny žádné duplicitní soubory.",
     "listing": "Procházení souborů: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "Žádné hledání neprobíhá.",
     "groupGone": "Tahle skupina už není sada duplicitních souborů.",
     "moreItems": "Zobrazeno {0} položek. Dalších {1} není v seznamu.",
-    "searchTitle": "Hledání duplicitních souborů"
+    "searchTitle": "Hledání duplicitních souborů",
+    "folderHint": "Vyberte jednu složku pro hledání duplicit uvnitř ní. Druhou složku vyberte, když chcete porovnat obsah dvou složek.",
+    "firstFolder": "Složka",
+    "secondFolder": "Druhá složka",
+    "browse": "Procházet...",
+    "ok": "OK",
+    "cancel": "Storno",
+    "needFolder": "Vyberte složku na disku.",
+    "sameFolder": "Obě složky jsou stejné."
   }
 }

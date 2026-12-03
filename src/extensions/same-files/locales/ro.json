@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Caută în dosar...",
+        "scanFolder": "Alege foldere...",
         "scanOther": "Caută în celălalt panou",
         "stopScan": "Oprește căutarea",
         "showLocation": "Arată în Explorer",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Selectați dosarul de căutat",
     "alreadyRunning": "O căutare este deja în curs.",
-    "notAFolder": "Celălalt panou nu este un dosar de pe disc.",
-    "noScan": "Alegeți un dosar în care să fie căutate fișierele duplicate.",
+    "notAFolder": "Celălalt panou nu afișează un folder de pe disc.",
+    "noScan": "Alegeți folderele în care se caută fișiere cu același conținut.",
     "noDuplicates": "Nu au fost găsite fișiere duplicate.",
     "listing": "Se enumeră fișierele: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "Nu rulează nicio căutare.",
     "groupGone": "Acest grup nu mai este un set de fișiere duplicate.",
     "moreItems": "Sunt afișate {0} elemente. Încă {1} nu sunt în listă.",
-    "searchTitle": "Se caută fișiere duplicate"
+    "searchTitle": "Se caută fișiere duplicate",
+    "folderHint": "Alegeți un folder pentru a căuta duplicate în el. Alegeți și un al doilea folder pentru a compara cele două foldere.",
+    "firstFolder": "Folder",
+    "secondFolder": "Al doilea folder",
+    "browse": "Răsfoire...",
+    "ok": "OK",
+    "cancel": "Anulare",
+    "needFolder": "Alegeți un folder de pe disc.",
+    "sameFolder": "Cele două foldere sunt același folder."
   }
 }

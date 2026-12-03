@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Pindai folder...",
+        "scanFolder": "Pilih folder...",
         "scanOther": "Pindai panel lain",
         "stopScan": "Hentikan pencarian",
         "showLocation": "Tampilkan di Explorer",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Pilih folder yang akan dipindai",
     "alreadyRunning": "Pencarian sudah berjalan.",
-    "notAFolder": "Panel lain bukan folder di disk.",
-    "noScan": "Pilih folder tempat berkas duplikat akan dicari.",
+    "notAFolder": "Panel lain tidak menampilkan folder di disk.",
+    "noScan": "Pilih folder yang akan diperiksa untuk berkas dengan isi yang sama.",
     "noDuplicates": "Tidak ada berkas duplikat yang ditemukan.",
     "listing": "Mendaftarkan berkas: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "Tidak ada pencarian yang berjalan.",
     "groupGone": "Grup ini bukan lagi kumpulan berkas duplikat.",
     "moreItems": "Menampilkan {0} item. {1} lainnya tidak ada dalam daftar.",
-    "searchTitle": "Mencari berkas duplikat"
+    "searchTitle": "Mencari berkas duplikat",
+    "folderHint": "Pilih satu folder untuk mencari duplikat di dalamnya. Pilih folder kedua untuk membandingkan dua folder.",
+    "firstFolder": "Folder",
+    "secondFolder": "Folder kedua",
+    "browse": "Telusuri...",
+    "ok": "OK",
+    "cancel": "Batal",
+    "needFolder": "Pilih folder di disk.",
+    "sameFolder": "Kedua folder itu sama."
   }
 }

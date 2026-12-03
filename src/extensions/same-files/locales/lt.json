@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Peržiūrėti aplanką...",
+        "scanFolder": "Pasirinkti aplankus...",
         "scanOther": "Peržiūrėti kitą skydelį",
         "stopScan": "Stabdyti paiešką",
         "showLocation": "Rodyti naršyklėje",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Pasirinkite aplanką, kurį reikia peržiūrėti",
     "alreadyRunning": "Paieška jau vyksta.",
-    "notAFolder": "Kitas skydelis nėra aplankas diske.",
-    "noScan": "Pasirinkite aplanką, kuriame bus ieškoma pasikartojančių failų.",
+    "notAFolder": "Kita panelė nerodo aplanko diske.",
+    "noScan": "Pasirinkite aplankus, kuriuose ieškoti vienodo turinio failų.",
     "noDuplicates": "Pasikartojančių failų nerasta.",
     "listing": "Failai vardijami: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "Jokia paieška nevyksta.",
     "groupGone": "Ši grupė nebėra pasikartojančių failų rinkinys.",
     "moreItems": "Rodoma elementų: {0}. Dar {1} nėra sąraše.",
-    "searchTitle": "Ieškoma pasikartojančių failų"
+    "searchTitle": "Ieškoma pasikartojančių failų",
+    "folderHint": "Pasirinkite vieną aplanką, jei norite jame ieškoti dublikatų. Pasirinkite ir antrą aplanką, jei norite palyginti du aplankus.",
+    "firstFolder": "Aplankas",
+    "secondFolder": "Antras aplankas",
+    "browse": "Naršyti...",
+    "ok": "Gerai",
+    "cancel": "Atšaukti",
+    "needFolder": "Pasirinkite aplanką diske.",
+    "sameFolder": "Abu aplankai yra tas pats aplankas."
   }
 }

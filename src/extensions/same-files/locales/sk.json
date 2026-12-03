@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Prehľadať priečinok...",
+        "scanFolder": "Vybrať priečinky...",
         "scanOther": "Prehľadať druhý panel",
         "stopScan": "Zastaviť hľadanie",
         "showLocation": "Zobraziť v Prieskumníkovi",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Vyberte priečinok na prehľadávanie",
     "alreadyRunning": "Hľadanie už prebieha.",
-    "notAFolder": "Druhý panel nie je priečinok na disku.",
-    "noScan": "Vyberte priečinok, v ktorom sa majú hľadať duplicitné súbory.",
+    "notAFolder": "Druhý panel nezobrazuje priečinok na disku.",
+    "noScan": "Vyberte priečinky, v ktorých sa majú hľadať súbory s rovnakým obsahom.",
     "noDuplicates": "Nenašli sa žiadne duplicitné súbory.",
     "listing": "Prechádzanie súborov: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "Žiadne hľadanie neprebieha.",
     "groupGone": "Táto skupina už nie je sada duplicitných súborov.",
     "moreItems": "Zobrazených {0} položiek. Ďalších {1} nie je v zozname.",
-    "searchTitle": "Hľadanie duplicitných súborov"
+    "searchTitle": "Hľadanie duplicitných súborov",
+    "folderHint": "Vyberte jeden priečinok na hľadanie duplicít v ňom. Druhý priečinok vyberte, keď chcete porovnať obsah dvoch priečinkov.",
+    "firstFolder": "Priečinok",
+    "secondFolder": "Druhý priečinok",
+    "browse": "Prehľadávať...",
+    "ok": "OK",
+    "cancel": "Zrušiť",
+    "needFolder": "Vyberte priečinok na disku.",
+    "sameFolder": "Oba priečinky sú ten istý."
   }
 }

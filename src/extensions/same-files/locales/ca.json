@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Examina la carpeta...",
+        "scanFolder": "Tria carpetes...",
         "scanOther": "Examina l'altre plafó",
         "stopScan": "Atura la cerca",
         "showLocation": "Mostra a l'Explorador",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Seleccioneu la carpeta que voleu examinar",
     "alreadyRunning": "Ja hi ha una cerca en curs.",
-    "notAFolder": "L'altre plafó no és una carpeta del disc.",
-    "noScan": "Trieu una carpeta on cercar fitxers duplicats.",
+    "notAFolder": "L'altre plafó no mostra una carpeta del disc.",
+    "noScan": "Trieu les carpetes on s'han de cercar fitxers amb el mateix contingut.",
     "noDuplicates": "No s'han trobat fitxers duplicats.",
     "listing": "S'estan llistant els fitxers: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "No hi ha cap cerca en curs.",
     "groupGone": "Aquest grup ja no és un conjunt de fitxers duplicats.",
     "moreItems": "Es mostren {0} elements. {1} més no són a la llista.",
-    "searchTitle": "S'estan cercant fitxers duplicats"
+    "searchTitle": "S'estan cercant fitxers duplicats",
+    "folderHint": "Trieu una carpeta per cercar-hi duplicats. Trieu-ne una segona per comparar les dues carpetes.",
+    "firstFolder": "Carpeta",
+    "secondFolder": "Segona carpeta",
+    "browse": "Navega...",
+    "ok": "D'acord",
+    "cancel": "Cancel·la",
+    "needFolder": "Trieu una carpeta del disc.",
+    "sameFolder": "Les dues carpetes són la mateixa."
   }
 }

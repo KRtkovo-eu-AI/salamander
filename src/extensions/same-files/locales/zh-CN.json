@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "扫描文件夹...",
+        "scanFolder": "选择文件夹...",
         "scanOther": "扫描另一面板",
         "stopScan": "停止搜索",
         "showLocation": "在资源管理器中显示",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "选择要搜索的文件夹",
     "alreadyRunning": "搜索已在进行。",
-    "notAFolder": "另一个面板不是磁盘上的文件夹。",
-    "noScan": "选择要在其中查找重复文件的文件夹。",
+    "notAFolder": "另一个面板没有显示磁盘上的文件夹。",
+    "noScan": "请选择要在其中查找内容相同的文件的文件夹。",
     "noDuplicates": "没有找到重复文件。",
     "listing": "正在列出文件: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "没有正在进行的搜索。",
     "groupGone": "这个分组不再是一组重复文件。",
     "moreItems": "正在显示 {0} 项。另有 {1} 项未列出。",
-    "searchTitle": "正在搜索重复文件"
+    "searchTitle": "正在搜索重复文件",
+    "folderHint": "选择一个文件夹，即在其中查找重复文件。再选择第二个文件夹，则比较这两个文件夹的内容。",
+    "firstFolder": "文件夹",
+    "secondFolder": "第二个文件夹",
+    "browse": "浏览...",
+    "ok": "确定",
+    "cancel": "取消",
+    "needFolder": "请选择磁盘上的文件夹。",
+    "sameFolder": "两个文件夹是同一个。"
   }
 }

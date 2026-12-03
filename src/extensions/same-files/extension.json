@@ -16,7 +16,7 @@
   },
   "icon": "icon.svg",
   "iconDark": "icon-dark.svg",
-  "capabilities": ["file-system", "panels.write", "ui.dialogs"],
+  "capabilities": ["file-system", "panels.read", "panels.write", "ui.dialogs"],
   "events": [],
   "commands": [{
     "id": "SameFiles.open",
@@ -110,11 +110,11 @@
       {"id": "hash", "name": "Hash", "description": "SHA-256 of the file contents", "width": 180}
     ],
     "actions": [
-      {"id": "scanFolder", "title": "Scan folder...", "handler": "scanFolder", "refresh": true, "panelMenu": true},
+      {"id": "scanFolder", "title": "Choose folders...", "handler": "scanFolder", "refresh": true, "panelMenu": true},
       {"id": "scanOther", "title": "Scan other panel", "handler": "scanOther", "refresh": true, "panelMenu": true},
       {"id": "stopScan", "title": "Stop search", "handler": "stopScan", "refresh": true, "panelMenu": true},
       {"separator": true},
-      {"id": "showLocation", "title": "Show in Explorer", "handler": "showLocation", "default": true, "refresh": false},
+      {"id": "showLocation", "title": "Show in Explorer", "handler": "showLocation", "default": true, "refresh": true},
       {"id": "preview", "title": "Preview", "handler": "previewFile", "refresh": false},
       {"id": "deleteDuplicates", "title": "Delete", "handler": "deleteDuplicates", "refresh": true}
     ]

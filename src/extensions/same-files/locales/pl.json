@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Przeszukaj folder...",
+        "scanFolder": "Wybierz foldery...",
         "scanOther": "Przeszukaj drugi panel",
         "stopScan": "Zatrzymaj wyszukiwanie",
         "showLocation": "Pokaż w Eksploratorze",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Wybierz folder do przeszukania",
     "alreadyRunning": "Wyszukiwanie już trwa.",
-    "notAFolder": "Drugi panel nie jest folderem na dysku.",
-    "noScan": "Wybierz folder, w którym mają być szukane zduplikowane pliki.",
+    "notAFolder": "Drugi panel nie pokazuje folderu na dysku.",
+    "noScan": "Wybierz foldery, w których mają być szukane pliki o tej samej zawartości.",
     "noDuplicates": "Nie znaleziono zduplikowanych plików.",
     "listing": "Przeglądanie plików: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "Żadne wyszukiwanie nie trwa.",
     "groupGone": "Ta grupa nie jest już zbiorem zduplikowanych plików.",
     "moreItems": "Wyświetlono {0} elementów. Kolejnych {1} nie ma na liście.",
-    "searchTitle": "Wyszukiwanie zduplikowanych plików"
+    "searchTitle": "Wyszukiwanie zduplikowanych plików",
+    "folderHint": "Wybierz jeden folder, aby szukać w nim duplikatów. Wybierz drugi folder, aby porównać zawartość dwóch folderów.",
+    "firstFolder": "Folder",
+    "secondFolder": "Drugi folder",
+    "browse": "Przeglądaj...",
+    "ok": "OK",
+    "cancel": "Anuluj",
+    "needFolder": "Wybierz folder na dysku.",
+    "sameFolder": "Oba foldery są tym samym folderem."
   }
 }

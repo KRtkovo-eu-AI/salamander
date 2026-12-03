@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Ordner durchsuchen...",
+        "scanFolder": "Ordner auswählen...",
         "scanOther": "Anderen Bereich durchsuchen",
         "stopScan": "Suche anhalten",
         "showLocation": "Im Explorer anzeigen",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Ordner für die Suche auswählen",
     "alreadyRunning": "Eine Suche läuft bereits.",
-    "notAFolder": "Der andere Bereich ist kein Ordner auf dem Datenträger.",
-    "noScan": "Wählen Sie einen Ordner, in dem nach doppelten Dateien gesucht werden soll.",
+    "notAFolder": "Das andere Fenster zeigt keinen Ordner auf dem Datenträger.",
+    "noScan": "Wählen Sie die Ordner, in denen nach Dateien mit gleichem Inhalt gesucht werden soll.",
     "noDuplicates": "Es wurden keine doppelten Dateien gefunden.",
     "listing": "Dateien werden aufgelistet: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "Es läuft keine Suche.",
     "groupGone": "Diese Gruppe ist keine Gruppe doppelter Dateien mehr.",
     "moreItems": "{0} Einträge werden angezeigt. {1} weitere stehen nicht in der Liste.",
-    "searchTitle": "Doppelte Dateien werden gesucht"
+    "searchTitle": "Doppelte Dateien werden gesucht",
+    "folderHint": "Wählen Sie einen Ordner, um darin Dubletten zu suchen. Wählen Sie einen zweiten Ordner, um beide Ordner zu vergleichen.",
+    "firstFolder": "Ordner",
+    "secondFolder": "Zweiter Ordner",
+    "browse": "Durchsuchen...",
+    "ok": "OK",
+    "cancel": "Abbrechen",
+    "needFolder": "Wählen Sie einen Ordner auf dem Datenträger.",
+    "sameFolder": "Die beiden Ordner sind identisch."
   }
 }

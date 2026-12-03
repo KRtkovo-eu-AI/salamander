@@ -26,7 +26,7 @@
         }
       },
       "actions": {
-        "scanFolder": "Esamina cartella...",
+        "scanFolder": "Scegli cartelle...",
         "scanOther": "Esamina l'altro pannello",
         "stopScan": "Interrompi la ricerca",
         "showLocation": "Mostra in Esplora file",
@@ -38,8 +38,8 @@
   "strings": {
     "chooseFolder": "Selezionare la cartella da esaminare",
     "alreadyRunning": "Una ricerca è già in corso.",
-    "notAFolder": "L'altro pannello non è una cartella sul disco.",
-    "noScan": "Scegliere una cartella in cui cercare i file duplicati.",
+    "notAFolder": "L'altro pannello non mostra una cartella sul disco.",
+    "noScan": "Scegli le cartelle in cui cercare file con lo stesso contenuto.",
     "noDuplicates": "Non sono stati trovati file duplicati.",
     "listing": "Elenco dei file: {0}",
     "comparing": "{0}/{1}",
@@ -58,6 +58,14 @@
     "notRunning": "Nessuna ricerca è in corso.",
     "groupGone": "Questo gruppo non è più un insieme di file duplicati.",
     "moreItems": "{0} elementi visualizzati. Altri {1} non sono nell'elenco.",
-    "searchTitle": "Ricerca dei file duplicati"
+    "searchTitle": "Ricerca dei file duplicati",
+    "folderHint": "Scegli una cartella per cercare i duplicati al suo interno. Scegli una seconda cartella per confrontare le due cartelle.",
+    "firstFolder": "Cartella",
+    "secondFolder": "Seconda cartella",
+    "browse": "Sfoglia...",
+    "ok": "OK",
+    "cancel": "Annulla",
+    "needFolder": "Scegli una cartella sul disco.",
+    "sameFolder": "Le due cartelle sono la stessa."
   }
 }
