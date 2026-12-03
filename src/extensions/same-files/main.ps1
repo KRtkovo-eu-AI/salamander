@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Show localized file-count progress through listing, hashing, and matching. | Users need visible phase details before the scanner knows the total byte count. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Hide transfer-only status text during duplicate scans. | The native dialog should not imply that scan bytes are being copied. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Show native file-type icons on duplicate results. | The filesystem rows can render PNGs returned by Salamatrix icon lookup. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | List every duplicate copy in the results panel. | One group row showed a single file name and the next refresh replaced it with another copy. | | Grok 4.7 |
@@ -755,7 +756,7 @@ function Show-DuplicateListing {
         $phase = [string](Get-ObjectProperty $status 'phase')
         $scanned = Get-Number (Get-ObjectProperty $status 'scanned')
         $total = Get-Number (Get-ObjectProperty $status 'total')
-        $progress = if ($phase -eq 'hashing') {
+        $progress = if ($phase -eq 'hashing' -or $phase -eq 'matching') {
             Format-Text ([string]$Text.comparing) @((Format-Count $scanned), (Format-Count $total))
         } else {
             Format-Text ([string]$Text.listing) @((Format-Count $scanned))
@@ -1300,9 +1301,13 @@ function Wait-ForDuplicateSearch {
         $listingStatus = [string](Get-ObjectProperty $Text 'listingOperation')
         $hashingStatus = [string](Get-ObjectProperty $Text 'hashOperation')
         $matchingStatus = [string](Get-ObjectProperty $Text 'matchingOperation')
+        $listingProgressText = [string](Get-ObjectProperty $Text 'listing')
+        $comparingProgressText = [string](Get-ObjectProperty $Text 'comparing')
         if ([string]::IsNullOrWhiteSpace($listingStatus)) { $listingStatus = 'Listing files' }
         if ([string]::IsNullOrWhiteSpace($hashingStatus)) { $hashingStatus = 'Hashing SHA-256 + SHA-512' }
         if ([string]::IsNullOrWhiteSpace($matchingStatus)) { $matchingStatus = 'Comparing hashes' }
+        if ([string]::IsNullOrWhiteSpace($listingProgressText)) { $listingProgressText = 'Listing files: {0}' }
+        if ([string]::IsNullOrWhiteSpace($comparingProgressText)) { $comparingProgressText = '{0}/{1}' }
         $cancelPath = Join-Path $DataDir 'cancel.flag'
         $hashProvider = $null
         if ($null -ne $checksumApi) {
@@ -1328,6 +1333,8 @@ function Wait-ForDuplicateSearch {
             ListingStatus = $listingStatus
             HashingStatus = $hashingStatus
             MatchingStatus = $matchingStatus
+            ListingProgressText = $listingProgressText
+            ComparingProgressText = $comparingProgressText
         }
         $scanPath = Join-Path $PSScriptRoot 'scan.ps1'
         try {

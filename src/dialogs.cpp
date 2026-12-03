@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Preserve unknown external progress in the dialog and taskbar. | A zero total means unmeasured work, not a completed 0-percent operation. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Retain pause for external progress without transfer status. | Hash scans hide copy-only text but still support pause and resume. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Clarify protected consent dialog ownership. | Document safe defaults and progress-window handoff. | #731 | GPT-6 |
@@ -687,7 +688,8 @@ BOOL CProgressDialog::FlushCachedData()
         SetDlgTitle(IsIconic(RunningInOwnThread ? HWindow : MainWindow->HWindow));
         if (Summary != NULL)
             Summary->SetProgress(SummaryProgressCache);
-        TaskBarList3.SetProgressValue(SummaryProgressCache, 1000);
+        if (SummaryProgressCache >= 0)
+            TaskBarList3.SetProgressValue(static_cast<ULONGLONG>(SummaryProgressCache), 1000);
         SummaryProgressCacheIsDirty = FALSE;
     }
 
@@ -925,15 +927,20 @@ void CProgressDialog::SetParallelProgress(const CParallelProgressData* data, BOO
 void CProgressDialog::SetDlgTitle(BOOL minimized)
 {
     const std::string progressCaption = GetProgressCaption();
-    TaskBarList3.SetProgressState(ShowPause ? TBPF_NORMAL : TBPF_PAUSED);
+    TaskBarList3.SetProgressState(
+        !ShowPause ? TBPF_PAUSED :
+        (SummaryProgress < 0 ? TBPF_INDETERMINATE : TBPF_NORMAL));
     if (RunningInOwnThread)
     {
         std::string title;
         if (ShowPause)
         {
-            char percent[16];
-            sprintf_s(percent, "(%d %%) ", (int)((min(1000, SummaryProgress) /*+ 5*/) / 10)); // no rounding (100% must appear only at 100% and not at 99.5%)
-            title = percent;
+            if (SummaryProgress >= 0)
+            {
+                char percent[16];
+                sprintf_s(percent, "(%d %%) ", (int)((min(1000, SummaryProgress) /*+ 5*/) / 10)); // no rounding (100% must appear only at 100% and not at 99.5%)
+                title = percent;
+            }
             title += progressCaption;
         }
         else

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Verify streamed listing and unknown-total scan progress. | Large directories must update the user during a single-pass enumeration. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Match contracts to the checksum provider facade and null-progress behavior. | The scanner receives the host API through a closure and can run without a native progress session. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require full-file dual hashing in one pass. | Avoid edge sampling and repeated reads while rejecting same-size non-matches. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require per-extension hidden operation status and PNG row icons. | Same Files hides transfer-only text and publishes Salamatrix native icons. | | openrouter/openai/gpt-6-luna-pro |
@@ -161,6 +162,24 @@ def main():
             fail(f"the scanner must not retain sample or second-pass hashing: {obsolete}")
     require(scan_script, "FindFirstFileExW",
             "directory listing must read each file name and size once")
+    require(scan_script, "SameFilesDirectoryBatchCallback",
+            "native listing must stream entries back in bounded batches")
+    require(scan_script, "bufferedEntries >= 128 || elapsed >= 200",
+            "native listing must flush batches by size or time")
+    require(scan_script, "Add-TreeDirectoryBatch",
+            "the scanner must process directory entries as they are enumerated")
+    require(scan_script, "Get-ScanProgressStatus $Phase",
+            "the native progress status must include localized phase counts")
+    worker = (ROOT / "src" / "worker.cpp").read_text(encoding="utf-8-sig")
+    require(worker, "fileTotal == 0 ? -1 : CaclProg(fileCurrent, fileSize)",
+            "an unknown current-file total must animate instead of displaying 0 percent")
+    require(worker, "totalSize == 0 ? -1 : CaclProg(done, total)",
+            "an unknown whole-operation total must animate instead of displaying 0 percent")
+    dialogs = (ROOT / "src" / "dialogs.cpp").read_text(encoding="utf-8-sig")
+    require(dialogs, "SummaryProgress < 0 ? TBPF_INDETERMINATE : TBPF_NORMAL",
+            "the taskbar must indicate unknown progress without showing a false percentage")
+    require(dialogs, "if (SummaryProgressCache >= 0)",
+            "unknown taskbar progress must not be converted to a completed value")
     hasher = function_source(scan_script, "Get-ContentHashes")
     require(hasher, "[IO.FileShare]::Read",
             "hash reads must prevent concurrent writers from changing bytes mid-hash")
@@ -294,6 +313,29 @@ def main():
         }
         if found != expected:
             fail(f"two folders must compare complete file contents, got {compared_wide}")
+        progressed = folder / "progressed"
+        progress_data = folder / "progress-data"
+        progress_log = folder / "progress.jsonl"
+        progressed.mkdir()
+        progress_data.mkdir()
+        for index in range(384):
+            (progressed / f"item-{index:04}.bin").write_bytes(
+                bytes([index & 0xff]) * (index + 1))
+        run_scan(progress_data, [str(progressed)], progress_log)
+        progress_events = [
+            json.loads(line) for line in progress_log.read_text(encoding="utf-8-sig").splitlines()
+            if line.strip()
+        ]
+        listing_events = [
+            event for event in progress_events
+            if event.get("status", "").startswith("Listing files:")
+        ]
+        if len(listing_events) < 2 or not any(
+                event["fileDone"] == 0 and event["fileTotal"] == 0 and
+                event["totalDone"] == 0 and event["totalSize"] == 0 and
+                int(event["status"].rsplit(":", 1)[1].strip()) > 0
+                for event in listing_events):
+            fail(f"listing must report discovered files while totals are unknown, got {listing_events}")
     print("PASS: Same Files folder dialog and compare")
     return 0
 
@@ -331,15 +373,41 @@ def close_shared(kernel32, handle):
     kernel32.CloseHandle(handle)
 
 
-def run_scan(data, roots):
+def run_scan(data, roots, progress_log=None):
     request = {"root": roots[0], "roots": roots}
     (data / "request.json").write_text(json.dumps(request), encoding="utf-8")
     cancel = data / "cancel.flag"
     if cancel.exists():
         cancel.unlink()
+    command = ["powershell.exe", "-NoProfile", "-File", str(EXTENSION / "scan.ps1"),
+               "-DataDir", str(data)]
+    if progress_log is not None:
+        runner = data / "run-with-progress.ps1"
+        runner.write_text(r"""
+param([string]$ScanPath, [string]$DataDir, [string]$LogPath)
+$progress = [pscustomobject]@{ LogPath = $LogPath }
+$progress | Add-Member ScriptMethod IsCancelled { return $false }
+$progress | Add-Member ScriptMethod IsPaused { return $false }
+$progress | Add-Member ScriptMethod Update {
+    param([string]$Source = '', [long]$FileDone = 0, [long]$FileTotal = 0,
+        [long]$TotalDone = 0, [long]$TotalSize = 0, [string]$Operation = '',
+        [string]$Preposition = '', [string]$Target = '', [string]$Status = '')
+    $record = [pscustomobject]@{
+        source = $Source; fileDone = $FileDone; fileTotal = $FileTotal
+        totalDone = $TotalDone; totalSize = $TotalSize; operation = $Operation
+        status = $Status
+    }
+    $encoding = New-Object Text.UTF8Encoding $false
+    [IO.File]::AppendAllText($this.LogPath,
+        ($record | ConvertTo-Json -Compress) + "`n", $encoding)
+    return $true
+}
+& $ScanPath -DataDir $DataDir -Progress $progress
+""", encoding="utf-8")
+        command = ["powershell.exe", "-NoProfile", "-File", str(runner),
+                   str(EXTENSION / "scan.ps1"), str(data), str(progress_log)]
     completed = subprocess.run(
-        ["powershell.exe", "-NoProfile", "-File", str(EXTENSION / "scan.ps1"),
-         "-DataDir", str(data)],
+        command,
         cwd=str(EXTENSION),
         timeout=60,
         check=False,

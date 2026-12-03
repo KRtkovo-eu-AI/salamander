@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Stream directory listing in bounded batches and report scan phases. | Large directories retained every entry before processing and showed no useful progress while totals were unknown. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Compare full-file SHA-256 and SHA-512 in one read pass. | Avoid edge sampling and repeated reads while rejecting same-size non-matches. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Sample both file edges before full SHA-256 verification. | Shared headers alone sent many unrelated same-size files through full hashing. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Hash a short sample before reading a whole file. | A full SHA-256 and a fresh buffer made every file look stuck. | | Grok 4.7 |
@@ -15,7 +16,9 @@ param(
     [string]$ProgressOperation = 'Searching for duplicate files',
     [string]$ListingStatus = 'Listing files',
     [string]$HashingStatus = 'Hashing SHA-256 + SHA-512',
-    [string]$MatchingStatus = 'Comparing hashes'
+    [string]$MatchingStatus = 'Comparing hashes',
+    [string]$ListingProgressText = 'Listing files: {0}',
+    [string]$ComparingProgressText = '{0}/{1}'
 )
 
 Set-StrictMode -Version 2.0
@@ -279,6 +282,10 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
+public delegate bool SameFilesDirectoryBatchCallback(
+    string[] fileNames, long[] fileSizes, int[] fileReparse,
+    string[] directoryNames);
+
 public static class SameFilesFinder {
     const int FindExInfoBasic = 1;
     const int FindExSearchNameMatch = 0;
@@ -313,9 +320,23 @@ public static class SameFilesFinder {
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool FindClose(IntPtr handle);
 
-    public static int ListDirectory(
-        string directory, List<string> fileNames, List<long> fileSizes,
+    static bool FlushBatch(
+        SameFilesDirectoryBatchCallback callback,
+        List<string> fileNames, List<long> fileSizes,
         List<int> fileReparse, List<string> directoryNames) {
+        if (fileNames.Count == 0 && directoryNames.Count == 0) return true;
+        bool continued = callback(
+            fileNames.ToArray(), fileSizes.ToArray(),
+            fileReparse.ToArray(), directoryNames.ToArray());
+        fileNames.Clear();
+        fileSizes.Clear();
+        fileReparse.Clear();
+        directoryNames.Clear();
+        return continued;
+    }
+
+    public static int ListDirectory(
+        string directory, SameFilesDirectoryBatchCallback callback) {
         string pattern;
         if (directory.Length >= 2 && directory.EndsWith(":\\"))
             pattern = directory + "*";
@@ -326,18 +347,35 @@ public static class SameFilesFinder {
             pattern, FindExInfoBasic, out data, FindExSearchNameMatch,
             IntPtr.Zero, FindFirstExLargeFetch);
         if (handle == new IntPtr(-1)) return Marshal.GetLastWin32Error();
+        List<string> fileNames = new List<string>();
+        List<long> fileSizes = new List<long>();
+        List<int> fileReparse = new List<int>();
+        List<string> directoryNames = new List<string>();
+        int bufferedEntries = 0;
+        int lastFlushTick = Environment.TickCount;
         try {
             do {
                 string name = data.FileName;
-                if (name == "." || name == "..") continue;
-                if ((data.Attributes & FileAttributeDirectory) != 0) {
-                    directoryNames.Add(name);
-                    continue;
+                if (name != "." && name != "..") {
+                    if ((data.Attributes & FileAttributeDirectory) != 0) {
+                        directoryNames.Add(name);
+                    } else {
+                        fileNames.Add(name);
+                        fileSizes.Add(((long)data.SizeHigh << 32) | data.SizeLow);
+                        fileReparse.Add((data.Attributes & FileAttributeReparsePoint) != 0 ? 1 : 0);
+                    }
+                    bufferedEntries++;
                 }
-                fileNames.Add(name);
-                fileSizes.Add(((long)data.SizeHigh << 32) | data.SizeLow);
-                fileReparse.Add((data.Attributes & FileAttributeReparsePoint) != 0 ? 1 : 0);
+                uint elapsed = unchecked((uint)(Environment.TickCount - lastFlushTick));
+                if (bufferedEntries >= 128 || elapsed >= 200) {
+                    if (!FlushBatch(callback, fileNames, fileSizes, fileReparse, directoryNames))
+                        return 1223;
+                    bufferedEntries = 0;
+                    lastFlushTick = Environment.TickCount;
+                }
             } while (FindNextFileW(handle, out data));
+            if (!FlushBatch(callback, fileNames, fileSizes, fileReparse, directoryNames))
+                return 1223;
             return 0;
         } finally {
             FindClose(handle);
@@ -386,6 +424,38 @@ function Get-ScanOperationText {
     return [string]$script:ProgressOperation
 }
 
+function Get-ScanProgressStatus {
+    param([string]$Phase)
+    if ($Phase -eq 'listing') {
+        try {
+            return [string]::Format(
+                [Globalization.CultureInfo]::CurrentCulture,
+                [string]$script:ListingProgressText,
+                [object[]]@([int64]$script:Listed))
+        } catch {
+            return [string](Get-ScanOperationText $Phase)
+        }
+    }
+    if ($Phase -eq 'hashing' -or $Phase -eq 'matching') {
+        $done = [int64]$script:Scanned
+        $total = [int64]$script:Total
+        if ($Phase -eq 'matching') {
+            $done = [int64]$script:MatchingDone
+            $total = [int64]$script:MatchingTotal
+        }
+        try {
+            $counts = [string]::Format(
+                [Globalization.CultureInfo]::CurrentCulture,
+                [string]$script:ComparingProgressText,
+                [object[]]@($done, $total))
+            return [string](Get-ScanOperationText $Phase) + ' (' + $counts + ')'
+        } catch {
+            return [string](Get-ScanOperationText $Phase)
+        }
+    }
+    return [string](Get-ScanOperationText $Phase)
+}
+
 function Write-ScanStatus {
     param(
         [string]$State, [string]$Phase, [long]$Scanned, [long]$Total, [string]$Message)
@@ -418,13 +488,11 @@ function Update-ScanProgress {
     $now = [Environment]::TickCount
     $elapsed = $now - $script:LastTick
     if ($elapsed -lt 0) { $elapsed = 1000 }
-    if (-not $Force -and $elapsed -lt 500 -and
+    if (-not $Force -and $elapsed -lt 250 -and
         $Phase -eq $script:LastPhase -and
-        [string]$script:CurrentPath -eq [string]$script:LastPath -and
-        ($script:Scanned - $script:LastReported) -lt 32) { return }
+        ($script:Scanned - $script:LastReported) -lt 128) { return }
     $script:LastPhase = $Phase
     $script:LastReported = $script:Scanned
-    $script:LastPath = [string]$script:CurrentPath
     $script:LastTick = $now
     if ($null -ne $script:Progress) {
         $totalDone = [int64]$script:DoneBytes
@@ -433,17 +501,26 @@ function Update-ScanProgress {
         } elseif ($script:FileDone -gt 0) {
             $totalDone = [int64]::MaxValue
         }
+        $fileDone = [int64]$script:FileDone
+        $fileSize = [int64]$script:FileSize
+        $totalSize = [int64]$script:TotalBytes
+        if ($Phase -eq 'listing' -or $Phase -eq 'matching') {
+            $fileDone = [int64]0
+            $fileSize = [int64]0
+            $totalDone = [int64]0
+            $totalSize = [int64]0
+        }
         try {
             $continued = $script:Progress.Update(
                 [string]$script:CurrentPath,
-                [int64]$script:FileDone,
-                [int64]$script:FileSize,
+                $fileDone,
+                $fileSize,
                 $totalDone,
-                [int64]$script:TotalBytes,
+                $totalSize,
                 [string]$script:ProgressOperation,
                 '',
                 [string]$script:ScanRoot,
-                (Get-ScanOperationText $Phase))
+                (Get-ScanProgressStatus $Phase))
             if ($continued -eq $false) { $script:CancelCached = $true }
         } catch { }
     }
@@ -475,16 +552,19 @@ function Add-ResultGroup {
     param([string]$Hash, [int64]$Size, $Paths)
     $sorted = New-Object System.Collections.Generic.List[string]
     foreach ($path in $Paths) {
+        Wait-IfScanPaused
+        if (Test-ScanCancelled) { return $false }
         $text = [string]$path
         if (-not [string]::IsNullOrWhiteSpace($text)) { $sorted.Add($text) }
     }
-    if ($sorted.Count -lt 2) { return }
+    if ($sorted.Count -lt 2) { return $true }
     $sorted.Sort([StringComparer]::OrdinalIgnoreCase)
     $script:Groups.Add(@{
         hash = [string]$Hash
         size = $Size
         paths = $sorted.ToArray()
     })
+    return $true
 }
 
 function ConvertTo-HashText {
@@ -612,7 +692,6 @@ function Add-SizedFile {
     $script:CurrentPath = $Path
     $script:FileSize = [int64]0
     $script:FileDone = [int64]0
-    Update-ScanProgress 'listing' $false
 }
 
 function Add-ListedFile {
@@ -630,6 +709,29 @@ function Add-ListedFile {
     Add-SizedFile $BySize $stored $Length
 }
 
+function Add-TreeDirectoryBatch {
+    param(
+        $BySize, [string]$Current,
+        [string[]]$FileNames, [long[]]$FileSizes,
+        [int[]]$FileReparse, [string[]]$DirectoryNames)
+    $script:CurrentPath = ConvertTo-StoredPath $Current
+    $script:FileDone = [int64]0
+    $script:FileSize = [int64]0
+    for ($index = 0; $index -lt $FileNames.Length; $index++) {
+        Wait-IfScanPaused
+        if (Test-ScanCancelled) { return $false }
+        Add-ListedFile $BySize $Current ([string]$FileNames[$index]) `
+            ([int64]$FileSizes[$index]) ($FileReparse[$index] -ne 0)
+    }
+    foreach ($name in $DirectoryNames) {
+        Wait-IfScanPaused
+        if (Test-ScanCancelled) { return $false }
+        $script:PendingDirectories.Add((Join-FoundPath $Current ([string]$name)))
+    }
+    Update-ScanProgress 'listing' $false
+    return -not (Test-ScanCancelled)
+}
+
 function Add-TreeFilesFallback {
     param([string]$Current, $BySize)
     $info = $null
@@ -640,18 +742,30 @@ function Add-TreeFilesFallback {
         elseif ($kind -eq 'locked') { Add-OmittedPath $script:LockedFiles $Current }
         return
     }
+    $listedInBatch = 0
+    $lastProgressTick = [Environment]::TickCount
     try {
         foreach ($file in $info.EnumerateFiles()) {
             Wait-IfScanPaused
             if (Test-ScanCancelled) { return }
             $reparse = ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0
             Add-ListedFile $BySize $Current $file.Name ([int64]$file.Length) $reparse
+            $listedInBatch++
+            $now = [Environment]::TickCount
+            $elapsed = $now - $lastProgressTick
+            if ($elapsed -lt 0) { $elapsed = 1000 }
+            if ($listedInBatch -ge 128 -or $elapsed -ge 200) {
+                Update-ScanProgress 'listing' $false
+                $listedInBatch = 0
+                $lastProgressTick = $now
+            }
         }
     } catch {
         $kind = Get-IoKind $_
         if ($kind -eq 'denied') { Add-OmittedPath $script:DeniedDirectories $Current }
         elseif ($kind -eq 'locked') { Add-OmittedPath $script:LockedFiles $Current }
     }
+    Update-ScanProgress 'listing' $false
     try {
         foreach ($directory in $info.EnumerateDirectories()) {
             $script:PendingDirectories.Add((Join-FoundPath $Current $directory.Name))
@@ -670,28 +784,40 @@ function Add-TreeDirectory {
         Add-TreeFilesFallback $Current $BySize
         return
     }
-    $names = New-Object System.Collections.Generic.List[string]
-    $sizes = New-Object System.Collections.Generic.List[long]
-    $reparse = New-Object System.Collections.Generic.List[int]
-    $directories = New-Object System.Collections.Generic.List[string]
+    $callbackState = @{ received = $false; error = $null }
+    $batchHandler = {
+        param([string[]]$fileNames, [long[]]$fileSizes,
+            [int[]]$fileReparse, [string[]]$directoryNames)
+        $callbackState.received = $true
+        try {
+            return [bool](Add-TreeDirectoryBatch $BySize $Current `
+                $fileNames $fileSizes $fileReparse $directoryNames)
+        } catch {
+            $callbackState.error = $_
+            return $false
+        }
+    }
+    $callback = [SameFilesDirectoryBatchCallback]$batchHandler
     $code = 0
     try {
-        $code = [SameFilesFinder]::ListDirectory($Current, $names, $sizes, $reparse, $directories)
+        $code = [SameFilesFinder]::ListDirectory($Current, $callback)
     } catch {
-        Add-TreeFilesFallback $Current $BySize
+        if (-not $callbackState.received) {
+            Add-TreeFilesFallback $Current $BySize
+            return
+        }
+        if ($null -ne $callbackState.error) { throw $callbackState.error }
+        throw
+    }
+    if ($null -ne $callbackState.error) {
+        throw $callbackState.error
+    }
+    if ($code -eq 1223) {
         return
     }
     if ($code -ne 0) {
         Add-DirectoryOmission $Current $code $true
         return
-    }
-    for ($index = 0; $index -lt $names.Count; $index++) {
-        Wait-IfScanPaused
-        if (Test-ScanCancelled) { return }
-        Add-ListedFile $BySize $Current ([string]$names[$index]) ([int64]$sizes[$index]) ($reparse[$index] -ne 0)
-    }
-    foreach ($name in $directories) {
-        $script:PendingDirectories.Add((Join-FoundPath $Current ([string]$name)))
     }
 }
 
@@ -848,12 +974,13 @@ function Invoke-DuplicateScan {
     $script:Listed = [int64]0
     $script:Scanned = [int64]0
     $script:Total = [int64]0
+    $script:MatchingDone = [int64]0
+    $script:MatchingTotal = [int64]0
     $script:CurrentPath = ''
     $script:FileDone = [int64]0
     $script:FileSize = [int64]0
     $script:DoneBytes = [int64]0
     $script:TotalBytes = [int64]0
-    $script:LastPath = ''
     $script:LastTick = 0
     $script:LastReported = [int64]-1000
     $script:LastPhase = ''
@@ -906,26 +1033,45 @@ function Invoke-DuplicateScan {
         Add-ContentHashes $secondSizes $firstSizes $secondHashes $sizeByHash
     }
     if (-not (Test-ScanCancelled)) {
+        $script:MatchingDone = [int64]0
+        $script:MatchingTotal = [int64]$firstHashes.Count
+        $script:Scanned = [int64]0
+        $script:Total = $script:MatchingTotal
+        $script:FileDone = [int64]0
+        $script:FileSize = [int64]0
+        $script:LastReported = [int64]-1000
         Update-ScanProgress 'matching' $true
-        if ($null -eq $secondHashes) {
-            foreach ($sameHash in $firstHashes.GetEnumerator()) {
-                if ($sameHash.Value.Count -lt 2) { continue }
-                Add-ResultGroup ([string]$sameHash.Key) ([int64]$sizeByHash[$sameHash.Key]) $sameHash.Value
-            }
-        } else {
-            foreach ($sameHash in $firstHashes.GetEnumerator()) {
-                if (-not $secondHashes.ContainsKey($sameHash.Key)) { continue }
+        foreach ($sameHash in $firstHashes.GetEnumerator()) {
+            Wait-IfScanPaused
+            if (Test-ScanCancelled) { break }
+            if ($null -eq $secondHashes) {
+                if ($sameHash.Value.Count -ge 2) {
+                    [void](Add-ResultGroup ([string]$sameHash.Key) `
+                        ([int64]$sizeByHash[$sameHash.Key]) $sameHash.Value)
+                }
+            } elseif ($secondHashes.ContainsKey($sameHash.Key)) {
                 $seen = [System.Collections.Generic.HashSet[string]]::new(
                     [StringComparer]::OrdinalIgnoreCase)
                 $paths = New-Object System.Collections.Generic.List[string]
                 foreach ($path in $sameHash.Value) {
+                    Wait-IfScanPaused
+                    if (Test-ScanCancelled) { break }
                     if ($seen.Add([string]$path)) { $paths.Add([string]$path) }
                 }
+                if (Test-ScanCancelled) { break }
                 foreach ($path in $secondHashes[$sameHash.Key]) {
+                    Wait-IfScanPaused
+                    if (Test-ScanCancelled) { break }
                     if ($seen.Add([string]$path)) { $paths.Add([string]$path) }
                 }
-                Add-ResultGroup ([string]$sameHash.Key) ([int64]$sizeByHash[$sameHash.Key]) $paths
+                if (Test-ScanCancelled) { break }
+                [void](Add-ResultGroup ([string]$sameHash.Key) `
+                    ([int64]$sizeByHash[$sameHash.Key]) $paths)
             }
+            if (Test-ScanCancelled) { break }
+            $script:MatchingDone++
+            $script:Scanned = $script:MatchingDone
+            Update-ScanProgress 'matching' $false
         }
     }
 
@@ -946,7 +1092,6 @@ $script:FileDone = [int64]0
 $script:FileSize = [int64]0
 $script:DoneBytes = [int64]0
 $script:TotalBytes = [int64]0
-$script:LastPath = ''
 $script:LastTick = 0
 $script:ControlTick = 0
 $script:CancelCached = $false
@@ -965,6 +1110,14 @@ $script:HashingStatus = if ([string]::IsNullOrWhiteSpace($HashingStatus)) {
 $script:MatchingStatus = if ([string]::IsNullOrWhiteSpace($MatchingStatus)) {
     'Comparing hashes'
 } else { $MatchingStatus }
+$script:ListingProgressText = if ([string]::IsNullOrWhiteSpace($ListingProgressText)) {
+    'Listing files: {0}'
+} else { $ListingProgressText }
+$script:ComparingProgressText = if ([string]::IsNullOrWhiteSpace($ComparingProgressText)) {
+    '{0}/{1}'
+} else { $ComparingProgressText }
+$script:MatchingDone = [int64]0
+$script:MatchingTotal = [int64]0
 $script:Sha256Algorithm = $null
 $script:Sha512Algorithm = $null
 $script:HashBuffer = $null

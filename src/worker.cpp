@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Show external progress with unknown totals as indeterminate. | Directory listing and other unmeasured phases must look active instead of reporting 0 percent. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Set external progress status visibility per session. | Scans can hide transfer-only text without changing other callers. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Hold the copy worker while an extension reports progress. | The existing dialog shows the file name, both bars, pause, and minimize. | | Grok 4.7 |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
@@ -14772,7 +14773,9 @@ static void RunExternalOperationProgress(CExternalProgressSnapshot* progress, HW
         fileSize.SetUI64(fileTotal);
         done.SetUI64(totalDone);
         total.SetUI64(totalSize);
-        SetProgress(hProgressDlg, CaclProg(fileCurrent, fileSize), CaclProg(done, total), dlgData);
+        const int fileProgress = fileTotal == 0 ? -1 : CaclProg(fileCurrent, fileSize);
+        const int totalProgress = totalSize == 0 ? -1 : CaclProg(done, total);
+        SetProgress(hProgressDlg, fileProgress, totalProgress, dlgData);
         if (dlgData.CancelWorker != NULL && *dlgData.CancelWorker)
             break;
         CProgressData progressData;
