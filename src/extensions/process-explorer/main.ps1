@@ -1,4 +1,5 @@
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Refresh process rows that are already listed. | A panel refresh updates processes in place instead of clearing every row. | | Grok 4.7 |
 # | 2026-12-03 | Publish process rows while the snapshot is still being read. | Waiting for every process and one CPU sample left the panel empty. | | Grok 4.7 |
 Set-StrictMode -Version 2.0
 
@@ -489,7 +490,7 @@ foreach ($process in $processes) {
                         }
                     }
                 }
-                [void]$Salamander.file_system.AddItems($batch.ToArray())
+                [void]$Salamander.file_system.UpdateItems($batch.ToArray())
                 $batch.Clear()
             }
         }

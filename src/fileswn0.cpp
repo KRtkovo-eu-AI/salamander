@@ -1,6 +1,7 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-03 | Finish an in-place plugin file-system refresh. | The listbox keeps its rows while the listing is sorted back to the user's order. | | Grok 4.7 |
 // | 2026-11-27 | Reuse archive probing from default ZIP open. | Let Enter and double-click continue to shell only when a silent ZIP probe finds no panel archive handler. | https://github.com/KRtkovo-eu-AI/salamander/issues/873 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-08 | Carry manual protected ZIP refresh into archive navigation. | Keep the existing refresh rollback behavior. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
@@ -2597,10 +2598,10 @@ void CFilesWindow::RefreshDirectory(BOOL probablyUselessRefresh, BOOL forceReloa
     // Configuration.SortDetectNumbers from the last call to SortDirectory().
     // If the configuration has changed in the meantime, it is necessary to force the following
     // sorting, otherwise the subsequent synchronization of the two listings would not work.
-    BOOL changeSortType;
+    BOOL changeSortType = FALSE;
     BOOL sortDirectoryPostponed = FALSE;
-    CSortType currentSortType;
-    BOOL currentReverseSort;
+    CSortType currentSortType = SortType;
+    BOOL currentReverseSort = ReverseSort;
     // Branch selection/focus is merged by exact path, independently of order.
     // Its old and new lists do not need the legacy temporary basename sorts.
     if (!IsBranchView() && (SortType != stName || ReverseSort || SortedWithRegSet != Configuration.SortUsesLocale ||
@@ -2832,8 +2833,11 @@ void CFilesWindow::RefreshDirectory(BOOL probablyUselessRefresh, BOOL forceReloa
     {
         if (GetPluginFS()->NotEmpty() && GetPluginFS()->GetCurrentPath(buf1))
         {
+            IncrementalPluginFSRefresh = FALSE;
+            IncrementalPluginFSRefreshRequested = TRUE;
             result = ChangePathToPluginFS(GetPluginFS()->GetPluginFSName(), buf1, -1, NULL, TRUE,
                                           1 /*refresh*/, &noChange, FALSE, NULL, TRUE);
+            IncrementalPluginFSRefreshRequested = FALSE;
         }
         else // should not happen if the plug-in is written intelligently
         {
@@ -2864,6 +2868,16 @@ void CFilesWindow::RefreshDirectory(BOOL probablyUselessRefresh, BOOL forceReloa
 
     if (!result || noChange) // refresh failed or is useless
     {
+        if (noChange && IncrementalPluginFSRefresh)
+        {
+            FinishIncrementalPluginFSRefresh(
+                changeSortType, currentReverseSort, currentSortType, topIndex, xOffset,
+                ensureFocusIndexVisible, wholeItemVisible, cutToClipChanged);
+            EndStopRefresh();
+            if (setWait)
+                SetCursor(oldCur);
+            return;
+        }
         if (noChange) // we'll return the old listing (no replacement was created), we perform cleanup (sort-dir, etc.)
         {
             if (!OnlyDetachFSListing)

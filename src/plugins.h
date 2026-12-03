@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Forward incremental file-system refresh. | Same-path updates stay behind the service bit and the existing vtable prefix. | | Grok 4.7 |
 // | 2026-12-02 | Share the Last Command label with another menu. | Extensions mirrors the Plugins item, including its shortcut. | | Grok 4.7 |
 // | 2026-12-02 | Append icon lookup and explicit-path file operations. | Keep the plug-in vtable prefix and share the native host implementation. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-28 | Resume the Samandarin worker after an aborted global unload. | A preflight pause must not leave the updater idle when another plugin refuses to close. | | openrouter/openai/gpt-6-luna-pro |
@@ -1532,6 +1533,57 @@ public:
             Interface->ShowSecurityInfo(parent);
             LeavePlugin();
         }
+    }
+
+    BOOL UpdateFileSystemItem(CFileData* target, const CFileData* source, BOOL isDir, BOOL* reloadIcon)
+    {
+        CALL_STACK_MESSAGE3("CPluginFSInterfaceEncapsulation::UpdateFileSystemItem() (%s v. %s)",
+                            DLLName, Version);
+        if (!IsServiceSupported(FS_SERVICE_INCREMENTAL_REFRESH))
+        {
+            if (reloadIcon != NULL)
+                *reloadIcon = FALSE;
+            return FALSE;
+        }
+        EnterPlugin();
+        BOOL ret = Interface->UpdateFileSystemItem(target, source, isDir, reloadIcon);
+        LeavePlugin();
+        return ret;
+    }
+
+    BOOL CopyFileSystemItemKey(const CFileData* file, char* key, int keySize)
+    {
+        CALL_STACK_MESSAGE4("CPluginFSInterfaceEncapsulation::CopyFileSystemItemKey(, %d) (%s v. %s)",
+                            keySize, DLLName, Version);
+        if (!IsServiceSupported(FS_SERVICE_INCREMENTAL_REFRESH))
+            return FALSE;
+        EnterPlugin();
+        BOOL ret = Interface->CopyFileSystemItemKey(file, key, keySize);
+        LeavePlugin();
+        return ret;
+    }
+
+    BOOL IsIncrementalListingComplete()
+    {
+        CALL_STACK_MESSAGE3("CPluginFSInterfaceEncapsulation::IsIncrementalListingComplete() (%s v. %s)",
+                            DLLName, Version);
+        if (!IsServiceSupported(FS_SERVICE_INCREMENTAL_REFRESH))
+            return TRUE;
+        EnterPlugin();
+        BOOL ret = Interface->IsIncrementalListingComplete();
+        LeavePlugin();
+        return ret;
+    }
+
+    void ReleaseUninstalledFileSystemPluginData(CPluginDataInterfaceAbstract* pluginData)
+    {
+        CALL_STACK_MESSAGE3("CPluginFSInterfaceEncapsulation::ReleaseUninstalledFileSystemPluginData() (%s v. %s)",
+                            DLLName, Version);
+        if (pluginData == NULL || !IsServiceSupported(FS_SERVICE_INCREMENTAL_REFRESH))
+            return;
+        EnterPlugin();
+        Interface->ReleaseUninstalledFileSystemPluginData(pluginData);
+        LeavePlugin();
     }
 
     // ********************************************************************************

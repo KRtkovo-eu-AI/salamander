@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Refresh network rows that are already listed. | A panel refresh updates hosts in place instead of clearing every row. | | Grok 4.7 |
 # | 2026-12-03 | Prefer live IPv4 prefixes over an empty detection file. | The panel still showed only the no-network row when the host snapshot had no adapters. | | Grok 4.7 |
 # | 2026-12-03 | Read live IPv4 adapters when detection returns none. | An empty adapter list replaced the subnet fallback and the panel reported no network. | | Grok 4.7 |
 # | 2026-12-03 | Show every adapter and open a network report. | One subnet and a message box were not the scanner's device, service, and topology views. | | Grok 4.7 |
@@ -274,7 +275,7 @@ function New-ScanItem {
 function Add-ScanItems {
     param([object[]]$Items)
     if ($null -eq $Items -or $Items.Count -eq 0) { return }
-    [void]$Salamander.file_system.AddItems($Items)
+    [void]$Salamander.file_system.UpdateItems($Items)
 }
 
 function Get-StageText {

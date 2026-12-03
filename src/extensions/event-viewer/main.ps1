@@ -1,4 +1,5 @@
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Refresh event rows that are already listed. | A panel refresh updates logs and records in place instead of clearing every row. | | Grok 4.7 |
 # | 2026-12-03 | Publish event logs and records in pages of 32. | One 250-event query and the full log list left the panel blank. | | Grok 4.7 |
 Set-StrictMode -Version 2.0
 
@@ -122,12 +123,12 @@ function Add-EventRows {
             }
         })
         if ($items.Count -ge 32) {
-            [void]$Salamander.file_system.AddItems($items.ToArray())
+            [void]$Salamander.file_system.UpdateItems($items.ToArray())
             $items.Clear()
         }
     }
     if ($items.Count -gt 0) {
-        [void]$Salamander.file_system.AddItems($items.ToArray())
+        [void]$Salamander.file_system.UpdateItems($items.ToArray())
     }
 }
 
@@ -172,7 +173,7 @@ function Add-PagedEventRows {
         $safe = ConvertTo-SafeEventName $failure
         $statusId = 'log-status-' + ($logName -replace '[^0-9A-Za-z._-]', '-')
         if ($statusId.Length -gt 200) { $statusId = $statusId.Substring(0, 200) }
-        [void]$Salamander.file_system.AddItems(@(@{
+        [void]$Salamander.file_system.UpdateItems(@(@{
             id=$statusId
             name=$safe; compactName=$safe; directory=$false; enabled=$true
             columns=@{level=''; logged=''; source=$logName; eventId=''; task=''}
@@ -197,7 +198,7 @@ function Add-ApplicationLogName {
         directory=$true; enabled=$true;
         columns=@{level='';logged='';source='';eventId='';task=''}})
     if ($Batch.Count -ge 32) {
-        [void]$Salamander.file_system.AddItems($Batch.ToArray())
+        [void]$Salamander.file_system.UpdateItems($Batch.ToArray())
         $Batch.Clear()
     }
 }
@@ -324,7 +325,7 @@ if ($section -eq 'windows-logs') {
             @{id=('log-' + $_); name=$_; directory=$true; enabled=$true;
               columns=@{level='';logged='';source='';eventId='';task=''}}
         })
-        [void]$Salamander.file_system.AddItems($items)
+        [void]$Salamander.file_system.UpdateItems($items)
     } else {
         $logName = ([string]$subPath[0]) -replace '^log-', ''
         Add-PagedEventRows $logName $strings ''
@@ -334,7 +335,7 @@ if ($section -eq 'windows-logs') {
 
 if ($section -eq 'custom-views') {
     if ($subPath.Count -eq 0) {
-        [void]$Salamander.file_system.AddItems(@(@{id='administrative-events';
+        [void]$Salamander.file_system.UpdateItems(@(@{id='administrative-events';
             name=[string]$strings.administrativeEvents; directory=$true; enabled=$true;
             columns=@{level='';logged='';source='';eventId='';task=''}}))
     } else {
@@ -379,6 +380,6 @@ if ($section -eq 'applications-services') {
         }
     }
     if ($batch.Count -gt 0) {
-        [void]$Salamander.file_system.AddItems($batch.ToArray())
+        [void]$Salamander.file_system.UpdateItems($batch.ToArray())
     }
 }

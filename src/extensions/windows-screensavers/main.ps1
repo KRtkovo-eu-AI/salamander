@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Refresh screensaver rows that are already listed. | A panel refresh updates savers in place instead of clearing every row. | | Grok 4.7 |
 # | 2026-12-03 | Publish each screensaver as soon as its title is known. | Reading every title before one AddItems left the panel blank. | | Grok 4.7 |
 # | 2026-12-03 | List every screensaver Change Screen Saver can offer. | Third-party savers live beside System32, in Windows, and in the selected saver's folder. | | Grok 4.7 |
 # | 2026-12-03 | Launch screensaver preview with CreateProcess. | ShellExecute followed the file association and opened the saver in Notepad. | | Grok 4.7 |
@@ -370,11 +371,11 @@ foreach ($filePath in $files) {
     })
     if ($panelItems.Count -ge 4) {
         try { Save-ScreensaverAliases $aliases } catch {}
-        [void]$Salamander.file_system.AddItems($panelItems.ToArray())
+        [void]$Salamander.file_system.UpdateItems($panelItems.ToArray())
         $panelItems.Clear()
     }
 }
 try { Save-ScreensaverAliases $aliases } catch {}
 if ($panelItems.Count -gt 0) {
-    [void]$Salamander.file_system.AddItems($panelItems.ToArray())
+    [void]$Salamander.file_system.UpdateItems($panelItems.ToArray())
 }

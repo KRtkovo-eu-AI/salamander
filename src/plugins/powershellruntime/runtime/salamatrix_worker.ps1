@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Update and remove file-system rows by id. | PowerShell listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 # | 2026-12-02 | Expose path file operations and icon lookup. | PowerShell extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
 # | 2026-11-06 | Bind SMX1 pipes to strict BOM-free UTF-8 streams. | Preserve Unicode wire payloads independently of the Windows console code page. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
@@ -310,6 +311,32 @@ $fileSystem | Add-Member ScriptMethod AddItems {
     [int](Invoke-Host -Method 'salamander.fileSystem.addItems' -Arguments @{
         items = @($Items)
     }).addedCount
+}
+$fileSystem | Add-Member ScriptMethod UpdateItem {
+    param([string]$Id, [string]$Name, [hashtable]$Options = @{})
+    $arguments = @{ id = $Id; name = $Name }
+    foreach ($key in $Options.Keys) { $arguments[$key] = $Options[$key] }
+    $result = Invoke-Host -Method 'salamander.fileSystem.updateItem' -Arguments $arguments
+    [bool]($result.updated -or $result.added)
+}
+$fileSystem | Add-Member ScriptMethod UpdateItems {
+    param([object[]]$Items)
+    $result = Invoke-Host -Method 'salamander.fileSystem.updateItems' -Arguments @{
+        items = @($Items)
+    }
+    [int]$result.updatedCount + [int]$result.addedCount
+}
+$fileSystem | Add-Member ScriptMethod RemoveItem {
+    param([string]$Id)
+    [bool](Invoke-Host -Method 'salamander.fileSystem.removeItem' -Arguments @{
+        id = $Id
+    }).removed
+}
+$fileSystem | Add-Member ScriptMethod RemoveItems {
+    param([string[]]$Ids)
+    [int](Invoke-Host -Method 'salamander.fileSystem.removeItems' -Arguments @{
+        ids = @($Ids)
+    }).removedCount
 }
 $sides = [pscustomobject]@{}
 $sides | Add-Member ScriptMethod ActiveTab {

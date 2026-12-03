@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Refresh font rows that are already listed. | A panel refresh updates families in place instead of clearing every row. | | Grok 4.7 |
 # | 2026-12-03 | Publish font rows while the shell folder is still scanning. | The panel stayed empty until every family had been collected and sorted. | | Grok 4.7 |
 # | 2026-12-03 | List the fonts shown by the Fonts control panel. | Registry property reads and one oversized batch left the panel empty. | | Grok 4.7 |
 # | 2026-12-02 | Resolve host locale tags and cover packed Windows locales. | Samandarin reports cs-CZ-style names; Plugin Manager needs those aliases. | | Cursor Grok 4.6 |
@@ -318,7 +319,7 @@ function Submit-PanelItems {
     foreach ($item in @($Items)) {
         $batch.Add($item)
         if ($batch.Count -ge 32) {
-            [void]$Salamander.file_system.AddItems($batch.ToArray())
+            [void]$Salamander.file_system.UpdateItems($batch.ToArray())
             $batch.Clear()
         }
     }
@@ -333,7 +334,7 @@ function Submit-PanelItems {
             columns = $only.columns
         })
     } elseif ($batch.Count -gt 1) {
-        [void]$Salamander.file_system.AddItems($batch.ToArray())
+        [void]$Salamander.file_system.UpdateItems($batch.ToArray())
     }
 }
 

@@ -1,4 +1,5 @@
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Refresh hardware rows that are already listed. | A panel refresh updates devices in place instead of clearing every row. | | Grok 4.7 |
 # | 2026-12-03 | Publish hardware rows while devices and sensors are still being read. | One AddItems after the full WMI and sensor pass left the panel blank. | | Grok 4.7 |
 Set-StrictMode -Version 2.0
 
@@ -72,14 +73,14 @@ function Add-HardwarePanelItem {
     }
     $script:HardwarePanelBatch.Add($subItem)
     if ($script:HardwarePanelBatch.Count -ge 32) {
-        [void]$Salamander.file_system.AddItems($script:HardwarePanelBatch.ToArray())
+        [void]$Salamander.file_system.UpdateItems($script:HardwarePanelBatch.ToArray())
         $script:HardwarePanelBatch.Clear()
     }
 }
 
 function Complete-HardwarePanelItems {
     if ($null -ne $script:HardwarePanelBatch -and $script:HardwarePanelBatch.Count -gt 0) {
-        [void]$Salamander.file_system.AddItems($script:HardwarePanelBatch.ToArray())
+        [void]$Salamander.file_system.UpdateItems($script:HardwarePanelBatch.ToArray())
         $script:HardwarePanelBatch.Clear()
     }
 }
@@ -1193,7 +1194,7 @@ if ([string]::IsNullOrWhiteSpace($categoryId)) {
             columns=@{property=$cat.name; value=''}
         })
     }
-    [void]$Salamander.file_system.AddItems($items.ToArray())
+    [void]$Salamander.file_system.UpdateItems($items.ToArray())
     return
 }
 

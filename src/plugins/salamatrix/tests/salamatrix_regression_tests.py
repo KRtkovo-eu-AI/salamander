@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require in-place file-system row refresh. | A progressive listing must not clear every panel row on refresh. | | Grok 4.7 |
 # | 2026-12-03 | Require paged panel rows and a live IPv4 list. | Bulk listings stayed blank, and the scanner still reported no network. | | Grok 4.7 |
 # | 2026-12-03 | Require third-party savers, live IPv4 recovery, and progressive font rows. | The screensaver dialog, the empty network list, and the blocked font panel were each short of the Windows view. | | Grok 4.7 |
 # | 2026-12-03 | Require direct screensaver launch and multi-adapter reports. | Preview followed the file association, and the scanner showed one subnet. | | Grok 4.7 |
@@ -349,6 +350,29 @@ def main() -> int:
         packages,
         r"GetSupportedServices\(\).*?FS_SERVICE_NO_REFRESH_WAIT_CURSOR",
         "Salamatrix FS does not suppress the redundant refresh wait cursor")
+    require(
+        fs_contract,
+        r"#define FS_SERVICE_INCREMENTAL_REFRESH 0x08000000",
+        "Plugin FS contract does not expose incremental refresh")
+    require(
+        packages,
+        r"GetSupportedServices\(\).*?FS_SERVICE_INCREMENTAL_REFRESH",
+        "Salamatrix FS does not opt into incremental refresh")
+    require(
+        fileswn2,
+        r"ListCurrentPath\(workDir.*?ApplyIncrementalPluginFSRefresh.*?SetItemsCount\(0",
+        "Plugin FS refresh still clears the panel before an incremental listing is applied")
+    require(
+        fileswn0,
+        r"noChange && IncrementalPluginFSRefresh.*?FinishIncrementalPluginFSRefresh",
+        "An incremental plugin refresh still rebuilds the panel listing")
+    require(
+        packages,
+        r"if \(succeeded\).*?CacheReady = TRUE.*?"
+        r"if \(succeeded\)\s*ListingSnapshotComplete = TRUE.*?"
+        r"else if \(LastPartialPublishCount == 0\)\s*"
+        r"ListingSnapshotComplete = previousComplete",
+        "A failed partial file-system listing is treated as a complete snapshot")
     require(
         packages,
         r"needsPersistentWorker.*?!package->Manifest.EventsDeclared.*?"
@@ -1413,6 +1437,10 @@ def main() -> int:
                 f"{name} worker does not expose flat file-system item publication")
         require(worker, r'salamander\.fileSystem\.addItems.*?addedCount',
                 f"{name} worker does not expose batch file-system publication")
+        require(worker, r'salamander\.fileSystem\.updateItems',
+                f"{name} worker does not update file-system rows by id")
+        require(worker, r'salamander\.fileSystem\.removeItems',
+                f"{name} worker does not remove file-system rows by id")
     require(manifest,
             r'SchemaVersion != 1 && SchemaVersion != 2.*?viewers.*?fileSystems.*?File-system actions',
             "manifest schema 2 does not validate Viewer and flat FS contributions")
@@ -2802,11 +2830,11 @@ def main() -> int:
         r"RegistryView\]::Registry64.*?"
         r"Inactive Fonts.*?"
         r"Count -ge 32.*?"
-        r"file_system\.AddItems",
+        r"file_system\.UpdateItems",
         "Windows Fonts does not list the control-panel Fonts folder in safe batches")
     require(
         windows_screensavers,
-        r"Get-ScreensaverTitle.*?Count -ge 4.*?file_system\.AddItems",
+        r"Get-ScreensaverTitle.*?Count -ge 4.*?file_system\.UpdateItems",
         "Windows Screensavers still wait for every title before the first panel row")
     require_absent(
         windows_fonts,
@@ -3049,7 +3077,7 @@ def main() -> int:
     require(
         process_explorer,
         r"List\[hashtable\].*?\$item = @\{.*?\.Add\(\$item\).*?"
-        r"file_system\.AddItems",
+        r"file_system\.UpdateItems",
         "Process Explorer does not publish its snapshot in one batch")
     require(
         process_explorer,
@@ -3255,7 +3283,7 @@ def main() -> int:
             "Hardware Monitor incorrectly uses an action handler to list a directory")
     require(
         hardware_monitor,
-        r"invocation\.path.*?categoryId.*?viewId.*?file_system\.AddItems",
+        r"invocation\.path.*?categoryId.*?viewId.*?file_system\.UpdateItems",
         "Hardware Monitor does not list category contents from its FS path")
     if "param([hashtable]$Strings)" in hardware_monitor:
         raise AssertionError(

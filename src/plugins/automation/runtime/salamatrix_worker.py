@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Update and remove file-system rows by id. | The automation Python worker stays equivalent to the runtime worker. | | Grok 4.7 |
 # | 2026-12-02 | Expose path file operations and icon lookup. | The automation Python worker stays equivalent to the runtime worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 """Small standard-library Salamatrix worker for Python extensions.
 
@@ -189,6 +190,23 @@ class _FileSystem:
     def add_items(self, items: list[dict[str, Any]]) -> int:
         return int(self._transport.call(
             "salamander.fileSystem.addItems", items=items).get("addedCount", 0))
+
+    def update_item(self, item_id: str, name: str, **options: Any) -> bool:
+        payload = {"id": item_id, "name": name, **options}
+        result = self._transport.call("salamander.fileSystem.updateItem", **payload)
+        return bool(result.get("updated") or result.get("added"))
+
+    def update_items(self, items: list[dict[str, Any]]) -> int:
+        result = self._transport.call("salamander.fileSystem.updateItems", items=items)
+        return int(result.get("updatedCount", 0)) + int(result.get("addedCount", 0))
+
+    def remove_item(self, item_id: str) -> bool:
+        return bool(self._transport.call(
+            "salamander.fileSystem.removeItem", id=item_id).get("removed"))
+
+    def remove_items(self, ids: list[str]) -> int:
+        return int(self._transport.call(
+            "salamander.fileSystem.removeItems", ids=list(ids)).get("removedCount", 0))
 
 
 class _FileOperations:

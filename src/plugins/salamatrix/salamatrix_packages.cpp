@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Update listed file-system rows in place. | A refresh replaces changed rows and adds or removes only the difference. | | Grok 4.7 |
 // | 2026-12-03 | Publish file-system rows while the listing handler is still running. | A large folder stayed blank until the worker returned every item at once. | | Grok 4.7 |
 // | 2026-12-02 | Convert path lists inside the package manager. | The wide conversion helper is private, so the host dispatch calls it directly. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-12-02 | Dispatch explicit path operations and native icon lookup. | Extensions can copy, move, delete, rename, create directories, and request PNG icons by path. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -1717,6 +1718,8 @@ private:
     LONG RefreshGeneration;
     DWORD LastPartialPublishTick;
     size_t LastPartialPublishCount;
+    BOOL ListingSnapshotComplete;
+    BOOL LastListedSnapshotComplete;
 
     BOOL ShouldRefreshPeriodically()
     {
@@ -1798,6 +1801,7 @@ private:
             InterlockedCompareExchange(&ShuttingDown, 0, 0) == 0)
         {
             CachedItems.swap(published);
+            ListingSnapshotComplete = FALSE;
             // publishes each accepted batch
             CacheReady = TRUE;
             if (due)
@@ -1817,6 +1821,7 @@ private:
         EnterCriticalSection(&CacheLock);
         CachedItems.clear();
         CacheReady = FALSE;
+        ListingSnapshotComplete = FALSE;
         LeaveCriticalSection(&CacheLock);
         InterlockedIncrement(&PathGeneration);
         InterlockedExchange(&RefreshRequested, 1);
@@ -1832,6 +1837,11 @@ private:
 
     void RefreshInBackground()
     {
+        BOOL previousComplete = TRUE;
+        EnterCriticalSection(&CacheLock);
+        previousComplete = ListingSnapshotComplete;
+        ListingSnapshotComplete = FALSE;
+        LeaveCriticalSection(&CacheLock);
         std::vector<FileSystemItem> items;
         unsigned int interval = static_cast<unsigned int>(
             InterlockedCompareExchange(&RefreshIntervalMs, 0, 0));
@@ -1854,6 +1864,10 @@ private:
                 CachedItems.swap(items);
             if (succeeded || !CacheReady)
                 CacheReady = TRUE;
+            if (succeeded)
+                ListingSnapshotComplete = TRUE;
+            else if (LastPartialPublishCount == 0)
+                ListingSnapshotComplete = previousComplete;
             if (succeeded)
                 InterlockedExchange(&RefreshIntervalMs, static_cast<LONG>(interval));
         }
@@ -2105,7 +2119,8 @@ public:
           CloseCompleteEvent(CreateEvent(NULL, TRUE, FALSE, NULL)),
           PathGeneration(0), RefreshIntervalMs(3000), RefreshDepth(0),
           RefreshThread(NULL), CacheReady(FALSE), RefreshGeneration(0),
-          LastPartialPublishTick(0), LastPartialPublishCount(0)
+          LastPartialPublishTick(0), LastPartialPublishCount(0),
+          ListingSnapshotComplete(TRUE), LastListedSnapshotComplete(TRUE)
     {
         InitializeCriticalSection(&RefreshThreadLock);
         InitializeCriticalSection(&CacheLock);
@@ -2363,6 +2378,7 @@ public:
                     if (!AddItem(dir, pluginData, item, package->Id, fs.Id)) return FALSE;
                 }
             }
+            LastListedSnapshotComplete = TRUE;
             return TRUE;
         }
         const std::string provider = packageId + "!" + fileSystemId;
@@ -2384,12 +2400,14 @@ public:
                 if (!AddItem(dir, pluginData, item, packageId, fileSystemId))
                     return FALSE;
             }
+            LastListedSnapshotComplete = TRUE;
             return TRUE;
         }
         std::vector<FileSystemItem> items;
         BOOL cacheReady = FALSE;
         EnterCriticalSection(&CacheLock);
         cacheReady = CacheReady;
+        LastListedSnapshotComplete = cacheReady && ListingSnapshotComplete;
         if (cacheReady)
             items = CachedItems;
         LeaveCriticalSection(&CacheLock);
@@ -2432,7 +2450,62 @@ public:
                FS_SERVICE_VIEWFILE |
                FS_SERVICE_GETNEXTDIRLINEHOTPATH |
                FS_SERVICE_GETPATHFORMAINWNDTITLE |
-               FS_SERVICE_NO_REFRESH_WAIT_CURSOR;
+               FS_SERVICE_NO_REFRESH_WAIT_CURSOR |
+               FS_SERVICE_INCREMENTAL_REFRESH;
+    }
+    virtual BOOL WINAPI UpdateFileSystemItem(CFileData* target, const CFileData* source,
+                                             BOOL isDir, BOOL* reloadIcon)
+    {
+        UNREFERENCED_PARAMETER(isDir);
+        if (reloadIcon != NULL)
+            *reloadIcon = FALSE;
+        SalamatrixFileSystemItemData* destination =
+            target != NULL ? reinterpret_cast<SalamatrixFileSystemItemData*>(target->PluginData) : NULL;
+        const SalamatrixFileSystemItemData* incoming =
+            source != NULL ? reinterpret_cast<const SalamatrixFileSystemItemData*>(source->PluginData) : NULL;
+        if (destination == NULL || incoming == NULL)
+            return FALSE;
+        const BOOL iconChanged =
+            destination->Item.Icon != incoming->Item.Icon ||
+            destination->Item.IconDark != incoming->Item.IconDark ||
+            destination->Item.FileIcon != incoming->Item.FileIcon;
+        const BOOL changed = iconChanged ||
+                             destination->Item.Id != incoming->Item.Id ||
+                             destination->Item.Name != incoming->Item.Name ||
+                             destination->Item.CompactName != incoming->Item.CompactName ||
+                             destination->Item.ColumnValues != incoming->Item.ColumnValues ||
+                             destination->Item.Directory != incoming->Item.Directory ||
+                             destination->Item.Enabled != incoming->Item.Enabled ||
+                             destination->PackageId != incoming->PackageId ||
+                             destination->FileSystemId != incoming->FileSystemId;
+        destination->Item = incoming->Item;
+        destination->PackageId = incoming->PackageId;
+        destination->FileSystemId = incoming->FileSystemId;
+        if (source != NULL)
+            target->Attr = source->Attr;
+        if (reloadIcon != NULL)
+            *reloadIcon = iconChanged;
+        return changed;
+    }
+    virtual BOOL WINAPI CopyFileSystemItemKey(const CFileData* file, char* key, int keySize)
+    {
+        if (file == NULL || key == NULL || keySize <= 1)
+            return FALSE;
+        const SalamatrixFileSystemItemData* data =
+            reinterpret_cast<const SalamatrixFileSystemItemData*>(file->PluginData);
+        if (data == NULL || data->Item.Id.empty() ||
+            static_cast<int>(data->Item.Id.size()) >= keySize)
+            return FALSE;
+        memcpy(key, data->Item.Id.c_str(), data->Item.Id.size() + 1);
+        return TRUE;
+    }
+    virtual BOOL WINAPI IsIncrementalListingComplete()
+    {
+        return LastListedSnapshotComplete;
+    }
+    virtual void WINAPI ReleaseUninstalledFileSystemPluginData(CPluginDataInterfaceAbstract* pluginData)
+    {
+        delete static_cast<SalamatrixFileSystemPluginData*>(pluginData);
     }
     virtual BOOL WINAPI GetChangeDriveOrDisconnectItem(const char* fsName, char*& title, HICON& icon, BOOL& destroyIcon)
     {
@@ -5313,15 +5386,19 @@ BOOL WINAPI PackageManager::HostDispatch(
     std::string method;
     if (!Runtime::Protocol::Json::FindStringMember(payloadJson, "method", &method))
         return FALSE;
-    // fileSystem.addItem only appends to the listing that is owned by the
-    // current ListFileSystem call. Keep it on that worker thread: routing
-    // every item through the UI thread both stalls the panel and can prevent
-    // an asynchronous listing from completing while Salamander is inside a
+    // fileSystem item changes only mutate the listing owned by the current
+    // ListFileSystem call. Keep them on that worker thread: routing every
+    // item through the UI thread both stalls the panel and can prevent an
+    // asynchronous listing from completing while Salamander is inside a
     // plug-in callback. FileSystemExecutionLock serializes listings, so the
     // pending vector has a single writer for the whole operation.
     const BOOL backgroundFileSystemItem =
         (method == "salamander.fileSystem.addItem" ||
-         method == "salamander.fileSystem.addItems") &&
+         method == "salamander.fileSystem.addItems" ||
+         method == "salamander.fileSystem.updateItem" ||
+         method == "salamander.fileSystem.updateItems" ||
+         method == "salamander.fileSystem.removeItem" ||
+         method == "salamander.fileSystem.removeItems") &&
         package->FileSystemListing;
     if (CurrentMainThreadDispatch == NULL && owner->General != NULL &&
         !backgroundFileSystemItem)
@@ -5489,14 +5566,17 @@ BOOL WINAPI PackageManager::HostDispatch(
             resultJson, resultCapacity, resultLength);
     }
     if (method == "salamander.fileSystem.addItem" ||
-        method == "salamander.fileSystem.addItems")
+        method == "salamander.fileSystem.addItems" ||
+        method == "salamander.fileSystem.updateItem" ||
+        method == "salamander.fileSystem.updateItems")
     {
         if (!package->FileSystemListing)
             return CopyResult(
                 "{\"ok\":false,\"error\":\"No file-system listing is active\",\"code\":\"invalid_state\"}",
                 resultJson, resultCapacity, resultLength);
         std::vector<std::string> itemPayloads;
-        if (method == "salamander.fileSystem.addItems")
+        if (method == "salamander.fileSystem.addItems" ||
+            method == "salamander.fileSystem.updateItems")
         {
             std::string itemsJson;
             if (!Runtime::Protocol::Json::FindRawMember(
@@ -5506,10 +5586,16 @@ BOOL WINAPI PackageManager::HostDispatch(
                     resultJson, resultCapacity, resultLength);
             size_t position = 0;
             Runtime::Protocol::Json::SkipWhitespace(itemsJson, &position);
-            if (position >= itemsJson.size() || itemsJson[position] != '[')
+            if (position >= itemsJson.size() ||
+                (itemsJson[position] != '[' && itemsJson[position] != '{'))
                 return CopyResult(
                     "{\"ok\":false,\"error\":\"File-system item batch requires an items array\",\"code\":\"invalid_argument\"}",
                     resultJson, resultCapacity, resultLength);
+            // PowerShell ConvertTo-Json unwraps a one-element array into an object.
+            if (itemsJson[position] == '{')
+                itemPayloads.push_back(itemsJson);
+            else
+            {
             ++position;
             Runtime::Protocol::Json::SkipWhitespace(itemsJson, &position);
             while (position < itemsJson.size() && itemsJson[position] != ']')
@@ -5546,14 +5632,13 @@ BOOL WINAPI PackageManager::HostDispatch(
                 return CopyResult(
                     "{\"ok\":false,\"error\":\"File-system item batch contains invalid JSON\",\"code\":\"invalid_argument\"}",
                     resultJson, resultCapacity, resultLength);
+            }
         }
         else
             itemPayloads.push_back(payloadJson);
-        if (package->PendingFileSystemItems.size() + itemPayloads.size() > 4096)
-            return CopyResult(
-                "{\"ok\":false,\"error\":\"File-system listing contains more than 4096 items\",\"code\":\"limit_exceeded\"}",
-                resultJson, resultCapacity, resultLength);
         const size_t originalCount = package->PendingFileSystemItems.size();
+        std::vector<FileSystemItem> parsedItems;
+        parsedItems.reserve(itemPayloads.size());
         for (size_t itemIndex = 0; itemIndex < itemPayloads.size(); ++itemIndex)
         {
             const char* itemJson = itemPayloads[itemIndex].c_str();
@@ -5624,15 +5709,159 @@ BOOL WINAPI PackageManager::HostDispatch(
                 package->PendingFileSystemItems.resize(originalCount);
                 return CopyResult(error, resultJson, resultCapacity, resultLength);
             }
-            package->PendingFileSystemItems.push_back(item);
+            parsedItems.push_back(item);
+        }
+        size_t projectedCount = package->PendingFileSystemItems.size();
+        for (size_t parsedIndex = 0; parsedIndex < parsedItems.size(); ++parsedIndex)
+        {
+            BOOL known = FALSE;
+            for (size_t pendingIndex = 0;
+                 pendingIndex < package->PendingFileSystemItems.size(); ++pendingIndex)
+            {
+                if (package->PendingFileSystemItems[pendingIndex].Id ==
+                    parsedItems[parsedIndex].Id)
+                {
+                    known = TRUE;
+                    break;
+                }
+            }
+            if (!known)
+            {
+                for (size_t earlier = 0; earlier < parsedIndex; ++earlier)
+                {
+                    if (parsedItems[earlier].Id == parsedItems[parsedIndex].Id)
+                    {
+                        known = TRUE;
+                        break;
+                    }
+                }
+            }
+            if (!known)
+                ++projectedCount;
+        }
+        if (projectedCount > 4096)
+        {
+            package->PendingFileSystemItems.resize(originalCount);
+            return CopyResult(
+                "{\"ok\":false,\"error\":\"File-system listing contains more than 4096 items\",\"code\":\"limit_exceeded\"}",
+                resultJson, resultCapacity, resultLength);
+        }
+        size_t updatedCount = 0;
+        size_t insertedCount = 0;
+        for (size_t parsedIndex = 0; parsedIndex < parsedItems.size(); ++parsedIndex)
+        {
+            BOOL replaced = FALSE;
+            for (size_t pendingIndex = 0;
+                 pendingIndex < package->PendingFileSystemItems.size(); ++pendingIndex)
+            {
+                if (package->PendingFileSystemItems[pendingIndex].Id !=
+                    parsedItems[parsedIndex].Id)
+                    continue;
+                package->PendingFileSystemItems[pendingIndex] = parsedItems[parsedIndex];
+                replaced = TRUE;
+                break;
+            }
+            if (replaced)
+                ++updatedCount;
+            else
+            {
+                package->PendingFileSystemItems.push_back(parsedItems[parsedIndex]);
+                ++insertedCount;
+            }
         }
         if (package->PublishPartialFileSystemItems != NULL)
             package->PublishPartialFileSystemItems(package);
+        const BOOL updating =
+            method == "salamander.fileSystem.updateItem" ||
+            method == "salamander.fileSystem.updateItems";
+        if (updating)
+        {
+            return CopyResult(
+                std::string("{\"ok\":true,\"updated\":true,\"updatedCount\":") +
+                    std::to_string(updatedCount) + ",\"addedCount\":" +
+                    std::to_string(insertedCount) + "}",
+                resultJson, resultCapacity, resultLength);
+        }
         char addedCount[32];
         _ui64toa_s(itemPayloads.size(), addedCount, _countof(addedCount), 10);
         return CopyResult(
             std::string("{\"ok\":true,\"added\":true,\"addedCount\":") +
                 addedCount + "}",
+            resultJson, resultCapacity, resultLength);
+    }
+    if (method == "salamander.fileSystem.removeItem" ||
+        method == "salamander.fileSystem.removeItems")
+    {
+        if (!package->FileSystemListing)
+            return CopyResult(
+                "{\"ok\":false,\"error\":\"No file-system listing is active\",\"code\":\"invalid_state\"}",
+                resultJson, resultCapacity, resultLength);
+        std::vector<std::string> ids;
+        if (method == "salamander.fileSystem.removeItems")
+        {
+            std::string idsJson;
+            if (!Runtime::Protocol::Json::FindRawMember(payloadJson, "ids", &idsJson))
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"File-system removal requires an ids array\",\"code\":\"invalid_argument\"}",
+                    resultJson, resultCapacity, resultLength);
+            size_t position = 0;
+            Runtime::Protocol::Json::SkipWhitespace(idsJson, &position);
+            if (position >= idsJson.size() || idsJson[position] != '[')
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"File-system removal requires an ids array\",\"code\":\"invalid_argument\"}",
+                    resultJson, resultCapacity, resultLength);
+            ++position;
+            Runtime::Protocol::Json::SkipWhitespace(idsJson, &position);
+            while (position < idsJson.size() && idsJson[position] != ']')
+            {
+                std::string id;
+                if (!Runtime::Protocol::Json::ReadString(idsJson, &position, &id))
+                    return CopyResult(
+                        "{\"ok\":false,\"error\":\"File-system removal ids must be strings\",\"code\":\"invalid_argument\"}",
+                        resultJson, resultCapacity, resultLength);
+                ids.push_back(id);
+                Runtime::Protocol::Json::SkipWhitespace(idsJson, &position);
+                if (position >= idsJson.size() ||
+                    (idsJson[position] != ',' && idsJson[position] != ']'))
+                    return CopyResult(
+                        "{\"ok\":false,\"error\":\"File-system removal contains invalid JSON\",\"code\":\"invalid_argument\"}",
+                        resultJson, resultCapacity, resultLength);
+                if (idsJson[position] == ',')
+                {
+                    ++position;
+                    Runtime::Protocol::Json::SkipWhitespace(idsJson, &position);
+                }
+            }
+        }
+        else
+        {
+            std::string id;
+            if (!Runtime::Protocol::Json::FindStringMember(payloadJson, "id", &id))
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"File-system removal requires an id\",\"code\":\"invalid_argument\"}",
+                    resultJson, resultCapacity, resultLength);
+            ids.push_back(id);
+        }
+        size_t removedCount = 0;
+        for (size_t idIndex = 0; idIndex < ids.size(); ++idIndex)
+        {
+            for (size_t pendingIndex = package->PendingFileSystemItems.size();
+                 pendingIndex > 0; --pendingIndex)
+            {
+                if (package->PendingFileSystemItems[pendingIndex - 1].Id != ids[idIndex])
+                    continue;
+                package->PendingFileSystemItems.erase(
+                    package->PendingFileSystemItems.begin() +
+                    static_cast<std::vector<FileSystemItem>::difference_type>(pendingIndex - 1));
+                ++removedCount;
+                break;
+            }
+        }
+        if (package->PublishPartialFileSystemItems != NULL)
+            package->PublishPartialFileSystemItems(package);
+        return CopyResult(
+            std::string("{\"ok\":true,\"removed\":true,\"removedCount\":") +
+                std::to_string(removedCount) + "}",
             resultJson, resultCapacity, resultLength);
     }
     if (method == "salamander.events.unsubscribe")
