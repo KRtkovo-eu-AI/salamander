@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Document native checksum and files.read capability. | Scripts need one-pass multi-hash access on a worker thread and the required manifest permission. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Document per-session native operation progress. | Extensions can hide transfer-only status without changing the existing default. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Document PNG file-system item icons. | Extensions can pass native lookup results directly to filesystem rows. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Document in-place file-system row refresh. | A same-path refresh updates listed rows and adds or removes only the difference. | | Grok 4.7 |
@@ -185,7 +186,8 @@ these manifest contributions: `commands[]` is shown as **Menu Extension**,
 
 An extension must declare every applicable gated framework surface it calls.
 Public capability names are `panels.read`, `panels.write`, `ui.dialogs`, `commands`,
-`file-operations`, `icons`, `file-system`, `storage`, `events`, `ai`, `clipboard`, and `runtimes`.
+`file-operations`, `files.read`, `icons`, `file-system`, `storage`, `events`,
+`ai`, `clipboard`, and `runtimes`.
 For backward compatibility, omitting `capabilities` keeps the legacy unrestricted
 behavior. An explicitly empty `capabilities: []` is deny-all, and any non-empty
 list grants only the named surfaces (or `*`).
@@ -210,8 +212,9 @@ escaping.
 ### How the AI consumes this contract
 
 The live `Salamatrix.AI` service publishes versioned machine-readable slices
-for invocation context, extension manifests, sides, file operations, commands,
-UI, storage, clipboard, application state, events, runtime discovery, and AI.
+for invocation context, extension manifests, sides, file operations, checksums,
+commands, UI, storage, clipboard, application state, events, runtime discovery,
+and AI.
 The assistant selects slices from the user's task instead of sending an
 unbounded copy of the whole manual. A request explicitly asking for the whole
 framework receives every public slice.
@@ -347,8 +350,34 @@ numbers. Tab objects contain `id`, `index`, `side`, `pathType`, `flags`, and
 ## File contents versus Salamander file operations
 
 The runtime language may read or write a path returned by `sides.context` using
-its standard filesystem APIs. This is the correct approach for hashing,
-parsing, creating sidecar files, or transforming contents.
+its standard filesystem APIs. This is suitable for parsing, creating sidecar
+files, or transforming contents. For hashing with Salamander-managed progress
+and the native provider, use `Salamander.checksum`.
+
+### Native checksum service
+
+`Salamander.checksum.algorithms()` reports the selected provider and algorithms.
+`Salamander.checksum.hashFile(path, algorithms=['SHA256'], options?)` hashes a
+fully qualified file path on a worker thread. All requested digests are computed
+in one sequential read. The loaded Checksum plug-in supports `CRC32`, `MD5`,
+`SHA1`, `SHA256`, and `SHA512`; the native BCrypt fallback supports `SHA256`
+and `SHA512`. Both methods require the manifest capability `files.read`.
+
+| Runtime | Hash call |
+| --- | --- |
+| JavaScript | `await Salamander.checksum.hashFile(path, ['SHA256', 'SHA512'])` |
+| Python | `Salamander.checksum.hash_file(path, ['SHA256', 'SHA512'])` |
+| PowerShell | `$Salamander.checksum.HashFile($path, @('SHA256', 'SHA512'))` |
+| PHP | `$Salamander->checksum->hashFile($path, array('SHA256', 'SHA512'))` |
+| Lua | `Salamander.checksum.hash_file(path, {'SHA256', 'SHA512'})` |
+
+An optional third argument carries `operation`, `status`, `target`, `totalDone`,
+`totalSize`, and `cancelPath`. When a native `operationProgress` session is
+active, the service updates its file and total bars and can display `status`.
+The result has `provider`, decimal-string `size`, a `hashes` object containing
+uppercase hexadecimal digests, and optional `sha256`/`sha512` convenience
+fields. Check `error == 0` before using a digest; `error` is a Win32 error code,
+with `1223` representing cancellation.
 
 `Salamander.fileOperations` has two groups. The original methods invoke
 Salamander's interactive commands for the current panel selection and do not
@@ -638,8 +667,8 @@ The assistant itself must return exactly one JSON object:
 Allowed capability names are exactly:
 
 ```text
-panels.read, panels.write, ui.dialogs, commands, file-operations, icons,
-storage, events, ai, clipboard, runtimes
+panels.read, panels.write, ui.dialogs, commands, file-operations, files.read,
+icons, storage, events, ai, clipboard, runtimes
 ```
 
 All eight effect keys are mandatory booleans. `capabilities` says which

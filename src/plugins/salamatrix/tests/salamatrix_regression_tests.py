@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require checksum facade parity and worker-thread host dispatch. | All runtime providers must expose identical hash options through the non-blocking service. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require per-call operation-progress defaults across runtimes. | Generated scripts and demos must hide transfer-only text only when requested. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require PNG icons to flow from SMX lookup into filesystem rows. | Extensions need a supported transport-safe item icon field. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require protected-read methods on every runtime worker. | Same Files and the other languages share one file-access contract. | | Grok 4.7 |
@@ -4137,6 +4138,49 @@ def main() -> int:
         require(worker, r"salamander\.files\.locks",
                 relative + " does not query file locks")
         require(worker, pattern, relative + " is missing the protected-read method")
+
+    checksum_workers = {
+        "src/plugins/javascriptruntime/runtime/salamatrix_worker.mjs":
+            (r"hashFile", "const checksum = {", "const icons = {"),
+        "src/plugins/pythonruntime/runtime/salamatrix_worker.py":
+            (r"hash_file", "class _Checksum:", "class _Icons:"),
+        "src/plugins/powershellruntime/runtime/salamatrix_worker.ps1":
+            (r"HashFile", "$checksum = [pscustomobject]@{}", "$application ="),
+        "src/plugins/phpruntime/runtime/salamatrix_worker.php":
+            (r"hashFile", "class SalamatrixChecksum {", "class SalamatrixIcons {"),
+        "src/plugins/luaruntime/runtime/salamatrix_worker.lua":
+            (r"hash_file", "local checksum = {}", "local icons = {}"),
+    }
+    checksum_options = ("operation", "status", "target", "totalDone", "totalSize", "cancelPath")
+    for relative, (method, start_marker, end_marker) in checksum_workers.items():
+        worker = read(relative)
+        start = worker.index(start_marker)
+        end = worker.index(end_marker, start + len(start_marker))
+        facade = worker[start:end]
+        require(facade, r"salamander\.checksum\.algorithms",
+                relative + " is missing checksum algorithm discovery")
+        require(facade, r"salamander\.checksum\.hashFile",
+                relative + " is missing the checksum host method")
+        require(facade, method, relative + " is missing its public checksum facade")
+        for option in checksum_options:
+            require(facade, option,
+                    relative + " does not forward checksum option " + option)
+
+    packages = read("src/plugins/salamatrix/salamatrix_packages.cpp")
+    require(packages,
+            r"backgroundChecksumHash\s*=\s*method == \"salamander\.checksum\.hashFile\"",
+            "checksum requests are still marshalled synchronously through the UI thread")
+    require(packages,
+            r"if \(StartsWith\(method, \"salamander\.checksum\.\"\)\)\s*return \"files\.read\"",
+            "checksum methods do not require the files.read capability")
+    if packages.count('if (method == "salamander.checksum.hashFile")') != 1:
+        fail("checksum hash dispatch must have exactly one implementation")
+    checksum_plugin = read("src/plugins/checksum/checksum.cpp")
+    require(checksum_plugin, r"SalamanderChecksumHashFileV1",
+            "Checksum does not export the shared hash service entry point")
+    require(checksum_plugin,
+            r"finalSize\.QuadPart != fileSize\.QuadPart",
+            "Checksum can report a digest for a file that changed size during hashing")
 
     require(
         read("src/refsclone.cpp") + read("src/worker.cpp"),

@@ -1,5 +1,7 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Normalize checksum service paths and reject files that change size. | Relative paths must work in both providers, and a partial hash must not be reported as a full-file digest. | | openrouter/openai/gpt-6-luna-pro |
 
 #include "precomp.h"
 #include "checksum.rh"
@@ -308,20 +310,25 @@ BYTE* ChecksumServiceDigest(SalamanderChecksumHashResultV1* result, int index)
 std::wstring ChecksumServiceIoPath(const wchar_t* path)
 {
     std::wstring value(path != NULL ? path : L"");
+    for (size_t index = 0; index < value.size(); ++index)
+    {
+        if (value[index] == L'/')
+            value[index] = L'\\';
+    }
     if (value.compare(0, 4, L"\\\\?\\") == 0)
         return value;
 
-    if (value.size() < 2 || value[1] != L':')
+    const BOOL uncPath = value.compare(0, 2, L"\\\\") == 0;
+    const BOOL absoluteDrivePath = value.size() >= 3 && value[1] == L':' &&
+                                   value[2] == L'\\';
+    if (!uncPath && !absoluteDrivePath)
     {
-        if (value.compare(0, 2, L"\\\\") != 0)
-        {
-            std::vector<wchar_t> fullPath(32768, L'\0');
-            const DWORD count = GetFullPathNameW(
-                value.c_str(), static_cast<DWORD>(fullPath.size()), &fullPath[0], NULL);
-            if (count == 0 || count >= fullPath.size())
-                return std::wstring();
-            value.assign(&fullPath[0], count);
-        }
+        std::vector<wchar_t> fullPath(32768, L'\0');
+        const DWORD count = GetFullPathNameW(
+            value.c_str(), static_cast<DWORD>(fullPath.size()), &fullPath[0], NULL);
+        if (count == 0 || count >= fullPath.size())
+            return std::wstring();
+        value.assign(&fullPath[0], count);
     }
 
     if (value.compare(0, 2, L"\\\\") == 0)
@@ -415,6 +422,19 @@ DWORD HashFileWithChecksumAlgorithms(
                 if (error == ERROR_SUCCESS && progress != NULL &&
                     !progress(progressContext, done, result->FileSize))
                     error = ERROR_CANCELLED;
+            }
+
+            if (error == ERROR_SUCCESS)
+            {
+                LARGE_INTEGER finalSize = {};
+                if (!GetFileSizeEx(file, &finalSize))
+                {
+                    error = GetLastError();
+                    if (error == ERROR_SUCCESS)
+                        error = ERROR_READ_FAULT;
+                }
+                else if (finalSize.QuadPart != fileSize.QuadPart)
+                    error = ERROR_FILE_INVALID;
             }
 
             if (error == ERROR_SUCCESS)

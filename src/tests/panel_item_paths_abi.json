@@ -2,6 +2,7 @@
   "_notice": "SPDX-FileCopyrightText: 2026 Samandarin Contributors; SPDX-License-Identifier: GPL-2.0-or-later; SPDX-FileCopyrightText: 2026 Open Samandarin Authors",
   "_changelog": [
     "| Date | Summary | Reason | Ticket | Model |",
+    "| 2026-12-03 | Pin the appended operation-progress status method. | The operation status extension must preserve the released plug-in vtable prefix. | https://github.com/KRtkovo-eu-AI/salamander/pull/912 | openrouter/openai/gpt-6-luna-pro |",
     "| 2026-12-03 | Pin the current append-only host API additions. | Same Files and the runtimes can use new host methods while the released vtable prefix stays frozen. | https://github.com/KRtkovo-eu-AI/salamander/pull/912 | openrouter/openai/gpt-6-luna-pro |",
     "| 2026-12-02 | Accept the appended path-operation methods on the general interface. | The released virtual prefix stays frozen while the current class body includes icon lookup and explicit paths. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |",
     "| 2026-11-06 | Pin exact integrated upstream SDK class bodies beside released ABI evidence. | Permit the reviewed appended operation method while retaining strict class hashes and released virtual prefixes. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |"
@@ -27,9 +28,9 @@
     }
   },
   "accepted_current": {
-    "source_commit": "f28bd4038126ba75adbe94f44a53d15af2876b61",
+    "source_commit": "478312a9b2c754b4169026d5e28abb6df09efb5d",
     "spl_gen_abstract_classes": {
-      "CSalamanderGeneralAbstract": "1869d93c46c90324ae62db10223ff6b93a5a3146c20bc8abb3a89453cab0183c"
+      "CSalamanderGeneralAbstract": "63db54ca638a9a1782eaf690ed8e71f06c6859b96d754ca211b8966097c06b0a"
     }
   }
 }

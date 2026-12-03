@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Verify the appended operation-progress status method in the current SDK body. | The ABI fixture now pins the current extension of the reviewed virtual prefix. | https://github.com/KRtkovo-eu-AI/salamander/pull/912 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Pin current append-only host API methods separately from the reviewed SDK body. | Keep CI passing while retaining exact released-prefix and current-class checks. | https://github.com/KRtkovo-eu-AI/salamander/pull/912 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-01 | Compile the FS viewer row enumerator in the native harness. | Exercise navigation after a failed image open. | https://github.com/KRtkovo-eu-AI/salamander/issues/895 | GPT-6 |
 # | 2026-11-29 | Include the FS viewer source SDK in the generated harness. | Compile the current host service dispatcher. | https://github.com/KRtkovo-eu-AI/salamander/pull/893 | gpt-6.2-sol |
@@ -36,7 +37,7 @@ def main():
     assert set(accepted['spl_gen_abstract_classes']) == set(classes)
     current = dict(accepted['spl_gen_abstract_classes'])
     accepted_current = abi['accepted_current']
-    assert accepted_current['source_commit'] == 'f28bd4038126ba75adbe94f44a53d15af2876b61'
+    assert accepted_current['source_commit'] == '478312a9b2c754b4169026d5e28abb6df09efb5d'
     assert set(accepted_current['spl_gen_abstract_classes']).issubset(classes)
     current.update(accepted_current['spl_gen_abstract_classes'])
     for name, expected in current.items():

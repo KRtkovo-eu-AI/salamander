@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Remove duplicate checksum dispatch and validate fallback file paths. | Keep the hash API single-entry and make its native provider handle relative and changing files consistently. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Render PNG row icons and configure progress status per session. | SMX icons display on file-system rows and scans can hide transfer-only text. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Dispatch the file-operation progress dialog. | An extension scan can use the copy dialog without the unpack progress window. | | Grok 4.7 |
 // | 2026-12-03 | Keep the file progress dialog alive during an extension action. | A search can report progress on the UI thread and read protected files through the host. | | Grok 4.7 |
@@ -6017,11 +6018,31 @@ struct ChecksumPluginService
 
 std::wstring ExtendedChecksumPath(const std::wstring& path)
 {
-    if (path.compare(0, 4, L"\\\\?\\") == 0)
-        return path;
-    if (path.compare(0, 2, L"\\\\") == 0)
-        return L"\\\\?\\UNC\\" + path.substr(2);
-    return L"\\\\?\\" + path;
+    std::wstring value(path);
+    for (size_t index = 0; index < value.size(); ++index)
+    {
+        if (value[index] == L'/')
+            value[index] = L'\\';
+    }
+    if (value.compare(0, 4, L"\\\\?\\") == 0)
+        return value;
+
+    const BOOL uncPath = value.compare(0, 2, L"\\\\") == 0;
+    const BOOL absoluteDrivePath = value.size() >= 3 && value[1] == L':' &&
+                                   value[2] == L'\\';
+    if (!uncPath && !absoluteDrivePath)
+    {
+        std::vector<wchar_t> fullPath(32768, L'\0');
+        const DWORD count = GetFullPathNameW(
+            value.c_str(), static_cast<DWORD>(fullPath.size()), &fullPath[0], NULL);
+        if (count == 0 || count >= fullPath.size())
+            return std::wstring();
+        value.assign(&fullPath[0], count);
+    }
+
+    if (value.compare(0, 2, L"\\\\") == 0)
+        return L"\\\\?\\UNC\\" + value.substr(2);
+    return L"\\\\?\\" + value;
 }
 
 struct ChecksumProgressContext
@@ -6189,6 +6210,19 @@ DWORD HashFileWithCng(const std::wstring& path, DWORD algorithms,
             if (error == ERROR_SUCCESS && progress != NULL &&
                 !progress(progressContext, done, result->FileSize))
                 error = ERROR_CANCELLED;
+        }
+
+        if (error == ERROR_SUCCESS)
+        {
+            LARGE_INTEGER finalSize = {};
+            if (!GetFileSizeEx(file, &finalSize))
+            {
+                error = GetLastError();
+                if (error == ERROR_SUCCESS)
+                    error = ERROR_READ_FAULT;
+            }
+            else if (finalSize.QuadPart != fileSize.QuadPart)
+                error = ERROR_FILE_INVALID;
         }
     }
     catch (const std::bad_alloc&)
@@ -7244,111 +7278,6 @@ BOOL WINAPI PackageManager::HostDispatch(
         response += std::string("],\"nextOffset\":") + std::to_string(nextOffset) +
                     ",\"more\":" + (error == ERROR_SUCCESS && nextOffset < total ? "true}" : "false}");
         return CopyResult(response, resultJson, resultCapacity, resultLength);
-    }
-    if (method == "salamander.checksum.algorithms")
-        return CopyResult(ChecksumAlgorithmsJson(), resultJson, resultCapacity, resultLength);
-    if (method == "salamander.checksum.hashFile")
-    {
-        std::string pathUtf8;
-        std::wstring path;
-        std::string rawAlgorithms;
-        const BOOL hasAlgorithms =
-            Runtime::Protocol::Json::FindRawMember(payloadJson, "algorithms", &rawAlgorithms) ||
-            Runtime::Protocol::Json::FindRawMember(payloadJson, "algorithm", &rawAlgorithms);
-        std::vector<std::string> requestedNames;
-        BOOL tooMany = FALSE;
-        DWORD error = ERROR_SUCCESS;
-        if (!Runtime::Protocol::Json::FindStringMember(payloadJson, "path", &pathUtf8) ||
-            pathUtf8.empty() || !PackageManager::ToWide(pathUtf8, &path) || path.empty())
-            error = ERROR_INVALID_PARAMETER;
-        else if (!hasAlgorithms)
-            requestedNames.push_back("SHA256");
-        else if (!CollectUtf8Values(payloadJson, "algorithms", "algorithm",
-                                    ChecksumHashCount, &requestedNames, &tooMany) ||
-                 tooMany)
-            error = ERROR_INVALID_PARAMETER;
-
-        std::vector<int> algorithms;
-        DWORD algorithmMask = 0;
-        for (size_t position = 0; position < requestedNames.size() && error == ERROR_SUCCESS;
-             ++position)
-        {
-            int index = -1;
-            if (!ParseChecksumHashName(requestedNames[position], &index))
-            {
-                error = ERROR_INVALID_PARAMETER;
-                break;
-            }
-            if ((algorithmMask & ChecksumHashMasks[index]) != 0)
-                continue;
-            algorithmMask |= ChecksumHashMasks[index];
-            algorithms.push_back(index);
-        }
-        if (error == ERROR_SUCCESS && algorithms.empty())
-            error = ERROR_INVALID_PARAMETER;
-
-        ChecksumPluginService checksumService;
-        const BOOL useChecksum = checksumService.Open();
-        const char* provider = useChecksum ? "checksum" : "native";
-        SalamanderChecksumHashResultV1 hashResult = {};
-        hashResult.StructSize = sizeof(hashResult);
-
-        if (error == ERROR_SUCCESS)
-        {
-            ChecksumProgressContext progress;
-            progress.General = owner->General;
-            progress.Progress = package->OperationProgress;
-            progress.Source = pathUtf8;
-            Runtime::Protocol::Json::FindStringMember(
-                payloadJson, "operation", &progress.Operation);
-            Runtime::Protocol::Json::FindStringMember(
-                payloadJson, "status", &progress.Status);
-            Runtime::Protocol::Json::FindStringMember(
-                payloadJson, "target", &progress.Target);
-            std::string cancelPathUtf8;
-            if (Runtime::Protocol::Json::FindStringMember(
-                    payloadJson, "cancelPath", &cancelPathUtf8) &&
-                !cancelPathUtf8.empty())
-                PackageManager::ToWide(cancelPathUtf8, &progress.CancelPath);
-            if (progress.Operation.empty())
-                progress.Operation = "Hashing";
-            if (progress.Status.empty())
-            {
-                progress.Status = "Hashing ";
-                for (size_t position = 0; position < algorithms.size(); ++position)
-                {
-                    if (position != 0)
-                        progress.Status += " + ";
-                    progress.Status += ChecksumHashNames[algorithms[position]];
-                }
-            }
-            auto quantity = [&](const char* name) -> unsigned __int64 {
-                LONGLONG value = 0;
-                if (!Runtime::Protocol::Json::FindInteger64Member(
-                        payloadJson, name, &value) || value < 0)
-                    return 0;
-                return static_cast<unsigned __int64>(value);
-            };
-            progress.TotalDone = quantity("totalDone");
-            progress.TotalSize = quantity("totalSize");
-
-            if (useChecksum)
-            {
-                error = checksumService.HashFile(
-                    path.c_str(), algorithmMask, &hashResult,
-                    ReportChecksumProgress, &progress);
-            }
-            else
-            {
-                error = HashFileWithCng(
-                    path, algorithmMask, &hashResult,
-                    ReportChecksumProgress, &progress);
-            }
-        }
-
-        return CopyResult(
-            ChecksumHashResultJson(error, provider, algorithms, hashResult),
-            resultJson, resultCapacity, resultLength);
     }
     if (method == "salamander.checksum.algorithms")
         return CopyResult(ChecksumAlgorithmsJson(), resultJson, resultCapacity, resultLength);

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Publish checksum and read-capability metadata in the complete API inventory. | The focused checksum topic also needs to appear in the assistant's general contract. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Describe per-session native operation progress. | Extensions can hide transfer-only status while existing calls retain the shown default. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Describe PNG icons on file-system items. | Extensions can pass Salamatrix icon lookup results straight to a panel row. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Describe file-system row updates and removals. | A refresh can change listed rows without appending a second copy. | | Grok 4.7 |
@@ -1126,7 +1127,19 @@ public:
             "\"Salamatrix.extensionManifest\":{\"schema\":2,\"schemaVersionAlias\":\"schemaVersion\",\"compatibleSchemaVersions\":[1,2],\"fields\":[\"id\",\"name\",\"version\",\"description\",\"runtime\",\"entryPoint\",\"web\",\"security\",\"capabilities\",\"commands\",\"viewers\",\"fileSystems\"],\"commandFields\":[\"id\",\"title\",\"handler\",\"path\",\"menu\",\"placement\",\"contextMenu\",\"toolbar\",\"toolbarMenu\",\"requires\"],\"fileSystemFields\":[\"id\",\"name\",\"listHandler\",\"openHandler\",\"icon\",\"iconDark\",\"defaultFileIcon\",\"refreshIntervalMs\",\"refreshDepth\",\"refreshPaths\",\"rootItems\",\"columns\",\"actions\"],\"fileSystemRootItemsSemantics\":\"Optional directory-only items rendered synchronously at the provider root without starting a runtime worker.\",\"commandPathSemantics\":\"A path-only command changes the active panel directly without starting a runtime worker, requires panels.write, and cannot also declare handler.\"},"
             "\"Salamander.ai\":{\"methods\":[\"generate\",\"preview\",\"api\"],"
             "\"requestFields\":[\"prompt\",\"context\",\"provider\","
-            "\"runtime\",\"existingScript\",\"feedback\"]}},"
+            "\"runtime\",\"existingScript\",\"feedback\"]},"
+            "\"Salamander.checksum\":{\"capability\":\"files.read\","
+            "\"methods\":{\"algorithms\":{\"arguments\":[],"
+            "\"resultFields\":[\"provider\",\"algorithms\"]},"
+            "\"hashFile\":{\"arguments\":[\"path\",\"algorithms=['SHA256']\","
+            "\"operation?\",\"status?\",\"target?\",\"totalDone?\","
+            "\"totalSize?\",\"cancelPath?\"],\"resultFields\":[\"ok\","
+            "\"error\",\"provider\",\"size\",\"hashes\",\"sha256?\","
+            "\"sha512?\"],\"supportedAlgorithms\":[\"CRC32\",\"MD5\","
+            "\"SHA1\",\"SHA256\",\"SHA512\"],\"fallbackAlgorithms\":["
+            "\"SHA256\",\"SHA512\"],\"semantics\":\"Uses the loaded Checksum "
+            "plug-in when available; native fallback supports SHA256 and SHA512. "
+            "All requested hashes consume one sequential read on a worker thread.\"}}}},"
             "\"assistantOutput\":{\"required\":[\"title\",\"description\",\"capabilities\",\"estimatedEffects\",\"canImplement\",\"script\"],\"optional\":[\"runtime\",\"missingCapabilities\"]}}";
     }
 
@@ -1155,6 +1168,22 @@ private:
         ApiDescriptionCache = GetStaticApiDescription();
         if (ApiDescriptionCache.empty())
             return;
+
+        // Keep the manifest capability list aligned with the capability checks
+        // enforced by the host, including files.read for the checksum service.
+        const std::string extensionManifestMarker =
+            "\"Salamatrix.extensionManifest\":{";
+        const size_t extensionManifestPosition =
+            ApiDescriptionCache.find(extensionManifestMarker);
+        if (extensionManifestPosition != std::string::npos)
+        {
+            ApiDescriptionCache.insert(
+                extensionManifestPosition + extensionManifestMarker.size(),
+                "\"capabilityValues\":[\"panels.read\",\"panels.write\","
+                "\"ui.dialogs\",\"commands\",\"file-operations\","
+                "\"files.read\",\"icons\",\"file-system\",\"storage\","
+                "\"events\",\"ai\",\"clipboard\",\"runtimes\"],");
+        }
 
         const size_t rootBrace = ApiDescriptionCache.size() - 1;
         std::string generated;

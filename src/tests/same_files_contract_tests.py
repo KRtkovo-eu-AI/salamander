@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Match contracts to the checksum provider facade and null-progress behavior. | The scanner receives the host API through a closure and can run without a native progress session. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require full-file dual hashing in one pass. | Avoid edge sampling and repeated reads while rejecting same-size non-matches. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require per-extension hidden operation status and PNG row icons. | Same Files hides transfer-only text and publishes Salamatrix native icons. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require a flat duplicate list and a sampled hash. | The panel must show every copy, and a shared prefix must not count as the same file. | | Grok 4.7 |
@@ -80,13 +81,17 @@ def main():
     require(main_script,
             "OperationProgress([string]$Text.searchTitle, $true)",
             "Same Files must show its operation-specific status in the native dialog")
-    require(main_script, "checksum.HashFile",
+    require(main_script, "$checksumApi.HashFile",
             "Same Files must use the Salamatrix Checksum capability for candidate hashes")
+    require(main_script, "$hashProvider = {",
+            "Same Files must pass the checksum provider into its scanner")
+    require(main_script, "@('SHA256', 'SHA512')",
+            "Same Files must request both full-content digests")
     require(main_script, "cancelPath = $cancelPath",
             "the native hash worker must observe the Same Files stop flag")
     require(main_script, "pause.flag",
             "pause in the progress dialog must reach the scanner")
-    require(main_script, "if ($null -eq $progress) { return }",
+    require(main_script, "if ($null -eq $Progress) { return $true }",
             "a missing progress dialog must not block the panel")
     require(main_script, "BeginElevatedRead",
             "protected files must use one elevated read")
