@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-04 | Document single-frame RAW prefetch. | Describe the installed WIC codec requirement. | | gpt-6.2-sol |
 | 2026-11-21 | Measure lookahead past damaged images at 512 MiB. | Verify that failed preparations leave room for the next usable image. | | gpt-6.2-sol |
 | 2026-11-21 | Retest read-ahead and immediate reversal at 512 MiB. | Verify that both fit after compacting the cache. | | gpt-6.2-sol |
 | 2026-11-21 | Measure rapid reversals after retaining the displayed image. | Quantify the latency improvement and budget tradeoff. | | gpt-6.2-sol |
@@ -32,7 +33,9 @@ The slider sets a shared budget across PictView windows. The 64-bit levels are
 768 MiB. Level 2 is the default. The dialog shows the limit per direction and
 example capacities for 12, 24 and 48 MP images across both directions.
 
-The worker handles local JPEG, PNG and single-page TIFF images decoded by WIC.
+The worker handles local JPEG, PNG, single-page TIFF and single-frame RAW
+images decoded directly by WIC. RAW preparation requires a WIC codec that
+can open the specific file and uses the same preferred decoder as ordinary viewing.
 The file size limit is 128 MiB. A candidate's dimensions, display size and
 encoded size determine its estimated working memory before decoding. Retained
 entries are charged for their pixel buffers and bitmaps. Codec-internal

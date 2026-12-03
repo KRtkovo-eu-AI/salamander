@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Include cacheable RAW opens when watching for slow prefetch. | Detect contention while browsing WIC RAW images. | | gpt-6.2-sol |
 // | 2026-11-21 | Offer to disable prefetch after a faster quiet open. | Detect contention during navigation on slower local drives. | | gpt-6.2-sol |
 // | 2026-11-21 | Look past unreadable candidates in each prefetch direction. | Keep damaged files from using up the configured lookahead. | | gpt-6.2-sol |
 // | 2026-11-21 | Charge parked images after dropping redundant bitmaps. | Fit more background preparation beside the last displayed frame. | | gpt-6.2-sol |
@@ -1084,8 +1085,7 @@ BOOL CRendererWindow::OpenFile(LPCTSTR name, int showCmd, HBITMAP hBmp, bool nav
     const ULONGLONG openStart = measurePrefetch ? GetTickCount64() : 0;
     const ULONGLONG activityAtOpen = measurePrefetch ? PrefetchActivity.load() : 0;
     code = AutoOrientationPrepared ? PVC_OK : PVW32DLL.PVOpenImageEx(&PVHandle, &oiei, &pvii, sizeof(pvii));
-    if (measurePrefetch && code == PVC_OK && pvii.NumOfImages == 1 && !(pvii.Flags & PVFF_IMAGESEQUENCE) &&
-        (pvii.Format == PVF_JPG || pvii.Format == PVF_PNG || pvii.Format == PVF_TIFF))
+    if (measurePrefetch && code == PVC_OK && Backend::CanParkPrefetch(PVHandle))
     {
         using namespace PictView::PrefetchHealth;
         const auto drive = DisplayedPrefetch->drive;

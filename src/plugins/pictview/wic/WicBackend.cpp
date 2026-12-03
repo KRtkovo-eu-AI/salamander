@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Prepare single-frame RAW images with their normal WIC decoder. | Reuse the full displayed raster and preserve RAW metadata. | | gpt-6.2-sol |
 // | 2026-12-03 | Identify RAW frames and select larger DNG images for viewing. | Expose readable camera metadata and avoid displaying a reduced DNG preview. | | GPT-6 (Codex) |
 // | 2026-11-21 | Drop the duplicate opaque bitmap when caching. | Leave more space for preparing the next image. | | gpt-6.2-sol |
 // | 2026-11-21 | Detach displayed still images without copying their pixels. | Make immediate return reuse the existing bitmap. | | gpt-6.2-sol |
@@ -4762,6 +4763,11 @@ DWORD MapFormatToPvFormat(const GUID& container)
     return PVF_BMP;
 }
 
+bool IsPrefetchFormat(DWORD format)
+{
+    return format == PVF_JPG || format == PVF_PNG || format == PVF_TIFF || format == PVF_RAW;
+}
+
 HRESULT CollectFrames(Backend& backend, IWICBitmapDecoder* decoder, ImageHandle& handle)
 {
     UINT frameCount = 0;
@@ -5170,6 +5176,18 @@ HRESULT OpenFirstWicFrame(Backend& backend, IWICBitmapDecoder* decoder, ImageHan
     if (FAILED(hr))
         return hr;
     return handle.frames.empty() ? WINCODEC_ERR_FRAMEMISSING : DecodeFrame(handle, 0);
+}
+
+void EnsureRawExifFlag(ImageHandle& handle)
+{
+    if (handle.baseInfo.Format != PVF_RAW || (handle.baseInfo.Flags & PVFF_EXIF) ||
+        (handle.openFlags & (PVOF_THUMBNAIL | PVFF_FAST)) || !InitEXIF(nullptr, TRUE))
+        return;
+
+    const auto hasMetadata =
+        reinterpret_cast<EXIFHASRAWMETADATAW>(GetProcAddress(EXIFLibrary, "EXIFHasRawMetadataW"));
+    if (hasMetadata && hasMetadata(handle.fileName.c_str()))
+        handle.baseInfo.Flags |= PVFF_EXIF;
 }
 
 PVCODE DrawFrame(ImageHandle& handle, FrameData& frame, HDC dc, int x, int y, LPRECT rect)
@@ -6876,14 +6894,7 @@ PVCODE WINAPI Backend::sPVOpenImageEx(LPPVHandle* Img, LPPVOpenImageExInfo pOpen
         }
     }
 
-    if (image->baseInfo.Format == PVF_RAW && !(image->baseInfo.Flags & PVFF_EXIF) &&
-        !(image->openFlags & (PVOF_THUMBNAIL | PVFF_FAST)) && InitEXIF(nullptr, TRUE))
-    {
-        const auto hasMetadata =
-            reinterpret_cast<EXIFHASRAWMETADATAW>(GetProcAddress(EXIFLibrary, "EXIFHasRawMetadataW"));
-        if (hasMetadata && hasMetadata(image->fileName.c_str()))
-            image->baseInfo.Flags |= PVFF_EXIF;
-    }
+    EnsureRawExifFlag(*image);
 
     if (pImgInfo)
     {
@@ -6913,27 +6924,37 @@ Backend::PreparedImage Backend::DecodeForPrefetch(const std::wstring& path, PVIm
     if (FAILED(CreateDecoder(*this, widePath, &decoder)) || !decoder)
         return image;
 
+    {
+        // Use the same preferred image as the foreground, including when
+        // the DNG decoder exposes a reduced preview. Leave fallbacks to open.
+        ComPtr<IWICBitmapDecoder> fallback;
+        ChooseDngViewerDecoders(Factory(), widePath, decoder, fallback);
+    }
+
     GUID container{};
     UINT count = 0, width = 0, height = 0;
     ComPtr<IWICBitmapFrameDecode> first;
-    if (FAILED(decoder->GetContainerFormat(&container)) ||
-        (container != GUID_ContainerFormatJpeg && container != GUID_ContainerFormatPng &&
-         container != GUID_ContainerFormatTiff) ||
-        FAILED(decoder->GetFrameCount(&count)) || count != 1 ||
+    if (FAILED(decoder->GetContainerFormat(&container)))
+        return image;
+    const DWORD format = MapFormatToPvFormat(container);
+    if (!IsPrefetchFormat(format) || FAILED(decoder->GetFrameCount(&count)) || count != 1 ||
         FAILED(decoder->GetFrame(0, &first)) || !first || FAILED(first->GetSize(&width, &height)) ||
         !width || !height)
         return image;
 
-    // Check both possible display shapes before reading the raster.
+    // RAW keeps the orientation produced by its WIC codec in both open paths.
+    // It does not need the extra full-size buffer for PictView's EXIF rotation.
+    const bool mayRotate = format != PVF_RAW;
+    using namespace PictView::PrefetchBudget;
     const auto pixels = static_cast<ULONGLONG>(width) * height;
-    if (pixels > budgetBytes / 20)
+    if (pixels > budgetBytes / WorkingBytesPerPixel(mayRotate))
         return image;
     UINT normalWidth, normalHeight, rotatedWidth, rotatedHeight;
     FitToViewport(width, height, viewportWidth, viewportHeight, normalWidth, normalHeight);
     FitToViewport(height, width, viewportWidth, viewportHeight, rotatedWidth, rotatedHeight);
     const auto displayPixels = std::max(static_cast<ULONGLONG>(normalWidth) * normalHeight,
                                         static_cast<ULONGLONG>(rotatedWidth) * rotatedHeight);
-    if (!reserve(reservation, PictView::PrefetchBudget::WorkingBytes(pixels, displayPixels, fileBytes)))
+    if (!reserve(reservation, WorkingBytes(pixels, displayPixels, fileBytes, mayRotate)))
         return image;
 
     auto owned = std::make_unique<ImageHandle>();
@@ -6941,10 +6962,13 @@ Backend::PreparedImage Backend::DecodeForPrefetch(const std::wstring& path, PVIm
     image.reset(owned.release());
     handle.backend = this;
     handle.fileName = std::move(widePath);
-    if (FAILED(CollectFrames(*this, decoder.Get(), handle)) ||
-        (handle.baseInfo.Flags & PVFF_IMAGESEQUENCE) ||
-        FAILED(DecodeFrame(handle, 0)) ||
-        PopulateImageInfo(handle, &info, sizeof(info), false, 0, 0) != PVC_OK ||
+    if (FAILED(OpenFirstWicFrame(*this, decoder.Get(), handle)))
+    {
+        image.reset();
+        return image;
+    }
+    EnsureRawExifFlag(handle);
+    if (!CanParkPrefetch(image.get()) || PopulateImageInfo(handle, &info, sizeof(info), false, 0, 0) != PVC_OK ||
         (info.HorDPI && info.VerDPI && info.HorDPI != info.VerDPI))
         image.reset();
     return image;
@@ -6994,8 +7018,7 @@ bool Backend::CanParkPrefetch(LPPVHandle image)
     return handle && !handle->fileName.empty() && !HandleHasInteractivePreview(*handle) &&
            handle->frames.size() == 1 && handle->frames[0].decoded &&
            !(handle->baseInfo.Flags & PVFF_IMAGESEQUENCE) &&
-           (handle->baseInfo.Format == PVF_JPG || handle->baseInfo.Format == PVF_PNG ||
-            handle->baseInfo.Format == PVF_TIFF);
+           IsPrefetchFormat(handle->baseInfo.Format);
 }
 
 Backend::PreparedImage Backend::ParkPrefetch(LPPVHandle image)
