@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Fall back to the hex viewer if the wrap index exceeds available storage. | Keep the document open when a long line exhausts index memory. | https://github.com/KRtkovo-eu-AI/salamander/issues/894 | GPT-6 |
 | 2026-12-03 | Index plain UTF-8 wrap rows in blocks and reuse their offsets for navigation. | Opening a long logical line repeatedly shaped overlapping text. | https://github.com/KRtkovo-eu-AI/salamander/issues/894 | GPT-6 |
 | 2026-11-28 | Route viewer keys through its custom menu bar. | Alt mnemonics and F10 were missing from the viewer message loop. | https://github.com/KRtkovo-eu-AI/salamander/issues/862 | openrouter/openai/gpt-6-luna-pro |
 | 2026-11-25 | Open a protected document and record its report source together. | Viewer startup keeps the approved bytes and the plug-in that produced the report. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
@@ -19,6 +20,8 @@
 #include "viewerpath.h"
 
 #include <algorithm>
+#include <new>
+#include <stdexcept>
 #include <string>
 #include <usp10.h>
 
@@ -2093,48 +2096,68 @@ CViewerWindow::FindSeekBefore(__int64 seek, int lines, BOOL& fatalErr, __int64* 
 void CViewerWindow::ReleaseDecodedWrapRowStarts()
 {
     DecodedWrapCacheLineBegin = -1;
-    std::vector<__int64>().swap(DecodedWrapRowStarts);
+    DecodedWrapRowStarts.clear();
+    DecodedWrapRowStarts.shrink_to_fit();
 }
 
 BOOL CViewerWindow::BuildDecodedWrapRowStarts(HANDLE* hFile, __int64 logicalBegin, BOOL& fatalErr)
 {
     fatalErr = FALSE;
+    if (ExitTextMode)
+        return FALSE;
     if (DecodedWrapCacheLineBegin == logicalBegin)
         return TRUE;
 
     DecodedWrapCacheLineBegin = -1;
     DecodedWrapRowStarts.clear();
-    DecodedWrapRowStarts.push_back(logicalBegin);
-    int columns = max(1, (Width - GetTextLeft()) / CharWidth);
-    __int64 rowStart = logicalBegin;
-    while (rowStart < FileSize)
+    try
     {
-        if (TextEncoding == Salamander::Unicode::BomEncoding::Utf8)
+        DecodedWrapRowStarts.push_back(logicalBegin);
+        int columns = max(1, (Width - GetTextLeft()) / CharWidth);
+        __int64 rowStart = logicalBegin;
+        while (rowStart < FileSize)
         {
-            if (Prepare(hFile, rowStart, 1, fatalErr) <= 0 || fatalErr)
-                return FALSE;
-            const BYTE* bytes = Buffer + (rowStart - Seek);
-            Salamander::Unicode::AppendPlainUtf8WrapRows(bytes, (size_t)((Buffer + Loaded) - bytes),
-                                                        columns, DecodedWrapRowStarts);
-            rowStart = DecodedWrapRowStarts.back();
-        }
+            if (TextEncoding == Salamander::Unicode::BomEncoding::Utf8)
+            {
+                if (Prepare(hFile, rowStart, 1, fatalErr) <= 0 || fatalErr)
+                    return FALSE;
+                const BYTE* bytes = Buffer + (rowStart - Seek);
+                Salamander::Unicode::AppendPlainUtf8WrapRows(bytes, (size_t)((Buffer + Loaded) - bytes),
+                                                            columns, DecodedWrapRowStarts);
+                rowStart = DecodedWrapRowStarts.back();
+            }
 
-        Salamander::Unicode::DecodedRun row;
-        __int64 rowEnd = rowStart;
-        __int64 nextRow = rowStart;
-        BOOL eol = FALSE;
-        BOOL wrapped = FALSE;
-        int eolBytes = 0;
-        if (!ReadDecodedTextLine(hFile, rowStart, columns, row, rowEnd, nextRow, eol, wrapped, eolBytes, fatalErr) ||
-            fatalErr || ExitTextMode)
-            return FALSE;
-        if (!wrapped || nextRow <= rowStart || nextRow >= FileSize)
-            break;
-        rowStart = nextRow;
-        DecodedWrapRowStarts.push_back(rowStart);
+            Salamander::Unicode::DecodedRun row;
+            __int64 rowEnd = rowStart;
+            __int64 nextRow = rowStart;
+            BOOL eol = FALSE;
+            BOOL wrapped = FALSE;
+            int eolBytes = 0;
+            if (!ReadDecodedTextLine(hFile, rowStart, columns, row, rowEnd, nextRow, eol, wrapped, eolBytes, fatalErr) ||
+                fatalErr || ExitTextMode)
+                return FALSE;
+            if (!wrapped || nextRow <= rowStart || nextRow >= FileSize)
+                break;
+            rowStart = nextRow;
+            DecodedWrapRowStarts.push_back(rowStart);
+        }
+        DecodedWrapCacheLineBegin = logicalBegin;
+        return TRUE;
     }
-    DecodedWrapCacheLineBegin = logicalBegin;
-    return TRUE;
+    catch (const std::bad_alloc&)
+    {
+        // Continue in hex when the next block of rows cannot be allocated.
+    }
+    catch (const std::length_error&)
+    {
+        // The container can also reach max_size() before the allocator runs.
+    }
+    ReleaseDecodedWrapRowStarts();
+    CanSwitchQuietlyToHex = FALSE;
+    ExitTextMode = TRUE;
+    ReleaseMouseDrag();
+    PostMessage(HWindow, WM_COMMAND, CM_TO_HEX, 0);
+    return FALSE;
 }
 
 __int64
