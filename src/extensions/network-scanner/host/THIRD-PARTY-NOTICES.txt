@@ -1,4 +1,5 @@
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Launch the official KillerScan window on request. | The viewer uses that application and still does not copy it into the repository. | | Grok 4.7 |
 # | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
 # | 2026-12-02 | Record KillerScan.Engine and System.Text.Json notices. | Ship the MPL engine with the Network Scanner host. | | Grok 4.7 |
 Network Scanner host
@@ -8,8 +9,10 @@ SPDX-License-Identifier: GPL-2.0-or-later
 This program is the Open Samandarin host for local network discovery. It is a
 separate work from KillerScan.Engine and is licensed under GPL-2.0-or-later.
 On request it calls the engine speed test and the engine vendor-database
-refresh. It does not include the GPLv3 KillerScan desktop application, its
-terminal, or its update check.
+refresh. Opening a network in the viewer launches the official KillerScan
+window. That GPLv3 application is downloaded only when the user asks and is
+not copied into this repository; its terminal and update check stay in the
+upstream project.
 
 KillerScan.Engine 1.9.9
 Copyright (c) 2026 Steve the Killer

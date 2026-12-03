@@ -1,5 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Let a file system opt into delete and import. | Windows Fonts installs dropped font files and uninstalls with a Salamatrix confirmation. | | Grok 4.7 |
 
 /*
     Salamatrix Framework for Open Salamander
@@ -124,6 +127,10 @@ struct CExtensionManifestFileSystem
     std::string Name;
     std::string ListHandler;
     std::string OpenHandler;
+    // Optional handlers. Delete is the panel Delete key. Import receives files
+    // copied or dropped from a disk panel. Empty means the service stays off.
+    std::string DeleteHandler;
+    std::string ImportHandler;
     std::string Icon;
     std::string IconDark;
     std::string DefaultFileIcon;

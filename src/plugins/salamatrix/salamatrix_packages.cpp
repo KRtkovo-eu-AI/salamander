@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Accept delete and disk import when a manifest asks for them. | Windows Fonts can install a dropped font and uninstall with its own Yes/No dialog. | | Grok 4.7 |
 // | 2026-12-03 | Update listed file-system rows in place. | A refresh replaces changed rows and adds or removes only the difference. | | Grok 4.7 |
 // | 2026-12-03 | Publish file-system rows while the listing handler is still running. | A large folder stayed blank until the worker returned every item at once. | | Grok 4.7 |
 // | 2026-12-02 | Convert path lists inside the package manager. | The wide conversion helper is private, so the host dispatch calls it directly. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -29,6 +30,11 @@
 #include <algorithm>
 #include <memory>
 #include <sstream>
+
+#ifndef DROPEFFECT_COPY
+#define DROPEFFECT_COPY 1
+#define DROPEFFECT_MOVE 2
+#endif
 
 namespace Salamatrix
 {
@@ -2444,14 +2450,228 @@ public:
                 static_cast<DWORD>(refreshInterval), this, 1);
     }
     virtual void WINAPI ReleaseObject(HWND parent) { UNREFERENCED_PARAMETER(parent); }
+    const CExtensionManifestFileSystem* FindFileSystem(
+        const std::string& userPath, std::string* packageId,
+        std::string* fileSystemId) const
+    {
+        if (packageId != NULL)
+            packageId->clear();
+        if (fileSystemId != NULL)
+            fileSystemId->clear();
+        std::string text = userPath;
+        const size_t colon = text.find(':');
+        if (colon != std::string::npos)
+            text.erase(0, colon + 1);
+        while (!text.empty() && (text[0] == '\\' || text[0] == '/'))
+            text.erase(text.begin());
+        if (Owner == NULL)
+            return NULL;
+        for (size_t packageIndex = 0; packageIndex < Owner->Packages.size(); ++packageIndex)
+        {
+            Package* package = Owner->Packages[packageIndex];
+            if (package == NULL)
+                continue;
+            for (size_t fileSystemIndex = 0;
+                 fileSystemIndex < package->Manifest.FileSystems.size(); ++fileSystemIndex)
+            {
+                const CExtensionManifestFileSystem& fileSystem =
+                    package->Manifest.FileSystems[fileSystemIndex];
+                const std::string provider = package->Id + "!" + fileSystem.Id;
+                const BOOL matches = _stricmp(text.c_str(), provider.c_str()) == 0 ||
+                    (text.size() > provider.size() &&
+                     (text[provider.size()] == '\\' || text[provider.size()] == '/') &&
+                     _strnicmp(text.c_str(), provider.c_str(), provider.size()) == 0);
+                if (!matches)
+                    continue;
+                if (packageId != NULL)
+                    *packageId = package->Id;
+                if (fileSystemId != NULL)
+                    *fileSystemId = fileSystem.Id;
+                return &package->Manifest.FileSystems[fileSystemIndex];
+            }
+        }
+        return NULL;
+    }
+
+    const CExtensionManifestFileSystem::Action* FindHandlerAction(
+        const CExtensionManifestFileSystem* fileSystem, const std::string& handler) const
+    {
+        if (fileSystem == NULL || handler.empty())
+            return NULL;
+        for (size_t index = 0; index < fileSystem->Actions.size(); ++index)
+        {
+            const CExtensionManifestFileSystem::Action& action = fileSystem->Actions[index];
+            if (!action.Separator &&
+                _stricmp(action.Handler.c_str(), handler.c_str()) == 0)
+                return &fileSystem->Actions[index];
+        }
+        return NULL;
+    }
+
+    void AppendJsonBool(std::string* invocation, const char* name, bool value) const
+    {
+        if (invocation == NULL || invocation->empty() || invocation->back() != '}' || name == NULL)
+            return;
+        invocation->pop_back();
+        *invocation += ",\"";
+        *invocation += name;
+        *invocation += "\":";
+        *invocation += value ? "true}" : "false}";
+    }
+
+    void AppendJsonStringList(
+        std::string* invocation, const char* name,
+        const std::vector<std::string>& values, std::wstring* listFile) const
+    {
+        if (invocation == NULL || invocation->empty() || invocation->back() != '}' || name == NULL)
+            return;
+        invocation->pop_back();
+        std::string encoded;
+        for (size_t index = 0; index < values.size(); ++index)
+        {
+            if (index != 0)
+                encoded += ",";
+            encoded += "\"";
+            encoded += JsonEscape(values[index].c_str());
+            encoded += "\"";
+        }
+        if (encoded.size() <= 12000)
+        {
+            *invocation += ",\"";
+            *invocation += name;
+            *invocation += "\":[";
+            *invocation += encoded;
+            *invocation += "]}";
+            return;
+        }
+        wchar_t directory[MAX_PATH];
+        wchar_t fileName[MAX_PATH];
+        std::string utf8Path;
+        if (GetTempPathW(MAX_PATH, directory) == 0 ||
+            GetTempFileNameW(directory, L"smf", 0, fileName) == 0 ||
+            !PackageManager::ToUtf8(fileName, &utf8Path))
+        {
+            *invocation += "}";
+            return;
+        }
+        std::string body;
+        for (size_t index = 0; index < values.size(); ++index)
+        {
+            body += values[index];
+            body += "\n";
+        }
+        HANDLE file = CreateFileW(
+            fileName, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, NULL);
+        if (file == INVALID_HANDLE_VALUE)
+        {
+            *invocation += "}";
+            return;
+        }
+        DWORD written = 0;
+        const BOOL stored = body.empty() || WriteFile(
+            file, body.data(), static_cast<DWORD>(body.size()), &written, NULL);
+        CloseHandle(file);
+        if (!stored)
+        {
+            DeleteFileW(fileName);
+            *invocation += "}";
+            return;
+        }
+        if (listFile != NULL)
+            *listFile = fileName;
+        *invocation += ",\"";
+        *invocation += name;
+        *invocation += "List\":\"";
+        *invocation += JsonEscape(utf8Path.c_str());
+        *invocation += "\"}";
+    }
+
+    void CollectSelectedItemIds(int panel, std::vector<std::string>* ids) const
+    {
+        if (ids == NULL)
+            return;
+        ids->clear();
+        if (SalamanderGeneral == NULL)
+            return;
+        int isDir = 0;
+        int index = 0;
+        const CFileData* file = NULL;
+        while ((file = SalamanderGeneral->GetPanelSelectedItem(panel, &index, &isDir)) != NULL)
+        {
+            if (file->PluginData == 0 || file->PluginData == static_cast<DWORD_PTR>(-1))
+                continue;
+            const SalamatrixFileSystemItemData* data =
+                reinterpret_cast<const SalamatrixFileSystemItemData*>(file->PluginData);
+            if (data != NULL && !data->Item.Id.empty())
+                ids->push_back(data->Item.Id);
+            if (ids->size() >= 256)
+                break;
+        }
+        if (!ids->empty())
+            return;
+        file = SalamanderGeneral->GetPanelFocusedItem(panel, &isDir);
+        if (file == NULL || file->PluginData == 0 ||
+            file->PluginData == static_cast<DWORD_PTR>(-1))
+            return;
+        const SalamatrixFileSystemItemData* data =
+            reinterpret_cast<const SalamatrixFileSystemItemData*>(file->PluginData);
+        if (data != NULL && !data->Item.Id.empty())
+            ids->push_back(data->Item.Id);
+    }
+
+    void CollectDiskSources(
+        HWND parent, const char* sourcePath, SalEnumSelection2 next, void* nextParam,
+        std::vector<std::string>* sources) const
+    {
+        if (sources == NULL || next == NULL)
+            return;
+        sources->clear();
+        next(parent, -1, NULL, NULL, NULL, NULL, NULL, nextParam, NULL);
+        int error = SALENUM_SUCCESS;
+        for (;;)
+        {
+            BOOL isDir = FALSE;
+            const char* name = next(
+                parent, 1, NULL, &isDir, NULL, NULL, NULL, nextParam, &error);
+            if (name == NULL || error == SALENUM_CANCEL)
+                break;
+            if (isDir || name[0] == '\0')
+                continue;
+            const BOOL absolute =
+                name[0] == '\\' || name[0] == '/' ||
+                (((name[0] >= 'A' && name[0] <= 'Z') || (name[0] >= 'a' && name[0] <= 'z')) &&
+                 name[1] == ':');
+            std::string full;
+            if (!absolute && sourcePath != NULL)
+            {
+                full = sourcePath;
+                if (!full.empty() && full.back() != '\\' && full.back() != '/')
+                    full += "\\";
+            }
+            full += name;
+            sources->push_back(full);
+            if (sources->size() >= 256)
+                break;
+        }
+    }
+
     virtual DWORD WINAPI GetSupportedServices()
     {
-        return FS_SERVICE_CONTEXTMENU | FS_SERVICE_GETFSICON |
-               FS_SERVICE_VIEWFILE |
-               FS_SERVICE_GETNEXTDIRLINEHOTPATH |
-               FS_SERVICE_GETPATHFORMAINWNDTITLE |
-               FS_SERVICE_NO_REFRESH_WAIT_CURSOR |
-               FS_SERVICE_INCREMENTAL_REFRESH;
+        DWORD services = FS_SERVICE_CONTEXTMENU | FS_SERVICE_GETFSICON |
+                         FS_SERVICE_VIEWFILE |
+                         FS_SERVICE_GETNEXTDIRLINEHOTPATH |
+                         FS_SERVICE_GETPATHFORMAINWNDTITLE |
+                         FS_SERVICE_NO_REFRESH_WAIT_CURSOR |
+                         FS_SERVICE_INCREMENTAL_REFRESH;
+        std::string packageId;
+        std::string fileSystemId;
+        const CExtensionManifestFileSystem* fileSystem =
+            FindFileSystem(Path, &packageId, &fileSystemId);
+        if (fileSystem != NULL && !fileSystem->DeleteHandler.empty())
+            services |= FS_SERVICE_DELETE;
+        if (fileSystem != NULL && !fileSystem->ImportHandler.empty())
+            services |= FS_SERVICE_COPYFROMDISKTOFS | FS_SERVICE_MOVEFROMDISKTOFS;
+        return services;
     }
     virtual BOOL WINAPI UpdateFileSystemItem(CFileData* target, const CFileData* source,
                                              BOOL isDir, BOOL* reloadIcon)
@@ -2588,11 +2808,94 @@ public:
     virtual void WINAPI ViewFile(const char* fsName, HWND parent, CSalamanderForViewFileOnFSAbstract* salamander, CFileData& file)
     { if (IsShuttingDown()) return; UNREFERENCED_PARAMETER(fsName); UNREFERENCED_PARAMETER(parent); UNREFERENCED_PARAMETER(salamander); ExecuteDefault(file, SalamanderGeneral->GetSourcePanel()); }
     virtual BOOL WINAPI Delete(const char* fsName, int mode, HWND parent, int panel, int selectedFiles, int selectedDirs, BOOL& cancelOrError)
-    { UNREFERENCED_PARAMETER(fsName); UNREFERENCED_PARAMETER(mode); UNREFERENCED_PARAMETER(parent); UNREFERENCED_PARAMETER(panel); UNREFERENCED_PARAMETER(selectedFiles); UNREFERENCED_PARAMETER(selectedDirs); cancelOrError = FALSE; return FALSE; }
+    {
+        UNREFERENCED_PARAMETER(fsName);
+        UNREFERENCED_PARAMETER(selectedFiles);
+        UNREFERENCED_PARAMETER(selectedDirs);
+        // The extension shows the Salamatrix Yes/No dialog itself. Returning
+        // here without asking Salamander for its standard confirm avoids a
+        // second prompt. Mode 2 is that standard follow-up and is not used.
+        cancelOrError = TRUE;
+        if (IsShuttingDown() || mode != 1 || Owner == NULL)
+            return TRUE;
+        std::string packageId;
+        std::string fileSystemId;
+        const CExtensionManifestFileSystem* fileSystem =
+            FindFileSystem(Path, &packageId, &fileSystemId);
+        const CExtensionManifestFileSystem::Action* action = fileSystem == NULL
+            ? NULL : FindHandlerAction(fileSystem, fileSystem->DeleteHandler);
+        if (action == NULL)
+            return TRUE;
+        std::vector<std::string> itemIds;
+        CollectSelectedItemIds(panel, &itemIds);
+        if (itemIds.empty())
+            return TRUE;
+        std::string invocation = Invocation(
+            "action", packageId, fileSystemId, NULL, action->Id.c_str(), NULL, parent);
+        std::wstring listFile;
+        AppendJsonStringList(&invocation, "itemIds", itemIds, &listFile);
+        const BOOL deleted = Owner->ExecuteFileSystemActionNow(
+            packageId, fileSystemId, action->Id, invocation.c_str());
+        if (!listFile.empty())
+            DeleteFileW(listFile.c_str());
+        if (!deleted)
+            return TRUE;
+        cancelOrError = FALSE;
+        RequestDataRefresh();
+        return TRUE;
+    }
     virtual BOOL WINAPI CopyOrMoveFromFS(BOOL copy, int mode, const char* fsName, HWND parent, int panel, int selectedFiles, int selectedDirs, char* targetPath, BOOL& operationMask, BOOL& cancelOrHandlePath, HWND dropTarget)
     { UNREFERENCED_PARAMETER(copy); UNREFERENCED_PARAMETER(mode); UNREFERENCED_PARAMETER(fsName); UNREFERENCED_PARAMETER(parent); UNREFERENCED_PARAMETER(panel); UNREFERENCED_PARAMETER(selectedFiles); UNREFERENCED_PARAMETER(selectedDirs); UNREFERENCED_PARAMETER(targetPath); UNREFERENCED_PARAMETER(operationMask); UNREFERENCED_PARAMETER(dropTarget); cancelOrHandlePath = FALSE; return FALSE; }
     virtual BOOL WINAPI CopyOrMoveFromDiskToFS(BOOL copy, int mode, const char* fsName, HWND parent, const char* sourcePath, SalEnumSelection2 next, void* nextParam, int sourceFiles, int sourceDirs, char* targetPath, BOOL* invalidPathOrCancel)
-    { UNREFERENCED_PARAMETER(copy); UNREFERENCED_PARAMETER(mode); UNREFERENCED_PARAMETER(fsName); UNREFERENCED_PARAMETER(parent); UNREFERENCED_PARAMETER(sourcePath); UNREFERENCED_PARAMETER(next); UNREFERENCED_PARAMETER(nextParam); UNREFERENCED_PARAMETER(sourceFiles); UNREFERENCED_PARAMETER(sourceDirs); UNREFERENCED_PARAMETER(targetPath); if (invalidPathOrCancel) *invalidPathOrCancel = FALSE; return FALSE; }
+    {
+        UNREFERENCED_PARAMETER(fsName);
+        UNREFERENCED_PARAMETER(sourceFiles);
+        UNREFERENCED_PARAMETER(sourceDirs);
+        if (invalidPathOrCancel != NULL)
+            *invalidPathOrCancel = FALSE;
+        const char* lookup = targetPath != NULL && targetPath[0] != '\0'
+            ? targetPath : Path.c_str();
+        std::string packageId;
+        std::string fileSystemId;
+        const CExtensionManifestFileSystem* fileSystem =
+            FindFileSystem(lookup != NULL ? lookup : "", &packageId, &fileSystemId);
+        const CExtensionManifestFileSystem::Action* action = fileSystem == NULL
+            ? NULL : FindHandlerAction(fileSystem, fileSystem->ImportHandler);
+        if (IsShuttingDown() || Owner == NULL || action == NULL)
+        {
+            if (invalidPathOrCancel != NULL)
+                *invalidPathOrCancel = TRUE;
+            return FALSE;
+        }
+        // Mode 1 only prepares the target shown by the standard copy dialog.
+        if (mode == 1)
+            return TRUE;
+        if (mode != 2 && mode != 3)
+        {
+            if (invalidPathOrCancel != NULL)
+                *invalidPathOrCancel = TRUE;
+            return FALSE;
+        }
+        std::vector<std::string> sources;
+        CollectDiskSources(parent, sourcePath, next, nextParam, &sources);
+        std::string invocation = Invocation(
+            "action", packageId, fileSystemId, NULL, action->Id.c_str(), NULL, parent);
+        std::wstring listFile;
+        AppendJsonStringList(&invocation, "sourcePaths", sources, &listFile);
+        AppendJsonBool(&invocation, "move", !copy);
+        const BOOL imported = Owner->ExecuteFileSystemActionNow(
+            packageId, fileSystemId, action->Id, invocation.c_str());
+        if (!listFile.empty())
+            DeleteFileW(listFile.c_str());
+        if (!imported)
+        {
+            if (invalidPathOrCancel != NULL)
+                *invalidPathOrCancel = TRUE;
+            return TRUE;
+        }
+        RequestDataRefresh();
+        return TRUE;
+    }
     virtual BOOL WINAPI ChangeAttributes(const char* fsName, HWND parent, int panel, int selectedFiles, int selectedDirs)
     { UNREFERENCED_PARAMETER(fsName); UNREFERENCED_PARAMETER(parent); UNREFERENCED_PARAMETER(panel); UNREFERENCED_PARAMETER(selectedFiles); UNREFERENCED_PARAMETER(selectedDirs); return FALSE; }
     virtual void WINAPI ShowProperties(const char* fsName, HWND parent, int panel, int selectedFiles, int selectedDirs)
@@ -2651,7 +2954,17 @@ public:
                 SalamanderGeneral != NULL
                     ? SalamanderGeneral->GetMainWindowHWND() : NULL);
             AppendPanelNavigation(&invocation, panel, data);
+            std::wstring listFile;
+            if (!manifestFs->DeleteHandler.empty() &&
+                _stricmp(action.Handler.c_str(), manifestFs->DeleteHandler.c_str()) == 0)
+            {
+                std::vector<std::string> itemIds;
+                CollectSelectedItemIds(panel, &itemIds);
+                AppendJsonStringList(&invocation, "itemIds", itemIds, &listFile);
+            }
             Owner->ExecuteFileSystemAction(data->PackageId, data->FileSystemId, action.Id, invocation.c_str());
+            if (!listFile.empty())
+                DeleteFileW(listFile.c_str());
             if (action.Refresh)
                 RequestDataRefresh();
         }
@@ -2663,7 +2976,20 @@ public:
     virtual void WINAPI OpenActiveFolder(const char* fsName, HWND parent)
     { UNREFERENCED_PARAMETER(fsName); UNREFERENCED_PARAMETER(parent); }
     virtual void WINAPI GetAllowedDropEffects(int mode, const char* tgtFSPath, DWORD* allowedEffects)
-    { UNREFERENCED_PARAMETER(mode); UNREFERENCED_PARAMETER(tgtFSPath); *allowedEffects = 0; }
+    {
+        UNREFERENCED_PARAMETER(mode);
+        if (allowedEffects == NULL)
+            return;
+        *allowedEffects = 0;
+        const char* lookup = tgtFSPath != NULL && tgtFSPath[0] != '\0'
+            ? tgtFSPath : Path.c_str();
+        std::string packageId;
+        std::string fileSystemId;
+        const CExtensionManifestFileSystem* fileSystem =
+            FindFileSystem(lookup != NULL ? lookup : "", &packageId, &fileSystemId);
+        if (fileSystem != NULL && !fileSystem->ImportHandler.empty())
+            *allowedEffects = DROPEFFECT_COPY | DROPEFFECT_MOVE;
+    }
     virtual BOOL WINAPI GetNoItemsInPanelText(char* textBuf, int textBufSize)
     { return SUCCEEDED(StringCchCopyA(textBuf, textBufSize, SalamanderGeneral->LoadStr(DLLInstance, IDS_FS_EMPTY))); }
     virtual void WINAPI ShowSecurityInfo(HWND parent) { UNREFERENCED_PARAMETER(parent); }

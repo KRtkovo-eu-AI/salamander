@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require every adapter, the KillerScan window, and font install. | The empty network row and the font panel still lacked the Windows actions. | | Grok 4.7 |
 # | 2026-12-03 | Require in-place file-system row refresh. | A progressive listing must not clear every panel row on refresh. | | Grok 4.7 |
 # | 2026-12-03 | Require paged panel rows and a live IPv4 list. | Bulk listings stayed blank, and the scanner still reported no network. | | Grok 4.7 |
 # | 2026-12-03 | Require third-party savers, live IPv4 recovery, and progressive font rows. | The screensaver dialog, the empty network list, and the blocked font panel were each short of the Windows view. | | Grok 4.7 |
@@ -2833,6 +2834,14 @@ def main() -> int:
         r"file_system\.UpdateItems",
         "Windows Fonts does not list the control-panel Fonts folder in safe batches")
     require(
+        windows_fonts,
+        r"AddFontResource.*?RemoveFontResource",
+        "Windows Fonts does not install or remove a font resource")
+    require(
+        windows_fonts,
+        r"confirmDelete.*?YesNo",
+        "Windows Fonts does not confirm uninstall with the Salamatrix dialog")
+    require(
         windows_screensavers,
         r"Get-ScreensaverTitle.*?Count -ge 4.*?file_system\.UpdateItems",
         "Windows Screensavers still wait for every title before the first panel row")
@@ -2840,6 +2849,21 @@ def main() -> int:
         windows_fonts,
         r"Get-ItemProperty|Sort-Object\s+name,\s*columns\.path",
         "Windows Fonts still uses the registry read or sort that drops the whole panel")
+    fonts_file_system = windows_fonts_manifest["fileSystems"][0]
+    if (fonts_file_system.get("deleteHandler") != "deleteFonts" or
+            fonts_file_system.get("importHandler") != "importFonts"):
+        raise AssertionError("Windows Fonts does not opt into delete and import")
+    require(
+        manifest,
+        r'deleteHandler.*?importHandler',
+        "Salamatrix manifests cannot declare delete or import handlers")
+    require(
+        packages,
+        r"DeleteHandler\.empty\(\).*?FS_SERVICE_DELETE.*?"
+        r"ImportHandler\.empty\(\).*?FS_SERVICE_COPYFROMDISKTOFS.*?"
+        r"FS_SERVICE_MOVEFROMDISKTOFS.*?"
+        r"ExecuteFileSystemActionNow",
+        "Salamatrix file systems cannot opt into delete or a drop from disk")
     require(
         windows_screensavers,
         r"LoadString\(module, 1,.*?"
@@ -2891,6 +2915,8 @@ def main() -> int:
         "openFailed": ("{0}", "{1}"),
         "portRow": ("{0}",),
         "reportFailed": ("{0}",),
+        "viewerPrompt": ("{0}",),
+        "viewerFailed": ("{0}",),
         "pingDone": ("{0}", "{1}", "{2}"),
         "pingNone": ("{0}",),
         "wolSent": ("{0}",),
@@ -2938,6 +2964,9 @@ def main() -> int:
         r"LocalNetwork\.Detect\(\).*?"
         r"DetectAdapters\(\).*?"
         r"existing\.adapters.*?"
+        r"scanner\.Binding.*?"
+        r"ScanBinding\.Available\(\).*?"
+        r"GetAdaptersAddresses.*?"
         r"GetAllNetworkInterfaces.*?"
         r"PrefixLength.*?"
         r"VendorDbUpdater\.UpdateAsync.*?"
@@ -2946,8 +2975,8 @@ def main() -> int:
     require(
         network_scanner,
         r"Get-NetIPAddress.*?Win32_NetworkAdapterConfiguration.*?IPEnabled=True.*?"
-        r"function Get-Adapters.*?renderer = 'document'",
-        "Network Scanner does not report every adapter in the document viewer")
+        r"GetAdaptersAddresses.*?function Get-Adapters.*?/uiscan",
+        "Network Scanner does not list every adapter or open the KillerScan window")
     require_absent(
         network_scanner_host,
         r"DeepPortsOverride|speed\.killerscan\.net",

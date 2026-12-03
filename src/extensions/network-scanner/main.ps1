@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Read every IPv4 adapter from the address table. | A zero .NET mask left the panel on the no-network row. | | Grok 4.7 |
+# | 2026-12-03 | Open the KillerScan window for the selected network. | The panel lists every adapter and the project's own window is the viewer. | | Grok 4.7 |
 # | 2026-12-03 | Refresh network rows that are already listed. | A panel refresh updates hosts in place instead of clearing every row. | | Grok 4.7 |
 # | 2026-12-03 | Prefer live IPv4 prefixes over an empty detection file. | The panel still showed only the no-network row when the host snapshot had no adapters. | | Grok 4.7 |
 # | 2026-12-03 | Read live IPv4 adapters when detection returns none. | An empty adapter list replaced the subnet fallback and the panel reported no network. | | Grok 4.7 |
@@ -936,46 +938,209 @@ function Get-DotNetAdapters {
     return ,$withGateway
 }
 
+function Get-AddressTableNative {
+    try {
+        if ($null -ne $script:AddressTableNative) { return $script:AddressTableNative }
+    } catch {}
+    try {
+        $script:AddressTableNative = Add-Type -Namespace OpenSamandarinNetwork -Name AddressTable -MemberDefinition @'
+[DllImport("iphlpapi.dll", SetLastError = true)]
+public static extern int GetAdaptersAddresses(uint family, uint flags, IntPtr reserved, IntPtr addresses, ref uint size);
+'@ -PassThru
+    } catch {
+        $script:AddressTableNative = [OpenSamandarinNetwork.AddressTable]
+    }
+    return $script:AddressTableNative
+}
+
+function Read-SocketIpv4 {
+    param([IntPtr]$SocketAddress)
+    if ($SocketAddress -eq [IntPtr]::Zero) { return '' }
+    $sock = [Runtime.InteropServices.Marshal]::ReadIntPtr($SocketAddress)
+    if ($sock -eq [IntPtr]::Zero) { return '' }
+    if ([Runtime.InteropServices.Marshal]::ReadInt16($sock) -ne 2) { return '' }
+    $bytes = New-Object byte[] 4
+    [Runtime.InteropServices.Marshal]::Copy([IntPtr]::Add($sock, 4), $bytes, 0, 4)
+    if ($bytes[0] -eq 0 -and $bytes[1] -eq 0 -and $bytes[2] -eq 0 -and $bytes[3] -eq 0) { return '' }
+    return ('{0}.{1}.{2}.{3}' -f $bytes[0], $bytes[1], $bytes[2], $bytes[3])
+}
+
+function Read-FirstListedIpv4 {
+    param([IntPtr]$Node)
+    for ($hop = 0; $Node -ne [IntPtr]::Zero -and $hop -lt 16; $hop++) {
+        $next = [Runtime.InteropServices.Marshal]::ReadIntPtr($Node, 8)
+        try {
+            $address = Read-SocketIpv4 ([IntPtr]::Add($Node, (8 + [IntPtr]::Size)))
+            if (-not [string]::IsNullOrWhiteSpace($address)) { return $address }
+        } catch {}
+        $Node = $next
+    }
+    return ''
+}
+
+function Add-AddressTableAdapter {
+    param(
+        [IntPtr]$Adapter,
+        $Seen,
+        $WithGateway,
+        $WithoutGateway)
+    $length = [Runtime.InteropServices.Marshal]::ReadInt32($Adapter)
+    $pointer = [IntPtr]::Size
+    $ifTypeOffset = $(if ($pointer -eq 8) { 100 } else { 64 })
+    if ($length -lt ($ifTypeOffset + 4)) { return }
+    $ifType = [Runtime.InteropServices.Marshal]::ReadInt32($Adapter, $ifTypeOffset)
+    # Software loopback and tunnels are not local networks.
+    if ($ifType -eq 24 -or $ifType -eq 131) { return }
+    $description = ''
+    $friendly = ''
+    $descriptionOffset = $(if ($pointer -eq 8) { 64 } else { 36 })
+    $friendlyOffset = $(if ($pointer -eq 8) { 72 } else { 40 })
+    if ($length -gt $descriptionOffset) {
+        $text = [Runtime.InteropServices.Marshal]::ReadIntPtr($Adapter, $descriptionOffset)
+        if ($text -ne [IntPtr]::Zero) { $description = [string][Runtime.InteropServices.Marshal]::PtrToStringUni($text) }
+    }
+    if ($length -gt $friendlyOffset) {
+        $text = [Runtime.InteropServices.Marshal]::ReadIntPtr($Adapter, $friendlyOffset)
+        if ($text -ne [IntPtr]::Zero) { $friendly = [string][Runtime.InteropServices.Marshal]::PtrToStringUni($text) }
+    }
+    $speed = [int64]0
+    $speedOffset = $(if ($pointer -eq 8) { 184 } else { 144 })
+    if ($length -ge ($speedOffset + 8)) {
+        $speed = [Runtime.InteropServices.Marshal]::ReadInt64($Adapter, $speedOffset)
+    }
+    $gateway = ''
+    $gatewayOffset = $(if ($pointer -eq 8) { 208 } else { 164 })
+    if ($length -gt $gatewayOffset) {
+        $gateway = Read-FirstListedIpv4 ([Runtime.InteropServices.Marshal]::ReadIntPtr($Adapter, $gatewayOffset))
+    }
+    $dns = ''
+    $dnsOffset = $(if ($pointer -eq 8) { 48 } else { 28 })
+    if ($length -gt $dnsOffset) {
+        $dns = Read-FirstListedIpv4 ([Runtime.InteropServices.Marshal]::ReadIntPtr($Adapter, $dnsOffset))
+    }
+    $unicastOffset = $(if ($pointer -eq 8) { 24 } else { 16 })
+    if ($length -le $unicastOffset) { return }
+    $unicast = [Runtime.InteropServices.Marshal]::ReadIntPtr($Adapter, $unicastOffset)
+    $wireless = ($ifType -eq 71)
+    $kind = $(if ($wireless) { 'Wi-Fi' } elseif ($ifType -eq 6) { 'Ethernet' } else { 'Adapter' })
+    for ($hop = 0; $unicast -ne [IntPtr]::Zero -and $hop -lt 32; $hop++) {
+        $next = [Runtime.InteropServices.Marshal]::ReadIntPtr($unicast, 8)
+        try {
+            $localIp = Read-SocketIpv4 ([IntPtr]::Add($unicast, (8 + $pointer)))
+            if (-not [string]::IsNullOrWhiteSpace($localIp) -and -not $localIp.StartsWith('127.')) {
+                $entryLength = [Runtime.InteropServices.Marshal]::ReadInt32($unicast)
+                $prefixOffset = 8 + $pointer + $(if ($pointer -eq 8) { 16 } else { 8 }) + 24
+                $prefix = 0
+                if ($entryLength -gt $prefixOffset) {
+                    $prefix = [int][Runtime.InteropServices.Marshal]::ReadByte($unicast, $prefixOffset)
+                }
+                if ($prefix -gt 0 -and $prefix -le 32) {
+                    $subnet = (ConvertTo-Ipv4Network $localIp $prefix) + '/' + [string]$prefix
+                    $identity = $subnet + '|' + $localIp
+                    if (-not $Seen.ContainsKey($identity)) {
+                        $Seen[$identity] = $true
+                        $item = New-AdapterRecord $subnet $localIp $gateway $dns `
+                            $description $friendly $kind (Format-LinkSpeed $speed) $wireless
+                        if ([string]::IsNullOrWhiteSpace($gateway)) { $WithoutGateway.Add($item) }
+                        else { $WithGateway.Add($item) }
+                    }
+                }
+            }
+        } catch {}
+        $unicast = $next
+    }
+}
+
+function Get-AddressTableAdapters {
+    # OnLinkPrefixLength is the prefix Windows stores beside the address.
+    # UnicastIPAddressInformation.IPv4Mask is often 0.0.0.0 and hides every card.
+    $withGateway = New-Object System.Collections.Generic.List[object]
+    $withoutGateway = New-Object System.Collections.Generic.List[object]
+    $seen = @{}
+    $native = $null
+    try { $native = Get-AddressTableNative } catch { return ,$withGateway }
+    $flags = [uint32](0x0010 -bor 0x0080 -bor 0x0002 -bor 0x0004)
+    $size = [uint32]16384
+    $buffer = [IntPtr]::Zero
+    $cursor = [IntPtr]::Zero
+    try {
+        for ($attempt = 0; $attempt -lt 3 -and $cursor -eq [IntPtr]::Zero; $attempt++) {
+            if ($buffer -ne [IntPtr]::Zero) {
+                [Runtime.InteropServices.Marshal]::FreeHGlobal($buffer)
+                $buffer = [IntPtr]::Zero
+            }
+            $buffer = [Runtime.InteropServices.Marshal]::AllocHGlobal([int]$size)
+            $written = [uint32]$size
+            $queryStatus = [int]$native::GetAdaptersAddresses([uint32]2, $flags, [IntPtr]::Zero, $buffer, [ref]$written)
+            if ($queryStatus -eq 111 -and $written -gt $size) { $size = $written }
+            elseif ($queryStatus -eq 0) { $cursor = $buffer }
+        }
+        for ($hop = 0; $cursor -ne [IntPtr]::Zero -and $hop -lt 128; $hop++) {
+            $next = [Runtime.InteropServices.Marshal]::ReadIntPtr($cursor, 8)
+            try { Add-AddressTableAdapter $cursor $seen $withGateway $withoutGateway } catch {}
+            $cursor = $next
+        }
+    } catch {
+    } finally {
+        if ($buffer -ne [IntPtr]::Zero) {
+            [Runtime.InteropServices.Marshal]::FreeHGlobal($buffer)
+        }
+    }
+    foreach ($item in $withoutGateway) { $withGateway.Add($item) }
+    return ,$withGateway
+}
+
 function Get-LiveAdapters {
+    # Keep every reader. The first successful cmdlet can see only one card.
+    $merged = New-Object System.Collections.Generic.List[object]
+    $seen = @{}
     foreach ($reader in @(
+        { Get-AddressTableAdapters },
         { Get-NetIpAdapters },
         { Get-CimAdapters },
         { Get-DotNetAdapters }
     )) {
         try {
-            $found = @(& $reader)
-            if ($found.Count -gt 0) { return ,$found }
+            foreach ($adapter in @(& $reader)) {
+                $subnet = [string](Get-ObjectProperty $adapter 'subnet')
+                $local = [string](Get-ObjectProperty $adapter 'localIp')
+                if ([string]::IsNullOrWhiteSpace($subnet)) { continue }
+                $identity = $subnet + '|' + $local
+                if ($seen.ContainsKey($identity)) { continue }
+                $seen[$identity] = $true
+                $merged.Add($adapter)
+            }
         } catch {}
     }
-    return ,(New-Object System.Collections.Generic.List[object])
+    return ,$merged
+}
+
+function Add-UniqueAdapters {
+    param($Found, $Seen, $Adapters)
+    foreach ($adapter in @($Adapters)) {
+        if ($null -eq $adapter) { continue }
+        $subnet = [string](Get-ObjectProperty $adapter 'subnet')
+        if ([string]::IsNullOrWhiteSpace($subnet)) { continue }
+        $identity = $subnet + '|' + [string](Get-ObjectProperty $adapter 'localIp')
+        if ($Seen.ContainsKey($identity)) { continue }
+        $Seen[$identity] = $true
+        $Found.Add($adapter)
+    }
 }
 
 function Get-Adapters {
     param([string]$DataRoot)
     $path = Join-Path $DataRoot 'networks.json'
     $found = New-Object System.Collections.Generic.List[object]
-    try {
-        foreach ($adapter in @(Get-LiveAdapters)) {
-            if ($null -eq $adapter) { continue }
-            if (-not [string]::IsNullOrWhiteSpace([string](Get-ObjectProperty $adapter 'subnet'))) {
-                $found.Add($adapter)
-            }
-        }
-    } catch {}
-    if ($found.Count -gt 0) {
-        try { Write-AdapterSnapshot $path $found } catch {}
-        return ,$found
-    }
+    $seen = @{}
+    try { Add-UniqueAdapters $found $seen (Get-LiveAdapters) } catch {}
     $network = Read-JsonFile $path
-    foreach ($adapter in @(Get-ObjectProperty $network 'adapters')) {
-        if ($null -eq $adapter) { continue }
-        if (-not [string]::IsNullOrWhiteSpace([string](Get-ObjectProperty $adapter 'subnet'))) {
-            $found.Add($adapter)
-        }
-    }
+    Add-UniqueAdapters $found $seen (Get-ObjectProperty $network 'adapters')
     if ($found.Count -eq 0) {
         $subnet = [string](Get-ObjectProperty $network 'subnet')
         if (-not [string]::IsNullOrWhiteSpace($subnet)) { $found.Add($network) }
+    } else {
+        try { Write-AdapterSnapshot $path $found } catch {}
     }
     return ,$found
 }
@@ -1034,282 +1199,83 @@ function Get-WatchedHosts {
     return $map
 }
 
-function ConvertTo-HtmlText {
-    param([string]$Text)
-    return (([string]$Text).Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;').Replace('"', '&quot;'))
+function Get-KillerScanCandidates {
+    param([string]$DataRoot)
+    $candidates = New-Object System.Collections.Generic.List[string]
+    $candidates.Add((Join-Path $PSScriptRoot 'lib\KillerScan.exe'))
+    if (-not [string]::IsNullOrWhiteSpace($DataRoot)) {
+        $candidates.Add((Join-Path $DataRoot 'KillerScan.exe'))
+    }
+    if (-not [string]::IsNullOrWhiteSpace([string]$env:LOCALAPPDATA)) {
+        $candidates.Add((Join-Path $env:LOCALAPPDATA 'Programs\KillerScan\KillerScan.exe'))
+    }
+    if (-not [string]::IsNullOrWhiteSpace([string]$env:ProgramFiles)) {
+        $candidates.Add((Join-Path $env:ProgramFiles 'KillerScan\KillerScan.exe'))
+    }
+    $programFiles32 = [string]${env:ProgramFiles(x86)}
+    if (-not [string]::IsNullOrWhiteSpace($programFiles32)) {
+        $candidates.Add((Join-Path $programFiles32 'KillerScan\KillerScan.exe'))
+    }
+    return ,$candidates
 }
 
-function Get-ServiceName {
-    param([string]$Port)
-    switch ($Port) {
-        '22' { return 'SSH' }
-        '53' { return 'DNS' }
-        '80' { return 'HTTP' }
-        '443' { return 'HTTPS' }
-        '445' { return 'SMB' }
-        '548' { return 'AFP' }
-        '631' { return 'IPP' }
-        '1900' { return 'SSDP' }
-        '5353' { return 'mDNS' }
-        '8080' { return 'HTTP' }
-        '8443' { return 'HTTPS' }
-        default { return 'TCP' }
+function Find-KillerScanExecutable {
+    param([string]$DataRoot)
+    foreach ($candidate in @(Get-KillerScanCandidates $DataRoot)) {
+        if ([string]::IsNullOrWhiteSpace($candidate)) { continue }
+        try {
+            if ([IO.File]::Exists($candidate)) { return [IO.Path]::GetFullPath($candidate) }
+        } catch {}
     }
+    return ''
 }
 
-function New-NetworkReportHtml {
-    param([string]$DataRoot, [string]$Target, [string]$FocusIp, $Strings)
-    $text = $Strings.strings
-    $label = {
-        param([string]$Name, [string]$Fallback)
-        $value = [string](Get-ObjectProperty $text $Name)
-        if ([string]::IsNullOrWhiteSpace($value)) { return $Fallback }
-        return $value
+function Save-KillerScanExecutable {
+    param([string]$DataRoot)
+    if ([string]::IsNullOrWhiteSpace($DataRoot)) { throw 'The scanner data directory is missing.' }
+    if (-not (Test-Path -LiteralPath $DataRoot)) {
+        New-Item -ItemType Directory -Path $DataRoot -Force | Out-Null
     }
-    $targets = New-Object System.Collections.Generic.List[string]
-    if (-not [string]::IsNullOrWhiteSpace($Target)) { $targets.Add($Target) }
-    else {
-        foreach ($adapter in (Get-Adapters $DataRoot)) {
-            $subnet = [string](Get-ObjectProperty $adapter 'subnet')
-            if (-not [string]::IsNullOrWhiteSpace($subnet)) { $targets.Add($subnet) }
-        }
-        foreach ($custom in (Get-CustomTargets $DataRoot)) {
-            if (-not $targets.Contains($custom)) { $targets.Add($custom) }
-        }
-    }
-    $deviceRows = New-Object System.Text.StringBuilder
-    $serviceRows = New-Object System.Text.StringBuilder
-    $historyRows = New-Object System.Text.StringBuilder
-    $svg = New-Object System.Text.StringBuilder
-    $adapterRows = New-Object System.Text.StringBuilder
-    foreach ($adapter in (Get-Adapters $DataRoot)) {
-        [void]$adapterRows.Append('<tr><td>')
-        [void]$adapterRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $adapter 'subnet'))))
-        [void]$adapterRows.Append('</td><td>')
-        [void]$adapterRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $adapter 'name'))))
-        [void]$adapterRows.Append('</td><td>')
-        [void]$adapterRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $adapter 'localIp'))))
-        [void]$adapterRows.Append('</td><td>')
-        [void]$adapterRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $adapter 'gateway'))))
-        [void]$adapterRows.Append('</td><td>')
-        [void]$adapterRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $adapter 'linkSpeed'))))
-        [void]$adapterRows.Append('</td></tr>')
-    }
-    $nodes = New-Object System.Collections.Generic.List[object]
-    foreach ($scanTarget in $targets) {
-        $scan = Read-JsonFile (Get-ScanFilePath $DataRoot $scanTarget)
-        $previous = Get-PreviousAddresses $DataRoot $scanTarget
-        $current = @{}
-        $devices = @(Get-ListedDevices $scan)
-        if (-not [string]::IsNullOrWhiteSpace($FocusIp)) {
-            $devices = @($devices | Sort-Object { if ([string](Get-ObjectProperty $_ 'ip') -eq $FocusIp) { 0 } else { 1 } }, { ConvertTo-IpSortKey ([string](Get-ObjectProperty $_ 'ip')) })
-        }
-        foreach ($device in $devices) {
-            $ip = [string](Get-ObjectProperty $device 'ip')
-            if ([string]::IsNullOrWhiteSpace($ip)) { continue }
-            $current[$ip] = $true
-            $name = [string](Get-ObjectProperty $device 'hostname')
-            if ([string]::IsNullOrWhiteSpace($name)) { $name = $ip }
-            $badge = ''
-            if ($previous.Count -gt 0 -and -not $previous.ContainsKey($ip)) { $badge = (& $label 'newDevice' 'New') }
-            [void]$deviceRows.Append('<tr><td>')
-            [void]$deviceRows.Append((ConvertTo-HtmlText $name))
-            [void]$deviceRows.Append('</td><td>')
-            [void]$deviceRows.Append((ConvertTo-HtmlText $ip))
-            [void]$deviceRows.Append('</td><td>')
-            [void]$deviceRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $device 'mac'))))
-            [void]$deviceRows.Append('</td><td>')
-            [void]$deviceRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $device 'vendor'))))
-            [void]$deviceRows.Append('</td><td>')
-            [void]$deviceRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $device 'type'))))
-            [void]$deviceRows.Append('</td><td>')
-            [void]$deviceRows.Append((ConvertTo-HtmlText ((@(Get-ObjectProperty $device 'ports') | Where-Object { $null -ne $_ }) -join ', ')))
-            [void]$deviceRows.Append('</td><td>')
-            [void]$deviceRows.Append((ConvertTo-HtmlText (Get-ConfidenceText ([string](Get-ObjectProperty $device 'confidence')) $Strings)))
-            [void]$deviceRows.Append('</td><td>')
-            [void]$deviceRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $device 'web'))))
-            [void]$deviceRows.Append('</td><td>')
-            [void]$deviceRows.Append((ConvertTo-HtmlText $badge))
-            [void]$deviceRows.Append('</td></tr>')
-            foreach ($port in @(Get-ObjectProperty $device 'ports')) {
-                if ($null -eq $port) { continue }
-                $portText = [string]$port
-                [void]$serviceRows.Append('<tr><td>')
-                [void]$serviceRows.Append((ConvertTo-HtmlText $ip))
-                [void]$serviceRows.Append('</td><td>')
-                [void]$serviceRows.Append((ConvertTo-HtmlText $portText))
-                [void]$serviceRows.Append('</td><td>')
-                [void]$serviceRows.Append((ConvertTo-HtmlText (Get-ServiceName $portText)))
-                [void]$serviceRows.Append('</td><td>')
-                [void]$serviceRows.Append((ConvertTo-HtmlText $name))
-                [void]$serviceRows.Append('</td></tr>')
-            }
-            if ($nodes.Count -lt 64) { $nodes.Add([pscustomobject]@{ip=$ip; name=$name}) }
-        }
-        foreach ($address in @($previous.Keys)) {
-            if (-not $current.ContainsKey([string]$address)) {
-                [void]$historyRows.Append('<tr><td>')
-                [void]$historyRows.Append((ConvertTo-HtmlText (& $label 'missingDevices' 'Missing')))
-                [void]$historyRows.Append('</td><td>')
-                [void]$historyRows.Append((ConvertTo-HtmlText ([string]$address)))
-                [void]$historyRows.Append('</td></tr>')
-            }
-        }
-        foreach ($address in @($current.Keys)) {
-            if ($previous.Count -gt 0 -and -not $previous.ContainsKey([string]$address)) {
-                [void]$historyRows.Append('<tr><td>')
-                [void]$historyRows.Append((ConvertTo-HtmlText (& $label 'addedDevices' 'New')))
-                [void]$historyRows.Append('</td><td>')
-                [void]$historyRows.Append((ConvertTo-HtmlText ([string]$address)))
-                [void]$historyRows.Append('</td></tr>')
-            }
-        }
-    }
-    if ($historyRows.Length -eq 0) {
-        [void]$historyRows.Append('<tr><td colspan="2">')
-        [void]$historyRows.Append((ConvertTo-HtmlText (& $label 'noHistory' 'No earlier scan')))
-        [void]$historyRows.Append('</td></tr>')
-    }
-    $center = ''
-    foreach ($adapter in (Get-Adapters $DataRoot)) {
-        if ([string](Get-ObjectProperty $adapter 'subnet') -eq $Target -or [string]::IsNullOrWhiteSpace($Target)) {
-            $center = [string](Get-ObjectProperty $adapter 'gateway')
-            if (-not [string]::IsNullOrWhiteSpace($center)) { break }
-        }
-    }
-    if ([string]::IsNullOrWhiteSpace($center)) { $center = (& $label 'gateway' 'Gateway') }
-    [void]$svg.Append('<line x1="420" y1="250" x2="420" y2="250" />')
-    [void]$svg.Append('<circle cx="420" cy="250" r="28" />')
-    [void]$svg.Append('<text x="420" y="254" text-anchor="middle">')
-    [void]$svg.Append((ConvertTo-HtmlText $center))
-    [void]$svg.Append('</text>')
-    $count = $nodes.Count
-    for ($index = 0; $index -lt $count; $index++) {
-        $angle = (6.28318530718 * $index / $count) - 1.57079632679
-        $x = 420 + [Math]::Cos($angle) * 280
-        $y = 250 + [Math]::Sin($angle) * 180
-        $xText = $x.ToString('0', [Globalization.CultureInfo]::InvariantCulture)
-        $yText = $y.ToString('0', [Globalization.CultureInfo]::InvariantCulture)
-        [void]$svg.Append('<line x1="420" y1="250" x2="' + $xText + '" y2="' + $yText + '" />')
-        [void]$svg.Append('<circle cx="' + $xText + '" cy="' + $yText + '" r="16" />')
-        [void]$svg.Append('<text x="' + $xText + '" y="' + ([int]$y + 28).ToString([Globalization.CultureInfo]::InvariantCulture) + '" text-anchor="middle">')
-        [void]$svg.Append((ConvertTo-HtmlText $nodes[$index].name))
-        [void]$svg.Append('</text>')
-    }
-    $watchRows = New-Object System.Text.StringBuilder
-    $keepalive = Read-JsonFile (Join-Path $DataRoot 'keepalive.json')
-    foreach ($entry in @(Get-ObjectProperty $keepalive 'hosts')) {
-        $ip = [string](Get-ObjectProperty $entry 'ip')
-        $state = if ([bool](Get-ObjectProperty $entry 'online')) { (& $label 'online' 'Online') } else { (& $label 'offline' 'Offline') }
-        [void]$watchRows.Append('<tr><td>')
-        [void]$watchRows.Append((ConvertTo-HtmlText $ip))
-        [void]$watchRows.Append('</td><td>')
-        [void]$watchRows.Append((ConvertTo-HtmlText $state))
-        [void]$watchRows.Append('</td><td>')
-        [void]$watchRows.Append((ConvertTo-HtmlText ([string](Get-ObjectProperty $entry 'roundtrip'))))
-        [void]$watchRows.Append('</td></tr>')
-    }
-    $speed = Read-JsonFile (Join-Path $DataRoot 'speed.json')
-    $speedText = ''
-    if ($null -ne $speed) {
-        $speedText = (& $label 'download' 'Download') + ' ' + [string](Get-ObjectProperty $speed 'download') +
-            ' Mbps · ' + (& $label 'upload' 'Upload') + ' ' + [string](Get-ObjectProperty $speed 'upload') +
-            ' Mbps · ' + (& $label 'latency' 'Latency') + ' ' + [string](Get-ObjectProperty $speed 'latency') +
-            ' ms · ' + (& $label 'jitter' 'Jitter') + ' ' + [string](Get-ObjectProperty $speed 'jitter') + ' ms'
-    }
-    $title = ConvertTo-HtmlText (& $label 'reportTitle' 'Network report')
-    return @"
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>$title</title>
-<style>
-:root { color-scheme: light dark; --bg:#f4f6f8; --fg:#1b1d21; --card:#fff; --line:#d5d9e0; --accent:#0b6e8a; }
-@media (prefers-color-scheme: dark) {
-  :root { --bg:#17191d; --fg:#f3f4f6; --card:#24282e; --line:#3c424a; --accent:#8fd0e6; }
-}
-body { margin:0; background:var(--bg); color:var(--fg); font:14px system-ui, sans-serif; }
-main { padding:16px 20px 32px; }
-h1 { font-size:22px; margin:0 0 12px; }
-nav { display:flex; gap:8px; margin:0 0 16px; }
-nav label { border:1px solid var(--line); background:var(--card); padding:6px 10px; cursor:pointer; }
-input.tab { position:absolute; opacity:0; }
-section { display:none; background:var(--card); border:1px solid var(--line); padding:12px; }
-#tab-devices:checked ~ main section.devices,
-#tab-services:checked ~ main section.services,
-#tab-topology:checked ~ main section.topology,
-#tab-history:checked ~ main section.history,
-#tab-tools:checked ~ main section.tools { display:block; }
-#tab-devices:checked ~ main label[for=tab-devices],
-#tab-services:checked ~ main label[for=tab-services],
-#tab-topology:checked ~ main label[for=tab-topology],
-#tab-history:checked ~ main label[for=tab-history],
-#tab-tools:checked ~ main label[for=tab-tools] { border-color:var(--accent); }
-table { border-collapse:collapse; width:100%; }
-th, td { border-bottom:1px solid var(--line); text-align:left; padding:4px 8px; vertical-align:top; }
-svg { width:100%; height:520px; background:var(--bg); }
-circle { fill:var(--card); stroke:var(--accent); }
-line { stroke:var(--line); }
-text { fill:var(--fg); font-size:11px; }
-</style>
-</head>
-<body>
-<input class="tab" id="tab-devices" type="radio" name="view" checked>
-<input class="tab" id="tab-services" type="radio" name="view">
-<input class="tab" id="tab-topology" type="radio" name="view">
-<input class="tab" id="tab-history" type="radio" name="view">
-<input class="tab" id="tab-tools" type="radio" name="view">
-<main>
-<h1>$title</h1>
-<nav>
-<label for="tab-devices">$(ConvertTo-HtmlText (& $label 'reportDevices' 'Devices'))</label>
-<label for="tab-services">$(ConvertTo-HtmlText (& $label 'reportServices' 'Services'))</label>
-<label for="tab-topology">$(ConvertTo-HtmlText (& $label 'reportTopology' 'Topology'))</label>
-<label for="tab-history">$(ConvertTo-HtmlText (& $label 'reportHistory' 'History'))</label>
-<label for="tab-tools">$(ConvertTo-HtmlText (& $label 'reportTools' 'Tools'))</label>
-</nav>
-<section class="devices"><table><thead><tr><th>$(ConvertTo-HtmlText (& $label 'hostname' 'Name'))</th><th>$(ConvertTo-HtmlText (& $label 'localAddress' 'Address'))</th><th>$(ConvertTo-HtmlText (& $label 'mac' 'MAC'))</th><th>$(ConvertTo-HtmlText (& $label 'vendor' 'Vendor'))</th><th>$(ConvertTo-HtmlText (& $label 'deviceType' 'Type'))</th><th>$(ConvertTo-HtmlText (& $label 'ports' 'Ports'))</th><th>$(ConvertTo-HtmlText (& $label 'confidence' 'Confidence'))</th><th>$(ConvertTo-HtmlText (& $label 'webPage' 'Web page'))</th><th>$(ConvertTo-HtmlText (& $label 'newDevice' 'New'))</th></tr></thead><tbody>$deviceRows</tbody></table></section>
-<section class="services"><table><thead><tr><th>$(ConvertTo-HtmlText (& $label 'localAddress' 'Address'))</th><th>$(ConvertTo-HtmlText (& $label 'ports' 'Port'))</th><th>$(ConvertTo-HtmlText (& $label 'deviceType' 'Type'))</th><th>$(ConvertTo-HtmlText (& $label 'hostname' 'Name'))</th></tr></thead><tbody>$serviceRows</tbody></table></section>
-<section class="topology"><svg viewBox="0 0 840 520">$svg</svg></section>
-<section class="history"><table><tbody>$historyRows</tbody></table></section>
-<section class="tools">
-<h2>$(ConvertTo-HtmlText (& $label 'reportAdapters' 'Adapters'))</h2>
-<table><tbody>$adapterRows</tbody></table>
-<h2>$(ConvertTo-HtmlText (& $label 'keepAlive' 'Keep alive'))</h2>
-<table><tbody>$watchRows</tbody></table>
-<h2>$(ConvertTo-HtmlText (& $label 'speed' 'Speed test'))</h2>
-<p>$(ConvertTo-HtmlText $speedText)</p>
-</section>
-</main>
-</body>
-</html>
-"@
+    $destination = Join-Path $DataRoot 'KillerScan.exe'
+    $temporary = $destination + '.download'
+    $client = New-Object System.Net.WebClient
+    try {
+        # Official portable window for the same 1.9.9 release as KillerScan.Engine.
+        $client.DownloadFile(
+            'https://github.com/SteveTheKiller/KillerScan/releases/download/v1.9.9/KillerScan.exe',
+            $temporary)
+    } finally { $client.Dispose() }
+    if (Test-Path -LiteralPath $destination) { Remove-Item -LiteralPath $destination -Force }
+    [IO.File]::Move($temporary, $destination)
+    return [IO.Path]::GetFullPath($destination)
 }
 
 function Open-NetworkReport {
     param([string]$DataRoot, [string]$Target, [string]$Ip, $Strings)
-    $directory = Join-Path $DataRoot 'reports'
-    if (-not (Test-Path -LiteralPath $directory)) {
-        New-Item -ItemType Directory -Path $directory -Force | Out-Null
+    $subject = $Target
+    if ($Ip -match '^(?:\d{1,3}\.){3}\d{1,3}$') { $subject = $Ip }
+    if ([string]::IsNullOrWhiteSpace($subject)) {
+        Show-ScannerMessage ([string]$Strings.strings.noSubnet) $Strings 'Warning'
+        return
     }
-    $path = Join-Path $directory 'network-report.html'
-    $html = New-NetworkReportHtml $DataRoot $Target $Ip $Strings
-    $language = Get-HostLocale
-    if ($language -notmatch '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$') { $language = 'en' }
-    $html = $html.Replace('lang="en"', 'lang="' + $language + '"')
-    [IO.File]::WriteAllText($path, $html, (New-Object Text.UTF8Encoding $false))
+    $executable = Find-KillerScanExecutable $DataRoot
+    if ([string]::IsNullOrWhiteSpace($executable)) {
+        $answer = [int]$Salamander.ui.MessageBox(
+            ([string]::Format([string]$Strings.strings.viewerPrompt, $subject)),
+            [string]$Strings.strings.errorTitle, 'YesNo', 'Question')
+        if ($answer -ne 6) { return }
+        try { $executable = Save-KillerScanExecutable $DataRoot }
+        catch {
+            Show-ScannerMessage ([string]::Format(
+                [string]$Strings.strings.viewerFailed, $_.Exception.Message)) $Strings 'Error'
+            return
+        }
+    }
     try {
-        $title = [string](Get-ObjectProperty $Strings.strings 'reportTitle')
-        [void]$Salamander.ui.Viewer($path, @{
-            renderer = 'document'
-            title = $title
-            documentName = $title
-            window = @{width=1100; height=760}
-        })
+        Start-Process -FilePath $executable -ArgumentList @('/uiscan', $subject) | Out-Null
     } catch {
         Show-ScannerMessage ([string]::Format(
-            [string](Get-ObjectProperty $Strings.strings 'reportFailed'), $_.Exception.Message)) $Strings 'Error'
+            [string]$Strings.strings.viewerFailed, $_.Exception.Message)) $Strings 'Error'
     }
 }
 

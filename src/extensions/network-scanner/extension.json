@@ -108,10 +108,9 @@
       {"id": "detail", "name": "Detail", "description": "Vendor, host name, or recognition detail", "width": 320}
     ],
     "actions": [
-      {"id": "details", "title": "Details", "handler": "showDetails", "itemIdPrefix": "row~", "default": true, "refresh": false},
+      {"id": "details", "title": "Details", "handler": "showDetails", "itemIdPrefix": "row~", "refresh": false},
       {"id": "deviceDetails", "title": "Details", "handler": "showDetails", "itemIdPrefix": "dev~", "refresh": false},
-      {"id": "report", "title": "Open report", "handler": "openReport", "itemIdPrefix": "net~", "refresh": false},
-      {"id": "reportDevice", "title": "Open report", "handler": "openReport", "itemIdPrefix": "dev~", "refresh": false},
+      {"id": "report", "title": "Open KillerScan", "handler": "openReport", "default": true, "refresh": false},
       {"id": "scan", "title": "Scan", "handler": "scanTarget", "refresh": true},
       {"id": "fullScan", "title": "Full scan", "handler": "fullScan", "itemIdPrefix": "net~", "refresh": true},
       {"id": "scanAll", "title": "Scan all networks", "handler": "scanAll", "refresh": true},

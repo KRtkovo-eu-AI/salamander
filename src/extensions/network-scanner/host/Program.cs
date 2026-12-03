@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | List every IPv4 adapter from the engine and the address table. | A zero .NET mask hid every network card, so the panel stayed empty. | | Grok 4.7 |
 // | 2026-12-03 | Keep the adapter KillerScan detected when the full list is empty. | The panel stayed on the no-IPv4 row after every mask read failed. | | Grok 4.7 |
 // | 2026-12-03 | Read each adapter prefix when the IPv4 mask is empty. | A zero mask dropped every card and the panel reported no IPv4 network. | | Grok 4.7 |
 // | 2026-12-03 | List every IPv4 adapter and expose the engine tools. | One detected subnet hid the other network cards, and the panel had no report. | | Grok 4.7 |
@@ -14,6 +15,7 @@ using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -158,6 +160,7 @@ namespace OpenSamandarin.ScannerHost
                     }
                     var scanOptions = LoadScanOptions(options.DataDirectory);
                     var scanner = new NetworkScanner();
+                    BindScanner(scanner, options.DataDirectory, target);
                     scanner.DeviceFound += device =>
                     {
                         var stored = Project(device);
@@ -580,10 +583,297 @@ namespace OpenSamandarin.ScannerHost
             }
         }
 
+        private static void BindScanner(NetworkScanner scanner, string dataDirectory, string target)
+        {
+            if (scanner == null || string.IsNullOrWhiteSpace(target))
+                return;
+            var networks = ReadJson<NetworksDocument>(Path.Combine(dataDirectory, "networks.json"));
+            if (networks == null || networks.adapters == null)
+                return;
+            foreach (var adapter in networks.adapters)
+            {
+                if (adapter == null || string.IsNullOrWhiteSpace(adapter.subnet) ||
+                    !string.Equals(adapter.subnet.Trim(), target.Trim(), StringComparison.OrdinalIgnoreCase))
+                    continue;
+                try
+                {
+                    ScanBinding binding = null;
+                    if (!string.IsNullOrWhiteSpace(adapter.localIp))
+                        binding = ScanBinding.Find(adapter.localIp);
+                    if (binding == null && !string.IsNullOrWhiteSpace(adapter.name))
+                        binding = ScanBinding.Find(adapter.name);
+                    if (binding != null)
+                        scanner.Binding = binding;
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine(ex.GetBaseException().Message);
+                }
+                return;
+            }
+        }
+
+        private static void AddEngineBindings(List<AdapterDocument> found, HashSet<string> seen)
+        {
+            IReadOnlyList<ScanBinding> bindings;
+            try { bindings = ScanBinding.Available(); }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(ex.GetBaseException().Message);
+                return;
+            }
+            if (bindings == null)
+                return;
+            foreach (var binding in bindings)
+            {
+                try
+                {
+                    if (binding == null || binding.LocalAddress == null ||
+                        binding.LocalAddress.AddressFamily != AddressFamily.InterNetwork)
+                        continue;
+                    var local = binding.LocalAddress.ToString();
+                    if (local.StartsWith("127.", StringComparison.Ordinal))
+                        continue;
+                    var prefix = binding.PrefixLength;
+                    if (prefix <= 0 || prefix > 32)
+                        continue;
+                    var subnet = string.IsNullOrWhiteSpace(binding.Network)
+                        ? NetworkAddress(binding.LocalAddress, prefix) + "/" +
+                          prefix.ToString(CultureInfo.InvariantCulture)
+                        : binding.Network;
+                    if (!seen.Add(subnet + "|" + local))
+                        continue;
+                    var gateway = "";
+                    try { gateway = binding.Gateway() ?? ""; }
+                    catch (Exception) { }
+                    var description = "";
+                    var speed = "";
+                    var wireless = false;
+                    var kind = "Ethernet";
+                    try
+                    {
+                        var iface = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(item =>
+                            string.Equals(item.Name, binding.InterfaceName, StringComparison.OrdinalIgnoreCase));
+                        if (iface != null)
+                        {
+                            description = iface.Description ?? "";
+                            wireless = iface.NetworkInterfaceType == NetworkInterfaceType.Wireless80211;
+                            kind = wireless ? "Wi-Fi" :
+                                iface.NetworkInterfaceType == NetworkInterfaceType.Ethernet ? "Ethernet" :
+                                iface.NetworkInterfaceType.ToString();
+                            speed = FormatLinkSpeed(SafeSpeed(iface));
+                        }
+                    }
+                    catch (Exception) { }
+                    found.Add(new AdapterDocument
+                    {
+                        subnet = subnet,
+                        localIp = local,
+                        gateway = gateway,
+                        dns = "",
+                        adapter = description,
+                        name = binding.InterfaceName ?? "",
+                        @interface = kind,
+                        linkSpeed = speed,
+                        wireless = wireless
+                    });
+                }
+                catch (Exception) { }
+            }
+        }
+
+        [DllImport("iphlpapi.dll", SetLastError = true)]
+        private static extern int GetAdaptersAddresses(
+            uint family, uint flags, IntPtr reserved, IntPtr addresses, ref uint size);
+
+        private static void AddAddressTable(List<AdapterDocument> found, HashSet<string> seen)
+        {
+            // AF_INET, include the on-link prefix and gateway, skip unused address lists.
+            const uint flags = 0x0010 | 0x0080 | 0x0002 | 0x0004;
+            uint size = 16384;
+            for (var attempt = 0; attempt < 3; ++attempt)
+            {
+                var buffer = Marshal.AllocHGlobal((int)size);
+                try
+                {
+                    var written = size;
+                    var error = GetAdaptersAddresses(2, flags, IntPtr.Zero, buffer, ref written);
+                    if (error == 111)
+                    {
+                        size = written;
+                        continue;
+                    }
+                    if (error != 0)
+                        return;
+                    var cursor = buffer;
+                    for (var hop = 0; cursor != IntPtr.Zero && hop < 128; ++hop)
+                    {
+                        try { ReadAddressAdapter(cursor, found, seen); }
+                        catch (Exception) { }
+                        cursor = Marshal.ReadIntPtr(cursor, 8);
+                    }
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine(ex.GetBaseException().Message);
+                    return;
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(buffer);
+                }
+            }
+        }
+
+        private static void ReadAddressAdapter(
+            IntPtr adapter, List<AdapterDocument> found, HashSet<string> seen)
+        {
+            var adapterLength = Marshal.ReadInt32(adapter);
+            var pointer = IntPtr.Size;
+            var ifTypeOffset = pointer == 8 ? 100 : 64;
+            if (adapterLength < ifTypeOffset + 4)
+                return;
+            var ifType = Marshal.ReadInt32(adapter, ifTypeOffset);
+            // Software loopback and tunnels are not local networks.
+            if (ifType == 24 || ifType == 131)
+                return;
+            var description = ReadWide(adapter, pointer == 8 ? 64 : 36, adapterLength);
+            var friendly = ReadWide(adapter, pointer == 8 ? 72 : 40, adapterLength);
+            var speedOffset = pointer == 8 ? 184 : 144;
+            long speed = 0;
+            if (adapterLength >= speedOffset + 8)
+                speed = Marshal.ReadInt64(adapter, speedOffset);
+            var gateway = "";
+            var gatewayOffset = pointer == 8 ? 208 : 164;
+            if (adapterLength > gatewayOffset)
+                gateway = FirstSocketIpv4(Marshal.ReadIntPtr(adapter, gatewayOffset));
+            var dns = "";
+            var dnsOffset = pointer == 8 ? 48 : 28;
+            if (adapterLength > dnsOffset)
+                dns = FirstSocketIpv4(Marshal.ReadIntPtr(adapter, dnsOffset));
+            var wireless = ifType == 71;
+            var kind = wireless ? "Wi-Fi" : ifType == 6 ? "Ethernet" : "Adapter";
+            var unicastOffset = pointer == 8 ? 24 : 16;
+            if (adapterLength <= unicastOffset)
+                return;
+            var unicast = Marshal.ReadIntPtr(adapter, unicastOffset);
+            for (var hop = 0; unicast != IntPtr.Zero && hop < 32; ++hop)
+            {
+                var next = Marshal.ReadIntPtr(unicast, 8);
+                try
+                {
+                    var local = ReadIpv4(IntPtr.Add(unicast, 8 + pointer));
+                    if (!string.IsNullOrEmpty(local) && !local.StartsWith("127.", StringComparison.Ordinal))
+                    {
+                        var length = Marshal.ReadInt32(unicast);
+                        var prefixOffset = 8 + pointer + (pointer == 8 ? 16 : 8) + 24;
+                        var prefix = length > prefixOffset ? Marshal.ReadByte(unicast, prefixOffset) : 0;
+                        if (prefix > 0 && prefix <= 32)
+                        {
+                            var address = IPAddress.Parse(local);
+                            var subnet = NetworkAddress(address, prefix) + "/" +
+                                prefix.ToString(CultureInfo.InvariantCulture);
+                            var identity = subnet + "|" + local;
+                            AdapterDocument existing = null;
+                            if (!seen.Add(identity))
+                            {
+                                foreach (var item in found)
+                                {
+                                    if (item != null &&
+                                        string.Equals(item.subnet, subnet, StringComparison.OrdinalIgnoreCase) &&
+                                        string.Equals(item.localIp, local, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        existing = item;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (existing == null && !found.Exists(item =>
+                                    item != null &&
+                                    string.Equals(item.subnet, subnet, StringComparison.OrdinalIgnoreCase) &&
+                                    string.Equals(item.localIp, local, StringComparison.OrdinalIgnoreCase)))
+                            {
+                                found.Add(new AdapterDocument
+                                {
+                                    subnet = subnet,
+                                    localIp = local,
+                                    gateway = gateway,
+                                    dns = dns,
+                                    adapter = description,
+                                    name = friendly,
+                                    @interface = kind,
+                                    linkSpeed = FormatLinkSpeed(speed),
+                                    wireless = wireless
+                                });
+                            }
+                            else if (existing != null)
+                            {
+                                if (string.IsNullOrEmpty(existing.gateway))
+                                    existing.gateway = gateway;
+                                if (string.IsNullOrEmpty(existing.dns))
+                                    existing.dns = dns;
+                                if (string.IsNullOrEmpty(existing.name))
+                                    existing.name = friendly;
+                                if (string.IsNullOrEmpty(existing.adapter))
+                                    existing.adapter = description;
+                                if (string.IsNullOrEmpty(existing.linkSpeed))
+                                    existing.linkSpeed = FormatLinkSpeed(speed);
+                            }
+                        }
+                    }
+                }
+                catch (Exception) { }
+                unicast = next;
+            }
+        }
+
+        private static string FirstSocketIpv4(IntPtr node)
+        {
+            for (var hop = 0; node != IntPtr.Zero && hop < 16; ++hop)
+            {
+                var next = Marshal.ReadIntPtr(node, 8);
+                try
+                {
+                    var address = ReadIpv4(IntPtr.Add(node, 8 + IntPtr.Size));
+                    if (!string.IsNullOrEmpty(address) && address != "0.0.0.0")
+                        return address;
+                }
+                catch (Exception) { }
+                node = next;
+            }
+            return "";
+        }
+
+        private static string ReadIpv4(IntPtr socketAddress)
+        {
+            if (socketAddress == IntPtr.Zero)
+                return "";
+            var sock = Marshal.ReadIntPtr(socketAddress);
+            if (sock == IntPtr.Zero || Marshal.ReadInt16(sock) != 2)
+                return "";
+            var value = unchecked((uint)Marshal.ReadInt32(sock, 4));
+            return string.Format(
+                CultureInfo.InvariantCulture, "{0}.{1}.{2}.{3}",
+                value & 0xFF, (value >> 8) & 0xFF, (value >> 16) & 0xFF, (value >> 24) & 0xFF);
+        }
+
+        private static string ReadWide(IntPtr adapter, int offset, int adapterLength)
+        {
+            if (adapterLength <= offset)
+                return "";
+            var pointer = Marshal.ReadIntPtr(adapter, offset);
+            return pointer == IntPtr.Zero ? "" : Marshal.PtrToStringUni(pointer) ?? "";
+        }
+
         private static List<AdapterDocument> DetectAdapters()
         {
             var found = new List<AdapterDocument>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // ScanBinding.Available is the engine's own list of every up adapter.
+            // GetAdaptersAddresses still adds cards whose .NET IPv4 mask is empty.
+            AddEngineBindings(found, seen);
+            AddAddressTable(found, seen);
             NetworkInterface[] adapters;
             try { adapters = NetworkInterface.GetAllNetworkInterfaces(); }
             catch (Exception) { return found; }
@@ -705,16 +995,16 @@ namespace OpenSamandarin.ScannerHost
 
         private static int PrefixLength(IPAddress mask)
         {
+            // Count every set bit, the same way KillerScan.Engine reads a net48 mask.
             var bytes = mask.GetAddressBytes();
             var prefix = 0;
             foreach (var value in bytes)
             {
-                for (var bit = 7; bit >= 0; --bit)
+                var bits = value;
+                while (bits != 0)
                 {
-                    if ((value & (1 << bit)) != 0)
-                        prefix++;
-                    else
-                        return prefix;
+                    prefix += bits & 1;
+                    bits >>= 1;
                 }
             }
             return prefix;

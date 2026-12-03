@@ -104,6 +104,8 @@
       "id": "fonts",
       "name": "Windows Fonts",
       "listHandler": "listFonts",
+      "deleteHandler": "deleteFonts",
+      "importHandler": "importFonts",
       "icon": "icon.svg",
       "iconDark": "icon-dark.svg",
       "refreshIntervalMs": 0,
@@ -128,6 +130,19 @@
           "handler": "preview",
           "default": true,
           "refresh": false
+        },
+        {
+          "id": "uninstall",
+          "title": "Uninstall",
+          "handler": "deleteFonts",
+          "refresh": true
+        },
+        {
+          "id": "install",
+          "title": "Install",
+          "handler": "importFonts",
+          "itemIdPrefix": "source-file",
+          "refresh": true
         }
       ]
     }
