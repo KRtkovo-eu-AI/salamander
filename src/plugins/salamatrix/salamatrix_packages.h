@@ -30,6 +30,11 @@ namespace Salamatrix
 namespace Packages
 {
 
+class PackageManager;
+
+void ReleaseSalamatrixFileSystemPluginData(
+    CPluginDataInterfaceAbstract* pluginData);
+
 class PackageManager
 {
 private:

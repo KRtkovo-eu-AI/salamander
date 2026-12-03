@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require safe Salamatrix FS plugin-data teardown. | A released panel plugin-data object must not be dereferenced after refresh. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require reusable checksum sessions across runtime facades. | Same Files must keep one native hasher warm for every same-size candidate. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require checksum facade parity and worker-thread host dispatch. | All runtime providers must expose identical hash options through the non-blocking service. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require per-call operation-progress defaults across runtimes. | Generated scripts and demos must hide transfer-only text only when requested. | | openrouter/openai/gpt-6-luna-pro |
@@ -3364,6 +3365,41 @@ def main() -> int:
         packages,
         r"LifetimeState|LifetimeRegistry|CallbackGuard|RefreshWorkerContext",
         "Salamatrix FS still uses unsafe callback-entry registry/refcount lifetime guards")
+    salamatrix_plugin = read("src/plugins/salamatrix/salamatrix.cpp")
+    salamatrix_header = read("src/plugins/salamatrix/salamatrix.h")
+    require(
+        salamatrix_header,
+        r"ReleasePluginDataInterface\(CPluginDataInterfaceAbstract\* pluginData\);",
+        "Salamatrix plugin interface must release FS plugin-data objects")
+    require(
+        salamatrix_plugin,
+        r"CPluginInterface::ReleasePluginDataInterface\(.*?"
+        r"ReleaseSalamatrixFileSystemPluginData\(pluginData\);",
+        "Salamatrix FS plugin-data object is leaked and later reused after release")
+    require(
+        packages,
+        r"IsValidSalamatrixFileSystemItemData\(.*?"
+        r"ReleasePluginData\(CFileData& file, BOOL isDir\).*?"
+        r"IsValidSalamatrixFileSystemItemData.*?"
+        r"delete reinterpret_cast<SalamatrixFileSystemItemData\*>\(file\.PluginData\).*?"
+        r"file\.PluginData = 0;",
+        "Salamatrix FS row release must reject invalid plugin-data and clear the row pointer")
+    require(
+        packages,
+        r"ContextMenu\(.*?"
+        r"IsValidSalamatrixFileSystemItemData\(.*?"
+        r"data = reinterpret_cast<SalamatrixFileSystemItemData\*>\(file->PluginData\)",
+        "Salamatrix FS context menu must reject stale row plugin-data before dereference")
+    require(
+        packages,
+        r"GetInfoLineContent\(.*?"
+        r"IsValidSalamatrixFileSystemItemData\(",
+        "Salamatrix FS information line must reject stale row plugin-data")
+    require(
+        packages,
+        r"SalamatrixFileSystemColumnText\(.*?"
+        r"IsValidSalamatrixFileSystemItemData\(data\)",
+        "Salamatrix FS custom columns must reject stale row plugin-data")
     require(
         packages,
         r"RefreshInBackground.*?if \(InterlockedCompareExchange\(&ShuttingDown, 0, 0\) == 0\).*?PostPanelRefresh\(\).*?InterlockedCompareExchange\(\s*&RefreshThreadRunning",

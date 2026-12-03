@@ -1300,6 +1300,12 @@ struct SalamatrixFileSystemItemData
     std::string FileSystemId;
 };
 
+BOOL IsValidSalamatrixFileSystemItemData(const void* pointer)
+{
+    return pointer != NULL &&
+           pointer != reinterpret_cast<const void*>(static_cast<DWORD_PTR>(-1));
+}
+
 static int WINAPI SalamatrixFileSystemSimpleIconIndex()
 {
     return 0;
@@ -1509,7 +1515,8 @@ static void WINAPI SalamatrixFileSystemColumnText()
     const bool sortKey = (customData & SALAMATRIX_FS_SORT_KEY) != 0;
     const size_t index = static_cast<size_t>(
         (customData & ~SALAMATRIX_FS_COLUMN_FLAGS) - 1);
-    if (data == NULL || index >= data->Item.ColumnValues.size())
+    if (!IsValidSalamatrixFileSystemItemData(data) ||
+        index >= data->Item.ColumnValues.size())
         return;
     const std::string value = dateTimeColumn && !sortKey
         ? SalamatrixFormatFileSystemDateTime(data->Item.ColumnValues[index])
@@ -1533,7 +1540,7 @@ static void WINAPI SalamatrixFileSystemNameText()
     const SalamatrixFileSystemItemData* data =
         reinterpret_cast<const SalamatrixFileSystemItemData*>(
             (*SalamatrixFsTransferFileData)->PluginData);
-    if (data == NULL)
+    if (!IsValidSalamatrixFileSystemItemData(data))
         return;
     const std::string& value =
         SalamatrixFsTransferActCustomData != NULL &&
@@ -1577,6 +1584,11 @@ public:
     virtual void WINAPI ReleasePluginData(CFileData& file, BOOL isDir)
     {
         UNREFERENCED_PARAMETER(isDir);
+        if (!IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(file.PluginData)))
+        {
+            file.PluginData = 0;
+            return;
+        }
         delete reinterpret_cast<SalamatrixFileSystemItemData*>(file.PluginData);
         file.PluginData = 0;
     }
@@ -1610,7 +1622,7 @@ public:
         UNREFERENCED_PARAMETER(isDir);
         const SalamatrixFileSystemItemData* data =
             reinterpret_cast<const SalamatrixFileSystemItemData*>(file.PluginData);
-        return data == NULL ||
+        return !IsValidSalamatrixFileSystemItemData(data) ||
                (data->Item.Icon.empty() && data->Item.IconDark.empty() &&
                 data->Item.IconPng.empty() && data->Item.FileIcon.empty() &&
                 DefaultFileIcon.empty());
@@ -1620,7 +1632,8 @@ public:
     {
         destroyIcon = TRUE;
         const int pixels = SalamatrixIconSizeToPixels(iconSize);
-        const SalamatrixFileSystemItemData* data = file != NULL
+        const SalamatrixFileSystemItemData* data = file != NULL &&
+            IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(file->PluginData))
             ? reinterpret_cast<const SalamatrixFileSystemItemData*>(file->PluginData)
             : NULL;
         if (data != NULL && SalamanderGUI != NULL)
@@ -1661,7 +1674,8 @@ public:
         const SalamatrixFileSystemItemData* data2 =
             reinterpret_cast<const SalamatrixFileSystemItemData*>(
                 file2->PluginData);
-        if (data1 != NULL && data2 != NULL)
+        if (IsValidSalamatrixFileSystemItemData(data1) &&
+            IsValidSalamatrixFileSystemItemData(data2))
         {
             int result = lstrcmpiA(data1->Item.Id.c_str(), data2->Item.Id.c_str());
             return result != 0 ? result : strcmp(data1->Item.Id.c_str(), data2->Item.Id.c_str());
@@ -1763,8 +1777,7 @@ public:
         if (buffer == NULL)
             return FALSE;
         buffer[0] = '\0';
-        if (file == NULL || file->PluginData == 0 ||
-            file->PluginData == static_cast<DWORD_PTR>(-1))
+        if (file == NULL || !IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(file->PluginData)))
             return FALSE;
         const SalamatrixFileSystemItemData* data =
             reinterpret_cast<const SalamatrixFileSystemItemData*>(file->PluginData);
@@ -1803,6 +1816,12 @@ public:
     virtual BOOL WINAPI GetLastWriteTime(const CFileData* file, BOOL isDir, SYSTEMTIME* time)
     { UNREFERENCED_PARAMETER(file); UNREFERENCED_PARAMETER(isDir); UNREFERENCED_PARAMETER(time); return FALSE; }
 };
+
+void ReleaseSalamatrixFileSystemPluginData(
+    CPluginDataInterfaceAbstract* pluginData)
+{
+    delete static_cast<SalamatrixFileSystemPluginData*>(pluginData);
+}
 
 class PackageManager::OpenFileSystem : public CPluginFSInterfaceAbstract
 {
@@ -2141,8 +2160,7 @@ private:
         while ((item = SalamanderGeneral->GetPanelItem(
                     panel, &enumeration, &isDir)) != NULL)
         {
-            if (isDir || item->PluginData == 0 ||
-                item->PluginData == static_cast<DWORD_PTR>(-1))
+            if (isDir || !IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(item->PluginData)))
                 continue;
             SalamatrixFileSystemItemData* data =
                 reinterpret_cast<SalamatrixFileSystemItemData*>(item->PluginData);
@@ -2311,7 +2329,7 @@ public:
     {
         SalamatrixFileSystemItemData* data =
             reinterpret_cast<SalamatrixFileSystemItemData*>(file.PluginData);
-        if (data == NULL || !data->Item.Enabled)
+        if (!IsValidSalamatrixFileSystemItemData(data) || !data->Item.Enabled)
             return FALSE;
         for (size_t p = 0; p < Owner->Packages.size(); ++p)
         {
@@ -2710,7 +2728,7 @@ public:
         const CFileData* file = NULL;
         while ((file = SalamanderGeneral->GetPanelSelectedItem(panel, &index, &isDir)) != NULL)
         {
-            if (file->PluginData == 0 || file->PluginData == static_cast<DWORD_PTR>(-1))
+            if (!IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(file->PluginData)))
                 continue;
             const SalamatrixFileSystemItemData* data =
                 reinterpret_cast<const SalamatrixFileSystemItemData*>(file->PluginData);
@@ -2722,8 +2740,7 @@ public:
         if (!ids->empty())
             return;
         file = SalamanderGeneral->GetPanelFocusedItem(panel, &isDir);
-        if (file == NULL || file->PluginData == 0 ||
-            file->PluginData == static_cast<DWORD_PTR>(-1))
+        if (file == NULL || !IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(file->PluginData)))
             return;
         const SalamatrixFileSystemItemData* data =
             reinterpret_cast<const SalamatrixFileSystemItemData*>(file->PluginData);
@@ -2792,9 +2809,11 @@ public:
         if (reloadIcon != NULL)
             *reloadIcon = FALSE;
         SalamatrixFileSystemItemData* destination =
-            target != NULL ? reinterpret_cast<SalamatrixFileSystemItemData*>(target->PluginData) : NULL;
+            target != NULL && IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(target->PluginData))
+            ? reinterpret_cast<SalamatrixFileSystemItemData*>(target->PluginData) : NULL;
         const SalamatrixFileSystemItemData* incoming =
-            source != NULL ? reinterpret_cast<const SalamatrixFileSystemItemData*>(source->PluginData) : NULL;
+            source != NULL && IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(source->PluginData))
+            ? reinterpret_cast<const SalamatrixFileSystemItemData*>(source->PluginData) : NULL;
         if (destination == NULL || incoming == NULL)
             return FALSE;
         const BOOL iconChanged =
@@ -2826,7 +2845,7 @@ public:
             return FALSE;
         const SalamatrixFileSystemItemData* data =
             reinterpret_cast<const SalamatrixFileSystemItemData*>(file->PluginData);
-        if (data == NULL || data->Item.Id.empty() ||
+        if (!IsValidSalamatrixFileSystemItemData(data) || data->Item.Id.empty() ||
             static_cast<int>(data->Item.Id.size()) >= keySize)
             return FALSE;
         memcpy(key, data->Item.Id.c_str(), data->Item.Id.size() + 1);
@@ -2838,7 +2857,7 @@ public:
     }
     virtual void WINAPI ReleaseUninstalledFileSystemPluginData(CPluginDataInterfaceAbstract* pluginData)
     {
-        delete static_cast<SalamatrixFileSystemPluginData*>(pluginData);
+        ReleaseSalamatrixFileSystemPluginData(pluginData);
     }
     virtual BOOL WINAPI GetChangeDriveOrDisconnectItem(const char* fsName, char*& title, HICON& icon, BOOL& destroyIcon)
     {
@@ -3029,8 +3048,7 @@ public:
             if (selectedFiles == 0 && selectedDirs == 0)
                 file = SalamanderGeneral->GetPanelFocusedItem(panel, &isDir);
             else { int index = 0; file = SalamanderGeneral->GetPanelSelectedItem(panel, &index, &isDir); }
-            if (file == NULL || file->PluginData == 0 ||
-                file->PluginData == static_cast<DWORD_PTR>(-1))
+            if (file == NULL || !IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(file->PluginData)))
                 return;
             data = reinterpret_cast<SalamatrixFileSystemItemData*>(file->PluginData);
             if (!data->Item.Enabled) return;
@@ -3351,7 +3369,7 @@ public:
             return;
         }
         SalamatrixFileSystemItemData* data = reinterpret_cast<SalamatrixFileSystemItemData*>(file.PluginData);
-        if (data == NULL) return;
+        if (!IsValidSalamatrixFileSystemItemData(data)) return;
         if (opened->IsRoot() && isDir != 0)
         { int failReason = 0; SalamanderGeneral->ChangePanelPathToPluginFS(panel, pluginFSName, data->Item.Id.c_str(), &failReason); return; }
         if (isDir != 0)
