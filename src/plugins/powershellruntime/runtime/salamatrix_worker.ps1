@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Allow operation progress to hide transfer-only status text. | PowerShell exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Expose the file-operation progress dialog. | PowerShell extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
 # | 2026-12-03 | Expose protected reads and file locks. | PowerShell extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 # | 2026-12-03 | Update and remove file-system rows by id. | PowerShell listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
@@ -532,8 +533,10 @@ $ui | Add-Member ScriptMethod Progress {
     return $progress
 }
 $ui | Add-Member ScriptMethod OperationProgress {
-    param([string]$Title = 'Salamatrix')
-    $created = Invoke-Host -Method 'salamander.ui.operationProgress.create' -Arguments @{ title = $Title }
+    param([string]$Title = 'Salamatrix', [bool]$ShowStatus = $true)
+    $created = Invoke-Host -Method 'salamander.ui.operationProgress.create' -Arguments @{
+        title = $Title; showStatus = $ShowStatus
+    }
     $progress = [pscustomobject]@{ ProgressId = [string]$created.progressId; Closed = $false }
     $progress | Add-Member ScriptMethod Update {
         param([string]$Source = '', [int64]$FileDone = 0, [int64]$FileTotal = 0, [int64]$TotalDone = 0, [int64]$TotalSize = 0, [string]$Operation = '', [string]$Preposition = '', [string]$Target = '')

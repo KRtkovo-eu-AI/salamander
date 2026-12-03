@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Forward per-session progress status visibility. | Existing extension callers retain the shown-status default while new callers may hide it. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Keep the elevated-read lock for the life of the process. | Exit destroyed the static lock and then EndElevatedRead wrote through its debug record. | | Grok 4.7 |
 // | 2026-12-03 | Open the file-operation progress dialog for an extension. | A search needs the copy dialog, with the file name and both progress bars. | | Grok 4.7 |
 // | 2026-12-03 | Include the host plug-in class and leave its progress dialog alone. | Extensions already open the Salamatrix file progress dialog. | | Grok 4.7 |
@@ -594,9 +595,16 @@ DWORD CSalamanderGeneral::HashFileSha256(
 void* CSalamanderGeneral::OpenOperationProgress(const char* title)
 {
     CALL_STACK_MESSAGE1("CSalamanderGeneral::OpenOperationProgress()");
+    return OpenOperationProgressEx(title, TRUE);
+}
+
+void* CSalamanderGeneral::OpenOperationProgressEx(
+    const char* title, BOOL showStatus)
+{
+    CALL_STACK_MESSAGE1("CSalamanderGeneral::OpenOperationProgressEx()");
     if (GetMainWindowHWND() == NULL)
         return NULL;
-    return OpenExternalOperationProgress(title);
+    return OpenExternalOperationProgress(title, showStatus);
 }
 
 BOOL CSalamanderGeneral::UpdateOperationProgress(

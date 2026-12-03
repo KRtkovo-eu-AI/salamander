@@ -3,6 +3,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Allow operation progress to hide transfer-only status text. | PHP exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Expose the file-operation progress dialog. | PHP extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
 // | 2026-12-03 | Expose protected reads and file locks. | PHP extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 // | 2026-12-03 | Update and remove file-system rows by id. | PHP listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
@@ -180,8 +181,9 @@ class SalamatrixUi {
         $r = $this->client->call('salamander.ui.progress.create', $args);
         return new SalamatrixProgress($this->client, (string)$r['progressId']);
     }
-    public function operationProgress($title = 'Salamatrix') {
-        $r = $this->client->call('salamander.ui.operationProgress.create', array('title' => $title));
+    public function operationProgress($title = 'Salamatrix', $showStatus = true) {
+        $r = $this->client->call('salamander.ui.operationProgress.create', array(
+            'title' => $title, 'showStatus' => (bool)$showStatus));
         return new SalamatrixOperationProgress($this->client, (string)$r['progressId']);
     }
     public function dialog($title = 'Salamander', $width = 320, $height = 180, $resizable = false) { $r = $this->client->call('salamander.ui.dialog.create', array('title' => $title, 'width' => (int)$width, 'height' => (int)$height, 'resizable' => (bool)$resizable)); return new SalamatrixDialog($this->client, (string)$r['dialogId']); }

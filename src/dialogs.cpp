@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Retain pause for external progress without transfer status. | Hash scans hide copy-only text but still support pause and resume. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Clarify protected consent dialog ownership. | Document safe defaults and progress-window handoff. | #731 | GPT-6 |
 // | 2026-11-15 | Explain UAC integration boundaries. | Document scope, lifetime and native workflow decisions. | #731 | GPT-6 |
@@ -1385,6 +1386,9 @@ CProgressDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         {
             if ((Status = new CStaticText(HWindow, IDT_STATUS, STF_CACHED_PAINT)) == NULL)
                 TRACE_E(LOW_MEMORY);
+        }
+        if (Script->ShowStatus || Script->ExternalProgress != NULL)
+        {
             new CButton(HWindow, IDB_PAUSERESUME, BTF_DROPDOWN);
         }
 

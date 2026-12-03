@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Preserve per-call progress status visibility. | Extensions can hide transfer-only text without changing existing callers. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Forward the file-operation progress dialog. | Extensions call the same appended host methods the SDK publishes. | | Grok 4.7 |
 // | 2026-12-03 | Forward protected reads and file-lock queries. | Extensions call the same appended host methods the SDK publishes. | | Grok 4.7 |
 // | 2026-12-03 | Forward incremental file-system refresh. | Same-path updates stay behind the service bit and the existing vtable prefix. | | Grok 4.7 |
@@ -2529,6 +2530,7 @@ public:
     virtual BOOL WINAPI OperationProgressPaused(void* session);
     virtual BOOL WINAPI OperationProgressCancelled(void* session);
     virtual void WINAPI CloseOperationProgress(void* session);
+    virtual void* WINAPI OpenOperationProgressEx(const char* title, BOOL showStatus);
 };
 
 //

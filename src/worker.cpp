@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Set external progress status visibility per session. | Scans can hide transfer-only text without changing other callers. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Hold the copy worker while an extension reports progress. | The existing dialog shows the file name, both bars, pause, and minimize. | | Grok 4.7 |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-12-02 | Clarify the scoped F5 overwrite comment. | Describe the active path without a historical pilot label. | | GPT-6 |
@@ -14794,7 +14795,8 @@ static void RunExternalOperationProgress(CExternalProgressSnapshot* progress, HW
 BOOL StartProgressDialog(COperations* script, const char* caption,
                          CChangeAttrsData* attrsData, CConvertData* convertData);
 
-CExternalProgressSnapshot* OpenExternalOperationProgress(const char* title)
+CExternalProgressSnapshot* OpenExternalOperationProgress(const char* title,
+                                                         BOOL showStatus)
 {
 #pragma push_macro("new")
 #undef new
@@ -14809,7 +14811,7 @@ CExternalProgressSnapshot* OpenExternalOperationProgress(const char* title)
     }
     AssignProgressText(progress->Operation, title);
     script->ExternalProgress = progress;
-    script->ShowStatus = TRUE;
+    script->ShowStatus = showStatus;
     script->IsCopyOrMoveOperation = FALSE;
     if (!StartProgressDialog(script, title != NULL ? title : "", NULL, NULL))
     {

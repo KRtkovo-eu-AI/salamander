@@ -1,4 +1,6 @@
 <?php
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Demonstrate hidden-status native operation progress. | The demo exercises the shared per-session option instead of implying copied bytes. | | openrouter/openai/gpt-6-luna-pro |
 if ($Salamander->command_handler === 'viewDemo') {
     $path = isset($Salamander->invocation['path']) ? (string)$Salamander->invocation['path'] : '';
     $contents = @file_get_contents($path);
@@ -49,10 +51,16 @@ if ($Salamander->command_handler === 'inspectDemoMachine' || $Salamander->comman
 
 if ($Salamander->command_handler === 'run') {
     $Salamander->ui->notify('PHP CLI extension package is running through Salamatrix.', 'Salamatrix PHP Demo', 2500);
-    $progress = $Salamander->ui->progress('Salamatrix PHP Progress Demo', 5);
+    $progress = $Salamander->ui->operationProgress('Salamatrix PHP Progress Demo', false);
     try {
         for ($step = 1; $step <= 5; $step++) {
-            $progress->update($step, null, "Step {$step} of 5");
+            while ($progress->isPaused()) {
+                usleep(50000);
+            }
+            if ($progress->isCancelled()) {
+                break;
+            }
+            $progress->update('demo-file.dat', $step, 5, $step, 5, 'Scanning');
             usleep(150000);
             if ($progress->isCancelled()) {
                 break;

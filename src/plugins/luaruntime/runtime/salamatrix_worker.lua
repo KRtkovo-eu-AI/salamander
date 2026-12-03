@@ -2,6 +2,7 @@
 -- SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 -- SPDX-License-Identifier: GPL-2.0-or-later
 -- | Date | Summary | Reason | Ticket | Model |
+-- | 2026-12-03 | Allow operation progress to hide transfer-only status text. | Lua exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
 -- | 2026-12-03 | Expose the file-operation progress dialog. | Lua extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
 -- | 2026-12-03 | Expose protected reads and file locks. | Lua extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 -- | 2026-12-03 | Update and remove file-system rows by id. | Lua listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
@@ -762,9 +763,10 @@ function ui.progress(title, total, options)
     return progress
 end
 
-function ui.operation_progress(title)
+function ui.operation_progress(title, show_status)
     local created = host_call("salamander.ui.operationProgress.create", {
-        title = title or "Salamatrix"
+        title = title or "Salamatrix",
+        showStatus = show_status ~= false
     })
     local progress = {id = created.progressId, closed = false}
     function progress.update(source, options)

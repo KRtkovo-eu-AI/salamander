@@ -1,3 +1,5 @@
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Demonstrate hidden-status native operation progress. | The demo exercises the shared per-session option instead of implying copied bytes. | | openrouter/openai/gpt-6-luna-pro |
 const handler = Salamander.commandHandler || Salamander.command_handler;
 
 if (handler === "viewDemo") {
@@ -63,12 +65,19 @@ if (handler === "viewDemo") {
     "Salamatrix Node Demo",
     2500,
   );
-  const progress = await Salamander.ui.progress(
-    "Salamatrix Node Progress Demo", 5,
+  const progress = await Salamander.ui.operationProgress(
+    "Salamatrix Node Progress Demo", false,
   );
   try {
     for (let step = 1; step <= 5; step += 1) {
-      await progress.update(step, undefined, `Step ${step} of 5`);
+      while (await progress.isPaused()) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      if (await progress.isCancelled()) break;
+      await progress.update("demo-file.dat", {
+        fileDone: step, fileTotal: 5, totalDone: step, totalSize: 5,
+        operation: "Scanning",
+      });
       await new Promise((resolve) => setTimeout(resolve, 150));
       if (await progress.isCancelled()) break;
     }

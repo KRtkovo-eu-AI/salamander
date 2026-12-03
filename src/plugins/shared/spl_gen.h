@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Append per-session progress status visibility. | Extensions can hide transfer-only text while the existing progress API keeps its behavior. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Append the file-operation progress dialog. | Extensions can show the copy dialog without moving older plug-in slots. | | Grok 4.7 |
 // | 2026-12-03 | Append protected reads and file-lock queries. | Extensions reuse the UAC broker and the existing lock list without a vtable shift. | | Grok 4.7 |
 // | 2026-12-02 | Append icon lookup and explicit-path file operations. | Plug-ins share Salamander's native icons and file operations without a vtable shift. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -3961,6 +3962,12 @@ public:
     virtual BOOL WINAPI OperationProgressPaused(void* session) = 0;
     virtual BOOL WINAPI OperationProgressCancelled(void* session) = 0;
     virtual void WINAPI CloseOperationProgress(void* session) = 0;
+
+    // Opens the same dialog with optional transfer-only status text. The
+    // original OpenOperationProgress method continues to show that text.
+    // Appended so older plug-ins retain the complete vtable prefix.
+    virtual void* WINAPI OpenOperationProgressEx(const char* title,
+                                                 BOOL showStatus) = 0;
 };
 
 #ifdef _MSC_VER

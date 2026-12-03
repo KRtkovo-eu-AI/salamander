@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Exercise operation-progress status defaults in process workers. | The optional field must be consistent across language facades. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Accept file-system update and remove batches in the worker mock. | Listings publish changes by id. | | Grok 4.7 |
 
 #include "../precomp.h"
@@ -24,6 +25,10 @@ struct BootstrapDispatchState
     int FileSystemCalls;
     int SubscribeCalls;
     int FileOperationCalls;
+    int OperationProgressCreateCalls;
+    int OperationProgressCloseCalls;
+    int OperationProgressVisibleCalls;
+    int OperationProgressHiddenCalls;
     int DialogCalls;
     int DialogShowCalls;
     int ToolbarHeaderControlCalls;
@@ -63,6 +68,10 @@ struct BootstrapDispatchState
           FileSystemCalls(0),
           SubscribeCalls(0),
           FileOperationCalls(0),
+          OperationProgressCreateCalls(0),
+          OperationProgressCloseCalls(0),
+          OperationProgressVisibleCalls(0),
+          OperationProgressHiddenCalls(0),
           DialogCalls(0),
           DialogShowCalls(0),
           ToolbarHeaderControlCalls(0),
@@ -174,6 +183,29 @@ BOOL WINAPI WorkerHostDispatch(
         if (state != NULL)
             ++state->FileSystemCalls;
         response = "{\"ok\":true,\"added\":true}";
+    }
+    else if (strstr(payloadJson, "salamander.ui.operationProgress.create") != NULL)
+    {
+        if (state != NULL)
+        {
+            ++state->OperationProgressCreateCalls;
+            BOOL showStatus = FALSE;
+            if (Salamatrix::Runtime::Protocol::Json::FindBoolMember(
+                    payloadJson, "showStatus", &showStatus) != FALSE)
+            {
+                if (showStatus)
+                    ++state->OperationProgressVisibleCalls;
+                else
+                    ++state->OperationProgressHiddenCalls;
+            }
+        }
+        response = "{\"ok\":true,\"progressId\":\"51\"}";
+    }
+    else if (strstr(payloadJson, "salamander.ui.operationProgress.close") != NULL)
+    {
+        if (state != NULL)
+            ++state->OperationProgressCloseCalls;
+        response = "{\"ok\":true,\"closed\":true}";
     }
     else if (strstr(payloadJson, "salamander.ui.notify") != NULL)
     {
@@ -900,9 +932,13 @@ void RunPythonBootstrapTest()
               "    raise RuntimeError('runtime list call failed')\n"
               "if not Salamander.ai.preview('list files', runtime='Python.CPython', existing_script='print(1)', feedback='keep originals').get('canRun'):\n"
               "    raise RuntimeError('ai preview call failed')\n"
-              "if Salamander.file_operations.refresh() != 'ok':\n"
-              "    raise RuntimeError('file operation call failed')\n"
-              "dialog = Salamander.ui.dialog('Bootstrap', 640, 420)\n"
+               "if Salamander.file_operations.refresh() != 'ok':\n"
+               "    raise RuntimeError('file operation call failed')\n"
+               "visible_progress = Salamander.ui.operation_progress()\n"
+               "visible_progress.close()\n"
+               "hidden_progress = Salamander.ui.operation_progress('Hidden', False)\n"
+               "hidden_progress.close()\n"
+               "dialog = Salamander.ui.dialog('Bootstrap', 640, 420)\n"
               "dialog.add_control('label', 'label', 'Hello', layout={'x': 12, 'y': 10, 'width': 180, 'height': 16})\n"
               "dialog.add_textbox('value', 'seed', multiline=True)\n"
               "dialog.add_folder_picker('folder', 'C:\\\\Temp')\n"
@@ -986,6 +1022,14 @@ void RunPythonBootstrapTest()
         Check(state.FolderPickerCalls == 1, "bootstrap folder picker reached host");
         Check(state.RuntimeListCalls == 1, "bootstrap runtime list reached host");
         Check(state.FileOperationCalls == 1, "bootstrap file operation reached host");
+        Check(state.OperationProgressCreateCalls == 2,
+              "bootstrap native operation-progress sessions reached host");
+        Check(state.OperationProgressCloseCalls == 2,
+              "bootstrap native operation-progress sessions closed");
+        Check(state.OperationProgressVisibleCalls == 1,
+              "Python operation progress defaults showStatus to true");
+        Check(state.OperationProgressHiddenCalls == 1,
+              "Python operation progress forwards showStatus=false");
         Check(state.DialogCalls == 22, "bootstrap dialog calls reached host");
         Check(state.FolderPickerControlCalls == 1, "bootstrap folder picker control reached host");
         Check(state.FilePickerControlCalls == 1, "bootstrap editable file picker control reached host");
@@ -1057,9 +1101,13 @@ void RunPowerShellBootstrapTest()
               "$folder = $Salamander.ui.PickFolder('', '')\n"
               "if (-not $folder.selected -or -not $folder.path.EndsWith('chosen-folder')) { throw 'folder picker call failed' }\n"
               "if (-not ($Salamander.runtimes.List() | Where-Object { $_.id -eq 'Python.CPython' })) { throw 'runtime list call failed' }\n"
-              "if (-not $Salamander.ai.Preview('list files', $null, $null, 'PowerShell', 'Write-Output 1', 'keep originals').canRun) { throw 'ai preview call failed' }\n"
-              "if ($Salamander.file_operations.Refresh() -ne 'ok') { throw 'file operation call failed' }\n"
-              "if ($Salamander.file_system.AddItems(@(@{ id = 'one'; name = 'One' }, @{ id = 'two'; name = 'Two' })) -ne 2) { throw 'file-system item batch failed' }\n"
+               "if (-not $Salamander.ai.Preview('list files', $null, $null, 'PowerShell', 'Write-Output 1', 'keep originals').canRun) { throw 'ai preview call failed' }\n"
+               "if ($Salamander.file_operations.Refresh() -ne 'ok') { throw 'file operation call failed' }\n"
+               "$visibleProgress = $Salamander.ui.OperationProgress()\n"
+               "$visibleProgress.Close()\n"
+               "$hiddenProgress = $Salamander.ui.OperationProgress('Hidden', $false)\n"
+               "$hiddenProgress.Close()\n"
+               "if ($Salamander.file_system.AddItems(@(@{ id = 'one'; name = 'One' }, @{ id = 'two'; name = 'Two' })) -ne 2) { throw 'file-system item batch failed' }\n"
               "$dialog = $Salamander.ui.Dialog('Bootstrap', 640, 420, $true)\n"
               "$dialog.AddControl('label', 'label', 'Hello', $false, $false, 0, @{ x = 12; y = 10; width = 180; height = 16 })\n"
               "$dialog.AddTextBox('value', 'seed', $false, $true)\n"
@@ -1124,6 +1172,14 @@ void RunPowerShellBootstrapTest()
         Check(state.FolderPickerCalls == 1, "powershell bootstrap folder picker");
         Check(state.RuntimeListCalls == 1, "powershell bootstrap runtime list");
         Check(state.FileOperationCalls == 1, "powershell bootstrap file operation");
+        Check(state.OperationProgressCreateCalls == 2,
+              "powershell native operation-progress sessions reached host");
+        Check(state.OperationProgressCloseCalls == 2,
+              "powershell native operation-progress sessions closed");
+        Check(state.OperationProgressVisibleCalls == 1,
+              "PowerShell operation progress defaults showStatus to true");
+        Check(state.OperationProgressHiddenCalls == 1,
+              "PowerShell operation progress forwards showStatus=false");
         Check(state.DialogCalls == 22, "powershell bootstrap dialog calls");
         Check(state.FolderPickerControlCalls == 1, "powershell folder picker control");
         Check(state.FilePickerControlCalls == 1, "powershell editable file picker control");
@@ -1304,9 +1360,13 @@ void RunPhpBootstrapTest()
               "if (empty($picked['selected']) || substr($picked['path'], -10) !== 'chosen.txt') throw new Exception('file picker call failed');\n"
               "$folder = $Salamander->ui->pickFolder('', '');\n"
               "if (empty($folder['selected']) || substr($folder['path'], -13) !== 'chosen-folder') throw new Exception('folder picker call failed');\n"
-              "$runtimes = $Salamander->runtimes->list();\n"
-              "if (empty($runtimes) || $runtimes[0]['id'] !== 'Python.CPython') throw new Exception('runtime list call failed');\n"
-              "if (!$Salamander->ai->preview('list files', null, null, 'PHP.CLI', '<?php echo 1; ?>', 'keep originals')['canRun']) throw new Exception('ai preview call failed');\n"
+               "$runtimes = $Salamander->runtimes->list();\n"
+               "if (empty($runtimes) || $runtimes[0]['id'] !== 'Python.CPython') throw new Exception('runtime list call failed');\n"
+               "$visibleProgress = $Salamander->ui->operationProgress();\n"
+               "$visibleProgress->close();\n"
+               "$hiddenProgress = $Salamander->ui->operationProgress('Hidden', false);\n"
+               "$hiddenProgress->close();\n"
+               "if (!$Salamander->ai->preview('list files', null, null, 'PHP.CLI', '<?php echo 1; ?>', 'keep originals')['canRun']) throw new Exception('ai preview call failed');\n"
               "if ($Salamander->file_operations->refresh() !== 'ok') throw new Exception('file operation call failed');\n"
               "if ($Salamander->file_system->add_items(array(array('id'=>'one', 'name'=>'One'), array('id'=>'two', 'name'=>'Two'))) !== 2) throw new Exception('file-system item batch failed');\n"
               "$dialog = $Salamander->ui->dialog('Bootstrap', 640, 420);\n"
@@ -1374,6 +1434,14 @@ void RunPhpBootstrapTest()
         Check(state.FolderPickerCalls == 1, "php bootstrap folder picker");
         Check(state.RuntimeListCalls == 1, "php bootstrap runtime list");
         Check(state.FileOperationCalls == 1, "php bootstrap file operation");
+        Check(state.OperationProgressCreateCalls == 2,
+              "php native operation-progress sessions reached host");
+        Check(state.OperationProgressCloseCalls == 2,
+              "php native operation-progress sessions closed");
+        Check(state.OperationProgressVisibleCalls == 1,
+              "PHP operation progress defaults showStatus to true");
+        Check(state.OperationProgressHiddenCalls == 1,
+              "PHP operation progress forwards showStatus=false");
         Check(state.DialogCalls == 22, "php bootstrap dialog calls");
         Check(state.FolderPickerControlCalls == 1, "php folder picker control");
         Check(state.FilePickerControlCalls == 1, "php editable file picker control");

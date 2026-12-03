@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require per-call operation-progress defaults across runtimes. | Generated scripts and demos must hide transfer-only text only when requested. | | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-03 | Require PNG icons to flow from SMX lookup into filesystem rows. | Extensions need a supported transport-safe item icon field. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require protected-read methods on every runtime worker. | Same Files and the other languages share one file-access contract. | | Grok 4.7 |
 # | 2026-12-03 | Require an empty adapter list to survive a function return. | PowerShell unrolled it to null and adding a panel row threw. | | Grok 4.7 |
 # | 2026-12-03 | Require the panel list to stay on the TCP/IP registry. | Interface and WMI queries left the panel loading with no rows. | | Grok 4.7 |
@@ -1656,8 +1658,29 @@ def main() -> int:
     require(javascript_worker,
             r'kind\s*===\s*"filepicker".*?payload\.filter.*?payload\.save',
             "JavaScript file-picker control drops filter or save options")
+    operation_progress_facades = (
+        (javascript_worker,
+         r'constructor\(title = "Salamatrix", showStatus = true\).*?'
+         r'showStatus: this\.showStatus.*?'
+         r'operationProgress: async \(title = "Salamatrix", showStatus = true\)'),
+        (python_worker,
+         r'def operation_progress\(self, title: str = "Salamatrix",.*?'
+         r'show_status: bool = True\).*?showStatus=bool\(show_status\)'),
+        (powershell_worker,
+         r'param\(\[string\]\$Title = \'Salamatrix\', '
+         r'\[bool\]\$ShowStatus = \$true\).*?showStatus = \$ShowStatus'),
+        (php_worker,
+         r'function operationProgress\(\$title = \'Salamatrix\', '
+         r'\$showStatus = true\).*?\'showStatus\' => \(bool\)\$showStatus'),
+        (lua_worker,
+         r'function ui\.operation_progress\(title, show_status\).*?'
+         r'showStatus = show_status ~= false'),
+    )
+    for worker_source, pattern in operation_progress_facades:
+        require(worker_source, pattern,
+                "operation-progress showStatus default is not in parity across all runtimes")
     require(lua_demo,
-            r'Salamander\.ui\.notify.*?Salamander\.ui\.progress.*?progress\.update.*?progress\.is_cancelled.*?progress\.close.*?Salamander\.storage\.set\("lastRun",\s*"Lua"\)',
+            r'Salamander\.ui\.notify.*?Salamander\.ui\.operation_progress.*?progress\.update.*?progress\.is_cancelled.*?progress\.close.*?Salamander\.storage\.set\("lastRun",\s*"Lua"\)',
             "Lua demo does not exercise the shared notify/progress/storage flow")
     if "ui.dialogs" not in lua_demo_manifest.get("capabilities", []):
         raise AssertionError(
@@ -1715,6 +1738,13 @@ def main() -> int:
         "PHP": "1.4.2",
         "Lua": "1.4.2",
     }
+    demo_progress_calls = {
+        "Node": r'Salamander\.ui\.operationProgress\([\s\S]*?false',
+        "Python": r'Salamander\.ui\.operation_progress\([\s\S]*?show_status=False',
+        "PowerShell": r'Salamander\.ui\.OperationProgress\([\s\S]*?\$false\)',
+        "PHP": r'Salamander->ui->operationProgress\([\s\S]*?, false\)',
+        "Lua": r'Salamander\.ui\.operation_progress\([\s\S]*?, false\)',
+    }
     viewer_patterns = set()
     for runtime_name, (demo_manifest, demo_source) in demo_roles.items():
         viewers = demo_manifest.get("viewers", [])
@@ -1727,6 +1757,11 @@ def main() -> int:
                 file_systems[0].get("listHandler") != "listDemoMachines"):
             raise AssertionError(
                 f"{runtime_name} demo does not declare named schema-2 Viewer/FS roles")
+        if "ui.dialogs" not in demo_manifest.get("capabilities", []):
+            raise AssertionError(
+                f"{runtime_name} demo manifest lacks the native UI capability")
+        require(demo_source, demo_progress_calls[runtime_name],
+                f"{runtime_name} demo does not exercise showStatus=false")
         viewer_patterns.update(viewers[0].get("patterns", []))
         for handler in ("viewDemo", "listDemoMachines",
                         "inspectDemoMachine", "toggleDemoMachine"):
@@ -3190,6 +3225,20 @@ def main() -> int:
         r"SalamatrixExtractFileIcon",
         "Salamatrix FS items do not resolve native file icons")
     require(
+        packages,
+        r"SalamatrixCreatePngIcon.*?CreateIconFromResourceEx",
+        "Salamatrix FS items do not decode transport-safe PNG icons")
+    require(
+        packages,
+        r'FindStringMember\(itemJson, "iconPng", &item\.IconPng\).*?'
+        r'item\.IconPng\.size\(\) > 131068',
+        "Salamatrix FS parser does not accept bounded iconPng values")
+    require(
+        packages,
+        r"UpdateFileSystemItem\(.*?destination->Item\.IconPng.*?"
+        r"destination->Item = incoming->Item",
+        "Salamatrix FS refresh does not replace and invalidate changed PNG icons")
+    require(
         manifest + packages,
         r"defaultFileIcon.*?DefaultFileIcon.*?"
         r"SalamatrixExtractFileIcon\(DefaultFileIcon",
@@ -4002,13 +4051,36 @@ def main() -> int:
             "Concrete SDK path methods do not follow the abstract order")
     packages = read("src/plugins/salamatrix/salamatrix_packages.cpp")
     require(packages, r"salamander\.icons\.lookup", "Host does not dispatch icon lookup")
+    require(packages,
+            r'BOOL showStatus = TRUE;.*?FindBoolMember\(.*?"showStatus".*?'
+            r'OpenOperationProgressEx\(',
+            "Operation progress must default to visible status and honor per-call overrides")
+    require(read("src/worker.cpp"),
+            r'OpenExternalOperationProgress\(const char\* title,\s*'
+            r'BOOL showStatus\).*?script->ShowStatus = showStatus',
+            "External progress status must be configured per session")
+    require(read("src/salamatrix_file_access.cpp"),
+            r'OpenOperationProgress\(const char\* title\).*?'
+            r'OpenOperationProgressEx\(title, TRUE\).*?'
+            r'OpenOperationProgressEx\(.*?OpenExternalOperationProgress\(title, showStatus\)',
+            "Existing operation-progress callers must retain the visible-status default")
+    require(read("src/dialogs.cpp"),
+            r'Script->ShowStatus \|\| Script->ExternalProgress != NULL.*?'
+            r'IDB_PAUSERESUME',
+            "Hiding transfer text must retain pause/resume for external sessions")
     require(packages, r"salamander\.fileOperations\.copyPaths",
             "Host does not dispatch explicit path copy")
     require(packages, r'return "icons"', "Icon calls do not require the icons capability")
     require(read("src/plugins/salamatrix/salamatrix_ai.h"), r'"icons"',
             "The assistant contract does not know the icons capability")
+    require(ai_contract,
+            r'operationProgress.*?showStatus=true.*?false hides transfer-only status text',
+            "The assistant contract does not describe operation-progress status visibility")
     require(read("doc/salamatrix-automation-api.md"), r"copyPaths",
             "The automation API does not document copyPaths")
+    require(read("doc/salamatrix-automation-api.md"),
+            r'operationProgress.*?showStatus.*?defaults to `true`',
+            "The automation API does not document operation-progress status defaults")
     require(read("src/pathops.cpp"), r"137, 80, 78, 71",
             "Icon PNG output does not start with the PNG signature")
     require(read("src/fileswn1.cpp"), r"GetFileIcon\(",

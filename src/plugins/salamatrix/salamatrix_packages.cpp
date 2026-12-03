@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Render PNG row icons and configure progress status per session. | SMX icons display on file-system rows and scans can hide transfer-only text. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Dispatch the file-operation progress dialog. | An extension scan can use the copy dialog without the unpack progress window. | | Grok 4.7 |
 // | 2026-12-03 | Keep the file progress dialog alive during an extension action. | A search can report progress on the UI thread and read protected files through the host. | | Grok 4.7 |
 // | 2026-12-03 | Offer file-system actions on empty panel space. | A right-click past the rows had no menu, so Open KillerScan was unreachable. | | Grok 4.7 |
@@ -574,6 +575,61 @@ static std::string Base64Encode(const std::vector<unsigned char>& input)
             index + 2 < input.size() ? alphabet[value & 0x3f] : '=');
     }
     return output;
+}
+
+static int SalamatrixBase64Value(unsigned char value)
+{
+    if (value >= 'A' && value <= 'Z')
+        return value - 'A';
+    if (value >= 'a' && value <= 'z')
+        return value - 'a' + 26;
+    if (value >= '0' && value <= '9')
+        return value - '0' + 52;
+    if (value == '+')
+        return 62;
+    if (value == '/')
+        return 63;
+    return -1;
+}
+
+static BOOL SalamatrixBase64Decode(
+    const std::string& input, std::vector<unsigned char>* output)
+{
+    if (output == NULL || input.empty() || input.size() > 131068 ||
+        (input.size() % 4) != 0)
+        return FALSE;
+    output->clear();
+    output->reserve((input.size() / 4) * 3);
+    for (size_t index = 0; index < input.size(); index += 4)
+    {
+        const bool lastBlock = index + 4 == input.size();
+        const bool padThird = input[index + 2] == '=';
+        const bool padFourth = input[index + 3] == '=';
+        const int first = SalamatrixBase64Value(
+            static_cast<unsigned char>(input[index]));
+        const int second = SalamatrixBase64Value(
+            static_cast<unsigned char>(input[index + 1]));
+        const int third = padThird ? 0 : SalamatrixBase64Value(
+            static_cast<unsigned char>(input[index + 2]));
+        const int fourth = padFourth ? 0 : SalamatrixBase64Value(
+            static_cast<unsigned char>(input[index + 3]));
+        if (first < 0 || second < 0 || third < 0 || fourth < 0 ||
+            (padThird && (!padFourth || !lastBlock || (second & 0x0f) != 0)) ||
+            (padFourth && (!lastBlock || (!padThird && (third & 0x03) != 0)))
+            )
+            return FALSE;
+        const unsigned int value =
+            (static_cast<unsigned int>(first) << 18) |
+            (static_cast<unsigned int>(second) << 12) |
+            (static_cast<unsigned int>(third) << 6) |
+            static_cast<unsigned int>(fourth);
+        output->push_back(static_cast<unsigned char>((value >> 16) & 0xff));
+        if (!padThird)
+            output->push_back(static_cast<unsigned char>((value >> 8) & 0xff));
+        if (!padFourth)
+            output->push_back(static_cast<unsigned char>(value & 0xff));
+    }
+    return !output->empty();
 }
 
 static std::string SerializeWindowIcon(HICON icon)
@@ -1269,6 +1325,34 @@ static int SalamatrixIconSizeToPixels(int iconSize)
     }
 }
 
+static DWORD SalamatrixPngDimension(const unsigned char* value)
+{
+    return (static_cast<DWORD>(value[0]) << 24) |
+           (static_cast<DWORD>(value[1]) << 16) |
+           (static_cast<DWORD>(value[2]) << 8) |
+           static_cast<DWORD>(value[3]);
+}
+
+static HICON SalamatrixCreatePngIcon(
+    const std::string& encodedPng, int iconSize)
+{
+    std::vector<unsigned char> png;
+    static const unsigned char signature[] =
+        {137, 80, 78, 71, 13, 10, 26, 10};
+    if (!SalamatrixBase64Decode(encodedPng, &png) || png.size() < 24 ||
+        memcmp(&png[0], signature, sizeof(signature)) != 0 ||
+        memcmp(&png[12], "IHDR", 4) != 0)
+        return NULL;
+    const DWORD width = SalamatrixPngDimension(&png[16]);
+    const DWORD height = SalamatrixPngDimension(&png[20]);
+    if (width == 0 || width > 256 || height == 0 || height > 256)
+        return NULL;
+    const int pixels = SalamatrixIconSizeToPixels(iconSize);
+    return CreateIconFromResourceEx(
+        &png[0], static_cast<DWORD>(png.size()), TRUE, 0x00030000,
+        pixels, pixels, LR_DEFAULTCOLOR);
+}
+
 static HICON SalamatrixExtractFileIcon(
     const std::string& fileIcon, int iconSize)
 {
@@ -1514,7 +1598,8 @@ public:
             reinterpret_cast<const SalamatrixFileSystemItemData*>(file.PluginData);
         return data == NULL ||
                (data->Item.Icon.empty() && data->Item.IconDark.empty() &&
-                data->Item.FileIcon.empty() && DefaultFileIcon.empty());
+                data->Item.IconPng.empty() && data->Item.FileIcon.empty() &&
+                DefaultFileIcon.empty());
     }
     virtual HICON WINAPI GetPluginIcon(
         const CFileData* file, int iconSize, BOOL& destroyIcon)
@@ -1539,6 +1624,10 @@ public:
                 return icon;
         }
         HICON icon = data != NULL
+            ? SalamatrixCreatePngIcon(data->Item.IconPng, iconSize) : NULL;
+        if (icon != NULL)
+            return icon;
+        icon = data != NULL
             ? SalamatrixExtractFileIcon(data->Item.FileIcon, iconSize) : NULL;
         if (icon != NULL)
             return icon;
@@ -2697,6 +2786,7 @@ public:
         const BOOL iconChanged =
             destination->Item.Icon != incoming->Item.Icon ||
             destination->Item.IconDark != incoming->Item.IconDark ||
+            destination->Item.IconPng != incoming->Item.IconPng ||
             destination->Item.FileIcon != incoming->Item.FileIcon;
         const BOOL changed = iconChanged ||
                              destination->Item.Id != incoming->Item.Id ||
@@ -6095,6 +6185,7 @@ BOOL WINAPI PackageManager::HostDispatch(
                 error = "{\"ok\":false,\"error\":\"File-system item requires id and name\",\"code\":\"invalid_argument\"}";
             Runtime::Protocol::Json::FindStringMember(itemJson, "icon", &item.Icon);
             Runtime::Protocol::Json::FindStringMember(itemJson, "iconDark", &item.IconDark);
+            Runtime::Protocol::Json::FindStringMember(itemJson, "iconPng", &item.IconPng);
             Runtime::Protocol::Json::FindStringMember(itemJson, "fileIcon", &item.FileIcon);
             Runtime::Protocol::Json::FindStringMember(itemJson, "compactName", &item.CompactName);
             BOOL boolValue = FALSE;
@@ -6127,6 +6218,8 @@ BOOL WINAPI PackageManager::HostDispatch(
                 error = "{\"ok\":false,\"error\":\"File-system item icons must be safe relative SVG paths\",\"code\":\"invalid_argument\"}";
             if (error == NULL && item.FileIcon.size() > 131068)
                 error = "{\"ok\":false,\"error\":\"File-system item icon file path is too long\",\"code\":\"invalid_argument\"}";
+            if (error == NULL && item.IconPng.size() > 131068)
+                error = "{\"ok\":false,\"error\":\"File-system item PNG icon is too large\",\"code\":\"invalid_argument\"}";
             std::string columnValues;
             if (Runtime::Protocol::Json::FindRawMember(itemJson, "columns", &columnValues) &&
                 (package->ListingFileSystem == NULL || columnValues.empty() || columnValues[0] != '{'))
@@ -7999,9 +8092,12 @@ BOOL WINAPI PackageManager::HostDispatch(
         {
             owner->ReleaseProgress(package);
             std::string title;
+            BOOL showStatus = TRUE;
             Runtime::Protocol::Json::FindStringMember(payloadJson, "title", &title);
-            void* session = owner->General->OpenOperationProgress(
-                title.empty() ? "Salamatrix" : title.c_str());
+            Runtime::Protocol::Json::FindBoolMember(
+                payloadJson, "showStatus", &showStatus);
+            void* session = owner->General->OpenOperationProgressEx(
+                title.empty() ? "Salamatrix" : title.c_str(), showStatus);
             if (session == NULL)
                 return CopyResult(
                     "{\"ok\":false,\"error\":\"operation progress unavailable\"}",

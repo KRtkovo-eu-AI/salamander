@@ -1,3 +1,7 @@
+<!--
+| Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Document the native operation-progress demo. | Each runtime demonstrates per-session status visibility and both progress bars. | | openrouter/openai/gpt-6-luna-pro |
+-->
 # Salamatrix extension package demos
 
 These five directories are complete, standalone extension packages. Each one
@@ -36,3 +40,9 @@ action backed by extension storage, and a five-second refresh interval. The
 provider level contains `..`, Directory Line exposes clickable root/provider
 segments, and Salamander's full-path, shortened-path, and directory-only title
 modes are honored.
+
+Each **Run** command demonstrates the native file-operation progress dialog
+through its runtime's `operationProgress` facade, passing `false` for
+`showStatus` because the sample reports scanning rather than transferred bytes.
+The corresponding `ui.dialogs` capability is already declared by every demo
+manifest; omitting the option in other extensions still defaults to `true`.

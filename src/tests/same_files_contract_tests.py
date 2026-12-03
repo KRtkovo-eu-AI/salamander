@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require per-extension hidden operation status and PNG row icons. | Same Files hides transfer-only text and publishes Salamatrix native icons. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require a flat duplicate list and a sampled hash. | The panel must show every copy, and a shared prefix must not count as the same file. | | Grok 4.7 |
 # | 2026-12-03 | Require the copy progress dialog for a duplicate search. | The scan must show the current file, both bars, and pause. | | Grok 4.7 |
 # | 2026-12-03 | Require Salamatrix storage for the saved search. | The result must not stay in a private AppData folder. | | Grok 4.7 |
@@ -73,6 +74,9 @@ def main():
         fail("Same Files must use the Salamatrix dialog instead of a private or single-folder picker")
     require(main_script, "OperationProgress",
             "the search must open the file-operation progress dialog")
+    require(main_script,
+            "OperationProgress([string]$Text.searchTitle, $false)",
+            "Same Files must hide transfer-only status through its per-session API option")
     require(main_script, "pause.flag",
             "pause in the progress dialog must reach the scanner")
     require(main_script, "if ($null -eq $progress) { return }",
@@ -99,13 +103,25 @@ def main():
             "delete must use the explicit-path file operation")
     require(main_script, "fileIcon",
             "panel rows must use the Salamatrix file icon")
+    require(main_script, "function Get-DuplicateIconPngMap",
+            "duplicate rows must request native Salamatrix PNG icons")
+    icons = function_source(main_script, "Get-DuplicateIconPngMap")
+    require(icons, "$iconsApi.Lookup($batch.ToArray(), 48, $true)",
+            "duplicate rows must use the batched Salamatrix icon lookup result")
+    require(icons, "Get-ObjectProperty $response 'icons'",
+            "duplicate rows must consume the native lookup's icon records")
+    require(main_script, "-IconPng $iconPng",
+            "duplicate rows must pass lookup PNGs through the filesystem item field")
+    require(main_script, "maxBatchBytes = 700 * 1024",
+            "PNG-bearing duplicate rows must keep host frames below the protocol limit")
     forbid_status_delete(main_script)
 
     scan_script = (EXTENSION / "scan.ps1").read_text(encoding="utf-8")
     require(scan_script, "$secondSizes", "two folders are compared separately from one folder")
     require(scan_script, "secondHashes", "a compare keeps only content that exists in both folders")
-    require(scan_script, "FileShare]::ReadWrite",
-            "status and file reads must allow a concurrent writer")
+    writer = function_source(scan_script, "Write-AtomicText")
+    require(writer, "[IO.FileShare]::ReadWrite",
+            "the scanner status writer must allow the panel to read concurrently")
     require(scan_script, "pause.flag",
             "the scanner must wait while the progress dialog is paused")
     require(scan_script, "fileDone",
@@ -117,10 +133,19 @@ def main():
     require(scan_script, "FindFirstFileExW",
             "directory listing must read each file name and size once")
     hasher = function_source(scan_script, "Get-ContentHash")
+    require(hasher, "[IO.FileShare]::Read",
+            "hash reads must prevent concurrent writers from changing bytes mid-hash")
+    require(hasher, "$tailOffset = $Length - $tailLimit",
+            "large-file sample hashes must read from both file edges")
+    require(hasher, "[IO.SeekOrigin]::Begin",
+            "the sample reader must seek to the file tail")
     if "New-Object byte[] 1048576" in hasher or "$sha.Dispose()" in hasher:
         fail("each file must not allocate or destroy its own hash")
     if ".Initialize()" not in hasher:
         fail("the shared hash must be reset for every file")
+    full_hashes = function_source(scan_script, "Add-FullHashes")
+    require(full_hashes, "Get-ContentHash ([string]$path) $size $size",
+            "sample matches must be verified with a full-file hash")
     forbid_status_delete(scan_script)
     listing = function_source(main_script, "Show-DuplicateListing")
     rows = function_source(main_script, "Add-ListedDuplicateFiles")
@@ -189,6 +214,10 @@ def main():
         (wide / "full-a.bin").write_bytes(prefix + b"AAA")
         (wide / "full-b.bin").write_bytes(prefix + b"BBB")
         (wide / "only.bin").write_bytes(prefix + b"ONLY")
+        edge_prefix = b"E" * 32768
+        edge_suffix = b"Z" * 32768
+        (wide / "middle-a.bin").write_bytes(edge_prefix + b"A" * 1024 + edge_suffix)
+        (wide / "middle-b.bin").write_bytes(edge_prefix + b"B" * 1024 + edge_suffix)
         run_scan(data, [str(wide)])
         sampled = read_groups(data)
         if len(sampled) != 1 or set(names(sampled[0])) != {"same-a.bin", "same-b.bin"}:

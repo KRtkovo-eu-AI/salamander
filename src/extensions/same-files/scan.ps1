@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Sample both file edges before full SHA-256 verification. | Shared headers alone sent many unrelated same-size files through full hashing. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Hash a short sample before reading a whole file. | A full SHA-256 and a fresh buffer made every file look stuck. | | Grok 4.7 |
 # | 2026-12-03 | Report the current file and honor pause. | The copy dialog needs the file name, both bars, and a pause the scanner waits on. | | Grok 4.7 |
 # | 2026-12-03 | Keep the status file writable while the panel reads it. | A sharing failure on status.json cancelled the whole search. | | Grok 4.7 |
@@ -428,20 +429,60 @@ function Get-ContentHash {
             (ConvertTo-ExtendedPath $Path),
             [IO.FileMode]::Open,
             [IO.FileAccess]::Read,
-            ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete),
+            [IO.FileShare]::Read,
             1048576,
             [IO.FileOptions]::SequentialScan)
+        if ([int64]$stream.Length -ne $Length) {
+            $script:LastIoKind = 'changed'
+            return $null
+        }
         $buffer = $script:HashBuffer
         if ($ReadLimit -le [int64]$buffer.Length) {
-            Wait-IfScanPaused
-            if (Test-ScanCancelled) { return $null }
+            $sampled = $ReadLimit -lt $Length
+            $firstLimit = $ReadLimit
+            $tailLimit = [int64]0
+            if ($sampled) {
+                $firstLimit = [int64][Math]::Floor($ReadLimit / 2)
+                $tailLimit = $ReadLimit - $firstLimit
+            }
             $got = [int64]0
-            while ($got -lt $ReadLimit) {
-                $want = [int]([Math]::Min([int64]$buffer.Length - $got, $ReadLimit - $got))
+            while ($got -lt $firstLimit) {
+                Wait-IfScanPaused
+                if (Test-ScanCancelled) { return $null }
+                $want = [int]([Math]::Min([int64]$buffer.Length - $got, $firstLimit - $got))
                 $read = $stream.Read($buffer, [int]$got, $want)
                 if ($read -le 0) { break }
                 $got += [int64]$read
+                $script:FileDone = $got
+                Update-ScanProgress 'hashing' $false
             }
+            if ($got -ne $firstLimit) {
+                $script:LastIoKind = 'changed'
+                return $null
+            }
+            $tailGot = [int64]0
+            if ($tailLimit -gt 0) {
+                $tailOffset = $Length - $tailLimit
+                [void]$stream.Seek($tailOffset, [IO.SeekOrigin]::Begin)
+                while ($tailGot -lt $tailLimit) {
+                    Wait-IfScanPaused
+                    if (Test-ScanCancelled) { return $null }
+                    $want = [int]([Math]::Min(
+                        [int64]$buffer.Length - $firstLimit - $tailGot,
+                        $tailLimit - $tailGot))
+                    $read = $stream.Read(
+                        $buffer, [int]($firstLimit + $tailGot), $want)
+                    if ($read -le 0) { break }
+                    $tailGot += [int64]$read
+                    $script:FileDone = $firstLimit + $tailGot
+                    Update-ScanProgress 'hashing' $false
+                }
+            }
+            if ($tailGot -ne $tailLimit -or [int64]$stream.Length -ne $Length) {
+                $script:LastIoKind = 'changed'
+                return $null
+            }
+            $got += $tailGot
             $script:FileDone = $got
             $hashBytes = if ($got -le 0) {
                 $sha.ComputeHash($script:EmptyHashBuffer)
@@ -463,6 +504,10 @@ function Get-ContentHash {
             $script:FileDone += [int64]$read
             $remaining -= [int64]$read
             Update-ScanProgress 'hashing' $false
+        }
+        if ($remaining -ne 0 -or [int64]$stream.Length -ne $Length) {
+            $script:LastIoKind = 'changed'
+            return $null
         }
         [void]$sha.TransformFinalBlock($buffer, 0, 0)
         return (ConvertTo-HashText $sha.Hash)
@@ -487,13 +532,8 @@ function Add-SizedFile {
     $script:Listed++
     $script:Scanned = $script:Listed
     $script:CurrentPath = $Path
-    if ($Length -gt 0) {
-        $script:FileSize = $Length
-        $script:FileDone = $Length
-    } else {
-        $script:FileSize = [int64]1
-        $script:FileDone = [int64]1
-    }
+    $script:FileSize = [int64]0
+    $script:FileDone = [int64]0
     Update-ScanProgress 'listing' $false
 }
 
@@ -617,8 +657,7 @@ function Add-HashGroup {
 }
 
 function Add-FinishedFile {
-    param([int64]$Size)
-    Add-DoneBytes $Size
+    Add-DoneBytes ([int64]$script:FileDone)
     $script:FileDone = [int64]0
     $script:Scanned++
     Update-ScanProgress 'hashing' $false
@@ -669,16 +708,17 @@ function Add-SampledHashes {
             if (Test-ScanCancelled) { return }
             if ([string]::IsNullOrWhiteSpace($hash)) {
                 Add-HashFailure ([string]$path)
-                Add-FinishedFile $size
+                Add-FinishedFile
                 continue
             }
             if ($size -le $script:PartialBytes) {
                 Add-HashGroup $ByHash $hash ([string]$path)
                 if (-not $SizeByHash.ContainsKey($hash)) { $SizeByHash[$hash] = $size }
-                Add-FinishedFile $size
+                Add-FinishedFile
                 continue
             }
             Add-HashGroup $Pending (Get-SampleKey $size $hash) ([string]$path)
+            Add-DoneBytes ([int64]$script:FileDone)
             $script:FileDone = [int64]0
             Update-ScanProgress 'hashing' $false
         }
@@ -719,12 +759,12 @@ function Add-FullHashes {
             if (Test-ScanCancelled) { return }
             if ([string]::IsNullOrWhiteSpace($hash)) {
                 Add-HashFailure ([string]$path)
-                Add-FinishedFile $size
+                Add-FinishedFile
                 continue
             }
             Add-HashGroup $ByHash $hash ([string]$path)
             if (-not $SizeByHash.ContainsKey($hash)) { $SizeByHash[$hash] = $size }
-            Add-FinishedFile $size
+            Add-FinishedFile
         }
     }
 }

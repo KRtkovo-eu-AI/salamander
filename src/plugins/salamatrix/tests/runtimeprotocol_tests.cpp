@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Verify operation progress in the focused UI slice. | AI callers must learn the new default without losing existing UI slice fields. | | openrouter/openai/gpt-6-luna-pro |
 
 #include <cstdio>
 
@@ -616,6 +618,9 @@ void TestAssistantService()
           "assistant API description advertises runtime discovery");
     const char* uiSlice = service.GetApiDescriptionSlice("ui");
     Check(uiSlice != NULL && strstr(uiSlice, "\"topic\":\"ui\"") != NULL &&
+              strstr(uiSlice, "operationProgress") != NULL &&
+              strstr(uiSlice, "showStatus=true") != NULL &&
+              strstr(uiSlice, "false hides transfer-only status text") != NULL &&
               strstr(uiSlice, "dialog.validation") != NULL &&
               strstr(uiSlice, "statictext") != NULL &&
               strstr(uiSlice, "toolbarheader") != NULL &&

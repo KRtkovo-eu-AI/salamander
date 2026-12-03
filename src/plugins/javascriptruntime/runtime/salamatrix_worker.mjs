@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Allow operation progress to hide transfer-only status text. | JavaScript exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Expose the file-operation progress dialog. | JavaScript extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
 // | 2026-12-03 | Expose protected reads and file locks. | JavaScript extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 // | 2026-12-03 | Update and remove file-system rows by id. | JavaScript listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
@@ -416,14 +417,16 @@ class Progress {
 }
 
 class OperationProgress {
-  constructor(title = "Salamatrix") {
+  constructor(title = "Salamatrix", showStatus = true) {
     this.title = title;
+    this.showStatus = Boolean(showStatus);
     this.id = null;
   }
 
   async create() {
     const result = await hostCall("salamander.ui.operationProgress.create", {
       title: this.title,
+      showStatus: this.showStatus,
     });
     this.id = result.progressId;
     return this;
@@ -469,8 +472,8 @@ class OperationProgress {
 const ui = {
   progress: async (title = "Salamatrix", total = 0, options = {}) =>
     new Progress(title, total, options).create(),
-  operationProgress: async (title = "Salamatrix") =>
-    new OperationProgress(title).create(),
+  operationProgress: async (title = "Salamatrix", showStatus = true) =>
+    new OperationProgress(title, showStatus).create(),
   messageBox: (message, title = "Salamander", buttons = "OK",
                icon = "Information") =>
     hostCall("salamander.ui.messageBox", {

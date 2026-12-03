@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Allow operation progress to hide transfer-only status text. | Python exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Expose the file-operation progress dialog. | Python extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
 # | 2026-12-03 | Expose protected reads and file locks. | Python extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 # | 2026-12-03 | Update and remove file-system rows by id. | Python listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
@@ -550,9 +551,11 @@ class _UI:
         )
         return _Progress(self._transport, str(result["progressId"]))
 
-    def operation_progress(self, title: str = "Salamatrix") -> "_OperationProgress":
+    def operation_progress(self, title: str = "Salamatrix",
+                           show_status: bool = True) -> "_OperationProgress":
         result = self._transport.call(
-            "salamander.ui.operationProgress.create", title=title
+            "salamander.ui.operationProgress.create", title=title,
+            showStatus=bool(show_status)
         )
         return _OperationProgress(self._transport, str(result["progressId"]))
 

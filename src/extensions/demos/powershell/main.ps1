@@ -1,3 +1,5 @@
+# | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Demonstrate hidden-status native operation progress. | The demo exercises the shared per-session option instead of implying copied bytes. | | openrouter/openai/gpt-6-luna-pro |
 if ($Salamander.command_handler -eq 'viewDemo') {
     $path = [string]$Salamander.invocation.path
     try {
@@ -54,10 +56,12 @@ if ($Salamander.command_handler -eq 'inspectDemoMachine' -or $Salamander.command
 
 if ($Salamander.command_handler -eq 'run') {
     $Salamander.ui.Notify('PowerShell extension package is running through Salamatrix.', 'Salamatrix PowerShell Demo', 2500)
-    $progress = $Salamander.ui.Progress('Salamatrix PowerShell Progress Demo', 5)
+    $progress = $Salamander.ui.OperationProgress('Salamatrix PowerShell Progress Demo', $false)
     try {
         for ($step = 1; $step -le 5; $step++) {
-            [void]$progress.Update($step, -1, "Step $step of 5")
+            while ($progress.IsPaused()) { Start-Sleep -Milliseconds 50 }
+            if ($progress.IsCancelled()) { break }
+            [void]$progress.Update('demo-file.dat', $step, 5, $step, 5, 'Scanning')
             Start-Sleep -Milliseconds 150
             if ($progress.IsCancelled()) { break }
         }

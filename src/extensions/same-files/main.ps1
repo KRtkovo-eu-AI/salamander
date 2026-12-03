@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Hide transfer-only status text during duplicate scans. | The native dialog should not imply that scan bytes are being copied. | | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-03 | Show native file-type icons on duplicate results. | The filesystem rows can render PNGs returned by Salamatrix icon lookup. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | List every duplicate copy in the results panel. | One group row showed a single file name and the next refresh replaced it with another copy. | | Grok 4.7 |
 # | 2026-12-03 | Drive the scan with the copy progress dialog. | The search has to show the current file, both bars, pause, and minimize. | | Grok 4.7 |
 # | 2026-12-03 | Keep the search result in Salamatrix storage. | The scan cache was a private AppData folder instead of the extension store. | | Grok 4.7 |
@@ -556,8 +558,8 @@ function Measure-DuplicateFiles {
 function New-DuplicateItem {
     param(
         [string]$Id, [string]$Name, [bool]$Directory, [string]$Size,
-        [string]$Copies, [string]$Path, [string]$Hash, [string]$FileIcon,
-        [bool]$Note)
+        [string]$Copies, [string]$Path, [string]$Hash,
+        [string]$FileIcon = '', [string]$IconPng = '', [bool]$Note = $false)
     $safeName = ConvertTo-PanelName $Name 'file'
     $item = @{
         id = $Id
@@ -575,8 +577,13 @@ function New-DuplicateItem {
     if ($Note) {
         $item.icon = 'icon.svg'
         $item.iconDark = 'icon-dark.svg'
-    } elseif (-not [string]::IsNullOrWhiteSpace($FileIcon)) {
-        $item.fileIcon = [string]$FileIcon
+    } else {
+        if (-not [string]::IsNullOrWhiteSpace($FileIcon)) {
+            $item.fileIcon = [string]$FileIcon
+        }
+        if (-not [string]::IsNullOrWhiteSpace($IconPng)) {
+            $item.iconPng = [string]$IconPng
+        }
     }
     return $item
 }
@@ -584,11 +591,28 @@ function New-DuplicateItem {
 function Publish-DuplicateItems {
     param($Items)
     $batch = New-Object System.Collections.Generic.List[object]
+    $batchBytes = 2
+    $maxBatchBytes = 700 * 1024
     foreach ($item in $Items) {
+        $itemJson = ConvertTo-Json -InputObject $item -Compress -Depth 10
+        $itemBytes = [Text.Encoding]::UTF8.GetByteCount($itemJson)
+        if ($itemBytes -gt $maxBatchBytes -and $item.ContainsKey('iconPng')) {
+            [void]$item.Remove('iconPng')
+            $itemJson = ConvertTo-Json -InputObject $item -Compress -Depth 10
+            $itemBytes = [Text.Encoding]::UTF8.GetByteCount($itemJson)
+        }
+        if ($batch.Count -gt 0 -and
+            ($batch.Count -ge 256 -or ($batchBytes + $itemBytes + 1) -gt $maxBatchBytes)) {
+            [void]$Salamander.file_system.UpdateItems($batch.ToArray())
+            $batch.Clear()
+            $batchBytes = 2
+        }
         $batch.Add($item)
+        $batchBytes += $itemBytes + 1
         if ($batch.Count -ge 256) {
             [void]$Salamander.file_system.UpdateItems($batch.ToArray())
             $batch.Clear()
+            $batchBytes = 2
         }
     }
     if ($batch.Count -gt 0) {
@@ -623,19 +647,57 @@ function Get-DuplicatePanelName {
     return (Add-UniqueName $preferred $Used)
 }
 
+function Get-DuplicateIconPngMap {
+    param([string[]]$Paths)
+    $iconsByPath = @{}
+    $iconsApi = Get-ObjectProperty $Salamander 'icons'
+    if ($null -eq $iconsApi) { return ,$iconsByPath }
+    for ($offset = 0; $offset -lt $Paths.Length; $offset += 16) {
+        $count = [Math]::Min(16, $Paths.Length - $offset)
+        $batch = New-Object System.Collections.Generic.List[string]
+        for ($index = $offset; $index -lt ($offset + $count); $index++) {
+            $batch.Add([string]$Paths[$index])
+        }
+        $response = $null
+        try { $response = $iconsApi.Lookup($batch.ToArray(), 48, $true) }
+        catch { continue }
+        foreach ($record in (ConvertTo-ItemArray (Get-ObjectProperty $response 'icons'))) {
+            if ((Get-ObjectProperty $record 'ok') -ne $true) { continue }
+            $path = [string](Get-ObjectProperty $record 'path')
+            $png = [string](Get-ObjectProperty $record 'png')
+            if ([string]::IsNullOrWhiteSpace($path) -or
+                [string]::IsNullOrWhiteSpace($png)) { continue }
+            $iconsByPath[$path] = $png
+        }
+    }
+    return ,$iconsByPath
+}
+
 function Add-ListedDuplicateFiles {
     param(
         $Items, $Paths, [string]$Hash, [string]$Size, [string]$Copies,
         $Used, [int]$Shown, [int]$Limit)
     $added = 0
-    for ($i = 0; $i -lt $Paths.Length; $i++) {
-        if (($Shown + $added) -ge $Limit) { break }
-        $path = [string]$Paths[$i]
-        $name = Get-DuplicatePanelName $path $Used
-        $Items.Add((New-DuplicateItem -Id ('f~' + $Hash + '~' + (Format-Count $i)) `
-            -Name $name -Directory $false -Size $Size -Copies $Copies `
-            -Path (Get-ParentDirectory $path) -Hash $Hash -FileIcon $path -Note $false))
-        $added++
+    for ($offset = 0; $offset -lt $Paths.Length -and ($Shown + $added) -lt $Limit; $offset += 16) {
+        $count = [Math]::Min(16, [Math]::Min(
+            $Paths.Length - $offset, $Limit - $Shown - $added))
+        $batchPaths = New-Object System.Collections.Generic.List[string]
+        for ($index = $offset; $index -lt ($offset + $count); $index++) {
+            $batchPaths.Add([string]$Paths[$index])
+        }
+        $iconsByPath = Get-DuplicateIconPngMap $batchPaths.ToArray()
+        for ($index = $offset; $index -lt ($offset + $count); $index++) {
+            $path = [string]$Paths[$index]
+            $iconPng = if ($iconsByPath.ContainsKey($path)) {
+                [string]$iconsByPath[$path]
+            } else { '' }
+            $name = Get-DuplicatePanelName $path $Used
+            $Items.Add((New-DuplicateItem -Id ('f~' + $Hash + '~' + (Format-Count $index)) `
+                -Name $name -Directory $false -Size $Size -Copies $Copies `
+                -Path (Get-ParentDirectory $path) -Hash $Hash -FileIcon $path `
+                -IconPng $iconPng -Note $false))
+            $added++
+        }
     }
     return $added
 }
@@ -1223,7 +1285,7 @@ function Wait-ForDuplicateSearch {
     param([string]$DataDir, $Text, $Process, $Roots)
     $progress = $null
     try {
-        $progress = $Salamander.ui.OperationProgress([string]$Text.searchTitle)
+        $progress = $Salamander.ui.OperationProgress([string]$Text.searchTitle, $false)
     } catch { $progress = $null }
     if ($null -eq $progress) { return }
     $cancelled = $false
