@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Enumerate adapter lists without the PowerShell array binder. | New-Object List[object] made every reader throw before a subnet could be published. | | Grok 4.7 |
 # | 2026-12-03 | List subnets from the IPv4 table and open KillerScan with no selection. | A zero mask and a missing subnet made the panel and Open KillerScan look empty. | | Grok 4.7 |
 # | 2026-12-03 | Read every IPv4 adapter from the address table. | A zero .NET mask left the panel on the no-network row. | | Grok 4.7 |
 # | 2026-12-03 | Open the KillerScan window for the selected network. | The panel lists every adapter and the project's own window is the viewer. | | Grok 4.7 |
@@ -53,6 +54,50 @@ function Get-ObjectProperty {
     $property = $Object.PSObject.Properties[$Name]
     if ($null -eq $property) { return $null }
     return $property.Value
+}
+
+function New-ObjectList {
+    # Windows PowerShell throws "Argument types do not match" from @() and foreach
+    # on a List[object] created by New-Object. The constructor does not.
+    return [System.Collections.Generic.List[object]]::new()
+}
+
+function Get-ListItems {
+    param($Value)
+    # The comma keeps an empty array as one object. A bare return @() vanishes.
+    if ($null -eq $Value) { return ,@() }
+    if ($Value -is [System.Array]) { return ,$Value }
+    $list = $Value -as [System.Collections.IList]
+    if ($null -ne $list -and $Value -isnot [string]) {
+        $count = [int]$list.Count
+        if ($count -le 0) { return ,@() }
+        $copy = New-Object 'object[]' $count
+        for ($index = 0; $index -lt $count; $index++) {
+            $copy[$index] = $list[$index]
+        }
+        return ,$copy
+    }
+    $single = New-Object 'object[]' 1
+    $single[0] = $Value
+    return ,$single
+}
+
+function Get-NativeType {
+    param([string]$Name, [string]$Definition)
+    $dot = $Name.LastIndexOf('.')
+    $namespace = $Name.Substring(0, $dot)
+    $simple = $Name.Substring($dot + 1)
+    try {
+        $created = Add-Type -Namespace $namespace -Name $simple -MemberDefinition $Definition -PassThru
+        if ($created -is [System.Array]) { return $created[0] }
+        return $created
+    } catch {
+        foreach ($assembly in [AppDomain]::CurrentDomain.GetAssemblies()) {
+            $found = $assembly.GetType($Name, $false)
+            if ($null -ne $found) { return $found }
+        }
+        throw
+    }
 }
 
 function Get-ScannerDataRoot {
@@ -149,7 +194,7 @@ function Resolve-ScannerTarget {
     $scan = Read-JsonFile (Join-Path (Join-Path $DataRoot 'scans') ($Key + '.json'))
     $recorded = [string](Get-ObjectProperty $scan 'target')
     if ((Get-TargetKey $recorded) -eq $Key) { return $recorded }
-    $adapters = @(Get-Adapters $DataRoot)
+    $adapters = (Get-ListItems (Get-Adapters $DataRoot))
     foreach ($adapter in $adapters) {
         if ((Get-AdapterStorageKey $adapter $adapters) -eq $Key) {
             return [string](Get-ObjectProperty $adapter 'subnet')
@@ -703,7 +748,7 @@ function Write-AdapterSnapshot {
     $builder = New-Object Text.StringBuilder
     [void]$builder.Append('{"adapters":[')
     $first = $true
-    foreach ($adapter in @($Adapters)) {
+    foreach ($adapter in (Get-ListItems $Adapters)) {
         if (-not $first) { [void]$builder.Append(',') }
         $first = $false
         $wireless = 'false'
@@ -752,8 +797,8 @@ function New-AdapterRecord {
 function Get-NetIpAdapters {
     # PrefixLength from the TCP/IP stack is the value Windows itself uses.
     # A zero IPv4 mask in the older interface API is not an empty network.
-    $withGateway = New-Object System.Collections.Generic.List[object]
-    $withoutGateway = New-Object System.Collections.Generic.List[object]
+    $withGateway = New-ObjectList
+    $withoutGateway = New-ObjectList
     $seen = @{}
     $routes = @{}
     try {
@@ -811,15 +856,15 @@ function Get-NetIpAdapters {
         if ([string]::IsNullOrWhiteSpace($gateway)) { $withoutGateway.Add($item) }
         else { $withGateway.Add($item) }
     }
-    foreach ($item in $withoutGateway) { $withGateway.Add($item) }
+    foreach ($item in (Get-ListItems $withoutGateway)) { [void]$withGateway.Add($item) }
     return ,$withGateway
 }
 
 function Get-CimAdapters {
     # The host skips an address when Windows reports a zero IPv4 mask.
     # IPEnabled configurations still carry the address and the dotted subnet.
-    $withGateway = New-Object System.Collections.Generic.List[object]
-    $withoutGateway = New-Object System.Collections.Generic.List[object]
+    $withGateway = New-ObjectList
+    $withoutGateway = New-ObjectList
     $byIndex = @{}
     try {
         foreach ($adapter in @(Get-CimInstance -ClassName Win32_NetworkAdapter -ErrorAction Stop)) {
@@ -833,7 +878,7 @@ function Get-CimAdapters {
         try {
             $configs = @(Get-CimInstance -ClassName Win32_NetworkAdapterConfiguration -ErrorAction Stop |
                 Where-Object { $_.IPEnabled -eq $true })
-        } catch { return ,(New-Object System.Collections.Generic.List[object]) }
+        } catch { return ,(New-ObjectList) }
     }
     $seen = @{}
     foreach ($config in $configs) {
@@ -884,18 +929,18 @@ function Get-CimAdapters {
             else { $withGateway.Add($item) }
         }
     }
-    foreach ($item in $withoutGateway) { $withGateway.Add($item) }
+    foreach ($item in (Get-ListItems $withoutGateway)) { [void]$withGateway.Add($item) }
     return ,$withGateway
 }
 
 function Get-DotNetAdapters {
-    $withGateway = New-Object System.Collections.Generic.List[object]
-    $withoutGateway = New-Object System.Collections.Generic.List[object]
+    $withGateway = New-ObjectList
+    $withoutGateway = New-ObjectList
     $seen = @{}
     $interfaces = $null
     try {
         $interfaces = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()
-    } catch { return ,(New-Object System.Collections.Generic.List[object]) }
+    } catch { return ,(New-ObjectList) }
     foreach ($iface in @($interfaces)) {
         try {
             $status = [string]$iface.OperationalStatus
@@ -953,7 +998,7 @@ function Get-DotNetAdapters {
             }
         } catch {}
     }
-    foreach ($item in $withoutGateway) { $withGateway.Add($item) }
+    foreach ($item in (Get-ListItems $withoutGateway)) { [void]$withGateway.Add($item) }
     return ,$withGateway
 }
 
@@ -961,14 +1006,13 @@ function Get-AddressTableNative {
     try {
         if ($null -ne $script:AddressTableNative) { return $script:AddressTableNative }
     } catch {}
-    try {
-        $script:AddressTableNative = Add-Type -Namespace OpenSamandarinNetwork -Name AddressTable -MemberDefinition @'
+    # ref int, not ref uint: Windows PowerShell cannot bind a uint reference and
+    # reports it as "Argument types do not match". A new type name avoids an
+    # older definition already loaded in this process.
+    $script:AddressTableNative = Get-NativeType 'OpenSamandarinNetwork.AdapterAddressTable' @'
 [DllImport("iphlpapi.dll", SetLastError = true)]
-public static extern int GetAdaptersAddresses(uint family, uint flags, IntPtr reserved, IntPtr addresses, ref uint size);
-'@ -PassThru
-    } catch {
-        $script:AddressTableNative = [OpenSamandarinNetwork.AddressTable]
-    }
+public static extern int GetAdaptersAddresses(uint family, uint flags, IntPtr reserved, IntPtr addresses, ref int size);
+'@
     return $script:AddressTableNative
 }
 
@@ -1073,13 +1117,13 @@ function Add-AddressTableAdapter {
 function Get-AddressTableAdapters {
     # OnLinkPrefixLength is the prefix Windows stores beside the address.
     # UnicastIPAddressInformation.IPv4Mask is often 0.0.0.0 and hides every card.
-    $withGateway = New-Object System.Collections.Generic.List[object]
-    $withoutGateway = New-Object System.Collections.Generic.List[object]
+    $withGateway = New-ObjectList
+    $withoutGateway = New-ObjectList
     $seen = @{}
     $native = $null
     try { $native = Get-AddressTableNative } catch { return ,$withGateway }
     $flags = [uint32](0x0010 -bor 0x0080 -bor 0x0002 -bor 0x0004)
-    $size = [uint32]16384
+    $size = [int]16384
     $buffer = [IntPtr]::Zero
     $cursor = [IntPtr]::Zero
     try {
@@ -1089,7 +1133,7 @@ function Get-AddressTableAdapters {
                 $buffer = [IntPtr]::Zero
             }
             $buffer = [Runtime.InteropServices.Marshal]::AllocHGlobal([int]$size)
-            $written = [uint32]$size
+            $written = [int]$size
             $queryStatus = [int]$native::GetAdaptersAddresses([uint32]2, $flags, [IntPtr]::Zero, $buffer, [ref]$written)
             if ($queryStatus -eq 111 -and $written -gt $size) { $size = $written }
             elseif ($queryStatus -eq 0) { $cursor = $buffer }
@@ -1105,7 +1149,7 @@ function Get-AddressTableAdapters {
             [Runtime.InteropServices.Marshal]::FreeHGlobal($buffer)
         }
     }
-    foreach ($item in $withoutGateway) { $withGateway.Add($item) }
+    foreach ($item in (Get-ListItems $withoutGateway)) { [void]$withGateway.Add($item) }
     return ,$withGateway
 }
 
@@ -1113,15 +1157,10 @@ function Get-IpTableNative {
     try {
         if ($null -ne $script:IpTableNative) { return $script:IpTableNative }
     } catch {}
-    $existing = [OpenSamandarinNetwork.IpAddressTable] -as [type]
-    if ($null -ne $existing) {
-        $script:IpTableNative = $existing
-        return $existing
-    }
-    $script:IpTableNative = Add-Type -Namespace OpenSamandarinNetwork -Name IpAddressTable -MemberDefinition @'
+    $script:IpTableNative = Get-NativeType 'OpenSamandarinNetwork.IpAddressTable' @'
 [DllImport("iphlpapi.dll", SetLastError = true)]
 public static extern int GetIpAddrTable(IntPtr table, ref int size, bool order);
-'@ -PassThru
+'@
     return $script:IpTableNative
 }
 
@@ -1150,8 +1189,8 @@ function Get-IpAddressTableAdapters {
     # memory byte is the first octet. wType at offset 22 has the deleted flag 0x40.
     # This is the mask Windows routes with. UnicastIPAddressInformation.IPv4Mask is
     # often 0.0.0.0 and is what made every card disappear.
-    $withGateway = New-Object System.Collections.Generic.List[object]
-    $withoutGateway = New-Object System.Collections.Generic.List[object]
+    $withGateway = New-ObjectList
+    $withoutGateway = New-ObjectList
     $seen = @{}
     $native = Get-IpTableNative
     $size = [int]15000
@@ -1239,7 +1278,7 @@ function Get-IpAddressTableAdapters {
             [Runtime.InteropServices.Marshal]::FreeHGlobal($buffer)
         }
     }
-    foreach ($item in $withoutGateway) { $withGateway.Add($item) }
+    foreach ($item in (Get-ListItems $withoutGateway)) { [void]$withGateway.Add($item) }
     return ,$withGateway
 }
 
@@ -1286,7 +1325,7 @@ function Add-RegistryAddressPairs {
 
 function Get-RegistryAdapters {
     # HKLM TCP/IP interface keys keep the address and subnet even when the .NET mask is empty.
-    $found = New-Object System.Collections.Generic.List[object]
+    $found = New-ObjectList
     $seen = @{}
     $names = @{}
     $networkClass = 'HKLM:\SYSTEM\CurrentControlSet\Control\Network\{4D36E972-E325-11CE-BFC1-08002BE10318}'
@@ -1331,14 +1370,14 @@ function Get-RegistryAdapters {
 
 function Add-UniqueAdapters {
     param($Found, $Seen, $Adapters)
-    foreach ($adapter in @($Adapters)) {
+    foreach ($adapter in (Get-ListItems $Adapters)) {
         if ($null -eq $adapter) { continue }
         $subnet = [string](Get-ObjectProperty $adapter 'subnet')
         $local = [string](Get-ObjectProperty $adapter 'localIp')
         if ([string]::IsNullOrWhiteSpace($subnet)) { continue }
         $identity = $subnet + '|' + $local
         if ($Seen.ContainsKey($identity)) {
-            foreach ($existing in @($Found)) {
+            foreach ($existing in (Get-ListItems $Found)) {
                 if ([string](Get-ObjectProperty $existing 'subnet') -ne $subnet) { continue }
                 if ([string](Get-ObjectProperty $existing 'localIp') -ne $local) { continue }
                 foreach ($field in @('gateway', 'dns', 'adapter', 'name', 'interface', 'linkSpeed')) {
@@ -1361,7 +1400,7 @@ function Add-UniqueAdapters {
 function Get-LiveAdapters {
     # The address table and the registry do not use the NetTCPIP module. That module
     # can sit on WMI until the panel refresh gives up, so it runs only when both are empty.
-    $merged = New-Object System.Collections.Generic.List[object]
+    $merged = New-ObjectList
     $seen = @{}
     $script:ScannerDetectErrors = New-Object System.Collections.Generic.List[string]
     $readers = @(
@@ -1385,13 +1424,13 @@ function Get-LiveAdapters {
     if ($merged.Count -eq 0 -and $script:ScannerDetectErrors.Count -eq 0) {
         [void]$script:ScannerDetectErrors.Add('The IPv4 address table and the TCP/IP registry have no local address.')
     }
-    return ,$merged
+    return ,$merged.ToArray()
 }
 
 function Get-Adapters {
     param([string]$DataRoot)
     $path = Join-Path $DataRoot 'networks.json'
-    $found = New-Object System.Collections.Generic.List[object]
+    $found = New-ObjectList
     $seen = @{}
     try { Add-UniqueAdapters $found $seen (Get-LiveAdapters) } catch {}
     $network = Read-JsonFile $path
@@ -1402,7 +1441,7 @@ function Get-Adapters {
     } else {
         try { Write-AdapterSnapshot $path $found } catch {}
     }
-    return ,$found
+    return ,$found.ToArray()
 }
 
 function Get-AdapterStorageKey {
@@ -1410,7 +1449,7 @@ function Get-AdapterStorageKey {
     $wantedSubnet = [string](Get-ObjectProperty $Adapter 'subnet')
     $wantedLocal = [string](Get-ObjectProperty $Adapter 'localIp')
     $used = New-Object 'System.Collections.Generic.HashSet[string]'
-    foreach ($candidate in @($Adapters)) {
+    foreach ($candidate in (Get-ListItems $Adapters)) {
         $subnet = [string](Get-ObjectProperty $candidate 'subnet')
         $base = Get-TargetKey $subnet
         if ([string]::IsNullOrWhiteSpace($base)) { continue }
@@ -1547,7 +1586,7 @@ function Get-KillerScanSubject {
     if (-not [string]::IsNullOrWhiteSpace($Target)) { return $Target }
     # ScanTargets.Parse accepts several CIDRs or hosts separated by commas.
     $subjects = New-Object System.Collections.Generic.List[string]
-    foreach ($adapter in @(Get-Adapters $DataRoot)) {
+    foreach ($adapter in (Get-ListItems (Get-Adapters $DataRoot))) {
         $subnet = [string](Get-ObjectProperty $adapter 'subnet')
         if (-not [string]::IsNullOrWhiteSpace($subnet) -and -not $subjects.Contains($subnet)) {
             $subjects.Add($subnet)
@@ -1661,14 +1700,14 @@ function Show-ScanOptions {
 function Show-Root {
     param([string]$DataRoot, $Strings)
     $script:ScannerDetectErrors = New-Object System.Collections.Generic.List[string]
-    $adapters = @(Get-Adapters $DataRoot)
+    $adapters = (Get-ListItems (Get-Adapters $DataRoot))
     if ($adapters.Count -eq 0 -and (Test-ScannerHostPresent)) {
         # The panel already tried the address table. Ask the host only when that found nothing.
         [void](Invoke-ScannerHost -ArgumentList @('detect','--data',$DataRoot) -WaitMs 8000)
-        $adapters = @(Get-Adapters $DataRoot)
+        $adapters = (Get-ListItems (Get-Adapters $DataRoot))
     }
     $knownSubnets = New-Object 'System.Collections.Generic.HashSet[string]'
-    $items = New-Object System.Collections.Generic.List[object]
+    $items = New-ObjectList
     foreach ($adapter in $adapters) {
         $detected = [string](Get-ObjectProperty $adapter 'subnet')
         if ([string]::IsNullOrWhiteSpace($detected)) { continue }
@@ -1716,7 +1755,7 @@ function Show-Root {
         $template = [string](Get-ObjectProperty $Strings.strings 'detectDetail')
         if (-not [string]::IsNullOrWhiteSpace($template) -and
             $null -ne $script:ScannerDetectErrors -and $script:ScannerDetectErrors.Count -gt 0) {
-            $joined = ([string]::Join('; ', @($script:ScannerDetectErrors))).Replace('{', '(').Replace('}', ')')
+            $joined = ([string]::Join('; ', $script:ScannerDetectErrors.ToArray())).Replace('{', '(').Replace('}', ')')
             $detail = Limit-PanelText ([string]::Format($template, $joined))
         }
         $items.Add((New-ScanItem -Id (New-NoteItemId 'host' '') -Name (ConvertTo-PanelName $message $message) `
@@ -1728,7 +1767,7 @@ function Show-Root {
 function Show-Subnet {
     param([string]$DataRoot, [string]$Target, $Strings)
     $scan = Read-JsonFile (Get-ScanFilePath $DataRoot $Target)
-    $items = New-Object System.Collections.Generic.List[object]
+    $items = New-ObjectList
     $state = [string](Get-ObjectProperty $scan 'state')
     if ($state -eq 'running' -or $state -eq 'failed') {
         $name = if ($state -eq 'failed') {
@@ -1780,7 +1819,7 @@ function Show-Subnet {
 function Show-Device {
     param([string]$DataRoot, [string]$Target, [string]$Ip, $Strings)
     $device = Get-DeviceRecord $DataRoot $Target $Ip
-    $items = New-Object System.Collections.Generic.List[object]
+    $items = New-ObjectList
     if ($null -eq $device) {
         $name = [string]$Strings.strings.notScanned
         $items.Add((New-ScanItem -Id (New-NoteItemId 'missing' $Target) `

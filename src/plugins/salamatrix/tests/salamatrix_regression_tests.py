@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require adapter lists that Windows PowerShell can enumerate. | New-Object List[object] threw before any subnet reached the panel. | | Grok 4.7 |
 # | 2026-12-03 | Require the IPv4 table, the KillerScan launch, and the empty-panel menu. | The panel still hid every subnet and Open KillerScan did not start. | | Grok 4.7 |
 # | 2026-12-03 | Require every adapter, the KillerScan window, and font install. | The empty network row and the font panel still lacked the Windows actions. | | Grok 4.7 |
 # | 2026-12-03 | Require in-place file-system row refresh. | A progressive listing must not clear every panel row on refresh. | | Grok 4.7 |
@@ -3009,6 +3010,14 @@ def main() -> int:
         network_scanner,
         r"IsNullOrWhiteSpace\(\$subject\)\) \{\s*Show-ScannerMessage",
         "Open KillerScan still stops when no subnet is selected")
+    require_absent(
+        network_scanner,
+        r"New-Object System\.Collections\.Generic\.List\[object\]|\[OpenSamandarinNetwork\.IpAddressTable\]",
+        "Network Scanner builds a list PowerShell cannot enumerate or looks up a missing type")
+    require(
+        network_scanner,
+        r"List\[object\]\]::new\(\).*?Get-ListItems",
+        "Network Scanner does not copy adapter lists without the array binder")
     require(
         packages,
         r"fscmPanel.*?action\.PanelMenu.*?data->Item\.Id\.compare",
