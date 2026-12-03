@@ -236,7 +236,7 @@ int wmain(int argc, wchar_t** argv) {
           "panel navigation during Windows consent refuses the completed snapshot");
     snapshot.reset(); invalidateOnRead = false; current = true; readable = false; source = 41; index = 42;
     Check(PrepareProtectedViewerRead(nullptr, &path, nullptr, nullptr, snapshot, readable, source, index,
-                                         &verified, PanelCurrent, &current) && snapshot && FirstByte(snapshot.get(), replacement) && preparations == beforePreparations && source == -1 && index == -1,
+                                         &verified, PanelCurrent, &current) && snapshot && FirstByte(snapshot.get(), replacement) && preparations == beforePreparations && lastPrompt == IDS_UAC_VIEW_CONFIRM && source == -1 && index == -1,
           "denied panel item uses the captured identity and never reidentifies it by name");
     listing.root = root; listing.open = true; snapshot.reset(); source = 41; index = 42;
     const int beforeShared = confirmations;

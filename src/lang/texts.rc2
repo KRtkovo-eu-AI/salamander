@@ -1,4 +1,5 @@
 ﻿// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Correct protected F3 consent wording. | Describe the read-only viewer without an obsolete size limit. | #900 | GPT-6 (Codex) |
 // | 2026-12-02 | Name the Extensions menu and its manager. | The menu bar needs both captions in every language. | | Grok 4.7 |
 // | 2026-12-02 | Name the WSL block and its missing-installation tooltip. | The Change Drive checkbox and order list share one localized name. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Name Discard and Cancel on the recovery prompt. | Discard forgets the record, and Cancel keeps it for the next start. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -2515,12 +2516,12 @@ STRINGTABLE
  IDS_FIND_INCOMPLETE_REPARSE, "Some link targets were not searched."
  IDS_FIND_INCOMPLETE_PROTECTED_FAILURE, "Access to part of a protected tree was not approved or failed. Some items were not searched."
  IDS_UAC_FIND_SCOPE_LIMIT_CARRIED, "An earlier search in these results reached the administrator access limit (%s protected items). Some items were not searched."
- IDS_UAC_VIEW_CONFIRM, "Access was denied. Open a read-only snapshot of this file in the internal viewer as an administrator? The snapshot is limited to 16 MB."
+ IDS_UAC_VIEW_CONFIRM, "Access was denied. Read the file with administrator rights and open it read-only in the internal viewer?"
  IDS_UAC_VIEW_SNAPSHOT, "Administrator snapshot"
  IDS_UAC_VIEW_REFRESH, "This is a read-only snapshot. Return to the panel to request a new snapshot."
  IDS_UAC_VIEW_UNAVAILABLE, "The protected file could not be opened in the internal viewer."
  IDS_UAC_VIEW_IDENTITY_HANDLER_UNSUPPORTED, "The selected viewer cannot yet safely open this verified result. Use the internal viewer."
- IDS_UAC_VIEW_VERIFIED_CONFIRM, "This result is bound to a previously verified identity. Open a read-only snapshot in the internal viewer as an administrator? The snapshot is limited to 16 MB."
+ IDS_UAC_VIEW_VERIFIED_CONFIRM, "This result is bound to a previously verified identity. Read the file with administrator rights and open it read-only in the internal viewer?"
  IDS_UAC_FIND_VIEW_IDENTITY_UNAVAILABLE, "The verified identity of this protected result is unavailable. The file cannot be opened safely; try running the search again."
  IDS_UAC_FIND_VIEW_WITH_UNAVAILABLE, "View With cannot yet safely preserve the verified identity of this protected result. Use F3 instead."
  IDS_UAC_FIND_REFINE_IDENTITY_UNAVAILABLE, "Content and tags of this protected result cannot currently be read safely using its previously verified identity during refinement. This item was not verified."

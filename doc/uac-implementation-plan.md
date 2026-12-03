@@ -1,5 +1,7 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Update the F3 consent fix against current upstream. | Preserve new translations and distinguish renewed verification from earlier evidence. | #900 | GPT-6 |
+| 2026-12-02 | Correct protected F3 consent wording. | Remove an obsolete size claim without changing viewer access checks. | #900 | GPT-6 (Codex) |
 | 2026-12-03 | Record the UAC naming merge against current upstream. | Preserve new upstream worker behavior and distinguish renewed verification. | | GPT-6 |
 | 2026-12-02 | Record the shared UAC naming cleanup. | Separate current integration names and verification from historical pilots. | | GPT-6 |
 | 2026-11-16 | Integrate the 0.17 release branch. | Preserve UAC localization and identify the remaining viewer prompt discrepancy. | #731 | GPT-6 |
@@ -659,6 +661,14 @@
 -->
 
 # Plán implementace podpory UAC v Open Samandarin
+
+## Potvrzení chráněného F3 — issue #900, 2. prosince 2026
+
+- **Implementováno:** běžné i ověřené potvrzení popisuje otevření souboru jen pro čtení bez neplatného limitu 16 MB; upravena angličtina a všech 32 jazykových katalogů. Kontroly identity a vlastní F3 se nemění.
+- **Automatické ověření na commitu `ac24decae`:** oba lokalizační testy prošly pro všech 32 katalogů; nativní test identity F3 prošel v Debug i Release. Host Release x64 a anglický jazykový modul byly sestaveny a obě opravené věty ověřeny přímo v jejich prostředcích. Host SHA-256: `D95C76C70CCDF343F91054FB76DBA0C41606C39B85C186ADE639F3004D4F3891`.
+- **Rozsah:** aktuální F3 používá čtecí handle; jiné starší snapshotové API a jeho limity zůstávají beze změny. Uživatelské ověření nových textů čeká.
+
+- **Aktualizace proti upstreamu `d554c864`:** při sloučení zachovány nové upstreamové překlady i obě upravené F3 zprávy ve všech 32 katalozích; nezávislé porovnání potvrdilo shodu ostatních řádků s upstreamem. Prošly `uac_verified_view_localization_tests.py`, `uac_find_limit_localization_tests.py`, `find_view_identity_tests.py` (25 kontrol v Debug i Release) a `localized_text_tests.py` (871 kontrol v Debug i Release). Sestavení hosta a anglického jazykového modulu Release x64 prošlo; oba nové řetězce byly ověřeny přímo v modulu. Host SHA-256 `7CE983DD4B818A8CBEAD2F8CDDF6C65FCB9B14B445905DEBD2867899527EAC6C`, modul `F56B0EC5A39485970583E6BBD0CD896C9B49BE60133C3A261A0CF8F6AE83A84C`. Související `uac_find_view_identity_localization_tests.py` selhává na šesti jazycích stejně i bez opravy #900, protože očekává starý stav anglických fallbacků místo již přeložených textů; není to regrese této opravy.
 
 ## Sjednocení názvů UAC — 2. prosince 2026
 
