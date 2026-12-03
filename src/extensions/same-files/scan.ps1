@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
-# | 2026-12-03 | Stream directory listing in bounded batches and report scan phases. | Large directories retained every entry before processing and showed no useful progress while totals were unknown. | | openai/gpt-6-luna-pro |
+# | 2026-12-03 | Stream directory listing in bounded batches and throttle progress polling. | Large directories retained every entry and triggered per-file UI updates while totals were unknown. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Compare full-file SHA-256 and SHA-512 in one read pass. | Avoid edge sampling and repeated reads while rejecting same-size non-matches. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Sample both file edges before full SHA-256 verification. | Shared headers alone sent many unrelated same-size files through full hashing. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Hash a short sample before reading a whole file. | A full SHA-256 and a fresh buffer made every file look stuck. | | Grok 4.7 |
@@ -240,7 +240,7 @@ function Test-ScanCancelled {
 }
 
 function Wait-IfScanPaused {
-    Update-ScanControl $true
+    Update-ScanControl $false
     while ($script:PauseCached -and -not $script:CancelCached) {
         Start-Sleep -Milliseconds 100
         Update-ScanControl $true
@@ -275,6 +275,11 @@ function Initialize-DirectoryListing {
     if ($script:FinderReady) { return }
     $script:FinderReady = $true
     $script:FinderNative = $false
+    if ($null -ne ('SameFilesFinder' -as [type]) -and
+        $null -ne ('SameFilesDirectoryBatchCallback' -as [type])) {
+        $script:FinderNative = $true
+        return
+    }
     # cFileName is the Win32 WIN32_FIND_DATA component field. A file name
     # component is at most 255 characters; the directory path is passed separately.
     $source = @'
@@ -524,7 +529,13 @@ function Update-ScanProgress {
             if ($continued -eq $false) { $script:CancelCached = $true }
         } catch { }
     }
-    try { Write-ScanStatus 'running' $Phase $script:Scanned $script:Total '' } catch {}
+    $statusScanned = [int64]$script:Scanned
+    $statusTotal = [int64]$script:Total
+    if ($Phase -eq 'matching') {
+        $statusScanned = [int64]$script:MatchingDone
+        $statusTotal = [int64]$script:MatchingTotal
+    }
+    try { Write-ScanStatus 'running' $Phase $statusScanned $statusTotal '' } catch {}
 }
 
 function Write-DuplicateGroups {
@@ -766,15 +777,29 @@ function Add-TreeFilesFallback {
         elseif ($kind -eq 'locked') { Add-OmittedPath $script:LockedFiles $Current }
     }
     Update-ScanProgress 'listing' $false
+    $directoriesInBatch = 0
+    $lastProgressTick = [Environment]::TickCount
     try {
         foreach ($directory in $info.EnumerateDirectories()) {
+            Wait-IfScanPaused
+            if (Test-ScanCancelled) { return }
             $script:PendingDirectories.Add((Join-FoundPath $Current $directory.Name))
+            $directoriesInBatch++
+            $now = [Environment]::TickCount
+            $elapsed = $now - $lastProgressTick
+            if ($elapsed -lt 0) { $elapsed = 1000 }
+            if ($directoriesInBatch -ge 128 -or $elapsed -ge 200) {
+                Update-ScanProgress 'listing' $false
+                $directoriesInBatch = 0
+                $lastProgressTick = $now
+            }
         }
     } catch {
         $kind = Get-IoKind $_
         if ($kind -eq 'denied') { Add-OmittedPath $script:DeniedDirectories $Current }
         elseif ($kind -eq 'locked') { Add-OmittedPath $script:LockedFiles $Current }
     }
+    Update-ScanProgress 'listing' $false
 }
 
 function Add-TreeDirectory {
@@ -1035,8 +1060,6 @@ function Invoke-DuplicateScan {
     if (-not (Test-ScanCancelled)) {
         $script:MatchingDone = [int64]0
         $script:MatchingTotal = [int64]$firstHashes.Count
-        $script:Scanned = [int64]0
-        $script:Total = $script:MatchingTotal
         $script:FileDone = [int64]0
         $script:FileSize = [int64]0
         $script:LastReported = [int64]-1000
@@ -1070,7 +1093,6 @@ function Invoke-DuplicateScan {
             }
             if (Test-ScanCancelled) { break }
             $script:MatchingDone++
-            $script:Scanned = $script:MatchingDone
             Update-ScanProgress 'matching' $false
         }
     }

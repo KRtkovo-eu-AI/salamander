@@ -144,6 +144,11 @@ def main():
             "the scanner status writer must allow the panel to read concurrently")
     require(scan_script, "pause.flag",
             "the scanner must wait while the progress dialog is paused")
+    pause_wait = function_source(scan_script, "Wait-IfScanPaused")
+    require(pause_wait, "Update-ScanControl $false",
+            "the scanner must use cached pause and cancel state between control polls")
+    require(pause_wait, "Update-ScanControl $true",
+            "a paused scan must keep polling controls while it waits")
     require(scan_script, "fileDone",
             "the scanner must report progress inside the current file")
     require(scan_script, "$script:HashProvider",
@@ -164,12 +169,17 @@ def main():
             "directory listing must read each file name and size once")
     require(scan_script, "SameFilesDirectoryBatchCallback",
             "native listing must stream entries back in bounded batches")
+    require(scan_script, "'SameFilesFinder' -as [type]",
+            "repeated scans in the same PowerShell host must reuse the native enumerator")
     require(scan_script, "bufferedEntries >= 128 || elapsed >= 200",
             "native listing must flush batches by size or time")
     require(scan_script, "Add-TreeDirectoryBatch",
             "the scanner must process directory entries as they are enumerated")
     require(scan_script, "Get-ScanProgressStatus $Phase",
             "the native progress status must include localized phase counts")
+    sized_file = function_source(scan_script, "Add-SizedFile")
+    if "Update-ScanProgress" in sized_file:
+        fail("file enumeration must not perform a UI update for every file")
     worker = (ROOT / "src" / "worker.cpp").read_text(encoding="utf-8-sig")
     require(worker, "fileTotal == 0 ? -1 : CaclProg(fileCurrent, fileSize)",
             "an unknown current-file total must animate instead of displaying 0 percent")
@@ -321,6 +331,9 @@ def main():
         for index in range(384):
             (progressed / f"item-{index:04}.bin").write_bytes(
                 bytes([index & 0xff]) * (index + 1))
+        duplicate_content = bytes(range(256)) * 2
+        (progressed / "duplicate-a.bin").write_bytes(duplicate_content)
+        (progressed / "duplicate-b.bin").write_bytes(duplicate_content)
         run_scan(progress_data, [str(progressed)], progress_log)
         progress_events = [
             json.loads(line) for line in progress_log.read_text(encoding="utf-8-sig").splitlines()
@@ -336,6 +349,18 @@ def main():
                 int(event["status"].rsplit(":", 1)[1].strip()) > 0
                 for event in listing_events):
             fail(f"listing must report discovered files while totals are unknown, got {listing_events}")
+        if not any(event["status"].startswith("Hashing SHA-256 + SHA-512 (")
+                   for event in progress_events):
+            fail("hashing progress must identify the phase and report candidates")
+        if not any(event["status"].startswith("Comparing hashes (")
+                   for event in progress_events):
+            fail("matching progress must identify the phase and report groups")
+        final_status = json.loads(
+            (progress_data / "status.json").read_text(encoding="utf-8-sig"))
+        if (final_status.get("state") != "complete" or
+                final_status.get("scanned") != len(list(progressed.iterdir())) or
+                final_status.get("total") != final_status.get("scanned")):
+            fail(f"matching counters must not replace the final scan totals, got {final_status}")
     print("PASS: Same Files folder dialog and compare")
     return 0
 

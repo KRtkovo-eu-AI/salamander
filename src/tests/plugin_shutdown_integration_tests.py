@@ -94,9 +94,9 @@ def abi_check():
                       "DeletePaths", "RenamePath", "CreateDirectoryPath",
                       "QueryFileLockingProcesses", "BeginElevatedRead", "EndElevatedRead",
                       "ListDirectoryPage", "HashFileSha256", "OpenOperationProgress",
-                       "UpdateOperationProgress", "OperationProgressPaused",
-                       "OperationProgressCancelled", "CloseOperationProgress",
-                       "OpenOperationProgressEx", "UpdateOperationProgressStatus"]
+                      "UpdateOperationProgress", "OperationProgressPaused",
+                      "OperationProgressCancelled", "CloseOperationProgress",
+                      "OpenOperationProgressEx", "UpdateOperationProgressStatus"]
     access = read("src/salamatrix_file_access.cpp")
     assert "static ElevatedReadState state" not in access
     assert "new (std::nothrow) ElevatedReadState" in access
