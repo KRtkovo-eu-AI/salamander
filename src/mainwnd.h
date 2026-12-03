@@ -652,6 +652,10 @@ protected:
     int PanelTabCrossDragStoredInsertIndex;
     int PanelTabCrossDragStoredMarkItem;
     DWORD PanelTabCrossDragStoredMarkFlags;
+    // Group-aware drop: the group resolved at the current drop point (intra-bar
+    // or cross-side), consumed by the reorder/complete handlers.
+    GUID PanelTabDropGroup;
+    bool PanelTabDropGroupValid;
     UINT PendingPanelTabContextCommand;
     ULONGLONG PendingPanelTabContextTabId;
     CPanelSide PendingPanelTabContextSide;
@@ -799,6 +803,14 @@ public:
     std::vector<int>& GetPanelTabDisplayMap(CPanelSide side);
     int GetPanelTabModelIndex(CPanelSide side, int displayIndex) const;
     int GetPanelTabDisplayIndex(CPanelSide side, int modelIndex) const;
+    // Group-aware drag&drop: resolve the group a display item belongs to (chip
+    // or member) and the model insert index for a drop slot.
+    const SPanelTabGroup* GetPanelTabGroupForDisplayItem(CPanelSide side, int displayIndex) const;
+    bool ResolvePanelTabDropGroup(CPanelSide side, int displayIndex, GUID& group) const;
+    bool ResolvePanelTabDropGroupAtPoint(CPanelSide side, POINT screenPt, GUID& group) const;
+    void SetPanelTabDropGroup(const GUID& group) { PanelTabDropGroup = group; PanelTabDropGroupValid = true; }
+    void ClearPanelTabDropGroup() { PanelTabDropGroup = GUID{}; PanelTabDropGroupValid = false; }
+    int GetPanelTabGroupMemberCount(CPanelSide side, const GUID& group) const;
 
     // compares directories in the left and right panels
     void CompareDirectories(DWORD flags); // flags are a combination of COMPARE_DIRECTORIES_xxx

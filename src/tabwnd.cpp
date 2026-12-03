@@ -962,6 +962,15 @@ bool CTabWindow::IsChipIndex(int index) const
     return GetItemData(index) == GroupChipParam;
 }
 
+int CTabWindow::GetModelHitIndex(int displayHit) const
+{
+    if (displayHit < 0 || MainWindow == NULL)
+        return -1;
+    if (IsChipIndex(displayHit))
+        return -1;
+    return MainWindow->GetPanelTabModelIndex(Side, displayHit);
+}
+
 int CTabWindow::HitTest(POINT pt) const
 {
     CALL_STACK_MESSAGE_NONE
@@ -1251,7 +1260,7 @@ void CTabWindow::RefreshTabToolTipFont()
 void CTabWindow::ShowTabToolTip(int tabIndex)
 {
     CALL_STACK_MESSAGE_NONE
-    if (tabIndex < 0 || IsNewTabButtonIndex(tabIndex))
+    if (tabIndex < 0 || IsNewTabButtonIndex(tabIndex) || IsChipIndex(tabIndex))
     {
         HideTabToolTip();
         return;
@@ -1421,12 +1430,16 @@ bool CTabWindow::IsReorderableIndex(int index) const
         return false;
     if (IsNewTabButtonIndex(index))
         return false;
+    if (IsChipIndex(index))
+        return false; // group chips are drop targets, never drag sources
     if (GetTabCount() <= 1)
         return false;
     TCITEMW item;
     ZeroMemory(&item, sizeof(item));
     item.mask = TCIF_PARAM;
     if (!SendMessageW(HWindow, TCM_GETITEMW, index, (LPARAM)&item))
+        return false;
+    if (item.lParam == GroupChipParam)
         return false;
     CFilesWindow* panel = reinterpret_cast<CFilesWindow*>(item.lParam);
     if (panel == NULL)
@@ -1561,6 +1574,21 @@ void CTabWindow::FinishDragTracking(const POINT& pt, bool canceled)
         targetIndex = lastTarget;
     if (targetIndex < 0 || targetIndex == sourceIndex)
         return;
+
+    // Group-aware drop: resolve the group under the drop point so the reorder
+    // handler can move the tab into that group (chip or member).
+    if (MainWindow != NULL)
+    {
+        POINT screenPt = pt;
+        if (HWindow != NULL)
+            ClientToScreen(HWindow, &screenPt);
+        GUID dropGroup = GUID{};
+        if (MainWindow->ResolvePanelTabDropGroupAtPoint(Side, screenPt, dropGroup) &&
+            !IsEqualGUID(dropGroup, GUID{}))
+            MainWindow->SetPanelTabDropGroup(dropGroup);
+        else
+            MainWindow->ClearPanelTabDropGroup();
+    }
 
     MoveTabInternal(sourceIndex, targetIndex);
 }
@@ -2294,6 +2322,17 @@ bool CTabWindow::TryResolveTabColor(int index, COLORREF& color) const
 {
     if (index < 0)
         return false;
+    if (IsChipIndex(index))
+    {
+        // Group chips carry their color in the tab-color slot only.
+        const STabColor* chipEntry = GetTabColor(index);
+        if (chipEntry != NULL && chipEntry->Valid)
+        {
+            color = chipEntry->Color;
+            return true;
+        }
+        return false;
+    }
 
     CFilesWindow* panel = reinterpret_cast<CFilesWindow*>(GetItemData(index));
     if (panel != NULL && panel->HasCustomTabColor())
@@ -2311,7 +2350,8 @@ bool CTabWindow::TryResolveTabColor(int index, COLORREF& color) const
 
     if (MainWindow != NULL)
     {
-        CFilesWindow* fallback = MainWindow->GetPanelTabAt(Side, index);
+        int modelIndex = MainWindow->GetPanelTabModelIndex(Side, index);
+        CFilesWindow* fallback = modelIndex >= 0 ? MainWindow->GetPanelTabAt(Side, modelIndex) : NULL;
         if (fallback != NULL && fallback->HasCustomTabColor())
         {
             color = fallback->GetCustomTabColor();
@@ -2346,6 +2386,8 @@ RECT CTabWindow::GetTabCloseButtonRect(const RECT& tabRect) const
 bool CTabWindow::ShouldShowCloseButton(int tabIndex, int selectedIndex) const
 {
     if (IsNewTabButtonIndex(tabIndex))
+        return false;
+    if (IsChipIndex(tabIndex))
         return false;
     if (Configuration.TabCloseButtonAll)
         return true;
@@ -2959,7 +3001,8 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
                     LastClickedIndex = -1;
                     if (MainWindow != NULL)
                     {
-                        CFilesWindow* panel = MainWindow->GetPanelTabAt(Side, hit);
+                        int modelHit = GetModelHitIndex(hit);
+                        CFilesWindow* panel = modelHit >= 0 ? MainWindow->GetPanelTabAt(Side, modelHit) : NULL;
                         if (panel != NULL && !panel->IsTabLocked())
                             MainWindow->ClosePanelTab(panel);
                     }
@@ -3064,9 +3107,10 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         pt.x = pts.x;
         pt.y = pts.y;
         int hit = HitTest(pt);
-        if (hit > 0 && !IsNewTabButtonIndex(hit) && MainWindow != NULL)
+        if (hit > 0 && !IsNewTabButtonIndex(hit) && !IsChipIndex(hit) && MainWindow != NULL)
         {
-            CFilesWindow* panel = MainWindow->GetPanelTabAt(Side, hit);
+            int modelHit = GetModelHitIndex(hit);
+            CFilesWindow* panel = modelHit >= 0 ? MainWindow->GetPanelTabAt(Side, modelHit) : NULL;
             if (panel != NULL && !panel->IsTabLocked())
                 MainWindow->ClosePanelTab(panel);
         }
@@ -3080,9 +3124,11 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         pt.x = pts.x;
         pt.y = pts.y;
         int hit = HitTest(pt);
-        if (hit >= 0 && !IsNewTabButtonIndex(hit) && MainWindow != NULL)
+        if (hit >= 0 && !IsNewTabButtonIndex(hit) && !IsChipIndex(hit) && MainWindow != NULL)
         {
-            MainWindow->CommandDuplicateTab(Side, hit);
+            int modelHit = GetModelHitIndex(hit);
+            if (modelHit >= 0)
+                MainWindow->CommandDuplicateTab(Side, modelHit);
             return 0;
         }
         if (Configuration.TabButtonCustomHeight > 0 && IsNewTabButtonIndex(hit))

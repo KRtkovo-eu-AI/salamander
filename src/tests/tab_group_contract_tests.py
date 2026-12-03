@@ -110,6 +110,31 @@ class TabGroupContracts(unittest.TestCase):
                     msg=f"{slt} missing string {sid}",
                 )
 
+    def test_group_aware_drag_drop_resolves_target_group(self):
+        mainwnd = source("mainwnd3.cpp")
+        self.assertIn("ResolvePanelTabDropGroupAtPoint", mainwnd)
+        self.assertIn("ResolvePanelTabDropGroup(targetSide, markItem, dropGroup)", mainwnd)
+        self.assertIn("panel->SetTabGroupId(dropGroup)", mainwnd)
+        # Intra-bar reorder consumes the resolved drop group.
+        reorder = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabReordered(")
+        self.assertIn("PanelTabDropGroupValid", reorder)
+        self.assertIn("SetTabGroupId(dropGroup)", reorder)
+        # Cross-side completion translates the final move to display indices.
+        complete = body("mainwnd3.cpp", "bool CMainWindow::TryCompletePanelTabDrag(")
+        self.assertIn("GetPanelTabDisplayIndex(finalSide, currentIndex)", complete)
+        self.assertIn("hasDropGroup", complete)
+
+    def test_chip_is_never_a_drag_source_or_tooltip_target(self):
+        tabwnd = source("tabwnd.cpp")
+        reorderable = body("tabwnd.cpp", "bool CTabWindow::IsReorderableIndex(")
+        self.assertIn("IsChipIndex(index)", reorderable)
+        tooltip = body("tabwnd.cpp", "void CTabWindow::ShowTabToolTip(")
+        self.assertIn("IsChipIndex(tabIndex)", tooltip)
+        resolve = body("tabwnd.cpp", "bool CTabWindow::TryResolveTabColor(")
+        self.assertIn("IsChipIndex(index)", resolve)
+        close = body("tabwnd.cpp", "bool CTabWindow::ShouldShowCloseButton(")
+        self.assertIn("IsChipIndex(tabIndex)", close)
+
 
 if __name__ == "__main__":
     unittest.main()

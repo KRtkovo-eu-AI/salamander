@@ -1195,6 +1195,73 @@ int CMainWindow::GetPanelTabDisplayIndex(CPanelSide side, int modelIndex) const
     return -1;
 }
 
+const CMainWindow::SPanelTabGroup* CMainWindow::GetPanelTabGroupForDisplayItem(CPanelSide side, int displayIndex) const
+{
+    CTabWindow* tabWnd = GetPanelTabWindow(side);
+    if (tabWnd == NULL || displayIndex < 0 || tabWnd->IsChipIndex(displayIndex))
+        return NULL;
+    int modelIndex = GetPanelTabModelIndex(side, displayIndex);
+    if (modelIndex < 0)
+        return NULL;
+    CFilesWindow* panel = GetPanelTabAt(side, modelIndex);
+    if (panel == NULL)
+        return NULL;
+    return GetPanelTabGroupForPanel(side, panel);
+}
+
+bool CMainWindow::ResolvePanelTabDropGroup(CPanelSide side, int displayIndex, GUID& group) const
+{
+    group = GUID{};
+    CTabWindow* tabWnd = GetPanelTabWindow(side);
+    if (tabWnd == NULL || displayIndex < 0)
+        return false;
+
+    // Dropping directly on a chip assigns the tab to that chip's group.
+    if (tabWnd->IsChipIndex(displayIndex))
+    {
+        const SPanelTabGroup* chipGroup = GetPanelTabGroupByChipIndex(side, displayIndex);
+        if (chipGroup == NULL)
+            return false;
+        group = chipGroup->Id;
+        return true;
+    }
+
+    // Dropping on/near a member tab assigns the tab to that member's group.
+    const SPanelTabGroup* memberGroup = GetPanelTabGroupForDisplayItem(side, displayIndex);
+    if (memberGroup != NULL)
+    {
+        group = memberGroup->Id;
+        return true;
+    }
+
+    return false;
+}
+
+int CMainWindow::GetPanelTabGroupMemberCount(CPanelSide side, const GUID& group) const
+{
+    int count = 0;
+    TIndirectArray<CFilesWindow>& tabs = const_cast<CMainWindow*>(this)->GetPanelTabs(side);
+    for (int i = 0; i < tabs.Count; ++i)
+        if (IsEqualGUID(tabs[i]->GetTabGroupId(), group))
+            ++count;
+    return count;
+}
+
+bool CMainWindow::ResolvePanelTabDropGroupAtPoint(CPanelSide side, POINT screenPt, GUID& group) const
+{
+    group = GUID{};
+    CTabWindow* tabWnd = GetPanelTabWindow(side);
+    if (tabWnd == NULL || tabWnd->HWindow == NULL)
+        return false;
+    POINT clientPt = screenPt;
+    if (!ScreenToClient(tabWnd->HWindow, &clientPt))
+        return false;
+    int displayIndex = tabWnd->HitTest(clientPt);
+    if (displayIndex < 0)
+        return false;
+    return ResolvePanelTabDropGroup(side, displayIndex, group);
+}
+
 std::wstring CMainWindow::GetPanelTabDisplayText(CFilesWindow* panel) const
 {
     if (panel == NULL)
@@ -2144,6 +2211,15 @@ void CMainWindow::OnPanelTabNewTabAreaContextMenu(CPanelSide side, const POINT& 
 void CMainWindow::OnPanelTabReordered(CPanelSide side, int from, int to)
 {
     CALL_STACK_MESSAGE4("CMainWindow::OnPanelTabReordered(%d, %d, %d)", side, from, to);
+    // Capture and reset the group-aware drop state up front so every early
+    // return path leaves it clean.
+    GUID dropGroup = GUID{};
+    bool hasDropGroup = PanelTabDropGroupValid && !IsEqualGUID(PanelTabDropGroup, GUID{});
+    if (hasDropGroup)
+        dropGroup = PanelTabDropGroup;
+    PanelTabDropGroupValid = false;
+    PanelTabDropGroup = GUID{};
+
     if (!Configuration.UsePanelTabs)
         return;
 
@@ -2168,11 +2244,17 @@ void CMainWindow::OnPanelTabReordered(CPanelSide side, int from, int to)
     if (panel->IsTabLocked())
         return;
 
+    // Group-aware drop: if the drop resolved to a group (chip or member), move
+    // the tab into that group instead of only reordering within the model.
     tabs.Detach(from);
     if (to > tabs.Count)
         to = tabs.Count;
     tabs.Insert(to, panel);
+    if (hasDropGroup)
+        panel->SetTabGroupId(dropGroup);
+    RebuildPanelTabGroups(side);
     RebuildPanelTabs(side);
+    UpdatePanelTabTitle(panel);
     Plugins.Event(PLUGINEVENT_TABCHANGED, side == cpsRight ? PANEL_RIGHT : PANEL_LEFT);
 }
 
@@ -2422,13 +2504,26 @@ bool CMainWindow::TryCompletePanelTabDrag(CPanelSide side, int index, POINT scre
     DWORD finalMarkFlags = markFlags;
     int finalMarkItem = markItem;
 
+    // Group-aware cross-side drop: resolve the target group from the drop item
+    // (chip or member) so the moved tab joins that group on the target side.
+    GUID dropGroup = GUID{};
+    bool hasDropGroup = ResolvePanelTabDropGroup(targetSide, markItem, dropGroup) &&
+                        !IsEqualGUID(dropGroup, GUID{});
+
     ClearPanelTabDragTargetIndicator();
 
     int insertedIndex = CommandMoveTabToOtherSide(side, panel, requestedIndex);
     if (insertedIndex < 0)
         return false;
 
-    if (requestedIndex >= 0)
+    if (hasDropGroup && panel != NULL)
+    {
+        panel->SetTabGroupId(dropGroup);
+        RebuildPanelTabGroups(targetSide);
+        UpdatePanelTabTitle(panel);
+    }
+
+    if (requestedIndex >= 0 && !hasDropGroup)
     {
         CPanelSide finalSide = targetSide;
         int desiredIndex = requestedIndex;
@@ -2452,15 +2547,25 @@ bool CMainWindow::TryCompletePanelTabDrag(CPanelSide side, int index, POINT scre
         if (targetTabs.Count > 1 && desiredIndex < 1)
             desiredIndex = 1;
 
+        // desiredIndex is a model index; translate to a display index for MoveTab.
         int currentIndex = GetPanelTabIndex(finalSide, panel);
-        if (currentIndex >= 0 && currentIndex != desiredIndex)
+        int currentDisplay = GetPanelTabDisplayIndex(finalSide, currentIndex);
+        int desiredDisplay = GetPanelTabDisplayIndex(finalSide, desiredIndex);
+        if (currentIndex >= 0 && currentDisplay >= 0 && desiredDisplay >= 0 &&
+            currentDisplay != desiredDisplay)
         {
             CTabWindow* finalTabWnd = GetPanelTabWindow(finalSide);
             if (finalTabWnd != NULL && finalTabWnd->HWindow != NULL)
-                finalTabWnd->MoveTab(currentIndex, desiredIndex);
+                finalTabWnd->MoveTab(currentDisplay, desiredDisplay);
             else
-                OnPanelTabReordered(finalSide, currentIndex, desiredIndex);
+                OnPanelTabReordered(finalSide, currentDisplay, desiredDisplay);
         }
+    }
+    else if (hasDropGroup)
+    {
+        // The tab was assigned to a group; rebuild the projected strip so it
+        // appears in the correct group section.
+        RebuildPanelTabs(targetSide);
     }
 
     return true;
@@ -2481,6 +2586,8 @@ void CMainWindow::CancelPanelTabDrag()
     PanelTabCrossDragStoredInsertIndex = -1;
     PanelTabCrossDragStoredMarkItem = -1;
     PanelTabCrossDragStoredMarkFlags = 0;
+    PanelTabDropGroup = GUID{};
+    PanelTabDropGroupValid = false;
 }
 
 void CMainWindow::ClearPanelTabDragTargetIndicator()
