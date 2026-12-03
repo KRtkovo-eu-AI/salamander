@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Anchor the startup fallback check on the stored LoadConfig result. | Journal discard now precedes the recovery branch, so the old if (!LoadConfig) call site is gone. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-11-05 | Require post-load TAR-family association restoration. | Guard the issue #748 archive association ownership fix. | https://github.com/KRtkovo-eu-AI/salamander/issues/748 | Composer |
 
 from pathlib import Path
@@ -160,7 +161,7 @@ def main() -> None:
         if needle not in configuration:
             raise AssertionError(f"{description} must load into MAX_GROUPMASK, not MAX_PATH")
 
-    startup_fallback = startup[startup.index("if (!MainWindow->LoadConfig"):startup.index("// Apply dark mode color scheme")]
+    startup_fallback = startup[startup.index("const BOOL configLoaded = MainWindow->LoadConfig"):startup.index("// Apply dark mode color scheme")]
     fallback_hide = startup_fallback.find("ShowWindow(MainWindow->HWindow, SW_HIDE);")
     fallback_uncloak = startup_fallback.find("DarkModeSetWindowCloaked(MainWindow->HWindow, false);")
     if (

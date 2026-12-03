@@ -1,0 +1,35 @@
+{
+  "name": "Ligação de partilha",
+  "description": "Envia um ficheiro confirmado para um serviço HTTPS configurado e mostra a ligação devolvida como texto e como código QR.",
+  "commands": {
+    "ShareLink.share": "Partilhar ficheiro...",
+    "ShareLink.configure": "Configurar partilha de ficheiros...",
+    "ShareLink.showQr": "Mostrar código QR da partilha"
+  },
+  "strings": {
+    "title": "Partilhar ficheiro",
+    "needFile": "Selecione ou foque um ficheiro para partilhar.",
+    "needOneFile": "Partilhe um ficheiro de cada vez. Pastas e vários ficheiros não são enviados.",
+    "foldersNotShared": "As pastas não são enviadas.",
+    "endpointPrompt": "Endereço HTTPS",
+    "tokenPrompt": "Token Bearer",
+    "endpointInvalid": "O serviço de partilha tem de ser um endereço https.",
+    "confirm": "Enviar este ficheiro?\n\nFicheiro:\n{0}\n\nServiço:\n{1}\n\nO ficheiro permanece neste computador até que o confirme.",
+    "uploading": "A enviar {0}",
+    "cancelled": "O envio foi cancelado. Não foi criada nenhuma ligação.",
+    "failedNoLink": "O envio falhou. Não foi criada nenhuma ligação.\n\n{0}",
+    "responseNoLink": "O serviço não devolveu uma ligação https. Não foi criada nenhuma ligação.",
+    "success": "O ficheiro foi enviado. Copie a ligação ou mostre-a como código QR.",
+    "copied": "A ligação foi copiada para a área de transferência.",
+    "qrSaved": "Código QR",
+    "qrFailed": "Não foi possível abrir o código QR.\n\n{0}",
+    "qrTooLong": "A ligação é demasiado longa para ser desenhada como código QR. Ainda pode ser copiada.",
+    "close": "Fechar",
+    "copyLink": "Copiar ligação",
+    "configureSaved": "O serviço de partilha foi guardado nas definições desta extensão.",
+    "lastMissing": "Ainda não existe uma ligação partilhada para mostrar.",
+    "serviceHelp": "Envie o ficheiro com POST como corpo do pedido. O nome vai em X-File-Name e o token em Authorization: Bearer. A resposta é um campo JSON url ou a ligação https.",
+    "showQr": "Mostrar código QR",
+    "save": "Guardar"
+  }
+}

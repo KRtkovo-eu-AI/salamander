@@ -16,7 +16,6 @@
 // | 2026-11-08 | Expand a protected ZIP selection into a bounded output manifest. | Preserve nested folders and report incomplete extraction. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-08 | Connect protected ZIP extraction to the existing F5 dialog. | Use the open source authorization and ask separately only for a denied target write. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-06 | Capture implicit archive destinations before callbacks and validation. | Preserve upstream fixes and Branch View path and lifetime contracts. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

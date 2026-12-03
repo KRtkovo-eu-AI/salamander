@@ -1,0 +1,41 @@
+{
+  "name": "Teslimat paketi",
+  "description": "Bir klasörü yeniden kullanılabilir bir belirtimle karşılaştırır, gözden geçirilmiş bir hazırlık paketi oluşturur ve daha sonra doğrulanabilecek sağlama toplamlarını yazar.",
+  "commands": {
+    "DeliveryPackage.scan": "Teslimat paketini tara...",
+    "DeliveryPackage.build": "Teslimat paketi oluştur...",
+    "DeliveryPackage.verify": "Teslimat paketini doğrula",
+    "DeliveryPackage.editSpec": "Teslimat belirtimini düzenle..."
+  },
+  "strings": {
+    "title": "Teslimat paketi",
+    "specPrompt": "Her satırda bir kural: name, output, pattern, required, unique veya optional. İsteğe bağlı bir biçim pattern öğesinden sonra gelir, örneğin: optional: *.pdf pdf",
+    "specSaved": "Teslimat belirtimi kaydedildi.",
+    "specInvalid": "Belirtim geçerli değil ({0}).",
+    "needFolder": "Kaynak klasörü etkin panelde açın.",
+    "scanTitle": "Bulgular",
+    "missing": "Eksik: {0}",
+    "conflict": "Çakışma: {0}",
+    "nameRule": "Ad kuralı: {0}",
+    "formatRule": "Biçim kuralı: {0}",
+    "ready": "Paketlenecek dosyalar",
+    "nothingToCopy": "Belirtim hiçbir dosya seçmedi.",
+    "buildRefused": "Tarama bir sorun bulduğu için paket oluşturulmadı.",
+    "pickFolder": "Paketi içerecek klasörü seçin",
+    "destinationExists": "Paket klasöründe zaten dosyalar var. Başka bir konum seçin.",
+    "building": "{0} kopyalanıyor",
+    "incomplete": "Paket tamamlanmadı. İçerik listesi yazılmadı.",
+    "manifestWritten": "Paket ve sağlama toplamı listesi şuraya yazıldı:\n{0}",
+    "verifyMissing": "CONTENTS.txt bu klasörde bulunamadı.",
+    "verifyOk": "Listelenen her dosya kendi sağlama toplamıyla eşleşiyor.",
+    "verifyMismatch": "Bu dosyalar eksik veya eşleşmiyor:\n{0}",
+    "close": "Kapat",
+    "save": "Kaydet",
+    "build": "Oluştur",
+    "summary": "Kaynak: {0}\nHedef: {1}\nDosyalar: {2}. Sorunlar: {3}.",
+    "scanSummary": "Dosyalar: {0}. Sorunlar: {1}.",
+    "moreItems": "Liste kısaltıldı. {0} dosyanın tümü paketin parçasıdır.",
+    "tooMany": "Klasör {0} dosyadan fazla içeriyor. Taramadan önce daraltın.",
+    "selectionTruncated": "Seçim taramak için çok büyük. Daha az öğe seçin veya tüm klasörü taramak için seçimi temizleyin."
+  }
+}

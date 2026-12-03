@@ -1,6 +1,10 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-02 | Move the Backspace menu shortcut and add Extensions. | Go To follows the Keyboard setting, and Extensions mirrors the Salamatrix Change Drive menu. | | Grok 4.7 |
+// | 2026-12-02 | Show operation recovery after the main window. | The prompt no longer opens while startup is still hidden. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
+// | 2026-12-02 | Offer recovery for an interrupted file operation. | The main window shows pending, verified, and failed items once. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
+// | 2026-12-02 | Refresh drives when WSL distributions change and route tree file commands. | Install or removal updates the bars, and a focused tree uses the selected path. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-28 | Show a distinct briefcase badge for restricted project workspaces. | Separate workspace state from generic tab locking. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-28 | Add project-workspace tab actions and preserve their state through tab lifecycle operations. | Expose fixed-root navigation while keeping project settings independent from tab locking. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Route explicit Refresh to protected archives. | Leave background refresh noninteractive. | | GPT-6.1 Sol (Codex) |
@@ -34,7 +38,6 @@
 // | 2026-11-04 | Re-ensure the active tab is visible after rebuild/show. | Startup overflow scroll must run again after the tab strip gets its final width. | | Composer |
 // | 2026-11-04 | Open panel-toolbar Hot Paths in that panel. | The button sits beside Change Drive, so it must change the panel that owns the toolbar. | https://github.com/KRtkovo-eu-AI/salamander/issues/777 | Grok 4.7 |
 // | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 #ifdef SAM_UAC_THIN_COPY_TEST
@@ -77,6 +80,9 @@ void ReleaseDPIAwareWindowIcons(HWND hWindow);
 #include "pack.h"
 #include "filesbox.h"
 #include "drivelst.h"
+#include "wslnav.h"
+#include "pathops.h"
+#include "opjournal.h"
 #include "drivefreespace.h"
 #include "cache.h"
 #include "gui.h"
@@ -3949,10 +3955,13 @@ void CMainWindow::RebuildDriveBarsIfNeeded(BOOL useDrivesMask, DWORD drivesMask,
         }
 
         CDriveBar* copyDrivesListFrom = NULL;
+        char* liveWslSignature = BuildWslDistributionSignatureAlloc();
+        const char* liveWsl = liveWslSignature != NULL ? liveWslSignature : "";
         if (DriveBar != NULL && DriveBar->HWindow != NULL)
         {
             if (DriveBar->GetCachedDrivesMask() != drivesMask ||
-                checkCloudStorages && DriveBar->GetCachedCloudStoragesMask() != cloudStoragesMask)
+                checkCloudStorages && DriveBar->GetCachedCloudStoragesMask() != cloudStoragesMask ||
+                strcmp(DriveBar->GetCachedWslSignature(), liveWsl) != 0)
             {
                 // notifications about drive changes or cloud storage availability do not work; rebuild the drive bar manually
                 TRACE_I("Forced drives rebuild for DriveBar!");
@@ -3963,13 +3972,16 @@ void CMainWindow::RebuildDriveBarsIfNeeded(BOOL useDrivesMask, DWORD drivesMask,
         if (DriveBar2 != NULL && DriveBar2->HWindow != NULL)
         {
             if (DriveBar2->GetCachedDrivesMask() != drivesMask ||
-                checkCloudStorages && DriveBar2->GetCachedCloudStoragesMask() != cloudStoragesMask)
+                checkCloudStorages && DriveBar2->GetCachedCloudStoragesMask() != cloudStoragesMask ||
+                strcmp(DriveBar2->GetCachedWslSignature(), liveWsl) != 0)
             {
                 // notifications about drive changes or cloud storage availability do not work; rebuild the drive bar manually
                 TRACE_I("Forced drives rebuild for DriveBar2!");
                 DriveBar2->RebuildDrives(copyDrivesListFrom);
             }
         }
+        if (liveWslSignature != NULL)
+            free(liveWslSignature);
     }
 }
 
@@ -4660,6 +4672,196 @@ static bool BranchReadOnlyCommandAllowed(UINT command)
         return false;
     }
 }
+
+static BOOL IsExtensionsMenuCommandId(DWORD commandId)
+{
+    return commandId == 0x61ffffff ||
+           (commandId >= 0x62000001 && commandId < 0x63000000);
+}
+
+static CPluginData* FindSalamatrixPlugin()
+{
+    // GetPluginData(const char*) compares the stored pointer, not the text.
+    for (int i = 0; i < Plugins.GetCount(); ++i)
+    {
+        CPluginData* plugin = Plugins.Get(i);
+        if (plugin != NULL && plugin->DLLName != NULL &&
+            _stricmp(plugin->DLLName, "salamatrix\\salamatrix.spl") == 0)
+            return plugin;
+    }
+    return NULL;
+}
+
+static void ExecuteExtensionsMenuCommand(CMainWindow* window, DWORD commandId)
+{
+    if (window == NULL)
+        return;
+    CPluginData* pluginData = FindSalamatrixPlugin();
+    if (pluginData == NULL || !pluginData->GetLoaded() || pluginData->GetPluginInterface() == NULL ||
+        pluginData->GetPluginInterface()->GetInterface() == NULL)
+        return;
+
+    CFilesWindow* panel = window->GetActivePanel();
+    HWND parent = panel != NULL ? panel->HWindow : window->HWindow;
+    const int pluginIndex = Plugins.GetIndex(pluginData->GetPluginInterface()->GetInterface());
+    if (pluginIndex < 0)
+        return;
+
+    BOOL unselect = FALSE;
+    if (!pluginData->ExecuteMenuItem2(panel, parent, pluginIndex, (int)commandId, unselect))
+        pluginData->ExecuteToolbarCommand(panel, parent, pluginIndex, (int)commandId, unselect);
+    if (unselect && panel != NULL)
+    {
+        panel->StoreSelection();
+        panel->SetSel(FALSE, -1, TRUE);
+        PostMessage(panel->HWindow, WM_USER_SELCHANGED, 0, 0);
+    }
+}
+
+static void ApplyBackspaceMenuShortcut(CMenuPopup* popup, DWORD parentCommand, DWORD backCommand)
+{
+    if (popup == NULL)
+        return;
+
+    char parentText[400];
+    char backText[500];
+    lstrcpyn(parentText, LoadStr(IDS_MENU_LEFT_GO_UPDIR), _countof(parentText));
+    lstrcpyn(backText, LoadStr(IDS_MENU_LEFT_GO_BACK), _countof(backText));
+    if (Configuration.BackspaceAction == 1)
+    {
+        char* tab = strchr(parentText, '\t');
+        if (tab != NULL)
+        {
+            const char* shortcut = tab + 1;
+            if (shortcut[0] != 0)
+            {
+                char* backTab = strchr(backText, '\t');
+                const char* separator = backTab != NULL ? ", " : "\t";
+                int used = (int)strlen(backText);
+                int separatorLength = (int)strlen(separator);
+                if (used + separatorLength < (int)_countof(backText))
+                {
+                    lstrcpyn(backText + used, separator, (int)_countof(backText) - used);
+                    lstrcpyn(backText + used + separatorLength, shortcut,
+                             (int)_countof(backText) - used - separatorLength);
+                }
+            }
+            *tab = 0;
+        }
+    }
+
+    MENU_ITEM_INFO info;
+    ZeroMemory(&info, sizeof(info));
+    info.Mask = MENU_MASK_STRING;
+    info.String = parentText;
+    popup->SetItemInfo(parentCommand, FALSE, &info);
+    info.String = backText;
+    popup->SetItemInfo(backCommand, FALSE, &info);
+}
+
+static const DWORD ExtensionsMenuSkillLevel =
+    MENU_LEVEL_BEGINNER | MENU_LEVEL_INTERMEDIATE | MENU_LEVEL_ADVANCED;
+
+static void SetExtensionsMenuSkillLevel(CGUIMenuPopupAbstract* popup)
+{
+    if (popup == NULL)
+        return;
+    int count = popup->GetItemCount();
+    for (int i = 0; i < count; ++i)
+    {
+        MENU_ITEM_INFO skill;
+        ZeroMemory(&skill, sizeof(skill));
+        skill.Mask = MENU_MASK_SKILLLEVEL;
+        skill.SkillLevel = ExtensionsMenuSkillLevel;
+        popup->SetItemInfo((DWORD)i, TRUE, &skill);
+
+        MENU_ITEM_INFO child;
+        ZeroMemory(&child, sizeof(child));
+        child.Mask = MENU_MASK_SUBMENU;
+        if (popup->GetItemInfo((DWORD)i, TRUE, &child) && child.SubMenu != NULL)
+            SetExtensionsMenuSkillLevel(child.SubMenu);
+    }
+}
+
+static BOOL IsSharedToolbarImageList(HIMAGELIST images)
+{
+    return images != NULL &&
+           (images == HGrayToolBarImageList || images == HHotToolBarImageList);
+}
+
+static void DestroyOwnedMenuImageList(HIMAGELIST images)
+{
+    if (images != NULL && !IsSharedToolbarImageList(images))
+        ImageList_Destroy(images);
+}
+
+static void SetExtensionsMenuImageLists(CMenuPopup* popup, HIMAGELIST images, HIMAGELIST hotImages)
+{
+    if (popup == NULL)
+        return;
+    HIMAGELIST previous = popup->GetImageList();
+    HIMAGELIST previousHot = popup->GetHotImageList();
+    if (images == NULL && hotImages == NULL)
+    {
+        popup->SetImageList(HGrayToolBarImageList, TRUE);
+        popup->SetHotImageList(HHotToolBarImageList, TRUE);
+    }
+    else
+    {
+        popup->SetImageList(images != NULL ? images : hotImages, TRUE);
+        popup->SetHotImageList(hotImages != NULL ? hotImages : images, TRUE);
+    }
+    if (previous != previousHot)
+        DestroyOwnedMenuImageList(previousHot);
+    DestroyOwnedMenuImageList(previous);
+}
+
+static void FillExtensionsMenu(HWND parent, CMenuPopup* popup)
+{
+    if (popup == NULL)
+        return;
+
+    int count = popup->GetItemCount();
+    if (count > 2)
+        popup->RemoveItemsRange(2, count - 1);
+
+    const int fixedCount = popup->GetItemCount();
+    HIMAGELIST images = NULL;
+    HIMAGELIST hotImages = NULL;
+    CPluginData* pluginData = FindSalamatrixPlugin();
+    if (pluginData != NULL)
+        pluginData->BuildChangeDriveMenu(parent, popup, &images, &hotImages);
+    if (popup->GetItemCount() > fixedCount)
+    {
+        MENU_ITEM_INFO separator;
+        ZeroMemory(&separator, sizeof(separator));
+        separator.Mask = MENU_MASK_TYPE | MENU_MASK_SKILLLEVEL;
+        separator.Type = MENU_TYPE_SEPARATOR;
+        separator.SkillLevel = ExtensionsMenuSkillLevel;
+        popup->InsertItem(0xFFFFFFFF, TRUE, &separator);
+    }
+
+    char lastCommandText[800];
+    lstrcpyn(lastCommandText, LoadStr(IDS_MENU_PLG_LASTCMD), _countof(lastCommandText));
+    MENU_ITEM_INFO lastCommand;
+    ZeroMemory(&lastCommand, sizeof(lastCommand));
+    lastCommand.Mask = MENU_MASK_TYPE | MENU_MASK_STRING | MENU_MASK_ID |
+                       MENU_MASK_STATE | MENU_MASK_FLAGS | MENU_MASK_SKILLLEVEL;
+    lastCommand.Type = MENU_TYPE_STRING;
+    lastCommand.String = lastCommandText;
+    lastCommand.ID = CM_LAST_PLUGIN_CMD;
+    lastCommand.Flags = MENU_FLAG_NOHOTKEY;
+    lastCommand.SkillLevel = ExtensionsMenuSkillLevel;
+    popup->InsertItem(0xFFFFFFFF, TRUE, &lastCommand);
+
+    SetExtensionsMenuSkillLevel(popup);
+    Plugins.UpdateLastCommandItem(parent, popup);
+    SetExtensionsMenuImageLists(popup, images, hotImages);
+    popup->AssignHotKeys();
+}
+
+static BOOL OperationRecoveryOffered = FALSE;
+static BOOL OperationRecoveryWhenVisible = FALSE;
 
 LRESULT
 CMainWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -6235,6 +6437,12 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
 
     case WM_COMMAND:
     {
+        if (IsExtensionsMenuCommandId((DWORD)wParam))
+        {
+            ExecuteExtensionsMenuCommand(this, (DWORD)wParam);
+            return 0;
+        }
+
         CFilesWindow* branchCommandPanel = GetActivePanel();
         if (branchCommandPanel != NULL && branchCommandPanel->IsBranchView() &&
             !BranchReadOnlyCommandAllowed(LOWORD(wParam))) return 0;
@@ -8047,6 +8255,9 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
         case CM_CHANGECASE:         // change case in names
         {
             UINT command = LOWORD(wParam);
+            if ((command == CM_COPYFILES || command == CM_MOVEFILES || command == CM_DELETEFILES) &&
+                SalTryTreeViewFileCommand(command))
+                return 0;
             if (((command == CM_COPYTOSELECTEDDIRS || command == CM_COPYFILES) && !EnablerFilesCopy) ||
                 (command == CM_MOVEFILES && !EnablerFilesMove) ||
                 (command == CM_DELETEFILES && !EnablerFilesDelete) ||
@@ -8208,6 +8419,8 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
 
         case CM_RENAMEFILE:
         {
+            if (SalTryTreeViewFileCommand(CM_RENAMEFILE))
+                return 0;
             activePanel->UserWorkedOnThisPath = TRUE;
             activePanel->RenameFile();
             return 0;
@@ -8226,6 +8439,8 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
 
         case CM_EDITPROPERTIES:
         {
+            if (SalTryTreeViewFileCommand(CM_EDITPROPERTIES))
+                return 0;
             if (EnablerFilesOnDisk)
             {
                 activePanel->UserWorkedOnThisPath = TRUE;
@@ -8342,6 +8557,8 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
 
         case CM_PROPERTIES:
         {
+            if (SalTryTreeViewFileCommand(CM_PROPERTIES))
+                return 0;
             if (EnablerShowProperties)
             {
                 activePanel->UserWorkedOnThisPath = TRUE;
@@ -8455,6 +8672,8 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
 
         case CM_CREATEDIR:
         {
+            if (SalTryTreeViewFileCommand(CM_CREATEDIR))
+                return 0;
             activePanel->UserWorkedOnThisPath = TRUE;
             activePanel->CreateDir(NULL);
             return 0;
@@ -9887,6 +10106,18 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
             break;
         }
 
+        case CML_EXTENSIONS:
+        {
+            HIMAGELIST images = popup->GetImageList();
+            HIMAGELIST hotImages = popup->GetHotImageList();
+            popup->SetImageList(HGrayToolBarImageList, TRUE);
+            popup->SetHotImageList(HHotToolBarImageList, TRUE);
+            if (images != hotImages)
+                DestroyOwnedMenuImageList(hotImages);
+            DestroyOwnedMenuImageList(images);
+            break;
+        }
+
         case CML_FILES_NEW:
         {
             popup->SetTemplateMenu(NULL);
@@ -9962,6 +10193,10 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
         case CML_LEFT_GO:
         case CML_RIGHT_GO:
         {
+            ApplyBackspaceMenuShortcut(popup,
+                                       popupID == CML_LEFT_GO ? CM_LPARENTDIR : CM_RPARENTDIR,
+                                       popupID == CML_LEFT_GO ? CM_LBACK : CM_RBACK);
+
             static int GO_ITEMS_COUNT = -1;
 
             int count = popup->GetItemCount();
@@ -10127,6 +10362,13 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
 
             Plugins.InitMenuItems(HWindow, popup);
             popup->AssignHotKeys();
+            break;
+        }
+
+        case CML_EXTENSIONS:
+        {
+            HWND parent = GetActivePanel() != NULL ? GetAncestor(GetActivePanel()->HWindow, GA_ROOT) : HWindow;
+            FillExtensionsMenu(parent, popup);
             break;
         }
 
@@ -11150,9 +11392,27 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
         break;
     }
 
+    case WM_USER_OPERATIONRECOVERY:
+    {
+        if (OperationRecoveryOffered)
+            return 0;
+        if (!IsWindowVisible(HWindow) || IsIconic(HWindow))
+        {
+            OperationRecoveryWhenVisible = TRUE;
+            return 0;
+        }
+        OperationRecoveryOffered = TRUE;
+        OperationRecoveryWhenVisible = FALSE;
+        OperationJournalOfferRecovery(HWindow);
+        return 0;
+    }
+
     case WM_ACTIVATE:
     {
         int active = LOWORD(wParam);
+        if (OperationRecoveryWhenVisible && active != WA_INACTIVE &&
+            IsWindowVisible(HWindow) && !IsIconic(HWindow))
+            PostMessage(HWindow, WM_USER_OPERATIONRECOVERY, 0, 0);
         if (active == WA_INACTIVE)
             CacheNextSetFocus = TRUE; // for a smooth switch to Salamander; otherwise focus would be drawn aggressively (like old versions)
         else
@@ -11456,6 +11716,8 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
         {
             PostMessage(HWindow, WM_USER_DRIVES_CHANGE, 0, 0);
         }
+        if (WslDistributionSignatureChanged())
+            PostMessage(HWindow, WM_USER_DRIVES_CHANGE, 0, 0);
 
         SetCursor(oldCur);
         return 0;

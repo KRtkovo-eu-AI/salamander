@@ -2,10 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Add the Extensions menu between Plugins and Options. | Show Salamatrix commands, Extensions Manager, and Last Command together. | | Grok 4.7 |
 // | 2026-11-10 | Reuse clipboard copy enabler for plugin FS selections. | Expose the new Ctrl+C feature in panel menus. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
 // | 2026-11-08 | Remove Recover Interrupted ZIP Update from Files. | Keep the same commands for ordinary and protected ZIPs. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-08 | Expose interrupted ZIP recovery in the Files menu. | Work from the archive parent without an existing file. | | GPT-6.1 Sol (Codex) |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 
@@ -318,6 +318,13 @@ MENU_TEMPLATE_ITEM MainMenuTemplate[] =
         // Plugins
         {MNTT_PB, IDS_MENU_PLG, MNTS_B | MNTS_I | MNTS_A, CML_PLUGINS, -1, 0, NULL},
         {MNTT_IT, IDS_MENU_PLG_PLUGINS, MNTS_B | MNTS_I | MNTS_A, CM_PLUGINS, -1, 0, NULL},
+        {MNTT_SP, -1, MNTS_B | MNTS_I | MNTS_A, 0, -1, 0, NULL},
+        {MNTT_IT, IDS_MENU_PLG_LASTCMD, MNTS_B | MNTS_I | MNTS_A, CM_LAST_PLUGIN_CMD, -1, 0, NULL},
+        {MNTT_PE},
+
+        // Extensions. Salamatrix commands are inserted before Last Command when the menu opens.
+        {MNTT_PB, IDS_MENU_EXT, MNTS_B | MNTS_I | MNTS_A, CML_EXTENSIONS, -1, 0, NULL},
+        {MNTT_IT, IDS_MENU_EXT_MANAGER, MNTS_B | MNTS_I | MNTS_A, CM_PLUGINS, -1, 0, NULL},
         {MNTT_SP, -1, MNTS_B | MNTS_I | MNTS_A, 0, -1, 0, NULL},
         {MNTT_IT, IDS_MENU_PLG_LASTCMD, MNTS_B | MNTS_I | MNTS_A, CM_LAST_PLUGIN_CMD, -1, 0, NULL},
         {MNTT_PE},

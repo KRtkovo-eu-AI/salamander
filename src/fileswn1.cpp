@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-03 | Initialize incremental plugin-listing refresh state. | A panel starts without an in-place file-system update pending. | | Grok 4.7 |
+// | 2026-12-02 | Resolve Tree View icons with GetFileIcon. | Each node stores an image-list index from the same lookup the panels use. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-28 | Confirm navigation leaving project roots and route Go to Root to the stored workspace root. | Keep project navigation independent of the general tab lock. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
@@ -12,7 +14,6 @@
 // | 2026-11-07 | Mark the panel while it displays an approved protected listing. | Make the read-only scope visible throughout navigation. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-07 | Replace the protected-listing suffix with a shield. | Keep the status separate from the displayed path. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-07 | Pass the protected path start to the status line. | Highlight only the scope approved for listing. | | GPT-6.1 Sol (Codex) |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 #include "branch_view.h"
@@ -985,44 +986,24 @@ void SetTreeViewItemChildren(HWND hTreeView, HTREEITEM hItem, int children)
     TreeView_SetItem(hTreeView, &item);
 }
 
-static BOOL GetTreeViewShellIconIndexes(const char* path, BOOL isDirectory,
-                                        int* imageIndex, int* selectedImageIndex,
-                                        HIMAGELIST* systemImageList)
+static int AddTreeViewFileIcon(HWND hTreeView, const char* path, BOOL isDirectory)
 {
-    SHFILEINFO sfi;
-    memset(&sfi, 0, sizeof(sfi));
-
-    DWORD attributes = isDirectory ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_NORMAL;
-    UINT flags = SHGFI_SYSICONINDEX | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES;
-
-    HIMAGELIST images = (HIMAGELIST)SHGetFileInfo(path ? path : "", attributes,
-                                                  &sfi, sizeof(sfi), flags);
+    HIMAGELIST images = hTreeView != NULL ? TreeView_GetImageList(hTreeView, TVSIL_NORMAL) : NULL;
     if (images == NULL)
-        return FALSE;
-
-    if (systemImageList != NULL)
-        *systemImageList = images;
-    *imageIndex = sfi.iIcon;
-
-    if (isDirectory)
-    {
-        SHFILEINFO selectedSfi;
-        memset(&selectedSfi, 0, sizeof(selectedSfi));
-        if (SHGetFileInfo(path ? path : "", attributes, &selectedSfi, sizeof(selectedSfi),
-                          flags | SHGFI_OPENICON) != 0)
-            *selectedImageIndex = selectedSfi.iIcon;
-        else
-            *selectedImageIndex = *imageIndex;
-    }
-    else
-        *selectedImageIndex = *imageIndex;
-
-    return TRUE;
+        return I_IMAGENONE;
+    HICON icon = NULL;
+    if (!GetFileIcon(path != NULL && path[0] != 0 ? path : "", FALSE, &icon,
+                     ICONSIZE_16, TRUE, isDirectory) ||
+        icon == NULL)
+        return I_IMAGENONE;
+    const int index = ImageList_AddIcon(images, icon);
+    NOHANDLES(DestroyIcon(icon));
+    return index >= 0 ? index : I_IMAGENONE;
 }
 
 static CTreeViewNodeData* CreateTreeViewNodeData(CTreeViewNodeTypeEnum type, const char* fullPath,
                                                  const char* focusPath, const char* focusName,
-                                                 HIMAGELIST* systemImageList)
+                                                 HWND hTreeView)
 {
     CTreeViewNodeData* itemData = (CTreeViewNodeData*)malloc(sizeof(CTreeViewNodeData));
     if (itemData == NULL)
@@ -1041,82 +1022,50 @@ static CTreeViewNodeData* CreateTreeViewNodeData(CTreeViewNodeTypeEnum type, con
         return NULL;
     }
 
-    if (!GetTreeViewShellIconIndexes(fullPath, type == tvntDirectory,
-                                     &itemData->ImageIndex, &itemData->SelectedImageIndex,
-                                     systemImageList))
-    {
-        itemData->ImageIndex = I_IMAGECALLBACK;
-        itemData->SelectedImageIndex = I_IMAGECALLBACK;
-    }
-
+    const int index = AddTreeViewFileIcon(hTreeView, fullPath, type == tvntDirectory);
+    itemData->ImageIndex = index;
+    itemData->SelectedImageIndex = index;
     return itemData;
 }
 
-static void CopyTreeViewImage(HWND hTreeView, HIMAGELIST systemImageList, int imageIndex)
-{
-    if (hTreeView == NULL || systemImageList == NULL || imageIndex < 0)
-        return;
-
-    HIMAGELIST targetImageList = TreeView_GetImageList(hTreeView, TVSIL_NORMAL);
-    if (targetImageList == NULL || targetImageList == systemImageList)
-        return;
-
-    // Enlarging an image list creates empty slots between the old end and
-    // imageIndex.  Its count therefore cannot tell us that this particular
-    // shell index was copied: treating it as such leaves those slots rendered
-    // as black squares.  Replacing the requested index is cheap and keeps the
-    // list sparse without ever handing Tree View an uninitialized image.
-    if (ImageList_GetImageCount(targetImageList) <= imageIndex &&
-        !ImageList_SetImageCount(targetImageList, imageIndex + 1))
-        return;
-
-    HICON icon = ImageList_GetIcon(systemImageList, imageIndex, ILD_TRANSPARENT);
-    if (icon != NULL)
-    {
-        ImageList_ReplaceIcon(targetImageList, imageIndex, icon);
-        DestroyIcon(icon);
-    }
-}
-
-static void RefreshTreeViewImageListAux(HWND hTreeView, HTREEITEM hItem,
-                                        HIMAGELIST systemImageList)
+static void RebuildTreeViewFileIconsAux(HWND hTreeView, HTREEITEM hItem)
 {
     while (hItem != NULL)
     {
         CTreeViewNodeData* itemData = GetTreeViewItemDataPtr(hTreeView, hItem);
         if (itemData != NULL)
         {
-            CopyTreeViewImage(hTreeView, systemImageList, itemData->ImageIndex);
-            if (itemData->SelectedImageIndex != itemData->ImageIndex)
-                CopyTreeViewImage(hTreeView, systemImageList, itemData->SelectedImageIndex);
+            const int index = AddTreeViewFileIcon(hTreeView, itemData->FullPath,
+                                                  itemData->Type == tvntDirectory);
+            itemData->ImageIndex = index;
+            itemData->SelectedImageIndex = index;
+            TVITEM item;
+            memset(&item, 0, sizeof(item));
+            item.mask = TVIF_IMAGE | TVIF_SELECTEDIMAGE | TVIF_HANDLE;
+            item.hItem = hItem;
+            item.iImage = index;
+            item.iSelectedImage = index;
+            TreeView_SetItem(hTreeView, &item);
         }
-        RefreshTreeViewImageListAux(hTreeView, TreeView_GetChild(hTreeView, hItem), systemImageList);
+        RebuildTreeViewFileIconsAux(hTreeView, TreeView_GetChild(hTreeView, hItem));
         hItem = TreeView_GetNextSibling(hTreeView, hItem);
     }
 }
 
-void RefreshTreeViewImageList(HWND hTreeView, HIMAGELIST systemImageList)
+void RebuildTreeViewFileIcons(HWND hTreeView)
 {
-    if (hTreeView != NULL && systemImageList != NULL)
-        RefreshTreeViewImageListAux(hTreeView, TreeView_GetRoot(hTreeView), systemImageList);
+    if (hTreeView != NULL)
+        RebuildTreeViewFileIconsAux(hTreeView, TreeView_GetRoot(hTreeView));
 }
 
 HTREEITEM InsertTreeViewItem(HWND hTreeView, HTREEITEM hParent, const char* text,
                                     CTreeViewNodeTypeEnum type, const char* fullPath,
                                     const char* focusPath, const char* focusName, BOOL hasChildren)
 {
-    HIMAGELIST systemImageList = NULL;
     CTreeViewNodeData* itemData = CreateTreeViewNodeData(type, fullPath, focusPath, focusName,
-                                                        &systemImageList);
+                                                        hTreeView);
     if (itemData == NULL)
         return NULL;
-
-    // The panel owns a DPI-sized sparse image list.  Copy only the shell
-    // indices referenced by real tree items instead of cloning the complete
-    // process-wide shell list during the first auto-hide expansion.
-    CopyTreeViewImage(hTreeView, systemImageList, itemData->ImageIndex);
-    if (itemData->SelectedImageIndex != itemData->ImageIndex)
-        CopyTreeViewImage(hTreeView, systemImageList, itemData->SelectedImageIndex);
 
     std::wstring textW = TreeViewTextToWide(text);
 
@@ -1421,6 +1370,13 @@ CFilesWindowAncestor::CFilesWindowAncestor()
     GetRootPath(Path, buf);
 
     OnlyDetachFSListing = FALSE;
+    IncrementalPluginFSRefreshRequested = FALSE;
+    IncrementalPluginFSRefresh = FALSE;
+    IncrementalPluginFSPaintSuppressed = FALSE;
+    IncrementalListingComplete = FALSE;
+    IncrementalFocusIsUpDir = FALSE;
+    IncrementalFocusPluginData = 0;
+    IncrementalSavedFocusIndex = 0;
     NewFSFiles = NULL;
     NewFSDirs = NULL;
     NewFSPluginFSDir = NULL;

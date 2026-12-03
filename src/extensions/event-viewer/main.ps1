@@ -1,3 +1,6 @@
+# | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Refresh event rows that are already listed. | A panel refresh updates logs and records in place instead of clearing every row. | | Grok 4.7 |
+# | 2026-12-03 | Publish event logs and records in pages of 32. | One 250-event query and the full log list left the panel blank. | | Grok 4.7 |
 Set-StrictMode -Version 2.0
 
 function Get-EventViewerStrings {
@@ -101,7 +104,7 @@ function Add-EventDialogControl {
 function Add-EventRows {
     param([object[]]$Events, [string]$LogName, $Strings)
     $items = New-Object 'System.Collections.Generic.List[hashtable]'
-    foreach ($event in $Events) {
+    foreach ($event in @($Events)) {
         $provider = [string]$event.ProviderName
         $eventId = [string]$event.Id
         $recordId = [long]$event.RecordId
@@ -119,8 +122,85 @@ function Add-EventRows {
                 source=$provider; eventId=$eventId; task=$task
             }
         })
+        if ($items.Count -ge 32) {
+            [void]$Salamander.file_system.UpdateItems($items.ToArray())
+            $items.Clear()
+        }
     }
-    [void]$Salamander.file_system.AddItems($items.ToArray())
+    if ($items.Count -gt 0) {
+        [void]$Salamander.file_system.UpdateItems($items.ToArray())
+    }
+}
+
+function Add-PagedEventRows {
+    param([string]$logName, $Strings, [string]$LevelXPath)
+    # Windows Event Viewer shows the newest -MaxEvents 250 records.
+    $eventLimit = 250
+    $pageSize = 32
+    $taken = 0
+    $oldest = [int64]::MaxValue
+    $failure = ''
+    while ($taken -lt $eventLimit) {
+        $take = $pageSize
+        $remaining = $eventLimit - $taken
+        if ($take -gt $remaining) { $take = $remaining }
+        $filters = New-Object System.Collections.Generic.List[string]
+        if (-not [string]::IsNullOrWhiteSpace($LevelXPath)) { $filters.Add($LevelXPath) }
+        if ($oldest -lt [int64]::MaxValue) {
+            $filters.Add('EventRecordID<' + $oldest.ToString(
+                [Globalization.CultureInfo]::InvariantCulture))
+        }
+        $xpath = '*'
+        if ($filters.Count -gt 0) {
+            $xpath = '*[System[(' + ($filters -join ') and (') + ')]]'
+        }
+        $page = $null
+        try {
+            $page = @(Get-WinEvent -LogName $logName -FilterXPath $xpath -MaxEvents $take -ErrorAction Stop)
+        } catch {
+            $failure = [string]$_.Exception.Message
+            break
+        }
+        if ($page.Count -eq 0) { break }
+        Add-EventRows $page $logName $Strings
+        $taken += $page.Count
+        $lastId = [int64]$page[$page.Count - 1].RecordId
+        if ($lastId -ge $oldest) { break }
+        $oldest = $lastId
+        if ($page.Count -lt $take) { break }
+    }
+    if ($taken -eq 0 -and -not [string]::IsNullOrWhiteSpace($failure)) {
+        $safe = ConvertTo-SafeEventName $failure
+        $statusId = 'log-status-' + ($logName -replace '[^0-9A-Za-z._-]', '-')
+        if ($statusId.Length -gt 200) { $statusId = $statusId.Substring(0, 200) }
+        [void]$Salamander.file_system.UpdateItems(@(@{
+            id=$statusId
+            name=$safe; compactName=$safe; directory=$false; enabled=$true
+            columns=@{level=''; logged=''; source=$logName; eventId=''; task=''}
+        }))
+    }
+}
+
+function Add-ApplicationLogName {
+    param([string]$LogName, [string]$Prefix, $Seen, $Batch)
+    if ([string]::IsNullOrWhiteSpace($LogName) -or $LogName -notlike '*/*') { return }
+    if (-not [string]::IsNullOrEmpty($Prefix) -and
+        -not $LogName.StartsWith($Prefix + '/', [StringComparison]::OrdinalIgnoreCase)) {
+        return
+    }
+    $remaining = if ([string]::IsNullOrEmpty($Prefix)) { $LogName } else {
+        $LogName.Substring($Prefix.Length + 1)
+    }
+    $segment = ($remaining -split '/')[0]
+    if ([string]::IsNullOrWhiteSpace($segment) -or $Seen.ContainsKey($segment)) { return }
+    $Seen[$segment] = $true
+    $Batch.Add(@{id=('log-node-' + $segment); name=(ConvertTo-SafeEventName $segment);
+        directory=$true; enabled=$true;
+        columns=@{level='';logged='';source='';eventId='';task=''}})
+    if ($Batch.Count -ge 32) {
+        [void]$Salamander.file_system.UpdateItems($Batch.ToArray())
+        $Batch.Clear()
+    }
 }
 
 function Show-EventDetails {
@@ -245,55 +325,61 @@ if ($section -eq 'windows-logs') {
             @{id=('log-' + $_); name=$_; directory=$true; enabled=$true;
               columns=@{level='';logged='';source='';eventId='';task=''}}
         })
-        [void]$Salamander.file_system.AddItems($items)
+        [void]$Salamander.file_system.UpdateItems($items)
     } else {
         $logName = ([string]$subPath[0]) -replace '^log-', ''
-        Add-EventRows @(Get-WinEvent -LogName $logName -MaxEvents 250 -ErrorAction Stop) $logName $strings
+        Add-PagedEventRows $logName $strings ''
     }
     return
 }
 
 if ($section -eq 'custom-views') {
     if ($subPath.Count -eq 0) {
-        [void]$Salamander.file_system.AddItems(@(@{id='administrative-events';
+        [void]$Salamander.file_system.UpdateItems(@(@{id='administrative-events';
             name=[string]$strings.administrativeEvents; directory=$true; enabled=$true;
             columns=@{level='';logged='';source='';eventId='';task=''}}))
     } else {
-        $events = @(Get-WinEvent -FilterHashtable @{
-            LogName=@('Application','System'); Level=@(1,2,3)
-        } -MaxEvents 250 -ErrorAction Stop)
-        foreach ($group in ($events | Group-Object LogName)) {
-            Add-EventRows @($group.Group) ([string]$group.Name) $strings
+        foreach ($logName in @('Application', 'System')) {
+            Add-PagedEventRows $logName $strings '(Level=1 or Level=2 or Level=3)'
         }
     }
     return
 }
 
 if ($section -eq 'applications-services') {
-    $allLogs = @(Get-WinEvent -ListLog * -ErrorAction SilentlyContinue |
-        Where-Object { -not $_.IsClassicLog -and $_.LogName -like '*/*' } |
-        Select-Object -ExpandProperty LogName)
     $decodedPath = @($subPath | ForEach-Object {
         ([string]$_) -replace '^log-node-', ''
     })
     $prefix = if ($decodedPath.Count -gt 0) { $decodedPath -join '/' } else { '' }
-    if ($allLogs -contains $prefix) {
-        Add-EventRows @(Get-WinEvent -LogName $prefix -MaxEvents 250 -ErrorAction Stop) $prefix $strings
+    $exactLog = $null
+    if (-not [string]::IsNullOrEmpty($prefix)) {
+        try {
+            $configurations = @(Get-WinEvent -ListLog $prefix -ErrorAction Stop)
+            if ($configurations.Count -gt 0) { $exactLog = $configurations[0] }
+        } catch {}
+    }
+    if ($null -ne $exactLog -and -not $exactLog.IsClassicLog -and $prefix -like '*/*') {
+        Add-PagedEventRows $prefix $strings ''
         return
     }
-    $childNames = @($allLogs | Where-Object {
-        [string]::IsNullOrEmpty($prefix) -or $_.StartsWith($prefix + '/',
-            [StringComparison]::OrdinalIgnoreCase)
-    } | ForEach-Object {
-        $remaining = if ([string]::IsNullOrEmpty($prefix)) { $_ } else {
-            $_.Substring($prefix.Length + 1)
+    $seen = @{}
+    $batch = New-Object 'System.Collections.Generic.List[hashtable]'
+    $failed = $false
+    try {
+        $session = New-Object System.Diagnostics.Eventing.Reader.EventLogSession
+        try {
+            foreach ($name in $session.GetLogNames()) {
+                Add-ApplicationLogName ([string]$name) $prefix $seen $batch
+            }
+        } finally { $session.Dispose() }
+    } catch { $failed = $true }
+    if ($failed -and $seen.Count -eq 0) {
+        foreach ($log in @(Get-WinEvent -ListLog * -ErrorAction SilentlyContinue)) {
+            if ($log.IsClassicLog) { continue }
+            Add-ApplicationLogName ([string]$log.LogName) $prefix $seen $batch
         }
-        ($remaining -split '/')[0]
-    } | Sort-Object -Unique)
-    $items = @($childNames | ForEach-Object {
-        @{id=('log-node-' + $_); name=(ConvertTo-SafeEventName $_);
-          directory=$true; enabled=$true;
-          columns=@{level='';logged='';source='';eventId='';task=''}}
-    })
-    [void]$Salamander.file_system.AddItems($items)
+    }
+    if ($batch.Count -gt 0) {
+        [void]$Salamander.file_system.UpdateItems($batch.ToArray())
+    }
 }

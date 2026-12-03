@@ -1,0 +1,38 @@
+{
+  "name": "Ordnerplan",
+  "description": "Zeigt eine Vorschau der Ordnerumordnung, führt die geprüften Verschiebungen mit den eingebauten Dateioperationen aus und behält einen Plan, der sich nach einer Unterbrechung abgleichen lässt.",
+  "commands": {
+    "FolderPlan.preview": "Ordnerplan-Vorschau...",
+    "FolderPlan.apply": "Ordnerplan anwenden...",
+    "FolderPlan.reconcile": "Ordnerplan abgleichen",
+    "FolderPlan.editRules": "Ordnerplan bearbeiten..."
+  },
+  "strings": {
+    "title": "Ordnerplan",
+    "rulesPrompt": "Eine Zuordnung je Zeile: pattern=folder. Die Datei behält ihren Namen. Beispiel: *.jpg=Photos",
+    "rulesSaved": "Der Ordnerplan wurde gespeichert.",
+    "rulesInvalid": "Eine Zuordnung ist ungültig. Prüfen Sie Zeile {0}.",
+    "needPanels": "Öffnen Sie die Quelle im aktiven Panel und das Ziel im anderen Panel.",
+    "samePlace": "Das Ziel muss außerhalb des Quellordners liegen.",
+    "tooMany": "Die Quelle enthält mehr als {0} Dateien. Grenzen Sie den Ordner vor der Planung ein.",
+    "noRules": "Fügen Sie zuerst mindestens eine gültige Zuordnung hinzu.",
+    "noMatches": "Keine Datei entspricht den Zuordnungen.",
+    "previewIntro": "Quelle: {0}\nZiel: {1}\nBereit: {2}. Blockiert: {3}. Leere Ordner bleiben.",
+    "conflict": "Konflikt",
+    "exists": "Ziel ist vorhanden",
+    "reversible": "Umkehrbar",
+    "keepName": "Geplante Verschiebung",
+    "apply": "Anwenden",
+    "planBusy": "Ein früherer Plan hat noch eine laufende Verschiebung. Gleichen Sie ihn ab, bevor Sie einen anderen Plan anwenden.",
+    "dirsFailed": "Ein Zielordner konnte nicht erstellt werden. Es wurden keine Dateien verschoben.",
+    "applyFailed": "Die Verschiebung wurde nicht gestartet ({0}). Es wurde keine Datei als verschoben gemeldet.",
+    "applyStarted": "Verschoben: {0}\nUnverändert: {1}\nFehlgeschlagen: {2}\n\nLeere Quellordner wurden nicht entfernt.",
+    "planMissing": "Es wurde kein Ordnerplan gefunden.",
+    "reconcileBody": "Verschoben: {0}\nNoch ausstehend: {1}\nFehlend: {2}\n\nLeere Quellordner wurden nicht entfernt.",
+    "close": "Schließen",
+    "save": "Speichern",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "Die Auswahl ist zum Planen zu groß. Wählen Sie weniger Einträge oder heben Sie die Auswahl auf, um den ganzen Ordner zu planen.",
+    "cancelledMove": "Das Verschieben wurde abgebrochen.\nVerschoben: {0}\nUnverändert: {1}\nFehlgeschlagen: {2}\n\nBereits verschobene Dateien bleiben am neuen Ort."
+  }
+}

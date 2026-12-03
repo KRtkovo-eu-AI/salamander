@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-07 | Mark edited archive associations as user-owned. | Preserve Configuration overrides during automatic plugin migrations and retain per-extension provenance. | https://github.com/KRtkovo-eu-AI/salamander/issues/748 | OpenAI GPT-5.6 Luna Pro |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

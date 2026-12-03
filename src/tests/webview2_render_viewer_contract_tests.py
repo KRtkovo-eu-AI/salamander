@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Count only MarkdigRenderer publish commands. | Network Scanner publishes ScannerHost from Salamatrix without becoming a second Markdown renderer producer. | | Grok 4.7 |
 # | 2026-11-28 | Regress direct local PDF navigation. | Use WebView2's file-URL path for PDFs instead of the failing virtual-host mapping. | https://github.com/KRtkovo-eu-AI/salamander/issues/884 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-27 | Regress PDF Find-bar Escape ordering. | Parse the raw Find open/close messages so the first Escape closes Find and the next closes the viewer. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-27 | Guard independent viewer activation and taskbar behavior. | Prevent the shared viewer from staying above its host when the user switches windows. | https://github.com/KRtkovo-eu-AI/salamander/issues/866 | openrouter/openai/gpt-6-luna-pro |
@@ -124,7 +125,12 @@ def main() -> None:
         raise AssertionError(
             "webview2renderviewer must consume MarkdigRenderer, not publish it"
         )
-    if salamatrix_project.count(publish_command) != 1 or renderer_project not in salamatrix_project:
+    markdig_publish_lines = [
+        line
+        for line in salamatrix_project.splitlines()
+        if publish_command in line and renderer_project in line
+    ]
+    if len(markdig_publish_lines) != 1:
         raise AssertionError("salamatrix must be the single MarkdigRenderer producer")
     if "StagePrismAssets" in textviewer_project or "RestorePrismAssets" in textviewer_project:
         raise AssertionError("textviewer must consume Salamatrix's shared Prism assets")

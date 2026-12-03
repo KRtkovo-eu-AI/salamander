@@ -11,7 +11,6 @@
 // | 2026-11-14 | Bound file-list error formatting. | Treat localized strings and paths as data. | #731 | GPT-6 |
 // | 2026-11-11 | Bind file-list exclusions with the portable identity type. | Keep panel headers independent of Windows FILE_ID_INFO availability. | #731 | GPT-6.1 Sol |
 // | 2026-11-11 | Create a new protected file list through scoped UAC copy. | Keep the generated source and target identity bound across consent. | #731 | GPT-6.1 Sol |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 #include "format_two_strings.h"

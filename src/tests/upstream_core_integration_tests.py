@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Follow the integer DropCopyMove result. | Path copy reports whether the progress dialog started. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-11-06 | Test archive cache identity and drop scheduling after upstream integration. | Keep metadata invalidation and complete Unicode paths together. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
 """Compile actual cache-key and drop-admission statements; use real owned archive files."""
 import argparse
@@ -15,7 +16,7 @@ def main():
     parser.add_argument('--configuration', choices=('Debug', 'Release', 'Both'), default='Both')
     args = parser.parse_args()
     viewer = read('src/fileswn5.cpp')
-    drop = block(read('src/fileswn6.cpp'), 'void CFilesWindow::DropCopyMove(')
+    drop = block(read('src/fileswn6.cpp'), 'int CFilesWindow::DropCopyMove(')
     first = drop.index('            script->CopyMoveTransferMode =')
     last = drop.index('            script->AddStoragePath(targetPath, SACCESS_WRITE);', first)
     last += len('            script->AddStoragePath(targetPath, SACCESS_WRITE);')

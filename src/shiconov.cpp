@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-05 | Survive faulty icon-overlay shell extension SEH. | Overlay handlers must degrade instead of TerminateProcess. | https://github.com/KRtkovo-eu-AI/salamander/issues/773 | Composer |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 

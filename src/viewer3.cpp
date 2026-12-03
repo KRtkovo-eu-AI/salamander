@@ -1,7 +1,6 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
-// CommentsTranslationProject: TRANSLATED
 /*
 | Date | Summary | Reason | Ticket | Model |
 | 2026-11-25 | Keep report navigation beside protected viewer refresh rules. | A generated report still returns to its source, and a protected view stays explicit. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |

@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Ignore hover on a disabled icon-overlay list. | A dimmed list was still lighting rows under the pointer. | | Grok 4.7 |
 // | 2026-11-28 | Restrict disabled-overlay blending to dirty pixels. | Repeated partial paints were dimming untouched icon-overlay rows multiple times. | https://github.com/KRtkovo-eu-AI/salamander/issues/863 | openrouter/openai/gpt-6-luna-pro |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 
@@ -2630,6 +2630,17 @@ static LRESULT CALLBACK IconOverlaysDisabledOverlaySubclass(HWND hwnd, UINT msg,
                 SetFocus(GetDlgItem(page, IDC_ICONOVRLS_ENABLE));
             return 0;
         }
+
+        case WM_MOUSEMOVE:
+        case WM_MOUSEHOVER:
+        case WM_NCMOUSEMOVE:
+            if (hwnd == listView)
+            {
+                if (ListView_GetHotItem(listView) != -1)
+                    ListView_SetHotItem(listView, -1);
+                return 0;
+            }
+            break;
         }
     }
 
@@ -2721,6 +2732,8 @@ void CCfgPageIconOvrls::EnableControls()
         SetWindowLongPtr(HListView, GWL_STYLE, newStyle);
     if (!enable && GetFocus() == HListView)
         SetFocus(GetDlgItem(HWindow, IDC_ICONOVRLS_ENABLE));
+    if (!enable && ListView_GetHotItem(HListView) != -1)
+        ListView_SetHotItem(HListView, -1);
 
     InvalidateRect(HListView, NULL, TRUE);
     HWND header = ListView_GetHeader(HListView);
@@ -2804,7 +2817,16 @@ CCfgPageIconOvrls::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 
     case WM_NOTIFY:
     {
-        if (wParam == IDC_ICONOVRLS_LIST && ((LPNMHDR)lParam)->code == NM_CUSTOMDRAW)
+        LPNMHDR header = (LPNMHDR)lParam;
+        if (wParam == IDC_ICONOVRLS_LIST && header->code == LVN_HOTTRACK &&
+            IsIconOverlaysListDisabled(HListView))
+        {
+            if (ListView_GetHotItem(HListView) != -1)
+                ListView_SetHotItem(HListView, -1);
+            SetWindowLongPtr(HWindow, DWLP_MSGRESULT, TRUE);
+            return TRUE;
+        }
+        if (wParam == IDC_ICONOVRLS_LIST && header->code == NM_CUSTOMDRAW)
         {
             LPNMLVCUSTOMDRAW customDraw = reinterpret_cast<LPNMLVCUSTOMDRAW>(lParam);
             LRESULT customDrawResult = CDRF_DODEFAULT;
@@ -2814,6 +2836,8 @@ CCfgPageIconOvrls::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
                     customDrawResult = CDRF_NOTIFYITEMDRAW;
                 else if (customDraw->nmcd.dwDrawStage == CDDS_ITEMPREPAINT)
                 {
+                    if (IsIconOverlaysListDisabled(HListView))
+                        customDraw->nmcd.uItemState &= ~CDIS_HOT;
                     customDraw->clrTextBk = DarkModeGetDialogBackgroundColor();
                     customDraw->clrText = DarkModeGetDialogTextColor();
                     if (ShouldCustomDrawListViewCheckboxes())

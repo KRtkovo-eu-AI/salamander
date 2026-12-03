@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Map the share, delivery, and folder-plan extensions. | The installer catalog can resolve their component ids and destinations. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
 # | 2026-11-15 | Emit Pascal comments in the generated Inno code include. | The include is parsed inside the installer [Code] section. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-14 | Generate the Inno web-package lookup from stable package catalogs. | Keep installer download URLs, hashes, dependencies, and component IDs synchronized. | | openrouter/openai/gpt-6-luna-pro |
 """Generate the Inno Pascal package lookup from the stable base catalogs.
@@ -36,6 +37,9 @@ INSTALLER_ID_ALIASES = {
     "event-viewer": "eventviewer",
     "extension-menu-builder": "extensionmenubuilder",
     "file-lock-inspector": "filelockinspector",
+    "share-link": "sharelink",
+    "delivery-package": "deliverypackage",
+    "folder-plan": "folderplan",
     "git-worktree-navigator": "gitworktreenavigator",
     "hardware-monitor": "hardwaremonitor",
     "json-viewer-nodejs": "jsonwebviewer",
@@ -45,6 +49,9 @@ EXTENSION_INSTALL_PATHS = {
     "event-viewer": "extensions\\event-viewer",
     "extension-menu-builder": "extensions\\extension-menu-builder",
     "file-lock-inspector": "extensions\\file-lock-inspector",
+    "share-link": "extensions\\share-link",
+    "delivery-package": "extensions\\delivery-package",
+    "folder-plan": "extensions\\folder-plan",
     "git-worktree-navigator": "extensions\\git-worktree-navigator",
     "hardware-monitor": "extensions\\hardware-monitor",
     "json-viewer-nodejs": "extensions\\json-viewer-nodejs",

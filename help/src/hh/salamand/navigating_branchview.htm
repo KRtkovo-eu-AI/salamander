@@ -1,0 +1,65 @@
+<!--
+| Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Add the Branch View help topic. | Explain the panel mode and its file operations. | | GPT-6 (Codex) |
+-->
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<head>
+<title>Branch View</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<link rel="stylesheet" type="text/css" href="../salamander_help.css" />
+<link rel="stylesheet" type="text/css" href="../salamander_help_shared.css" />
+</head>
+<body>
+<div id="help_page">
+<div class="header">Open Samandarin: Navigating Through Directories</div>
+<div class="page">
+<h1>Branch View</h1>
+
+<p>Branch View lists files from the current disk directory and its subdirectories
+in a single panel. Use it to compare, select, or work on files from several
+folders without opening each folder separately.</p>
+
+<h3>Turn Branch View on or off</h3>
+<ol>
+<li>Open the directory you want to scan in a disk panel.</li>
+<li>Press <b>Ctrl+B</b> or choose <b>Branch View</b> from the <b>Left</b> or <b>Right</b> menu.</li>
+<li>Press <b>Ctrl+B</b> again to return to the ordinary listing.</li>
+</ol>
+<p>With the Branch View file list focused, press <b>F1</b> to open this topic.</p>
+
+<h3 id="scan">Scanning the directory</h3>
+<p>Large directory trees can take time to scan. The panel shows progress while
+files are being discovered. Use <b>Files &gt; Stop Branch View Scan</b> to stop
+the current scan.</p>
+
+<h3>Identify files by their paths</h3>
+<p>The <b>Path</b> column shows the folder that contains each file. For example,
+two rows named <code>report.txt</code> can point to different folders under the
+directory you scanned. Check the Path column before applying a command to
+similarly named files.</p>
+<p>The Path column shows absolute paths by default. To display folders relative
+to the directory you scanned, choose <b>Options &gt; Configuration &gt; Panels</b>
+and select <b>Use relative paths in the Branch View Path column</b>. File
+operations still use the full source path.</p>
+
+<h3 id="containing-folder">Open a file or its containing folder</h3>
+<ul>
+<li>Choose <b>Files &gt; Open Containing Folder</b> to go to the folder of the
+focused file.</li>
+<li>Press <b>F3</b> to use the configured viewer, or choose <b>Files &gt; View With</b>
+to select a compatible viewer. When the viewer supports file navigation in
+Branch View, its Previous and Next commands follow the originating panel.</li>
+</ul>
+<p>File commands apply to the selected files in their original folders. Check
+the destination and any overwrite prompts before confirming a copy or move.
+Availability can depend on the command, viewer, and destination.</p>
+
+<h4>See Also</h4>
+<p><a href="windows_panel.htm">Panel Components</a><br />
+<a href="configuration_panels.htm">Panels Configuration</a><br />
+<a href="shortcuts_keyboard.htm">Keyboard Shortcuts</a></p>
+</div>
+</div>
+</body>
+</html>

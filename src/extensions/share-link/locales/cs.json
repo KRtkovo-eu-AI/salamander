@@ -1,0 +1,35 @@
+{
+  "name": "Sdílený odkaz",
+  "description": "Po potvrzení nahraje jeden soubor na nastavenou službu HTTPS a vrácený odkaz zobrazí jako text i jako QR kód.",
+  "commands": {
+    "ShareLink.share": "Sdílet soubor...",
+    "ShareLink.configure": "Nastavit sdílení souborů...",
+    "ShareLink.showQr": "Zobrazit QR kód sdílení"
+  },
+  "strings": {
+    "title": "Sdílet soubor",
+    "needFile": "Vyberte nebo zaměřte jeden soubor ke sdílení.",
+    "needOneFile": "Sdílet lze jen jeden soubor najednou. Složky ani více souborů se nenahrávají.",
+    "foldersNotShared": "Složky se nenahrávají.",
+    "endpointPrompt": "Adresa HTTPS",
+    "tokenPrompt": "Token Bearer",
+    "endpointInvalid": "Služba pro sdílení musí mít adresu https.",
+    "confirm": "Nahrát tento soubor?\n\nSoubor:\n{0}\n\nSlužba:\n{1}\n\nSoubor zůstane v tomto počítači, dokud nahrání nepotvrdíte.",
+    "uploading": "Nahrávání {0}",
+    "cancelled": "Nahrávání bylo zrušeno. Žádný odkaz nevznikl.",
+    "failedNoLink": "Nahrávání se nezdařilo. Žádný odkaz nevznikl.\n\n{0}",
+    "responseNoLink": "Služba nevrátila odkaz ve formátu https. Žádný odkaz nevznikl.",
+    "success": "Soubor byl nahrán. Odkaz můžete zkopírovat, nebo ho zobrazit jako QR kód.",
+    "copied": "Odkaz byl zkopírován do schránky.",
+    "qrSaved": "QR kód",
+    "qrFailed": "QR kód se nepodařilo otevřít.\n\n{0}",
+    "qrTooLong": "Odkaz je příliš dlouhý na vykreslení jako QR kód. Přesto ho lze zkopírovat.",
+    "close": "Zavřít",
+    "copyLink": "Kopírovat odkaz",
+    "configureSaved": "Služba pro sdílení byla uložena do nastavení tohoto rozšíření.",
+    "lastMissing": "Zatím není k dispozici žádný sdílený odkaz.",
+    "serviceHelp": "Soubor odešlete metodou POST jako tělo požadavku. Jeho název patří do hlavičky X-File-Name a token do Authorization: Bearer. Odpověď je pole url v JSON, nebo samotný odkaz https.",
+    "showQr": "Zobrazit QR kód",
+    "save": "Uložit"
+  }
+}

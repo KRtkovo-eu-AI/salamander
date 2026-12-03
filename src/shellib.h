@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-10 | Retain staged clipboard files through async paste work. | Clipboard replacement must not delete temp sources before file operations finish. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
-// CommentsTranslationProject: TRANSLATED
 
 #pragma once
 

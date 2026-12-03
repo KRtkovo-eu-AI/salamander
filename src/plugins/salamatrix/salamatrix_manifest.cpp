@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Read which file-system actions belong on empty panel space. | The panel menu can list the actions that do not need a selected row. | | Grok 4.7 |
+// | 2026-12-03 | Read optional file-system delete and import handlers. | Only an extension that declares them accepts Delete or a drop from disk. | | Grok 4.7 |
 // | 2026-11-15 | Allow extension manifests to declare up to 64 locales. | Keep extensions registrable as their localized language sets grow. | | openai/gpt-6-luna-pro |
 
 /*
@@ -1531,6 +1533,8 @@ bool CExtensionManifest::Parse(
                 !ReadString(fileSystemValue, "name", true, fileSystem.Name, error) ||
                 !ReadString(fileSystemValue, "listHandler", true, fileSystem.ListHandler, error) ||
                 !ReadString(fileSystemValue, "openHandler", false, fileSystem.OpenHandler, error) ||
+                !ReadString(fileSystemValue, "deleteHandler", false, fileSystem.DeleteHandler, error) ||
+                !ReadString(fileSystemValue, "importHandler", false, fileSystem.ImportHandler, error) ||
                 !ReadString(fileSystemValue, "icon", false, fileSystem.Icon, error) ||
                 !ReadString(fileSystemValue, "iconDark", false, fileSystem.IconDark, error) ||
                 !ReadString(fileSystemValue, "defaultFileIcon", false, fileSystem.DefaultFileIcon, error) ||
@@ -1568,7 +1572,9 @@ bool CExtensionManifest::Parse(
                 }
             }
             if (!IsIdentifier(fileSystem.Id) || !IsIdentifier(fileSystem.ListHandler) ||
-                (!fileSystem.OpenHandler.empty() && !IsIdentifier(fileSystem.OpenHandler)))
+                (!fileSystem.OpenHandler.empty() && !IsIdentifier(fileSystem.OpenHandler)) ||
+                (!fileSystem.DeleteHandler.empty() && !IsIdentifier(fileSystem.DeleteHandler)) ||
+                (!fileSystem.ImportHandler.empty() && !IsIdentifier(fileSystem.ImportHandler)))
                 return SetValidationError(error, "File-system ids and handlers must be valid identifiers");
             if (fileSystem.Name.empty() || fileSystem.Name.size() > 255)
                 return SetValidationError(error, "File-system name must not be empty or longer than 255 bytes");
@@ -1666,7 +1672,8 @@ bool CExtensionManifest::Parse(
                         !ReadString(actionValue, "handler", !action.Separator, action.Handler, error) ||
                         !ReadString(actionValue, "itemIdPrefix", false, action.ItemIdPrefix, error) ||
                         !ReadBoolean(actionValue, "default", false, action.Default, error) ||
-                        !ReadBoolean(actionValue, "refresh", true, action.Refresh, error))
+                        !ReadBoolean(actionValue, "refresh", true, action.Refresh, error) ||
+                        !ReadBoolean(actionValue, "panelMenu", false, action.PanelMenu, error))
                         return false;
                     if (action.Separator)
                     {

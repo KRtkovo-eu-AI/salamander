@@ -2,11 +2,11 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Keep a light message box one color on a dark Windows desktop. | The text band no longer follows the dark window color while the buttons stay light. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-11-15 | Explain shielded prompt layout and safety. | Keep the complete authorization text and explicit action visible. | #731 | GPT-6 |
 // | 2026-11-09 | Scroll oversized administrator prompts. | Keep the complete path and Cancel within reach. | | Codex |
 // | 2026-11-09 | Keep explicit message-box line breaks when sizing and drawing. | Display the complete UAC destination path. | | Codex |
 // | 2026-11-07 | Put the UAC shield on the explicit OK button when requested. | Allow Cancel to retain default focus. | | GPT-6.1 Sol (Codex) |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 
@@ -21,6 +21,23 @@
 #include <string>
 #include <vector>
 
+
+static int ColorLuminance(COLORREF color)
+{
+    return GetRValue(color) + GetGValue(color) + GetBValue(color);
+}
+
+// A light Salamander scheme keeps the whole message box on the button face.
+// Windows in dark mode otherwise paints COLOR_WINDOW nearly black behind the
+// text and leaves the button band white.
+static BOOL MessageBoxUseButtonFace()
+{
+    if (DarkModeShouldUseDarkColors())
+        return FALSE;
+    const COLORREF windowColor = GetSysColor(COLOR_WINDOW);
+    const COLORREF faceColor = GetSysColor(COLOR_BTNFACE);
+    return ColorLuminance(windowColor) < 384 && ColorLuminance(faceColor) >= 384;
+}
 
 static std::wstring MessageBoxTextToWide(const char* text)
 {
@@ -1216,12 +1233,15 @@ CMessageBox::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
             RECT rOrig = r;
             int ySeparator = BackgroundSeparator;
             const bool useDark = DarkModeShouldUseDarkColors();
+            const bool useFace = MessageBoxUseButtonFace() != FALSE;
             r.bottom = ySeparator;
             if (useDark)
             {
                 HBRUSH dialogBrush = HDialogBrush != NULL ? HDialogBrush : GetSysColorBrush(COLOR_BTNFACE);
                 FillRect(hDC, &r, dialogBrush);
             }
+            else if (useFace)
+                FillRect(hDC, &r, (HBRUSH)(COLOR_BTNFACE + 1));
             else
                 FillRect(hDC, &r, (HBRUSH)(COLOR_WINDOW + 1));
             r = rOrig;
@@ -1304,6 +1324,12 @@ CMessageBox::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
                     return (INT_PTR)dialogBrush;
                 }
 
+                if (MessageBoxUseButtonFace())
+                {
+                    SetTextColor(hdcStatic, GetSysColor(COLOR_BTNTEXT));
+                    SetBkColor(hdcStatic, GetSysColor(COLOR_BTNFACE));
+                    return (INT_PTR)GetSysColorBrush(COLOR_BTNFACE);
+                }
                 SetTextColor(hdcStatic, GetSysColor(COLOR_WINDOWTEXT));
                 SetBkColor(hdcStatic, GetSysColor(COLOR_WINDOW));
                 return (INT_PTR)GetSysColorBrush(COLOR_WINDOW);

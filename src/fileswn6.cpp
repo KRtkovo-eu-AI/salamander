@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-02 | Return whether DropCopyMove started, was cancelled, or failed. | Explicit path copy and move can report a result before the worker finishes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-08 | Stop execution and editing of entries from a listing-only archive. | Require a future authorized extraction path. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
@@ -76,7 +77,6 @@
 // | 2026-11-06 | Combine drop scheduling with owned Unicode source paths. | Preserve upstream fixes and Branch View path and lifetime contracts. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
 // | 2026-11-08 | Defer inaccessible source metadata to the verified copy. | A protected file cannot proceed without broker validation. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-08 | Share the transfer eligibility flag with F6. | Keep deferred ADS discovery restricted to F5. | | GPT-6.1 Sol (Codex) |
-// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 #include "branchdroptarget.h"
@@ -1222,13 +1222,15 @@ static std::string GetDropSourceDirectory(CCopyMoveData* data)
     return path;
 }
 
-void CFilesWindow::DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data)
+int CFilesWindow::DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data)
 {
-    if (IsBranchView() && !Salamander::BranchView::IsRootDropTarget(GetPathW(), targetPath)) return; // S27d5b: recheck queued root identity.
+    if (IsBranchView() && !Salamander::BranchView::IsRootDropTarget(GetPathW(), targetPath)) return 0; // S27d5b: recheck queued root identity.
 
     CALL_STACK_MESSAGE3("CFilesWindow::DropCopyMove(%d, %s, )", copy, targetPath);
+    int outcome = 0;
     if (!FilesActionInProgress)
     {
+        outcome = 3;
         FilesActionInProgress = TRUE;
         SetForegroundWindow(MainWindow->HWindow); // must activate immediately after the drop
         BeginStopRefresh();                       // otherwise WM_ACTIVATEAPP arrives but won't activate...
@@ -1351,16 +1353,19 @@ void CFilesWindow::DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data
                 if (!script->IsGood())
                     script->ResetState();
                 FreeScript(script);
+                outcome = cancel ? 2 : 3;
             }
             else
             {
                 UpdateWindow(MainWindow->HWindow);
+                outcome = 1;
             }
         }
         //---  if any Salamander window activated, suspend mode ends
         EndStopRefresh();
         FilesActionInProgress = FALSE;
     }
+    return outcome;
 }
 
 static bool IsCompatibilityLinkForSize(const char* path);

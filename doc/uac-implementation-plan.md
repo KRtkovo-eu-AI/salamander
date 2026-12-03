@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Record the UAC naming merge against current upstream. | Preserve new upstream worker behavior and distinguish renewed verification. | | GPT-6 |
 | 2026-12-02 | Record the shared UAC naming cleanup. | Separate current integration names and verification from historical pilots. | | GPT-6 |
 | 2026-11-16 | Integrate the 0.17 release branch. | Preserve UAC localization and identify the remaining viewer prompt discrepancy. | #731 | GPT-6 |
 | 2026-11-15 | Record the protected F3 test build. | Associate later user feedback with the verified deployed binaries. | #731 | GPT-6 |
@@ -667,6 +668,8 @@
 - **Ruční ověření:** neprovedeno; systémové UAC, aplikace ani piloty nebyly spouštěny. Starší uživatelské a VM důkazy níže nadále platí pouze pro uvedená sestavení.
 
 - **Sloučení s upstreamem `97189dcf`:** zachována oprava F5/F6 z PR #901 a její ověření přesné identity cíle. Po sloučení prošlo sestavení hosta a brokeru Release x64 a neinteraktivní testy `disk_target_identity_tests.py` (538 kontrol v Debug i Release), `uac_paged_dispatch_tests.py` (Release) a `worker_copy_path_contract_tests.py` (28 kontrol). Předchozí doklady se nevydávají za měření tohoto sloučeného sestavení.
+
+- **Sloučení s upstreamem `ff50ea30`:** zachovány upstreamové změny včetně obnovy operací, ReFS a WSL i stávající přejmenování UAC. Nezávislé srovnání po normalizaci názvů nenašlo nechtěnou změnu vykonávaného kódu. Prošlo sestavení hosta a brokeru Release x64 a neinteraktivní testy `disk_target_identity_tests.py` (538 kontrol v Debug i Release), `uac_paged_dispatch_tests.py` (Release), `worker_copy_path_contract_tests.py` (28 kontrol), `operations_queue_tests.py` (191 kontrol) a `panel_rendering_contract_tests.py`. Interaktivní ani úplné běhové ověření nových upstreamových funkcí provedeno nebylo.
 
 ## F5/F6 a chráněný cíl v panelu — issue #898, prosinec 2026
 

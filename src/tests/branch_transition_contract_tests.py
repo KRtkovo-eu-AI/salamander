@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-02 | Follow the integer DropCopyMove result. | The Branch drop gate stays on the function that now returns a status. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-11-26 | Keep the Branch history assertion on the updated loader. | The loader now reports whether a history was saved. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 # | 2026-11-25 | Keep protected Branch lifetime checks beside PictView admission. | Transition gates still cover deletion identity and bundled viewers. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 # | 2026-11-20 | Admit bundled PictView in Branch View. | Preserve panel image identity and existing viewer restrictions. |  | gpt-6.2-sol |
@@ -128,7 +129,7 @@ class BranchTransitionContracts(unittest.TestCase):
   self.assertIn('width >= 40 && width <= 10000',load)
   self.assertNotIn('RestoreBranchViewState',load)
  def test_incoming_paths_require_real_root(self):
-  self.assertIn('IsBranchView() && !Salamander::BranchView::IsRootDropTarget(GetPathW(), targetPath)',function('fileswn6.cpp','void CFilesWindow::DropCopyMove('))
+  self.assertIn('IsBranchView() && !Salamander::BranchView::IsRootDropTarget(GetPathW(), targetPath)',function('fileswn6.cpp','int CFilesWindow::DropCopyMove('))
   paste=function('fileswn9.cpp','BOOL CFilesWindow::ClipboardPaste(')
   for guard in ('onlyLinks ||','!Salamander::BranchView::IsRootDropTarget(GetPathW(), pastePath)','IsBranchView() && IsFakeDataObject','IsBranchView() && !ownRutine'):
    self.assertIn(guard,paste)

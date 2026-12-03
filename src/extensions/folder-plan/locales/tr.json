@@ -1,0 +1,38 @@
+{
+  "name": "Klasör planı",
+  "description": "Bir klasörün yeniden düzenlenmesini önizler, gözden geçirilen taşımaları yerel dosya işlemleriyle uygular ve kesinti sonrasında uzlaştırılabilecek bir plan saklar.",
+  "commands": {
+    "FolderPlan.preview": "Klasör planını önizle...",
+    "FolderPlan.apply": "Klasör planını uygula...",
+    "FolderPlan.reconcile": "Klasör planını uzlaştır",
+    "FolderPlan.editRules": "Klasör planını düzenle..."
+  },
+  "strings": {
+    "title": "Klasör planı",
+    "rulesPrompt": "Her satırda bir eşleme: pattern=folder. Dosya adını korur. Örnek: *.jpg=Photos",
+    "rulesSaved": "Klasör planı kaydedildi.",
+    "rulesInvalid": "Bir eşleme geçerli değil. {0}. satırı denetleyin.",
+    "needPanels": "Kaynağı etkin panelde, hedefi diğer panelde açın.",
+    "samePlace": "Hedef, kaynak klasörün dışında olmalıdır.",
+    "tooMany": "Kaynak {0} dosyadan fazla içeriyor. Planlamadan önce klasörü daraltın.",
+    "noRules": "Önce en az bir geçerli eşleme ekleyin.",
+    "noMatches": "Eşlemelerle eşleşen dosya yok.",
+    "previewIntro": "Kaynak: {0}\nHedef: {1}\nHazır: {2}. Engelli: {3}. Boş klasörler durur.",
+    "conflict": "Çakışma",
+    "exists": "Hedef var",
+    "reversible": "Geri alınabilir",
+    "keepName": "Planlanan taşıma",
+    "apply": "Uygula",
+    "planBusy": "Önceki planda hâlâ süren bir taşıma var. Başka bir plan uygulamadan önce onu uzlaştırın.",
+    "dirsFailed": "Bir hedef klasör oluşturulamadı. Hiçbir dosya taşınmadı.",
+    "applyFailed": "Taşıma başlamadı ({0}). Taşındığı bildirilen dosya yok.",
+    "applyStarted": "Taşındı: {0}\nDeğişmedi: {1}\nBaşarısız: {2}\n\nBoş kaynak klasörler silinmedi.",
+    "planMissing": "Klasör planı bulunamadı.",
+    "reconcileBody": "Tamamlanan: {0}\nHâlâ bekleyen: {1}\nEksik: {2}\n\nBoş kaynak klasörler kaldırılmadı.",
+    "close": "Kapat",
+    "save": "Kaydet",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "Seçim planlamak için çok büyük. Daha az öğe seçin veya tüm klasörü planlamak için seçimi temizleyin.",
+    "cancelledMove": "Taşıma iptal edildi.\nTaşındı: {0}\nDeğişmedi: {1}\nBaşarısız: {2}\n\nTaşınmış dosyalar yeni yerlerinde kalır."
+  }
+}

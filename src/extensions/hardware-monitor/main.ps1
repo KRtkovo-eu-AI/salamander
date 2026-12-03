@@ -1,3 +1,6 @@
+# | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Refresh hardware rows that are already listed. | A panel refresh updates devices in place instead of clearing every row. | | Grok 4.7 |
+# | 2026-12-03 | Publish hardware rows while devices and sensors are still being read. | One AddItems after the full WMI and sensor pass left the panel blank. | | Grok 4.7 |
 Set-StrictMode -Version 2.0
 
 # ============================================================================
@@ -55,6 +58,31 @@ function ConvertTo-SafeHardwareItemName {
     $safeName = [regex]::Replace($safeName, '\s+', ' ').Trim()
     if ($safeName -eq '.' -or $safeName -eq '..') { return "item-$safeName" }
     return $safeName
+}
+
+function Add-HardwarePanelItem {
+    param($subItem, [string]$CategoryId)
+    if ($null -eq $subItem) { return }
+    $subItem.name = ConvertTo-SafeHardwareItemName ([string]$subItem.name)
+    if (-not [string]::IsNullOrWhiteSpace($CategoryId)) {
+        $subItem.icon = "icons/$CategoryId.svg"
+        $subItem.iconDark = "icons/$CategoryId-dark.svg"
+    }
+    if ($null -eq $script:HardwarePanelBatch) {
+        $script:HardwarePanelBatch = New-Object 'System.Collections.Generic.List[hashtable]'
+    }
+    $script:HardwarePanelBatch.Add($subItem)
+    if ($script:HardwarePanelBatch.Count -ge 32) {
+        [void]$Salamander.file_system.UpdateItems($script:HardwarePanelBatch.ToArray())
+        $script:HardwarePanelBatch.Clear()
+    }
+}
+
+function Complete-HardwarePanelItems {
+    if ($null -ne $script:HardwarePanelBatch -and $script:HardwarePanelBatch.Count -gt 0) {
+        [void]$Salamander.file_system.UpdateItems($script:HardwarePanelBatch.ToArray())
+        $script:HardwarePanelBatch.Clear()
+    }
 }
 
 # ============================================================================
@@ -540,21 +568,20 @@ function Get-HardViewSensorInfo {
         [ValidateSet('Temperature', 'Fan', 'Voltage', 'All')]
         [string]$SensorType
     )
-    $items = New-Object 'System.Collections.Generic.List[hashtable]'
-
     $available = Initialize-SensorLibrary
 
     if (-not $available -or -not $script:SensorInteropAvailable) {
-        $items.Add(@{id='sensor-na'; name='na'; directory=$false; enabled=$true;
+        Write-Output @{id='sensor-na'; name='na'; directory=$false; enabled=$true;
             columns=@{property=[string]$Strings.strings.sensorTypes;
-                value='Place HardwareWrapper.dll in lib/ subdirectory for sensor data.'}})
-        $items.Add(@{id='sensor-na2'; name='na2'; directory=$false; enabled=$true;
+                value='Place HardwareWrapper.dll in lib/ subdirectory for sensor data.'}}
+        Write-Output @{id='sensor-na2'; name='na2'; directory=$false; enabled=$true;
             columns=@{property='Download';
-                value='https://github.com/gafoo173/HardView'}})
-        return $items
+                value='https://github.com/gafoo173/HardView'}}
+        return
     }
 
     $packedData = [IntPtr]::Zero
+    $ordinal = 0
     try {
         $script:MonitorManager::Update()
         $packedSize = 0
@@ -650,30 +677,29 @@ function Get-HardViewSensorInfo {
                     }
                     $formattedValue = $format -f $sensorValue
                 }
-                $items.Add(@{
+                Write-Output @{
                     id="sensor-$($actualType.ToLowerInvariant())-$ordinal"
                     name=$displayName
                     directory=$false
                     enabled=$true
                     columns=@{property=$displayName; value=$formattedValue}
-                })
+                }
                 $ordinal++
             }
         }
 
-        if ($items.Count -eq 0) {
-            $items.Add(@{id='sensor-empty'; name='empty'; directory=$false; enabled=$true;
-                columns=@{property='Sensors'; value='No sensor data available (may need admin rights)'}})
+        if ($ordinal -eq 0) {
+            Write-Output @{id='sensor-empty'; name='empty'; directory=$false; enabled=$true;
+                columns=@{property='Sensors'; value='No sensor data available (may need admin rights)'}}
         }
     } catch {
-        $items.Add(@{id='sensor-error'; name='error'; directory=$false; enabled=$true;
-            columns=@{property='Sensor Error'; value=[string]$_.Exception.Message}})
+        Write-Output @{id='sensor-error'; name='error'; directory=$false; enabled=$true;
+            columns=@{property='Sensor Error'; value=[string]$_.Exception.Message}}
     } finally {
         if ($packedData -ne [IntPtr]::Zero) {
             [HardViewSensorInterop]::FreePackedSensors($packedData)
         }
     }
-    return $items
 }
 
 $script:SmartStorageCache = $null
@@ -1044,28 +1070,22 @@ function ConvertFrom-DeviceItemId {
 
 function Get-DeviceManagerItems {
     param([string]$ClassName)
-    $devices = if ([string]::IsNullOrWhiteSpace($ClassName)) {
-        @(Get-CimInstance Win32_PnPEntity -ErrorAction Stop)
-    } else {
-        $escapedClass = $ClassName.Replace("'", "''")
-        @(Get-CimInstance Win32_PnPEntity -Filter "PNPClass='$escapedClass'" `
-            -ErrorAction Stop)
-    }
-    if ([string]::IsNullOrWhiteSpace($ClassName)) {
-        return @($devices | ForEach-Object {
-            if ([string]::IsNullOrWhiteSpace([string]$_.PNPClass)) { 'Other devices' }
-            else { [string]$_.PNPClass }
-        } | Sort-Object -Unique | ForEach-Object {
-            @{id=('device-class-' + $_); name=$_; directory=$true; enabled=$true;
-              columns=@{property=$_; value=''}}
-        })
-    }
-    return @($devices | Where-Object {
+    $seen = @{}
+    $listingClasses = [string]::IsNullOrWhiteSpace($ClassName)
+    $escapedClass = ''
+    if (-not $listingClasses) { $escapedClass = $ClassName.Replace("'", "''") }
+    $publishDevice = {
         $class = if ([string]::IsNullOrWhiteSpace([string]$_.PNPClass)) {
             'Other devices'
         } else { [string]$_.PNPClass }
-        $class -eq $ClassName
-    } | Sort-Object Name | ForEach-Object {
+        if ($listingClasses) {
+            if ($seen.ContainsKey($class)) { return }
+            $seen[$class] = $true
+            Write-Output @{id=('device-class-' + $class); name=$class; directory=$true;
+                enabled=$true; columns=@{property=$class; value=''}}
+            return
+        }
+        if ($class -ne $ClassName) { return }
         $status = if ([string]::IsNullOrWhiteSpace([string]$_.Status)) {
             [string]$_.ConfigManagerErrorCode
         } else { [string]$_.Status }
@@ -1073,10 +1093,16 @@ function Get-DeviceManagerItems {
         $value = @($maker, $status | Where-Object {
             -not [string]::IsNullOrWhiteSpace([string]$_)
         }) -join ' - '
-        @{id=(ConvertTo-DeviceItemId ([string]$_.PNPDeviceID));
-          name=[string]$_.Name; directory=$false; enabled=$true;
-          columns=@{property=$ClassName; value=$value}}
-    })
+        Write-Output @{id=(ConvertTo-DeviceItemId ([string]$_.PNPDeviceID));
+            name=[string]$_.Name; directory=$false; enabled=$true;
+            columns=@{property=$ClassName; value=$value}}
+    }
+    if ($listingClasses) {
+        Get-CimInstance Win32_PnPEntity -ErrorAction Stop | ForEach-Object $publishDevice
+    } else {
+        Get-CimInstance Win32_PnPEntity -Filter "PNPClass='$escapedClass'" -ErrorAction Stop |
+            ForEach-Object $publishDevice
+    }
 }
 
 $handler = [string]$Salamander.command_handler
@@ -1168,11 +1194,12 @@ if ([string]::IsNullOrWhiteSpace($categoryId)) {
             columns=@{property=$cat.name; value=''}
         })
     }
-    [void]$Salamander.file_system.AddItems($items.ToArray())
+    [void]$Salamander.file_system.UpdateItems($items.ToArray())
     return
 }
 
 else {
+    $script:HardwarePanelBatch = New-Object 'System.Collections.Generic.List[hashtable]'
     $subItems = $null
     switch ($categoryId) {
         'cpu' {
@@ -1247,20 +1274,20 @@ else {
         'sensors' {
             $subItems = New-Object 'System.Collections.Generic.List[hashtable]'
             if ($viewId -eq 'temperatures') {
-                foreach ($si in (Get-HardViewSensorInfo $strings 'Temperature')) {
-                    $subItems.Add($si)
+                Get-HardViewSensorInfo $strings 'Temperature' | ForEach-Object {
+                    Add-HardwarePanelItem $_ $categoryId
                 }
             } elseif ($viewId -eq 'fans') {
-                foreach ($si in (Get-HardViewSensorInfo $strings 'Fan')) {
-                    $subItems.Add($si)
+                Get-HardViewSensorInfo $strings 'Fan' | ForEach-Object {
+                    Add-HardwarePanelItem $_ $categoryId
                 }
             } elseif ($viewId -eq 'voltages') {
-                foreach ($si in (Get-HardViewSensorInfo $strings 'Voltage')) {
-                    $subItems.Add($si)
+                Get-HardViewSensorInfo $strings 'Voltage' | ForEach-Object {
+                    Add-HardwarePanelItem $_ $categoryId
                 }
             } elseif ($viewId -eq 'all') {
-                foreach ($si in (Get-HardViewSensorInfo $strings 'All')) {
-                    $subItems.Add($si)
+                Get-HardViewSensorInfo $strings 'All' | ForEach-Object {
+                    Add-HardwarePanelItem $_ $categoryId
                 }
             } elseif ($viewId -eq 'hid') {
                 foreach ($si in (Get-HidDeviceInfo $strings)) { $subItems.Add($si) }
@@ -1282,24 +1309,21 @@ else {
             }
         }
         'device-manager' {
-            $subItems = New-Object 'System.Collections.Generic.List[hashtable]'
             $deviceClass = if ($viewId.StartsWith('device-class-')) {
                 $viewId.Substring('device-class-'.Length)
             } else { $viewId }
-            foreach ($deviceItem in (Get-DeviceManagerItems $deviceClass)) {
-                $subItems.Add($deviceItem)
+            Get-DeviceManagerItems $deviceClass | ForEach-Object {
+                Add-HardwarePanelItem $_ $categoryId
             }
         }
     }
 
     if ($null -ne $subItems -and $subItems.Count -gt 0) {
         foreach ($subItem in $subItems) {
-            $subItem.name = ConvertTo-SafeHardwareItemName ([string]$subItem.name)
-            $subItem.icon = "icons/$categoryId.svg"
-            $subItem.iconDark = "icons/$categoryId-dark.svg"
+            Add-HardwarePanelItem $subItem $categoryId
         }
-        [void]$Salamander.file_system.AddItems($subItems.ToArray())
     }
+    Complete-HardwarePanelItems
     return
 }
 

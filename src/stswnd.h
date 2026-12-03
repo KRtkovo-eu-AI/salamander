@@ -8,7 +8,6 @@
 | 2026-11-07 | Track the start of the protected path. | Use the panel selection colors for the approved part. | | GPT-6.1 Sol (Codex) |
 | 2026-11-07 | Show a UAC shield for protected directory listings. | Keep the shield separate from the path and the connection security icon. | | GPT-6.1 Sol (Codex) |
 */
-// CommentsTranslationProject: TRANSLATED
 
 #pragma once
 

@@ -1,3 +1,9 @@
+<!--
+| Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Document in-place file-system row refresh. | A same-path refresh updates listed rows and adds or removes only the difference. | | Grok 4.7 |
+| 2026-12-02 | Document explicit path operations and native icon lookup. | Extensions can target paths and request transport-safe PNG icons. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
+-->
+
 # Salamatrix Automation API reference
 
 This document describes the API that is implemented by the current Salamatrix
@@ -123,9 +129,15 @@ Schema 2 adds two optional native roles while schema 1 remains accepted:
   UTC instant and displays date and time using the user's Windows regional
   format and time zone.
   The list handler calls `Salamander.fileSystem.addItems` /
-  `file_system.add_items` once for a snapshot (or `addItem` / `add_item` for a
-  small incremental list). The batch call returns the number of accepted items
-  and avoids one synchronous worker/host round-trip per row. Item records contain
+  `file_system.add_items`, or `updateItems` / `update_items`, for a snapshot
+  (or `addItem` / `updateItem` for a small list). `updateItems` inserts a new
+  id and replaces an id that is already in the snapshot. `removeItems` /
+  `remove_items` drops ids. The batch call returns how many items it accepted
+  and avoids one synchronous worker/host round-trip per row. A refresh of the
+  same path keeps rows whose ids are still present, updates their names,
+  columns, and icons in place, and adds or removes only the difference. A
+  prefix published while the handler is still running does not remove rows
+  that have not been enumerated yet. Item records contain
   `id`, `name`, optional `compactName` used outside Detailed view, optional package-relative SVG `icon`/`iconDark`, optional
   `fileIcon` containing the fully qualified Unicode path of a file whose embedded
   icon resource should be displayed, `directory`, and `enabled`, and an optional
@@ -169,7 +181,7 @@ these manifest contributions: `commands[]` is shown as **Menu Extension**,
 
 An extension must declare every applicable gated framework surface it calls.
 Public capability names are `panels.read`, `panels.write`, `ui.dialogs`, `commands`,
-`file-operations`, `file-system`, `storage`, `events`, `ai`, `clipboard`, and `runtimes`.
+`file-operations`, `icons`, `file-system`, `storage`, `events`, `ai`, `clipboard`, and `runtimes`.
 For backward compatibility, omitting `capabilities` keeps the legacy unrestricted
 behavior. An explicitly empty `capabilities: []` is deny-all, and any non-empty
 list grants only the named surfaces (or `*`).
@@ -334,9 +346,15 @@ The runtime language may read or write a path returned by `sides.context` using
 its standard filesystem APIs. This is the correct approach for hashing,
 parsing, creating sidecar files, or transforming contents.
 
-`Salamander.fileOperations` is different: its methods invoke Salamander's
-interactive commands for the current panel selection. They do not accept
-arbitrary source and destination paths.
+`Salamander.fileOperations` has two groups. The original methods invoke
+Salamander's interactive commands for the current panel selection and do not
+accept paths. The path methods accept one path or a list of paths and are
+independent of the active selection. They use the native conflict, progress,
+and cancellation UI. A list is limited to 1024 paths. For `copyPaths` and
+`movePaths`, `ok` means the progress dialog started; the call returns before
+the copy finishes. `deletePaths` validates every path first and deletes
+nothing when one path is rejected. `renamePath` uses the native rename dialog.
+`createDirectoryPath` creates missing parents.
 
 | Method | Parameters | Result |
 | --- | --- | --- |
@@ -347,6 +365,23 @@ arbitrary source and destination paths.
 | `createDirectory()` | none | textual command result |
 | `refresh()` | none | textual command result |
 | `properties()` | none | textual command result |
+| `copyPaths(paths, destination)` | paths and a destination directory | `{ok, result, started, accepted, rejected}` |
+| `movePaths(paths, destination)` | paths and a destination directory | `{ok, result, started, accepted, rejected}` |
+| `deletePaths(paths, permanent=false)` | paths; `permanent` skips the Recycle Bin | `{ok, result, started, accepted, rejected}` |
+| `renamePath(path, newName?)` | one path and an optional new leaf name | `{ok, result, started, accepted, rejected}` |
+| `createDirectoryPath(path)` | one directory path | `{ok, result, started, accepted, rejected}` |
+
+`result` is `ok`, `cancel`, `error`, or `not_available`. One path may be sent
+as a string. Several paths are an array. Python uses
+`file_operations.copy_paths(paths, destination)`. PowerShell uses
+`$Salamander.FileOperations.CopyPaths($paths, $destination)`. PHP uses
+`$Salamander->file_operations->copyPaths($paths, $destination)`. Lua uses
+`file_operations.copy_paths(paths, destination)`.
+
+`Salamander.icons.lookup(paths, size=16, fallback=true)` requires the `icons`
+capability. `size` is 16, 32, or 48. A call accepts at most 16 paths. Each
+returned icon is a base64 PNG produced by the same native lookup Salamander
+uses for a path. The host does not send an `HICON`.
 
 Python uses `file_operations.create_directory()`. PowerShell uses
 `$Salamander.FileOperations.CreateDirectory()`. PHP uses
@@ -584,7 +619,7 @@ The assistant itself must return exactly one JSON object:
 Allowed capability names are exactly:
 
 ```text
-panels.read, panels.write, ui.dialogs, commands, file-operations,
+panels.read, panels.write, ui.dialogs, commands, file-operations, icons,
 storage, events, ai, clipboard, runtimes
 ```
 
