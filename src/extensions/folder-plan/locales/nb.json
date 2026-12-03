@@ -1,0 +1,38 @@
+{
+  "name": "Mappeplan",
+  "description": "Forhåndsviser en omorganisering av mapper, utfører de gjennomgåtte flyttingene via de innebygde filoperasjonene og beholder en plan som kan avstemmes etter et avbrudd.",
+  "commands": {
+    "FolderPlan.preview": "Forhåndsvis mappeplan...",
+    "FolderPlan.apply": "Bruk mappeplan...",
+    "FolderPlan.reconcile": "Avstem mappeplan",
+    "FolderPlan.editRules": "Rediger mappeplan..."
+  },
+  "strings": {
+    "title": "Mappeplan",
+    "rulesPrompt": "Én tilordning per linje: pattern=folder. Filen beholder navnet sitt. Eksempel: *.jpg=Photos",
+    "rulesSaved": "Mappeplanen ble lagret.",
+    "rulesInvalid": "En tilordning er ikke gyldig. Kontroller linje {0}.",
+    "needPanels": "Åpne kilden i det aktive panelet og målet i det andre panelet.",
+    "samePlace": "Målet må ligge utenfor kildemappen.",
+    "tooMany": "Kilden inneholder mer enn {0} filer. Avgrens mappen før du planlegger.",
+    "noRules": "Legg til minst én gyldig tilordning først.",
+    "noMatches": "Ingen fil samsvarte med tilordningene.",
+    "previewIntro": "Kilde: {0}\nMål: {1}\nKlare: {2}. Blokkert: {3}. Tomme mapper blir stående.",
+    "conflict": "Konflikt",
+    "exists": "Målet finnes",
+    "reversible": "Vendbar",
+    "keepName": "Planlagt flytting",
+    "apply": "Bruk",
+    "planBusy": "En tidligere plan har fortsatt en flytting som pågår. Avstem den før du bruker en annen plan.",
+    "dirsFailed": "En målmappe kunne ikke opprettes. Ingen filer ble flyttet.",
+    "applyFailed": "Flyttingen startet ikke ({0}). Ingen fil ble rapportert som flyttet.",
+    "applyStarted": "Flyttet: {0}\nUendret: {1}\nMislyktes: {2}\n\nTomme kildemapper ble ikke fjernet.",
+    "planMissing": "Fant ingen mappeplan.",
+    "reconcileBody": "Fullført: {0}\nFortsatt ventende: {1}\nMangler: {2}\n\nTomme kildemapper ble ikke fjernet.",
+    "close": "Lukk",
+    "save": "Lagre",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "Utvalget er for stort til å planlegges. Velg færre elementer, eller fjern utvalget for å planlegge hele mappen.",
+    "cancelledMove": "Flyttingen ble avbrutt.\nFlyttet: {0}\nUendret: {1}\nMislyktes: {2}\n\nFiler som allerede er flyttet, blir på det nye stedet."
+  }
+}

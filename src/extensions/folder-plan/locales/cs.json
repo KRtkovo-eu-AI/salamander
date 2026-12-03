@@ -1,0 +1,38 @@
+{
+  "name": "Plán složky",
+  "description": "Zobrazí náhled nového uspořádání složky, provede posouzené přesuny vestavěnými souborovými operacemi a ponechá plán, který lze po přerušení znovu sladit.",
+  "commands": {
+    "FolderPlan.preview": "Náhled plánu složky...",
+    "FolderPlan.apply": "Použít plán složky...",
+    "FolderPlan.reconcile": "Sladit plán složky",
+    "FolderPlan.editRules": "Upravit plán složky..."
+  },
+  "strings": {
+    "title": "Plán složky",
+    "rulesPrompt": "Na každém řádku jedno přiřazení: pattern=folder. Soubor si ponechá svůj název. Příklad: *.jpg=Photos",
+    "rulesSaved": "Plán složky byl uložen.",
+    "rulesInvalid": "Přiřazení není platné. Zkontrolujte řádek {0}.",
+    "needPanels": "Otevřete zdroj v aktivním panelu a cíl ve druhém panelu.",
+    "samePlace": "Cíl musí být mimo zdrojovou složku.",
+    "tooMany": "Zdroj obsahuje více než {0} souborů. Před plánováním zvolte menší složku.",
+    "noRules": "Nejdřív přidejte alespoň jedno platné přiřazení.",
+    "noMatches": "Žádný soubor se neshoduje s přiřazeními.",
+    "previewIntro": "Zdroj: {0}\nCíl: {1}\nPřipraveno: {2}. Blokováno: {3}. Prázdné složky zůstávají.",
+    "conflict": "Konflikt",
+    "exists": "Cíl už existuje",
+    "reversible": "Vratný",
+    "keepName": "Plánovaný přesun",
+    "apply": "Použít",
+    "planBusy": "Předchozí plán má ještě rozpracovaný přesun. Než použijete další plán, nejdřív ho sladěte.",
+    "dirsFailed": "Cílovou složku se nepodařilo vytvořit. Žádné soubory se nepřesunuly.",
+    "applyFailed": "Přesun se nespustil ({0}). Žádný soubor nebyl ohlášen jako přesunutý.",
+    "applyStarted": "Přesunuto: {0}\nBeze změny: {1}\nSelhalo: {2}\n\nPrázdné zdrojové složky nebyly odstraněny.",
+    "planMissing": "Žádný plán složky se nenašel.",
+    "reconcileBody": "Přesunuto: {0}\nZatím čeká: {1}\nChybí: {2}\n\nPrázdné zdrojové složky nebyly odstraněny.",
+    "close": "Zavřít",
+    "save": "Uložit",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "Výběr je na plán příliš velký. Vyberte méně položek, nebo výběr zrušte a naplánujte celou složku.",
+    "cancelledMove": "Přesun byl zrušen.\nPřesunuto: {0}\nBeze změny: {1}\nSelhalo: {2}\n\nUž přesunuté soubory zůstávají na novém místě."
+  }
+}

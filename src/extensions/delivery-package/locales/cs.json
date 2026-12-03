@@ -1,0 +1,41 @@
+{
+  "name": "Předávací balíček",
+  "description": "Zkontroluje složku podle opakovaně použitelné specifikace, sestaví posouzený přípravný balíček a zapíše kontrolní součty k pozdějšímu ověření.",
+  "commands": {
+    "DeliveryPackage.scan": "Zkontrolovat předávací balíček...",
+    "DeliveryPackage.build": "Sestavit předávací balíček...",
+    "DeliveryPackage.verify": "Ověřit předávací balíček",
+    "DeliveryPackage.editSpec": "Upravit předávací specifikaci..."
+  },
+  "strings": {
+    "title": "Předávací balíček",
+    "specPrompt": "Jedno pravidlo na řádek: name, output, pattern, required, unique nebo optional. Za pattern může následovat volitelný formát, například: optional: *.pdf pdf",
+    "specSaved": "Předávací specifikace byla uložena.",
+    "specInvalid": "Specifikace není platná ({0}).",
+    "needFolder": "Otevřete zdrojovou složku v aktivním panelu.",
+    "scanTitle": "Zjištění",
+    "missing": "Chybí: {0}",
+    "conflict": "Konflikt: {0}",
+    "nameRule": "Pravidlo názvu: {0}",
+    "formatRule": "Pravidlo formátu: {0}",
+    "ready": "Soubory, které se zařadí do balíčku",
+    "nothingToCopy": "Specifikace nevybrala žádné soubory.",
+    "buildRefused": "Balíček nebyl sestaven, protože kontrola našla problém.",
+    "pickFolder": "Vyberte složku, která bude obsahovat balíček",
+    "destinationExists": "Složka balíčku už obsahuje soubory. Vyberte jiné umístění.",
+    "building": "Kopírování {0}",
+    "incomplete": "Balíček nebyl dokončen. Seznam obsahu se nezapsal.",
+    "manifestWritten": "Balíček a seznam kontrolních součtů byly zapsány do:\n{0}",
+    "verifyMissing": "Soubor CONTENTS.txt se v této složce nenašel.",
+    "verifyOk": "Každý uvedený soubor odpovídá svému kontrolnímu součtu.",
+    "verifyMismatch": "Tyto soubory chybí nebo nesouhlasí:\n{0}",
+    "close": "Zavřít",
+    "save": "Uložit",
+    "build": "Sestavit",
+    "summary": "Zdroj: {0}\nCíl: {1}\nSoubory: {2}. Problémy: {3}.",
+    "scanSummary": "Soubory: {0}. Problémy: {1}.",
+    "moreItems": "Seznam je zkrácený. V balíčku je i tak všech {0} souborů.",
+    "tooMany": "Složka obsahuje více než {0} souborů. Před kontrolou ji zúžte.",
+    "selectionTruncated": "Výběr je na kontrolu příliš velký. Vyberte méně položek, nebo výběr zrušte a zkontrolujte celou složku."
+  }
+}

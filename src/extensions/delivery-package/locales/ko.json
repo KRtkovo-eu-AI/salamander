@@ -1,0 +1,41 @@
+{
+  "name": "납품 패키지",
+  "description": "다시 사용할 수 있는 사양과 폴더를 대조하고, 검토를 마친 스테이징 패키지를 만들며, 나중에 검증할 수 있는 체크섬을 기록합니다.",
+  "commands": {
+    "DeliveryPackage.scan": "납품 패키지 검사...",
+    "DeliveryPackage.build": "납품 패키지 만들기...",
+    "DeliveryPackage.verify": "납품 패키지 확인",
+    "DeliveryPackage.editSpec": "납품 사양 편집..."
+  },
+  "strings": {
+    "title": "납품 패키지",
+    "specPrompt": "한 줄에 규칙 하나: name, output, pattern, required, unique 또는 optional. pattern 뒤에 형식을 선택적으로 붙일 수 있습니다. 예: optional: *.pdf pdf",
+    "specSaved": "납품 사양이 저장되었습니다.",
+    "specInvalid": "사양이 올바르지 않습니다 ({0}).",
+    "needFolder": "활성 패널에서 원본 폴더를 여세요.",
+    "scanTitle": "발견 내용",
+    "missing": "누락: {0}",
+    "conflict": "충돌: {0}",
+    "nameRule": "이름 규칙: {0}",
+    "formatRule": "형식 규칙: {0}",
+    "ready": "패키지에 담길 파일",
+    "nothingToCopy": "사양이 어떤 파일도 선택하지 않았습니다.",
+    "buildRefused": "검사에서 문제가 발견되어 패키지를 만들지 않았습니다.",
+    "pickFolder": "패키지를 담을 폴더를 선택하세요",
+    "destinationExists": "패키지 폴더에 이미 파일이 있습니다. 다른 위치를 선택하세요.",
+    "building": "{0} 복사 중",
+    "incomplete": "패키지가 완료되지 않았습니다. 내용 목록이 기록되지 않았습니다.",
+    "manifestWritten": "패키지와 체크섬 목록을 다음 위치에 기록했습니다:\n{0}",
+    "verifyMissing": "이 폴더에서 CONTENTS.txt를 찾지 못했습니다.",
+    "verifyOk": "나열된 모든 파일이 각자의 체크섬과 일치합니다.",
+    "verifyMismatch": "다음 파일이 없거나 일치하지 않습니다:\n{0}",
+    "close": "닫기",
+    "save": "저장",
+    "build": "만들기",
+    "summary": "원본: {0}\n대상: {1}\n파일: {2}. 문제: {3}.",
+    "scanSummary": "파일: {0}. 문제: {1}.",
+    "moreItems": "목록을 줄였습니다. 파일 {0}개는 모두 패키지에 포함됩니다.",
+    "tooMany": "폴더에 파일이 {0}개를 넘습니다. 검사하기 전에 범위를 좁히세요.",
+    "selectionTruncated": "선택이 너무 커서 검사할 수 없습니다. 항목을 줄이거나 선택을 지우고 폴더 전체를 검사하세요."
+  }
+}

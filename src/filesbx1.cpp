@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Open Branch View help from the focused panel. | Make F1 explain the active panel mode. | | GPT-6 (Codex) |
 // | 2026-11-12 | Keep the previous panel frame visible during directory replacement. | Avoid exposing the temporary empty listing while activation refresh re-enumerates the directory. | | openai/gpt-6-luna-pro |
 // | 2026-11-05 | Forward panel ContextMenu messages to SafeHandleContextMenuMsg2. | Owner-draw HandleMenuMsg SEH must stay out of WindowProc (C2712). | https://github.com/KRtkovo-eu-AI/salamander/issues/773 | Composer |
 
@@ -1539,7 +1540,13 @@ CFilesBox::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
             (GetKeyState(VK_CONTROL) & 0x8000) == 0 && (GetKeyState(VK_SHIFT) & 0x8000) == 0 &&
             (GetKeyState(VK_MENU) & 0x8000) == 0)
         {
-            PostMessage(MainWindow->HWindow, WM_COMMAND, CM_HELP_CONTENTS, 0); // plain F1 (no modifiers)
+            if (Parent->IsBranchView())
+            {
+                OpenHtmlHelp(NULL, MainWindow->HWindow, HHCDisplayTOC, 0, TRUE);
+                OpenHtmlHelp(NULL, MainWindow->HWindow, HHCDisplayContext, CM_BRANCHVIEW, FALSE);
+            }
+            else
+                PostMessage(MainWindow->HWindow, WM_COMMAND, CM_HELP_CONTENTS, 0); // plain F1 (no modifiers)
             return TRUE;
         }
         break;

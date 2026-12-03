@@ -1,0 +1,35 @@
+{
+  "name": "Lien de partage",
+  "description": "Après confirmation, téléverse un fichier vers un service HTTPS configuré et affiche le lien renvoyé sous forme de texte et de code QR.",
+  "commands": {
+    "ShareLink.share": "Partager le fichier...",
+    "ShareLink.configure": "Configurer le partage de fichiers...",
+    "ShareLink.showQr": "Afficher le code QR de partage"
+  },
+  "strings": {
+    "title": "Partager le fichier",
+    "needFile": "Sélectionnez ou activez un fichier à partager.",
+    "needOneFile": "Partagez un seul fichier à la fois. Les dossiers et plusieurs fichiers ne sont pas téléversés.",
+    "foldersNotShared": "Les dossiers ne sont pas téléversés.",
+    "endpointPrompt": "Adresse HTTPS",
+    "tokenPrompt": "Jeton Bearer",
+    "endpointInvalid": "Le service de partage doit être une adresse https.",
+    "confirm": "Téléverser ce fichier ?\n\nFichier :\n{0}\n\nService :\n{1}\n\nLe fichier reste sur cet ordinateur jusqu’à votre confirmation.",
+    "uploading": "Téléversement de {0}",
+    "cancelled": "Le téléversement a été annulé. Aucun lien n’a été créé.",
+    "failedNoLink": "Le téléversement a échoué. Aucun lien n’a été créé.\n\n{0}",
+    "responseNoLink": "Le service n’a pas renvoyé de lien https. Aucun lien n’a été créé.",
+    "success": "Le fichier a été envoyé. Copiez le lien ou affichez-le comme QR code.",
+    "copied": "Le lien a été copié dans le presse-papiers.",
+    "qrSaved": "Code QR",
+    "qrFailed": "Le code QR n’a pas pu être ouvert.\n\n{0}",
+    "qrTooLong": "Le lien est trop long pour être dessiné en code QR. Il peut tout de même être copié.",
+    "close": "Fermer",
+    "copyLink": "Copier le lien",
+    "configureSaved": "Le service de partage a été enregistré dans les paramètres de cette extension.",
+    "lastMissing": "Il n’y a pas encore de lien de partage à afficher.",
+    "serviceHelp": "Envoyez le fichier en POST comme corps de la requête. Son nom va dans X-File-Name et le jeton dans Authorization: Bearer. La réponse est un champ JSON url ou le lien https seul.",
+    "showQr": "Afficher le QR code",
+    "save": "Enregistrer"
+  }
+}

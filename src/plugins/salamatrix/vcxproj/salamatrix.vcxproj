@@ -1,4 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- | Date | Summary | Reason | Ticket | Model |
+| 2026-12-02 | Stage Share Link, Delivery Package, and Folder Plan. | Debug and release builds need the PowerShell extensions beside Salamatrix. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 | -->
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -237,6 +239,9 @@
     <ExtensionMenuBuilderFiles Include="..\..\..\extensions\extension-menu-builder\**\*.*" />
     <GitWorktreeNavigatorFiles Include="..\..\..\extensions\git-worktree-navigator\**\*.*" />
     <FileLockInspectorFiles Include="..\..\..\extensions\file-lock-inspector\**\*.*" />
+    <ShareLinkFiles Include="..\..\..\extensions\share-link\**\*.*" />
+    <DeliveryPackageFiles Include="..\..\..\extensions\delivery-package\**\*.*" />
+    <FolderPlanFiles Include="..\..\..\extensions\folder-plan\**\*.*" />
     <ProcessExplorerFiles Include="..\..\..\extensions\process-explorer\**\*.*" />
     <HardwareMonitorFiles Include="..\..\..\extensions\hardware-monitor\**\*.*"
                           Exclude="..\..\..\extensions\hardware-monitor\hardview-lib\**\*.*;..\..\..\extensions\hardware-monitor\copy-sensor-dlls.bat" />
@@ -260,6 +265,18 @@
     <MakeDir Directories="$(OutDir)..\..\extensions\file-lock-inspector" />
     <Copy SourceFiles="@(FileLockInspectorFiles)"
           DestinationFiles="@(FileLockInspectorFiles->'$(OutDir)..\..\extensions\file-lock-inspector\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <MakeDir Directories="$(OutDir)..\..\extensions\share-link" />
+    <Copy SourceFiles="@(ShareLinkFiles)"
+          DestinationFiles="@(ShareLinkFiles->'$(OutDir)..\..\extensions\share-link\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <MakeDir Directories="$(OutDir)..\..\extensions\delivery-package" />
+    <Copy SourceFiles="@(DeliveryPackageFiles)"
+          DestinationFiles="@(DeliveryPackageFiles->'$(OutDir)..\..\extensions\delivery-package\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <MakeDir Directories="$(OutDir)..\..\extensions\folder-plan" />
+    <Copy SourceFiles="@(FolderPlanFiles)"
+          DestinationFiles="@(FolderPlanFiles->'$(OutDir)..\..\extensions\folder-plan\%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
     <MakeDir Directories="$(OutDir)..\..\extensions\process-explorer" />
     <Copy SourceFiles="@(ProcessExplorerFiles)"

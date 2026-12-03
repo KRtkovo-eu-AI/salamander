@@ -1,5 +1,9 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Report whether interrupted operations are recorded. | The File Operations option is off until the user enables it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
+// CommentsTranslationProject: TRANSLATED
 
 #include "precomp.h"
 
@@ -1400,6 +1404,8 @@ void CCallStack::PrintBugReport(EXCEPTION_POINTERS* Exception, DWORD ThreadID, D
         sprintf(buf, "CopyMoveSsdParallelFiles = %d", Configuration.CopyMoveSsdParallelFiles);
         PrintLine(param, buf, TRUE);
         sprintf(buf, "CopyMoveNvmeParallelFiles = %d", Configuration.CopyMoveNvmeParallelFiles);
+        PrintLine(param, buf, TRUE);
+        sprintf(buf, "OperationJournal = %d", Configuration.OperationJournal);
         PrintLine(param, buf, TRUE);
         sprintf(buf, "ReloadEnvVariables = %d", Configuration.ReloadEnvVariables);
         PrintLine(param, buf, TRUE);

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Forward icon lookup and explicit-path file operations. | Plug-ins and Salamatrix call the shared native implementation. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-29 | Publish the optional service and preserve the host-selected viewer. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
 // | 2026-11-25 | Pass the report plug-in after the protected viewer arguments. | OpenViewer keeps optional snapshots and the generated-report source. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 // | 2026-11-20 | Bind generated reports to the plug-in which handed them to the viewer. | Preserve UnISO report navigation from its source list. | | gpt-6.2-sol |
@@ -37,6 +38,7 @@
 #include "editwnd.h"
 #include "zip.h"
 #include "cache.h"
+#include "pathops.h"
 #include "viewer.h"
 #include "codetbl.h"
 #include "shellib.h"
@@ -3685,6 +3687,45 @@ CSalamanderForOperationsAbstract* CSalamanderGeneral::GetSalamanderForOperations
     delete PanelOperations;
     PanelOperations = CSalamanderForOperations::CreateForPanelWindow(panel);
     return PanelOperations;
+}
+
+BOOL CSalamanderGeneral::LookupFileIconPng(const char* path, int sizePixels,
+                                          BOOL fallbackToDefault, BOOL directoryHint,
+                                          BYTE** pngBytes, DWORD* pngSize,
+                                          int* width, int* height, BOOL* usedFallback)
+{
+    CALL_STACK_MESSAGE1("CSalamanderGeneral::LookupFileIconPng()");
+    return SalLookupFileIconPng(path, sizePixels, fallbackToDefault, directoryHint,
+                                pngBytes, pngSize, width, height, usedFallback);
+}
+
+void CSalamanderGeneral::CopyMovePaths(BOOL copy, const wchar_t* const* paths, int pathCount,
+                                      const wchar_t* destination,
+                                      CSalamanderPathOperationResult* result)
+{
+    CALL_STACK_MESSAGE1("CSalamanderGeneral::CopyMovePaths()");
+    SalCopyMovePaths(copy, paths, pathCount, destination, result);
+}
+
+void CSalamanderGeneral::DeletePaths(const wchar_t* const* paths, int pathCount, BOOL permanent,
+                                    CSalamanderPathOperationResult* result)
+{
+    CALL_STACK_MESSAGE1("CSalamanderGeneral::DeletePaths()");
+    SalDeletePaths(paths, pathCount, permanent, result);
+}
+
+void CSalamanderGeneral::RenamePath(const wchar_t* path, const wchar_t* newName,
+                                   CSalamanderPathOperationResult* result)
+{
+    CALL_STACK_MESSAGE1("CSalamanderGeneral::RenamePath()");
+    SalRenamePath(path, newName, result);
+}
+
+void CSalamanderGeneral::CreateDirectoryPath(const wchar_t* path,
+                                            CSalamanderPathOperationResult* result)
+{
+    CALL_STACK_MESSAGE1("CSalamanderGeneral::CreateDirectoryPath()");
+    SalCreateDirectoryPath(path, result);
 }
 
 void CSalamanderGeneral::ExecuteAssociation(HWND parent, const char* path, const char* name)

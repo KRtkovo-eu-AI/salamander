@@ -1,0 +1,41 @@
+{
+  "name": "Gói bàn giao",
+  "description": "Kiểm tra thư mục theo đặc tả có thể dùng lại, dựng gói tạm đã được rà soát, và ghi tổng kiểm để xác minh về sau.",
+  "commands": {
+    "DeliveryPackage.scan": "Quét gói bàn giao...",
+    "DeliveryPackage.build": "Dựng gói bàn giao...",
+    "DeliveryPackage.verify": "Xác minh gói bàn giao",
+    "DeliveryPackage.editSpec": "Sửa đặc tả bàn giao..."
+  },
+  "strings": {
+    "title": "Gói bàn giao",
+    "specPrompt": "Mỗi dòng một quy tắc: name, output, pattern, required, unique hoặc optional. Có thể thêm định dạng không bắt buộc sau pattern, ví dụ: optional: *.pdf pdf",
+    "specSaved": "Đã lưu đặc tả bàn giao.",
+    "specInvalid": "Đặc tả không hợp lệ ({0}).",
+    "needFolder": "Hãy mở thư mục nguồn trong ngăn đang hoạt động.",
+    "scanTitle": "Phát hiện",
+    "missing": "Thiếu: {0}",
+    "conflict": "Xung đột: {0}",
+    "nameRule": "Quy tắc tên: {0}",
+    "formatRule": "Quy tắc định dạng: {0}",
+    "ready": "Các tệp sẽ được đóng gói",
+    "nothingToCopy": "Đặc tả không chọn tệp nào.",
+    "buildRefused": "Không dựng gói vì quá trình quét phát hiện sự cố.",
+    "pickFolder": "Chọn thư mục sẽ chứa gói",
+    "destinationExists": "Thư mục gói đã có tệp. Hãy chọn vị trí khác.",
+    "building": "Đang sao chép {0}",
+    "incomplete": "Gói chưa hoàn tất. Không có danh sách nội dung nào được ghi.",
+    "manifestWritten": "Đã ghi gói và danh sách tổng kiểm vào:\n{0}",
+    "verifyMissing": "Không tìm thấy CONTENTS.txt trong thư mục này.",
+    "verifyOk": "Mọi tệp được liệt kê đều khớp với tổng kiểm của tệp đó.",
+    "verifyMismatch": "Các tệp này bị thiếu hoặc không khớp:\n{0}",
+    "close": "Đóng",
+    "save": "Lưu",
+    "build": "Dựng",
+    "summary": "Nguồn: {0}\nĐích: {1}\nTệp: {2}. Vấn đề: {3}.",
+    "scanSummary": "Tệp: {0}. Vấn đề: {1}.",
+    "moreItems": "Danh sách đã rút gọn. Cả {0} tệp vẫn thuộc gói.",
+    "tooMany": "Thư mục có hơn {0} tệp. Hãy thu hẹp trước khi quét.",
+    "selectionTruncated": "Phần chọn quá lớn để quét. Hãy chọn ít mục hơn, hoặc bỏ chọn để quét cả thư mục."
+  }
+}

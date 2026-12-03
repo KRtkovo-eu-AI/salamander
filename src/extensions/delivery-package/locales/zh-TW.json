@@ -1,0 +1,41 @@
+{
+  "name": "交付套件",
+  "description": "依照可重複使用的規格檢查資料夾，組建已審閱的暫存套件，並寫入日後能夠驗證的總和檢查碼。",
+  "commands": {
+    "DeliveryPackage.scan": "掃描交付套件...",
+    "DeliveryPackage.build": "組建交付套件...",
+    "DeliveryPackage.verify": "驗證交付套件",
+    "DeliveryPackage.editSpec": "編輯交付規格..."
+  },
+  "strings": {
+    "title": "交付套件",
+    "specPrompt": "每一行一條規則：name、output、pattern、required、unique 或 optional。pattern 後面可以接上一個不強制的格式，範例：optional: *.pdf pdf",
+    "specSaved": "已儲存交付規格。",
+    "specInvalid": "規格無效（{0}）。",
+    "needFolder": "請在作用中的面板開啟來源資料夾。",
+    "scanTitle": "檢查結果",
+    "missing": "遺漏：{0}",
+    "conflict": "衝突：{0}",
+    "nameRule": "名稱規則：{0}",
+    "formatRule": "格式規則：{0}",
+    "ready": "將會封裝的檔案",
+    "nothingToCopy": "規格沒有選取任何檔案。",
+    "buildRefused": "因為掃描發現問題，所以沒有組建此套件。",
+    "pickFolder": "請選擇要放置此套件的資料夾",
+    "destinationExists": "套件資料夾裡已經有檔案。請改選別的位置。",
+    "building": "正在複製 {0}",
+    "incomplete": "套件沒有完成。沒有寫入內容清單。",
+    "manifestWritten": "套件及其總和檢查碼清單已寫入：\n{0}",
+    "verifyMissing": "在此資料夾中找不到 CONTENTS.txt。",
+    "verifyOk": "列出的每一個檔案都與自己的總和檢查碼相符。",
+    "verifyMismatch": "下列檔案遺失或內容不相符：\n{0}",
+    "close": "關閉",
+    "save": "儲存",
+    "build": "組建",
+    "summary": "來源: {0}\n目的地: {1}\n檔案: {2}。問題: {3}。",
+    "scanSummary": "檔案: {0}。問題: {1}。",
+    "moreItems": "清單已縮短。全部 {0} 個檔案仍屬於這個套件。",
+    "tooMany": "資料夾中的檔案超過 {0} 個。掃描前請縮小範圍。",
+    "selectionTruncated": "選取項目太多，無法掃描。請少選一些，或取消選取以掃描整個資料夾。"
+  }
+}

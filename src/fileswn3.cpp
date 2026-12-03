@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-02 | Open a selected WSL distribution as a disk path. | Change Drive uses the same panel navigation as other disk roots. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-28 | Defer navigation confirmation until a resolved destination is available. | Allow in-root project navigation while keeping the central path gates authoritative. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-15 | Restart access probes when either panel array is reordered. | Preserve complete file and directory coverage across sort changes. | #731 | GPT-6 |
@@ -22,6 +23,7 @@
 #include "shellib.h"
 #include "pack.h"
 #include "drivelst.h"
+#include "wslnav.h"
 #include "snooper.h"
 #include "zip.h"
 #include "shiconov.h"
@@ -3667,6 +3669,13 @@ void CFilesWindow::ChangeDrive(char drive)
         case drvtMountPoint:
         {
             ChangePathToDisk(HWindow, (const char*)driveTypeParam);
+            free((char*)driveTypeParam);
+            return;
+        }
+
+        case drvtWsl:
+        {
+            OpenWslDistributionPath(this, HWindow, (const char*)driveTypeParam);
             free((char*)driveTypeParam);
             return;
         }

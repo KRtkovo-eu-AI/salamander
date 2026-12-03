@@ -1,0 +1,38 @@
+{
+  "name": "Kansiosuunnitelma",
+  "description": "Esikatselee kansioiden uudelleenjärjestelyä, suorittaa tarkistetut siirrot sovelluksen omien tiedostotoimintojen kautta ja säilyttää suunnitelman, joka voidaan täsmäyttää keskeytyksen jälkeen.",
+  "commands": {
+    "FolderPlan.preview": "Esikatsele kansiosuunnitelma...",
+    "FolderPlan.apply": "Käytä kansiosuunnitelmaa...",
+    "FolderPlan.reconcile": "Täsmäytä kansiosuunnitelma",
+    "FolderPlan.editRules": "Muokkaa kansiosuunnitelmaa..."
+  },
+  "strings": {
+    "title": "Kansiosuunnitelma",
+    "rulesPrompt": "Yksi määritys rivillä: pattern=folder. Tiedosto säilyttää nimensä. Esimerkki: *.jpg=Photos",
+    "rulesSaved": "Kansiosuunnitelma tallennettiin.",
+    "rulesInvalid": "Yksi määritys ei ole kelvollinen. Tarkista rivi {0}.",
+    "needPanels": "Avaa lähde aktiivisessa paneelissa ja kohde toisessa paneelissa.",
+    "samePlace": "Kohteen on oltava lähdekansion ulkopuolella.",
+    "tooMany": "Lähde sisältää yli {0} tiedostoa. Rajaa kansio ennen suunnittelua.",
+    "noRules": "Lisää ensin vähintään yksi kelvollinen määritys.",
+    "noMatches": "Yksikään tiedosto ei vastannut määrityksiä.",
+    "previewIntro": "Lähde: {0}\nKohde: {1}\nValmiina: {2}. Estetty: {3}. Tyhjät kansiot jäävät.",
+    "conflict": "Ristiriita",
+    "exists": "Kohde on olemassa",
+    "reversible": "Peruutettavissa",
+    "keepName": "Suunniteltu siirto",
+    "apply": "Käytä",
+    "planBusy": "Aiemmassa suunnitelmassa on yhä siirto käynnissä. Täsmäytä se, ennen kuin käytät toista suunnitelmaa.",
+    "dirsFailed": "Kohdekansiota ei voitu luoda. Yhtään tiedostoa ei siirretty.",
+    "applyFailed": "Siirto ei käynnistynyt ({0}). Yhtään tiedostoa ei ilmoitettu siirretyksi.",
+    "applyStarted": "Siirretty: {0}\nEnnallaan: {1}\nEpäonnistui: {2}\n\nTyhjiä lähdekansioita ei poistettu.",
+    "planMissing": "Kansiosuunnitelmaa ei löytynyt.",
+    "reconcileBody": "Valmiit: {0}\nYhä odottavat: {1}\nPuuttuvat: {2}\n\nTyhjiä lähdekansioita ei poistettu.",
+    "close": "Sulje",
+    "save": "Tallenna",
+    "groupLine": "{0}: {1}",
+    "selectionTruncated": "Valinta on liian suuri suunniteltavaksi. Valitse vähemmän kohteita tai poista valinta, jotta koko kansio suunnitellaan.",
+    "cancelledMove": "Siirto peruttiin.\nSiirretty: {0}\nEnnallaan: {1}\nEpäonnistui: {2}\n\nJo siirretyt tiedostot jäävät uudelle paikalle."
+  }
+}

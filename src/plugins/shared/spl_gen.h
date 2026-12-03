@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-02 | Append icon lookup and explicit-path file operations. | Plug-ins share Salamander's native icons and file operations without a vtable shift. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-20 | Add optional source metadata for generated reports. | Preserve UnISO report navigation from its source list. | | gpt-6.2-sol |
 // | 2026-11-04 | Stop Ctrl+arrow on both sides of spaces too. | Spaces were still skipped while punctuation already stopped before and after. | | Composer |
 // | 2026-11-04 | Describe punctuation runs as edit word boundaries. | Ctrl+arrow now stops around every punctuation and symbol run. | | Grok 4.7 |
@@ -1157,6 +1158,22 @@ struct CSalamanderToolbarButton
           MenuItemCount(0)
     {
     }
+};
+
+#define SAL_PATHOP_OK 0
+#define SAL_PATHOP_CANCEL 1
+#define SAL_PATHOP_ERROR 2
+#define SAL_PATHOP_NOT_AVAILABLE 3
+
+// Result of an explicit-path file operation. Copy and move report whether the
+// native progress dialog started; delete, rename, and create-directory report
+// the finished outcome. png lookup uses a separate call.
+struct CSalamanderPathOperationResult
+{
+    int Code;
+    int Accepted;
+    int Rejected;
+    BOOL Started;
 };
 
 class CSalamanderGeneralAbstract
@@ -3864,6 +3881,36 @@ public:
     // unloaded. Returns NULL when no panel is available.
     // Appended so the published SDK vtable prefix stays unchanged.
     virtual CSalamanderForOperationsAbstract* WINAPI GetSalamanderForOperations(HWND panel) = 0;
+
+    // Appended so the published SDK vtable prefix stays unchanged.
+    // Looks up the same native icon Salamander uses for a path and returns a
+    // transport-safe PNG. pngBytes is allocated with malloc; the caller frees it.
+    // sizePixels is 16, 32, or 48. path is UTF-8, with an ANSI fallback.
+    virtual BOOL WINAPI LookupFileIconPng(const char* path, int sizePixels,
+                                          BOOL fallbackToDefault, BOOL directoryHint,
+                                          BYTE** pngBytes, DWORD* pngSize,
+                                          int* width, int* height, BOOL* usedFallback) = 0;
+
+    // Copies or moves the explicit paths into an existing or created directory.
+    // The native conflict and progress UI runs. Started is TRUE when that
+    // progress dialog is running; the call does not wait for the copy to finish.
+    virtual void WINAPI CopyMovePaths(BOOL copy, const wchar_t* const* paths, int pathCount,
+                                      const wchar_t* destination,
+                                      CSalamanderPathOperationResult* result) = 0;
+
+    // Deletes the explicit paths through the shell. permanent selects a
+    // permanent delete; otherwise the paths go to the Recycle Bin.
+    virtual void WINAPI DeletePaths(const wchar_t* const* paths, int pathCount, BOOL permanent,
+                                    CSalamanderPathOperationResult* result) = 0;
+
+    // Shows the native rename dialog for one path. newName may be NULL to start
+    // from the current file name.
+    virtual void WINAPI RenamePath(const wchar_t* path, const wchar_t* newName,
+                                   CSalamanderPathOperationResult* result) = 0;
+
+    // Creates the directory and any missing parents through the native helper.
+    virtual void WINAPI CreateDirectoryPath(const wchar_t* path,
+                                            CSalamanderPathOperationResult* result) = 0;
 };
 
 #ifdef _MSC_VER

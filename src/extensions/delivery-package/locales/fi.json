@@ -1,0 +1,41 @@
+{
+  "name": "Toimituspaketti",
+  "description": "Tarkistaa kansion uudelleenkäytettävää määritystä vasten, kokoaa tarkistetun valmistelupaketin ja kirjoittaa tarkistussummat, jotka voidaan vahvistaa myöhemmin.",
+  "commands": {
+    "DeliveryPackage.scan": "Skannaa toimituspaketti...",
+    "DeliveryPackage.build": "Koosta toimituspaketti...",
+    "DeliveryPackage.verify": "Vahvista toimituspaketti",
+    "DeliveryPackage.editSpec": "Muokkaa toimitusmääritystä..."
+  },
+  "strings": {
+    "title": "Toimituspaketti",
+    "specPrompt": "Yksi sääntö rivillä: name, output, pattern, required, unique tai optional. Valinnainen muoto voi seurata pattern-arvoa, esimerkiksi: optional: *.pdf pdf",
+    "specSaved": "Toimitusmääritys tallennettiin.",
+    "specInvalid": "Määritys ei ole kelvollinen ({0}).",
+    "needFolder": "Avaa lähdekansio aktiivisessa paneelissa.",
+    "scanTitle": "Havainnot",
+    "missing": "Puuttuu: {0}",
+    "conflict": "Ristiriita: {0}",
+    "nameRule": "Nimen sääntö: {0}",
+    "formatRule": "Muodon sääntö: {0}",
+    "ready": "Pakattavat tiedostot",
+    "nothingToCopy": "Määritys ei valinnut yhtään tiedostoa.",
+    "buildRefused": "Pakettia ei koottu, koska skannaus löysi ongelman.",
+    "pickFolder": "Valitse kansio, johon paketti tulee",
+    "destinationExists": "Pakettikansiossa on jo tiedostoja. Valitse toinen sijainti.",
+    "building": "Kopioidaan {0}",
+    "incomplete": "Pakettia ei viimeistelty. Sisältöluetteloa ei kirjoitettu.",
+    "manifestWritten": "Paketti ja sen tarkistussummaluettelo kirjoitettiin kohteeseen:\n{0}",
+    "verifyMissing": "CONTENTS.txt ei löytynyt tästä kansiosta.",
+    "verifyOk": "Jokainen luettelon tiedosto vastaa tarkistussummaansa.",
+    "verifyMismatch": "Nämä tiedostot puuttuvat tai eivät täsmää:\n{0}",
+    "close": "Sulje",
+    "save": "Tallenna",
+    "build": "Koosta",
+    "summary": "Lähde: {0}\nKohde: {1}\nTiedostoja: {2}. Ongelmia: {3}.",
+    "scanSummary": "Tiedostoja: {0}. Ongelmia: {1}.",
+    "moreItems": "Luettelo on lyhennetty. Kaikki {0} tiedostoa kuuluvat silti pakettiin.",
+    "tooMany": "Kansio sisältää yli {0} tiedostoa. Rajaa se ennen tarkistusta.",
+    "selectionTruncated": "Valinta on liian suuri tarkistettavaksi. Valitse vähemmän kohteita tai poista valinta, jotta koko kansio tarkistetaan."
+  }
+}

@@ -1,7 +1,16 @@
 {
   "schemaVersion": 6,
   "catalogName": "Extensions Stable",
-  "generatedAt": "2026-11-16T03:56:36Z",
+  "generatedAt": "2026-12-02T21:30:00Z",
+  "changelog": [
+    {
+      "date": "2026-12-02",
+      "summary": "List Share Link, Delivery Package, and Folder Plan.",
+      "reason": "The new Salamatrix extensions belong in the stable extension catalog.",
+      "ticket": "https://github.com/KRtkovo-eu-AI/salamander/issues/878",
+      "model": "Grok 4.7"
+    }
+  ],
   "plugins": [
     {
       "id": "file-lock-inspector",
@@ -247,6 +256,93 @@
         "elevation": "never"
       },
       "packageSha256": "83E77A7EB252D21B3B2651FAD21F3D7B74531F2CD191D6CAD0828C4F57A65271"
+    },
+    {
+      "id": "share-link",
+      "packageType": "extension",
+      "name": {
+        "english": "Share Link",
+        "czech": "Sdílený odkaz"
+      },
+      "author": "Open Salamander Authors, Open Samandarin Authors",
+      "description": {
+        "english": "Uploads one confirmed file to a configured HTTPS service and shows the returned link as text and a QR code.",
+        "czech": "Po potvrzení nahraje jeden soubor na nastavenou službu HTTPS a vrácený odkaz zobrazí jako text i jako QR kód."
+      },
+      "latestVersion": "1.0.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
+      "downloadPageUrl": "",
+      "dependencies": [
+        "powershellruntime"
+      ],
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "security": {
+        "networkAccess": "yes",
+        "externalProcesses": "no",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
+        "elevation": "never"
+      },
+      "packageSha256": ""
+    },
+    {
+      "id": "delivery-package",
+      "packageType": "extension",
+      "name": {
+        "english": "Delivery Package",
+        "czech": "Předávací balíček"
+      },
+      "author": "Open Salamander Authors, Open Samandarin Authors",
+      "description": {
+        "english": "Checks a folder against a reusable specification, builds a reviewed staging package, and writes checksums that can be verified later.",
+        "czech": "Zkontroluje složku podle opakovaně použitelné specifikace, sestaví posouzený přípravný balíček a zapíše kontrolní součty k pozdějšímu ověření."
+      },
+      "latestVersion": "1.0.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
+      "downloadPageUrl": "",
+      "dependencies": [
+        "powershellruntime"
+      ],
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "security": {
+        "networkAccess": "no",
+        "externalProcesses": "no",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
+        "elevation": "never"
+      },
+      "packageSha256": ""
+    },
+    {
+      "id": "folder-plan",
+      "packageType": "extension",
+      "name": {
+        "english": "Folder Plan",
+        "czech": "Plán složky"
+      },
+      "author": "Open Salamander Authors, Open Samandarin Authors",
+      "description": {
+        "english": "Previews a folder reorganization, applies the reviewed moves through native file operations, and keeps a plan that can be reconciled after an interruption.",
+        "czech": "Zobrazí náhled nového uspořádání složky, provede posouzené přesuny vestavěnými souborovými operacemi a ponechá plán, který lze po přerušení znovu sladit."
+      },
+      "latestVersion": "1.0.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
+      "downloadPageUrl": "",
+      "dependencies": [
+        "powershellruntime"
+      ],
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "security": {
+        "networkAccess": "no",
+        "externalProcesses": "no",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
+        "elevation": "never"
+      },
+      "packageSha256": ""
     }
   ]
 }
