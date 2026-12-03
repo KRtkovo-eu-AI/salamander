@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Reserve the panel tooltip thumbnail control identifier. | Make the new Appearance option addressable by localized resources. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Reserve the interrupted-operation checkbox identifier. | File Operations can address the recovery option. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Reserve the WSL Drive Bar checkbox identifier. | The Change Drive page can address the new option. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-27 | Reserve custom-handler action control IDs. | Keep create and delete buttons addressable on both handler pages. | | openrouter/openai/gpt-6-luna-pro |
@@ -387,6 +388,7 @@
 #define IDC_PANELZOOM                   616
 #define IDC_PANELTREEVIEW               617
 #define IDC_PANELTOOLTIPS               618
+#define IDC_PANELTOOLTIPTHUMBNAILS      645
 #define IDC_CHD_SHOWNET                 619
 #define IDC_THUMBNAILSIZE               620
 #define IDC_THUMBNAILSIZE_UPDOWN        621

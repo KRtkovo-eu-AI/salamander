@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Transfer the panel tooltip thumbnail preference. | Keep the Appearance checkbox connected to configuration state. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Allocate the Change Drive order header without throwing. | A failed header allocation stays on the existing low-memory path. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Show WSL in the order list only while its checkbox is on. | The row is not offered when Windows Subsystem for Linux is turned off. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Replace the Change Drive order combo with a movable list. | Plugin items, Hot Paths, and WSL can be arranged, and the WSL checkbox follows availability. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
@@ -9431,6 +9432,7 @@ void CCfgPageAppearance::Transfer(CTransferInfo& ti)
     ti.CheckBox(IDC_PANELZOOM, Configuration.ShowPanelZoom);
     ti.CheckBox(IDC_PANELTREEVIEW, Configuration.TreeViewVisible);
     ti.CheckBox(IDC_PANELTOOLTIPS, Configuration.PanelTooltips);
+    ti.CheckBox(IDC_PANELTOOLTIPTHUMBNAILS, Configuration.PanelTooltipThumbnails);
     ti.CheckBox(IDC_SINGLECLICK, Configuration.SingleClick);
 
     ti.EditLine(IDC_INFOLINECONTENT, Configuration.InfoLineContent, 200);

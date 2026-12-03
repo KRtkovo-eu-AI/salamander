@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Samandarin Contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
+# | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Inject the production tooltip thumbnail cache suffix. | Keep the generated icon-reader fixture aligned with the shared cache-key contract. | https://github.com/KRtkovo-eu-AI/salamander/pull/916 | openrouter/openai/gpt-6-luna-pro |
 """Compile the actual icon-reader path snapshot and heap scratch preparation."""
 import argparse
 from pathlib import Path
@@ -23,8 +25,14 @@ def main():
         'int CPathBuffer::Capacity() const', 'CWidePathBuffer::CWidePathBuffer(int reserveChars)',
         'wchar_t* CWidePathBuffer::Data()', 'int CWidePathBuffer::Capacity() const',
         'std::string SalWideToMultiBytePath(const wchar_t* path, UINT codePage)'))
+    files_window_header = native.read('src/fileswnd.h')
+    cache_suffix = next(
+        line for line in files_window_header.splitlines()
+        if line.startswith('#define PANEL_TOOLTIP_THUMBNAIL_CACHE_SUFFIX ')
+    )
     generated = native.read('src/tests/icon_reader_path_scratch_tests.cpp.in')
     for key, value in {'PREPARE': worker[start:end], 'BUFFERS': definitions,
+                       'CACHE_SUFFIX': cache_suffix,
                        'HEADER': str(native.ROOT / 'src/common/widepath.h').replace('\\', '/')}.items():
         generated = generated.replace('@@' + key + '@@', value)
     if '@@' in generated:

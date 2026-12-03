@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-03 | Resolve tooltip thumbnail cache entries to their source items. | Keep path loading, visible-item prioritization, and refresh notifications tied to the original panel row. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Initialize incremental plugin-listing refresh state. | A panel starts without an in-place file-system update pending. | | Grok 4.7 |
 // | 2026-12-02 | Resolve Tree View icons with GetFileIcon. | Each node stores an image-list index from the same lookup the panels use. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-28 | Confirm navigation leaving project roots and route Go to Root to the stored workspace root. | Keep project navigation independent of the general tab lock. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
@@ -2136,9 +2137,20 @@ unsigned IconThreadThreadFBody(void* parameter)
                             SalWideToMultiBytePath(window->GetItemFullPathW(file).c_str(), CP_UTF8);
                     }
                 }
-                const auto resolveDiskPath = [&diskItemPaths, diskListing, branchListing](const char* key) -> std::string {
-                    if (!diskListing || branchListing) return key;
-                    auto item = diskItemPaths.find(key);
+                const auto getBaseItemCacheKey = [](const char* key, std::string& storage) -> const char* {
+                    if (key == NULL)
+                        return "";
+                    const char* suffix = strstr(key, PANEL_TOOLTIP_THUMBNAIL_CACHE_SUFFIX);
+                    if (suffix == NULL)
+                        return key;
+                    storage.assign(key, (size_t)(suffix - key));
+                    return storage.c_str();
+                };
+                const auto resolveDiskPath = [&diskItemPaths, diskListing, branchListing, &getBaseItemCacheKey](const char* key) -> std::string {
+                    std::string keyStorage;
+                    const char* itemKey = getBaseItemCacheKey(key, keyStorage);
+                    if (!diskListing || branchListing) return itemKey;
+                    auto item = diskItemPaths.find(itemKey);
                     return item != diskItemPaths.end() ? item->second : std::string();
                 };
 
@@ -2221,6 +2233,10 @@ unsigned IconThreadThreadFBody(void* parameter)
                     if (i < (readIconOverlaysNow ? window->Files->Count + window->Dirs->Count : window->IconCache->Count)) // loading an icon from a file/directory or retrieving icon overlay for a file/directory
                     {
                         CIconData* iconData = readIconOverlaysNow ? NULL : &window->IconCache->At(i);
+                        std::string tooltipCacheKeyStorage;
+                        const char* itemCacheKey = iconData != NULL
+                                                       ? getBaseItemCacheKey(iconData->NameAndData, tooltipCacheKeyStorage)
+                                                       : NULL;
 
                         BOOL skipName = FALSE;
                         if (selectMode == 1)
@@ -2249,7 +2265,7 @@ unsigned IconThreadThreadFBody(void* parameter)
                                     if (readIconOverlaysNow)
                                         cont = window->VisibleItemsArray.ArrContainsIndex(i, &visArrValid, &visArrVer);
                                     else
-                                        cont = window->VisibleItemsArray.ArrContains(iconData->NameAndData,
+                                        cont = window->VisibleItemsArray.ArrContains(itemCacheKey,
                                                                                      &visArrValid, &visArrVer);
                                 }
                                 else
@@ -2257,7 +2273,7 @@ unsigned IconThreadThreadFBody(void* parameter)
                                     if (readIconOverlaysNow)
                                         cont = window->VisibleItemsArraySurround.ArrContainsIndex(i, &visArrValid, &visArrVer);
                                     else
-                                        cont = window->VisibleItemsArraySurround.ArrContains(iconData->NameAndData,
+                                        cont = window->VisibleItemsArraySurround.ArrContains(itemCacheKey,
                                                                                              &visArrValid, &visArrVer);
                                 }
                                 if (!cont && visArrValid && visArrVer == lastVisArrVersion)
@@ -2736,7 +2752,9 @@ unsigned IconThreadThreadFBody(void* parameter)
                                                 if (thumbnailCreated)
                                                 {
                                                     // find the index of the directory or file for which we loaded the thumbnail
-                                                    char* name2 = iconData->NameAndData;
+                                                    std::string thumbnailItemKeyStorage;
+                                                    const char* name2 = getBaseItemCacheKey(iconData->NameAndData,
+                                                                                            thumbnailItemKeyStorage);
                                                     int z;
                                                     for (z = 0; z < window->Dirs->Count; z++)
                                                     {

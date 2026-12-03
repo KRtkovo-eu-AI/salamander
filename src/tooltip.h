@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Store thumbnails alongside panel tooltip text. | Size and paint supported previews within the shared tooltip window. | | openrouter/openai/gpt-6-luna-pro |
 
 #pragma once
 
@@ -32,6 +35,7 @@
 //            text muze obsahovat \n pro prechod na novy radek a \t pro vlozeni tabem
 // pokud okno zapise do bufferu retezec terminovany nulou, bude zobrazen v tooltipu
 // jinak nebude tooltip zobrazen
+// WM_USER_TTGETTHUMBNAIL - for panel tooltips, returns a caller-owned HBITMAP or NULL
 //
 
 class CToolTip : public CWindow
@@ -59,6 +63,9 @@ protected:
     HFONT WindowFont; // font matching the monitor of the tooltip owner
     UINT WindowDPI;
     BOOL CompactPanelToolTip;
+    HBITMAP ThumbnailBitmap;
+    int ThumbnailWidth;
+    int ThumbnailHeight;
 
 public:
     CToolTip(CObjectOrigin origin = ooStatic);
@@ -109,6 +116,7 @@ protected:
     virtual LRESULT WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam);
 
     BOOL GetText();
+    void ClearThumbnail();
     void GetNeededWindowSize(SIZE* sz);
     BOOL UpdateFontForDPI(UINT dpi, BOOL compactPanelToolTip);
     BOOL UpdateFontForWindow(HWND hWindow);

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Refresh a hovered tooltip when its thumbnail finishes loading. | Show the preview without requiring the pointer to leave and re-enter the item. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-26 | Dispatch the original-tab history action separately. | Keep clicking the path or pressing Enter on the current-panel route. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-26 | Retain history favorite overlays until the popup closes. | Share the existing lifetime for dynamic menu icons. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-26 | Retain colors for the lifetime of the history popup. | Release dynamic icon handles when Alt+F12 closes. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
@@ -941,6 +942,18 @@ CFilesWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
                 RepaintIconOnly((int)wParam);
             else
                 PostAllIconsRepaint = TRUE;
+        }
+        if (uMsg == WM_USER_REFRESHINDEX && file != NULL &&
+            Configuration.PanelTooltips && Configuration.PanelTooltipThumbnails)
+        {
+            HWND hListBox = GetListBoxHWND();
+            POINT cursor;
+            if (hListBox != NULL && GetCursorPos(&cursor))
+            {
+                ScreenToClient(hListBox, &cursor);
+                if (GetIndex(cursor.x, cursor.y) == (int)wParam)
+                    RefreshToolTip();
+            }
         }
         return 0;
     }

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-03 | Load separate thumbnails for opted-in panel tooltips. | Preserve regular panel icons while reusing existing thumbnail providers and size limits. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Open a selected WSL distribution as a disk path. | Change Drive uses the same panel navigation as other disk roots. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-28 | Defer navigation confirmation until a resolved destination is available. | Allow in-root project navigation while keeping the central path gates authoritative. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | Date | Summary | Reason | Ticket | Model |
@@ -895,7 +896,11 @@ BOOL CFilesWindow::ReadDirectory(HWND parent, BOOL isRefresh)
         IconCache->SetIconSize(iconSize, GetIconSize(iconSize));
 
         // External thumbnail providers cannot use the panel's scoped broker session.
-        BOOL readThumbnails = !protectedListing && GetViewMode() == vmThumbnails;
+        const BOOL readTooltipThumbnails = Configuration.PanelTooltips &&
+                                           Configuration.PanelTooltipThumbnails &&
+                                           GetViewMode() != vmThumbnails;
+        BOOL readThumbnails = !protectedListing &&
+                              (GetViewMode() == vmThumbnails || readTooltipThumbnails);
 
         CALL_STACK_MESSAGE1("CFilesWindow::ReadDirectory::disk1");
         // choosing plugins which can load thumbnails (for optimization)
@@ -1659,45 +1664,54 @@ BOOL CFilesWindow::ReadDirectory(HWND parent, BOOL isRefresh)
                     {
                         if (foundThumbLoaderPlugins.Count > 0)
                         {
-                            int size = cacheNameLen + 4;
+                            std::string thumbnailCacheKey = itemCacheKey;
+                            if (readTooltipThumbnails)
+                                thumbnailCacheKey.append(PANEL_TOOLTIP_THUMBNAIL_CACHE_SUFFIX);
+                            const int thumbnailCacheNameLen = (int)thumbnailCacheKey.length();
+                            int size = thumbnailCacheNameLen + 4;
                             size -= (size & 0x3); // size % 4 (alignment per four bytes)
                             int nameSize = size;
                             size += sizeof(CQuadWord) + sizeof(FILETIME);
                             size += (foundThumbLoaderPlugins.Count + 1) * sizeof(void*); // space for pointers to plugin interfaces + NULL at the end
-                            iconData.NameAndData = (char*)malloc(size);
-                            if (iconData.NameAndData != NULL)
+                            CIconData thumbnailIconData;
+                            thumbnailIconData.NameAndData = NULL;
+                            thumbnailIconData.FSFileData = NULL;
+                            thumbnailIconData.SetReadingDone(0);
+                            thumbnailIconData.NameAndData = (char*)malloc(size);
+                            if (thumbnailIconData.NameAndData != NULL)
                             {
-                                memcpy(iconData.NameAndData, itemCacheKey.c_str(), cacheNameLen);
-                                memset(iconData.NameAndData + cacheNameLen, 0, nameSize - cacheNameLen); // end of name is zeroed
+                                memcpy(thumbnailIconData.NameAndData, thumbnailCacheKey.c_str(), thumbnailCacheNameLen);
+                                memset(thumbnailIconData.NameAndData + thumbnailCacheNameLen, 0,
+                                       nameSize - thumbnailCacheNameLen); // end of name is zeroed
                                 // size is added + time of last write to file
-                                *(CQuadWord*)(iconData.NameAndData + nameSize) = file.Size;
-                                *(FILETIME*)(iconData.NameAndData + nameSize + sizeof(CQuadWord)) = file.LastWrite;
+                                *(CQuadWord*)(thumbnailIconData.NameAndData + nameSize) = file.Size;
+                                *(FILETIME*)(thumbnailIconData.NameAndData + nameSize + sizeof(CQuadWord)) = file.LastWrite;
                                 // add list of pointers to encapsulation of plugin interfaces for getting thumbnails
-                                void** ifaces = (void**)(iconData.NameAndData + nameSize + sizeof(CQuadWord) + sizeof(FILETIME));
+                                void** ifaces = (void**)(thumbnailIconData.NameAndData + nameSize + sizeof(CQuadWord) + sizeof(FILETIME));
                                 int i2;
                                 for (i2 = 0; i2 < foundThumbLoaderPlugins.Count; i2++)
                                 {
                                     *ifaces++ = foundThumbLoaderPlugins[i2]->GetPluginInterfaceForThumbLoader();
                                 }
                                 *ifaces = NULL;      // the end of list of plugin interfaces
-                                iconData.SetFlag(4); // so far no unread thumbnail
+                                thumbnailIconData.SetFlag(4); // so far no unread thumbnail
 
                                 // we have to allocate space for thumbnail, because it can't be done in the thread
-                                iconData.SetIndex(IconCache->AllocThumbnail());
+                                thumbnailIconData.SetIndex(IconCache->AllocThumbnail());
 
-                                if (iconData.GetIndex() != -1)
+                                if (thumbnailIconData.GetIndex() != -1)
                                 {
-                                    IconCache->Add(iconData);
+                                    IconCache->Add(thumbnailIconData);
                                     if (!IconCache->IsGood())
                                     {
-                                        free(iconData.NameAndData);
+                                        free(thumbnailIconData.NameAndData);
                                         IconCache->ResetState();
                                     }
-                                    else
+                                    else if (!readTooltipThumbnails)
                                         addtoIconCache = FALSE; // it's a thumbnail, it can't be an icon at the same time
                                 }
                                 else
-                                    free(iconData.NameAndData);
+                                    free(thumbnailIconData.NameAndData);
                             }
                         }
                     }

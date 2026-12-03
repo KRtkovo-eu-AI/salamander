@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Samandarin Contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Compile with the production tooltip thumbnail suffix. | The extracted worker snapshot uses the shared panel cache-key contract. | https://github.com/KRtkovo-eu-AI/salamander/pull/916 | openrouter/openai/gpt-6-luna-pro |
 // Panel/row access is a facade supplying independently specified exact paths.
 // The whole worker snapshot block, conversion and scratch methods are production code.
 #include <windows.h>
@@ -13,6 +15,7 @@
 #define SAL_MAX_PATH 32768
 #define ptDisk 1
 #define TRACE_I(value) ((void)0)
+@@CACHE_SUFFIX@@
 @@BUFFERS@@
 static int Checks=0, Failures=0;
 static void Check(bool value,const char* label) {

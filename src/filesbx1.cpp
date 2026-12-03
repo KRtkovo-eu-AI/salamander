@@ -1,6 +1,7 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-03 | Serve panel tooltip thumbnail requests. | Let the shared tooltip render the panel's cached thumbnail bitmap. | | openrouter/openai/gpt-6-luna-pro |
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-03 | Open Branch View help from the focused panel. | Make F1 explain the active panel mode. | | GPT-6 (Codex) |
 // | 2026-11-12 | Keep the previous panel frame visible during directory replacement. | Avoid exposing the temporary empty listing while activation refresh re-enumerates the directory. | | openai/gpt-6-luna-pro |
@@ -1821,6 +1822,11 @@ CFilesBox::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
     {
         Parent->GetPanelItemToolTip((DWORD)wParam, (char*)lParam, TOOLTIP_TEXT_MAX);
         return 0;
+    }
+
+    case WM_USER_TTGETTHUMBNAIL:
+    {
+        return (LRESULT)Parent->GetPanelItemToolTipThumbnail((DWORD)wParam);
     }
 
     case WM_MOUSEMOVE:

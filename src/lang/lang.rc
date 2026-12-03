@@ -1,4 +1,5 @@
 ﻿// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Add the panel tooltip thumbnail option. | Keep the preview setting beside panel item tooltips. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Give WSL its own row and replace the order combo with a list. | The full name does not fit the third column, and the three blocks need move buttons. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Align the WSL Drive Bar checkbox with the third column. | Cloud Storage, Download and Videos share x=197; the WSL checkbox sat at x=175. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Add the interrupted-operation checkbox. | Recovery stays off until the user enables it on File Operations. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -1525,6 +1526,8 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,1,75,156,12
     CONTROL         "Show panel item &tooltips",IDC_PANELTOOLTIPS,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,1,87,156,12
+    CONTROL         "Show &thumbnails in tooltips",IDC_PANELTOOLTIPTHUMBNAILS,
+                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,161,87,133,12
     GROUPBOX        " UI Fonts for Salamander and Plug-ins ",IDC_STATIC_2,1,105,295,86
 
     PUSHBUTTON      "&UI font",IDB_DIALOGFONT,7,117,88,14
