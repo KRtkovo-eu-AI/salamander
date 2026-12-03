@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-03 | Declare tooltip thumbnail lookup and cache-key tagging. | Reuse the panel thumbnail cache without replacing regular icons in other view modes. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Refresh an incremental plugin listing in place. | A running file-system refresh must not empty the panel and recreate every row. | | Grok 4.7 |
 // | 2026-12-02 | Report whether an explicit copy or move started. | Path operations need cancel, busy, and failure apart from a started progress dialog. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-28 | Store fixed project-workspace roots and their independent navigation restriction. | Keep project tabs navigable within their root without reusing the general tab lock. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
@@ -56,6 +57,8 @@ struct CExplorerPropertyCache;
 #include <memory>
 #include <unordered_map>
 #include "uacbroker/uacoperations.h"
+
+#define PANEL_TOOLTIP_THUMBNAIL_CACHE_SUFFIX "\x1F" "tooltip-thumbnail"
 
 BOOL ConfirmElevatedFileEdit(HWND owner, const std::wstring& document, const Uac::ElevatedEditor& editor);
 void LaunchElevatedFileEdit(HWND owner, const std::wstring& document, const Uac::ElevatedEditor& editor);
@@ -1942,6 +1945,7 @@ public:
     BOOL OnRButtonUp(WPARAM wParam, LPARAM lParam, LRESULT* lResult);
     BOOL OnMouseMove(WPARAM wParam, LPARAM lParam, LRESULT* lResult);
     void GetPanelItemToolTip(DWORD id, char* text, int textSize);
+    HBITMAP GetPanelItemToolTipThumbnail(DWORD id);
 
     BOOL IsDragDropSafe(int x, int y); // safer drag&drop: returns TRUE if the drag was long enough; x,y are coordinates relative to the panel origin
 

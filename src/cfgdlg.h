@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Store the panel tooltip thumbnail preference. | Let tooltips preview supported files using the configured thumbnail size. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Remember where WSL sits while its order row is hidden. | Unchecking the option removes the row without forgetting its place. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Store the Change Drive block order, including WSL. | Plugin items, Hot Paths, and WSL can be arranged by the user. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Store the interrupted-operation recovery choice. | The journal stays off until File Operations enables it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -298,6 +299,7 @@ struct CConfiguration
         DriveBar2Visible,       // second drive bar visibility
         TreeViewVisible,        // active-panel tree visibility
         PanelTooltips,          // show rich tooltips for panel items
+        PanelTooltipThumbnails, // show thumbnails in panel item tooltips
         UseSalOpen,             // should salopen.exe be used (otherwise association runs directly)
         NetwareFastDirMove,     // should fast-dir-move (rename directories) be used on the Novell Netware? (otherwise rename files only, directories are created + old empty ones deleted) (REASON: for some users, fast-dir-move works on Novell and they don’t want to wait)
         UseAsyncCopyAlg,        // Win7+ only (older OS: always FALSE): should asynchronous file copy algorithm be used on network drives?

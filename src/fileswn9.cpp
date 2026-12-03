@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-03 | Return cached supported thumbnails for panel tooltips. | Use the same cache entry and dimensions as the panel's thumbnail loader. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Implement project-workspace state and physical path-boundary checks. | Preserve fixed roots, titles, and restriction state independently of generic tab locking. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Keep clipboard transfer disabled for the protected ZIP pilot. | Preserve the listing-only boundary. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
@@ -1750,6 +1751,46 @@ void CFilesWindow::GetPanelItemToolTip(DWORD id, char* text, int textSize)
             AppendTipLine(text, textSize, IDS_PANELTIP_SIZE, sizeBuf);
         }
     }
+}
+
+HBITMAP CFilesWindow::GetPanelItemToolTipThumbnail(DWORD id)
+{
+    if (!Configuration.PanelTooltips || !Configuration.PanelTooltipThumbnails ||
+        !Is(ptDisk) || IconCache == NULL)
+        return NULL;
+
+    int index = (int)id - 1;
+    if (index < 0 || index >= Dirs->Count + Files->Count)
+        return NULL;
+
+    const CFileData* file = index < Dirs->Count ? &Dirs->At(index) : &Files->At(index - Dirs->Count);
+    if (file->Name == NULL || strcmp(file->Name, "..") == 0)
+        return NULL;
+
+    std::string cacheKey = GetItemCacheKey(*file);
+    if (GetViewMode() != vmThumbnails)
+        cacheKey.append(PANEL_TOOLTIP_THUMBNAIL_CACHE_SUFFIX);
+    cacheKey.append(4, '\0'); // icon-cache comparisons read aligned DWORD chunks
+
+    HBITMAP bitmap = NULL;
+    HANDLES(EnterCriticalSection(&ICSectionUsingThumb));
+    int cacheIndex;
+    if (IconCache->GetIndex(cacheKey.c_str(), cacheIndex, NULL, NULL))
+    {
+        CIconData& thumbnail = IconCache->At(cacheIndex);
+        DWORD flag = thumbnail.GetFlag();
+        CThumbnailData* thumbnailData = NULL;
+        if ((flag == 5 || flag == 6) &&
+            IconCache->GetThumbnail(thumbnail.GetIndex(), &thumbnailData) &&
+            thumbnailData->Bits != NULL && thumbnailData->Width > 0 && thumbnailData->Height > 0)
+        {
+            bitmap = HANDLES(CreateBitmap(thumbnailData->Width, thumbnailData->Height,
+                                          thumbnailData->Planes, thumbnailData->BitsPerPixel,
+                                          thumbnailData->Bits));
+        }
+    }
+    HANDLES(LeaveCriticalSection(&ICSectionUsingThumb));
+    return bitmap;
 }
 
 BOOL CFilesWindow::OnMouseMove(WPARAM wParam, LPARAM lParam, LRESULT* lResult)

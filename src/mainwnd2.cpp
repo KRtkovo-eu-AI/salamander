@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-03 | Persist panel tooltip thumbnails with the active configuration. | Keep the optional preview preference across restarts and configuration switches. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Persist the Change Drive block order. | Plugin items, Hot Paths, and WSL keep the arrangement chosen in Configuration. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Persist the interrupted-operation option. | An existing configuration keeps recovery off until the user enables it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Queue operation recovery after the first visible frame. | The prompt appears over the main window instead of before it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -1346,6 +1347,7 @@ const char* CONFIG_DRIVEBARVISIBLE_REG = "Show Drive Bar";
 const char* CONFIG_DRIVEBAR2VISIBLE_REG = "Show Drive Bar2";
 const char* CONFIG_TREEVIEWVISIBLE_REG = "Show Tree View";
 const char* CONFIG_PANELTOOLTIPS_REG = "Show Panel Tooltips";
+const char* CONFIG_PANELTOOLTIPTHUMBNAILS_REG = "Show Panel Tooltip Thumbnails";
 const char* CONFIG_BOTTOMTOOLBARVISIBLE_REG = "Show Bottom ToolBar";
 const char* CONFIG_EXPLORERLOOK_REG = "Explorer Look";
 const char* CONFIG_FULLROWSELECT_REG = "Full Row Select";
@@ -4043,6 +4045,8 @@ void CMainWindow::SaveConfig(HWND parent, BOOL showConfigFileSaveError)
                          &Configuration.TreeViewVisible, sizeof(DWORD));
                 SetValue(actKey, CONFIG_PANELTOOLTIPS_REG, REG_DWORD,
                          &Configuration.PanelTooltips, sizeof(DWORD));
+                SetValue(actKey, CONFIG_PANELTOOLTIPTHUMBNAILS_REG, REG_DWORD,
+                         &Configuration.PanelTooltipThumbnails, sizeof(DWORD));
 
                 SetValue(actKey, CONFIG_BOTTOMTOOLBARVISIBLE_REG, REG_DWORD,
                          &Configuration.BottomToolBarVisible, sizeof(DWORD));
@@ -6435,6 +6439,9 @@ BOOL CMainWindow::LoadConfig(BOOL importingOldConfig, const CCommandLineParams* 
                      &Configuration.TreeViewVisible, sizeof(DWORD));
             GetValue(actKey, CONFIG_PANELTOOLTIPS_REG, REG_DWORD,
                      &Configuration.PanelTooltips, sizeof(DWORD));
+            Configuration.PanelTooltipThumbnails = FALSE;
+            GetValue(actKey, CONFIG_PANELTOOLTIPTHUMBNAILS_REG, REG_DWORD,
+                     &Configuration.PanelTooltipThumbnails, sizeof(DWORD));
 
             // Every RB_INSERTBAND synchronously sends RBN_AUTOSIZE. Laying out the whole
             // hidden main window after each individual band is wasted work and used to

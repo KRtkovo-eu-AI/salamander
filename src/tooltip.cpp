@@ -1,9 +1,13 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Render thumbnails inside panel item tooltips. | Let users preview supported files at the configured thumbnail size. | | openrouter/openai/gpt-6-luna-pro |
 
 #include "precomp.h"
 #include "common/winlibdpi.h"
 
+#include "cfgdlg.h"
 #include "tooltip.h"
 #include "tooltipcursor.h"
 #include "mainwnd.h"
@@ -39,6 +43,9 @@ CToolTip::CToolTip(CObjectOrigin origin)
     WindowFont = NULL;
     WindowDPI = 0;
     CompactPanelToolTip = FALSE;
+    ThumbnailBitmap = NULL;
+    ThumbnailWidth = 0;
+    ThumbnailHeight = 0;
 
     LastCursorPos.x = -1;
     LastCursorPos.y = -1;
@@ -59,6 +66,7 @@ CToolTip::~CToolTip()
     }
     if (WindowFont != NULL)
         HANDLES(DeleteObject(WindowFont));
+    ClearThumbnail();
 }
 
 void CToolTip::SuppressToolTipOnCurrentMousePos()
@@ -252,6 +260,7 @@ void CToolTip::MessageLoop()
 
 BOOL CToolTip::GetText()
 {
+    ClearThumbnail();
     if (HNotifyWindow != NULL)
     {
         Text[0] = 0;
@@ -265,7 +274,33 @@ BOOL CToolTip::GetText()
             Hide();
         return FALSE;
     }
+
+    if (CompactPanelToolTip && Configuration.PanelTooltipThumbnails)
+    {
+        ThumbnailBitmap = (HBITMAP)SendMessage(HNotifyWindow, WM_USER_TTGETTHUMBNAIL, LastID, 0);
+        if (ThumbnailBitmap != NULL)
+        {
+            BITMAP bitmap;
+            if (GetObject(ThumbnailBitmap, sizeof(bitmap), &bitmap) == sizeof(bitmap) &&
+                bitmap.bmWidth > 0 && bitmap.bmHeight > 0)
+            {
+                ThumbnailWidth = bitmap.bmWidth;
+                ThumbnailHeight = bitmap.bmHeight;
+            }
+            else
+                ClearThumbnail();
+        }
+    }
     return TRUE;
+}
+
+void CToolTip::ClearThumbnail()
+{
+    if (ThumbnailBitmap != NULL)
+        HANDLES(DeleteObject(ThumbnailBitmap));
+    ThumbnailBitmap = NULL;
+    ThumbnailWidth = 0;
+    ThumbnailHeight = 0;
 }
 
 void CToolTip::GetNeededWindowSize(SIZE* sz)
@@ -310,11 +345,13 @@ void CToolTip::GetNeededWindowSize(SIZE* sz)
     }
     SelectObject(hDC, hOldFont);
     HANDLES(ReleaseDC(HWindow, hDC));
-    sz->cx = tR.right - tR.left;
+    sz->cx = max(tR.right - tR.left, ThumbnailBitmap != NULL ? ThumbnailWidth : 0);
     sz->cy = tR.bottom - tR.top;
     UINT dpi = WindowDPI != 0 ? WindowDPI : USER_DEFAULT_SCREEN_DPI;
     sz->cx += MulDiv(3 + 3, (int)dpi, USER_DEFAULT_SCREEN_DPI);
     sz->cy += MulDiv(2 + 2, (int)dpi, USER_DEFAULT_SCREEN_DPI);
+    if (ThumbnailBitmap != NULL)
+        sz->cy += ThumbnailHeight + MulDiv(3, (int)dpi, USER_DEFAULT_SCREEN_DPI);
 }
 
 BOOL CToolTip::UpdateFontForDPI(UINT dpi, BOOL compactPanelToolTip)
@@ -716,6 +753,23 @@ CToolTip::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         UINT dpi = WindowDPI != 0 ? WindowDPI : USER_DEFAULT_SCREEN_DPI;
         r.left += MulDiv(2, (int)dpi, USER_DEFAULT_SCREEN_DPI);
         r.top += MulDiv(1, (int)dpi, USER_DEFAULT_SCREEN_DPI);
+        if (ThumbnailBitmap != NULL)
+        {
+            int thumbnailX = r.left + (r.right - r.left - ThumbnailWidth) / 2;
+            HDC thumbnailDC = HANDLES(CreateCompatibleDC(hDC));
+            if (thumbnailDC != NULL)
+            {
+                HBITMAP oldBitmap = (HBITMAP)SelectObject(thumbnailDC, ThumbnailBitmap);
+                if (oldBitmap != NULL && oldBitmap != (HBITMAP)HGDI_ERROR)
+                {
+                    BitBlt(hDC, thumbnailX, r.top, ThumbnailWidth, ThumbnailHeight,
+                           thumbnailDC, 0, 0, SRCCOPY);
+                    SelectObject(thumbnailDC, oldBitmap);
+                }
+                HANDLES(DeleteDC(thumbnailDC));
+            }
+            r.top += ThumbnailHeight + MulDiv(3, (int)dpi, USER_DEFAULT_SCREEN_DPI);
+        }
         if (!CompactPanelToolTip)
         {
             DrawText(hDC, Text, TextLen, &r, DT_LEFT | DT_NOPREFIX | DT_NOCLIP | DT_EXPANDTABS);

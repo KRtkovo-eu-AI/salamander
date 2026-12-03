@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Declare panel tooltip thumbnail retrieval and refresh. | Keep image requests inside the existing tooltip and panel message paths. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-12-02 | Post the operation-recovery prompt. | The dialog waits until the main window is visible. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-11-29 | Declare the FS viewer source service and request handler. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
@@ -1055,9 +1056,11 @@ extern "C" BOOL FileExists(const char* fileName);
 BOOL DirExists(const char* dirName);
 
 // tool tip
+#define WM_USER_TTGETTHUMBNAIL (WM_APP + 241) // [item ID, 0] returns a caller-owned HBITMAP or NULL
 void SetCurrentToolTip(HWND hNotifyWindow, DWORD id, int showDelay = 0); // popis v tooltip.h
 void RearmCurrentToolTip(HWND hNotifyWindow, DWORD id, int showDelay = 0);
 void SetCurrentPanelToolTip(HWND hNotifyWindow, DWORD id, int showDelay = 0);
+void RefreshToolTip();
 void SuppressToolTipOnCurrentMousePos();                                 // popis v tooltip.h
 
 // Ctrl+Left/Right stops on both sides of a punctuation, symbol, or space run,
