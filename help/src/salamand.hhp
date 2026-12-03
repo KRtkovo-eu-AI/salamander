@@ -1,4 +1,5 @@
 ; | Date | Summary | Reason | Ticket | Model |
+; | 2026-12-03 | Include administrator access help. | Ship the new UAC guidance in the compiled help. | | GPT-6 |
 ; | 2026-12-03 | Register the Branch View help topic. | Route F1 and menu help to the compiled topic. | | GPT-6 (Codex) |
 ; | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
 [OPTIONS]
@@ -20,6 +21,7 @@ Title=Open Samandarin Help
 $global_ssdefault=,"salamand.hhc","salamand.hhk","hh\salamand\introduction_intro.htm","hh\salamand\introduction_intro.htm",,,,"Web Help",0x23520,,0x180e,,,,,,,,0
 
 [FILES]
+hh\salamand\security_administrator.htm
 hh\salamand\images\opensal.png
 hh\salamander_help.css
 hh\salamander_help_shared.css
