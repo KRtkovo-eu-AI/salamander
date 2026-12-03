@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Prefer live IPv4 prefixes over an empty detection file. | The panel still showed only the no-network row when the host snapshot had no adapters. | | Grok 4.7 |
 # | 2026-12-03 | Read live IPv4 adapters when detection returns none. | An empty adapter list replaced the subnet fallback and the panel reported no network. | | Grok 4.7 |
 # | 2026-12-03 | Show every adapter and open a network report. | One subnet and a message box were not the scanner's device, service, and topology views. | | Grok 4.7 |
 # | 2026-12-02 | Keep panel ids inside the 255-byte item limit. | Base64 of a long target was rejected by the file-system host. | | Grok 4.7 |
@@ -609,18 +610,22 @@ function ConvertTo-JsonString {
 
 function ConvertTo-PrefixLength {
     param([string]$Mask)
-    $parts = ([string]$Mask).Split('.')
+    $text = ([string]$Mask).Trim()
+    if ($text -match '^\d{1,2}$') {
+        $numeric = 0
+        if ([int]::TryParse($text, [ref]$numeric) -and $numeric -ge 1 -and $numeric -le 32) {
+            return $numeric
+        }
+    }
+    $parts = $text.Split('.')
     if ($parts.Count -ne 4) { return 0 }
     $prefix = 0
-    $seenZero = $false
     foreach ($part in $parts) {
         $octet = 0
         if (-not [int]::TryParse($part, [ref]$octet) -or $octet -lt 0 -or $octet -gt 255) { return 0 }
         for ($bit = 7; $bit -ge 0; $bit--) {
-            if (($octet -band (1 -shl $bit)) -ne 0) {
-                if ($seenZero) { return 0 }
-                $prefix++
-            } else { $seenZero = $true }
+            if (($octet -band (1 -shl $bit)) -ne 0) { $prefix++ }
+            else { return $prefix }
         }
     }
     return $prefix
@@ -704,7 +709,91 @@ function Write-AdapterSnapshot {
     [IO.File]::Move($temporary, $Path)
 }
 
-function Get-LiveAdapters {
+function New-AdapterRecord {
+    param(
+        [string]$Subnet, [string]$LocalIp, [string]$Gateway, [string]$Dns,
+        [string]$Adapter, [string]$Name, [string]$InterfaceKind,
+        [string]$LinkSpeed, [bool]$Wireless)
+    return [pscustomobject]@{
+        subnet = $Subnet
+        localIp = $LocalIp
+        gateway = $Gateway
+        dns = $Dns
+        adapter = $Adapter
+        name = $Name
+        interface = $InterfaceKind
+        linkSpeed = $LinkSpeed
+        wireless = $Wireless
+    }
+}
+
+function Get-NetIpAdapters {
+    # PrefixLength from the TCP/IP stack is the value Windows itself uses.
+    # A zero IPv4 mask in the older interface API is not an empty network.
+    $withGateway = New-Object System.Collections.Generic.List[object]
+    $withoutGateway = New-Object System.Collections.Generic.List[object]
+    $seen = @{}
+    $routes = @{}
+    try {
+        foreach ($route in @(Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop)) {
+            $hop = [string](Get-ObjectProperty $route 'NextHop')
+            if ($hop -eq '0.0.0.0') { $hop = '' }
+            $index = [string](Get-ObjectProperty $route 'InterfaceIndex')
+            if (-not [string]::IsNullOrWhiteSpace($index) -and -not $routes.ContainsKey($index)) {
+                $routes[$index] = $hop
+            }
+        }
+    } catch {}
+    $adapters = @{}
+    try {
+        foreach ($adapter in @(Get-NetAdapter -ErrorAction Stop)) {
+            $index = [string](Get-ObjectProperty $adapter 'ifIndex')
+            if (-not [string]::IsNullOrWhiteSpace($index)) { $adapters[$index] = $adapter }
+        }
+    } catch {}
+    $dnsByIndex = @{}
+    try {
+        foreach ($server in @(Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction Stop)) {
+            $index = [string](Get-ObjectProperty $server 'InterfaceIndex')
+            if ([string]::IsNullOrWhiteSpace($index) -or $dnsByIndex.ContainsKey($index)) { continue }
+            $dnsByIndex[$index] = Select-FirstIpv4 (Get-ObjectProperty $server 'ServerAddresses')
+        }
+    } catch {}
+    foreach ($address in @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop)) {
+        $localIp = [string](Get-ObjectProperty $address 'IPAddress')
+        if ($localIp -notmatch '^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$' -or $localIp.StartsWith('127.')) { continue }
+        $prefix = 0
+        try { $prefix = [int](Get-ObjectProperty $address 'PrefixLength') } catch { $prefix = 0 }
+        if ($prefix -le 0 -or $prefix -gt 32) { continue }
+        $subnet = (ConvertTo-Ipv4Network $localIp $prefix) + '/' + [string]$prefix
+        $identity = $subnet + '|' + $localIp
+        if ($seen.ContainsKey($identity)) { continue }
+        $seen[$identity] = $true
+        $index = [string](Get-ObjectProperty $address 'InterfaceIndex')
+        $alias = [string](Get-ObjectProperty $address 'InterfaceAlias')
+        $adapter = $null
+        if ($adapters.ContainsKey($index)) { $adapter = $adapters[$index] }
+        $medium = [string](Get-ObjectProperty $adapter 'NdisPhysicalMedium')
+        $media = [string](Get-ObjectProperty $adapter 'PhysicalMediaType')
+        $kind = 'Ethernet'
+        $wireless = $false
+        if ($medium -match 'Wireless|802' -or $media -match 'Wireless|802' -or $alias -match 'Wi-Fi|Wireless') {
+            $kind = 'Wi-Fi'
+            $wireless = $true
+        }
+        $gateway = if ($routes.ContainsKey($index)) { [string]$routes[$index] } else { '' }
+        $dns = if ($dnsByIndex.ContainsKey($index)) { [string]$dnsByIndex[$index] } else { '' }
+        $item = New-AdapterRecord $subnet $localIp $gateway $dns `
+            ([string](Get-ObjectProperty $adapter 'InterfaceDescription')) $alias `
+            $kind ([string](Get-ObjectProperty $adapter 'LinkSpeed')) $wireless
+        if ([string]::IsNullOrWhiteSpace($gateway)) { $withoutGateway.Add($item) }
+        else { $withGateway.Add($item) }
+    }
+    foreach ($item in $withoutGateway) { $withGateway.Add($item) }
+    return ,$withGateway
+}
+
+function Get-CimAdapters {
     # The host skips an address when Windows reports a zero IPv4 mask.
     # IPEnabled configurations still carry the address and the dotted subnet.
     $withGateway = New-Object System.Collections.Generic.List[object]
@@ -718,7 +807,12 @@ function Get-LiveAdapters {
     $configs = @()
     try {
         $configs = @(Get-CimInstance -ClassName Win32_NetworkAdapterConfiguration -Filter 'IPEnabled=True' -ErrorAction Stop)
-    } catch { return ,(New-Object System.Collections.Generic.List[object]) }
+    } catch {
+        try {
+            $configs = @(Get-CimInstance -ClassName Win32_NetworkAdapterConfiguration -ErrorAction Stop |
+                Where-Object { $_.IPEnabled -eq $true })
+        } catch { return ,(New-Object System.Collections.Generic.List[object]) }
+    }
     $seen = @{}
     foreach ($config in $configs) {
         $adapter = $null
@@ -772,11 +866,106 @@ function Get-LiveAdapters {
     return ,$withGateway
 }
 
+function Get-DotNetAdapters {
+    $withGateway = New-Object System.Collections.Generic.List[object]
+    $withoutGateway = New-Object System.Collections.Generic.List[object]
+    $seen = @{}
+    $interfaces = $null
+    try {
+        $interfaces = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()
+    } catch { return ,(New-Object System.Collections.Generic.List[object]) }
+    foreach ($iface in @($interfaces)) {
+        try {
+            $status = [string]$iface.OperationalStatus
+            if ($status -ne 'Up' -and $status -ne 'Unknown') { continue }
+            $typeName = [string]$iface.NetworkInterfaceType
+            if ($typeName -eq 'Loopback' -or $typeName -eq 'Tunnel') { continue }
+            $props = $iface.GetIPProperties()
+            $gateway = ''
+            foreach ($gate in @($props.GatewayAddresses)) {
+                try {
+                    $candidate = [string]$gate.Address
+                    if ($candidate -match '^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$' -and $candidate -ne '0.0.0.0') {
+                        $gateway = $candidate
+                        break
+                    }
+                } catch {}
+            }
+            $dns = ''
+            foreach ($server in @($props.DnsAddresses)) {
+                $candidate = [string]$server
+                if ($candidate -match '^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$') {
+                    $dns = $candidate
+                    break
+                }
+            }
+            $kind = 'Ethernet'
+            $wireless = $false
+            if ($typeName -eq 'Wireless80211') { $kind = 'Wi-Fi'; $wireless = $true }
+            $speed = ''
+            try { $speed = Format-LinkSpeed $iface.Speed } catch {}
+            foreach ($unicast in @($props.UnicastAddresses)) {
+                if ([string]$unicast.Address.AddressFamily -ne 'InterNetwork') { continue }
+                $localIp = [string]$unicast.Address
+                if ($localIp.StartsWith('127.')) { continue }
+                $prefix = 0
+                try {
+                    $mask = $unicast.IPv4Mask
+                    if ($null -ne $mask) { $prefix = ConvertTo-PrefixLength ([string]$mask) }
+                } catch {}
+                if ($prefix -le 0) {
+                    try {
+                        $prefixValue = [int]$unicast.PrefixLength
+                        if ($prefixValue -gt 0 -and $prefixValue -le 32) { $prefix = $prefixValue }
+                    } catch {}
+                }
+                if ($prefix -le 0 -or $prefix -gt 32) { continue }
+                $subnet = (ConvertTo-Ipv4Network $localIp $prefix) + '/' + [string]$prefix
+                $identity = $subnet + '|' + $localIp
+                if ($seen.ContainsKey($identity)) { continue }
+                $seen[$identity] = $true
+                $item = New-AdapterRecord $subnet $localIp $gateway $dns `
+                    ([string]$iface.Description) ([string]$iface.Name) $kind $speed $wireless
+                if ([string]::IsNullOrWhiteSpace($gateway)) { $withoutGateway.Add($item) }
+                else { $withGateway.Add($item) }
+            }
+        } catch {}
+    }
+    foreach ($item in $withoutGateway) { $withGateway.Add($item) }
+    return ,$withGateway
+}
+
+function Get-LiveAdapters {
+    foreach ($reader in @(
+        { Get-NetIpAdapters },
+        { Get-CimAdapters },
+        { Get-DotNetAdapters }
+    )) {
+        try {
+            $found = @(& $reader)
+            if ($found.Count -gt 0) { return ,$found }
+        } catch {}
+    }
+    return ,(New-Object System.Collections.Generic.List[object])
+}
+
 function Get-Adapters {
     param([string]$DataRoot)
     $path = Join-Path $DataRoot 'networks.json'
-    $network = Read-JsonFile $path
     $found = New-Object System.Collections.Generic.List[object]
+    try {
+        foreach ($adapter in @(Get-LiveAdapters)) {
+            if ($null -eq $adapter) { continue }
+            if (-not [string]::IsNullOrWhiteSpace([string](Get-ObjectProperty $adapter 'subnet'))) {
+                $found.Add($adapter)
+            }
+        }
+    } catch {}
+    if ($found.Count -gt 0) {
+        try { Write-AdapterSnapshot $path $found } catch {}
+        return ,$found
+    }
+    $network = Read-JsonFile $path
     foreach ($adapter in @(Get-ObjectProperty $network 'adapters')) {
         if ($null -eq $adapter) { continue }
         if (-not [string]::IsNullOrWhiteSpace([string](Get-ObjectProperty $adapter 'subnet'))) {
@@ -786,13 +975,6 @@ function Get-Adapters {
     if ($found.Count -eq 0) {
         $subnet = [string](Get-ObjectProperty $network 'subnet')
         if (-not [string]::IsNullOrWhiteSpace($subnet)) { $found.Add($network) }
-    }
-    if ($found.Count -eq 0) {
-        $live = @(Get-LiveAdapters)
-        foreach ($adapter in $live) { $found.Add($adapter) }
-        if ($found.Count -gt 0) {
-            try { Write-AdapterSnapshot $path $found } catch {}
-        }
     }
     return ,$found
 }

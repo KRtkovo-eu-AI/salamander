@@ -1,3 +1,5 @@
+# | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Publish process rows while the snapshot is still being read. | Waiting for every process and one CPU sample left the panel empty. | | Grok 4.7 |
 Set-StrictMode -Version 2.0
 
 function Get-ProcessExplorerStrings {
@@ -361,9 +363,11 @@ if ($handler -ne 'listProcesses') { return }
 Initialize-ProcessNativeMethods
 $items = New-Object 'System.Collections.Generic.List[hashtable]'
 $knownExecutablePaths = @{}
-$itemsByProcessId = @{}
 $initialCpuTicks = @{}
+$initialCpuStamps = @{}
 $cpuSampleStarted = [System.Diagnostics.Stopwatch]::GetTimestamp()
+$script:ProcessCpuSampleReady = $false
+$publishBatch = $null
 $processes = try {
     @(Get-Process -IncludeUserName -ErrorAction Stop |
         Sort-Object ProcessName, Id)
@@ -420,8 +424,9 @@ foreach ($process in $processes) {
         try {
             $initialCpuTicks[$processIdText] =
                 [long]$process.TotalProcessorTime.Ticks
+            $initialCpuStamps[$processIdText] =
+                [System.Diagnostics.Stopwatch]::GetTimestamp()
         } catch {}
-        $itemsByProcessId[$processIdText] = $item
         if (-not [string]::IsNullOrWhiteSpace($executablePath)) {
             $item.fileIcon = $executablePath
             $pathKey = $name.ToUpperInvariant()
@@ -433,53 +438,66 @@ foreach ($process in $processes) {
             }
         }
         $items.Add($item)
+        if ($null -eq $publishBatch) {
+            $publishBatch = {
+                param($batch)
+                if ($batch.Count -eq 0) { return }
+                $minimumSampleSeconds = 0.25
+                $sampleElapsed = ([System.Diagnostics.Stopwatch]::GetTimestamp() -
+                    $cpuSampleStarted) / [double][System.Diagnostics.Stopwatch]::Frequency
+                if (-not $script:ProcessCpuSampleReady -and
+                    $sampleElapsed -lt $minimumSampleSeconds) {
+                    Start-Sleep -Milliseconds ([int][Math]::Ceiling(
+                        ($minimumSampleSeconds - $sampleElapsed) * 1000.0))
+                }
+                $script:ProcessCpuSampleReady = $true
+                $processorCount = [Math]::Max(1, [Environment]::ProcessorCount)
+                foreach ($pending in @($batch)) {
+                    $sampleProcess = $null
+                    try {
+                        $sampleProcess = Get-Process -Id ([int]$pending.id) -ErrorAction Stop
+                        $processIdText = [string]$pending.id
+                        if ($initialCpuTicks.ContainsKey($processIdText)) {
+                            $cpuTicks = [long]$sampleProcess.TotalProcessorTime.Ticks -
+                                [long]$initialCpuTicks[$processIdText]
+                            $elapsed = $sampleElapsed
+                            if ($initialCpuStamps.ContainsKey($processIdText)) {
+                                $elapsed = ([System.Diagnostics.Stopwatch]::GetTimestamp() -
+                                    [long]$initialCpuStamps[$processIdText]) /
+                                    [double][System.Diagnostics.Stopwatch]::Frequency
+                            }
+                            if ($cpuTicks -ge 0 -and $elapsed -gt 0) {
+                                $cpuPercent = 100.0 * $cpuTicks /
+                                    [TimeSpan]::TicksPerSecond / $elapsed / $processorCount
+                                $pending.columns.cpu =
+                                    ([Math]::Min(100.0, $cpuPercent)).ToString(
+                                        '0.0', [Globalization.CultureInfo]::InvariantCulture) +
+                                    ' %'
+                            }
+                        }
+                    } catch {
+                        # The process can exit between the two CPU samples.
+                    } finally {
+                        if ($null -ne $sampleProcess) { $sampleProcess.Dispose() }
+                    }
+                    if (-not $pending.ContainsKey('fileIcon')) {
+                        $pathKey = ([string]$pending.name).ToUpperInvariant()
+                        if ($knownExecutablePaths.ContainsKey($pathKey) -and
+                            -not [string]::IsNullOrWhiteSpace(
+                                [string]$knownExecutablePaths[$pathKey])) {
+                            $pending.fileIcon = [string]$knownExecutablePaths[$pathKey]
+                        }
+                    }
+                }
+                [void]$Salamander.file_system.AddItems($batch.ToArray())
+                $batch.Clear()
+            }
+        }
+        if ($items.Count -ge 32) { & $publishBatch $items }
     } catch {
         # Processes may exit or become inaccessible while the snapshot is built.
     } finally {
         $process.Dispose()
     }
 }
-$minimumSampleSeconds = 0.25
-$sampleElapsed = ([System.Diagnostics.Stopwatch]::GetTimestamp() -
-    $cpuSampleStarted) / [double][System.Diagnostics.Stopwatch]::Frequency
-if ($sampleElapsed -lt $minimumSampleSeconds) {
-    Start-Sleep -Milliseconds ([int][Math]::Ceiling(
-        ($minimumSampleSeconds - $sampleElapsed) * 1000.0))
-}
-$sampleElapsed = ([System.Diagnostics.Stopwatch]::GetTimestamp() -
-    $cpuSampleStarted) / [double][System.Diagnostics.Stopwatch]::Frequency
-$processorCount = [Math]::Max(1, [Environment]::ProcessorCount)
-foreach ($process in @(Get-Process -ErrorAction SilentlyContinue)) {
-    try {
-        $processIdText = [string]$process.Id
-        if ($initialCpuTicks.ContainsKey($processIdText) -and
-            $itemsByProcessId.ContainsKey($processIdText)) {
-            $cpuTicks = [long]$process.TotalProcessorTime.Ticks -
-                [long]$initialCpuTicks[$processIdText]
-            if ($cpuTicks -ge 0 -and $sampleElapsed -gt 0) {
-                $cpuPercent = 100.0 * $cpuTicks /
-                    [TimeSpan]::TicksPerSecond / $sampleElapsed /
-                    $processorCount
-                $itemsByProcessId[$processIdText].columns.cpu =
-                    ([Math]::Min(100.0, $cpuPercent)).ToString(
-                        '0.0', [Globalization.CultureInfo]::InvariantCulture) +
-                    ' %'
-            }
-        }
-    } catch {
-        # The process can exit between the two CPU samples.
-    } finally {
-        $process.Dispose()
-    }
-}
-foreach ($item in $items) {
-    if (-not $item.ContainsKey('fileIcon')) {
-        $pathKey = ([string]$item.name).ToUpperInvariant()
-        if ($knownExecutablePaths.ContainsKey($pathKey) -and
-            -not [string]::IsNullOrWhiteSpace(
-                [string]$knownExecutablePaths[$pathKey])) {
-            $item.fileIcon = [string]$knownExecutablePaths[$pathKey]
-        }
-    }
-}
-[void]$Salamander.file_system.AddItems($items.ToArray())
+if ($null -ne $publishBatch -and $items.Count -gt 0) { & $publishBatch $items }

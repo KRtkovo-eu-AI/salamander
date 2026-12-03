@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require paged panel rows and a live IPv4 list. | Bulk listings stayed blank, and the scanner still reported no network. | | Grok 4.7 |
 # | 2026-12-03 | Require third-party savers, live IPv4 recovery, and progressive font rows. | The screensaver dialog, the empty network list, and the blocked font panel were each short of the Windows view. | | Grok 4.7 |
 # | 2026-12-03 | Require direct screensaver launch and multi-adapter reports. | Preview followed the file association, and the scanner showed one subnet. | | Grok 4.7 |
 # | 2026-12-03 | Require Fonts-folder names and Change Screen Saver titles. | An empty font panel and filename titles did not match the Windows dialogs. | | Grok 4.7 |
@@ -2803,6 +2804,10 @@ def main() -> int:
         r"Count -ge 32.*?"
         r"file_system\.AddItems",
         "Windows Fonts does not list the control-panel Fonts folder in safe batches")
+    require(
+        windows_screensavers,
+        r"Get-ScreensaverTitle.*?Count -ge 4.*?file_system\.AddItems",
+        "Windows Screensavers still wait for every title before the first panel row")
     require_absent(
         windows_fonts,
         r"Get-ItemProperty|Sort-Object\s+name,\s*columns\.path",
@@ -2902,6 +2907,7 @@ def main() -> int:
         "Network Scanner host does not keep quick scans and one-host probes")
     require(
         network_scanner_host,
+        r"LocalNetwork\.Detect\(\).*?"
         r"DetectAdapters\(\).*?"
         r"existing\.adapters.*?"
         r"GetAllNetworkInterfaces.*?"
@@ -2911,8 +2917,8 @@ def main() -> int:
         "Network Scanner does not list every adapter or call the engine tools")
     require(
         network_scanner,
-        r"Win32_NetworkAdapterConfiguration.*?IPEnabled=True.*?function Get-Adapters.*?"
-        r"renderer = 'document'",
+        r"Get-NetIPAddress.*?Win32_NetworkAdapterConfiguration.*?IPEnabled=True.*?"
+        r"function Get-Adapters.*?renderer = 'document'",
         "Network Scanner does not report every adapter in the document viewer")
     require_absent(
         network_scanner_host,
@@ -3025,7 +3031,7 @@ def main() -> int:
         r"GetPrivateWorkingSet.*?compactName=.*?columns=@\{.*?pid=.*?"
         r"status=.*?userName=.*?cpu=.*?memory=.*?fileIcon.*?"
         r"knownExecutablePaths.*?minimumSampleSeconds.*?ProcessorCount.*?"
-        r"TotalProcessorTime",
+        r"TotalProcessorTime.*?Count -ge 32",
         "Process Explorer does not publish Task Manager fields and executable icons")
     require(
         process_explorer,
@@ -3493,9 +3499,14 @@ def main() -> int:
     require(
         event_viewer,
         r"subPath = @\(\).*?parts\.Count -gt 2.*?"
-        r"subPath\[0\].*?-replace '\^log-'.*?Get-WinEvent -LogName \$logName.*?"
+        r"subPath\[0\].*?-replace '\^log-'.*?Add-PagedEventRows \$logName.*?"
         r"decodedPath.*?-replace '\^log-node-'.*?decodedPath -join '/'",
         "Event Viewer does not decode nested log ids before querying Windows")
+    require(
+        event_viewer,
+        r"function Add-PagedEventRows.*?Get-WinEvent -LogName \$logName.*?"
+        r"-MaxEvents \$take.*?GetLogNames\(\)",
+        "Event Viewer still loads a whole log before the first panel row")
     require(
         setup,
         r"extensions\\event-viewer.*?IsPluginSelected\('eventviewer'\).*?"
@@ -3577,7 +3588,8 @@ def main() -> int:
     require(
         hardware_monitor,
         r"ConvertTo-SafeHardwareItemName.*?Replace\('\\', ' - '\).*?"
-        r"Replace\('/', ' - '\).*?subItem\.name = ConvertTo-SafeHardwareItemName",
+        r"Replace\('/', ' - '\).*?subItem\.name = ConvertTo-SafeHardwareItemName.*?"
+        r"Count -ge 32.*?Get-CimInstance Win32_PnPEntity -ErrorAction Stop \| ForEach-Object",
         "Hardware Monitor does not sanitize FS item names before atomic AddItems")
     for redundant_library in (
             "HardwareWrapper.deps.json", "HardwareWrapper.runtimeconfig.json",

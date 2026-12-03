@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Keep the adapter KillerScan detected when the full list is empty. | The panel stayed on the no-IPv4 row after every mask read failed. | | Grok 4.7 |
 // | 2026-12-03 | Read each adapter prefix when the IPv4 mask is empty. | A zero mask dropped every card and the panel reported no IPv4 network. | | Grok 4.7 |
 // | 2026-12-03 | List every IPv4 adapter and expose the engine tools. | One detected subnet hid the other network cards, and the panel had no report. | | Grok 4.7 |
 // | 2026-12-02 | Ignore spaces when naming a scan result. | A spaced range still has to map to one result file. | | Grok 4.7 |
@@ -78,13 +79,15 @@ namespace OpenSamandarin.ScannerHost
 
         private static int Detect(HostOptions options)
         {
-            try { LocalNetwork.Detect(); }
+            LocalNet preferred = null;
+            try { preferred = LocalNetwork.Detect(); }
             catch (Exception ex)
             {
                 Console.Error.WriteLine(ex.GetBaseException().Message);
             }
             var path = Path.Combine(options.DataDirectory, "networks.json");
             var adapters = DetectAdapters();
+            RememberPreferredAdapter(adapters, preferred);
             if (adapters.Count == 0)
             {
                 var existing = ReadJson<NetworksDocument>(path);
@@ -649,17 +652,36 @@ namespace OpenSamandarin.ScannerHost
             return "";
         }
 
+        private static void RememberPreferredAdapter(List<AdapterDocument> adapters, LocalNet preferred)
+        {
+            if (adapters == null || preferred == null ||
+                string.IsNullOrWhiteSpace(preferred.Subnet))
+                return;
+            foreach (var adapter in adapters)
+            {
+                if (adapter != null &&
+                    string.Equals(adapter.subnet, preferred.Subnet, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(adapter.localIp, preferred.LocalIp, StringComparison.OrdinalIgnoreCase))
+                    return;
+            }
+            adapters.Insert(0, new AdapterDocument
+            {
+                subnet = preferred.Subnet ?? "",
+                localIp = preferred.LocalIp ?? "",
+                gateway = preferred.Gateway ?? "",
+                dns = preferred.Dns ?? "",
+                adapter = preferred.AdapterName ?? "",
+                name = preferred.AdapterName ?? "",
+                @interface = preferred.InterfaceLabel ?? "",
+                linkSpeed = preferred.LinkSpeedText ?? "",
+                wireless = preferred.Wireless
+            });
+        }
+
         private static int AddressPrefix(UnicastIPAddressInformation unicast)
         {
             if (unicast == null)
                 return 0;
-            try
-            {
-                var prefix = unicast.PrefixLength;
-                if (prefix > 0 && prefix <= 32)
-                    return prefix;
-            }
-            catch (Exception) { }
             try
             {
                 var mask = unicast.IPv4Mask;
@@ -671,6 +693,13 @@ namespace OpenSamandarin.ScannerHost
                 }
             }
             catch (Exception) { }
+            try
+            {
+                var prefix = unicast.PrefixLength;
+                if (prefix > 0 && prefix <= 32)
+                    return prefix;
+            }
+            catch (Exception) { }
             return 0;
         }
 
@@ -678,19 +707,14 @@ namespace OpenSamandarin.ScannerHost
         {
             var bytes = mask.GetAddressBytes();
             var prefix = 0;
-            var seenZero = false;
             foreach (var value in bytes)
             {
                 for (var bit = 7; bit >= 0; --bit)
                 {
                     if ((value & (1 << bit)) != 0)
-                    {
-                        if (seenZero)
-                            return 0;
                         prefix++;
-                    }
                     else
-                        seenZero = true;
+                        return prefix;
                 }
             }
             return prefix;

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Publish each screensaver as soon as its title is known. | Reading every title before one AddItems left the panel blank. | | Grok 4.7 |
 # | 2026-12-03 | List every screensaver Change Screen Saver can offer. | Third-party savers live beside System32, in Windows, and in the selected saver's folder. | | Grok 4.7 |
 # | 2026-12-03 | Launch screensaver preview with CreateProcess. | ShellExecute followed the file association and opened the saver in Notepad. | | Grok 4.7 |
 # | 2026-12-03 | Use the Change Screen Saver titles and native System32 list. | File names omitted localized titles such as Blank, 3D Text, and Photos. | | Grok 4.7 |
@@ -343,7 +344,7 @@ Add-ScreensaverFiles $files $knownNames ([string]$env:WINDIR)
 Add-ScreensaverFiles $files $knownNames ([IO.Path]::Combine([string]$env:WINDIR, 'SysWOW64'))
 Add-ConfiguredScreensaverKeys $files $knownNames
 
-$items = New-Object System.Collections.Generic.List[object]
+$panelItems = New-Object System.Collections.Generic.List[hashtable]
 foreach ($filePath in $files) {
     try {
         $fullPath = ConvertTo-ScreensaverLaunchPath ([IO.Path]::GetFullPath($filePath))
@@ -358,35 +359,22 @@ foreach ($filePath in $files) {
     try { $hasSettings = Test-ScreensaverSettings $fullPath } catch {}
     $id = ConvertTo-ScreensaverId $fullPath $hasSettings $aliases
     if ([Text.Encoding]::UTF8.GetByteCount($id) -gt 255) { continue }
-    $items.Add([pscustomobject]@{
+    $panelItems.Add(@{
         id = $id
         name = $displayName
-        path = $fullPath
+        compactName = $displayName
+        directory = $false
+        enabled = $true
+        fileIcon = $fullPath
+        columns = @{ path = (Limit-Utf8Text $fullPath 1023) }
     })
+    if ($panelItems.Count -ge 4) {
+        try { Save-ScreensaverAliases $aliases } catch {}
+        [void]$Salamander.file_system.AddItems($panelItems.ToArray())
+        $panelItems.Clear()
+    }
 }
 try { Save-ScreensaverAliases $aliases } catch {}
-$ordered = @($items | Sort-Object @{ Expression = { [string]$_.name } }, @{ Expression = { [string]$_.path } })
-$panelItems = New-Object System.Collections.Generic.List[hashtable]
-foreach ($item in $ordered) {
-    $panelItems.Add(@{
-        id = [string]$item.id
-        name = [string]$item.name
-        compactName = [string]$item.name
-        directory = $false
-        enabled = $true
-        fileIcon = [string]$item.path
-        columns = @{ path = (Limit-Utf8Text ([string]$item.path) 1023) }
-    })
-}
-if ($panelItems.Count -eq 1) {
-    $only = $panelItems[0]
-    [void]$Salamander.file_system.AddItem([string]$only.id, [string]$only.name, @{
-        compactName = [string]$only.compactName
-        directory = $false
-        enabled = $true
-        fileIcon = [string]$only.fileIcon
-        columns = $only.columns
-    })
-} elseif ($panelItems.Count -gt 1) {
+if ($panelItems.Count -gt 0) {
     [void]$Salamander.file_system.AddItems($panelItems.ToArray())
 }
