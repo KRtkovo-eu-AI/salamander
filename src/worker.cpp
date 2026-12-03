@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Keep the host responsive while external progress is paused. | The extension host waited synchronously on the native dialog and stopped pumping main-window messages. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Show external progress with unknown totals as indeterminate. | Directory listing and other unmeasured phases must look active instead of reporting 0 percent. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Set external progress status visibility per session. | Scans can hide transfer-only text without changing other callers. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Hold the copy worker while an extension reports progress. | The existing dialog shows the file name, both bars, pause, and minimize. | | Grok 4.7 |
@@ -14776,6 +14777,20 @@ static void RunExternalOperationProgress(CExternalProgressSnapshot* progress, HW
         const int fileProgress = fileTotal == 0 ? -1 : CaclProg(fileCurrent, fileSize);
         const int totalProgress = totalSize == 0 ? -1 : CaclProg(done, total);
         SetProgress(hProgressDlg, fileProgress, totalProgress, dlgData);
+        MSG message;
+        while (PeekMessage(&message, NULL, 0, 0, PM_REMOVE))
+        {
+            if (message.message == WM_QUIT)
+            {
+                PostQuitMessage(static_cast<int>(message.wParam));
+                break;
+            }
+            if (!IsDialogMessage(hProgressDlg, &message))
+            {
+                TranslateMessage(&message);
+                DispatchMessage(&message);
+            }
+        }
         if (dlgData.CancelWorker != NULL && *dlgData.CancelWorker)
             break;
         CProgressData progressData;
@@ -14789,7 +14804,12 @@ static void RunExternalOperationProgress(CExternalProgressSnapshot* progress, HW
         if (InterlockedCompareExchange(&progress->Finished, 0, 0) != 0)
             break;
         if (dlgData.CancelWorkerEvent != NULL)
-            WaitForSingleObject(dlgData.CancelWorkerEvent, 100);
+        {
+            HANDLE waits[2] = {dlgData.CancelWorkerEvent, dlgData.WorkerNotSuspended};
+            WaitForMultipleObjects(2, waits, FALSE, 100);
+        }
+        else
+            WaitForSingleObject(dlgData.WorkerNotSuspended, 100);
     }
     if (dlgData.CancelWorker != NULL && *dlgData.CancelWorker)
         InterlockedExchange(&progress->Cancelled, 1);
@@ -14984,7 +15004,7 @@ unsigned ThreadWorkerBody(void* parameter)
     CExternalProgressSnapshot* external = script != NULL ? script->ExternalProgress : NULL;
     const std::string journalOpenKeys = JournalRememberOpenOperation(script);
     dlgData.AsyncProgressPublication =
-        script->CopyMoveConflictMode == CMCM_SCAN_AHEAD;
+        external != NULL || script->CopyMoveConflictMode == CMCM_SCAN_AHEAD;
     HANDLE conflictScanner = NULL;
     HANDLE conflictChanged = NULL;
     CConflictScannerData conflictScannerData;

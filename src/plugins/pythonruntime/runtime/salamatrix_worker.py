@@ -2,6 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Expose reusable checksum hasher sessions to Python extensions. | Same Files can hash many candidates without reloading the native provider. | | openai/gpt-6-luna-pro |
+# | Date | Summary | Reason | Ticket | Model |
 # | 2026-12-03 | Allow operation progress to hide transfer-only status text. | Python exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Expose the file-operation progress dialog. | Python extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
 # | 2026-12-03 | Expose protected reads and file locks. | Python extensions can hash a protected file and see who holds it. | | Grok 4.7 |
@@ -325,6 +327,32 @@ class _Checksum:
             if key in options:
                 payload[key] = options[key]
         return self._transport.call("salamander.checksum.hashFile", **payload)
+
+
+    def create_hasher(self, algorithms: Any = None) -> str:
+        if algorithms is None:
+            algorithms = ["SHA256"]
+        if isinstance(algorithms, str):
+            values = [algorithms]
+        else:
+            values = [str(name) for name in algorithms]
+        response = self._transport.call(
+            "salamander.checksum.createHasher", algorithms=values)
+        return str(response["hasherId"])
+
+    def hash_file_with_session(self, hasher_id: str, path: str,
+                               **options: Any) -> dict:
+        payload: dict[str, Any] = {
+            "hasherId": str(hasher_id), "path": str(path)}
+        for key in ("operation", "status", "target", "totalDone", "totalSize", "cancelPath"):
+            if key in options:
+                payload[key] = options[key]
+        return self._transport.call(
+            "salamander.checksum.hashFileWithSession", **payload)
+
+    def destroy_hasher(self, hasher_id: str) -> None:
+        self._transport.call(
+            "salamander.checksum.destroyHasher", hasherId=str(hasher_id))
 
 
 class _Icons:

@@ -641,6 +641,8 @@ void TestAssistantService()
               strstr(checksumSlice, "hashFile") != NULL &&
               strstr(checksumSlice, "SHA512") != NULL &&
               strstr(checksumSlice, "worker thread") != NULL &&
+              strstr(checksumSlice, "createHasher") != NULL &&
+              strstr(checksumSlice, "hashFileWithSession") != NULL &&
               strstr(checksumSlice, "native fallback supports SHA256 and SHA512") != NULL,
            "assistant API description exposes the optional Checksum service and fallback");
     const char* uiOptionsSlice = service.GetApiDescriptionSlice("uiOptions");

@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Add a reusable checksum hasher session. | Same Files can hash many candidates without reloading the provider and reallocating its buffer. | | openai/gpt-6-luna-pro |
 #pragma once
 
 #include <windows.h>
@@ -36,3 +38,16 @@ typedef DWORD(WINAPI* SalamanderChecksumHashFileV1Function)(
     void* progressContext);
 
 #define SALAMANDER_CHECKSUM_HASH_FILE_V1 "SalamanderChecksumHashFileV1"
+
+typedef void*(WINAPI* SalamanderChecksumCreateHasherV1Function)(DWORD algorithms);
+typedef BOOL(WINAPI* SalamanderChecksumHashFileV2Function)(
+    void* session,
+    const wchar_t* path,
+    SalamanderChecksumHashResultV1* result,
+    SalamanderChecksumProgressCallbackV1 progress,
+    void* progressContext);
+typedef void(WINAPI* SalamanderChecksumDestroyHasherV1Function)(void* session);
+
+#define SALAMANDER_CHECKSUM_CREATE_HASHER_V1 "SalamanderChecksumCreateHasherV1"
+#define SALAMANDER_CHECKSUM_HASH_FILE_V2 "SalamanderChecksumHashFileV2"
+#define SALAMANDER_CHECKSUM_DESTROY_HASHER_V1 "SalamanderChecksumDestroyHasherV1"

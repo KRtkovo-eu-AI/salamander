@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Expose reusable checksum hasher sessions to JavaScript extensions. | Same Files can hash many candidates without reloading the native provider. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Allow operation progress to hide transfer-only status text. | JavaScript exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Expose the file-operation progress dialog. | JavaScript extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
 // | 2026-12-03 | Expose protected reads and file locks. | JavaScript extensions can hash a protected file and see who holds it. | | Grok 4.7 |
@@ -660,6 +661,19 @@ const checksum = {
     }
     return hostCall("salamander.checksum.hashFile", values);
   },
+  createHasher: (algorithms = ["SHA256"]) => hostCall("salamander.checksum.createHasher", {
+    algorithms: Array.isArray(algorithms)
+      ? algorithms.map((name) => String(name))
+      : [String(algorithms)],
+  }).then((response) => String(response.hasherId)),
+  hashFileWithSession: (hasherId, path, options = {}) => {
+    const values = { hasherId: String(hasherId), path: String(path) };
+    for (const key of ["operation", "status", "target", "totalDone", "totalSize", "cancelPath"]) {
+      if (options && Object.prototype.hasOwnProperty.call(options, key)) values[key] = options[key];
+    }
+    return hostCall("salamander.checksum.hashFileWithSession", values);
+  },
+  destroyHasher: (hasherId) => hostCall("salamander.checksum.destroyHasher", { hasherId: String(hasherId) }),
 };
 const icons = {
   lookup(paths, size = 16, fallback = true) {

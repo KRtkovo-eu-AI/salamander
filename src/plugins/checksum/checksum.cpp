@@ -1,6 +1,7 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Reuse one checksum session across Same Files candidates. | Repeated provider setup and buffer allocation dominated scans with many same-size files. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Normalize checksum service paths and reject files that change size. | Relative paths must work in both providers, and a partial hash must not be reported as a full-file digest. | | openrouter/openai/gpt-6-luna-pro |
 
 #include "precomp.h"
@@ -473,7 +474,192 @@ DWORD HashFileWithChecksumAlgorithms(
         result->FileSize = 0;
     return error;
 }
+struct ChecksumHasherSession
+{
+    DWORD Algorithms;
+    std::unique_ptr<CHashAlgo> Calculators[HT_COUNT];
+    std::vector<char> Buffer;
+
+    explicit ChecksumHasherSession(DWORD algorithms)
+        : Algorithms(algorithms), Buffer(1024 * 1024)
+    {
+    }
+};
+
+DWORD HashFileWithChecksumHasher(
+    ChecksumHasherSession* session,
+    const wchar_t* path,
+    SalamanderChecksumHashResultV1* result,
+    SalamanderChecksumProgressCallbackV1 progress,
+    void* progressContext)
+{
+    const DWORD supported = SalamanderChecksumCrc32 | SalamanderChecksumMd5 |
+                            SalamanderChecksumSha1 | SalamanderChecksumSha256 |
+                            SalamanderChecksumSha512;
+    if (session == NULL || path == NULL || path[0] == L'\0' || result == NULL ||
+        session->Algorithms == 0 ||
+        (session->Algorithms & ~supported) != 0 ||
+        result->StructSize < sizeof(*result))
+        return ERROR_INVALID_PARAMETER;
+
+    std::memset(result, 0, sizeof(*result));
+    result->StructSize = sizeof(*result);
+
+    const std::wstring ioPath = ChecksumServiceIoPath(path);
+    if (ioPath.empty())
+        return ERROR_INVALID_NAME;
+
+    HANDLE file = CreateFileW(ioPath.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
+                              OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    if (file == INVALID_HANDLE_VALUE)
+        return GetLastError();
+
+    DWORD error = ERROR_SUCCESS;
+    try
+    {
+        LARGE_INTEGER fileSize = {};
+        if (!GetFileSizeEx(file, &fileSize) || fileSize.QuadPart < 0)
+        {
+            error = GetLastError();
+            if (error == ERROR_SUCCESS)
+                error = ERROR_READ_FAULT;
+        }
+        else
+        {
+            result->FileSize = static_cast<ULONGLONG>(fileSize.QuadPart);
+            for (int index = 0; index < HT_COUNT && error == ERROR_SUCCESS; ++index)
+            {
+                if ((session->Algorithms & ChecksumServiceAlgorithmMasks[index]) == 0)
+                    continue;
+                session->Calculators[index].reset(ChecksumServiceFactories[index]());
+                if (session->Calculators[index].get() == NULL)
+                    error = ERROR_NOT_ENOUGH_MEMORY;
+                else if (!session->Calculators[index]->Init())
+                    error = ERROR_GEN_FAILURE;
+            }
+
+            ULONGLONG done = 0;
+            if (error == ERROR_SUCCESS && progress != NULL &&
+                !progress(progressContext, 0, result->FileSize))
+                error = ERROR_CANCELLED;
+            while (error == ERROR_SUCCESS && done < result->FileSize)
+            {
+                const DWORD ask = static_cast<DWORD>(std::min<ULONGLONG>(
+                    session->Buffer.size(), result->FileSize - done));
+                DWORD read = 0;
+                if (!ReadFile(file, &session->Buffer[0], ask, &read, NULL))
+                {
+                    error = GetLastError();
+                    if (error == ERROR_SUCCESS)
+                        error = ERROR_READ_FAULT;
+                    break;
+                }
+                if (read == 0)
+                {
+                    error = ERROR_READ_FAULT;
+                    break;
+                }
+                for (int index = 0; index < HT_COUNT; ++index)
+                {
+                    if (session->Calculators[index].get() != NULL &&
+                        !session->Calculators[index]->Update(&session->Buffer[0], read))
+                    {
+                        error = ERROR_GEN_FAILURE;
+                        break;
+                    }
+                }
+                done += read;
+                if (error == ERROR_SUCCESS && progress != NULL &&
+                    !progress(progressContext, done, result->FileSize))
+                    error = ERROR_CANCELLED;
+            }
+
+            if (error == ERROR_SUCCESS)
+            {
+                LARGE_INTEGER finalSize = {};
+                if (!GetFileSizeEx(file, &finalSize))
+                {
+                    error = GetLastError();
+                    if (error == ERROR_SUCCESS)
+                        error = ERROR_READ_FAULT;
+                }
+                else if (finalSize.QuadPart != fileSize.QuadPart)
+                    error = ERROR_FILE_INVALID;
+            }
+
+            if (error == ERROR_SUCCESS)
+            {
+                for (int index = 0; index < HT_COUNT; ++index)
+                {
+                    if (session->Calculators[index].get() == NULL)
+                        continue;
+                    BYTE* digest = ChecksumServiceDigest(result, index);
+                    if (!session->Calculators[index]->Finalize() ||
+                        session->Calculators[index]->GetDigest(
+                            reinterpret_cast<char*>(digest),
+                            static_cast<DWORD>(ChecksumServiceDigestSizes[index])) !=
+                            ChecksumServiceDigestSizes[index])
+                    {
+                        error = ERROR_GEN_FAILURE;
+                        break;
+                    }
+                }
+            }
+            if (error == ERROR_SUCCESS && progress != NULL &&
+                !progress(progressContext, result->FileSize, result->FileSize))
+                error = ERROR_CANCELLED;
+        }
+    }
+    catch (const std::bad_alloc&)
+    {
+        error = ERROR_NOT_ENOUGH_MEMORY;
+    }
+    catch (...)
+    {
+        error = ERROR_GEN_FAILURE;
+    }
+    CloseHandle(file);
+    if (error != ERROR_SUCCESS)
+        result->FileSize = 0;
+    return error;
+}
 } // namespace
+
+extern "C" void* WINAPI SalamanderChecksumCreateHasherV1(DWORD algorithms)
+{
+    const DWORD supported = SalamanderChecksumCrc32 | SalamanderChecksumMd5 |
+                            SalamanderChecksumSha1 | SalamanderChecksumSha256 |
+                            SalamanderChecksumSha512;
+    if (algorithms == 0 || (algorithms & ~supported) != 0)
+        return NULL;
+#ifdef new
+#undef new
+#define RESTORE_CHECKSUM_SESSION_DEBUG_NEW_MACRO
+#endif
+    ChecksumHasherSession* session = new (std::nothrow) ChecksumHasherSession(algorithms);
+#ifdef RESTORE_CHECKSUM_SESSION_DEBUG_NEW_MACRO
+#define new new (_NORMAL_BLOCK, __FILE__, __LINE__)
+#undef RESTORE_CHECKSUM_SESSION_DEBUG_NEW_MACRO
+#endif
+    return session;
+}
+
+extern "C" DWORD WINAPI SalamanderChecksumHashFileV2(
+    void* session,
+    const wchar_t* path,
+    SalamanderChecksumHashResultV1* result,
+    SalamanderChecksumProgressCallbackV1 progress,
+    void* progressContext)
+{
+    return HashFileWithChecksumHasher(
+        static_cast<ChecksumHasherSession*>(session), path, result, progress,
+        progressContext);
+}
+
+extern "C" void WINAPI SalamanderChecksumDestroyHasherV1(void* session)
+{
+    delete static_cast<ChecksumHasherSession*>(session);
+}
 
 extern "C" DWORD WINAPI SalamanderChecksumHashFileV1(
     const wchar_t* path,

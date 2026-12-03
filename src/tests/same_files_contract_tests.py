@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require one reusable checksum session for all candidates. | Reinitializing providers and buffers for each same-size file slowed scans down. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Verify streamed listing and unknown-total scan progress. | Large directories must update the user during a single-pass enumeration. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Match contracts to the checksum provider facade and null-progress behavior. | The scanner receives the host API through a closure and can run without a native progress session. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require full-file dual hashing in one pass. | Avoid edge sampling and repeated reads while rejecting same-size non-matches. | | openrouter/openai/gpt-6-luna-pro |
@@ -84,6 +85,12 @@ def main():
             "Same Files must show its operation-specific status in the native dialog")
     require(main_script, "$checksumApi.HashFile",
             "Same Files must use the Salamatrix Checksum capability for candidate hashes")
+    require(main_script, "$checksumApi.CreateHasher",
+            "Same Files must create one reusable checksum hasher")
+    require(main_script, "$checksumApi.HashFileWithSession($hasherId, $Path, $options)",
+            "Same Files candidates must reuse the warm hasher session")
+    require(main_script, "$checksumApi.DestroyHasher($hasherId)",
+            "Same Files must release its checksum hasher session")
     require(main_script, "$hashProvider = {",
             "Same Files must pass the checksum provider into its scanner")
     require(main_script, "@('SHA256', 'SHA512')",

@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Cover paused external progress without blocking the host. | Pause and minimize must not freeze the main window during Same Files scans. | | openai/gpt-6-luna-pro |
 # | 2026-11-12 | Locate readiness predicate before its scoped lock helper. | Keep scheduling contract coverage after removal of redundant queues. | #731 | GPT-6 (Codex) |
 # | 2026-11-11 | Check identity guards without assuming adjacent read-only preparation. | Preserve wide-path and stale-target coverage after overwrite preparation. | #731 | GPT-6 (Codex) |
 # | 2026-11-07 | Cover Copy/Move reset-and-hide behavior. | Reset and hide options must reset values before collapsing the dialog. |  | openai/gpt-5.6-luna-pro |
@@ -598,6 +599,16 @@ def main() -> None:
             "owned progress payload release on delivery")
     require(worker_cpp, "dlgData.AsyncProgressPublication =",
             "explicit scan-ahead regular-progress publication policy")
+    require(worker_cpp, "external != NULL || script->CopyMoveConflictMode == CMCM_SCAN_AHEAD;",
+            "external progress never waits for synchronous dialog replies")
+    external_progress = function_slice(
+        worker_cpp,
+        "static void RunExternalOperationProgress(",
+        "BOOL StartProgressDialog(")
+    require(external_progress, "while (PeekMessage(&message, NULL, 0, 0, PM_REMOVE))",
+            "external progress pumps dialog messages while the host is paused")
+    require(external_progress, "HANDLE waits[2] = {dlgData.CancelWorkerEvent, dlgData.WorkerNotSuspended};",
+            "external progress waits on pause and cancellation together")
     set_progress_dialog = function_slice(
         worker_cpp,
         "void SetProgressDialog(",
@@ -862,6 +873,22 @@ def main() -> None:
             "reopen restores the saved conflict mode")
     require(fileswn8, "CopyMoveGetSchedulingOverride(transferMode, legacyWait)",
             "reopen maps saved wait through the shared admission helper")
+
+    require(worker_cpp, "external != NULL || script->CopyMoveConflictMode == CMCM_SCAN_AHEAD;",
+            "external scans publish progress without waiting for the dialog")
+    external_progress = function_slice(
+        worker_cpp,
+        "static void RunExternalOperationProgress(",
+        "BOOL StartProgressDialog(COperations* script")
+    require(external_progress, "PeekMessage(&message, NULL, 0, 0, PM_REMOVE)",
+            "external progress pumps pending dialog messages")
+    require(external_progress, "IsDialogMessage(hProgressDlg, &message)",
+            "external progress keeps pause and minimize responsive")
+    require(external_progress,
+            "HANDLE waits[2] = {dlgData.CancelWorkerEvent, dlgData.WorkerNotSuspended};",
+            "external progress waits on cancellation and resume together")
+    require(external_progress, "WaitForMultipleObjects(2, waits, FALSE, 100)",
+            "external pause polling must not block the main window")
 
     print("copy_move_scheduling_contract_tests: ok")
 

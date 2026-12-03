@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require reusable checksum sessions across runtime facades. | Same Files must keep one native hasher warm for every same-size candidate. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require checksum facade parity and worker-thread host dispatch. | All runtime providers must expose identical hash options through the non-blocking service. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require per-call operation-progress defaults across runtimes. | Generated scripts and demos must hide transfer-only text only when requested. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require PNG icons to flow from SMX lookup into filesystem rows. | Extensions need a supported transport-safe item icon field. | | openrouter/openai/gpt-6-luna-pro |
@@ -4152,6 +4153,7 @@ def main() -> int:
             (r"hash_file", "local checksum = {}", "local icons = {}"),
     }
     checksum_options = ("operation", "status", "target", "totalDone", "totalSize", "cancelPath")
+    checksum_session_methods = ("createHasher", "hashFileWithSession", "destroyHasher")
     for relative, (method, start_marker, end_marker) in checksum_workers.items():
         worker = read(relative)
         start = worker.index(start_marker)
@@ -4165,19 +4167,31 @@ def main() -> int:
         for option in checksum_options:
             require(facade, option,
                     relative + " does not forward checksum option " + option)
+        for session_method in checksum_session_methods:
+            require(facade, session_method,
+                    relative + " does not expose reusable checksum session method " + session_method)
 
     packages = read("src/plugins/salamatrix/salamatrix_packages.cpp")
     require(packages,
-            r"backgroundChecksumHash\s*=\s*method == \"salamander\.checksum\.hashFile\"",
+            r"backgroundChecksumHash\s*=\s*method == \"salamander\.checksum\.hashFile\"\s*\|\|\s*method == \"salamander\.checksum\.hashFileWithSession\"",
             "checksum requests are still marshalled synchronously through the UI thread")
     require(packages,
             r"if \(StartsWith\(method, \"salamander\.checksum\.\"\)\)\s*return \"files\.read\"",
             "checksum methods do not require the files.read capability")
-    if packages.count('if (method == "salamander.checksum.hashFile")') != 1:
-        fail("checksum hash dispatch must have exactly one implementation")
+    dispatch_count = len(re.findall(
+        r'if \(method == "salamander\.checksum\.(?:hashFile|createHasher|destroyHasher)" \|\|',
+        packages))
+    if dispatch_count != 1:
+        raise AssertionError("checksum hash dispatch must have exactly one implementation")
     checksum_plugin = read("src/plugins/checksum/checksum.cpp")
     require(checksum_plugin, r"SalamanderChecksumHashFileV1",
             "Checksum does not export the shared hash service entry point")
+    require(checksum_plugin, r"SalamanderChecksumCreateHasherV1",
+            "Checksum does not export the reusable hasher constructor")
+    require(checksum_plugin, r"SalamanderChecksumHashFileV2",
+            "Checksum does not export session-based hashing")
+    require(checksum_plugin, r"SalamanderChecksumDestroyHasherV1",
+            "Checksum does not export reusable hasher cleanup")
     require(checksum_plugin,
             r"finalSize\.QuadPart != fileSize\.QuadPart",
             "Checksum can report a digest for a file that changed size during hashing")

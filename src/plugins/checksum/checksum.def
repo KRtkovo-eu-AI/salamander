@@ -3,3 +3,6 @@ LIBRARY checksum.spl
 EXPORTS SalamanderPluginEntry
 EXPORTS SalamanderPluginGetReqVer
 EXPORTS SalamanderChecksumHashFileV1
+EXPORTS SalamanderChecksumCreateHasherV1
+EXPORTS SalamanderChecksumHashFileV2
+EXPORTS SalamanderChecksumDestroyHasherV1

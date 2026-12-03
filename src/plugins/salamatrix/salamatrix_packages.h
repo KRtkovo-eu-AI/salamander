@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Own a reusable checksum hasher per extension package. | Same Files can keep native hashing resources warm across candidates. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Accept PNG data on file-system rows. | Extensions can display icons returned by Salamatrix.icons.lookup. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Publish file-system rows while the listing handler is still running. | A large folder stayed blank until the worker returned every item at once. | | Grok 4.7 |
 // | 2026-11-27 | Declare the Salamatrix Change Drive submenu builder. | Expose the manifest-backed union to the real Change Drive cascade. | | openrouter/openai/gpt-6-luna-pro |
@@ -197,6 +198,7 @@ private:
     void CancelFileSystemListingForShutdown(const std::string& packageId);
     void StopSession(Package* package);
     void ReleaseProgress(Package* package);
+    void ReleaseChecksumHasher(Package* package);
     void ReleaseDialogs(Package* package);
     void ReleaseEventSubscriptions(Package* package);
     BOOL ExecuteCommand(

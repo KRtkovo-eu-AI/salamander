@@ -2,6 +2,7 @@
 -- SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 -- SPDX-License-Identifier: GPL-2.0-or-later
 -- | Date | Summary | Reason | Ticket | Model |
+-- | 2026-12-03 | Expose reusable checksum hasher sessions to Lua extensions. | Same Files can hash many candidates without reloading the native provider. | | openai/gpt-6-luna-pro |
 -- | 2026-12-03 | Allow operation progress to hide transfer-only status text. | Lua exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
 -- | 2026-12-03 | Expose the file-operation progress dialog. | Lua extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
 -- | 2026-12-03 | Expose protected reads and file locks. | Lua extensions can hash a protected file and see who holds it. | | Grok 4.7 |
@@ -530,6 +531,29 @@ function checksum.hash_file(path, algorithms, options)
         if options[key] ~= nil then arguments[key] = options[key] end
     end
     return host_call("salamander.checksum.hashFile", arguments)
+end
+function checksum.create_hasher(algorithms)
+    local values = {}
+    if type(algorithms) == "string" then
+        values[1] = algorithms
+    elseif type(algorithms) == "table" then
+        for _, name in ipairs(algorithms) do values[#values + 1] = tostring(name) end
+    else
+        values[1] = "SHA256"
+    end
+    local response = host_call("salamander.checksum.createHasher", {algorithms = values})
+    return tostring(response.hasherId)
+end
+function checksum.hash_file_with_session(hasher_id, path, options)
+    options = options or {}
+    local arguments = {hasherId = tostring(hasher_id), path = tostring(path)}
+    for _, key in ipairs({"operation", "status", "target", "totalDone", "totalSize", "cancelPath"}) do
+        if options[key] ~= nil then arguments[key] = options[key] end
+    end
+    return host_call("salamander.checksum.hashFileWithSession", arguments)
+end
+function checksum.destroy_hasher(hasher_id)
+    host_call("salamander.checksum.destroyHasher", {hasherId = tostring(hasher_id)})
 end
 local icons = {}
 function icons.lookup(paths, size, fallback)

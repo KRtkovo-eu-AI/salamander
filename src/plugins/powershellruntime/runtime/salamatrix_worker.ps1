@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Expose reusable checksum hasher sessions to PowerShell extensions. | Same Files can hash many candidates without reloading the native provider. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Allow operation progress to hide transfer-only status text. | PowerShell exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Expose the file-operation progress dialog. | PowerShell extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
 # | 2026-12-03 | Expose protected reads and file locks. | PowerShell extensions can hash a protected file and see who holds it. | | Grok 4.7 |
@@ -704,6 +705,24 @@ $checksum | Add-Member ScriptMethod HashFile {
         }
     }
     Invoke-Host -Method 'salamander.checksum.hashFile' -Arguments $arguments
+}
+$checksum | Add-Member ScriptMethod CreateHasher {
+    param([string[]]$Algorithms = @('SHA256'))
+    (Invoke-Host -Method 'salamander.checksum.createHasher' -Arguments @{ algorithms = @($Algorithms) }).hasherId
+}
+$checksum | Add-Member ScriptMethod HashFileWithSession {
+    param([string]$HasherId, [string]$Path, [hashtable]$Options = $null)
+    $arguments = @{ hasherId = [string]$HasherId; path = $Path }
+    if ($null -ne $Options) {
+        foreach ($name in @('operation', 'status', 'target', 'totalDone', 'totalSize', 'cancelPath')) {
+            if ($Options.ContainsKey($name)) { $arguments[$name] = $Options[$name] }
+        }
+    }
+    Invoke-Host -Method 'salamander.checksum.hashFileWithSession' -Arguments $arguments
+}
+$checksum | Add-Member ScriptMethod DestroyHasher {
+    param([string]$HasherId)
+    [void](Invoke-Host -Method 'salamander.checksum.destroyHasher' -Arguments @{ hasherId = [string]$HasherId })
 }
 $application = [pscustomobject]@{}
 $application | Add-Member ScriptMethod Language {

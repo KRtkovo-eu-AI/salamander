@@ -379,6 +379,12 @@ uppercase hexadecimal digests, and optional `sha256`/`sha512` convenience
 fields. Check `error == 0` before using a digest; `error` is a Win32 error code,
 with `1223` representing cancellation.
 
+For scans that hash many files with the same algorithms, create one reusable
+session with `Salamander.checksum.createHasher(algorithms)`, call
+`hashFileWithSession(hasherId, path, options?)` for each candidate, and release
+it with `destroyHasher(hasherId)`. The session keeps its native provider,
+buffers, and algorithm handles warm across files.
+
 `Salamander.fileOperations` has two groups. The original methods invoke
 Salamander's interactive commands for the current panel selection and do not
 accept paths. The path methods accept one path or a list of paths and are

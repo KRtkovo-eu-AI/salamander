@@ -65,3 +65,8 @@ All requested digests share one sequential file read. The loaded Checksum
 plug-in exposes CRC32, MD5, SHA-1, SHA-256, and SHA-512; the native fallback
 exposes SHA-256 and SHA-512. Check the returned `error` field before using the
 uppercase hexadecimal values in `hashes`.
+
+For many files with the same algorithm set, create one reusable hasher with
+`createHasher`, call `hashFileWithSession` for each path, and release it with
+`destroyHasher`. This keeps the native provider, buffers, and algorithm handles
+warm instead of rebuilding them for every candidate.

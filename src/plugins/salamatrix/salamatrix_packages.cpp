@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Reuse one checksum hasher across Same Files candidates. | Repeated provider setup, buffer allocation, and PowerShell dispatch dominated scans with many same-size files. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Remove duplicate checksum dispatch and validate fallback file paths. | Keep the hash API single-entry and make its native provider handle relative and changing files consistently. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Render PNG row icons and configure progress status per session. | SMX icons display on file-system rows and scans can hide transfer-only text. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Dispatch the file-operation progress dialog. | An extension scan can use the copy dialog without the unpack progress window. | | Grok 4.7 |
@@ -845,6 +846,9 @@ struct PackageManager::Package
     ULONGLONG ProgressId;
     void* OperationProgress;
     ULONGLONG OperationProgressId;
+    HMODULE ChecksumHasherModule;
+    void* ChecksumHasher;
+    ULONGLONG ChecksumHasherId;
     struct RuntimeDialog
     {
         Package* Owner;
@@ -888,6 +892,9 @@ struct PackageManager::Package
           ProgressId(0),
           OperationProgress(NULL),
           OperationProgressId(0),
+          ChecksumHasherModule(NULL),
+          ChecksumHasher(NULL),
+          ChecksumHasherId(0),
           NextDialogId(1),
           CommandsChanged(FALSE),
           Session(NULL),
@@ -4619,10 +4626,42 @@ void PackageManager::ReleaseDialogs(Package* package)
     package->Dialogs.clear();
 }
 
+namespace
+{
+struct CngChecksumHasherSession;
+void HashFileWithCngSessionDestroy(CngChecksumHasherSession* session);
+}
+
+void PackageManager::ReleaseChecksumHasher(Package* package)
+{
+    if (package == NULL)
+        return;
+    if (package->ChecksumHasherModule != NULL)
+    {
+        if (package->ChecksumHasher != NULL)
+        {
+            SalamanderChecksumDestroyHasherV1Function destroy =
+                reinterpret_cast<SalamanderChecksumDestroyHasherV1Function>(
+                    GetProcAddress(package->ChecksumHasherModule,
+                                   SALAMANDER_CHECKSUM_DESTROY_HASHER_V1));
+            if (destroy != NULL)
+                destroy(package->ChecksumHasher);
+        }
+        FreeLibrary(package->ChecksumHasherModule);
+    }
+    else if (package->ChecksumHasher != NULL)
+        HashFileWithCngSessionDestroy(
+            static_cast<CngChecksumHasherSession*>(package->ChecksumHasher));
+    package->ChecksumHasherModule = NULL;
+    package->ChecksumHasher = NULL;
+    package->ChecksumHasherId = 0;
+}
+
 void PackageManager::ReleaseProgress(Package* package)
 {
     if (package == NULL)
         return;
+    ReleaseChecksumHasher(package);
     if (package->OperationProgress != NULL && General != NULL)
     {
         void* session = package->OperationProgress;
@@ -5988,8 +6027,13 @@ struct ChecksumPluginService
 {
     HMODULE Module;
     SalamanderChecksumHashFileV1Function HashFile;
+    SalamanderChecksumCreateHasherV1Function CreateHasher;
+    SalamanderChecksumHashFileV2Function HashFileWithSession;
+    SalamanderChecksumDestroyHasherV1Function DestroyHasher;
 
-    ChecksumPluginService() : Module(NULL), HashFile(NULL) {}
+    ChecksumPluginService()
+        : Module(NULL), HashFile(NULL), CreateHasher(NULL),
+          HashFileWithSession(NULL), DestroyHasher(NULL) {}
     ~ChecksumPluginService()
     {
         if (Module != NULL)
@@ -6004,8 +6048,20 @@ struct ChecksumPluginService
             return false;
         HashFile = reinterpret_cast<SalamanderChecksumHashFileV1Function>(
             GetProcAddress(Module, SALAMANDER_CHECKSUM_HASH_FILE_V1));
-        if (HashFile == NULL)
+        CreateHasher = reinterpret_cast<SalamanderChecksumCreateHasherV1Function>(
+            GetProcAddress(Module, SALAMANDER_CHECKSUM_CREATE_HASHER_V1));
+        HashFileWithSession = reinterpret_cast<SalamanderChecksumHashFileV2Function>(
+            GetProcAddress(Module, SALAMANDER_CHECKSUM_HASH_FILE_V2));
+        DestroyHasher = reinterpret_cast<SalamanderChecksumDestroyHasherV1Function>(
+            GetProcAddress(Module, SALAMANDER_CHECKSUM_DESTROY_HASHER_V1));
+        if (HashFile == NULL ||
+            (CreateHasher == NULL || HashFileWithSession == NULL ||
+             DestroyHasher == NULL))
         {
+            HashFile = NULL;
+            CreateHasher = NULL;
+            HashFileWithSession = NULL;
+            DestroyHasher = NULL;
             FreeLibrary(Module);
             Module = NULL;
         }
@@ -6069,6 +6125,33 @@ struct ChecksumProgressContext
     }
 };
 
+void ConfigureChecksumProgress(
+    ChecksumProgressContext& progress,
+    CSalamanderGeneralAbstract* general,
+    void* operationProgress,
+    const std::string& pathUtf8,
+    const std::string& operation,
+    const std::string& status,
+    const std::string& target,
+    ULONGLONG totalDone,
+    ULONGLONG totalSize,
+    const std::wstring& cancelPath)
+{
+    progress.General = general;
+    progress.Progress = operationProgress;
+    progress.Operation = operation;
+    progress.Source = pathUtf8;
+    progress.Target = target;
+    progress.Status = status;
+    progress.CancelPath = cancelPath;
+    progress.TotalDone = totalDone;
+    progress.TotalSize = totalSize;
+    progress.LastReportedBytes = 0;
+    progress.LastProgressTick = 0;
+    progress.LastCancelTick = 0;
+    progress.HasReported = FALSE;
+}
+
 BOOL ChecksumProgressCancelled(ChecksumProgressContext* context)
 {
     if (context == NULL)
@@ -6128,6 +6211,213 @@ BOOL WINAPI ReportChecksumProgress(void* rawContext, ULONGLONG fileDone,
     context->LastProgressTick = now;
     context->HasReported = TRUE;
     return continued && statusUpdated;
+}
+
+struct CngChecksumHasherSession
+{
+    BCRYPT_ALG_HANDLE Providers[ChecksumHashCount];
+    BCRYPT_HASH_HANDLE Hashes[ChecksumHashCount];
+    std::vector<BYTE> Buffer;
+
+    CngChecksumHasherSession() : Buffer(1024 * 1024)
+    {
+        for (int index = 0; index < ChecksumHashCount; ++index)
+        {
+            Providers[index] = NULL;
+            Hashes[index] = NULL;
+        }
+    }
+
+    ~CngChecksumHasherSession()
+    {
+        for (int index = 0; index < ChecksumHashCount; ++index)
+        {
+            if (Hashes[index] != NULL)
+                BCryptDestroyHash(Hashes[index]);
+            if (Providers[index] != NULL)
+                BCryptCloseAlgorithmProvider(Providers[index], 0);
+        }
+    }
+};
+
+void HashFileWithCngSessionDestroy(CngChecksumHasherSession* session);
+
+CngChecksumHasherSession* HashFileWithCngSessionCreate(DWORD algorithms)
+{
+    if (algorithms == 0 ||
+        (algorithms & ~(SalamanderChecksumSha256 | SalamanderChecksumSha512)) != 0)
+        return NULL;
+#ifdef new
+#undef new
+#define RESTORE_CNG_CHECKSUM_SESSION_DEBUG_NEW_MACRO
+#endif
+    CngChecksumHasherSession* session =
+        new (std::nothrow) CngChecksumHasherSession();
+#ifdef RESTORE_CNG_CHECKSUM_SESSION_DEBUG_NEW_MACRO
+#define new new (_NORMAL_BLOCK, __FILE__, __LINE__)
+#undef RESTORE_CNG_CHECKSUM_SESSION_DEBUG_NEW_MACRO
+#endif
+    if (session == NULL)
+        return NULL;
+    for (int index = ChecksumHashSha256;
+         index <= ChecksumHashSha512; ++index)
+    {
+        if ((algorithms & ChecksumHashMasks[index]) == 0)
+            continue;
+        const wchar_t* name = index == ChecksumHashSha256
+                                  ? BCRYPT_SHA256_ALGORITHM
+                                  : BCRYPT_SHA512_ALGORITHM;
+        NTSTATUS status = BCryptOpenAlgorithmProvider(
+            &session->Providers[index], name, NULL, 0);
+        if (status >= 0)
+            status = BCryptCreateHash(
+                session->Providers[index], &session->Hashes[index], NULL, 0,
+                NULL, 0, 0);
+        if (status < 0)
+        {
+            delete session;
+            return NULL;
+        }
+    }
+    return session;
+}
+
+void HashFileWithCngSessionDestroy(CngChecksumHasherSession* session)
+{
+    delete session;
+}
+
+DWORD HashFileWithCngSession(
+    CngChecksumHasherSession* session,
+    const std::wstring& path,
+    SalamanderChecksumHashResultV1* result,
+    SalamanderChecksumProgressCallbackV1 progress,
+    void* progressContext)
+{
+    if (session == NULL || result == NULL || result->StructSize < sizeof(*result))
+        return ERROR_INVALID_PARAMETER;
+    const std::wstring ioPath = ExtendedChecksumPath(path);
+    if (ioPath.empty())
+        return ERROR_INVALID_NAME;
+    HANDLE file = CreateFileW(ioPath.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
+                              OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    if (file == INVALID_HANDLE_VALUE)
+        return GetLastError();
+
+    DWORD error = ERROR_SUCCESS;
+    LARGE_INTEGER fileSize = {};
+    if (!GetFileSizeEx(file, &fileSize) || fileSize.QuadPart < 0)
+    {
+        error = GetLastError();
+        if (error == ERROR_SUCCESS)
+            error = ERROR_READ_FAULT;
+    }
+    else
+        result->FileSize = static_cast<ULONGLONG>(fileSize.QuadPart);
+
+    for (int index = ChecksumHashSha256;
+         index <= ChecksumHashSha512 && error == ERROR_SUCCESS; ++index)
+    {
+        if (session->Hashes[index] == NULL)
+            continue;
+        BCryptDestroyHash(session->Hashes[index]);
+        session->Hashes[index] = NULL;
+        const wchar_t* name = index == ChecksumHashSha256
+                                  ? BCRYPT_SHA256_ALGORITHM
+                                  : BCRYPT_SHA512_ALGORITHM;
+        NTSTATUS status = BCryptOpenAlgorithmProvider(
+            &session->Providers[index], name, NULL, 0);
+        if (status >= 0)
+            status = BCryptCreateHash(
+                session->Providers[index], &session->Hashes[index], NULL, 0,
+                NULL, 0, 0);
+        if (status < 0)
+            error = ERROR_GEN_FAILURE;
+    }
+
+    try
+    {
+        ULONGLONG done = 0;
+        if (error == ERROR_SUCCESS && progress != NULL &&
+            !progress(progressContext, 0, result->FileSize))
+            error = ERROR_CANCELLED;
+        while (error == ERROR_SUCCESS && done < result->FileSize)
+        {
+            const DWORD ask = static_cast<DWORD>(std::min<ULONGLONG>(
+                session->Buffer.size(), result->FileSize - done));
+            DWORD read = 0;
+            if (!ReadFile(file, &session->Buffer[0], ask, &read, NULL))
+            {
+                error = GetLastError();
+                if (error == ERROR_SUCCESS)
+                    error = ERROR_READ_FAULT;
+                break;
+            }
+            if (read == 0)
+            {
+                error = ERROR_READ_FAULT;
+                break;
+            }
+            for (int index = ChecksumHashSha256;
+                 index <= ChecksumHashSha512; ++index)
+            {
+                if (session->Hashes[index] != NULL &&
+                    BCryptHashData(session->Hashes[index], &session->Buffer[0],
+                                   read, 0) < 0)
+                {
+                    error = ERROR_GEN_FAILURE;
+                    break;
+                }
+            }
+            done += read;
+            if (error == ERROR_SUCCESS && progress != NULL &&
+                !progress(progressContext, done, result->FileSize))
+                error = ERROR_CANCELLED;
+        }
+
+        if (error == ERROR_SUCCESS)
+        {
+            LARGE_INTEGER finalSize = {};
+            if (!GetFileSizeEx(file, &finalSize))
+            {
+                error = GetLastError();
+                if (error == ERROR_SUCCESS)
+                    error = ERROR_READ_FAULT;
+            }
+            else if (finalSize.QuadPart != fileSize.QuadPart)
+                error = ERROR_FILE_INVALID;
+        }
+    }
+    catch (const std::bad_alloc&)
+    {
+        error = ERROR_NOT_ENOUGH_MEMORY;
+    }
+    catch (...)
+    {
+        error = ERROR_GEN_FAILURE;
+    }
+
+    if (error == ERROR_SUCCESS)
+    {
+        for (int index = ChecksumHashSha256;
+             index <= ChecksumHashSha512 && error == ERROR_SUCCESS; ++index)
+        {
+            if (session->Hashes[index] == NULL)
+                continue;
+            BYTE* digest = ChecksumHashDigest(result, index);
+            if (BCryptFinishHash(session->Hashes[index], digest,
+                                 ChecksumHashSizes[index], 0) < 0)
+                error = ERROR_GEN_FAILURE;
+        }
+    }
+    if (error == ERROR_SUCCESS && progress != NULL &&
+        !progress(progressContext, result->FileSize, result->FileSize))
+        error = ERROR_CANCELLED;
+
+    CloseHandle(file);
+    if (error != ERROR_SUCCESS)
+        result->FileSize = 0;
+    return error;
 }
 
 DWORD HashFileWithCng(const std::wstring& path, DWORD algorithms,
@@ -6360,7 +6650,8 @@ BOOL WINAPI PackageManager::HostDispatch(
          method == "salamander.fileSystem.removeItems") &&
         package->FileSystemListing;
     const BOOL backgroundChecksumHash =
-        method == "salamander.checksum.hashFile";
+        method == "salamander.checksum.hashFile" ||
+        method == "salamander.checksum.hashFileWithSession";
     if (CurrentMainThreadDispatch == NULL && owner->General != NULL &&
         !backgroundFileSystemItem && !backgroundChecksumHash)
     {
@@ -7281,7 +7572,10 @@ BOOL WINAPI PackageManager::HostDispatch(
     }
     if (method == "salamander.checksum.algorithms")
         return CopyResult(ChecksumAlgorithmsJson(), resultJson, resultCapacity, resultLength);
-    if (method == "salamander.checksum.hashFile")
+    if (method == "salamander.checksum.createHasher" ||
+        method == "salamander.checksum.hashFile" ||
+        method == "salamander.checksum.hashFileWithSession" ||
+        method == "salamander.checksum.destroyHasher")
     {
         std::string pathUtf8;
         std::wstring path;
@@ -7292,10 +7586,7 @@ BOOL WINAPI PackageManager::HostDispatch(
         std::vector<std::string> requestedNames;
         BOOL tooMany = FALSE;
         DWORD error = ERROR_SUCCESS;
-        if (!Runtime::Protocol::Json::FindStringMember(payloadJson, "path", &pathUtf8) ||
-            pathUtf8.empty() || !PackageManager::ToWide(pathUtf8, &path) || path.empty())
-            error = ERROR_INVALID_PARAMETER;
-        else if (!hasAlgorithms)
+        if (!hasAlgorithms)
             requestedNames.push_back("SHA256");
         else if (!CollectUtf8Values(payloadJson, "algorithms", "algorithm",
                                     ChecksumHashCount, &requestedNames, &tooMany) ||
@@ -7321,8 +7612,84 @@ BOOL WINAPI PackageManager::HostDispatch(
         if (error == ERROR_SUCCESS && algorithms.empty())
             error = ERROR_INVALID_PARAMETER;
 
-        ChecksumPluginService checksumService;
-        const BOOL useChecksum = checksumService.Open();
+        if (method == "salamander.checksum.destroyHasher")
+        {
+            std::string sessionText;
+            if (!Runtime::Protocol::Json::FindStringMember(
+                    payloadJson, "hasherId", &sessionText) ||
+                sessionText.empty())
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"hasher is not open\"}",
+                    resultJson, resultCapacity, resultLength);
+            char* end = NULL;
+            const ULONGLONG hasherId = _strtoui64(sessionText.c_str(), &end, 10);
+            if (end == sessionText.c_str() || *end != '\0' ||
+                package->ChecksumHasher == NULL ||
+                package->ChecksumHasherId != hasherId)
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"hasher is not open\"}",
+                    resultJson, resultCapacity, resultLength);
+            owner->ReleaseChecksumHasher(package);
+            return CopyResult(
+                "{\"ok\":true,\"destroyed\":true}",
+                resultJson, resultCapacity, resultLength);
+        }
+
+        if (method == "salamander.checksum.createHasher")
+        {
+            owner->ReleaseChecksumHasher(package);
+            ChecksumPluginService checksumService;
+            const BOOL useChecksum = checksumService.Open();
+            if (useChecksum)
+            {
+                package->ChecksumHasher = checksumService.CreateHasher(algorithmMask);
+                package->ChecksumHasherModule = checksumService.Module;
+                checksumService.Module = NULL;
+            }
+            else
+                package->ChecksumHasher = HashFileWithCngSessionCreate(algorithmMask);
+            if (package->ChecksumHasher == NULL)
+                return CopyResult(
+                    "{\"ok\":false,\"error\":" +
+                        std::to_string(ERROR_NOT_ENOUGH_MEMORY) + "}",
+                    resultJson, resultCapacity, resultLength);
+            package->ChecksumHasherId =
+                package->ChecksumHasherId == static_cast<ULONGLONG>(-1)
+                    ? 1
+                    : package->ChecksumHasherId + 1;
+            if (package->ChecksumHasherId == 0)
+                package->ChecksumHasherId = 1;
+            return CopyResult(
+                "{\"ok\":true,\"hasherId\":\"" +
+                    std::to_string(package->ChecksumHasherId) + "\"}",
+                resultJson, resultCapacity, resultLength);
+        }
+
+        if (method == "salamander.checksum.hashFileWithSession")
+        {
+            std::string sessionText;
+            if (!Runtime::Protocol::Json::FindStringMember(
+                    payloadJson, "hasherId", &sessionText) ||
+                sessionText.empty())
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"hasher is not open\"}",
+                    resultJson, resultCapacity, resultLength);
+            char* end = NULL;
+            const ULONGLONG hasherId = _strtoui64(sessionText.c_str(), &end, 10);
+            if (end == sessionText.c_str() || *end != '\0' ||
+                package->ChecksumHasher == NULL ||
+                package->ChecksumHasherId != hasherId)
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"hasher is not open\"}",
+                    resultJson, resultCapacity, resultLength);
+        }
+        else if (!Runtime::Protocol::Json::FindStringMember(
+                     payloadJson, "path", &pathUtf8) ||
+                 pathUtf8.empty() || !PackageManager::ToWide(pathUtf8, &path) ||
+                 path.empty())
+            error = ERROR_INVALID_PARAMETER;
+
+        const BOOL useChecksum = package->ChecksumHasherModule != NULL;
         const char* provider = useChecksum ? "checksum" : "native";
         SalamanderChecksumHashResultV1 hashResult = {};
         hashResult.StructSize = sizeof(hashResult);
@@ -7340,10 +7707,11 @@ BOOL WINAPI PackageManager::HostDispatch(
             Runtime::Protocol::Json::FindStringMember(
                 payloadJson, "target", &progress.Target);
             std::string cancelPathUtf8;
+            std::wstring cancelPath;
             if (Runtime::Protocol::Json::FindStringMember(
                     payloadJson, "cancelPath", &cancelPathUtf8) &&
                 !cancelPathUtf8.empty())
-                PackageManager::ToWide(cancelPathUtf8, &progress.CancelPath);
+                PackageManager::ToWide(cancelPathUtf8, &cancelPath);
             if (progress.Operation.empty())
                 progress.Operation = "Hashing";
             if (progress.Status.empty())
@@ -7363,20 +7731,42 @@ BOOL WINAPI PackageManager::HostDispatch(
                     return 0;
                 return static_cast<unsigned __int64>(value);
             };
-            progress.TotalDone = quantity("totalDone");
-            progress.TotalSize = quantity("totalSize");
+            ConfigureChecksumProgress(
+                progress, owner->General, package->OperationProgress, pathUtf8,
+                progress.Operation, progress.Status, progress.Target,
+                quantity("totalDone"), quantity("totalSize"), cancelPath);
 
-            if (useChecksum)
+            if (package->ChecksumHasher != NULL)
             {
-                error = checksumService.HashFile(
-                    path.c_str(), algorithmMask, &hashResult,
-                    ReportChecksumProgress, &progress);
+                ChecksumPluginService checksumService;
+                if (useChecksum)
+                {
+                    error = checksumService.HashFileWithSession(
+                        package->ChecksumHasher, path.c_str(), &hashResult,
+                        ReportChecksumProgress, &progress);
+                }
+                else
+                {
+                    error = HashFileWithCngSession(
+                        static_cast<CngChecksumHasherSession*>(package->ChecksumHasher),
+                        path, &hashResult, ReportChecksumProgress, &progress);
+                }
             }
             else
             {
-                error = HashFileWithCng(
-                    path, algorithmMask, &hashResult,
-                    ReportChecksumProgress, &progress);
+                ChecksumPluginService checksumService;
+                if (useChecksum)
+                {
+                    error = checksumService.HashFile(
+                        path.c_str(), algorithmMask, &hashResult,
+                        ReportChecksumProgress, &progress);
+                }
+                else
+                {
+                    error = HashFileWithCng(
+                        path, algorithmMask, &hashResult,
+                        ReportChecksumProgress, &progress);
+                }
             }
         }
 
