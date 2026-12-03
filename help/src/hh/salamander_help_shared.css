@@ -4,6 +4,10 @@
 	background: #fff;
 }
 
+body.darkmode #help_page {
+	background: #1a1a1a;
+}
+
 #help_page .header {
 	margin-left: 0px;
 	height: 1.4em; /* prevents problem with IE7 on help pages */
@@ -11,12 +15,25 @@
 	background: #e4eaf2;
 	border: 0px;
 	font-size: 110%;
+	color: #000000;
+}
+
+body.darkmode #help_page .header {
+	background: #2d2d2d;
+	color: #e0e0e0;
+	border-bottom: 1px solid #3a3a3a;
 }
 
 #help_page .page {
 	padding: 0px 0.7em 0px 0.7em;
 	border: 0px;
 	background: #fff;
+	color: #000000;
+}
+
+body.darkmode #help_page .page {
+	background: #1a1a1a;
+	color: #e0e0e0;
 }
 
 #help_page .footer {
@@ -29,11 +46,26 @@
 	font-size: 90%;
 	text-align:center;
 	color: #228B22;
+	border-top: 1px solid #ddd;
+}
+
+body.darkmode #help_page .footer {
+	background: #1a1a1a;
+	color: #888888;
+	border-top: 1px solid #3a3a3a;
 }
 
 #help_page h1, h2, h3, h4 {
 	font-family: Verdana, Arial, Helvetica, sans-serif;
 	margin: 0px;
+	color: #000000;
+}
+
+body.darkmode #help_page h1,
+body.darkmode #help_page h2,
+body.darkmode #help_page h3,
+body.darkmode #help_page h4 {
+	color: #ffffff;
 }
 
 #help_page h1 {
@@ -72,12 +104,22 @@
 	margin-left: 2.5em;
 	margin-bottom: 1em;
 	margin-top: 1.5em;
+	color: #000000;
+}
+
+body.darkmode #help_page h5 {
+	color: #ffffff;
 }
 
 #help_page p {
 	margin-left: 2.5em;
 	margin-top: .6em;
 	margin-bottom: .6em;
+	color: #000000;
+}
+
+body.darkmode #help_page p {
+	color: #e0e0e0;
 }
 
 #help_page p.indent {
@@ -115,6 +157,11 @@
 
 #help_page li {
 	margin-bottom: .6em;
+	color: #000000;
+}
+
+body.darkmode #help_page li {
+	color: #e0e0e0;
 }
 
 #help_page dl {
@@ -125,10 +172,20 @@
 #help_page dd {
 	margin-left: 1.5em;
 	margin-bottom: 0em;
+	color: #000000;
+}
+
+body.darkmode #help_page dd {
+	color: #e0e0e0;
 }
 
 #help_page dt {
 	margin-top: .6em;
+	color: #000000;
+}
+
+body.darkmode #help_page dt {
+	color: #ffffff;
 }
 
 #help_page dl ul {
@@ -150,6 +207,11 @@
 	border-collapse: collapse;
 }
 
+body.darkmode #help_page table {
+	background: #2a2a2a;
+	border:2px solid #1a1a1a;
+}
+
 #help_page ol li table {
 	margin-top: 0.5em;
 }
@@ -161,6 +223,13 @@
 	vertical-align: top;
 	margin: .25em;
 	border:2px solid #fff;
+	color: #000000;
+}
+
+body.darkmode #help_page th {
+	background: #3a3a3a;
+	border:2px solid #1a1a1a;
+	color: #ffffff;
 }
 
 #help_page td {
@@ -169,6 +238,13 @@
 	background: #eeeeee;
 	vertical-align: top;
 	border:2px solid #fff;
+	color: #000000;
+}
+
+body.darkmode #help_page td {
+	background: #2a2a2a;
+	border:2px solid #1a1a1a;
+	color: #e0e0e0;
 }
 
 #help_page td.nowrap {
@@ -184,6 +260,12 @@
 	width: 10%;
 	padding-right :10px;
 	white-space: nowrap;
+	color: #000000;
+}
+
+body.darkmode #help_page td.hdr {
+	background: #3a3a3a;
+	color: #ffffff;
 }
 
 #help_page tr {
@@ -211,6 +293,11 @@
 	margin-top: .6em;
 	margin-bottom: .6em;
 	margin-left: 2.5em;
+	color: #000000;
+}
+
+body.darkmode #help_page pre {
+	color: #e0e0e0;
 }
 
 #help_page pre,
@@ -219,12 +306,25 @@
 	color: #660000;
 }
 
+body.darkmode #help_page pre,
+body.darkmode #help_page code {
+	color: #cc9999;
+}
+
 #help_page .quote {
 	border: 1px solid #999999;
 	background: #eeeeee;
 	padding: 1em;
 	margin-left: 2.5em;
+	color: #000000;
 }
+
+body.darkmode #help_page .quote {
+	border: 1px solid #4a4a4a;
+	background: #2a2a2a;
+	color: #e0e0e0;
+}
+
 #help_page .quote p {
 	margin: 0em;
 }
@@ -254,6 +354,14 @@
 	padding: 3px 0px 4px 0px;
 	font-family: Verdana, sans-serif;
 	font-size: 9pt;
+	color: #000000;
+}
+
+body.darkmode #help_page table.headerbartable td,
+body.darkmode #help_page table.headerbarshade td {
+	background: #1a5fb4;
+	border-left: 2px solid #1a1a1a;
+	color: #ffffff;
 }
 
 #help_page table.headerbartable td.header {

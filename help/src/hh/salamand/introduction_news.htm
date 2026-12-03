@@ -1,5 +1,6 @@
-﻿<!--
+<!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Add Open Samandarin 0.15 changelist. | Document added and fixed features from the 0.15 release. | | nvidia/nemotron-3.5-super-vl:free |
 | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
 -->
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
@@ -18,8 +19,14 @@
 
 <h1>What's New in This Release</h1>
 
-<p>This section describes most important enhancements, new features, and changes that was made
-on Open Samandarin.</p>
+<h3>Open Samandarin 0.15</h3>
+<ul>
+<li><b>File management and operations:</b> storage-aware Copy and Move scheduling (sequential, concurrent on non-conflicting storage, or per-operation prompt); separate configurable SSD/NVMe limits for parallel transfers within one operation; <b>Ctrl+PgDown</b> content probing for archives with missing/incorrect extensions, self-extracting archives, and package-based Office/OpenDocument files; <b>Shift+F5</b> multi-target copy to all selected folders in the opposite panel; Copy and Move between plug-in file systems and archives (FTP-to-archive, remote-to-remote, archive-to-archive); Total Commander DiskDir-compatible disk catalogs and recursive Make File List output; path autocomplete in Copy, Move, Quick Rename, Create Folder, and Change Directory dialogs; extended Delete confirmation with a reviewable table of selected names; mounted NTFS-folder volumes in Change Drive and optionally the Drive Bar, including configurable labels/path display and optional Windows Sandbox volumes; occupied-space option that stays on the current file system without following directory links or mounted folders; bundled 7-Zip updated to 26.02 with additional archive, package, file-system, and disk-image formats; improved Unicode and long-path handling across ZIP, 7-Zip, RAR, Checksum, File Comparator, viewers, editors, and external file-action workflows; fixed ZIP names containing diacritics when Windows uses UTF-8 as the active system code page.</li>
+<li><b>Interface, panels, and search:</b> detachable individual tabs via context menu or drag-out with independent windows, persistence, and reattachment; independently detached full left/right panel windows with file-operation support; tab locking, protected path changes, tab-width options, bold active-tab styling, overflow wheel scrolling, and right-button wheel switching; shared or separate history for panels and tabs with persistence of forward/back history across restarts including plug-in and extension locations; configurable UI and menu fonts across dialogs, viewers, plug-in windows, and panels; expanded Windows Explorer properties (choose by category, reorder and persist detailed-view columns, search/edit supported values and tags, sort by plug-in or extension columns); updated panel icons matching modern Windows Explorer associations plus ICO image thumbnails; WebP, SVG, STL, CDR, folder, and other thumbnails; sortable Find, Registry Search, and Batch Renamer results with ascending/descending order and optional mixed files/directories or keys/values; compact rich panel tooltips with file-type metadata; optional Windows Dark Mode color-scheme support across the application and participating plug-ins; improved Per-Monitor V2 DPI behavior; docked or floating Tree View synchronized with the active disk panel; configurable command-shell templates, discovered Windows Terminal profiles, and elevated-shell shortcut (<b>Shift+Num /</b>); additional Windows user-folder shortcuts; visible shutdown progress for slow shutdown operations; improved main-window size preservation after sleep and display changes.</li>
+<li><b>Viewers, thumbnails, and formats:</b> native Prism Text Viewer with syntax highlighting for source, configuration, markup, logs, and other text formats; native WebView2 Render Viewer for HTML, Markdown, SVG, WebP, AVIF, APNG, raster images, and PDF; shared native viewer behavior including zoom, encoding selection, line numbers, wrapping, whitespace display, persistent settings, DPI support, and Salamander dark mode; Internal Viewer expanded with Unicode text, line/column and selection status, zoom, optional line numbers, and auto-refreshing Log View Mode; PictView restored beyond installed WIC codecs through native decoders for TGA, PCX, Netpbm, SVG, DDS/DX10, XCF, PDN, 3DM, DWG, WMF/EMF, and embedded previews in EPS, AI, PDF, and MOV; interactive STL viewing through an installed Explorer 3D preview handler; dynamic discovery of installed WIC codecs; JSONL handling in Database Viewer and expanded modern viewer file associations.</li>
+<li><b>Salamatrix and system extensions:</b> Salamatrix Framework v1 stabilized with versioned host services and manifest-declared capabilities; extension commands, context menus, toolbars, viewers, panel file systems, typed columns, actions, icons, settings, localization, and a dedicated Extension Bar; native dialog, picker, progress, notification, storage, clipboard, and event APIs for extensions; public runtime capabilities kept equivalent across JavaScript, Python, PowerShell, PHP, and Lua providers; Salamatrix Studio for Visual Studio Code with project tooling, manifest editing, visual native dialog/menu design, preview, and generated runtime code; Process Explorer, Hardware Monitor, and Windows Event Viewer extensions; File Lock Inspector, Git Worktree Navigator, Interactive Extension Menu Builder, local AI provider support, Hyper-V tools, Windows Service Explorer, and Windows Portable Devices integrations.</li>
+<li><b>Plug-ins, configuration, and security:</b> automatic catalog installation and updating for native plug-ins, runtimes, and extensions with dependency resolution; catalog icons and capability declarations in Plugin Manager; fail-closed verification of official packages using catalog SHA-256 values and Authenticode publisher validation; disclosure of curated network, external-process, and web-access capabilities; portable file-based configuration storage and portable installation mode without Registry entries; configuration management, import/export, target-location selection, and guided restore workflow; improved configuration autosave and recovery; AI-assisted localization workflows and Italian localization; modern SFTP/SCP plug-in with password, private-key/PPK, keyboard-interactive authentication, known-host verification, resume, remote edit, chmod, and automatic SCP fallback; compatibility layer for existing Altap Salamander 4.0 plug-ins; digitally signed distributed executables, libraries, plug-ins, and the installer.</li>
+</ul>
 
 <h3>Open Salamander 5.0</h3>
 <ul>
@@ -36,19 +43,6 @@ tabs into account so background tabs stay in sync even when the tab strip is hid
 directions. Click the same column again to reverse the order. An option sorts files
 and directories (or registry keys and values) together instead of keeping them in
 separate groups.</li>
-</ul>
-
-<h3>Open Salamander 5.0</h3>
-<ul>
-<li>Added optional tabbed panels that allow each side to host multiple directories at once. Tabs
-can be reordered with the mouse, duplicated across sides, locked, or color-coded for quick
-identification.</li>
-<li>Introduced a dedicated Tabs configuration page for controlling how tab captions display the
-current path.</li>
-<li>Working directory history can now be saved globally or per tab, letting you decide whether the
-Alt+F12 list follows all panels or stays local to each tab.</li>
-<li>Panel swapping, directory watching, and plug-in lifecycle handling were updated to take hidden
-tabs into account so background tabs stay in sync even when the tab strip is hidden.</li>
 </ul>
 
 <h3>Open Samandarin 4.0</h3>
@@ -750,8 +744,9 @@ at the same time and sharing the same configuration in the Registry.</li>
 </ul>
 
 </div>
-<div class="footer">&#169; 2023 Open Salamander Authors, Open Samandarin Authors</div>
+<div class="footer">&#169; 1997-2026 Open Salamander Authors, Open Samandarin Authors</div>
 </div>
 </body>
 </html>
+
 
