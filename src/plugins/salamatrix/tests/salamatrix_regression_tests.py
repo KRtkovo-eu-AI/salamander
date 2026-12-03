@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Require the screensaver and font packages in the Salamatrix build copy. | A local build staged Network Scanner and left the other two panels out of the extensions folder. | | Grok 4.7 |
 # | 2026-12-02 | Require the WSL order row to follow its checkbox. | The order list hides that block while the option is off and keeps its place. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 # | 2026-12-02 | Require the Extensions menu and the Backspace shortcut move. | The menu mirrors Salamatrix commands, and Go To follows the Keyboard setting. | | Grok 4.7 |
 # | 2026-12-02 | Require a journal header and an operation recorded before the first file. | A clean configuration must not offer an old failure, and killing a copy must leave a resumable row. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -2884,6 +2885,13 @@ def main() -> int:
         r"Copy SourceFiles=\"@\(NetworkScannerFiles\)\".*?extensions\\network-scanner.*?"
         r"where dotnet.*?ScannerHost\.csproj",
         "Salamatrix build does not stage Network Scanner or skip a missing dotnet")
+    require(
+        salamatrix_project,
+        r"WindowsScreensaverFiles.*?extensions\\windows-screensavers.*?"
+        r"WindowsFontFiles.*?extensions\\windows-fonts.*?"
+        r"Copy SourceFiles=\"@\(WindowsScreensaverFiles\)\".*?extensions\\windows-screensavers.*?"
+        r"Copy SourceFiles=\"@\(WindowsFontFiles\)\".*?extensions\\windows-fonts",
+        "Salamatrix build does not stage Windows Screensavers or Windows Fonts")
     scanner_catalog = next(
         item for item in stable_extensions_catalog.get("plugins", [])
         if item.get("id") == "network-scanner")
