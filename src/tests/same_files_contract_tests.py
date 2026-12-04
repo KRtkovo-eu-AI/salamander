@@ -85,12 +85,6 @@ def main():
             "Same Files must show its operation-specific status in the native dialog")
     require(main_script, "$checksumApi.HashFile",
             "Same Files must use the Salamatrix Checksum capability for candidate hashes")
-    require(main_script, "$checksumApi.CreateHasher",
-            "Same Files must create one reusable checksum hasher")
-    require(main_script, "$checksumApi.HashFileWithSession($hasherId, $Path, $options)",
-            "Same Files candidates must reuse the warm hasher session")
-    require(main_script, "$checksumApi.DestroyHasher($hasherId)",
-            "Same Files must release its checksum hasher session")
     require(main_script, "$hashProvider = {",
             "Same Files must pass the checksum provider into its scanner")
     require(main_script, "@('SHA256', 'SHA512')",

@@ -1,7 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
-# | 2026-12-03 | Reuse one Salamatrix checksum hasher for all candidates. | Repeated provider setup and buffer allocation made large duplicate scans unnecessarily slow. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Show localized file-count progress through listing, hashing, and matching. | Users need visible phase details before the scanner knows the total byte count. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Hide transfer-only status text during duplicate scans. | The native dialog should not imply that scan bytes are being copied. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Show native file-type icons on duplicate results. | The filesystem rows can render PNGs returned by Salamatrix icon lookup. | | openrouter/openai/gpt-6-luna-pro |
@@ -1298,7 +1297,6 @@ function Wait-ForDuplicateSearch {
     $repair = 'ok'
     try {
         $checksumApi = Get-ObjectProperty $Salamander 'checksum'
-        $hasherId = $null
         $progressOperation = [string](Get-ObjectProperty $Text 'searchTitle')
         $listingStatus = [string](Get-ObjectProperty $Text 'listingOperation')
         $hashingStatus = [string](Get-ObjectProperty $Text 'hashOperation')
@@ -1313,36 +1311,19 @@ function Wait-ForDuplicateSearch {
         $cancelPath = Join-Path $DataDir 'cancel.flag'
         $hashProvider = $null
         if ($null -ne $checksumApi) {
-            try { $hasherId = [string]$checksumApi.CreateHasher(@('SHA256', 'SHA512')) } catch { $hasherId = $null }
-            if (-not [string]::IsNullOrWhiteSpace($hasherId)) {
-                $hashProvider = {
-                    param([string]$Path, [int64]$Length, [int64]$TotalDone,
-                          [int64]$TotalSize, [string]$Root)
-                    $options = @{
-                        operation = $progressOperation
-                        status = $hashingStatus
-                        target = $Root
-                        totalDone = $TotalDone
-                        totalSize = $TotalSize
-                        cancelPath = $cancelPath
-                    }
-                    $checksumApi.HashFileWithSession($hasherId, $Path, $options)
-                }.GetNewClosure()
-            } else {
-                $hashProvider = {
-                    param([string]$Path, [int64]$Length, [int64]$TotalDone,
-                          [int64]$TotalSize, [string]$Root)
-                    $options = @{
-                        operation = $progressOperation
-                        status = $hashingStatus
-                        target = $Root
-                        totalDone = $TotalDone
-                        totalSize = $TotalSize
-                        cancelPath = $cancelPath
-                    }
-                    $checksumApi.HashFile($Path, @('SHA256', 'SHA512'), $options)
-                }.GetNewClosure()
-            }
+            $hashProvider = {
+                param([string]$Path, [int64]$Length, [int64]$TotalDone,
+                      [int64]$TotalSize, [string]$Root)
+                $options = @{
+                    operation = $progressOperation
+                    status = $hashingStatus
+                    target = $Root
+                    totalDone = $TotalDone
+                    totalSize = $TotalSize
+                    cancelPath = $cancelPath
+                }
+                $checksumApi.HashFile($Path, @('SHA256', 'SHA512'), $options)
+            }.GetNewClosure()
         }
         $scanArguments = @{
             DataDir = $DataDir
@@ -1386,9 +1367,6 @@ function Wait-ForDuplicateSearch {
             } catch { }
         }
         Remove-ScanPause $DataDir
-        if ($null -ne $checksumApi -and -not [string]::IsNullOrWhiteSpace($hasherId)) {
-            try { $checksumApi.DestroyHasher($hasherId) } catch { }
-        }
         try { if ($null -ne $progress) { $progress.Close() } } catch { }
     }
     if ($cancelled -or $repair -eq 'cancelled') {
