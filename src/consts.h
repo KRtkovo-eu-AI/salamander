@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Reserve a private provider main-thread callback message. | Avoid the Explorer-sort message collision. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Declare panel tooltip thumbnail retrieval and refresh. | Keep image requests inside the existing tooltip and panel message paths. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-12-02 | Post the operation-recovery prompt. | The dialog waits until the main window is visible. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -1265,6 +1266,7 @@ struct COpenEditorData
 #define WM_USER_EXPLORER_SORT_DONE WM_APP + 421  // [0, CExplorerSortAsyncData*] - Explorer property values for startup sorting are ready
 #define WM_USER_OPEN_VIEWER_REPORT (WM_APP + 423) // [success, CViewerReportRequest*] request to main window and result to viewer
 #define WM_USER_PANELTAB_CONTEXTCOMMAND WM_APP + 422 // [0, 0] - detach/move after the tab control finishes NM_RCLICK
+#define WM_USER_SALAMANDER_MAIN_THREAD (WM_APP + 434) // [0, CSalamanderMainThreadCall*] - synchronous provider callback on the main thread
 
 // states for Shift+F1 help mode
 #define HELP_INACTIVE 0 // not in Shift+F1 help mode (must be 0)

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Give the provider main-thread bridge a private message id. | WM_APP+421 is already Explorer-sort completion inside Salamander. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Append per-session progress status visibility. | Extensions can hide transfer-only text while the existing progress API keeps its behavior. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Append the file-operation progress dialog. | Extensions can show the copy dialog without moving older plug-in slots. | | Grok 4.7 |
 // | 2026-12-03 | Append protected reads and file-lock queries. | Extensions reuse the UAC broker and the existing lock list without a vtable shift. | | Grok 4.7 |
@@ -55,7 +56,7 @@ struct CSalamanderMainThreadCall
 };
 
 #ifndef WM_USER_SALAMANDER_MAIN_THREAD
-#define WM_USER_SALAMANDER_MAIN_THREAD (WM_APP + 421)
+#define WM_USER_SALAMANDER_MAIN_THREAD (WM_APP + 434)
 #endif
 
 //

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-04 | Require a private, non-reentrant provider main-thread dispatch. | The shared WM_APP+421 id crashed Same Files hashing. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require safe Salamatrix FS plugin-data teardown. | A released panel plugin-data object must not be dereferenced after refresh. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require reusable checksum sessions across runtime facades. | Same Files must keep one native hasher warm for every same-size candidate. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require checksum facade parity and worker-thread host dispatch. | All runtime providers must expose identical hash options through the non-blocking service. | | openrouter/openai/gpt-6-luna-pro |
@@ -1913,6 +1914,25 @@ def main() -> int:
         "extension removal leaves deleted packages reachable from Packages")
     require(packages, r"InvokeOnMainThread\(\s*HostDispatchOnMainThread",
             "extension host calls are not marshaled to Salamander's UI thread")
+    require(
+        general_contract,
+        r"#define WM_USER_SALAMANDER_MAIN_THREAD \(WM_APP \+ 434\)",
+        "provider main-thread dispatch still shares an internal main-window message id")
+    consts_contract = read("src/consts.h")
+    require(
+        consts_contract,
+        r"#define WM_USER_SALAMANDER_MAIN_THREAD \(WM_APP \+ 434\)",
+        "main-window constants do not reserve the provider dispatch message")
+    require_absent(
+        consts_contract,
+        r"#define WM_USER_EXPLORER_SORT_DONE WM_APP \+ 434\b",
+        "Explorer sort completion still collides with provider dispatch")
+    mainwnd_impl = read("src/mainwnd3.cpp")
+    require(
+        mainwnd_impl,
+        r"case WM_USER_SALAMANDER_MAIN_THREAD:.*?if \(InSendMessage\(\)\).*?"
+        r"return 0;",
+        "nested provider dispatch can execute a stack callback reentrantly")
     require(packages, r"InteractiveParentWindow\(CSalamanderGeneralAbstract\* general\).*?"
             r"GetForegroundWindow\(\).*?GetWindowThreadProcessId",
             "extension UI does not select the active same-process window as its owner")
