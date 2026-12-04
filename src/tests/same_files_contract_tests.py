@@ -3,6 +3,7 @@
 # | Date | Summary | Reason | Ticket | Model |
 # | 2026-12-04 | Require storage-only scan data and shutdown-aware cancellation. | Temp workspace races broke scans, and a long hash kept shutdown waiting. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Exercise the scanner's own Salamatrix storage writer. | Parent-scope callbacks failed after scan startup and were masked by the test mock. | | OpenAI GPT-6 Luna Pro |
+# | 2026-12-04 | Refresh Same Files after a scan instead of during it. | Concurrent refresh workers closed the scan progress and raced package operation state. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Keep long-running scan actions off the panel callback thread. | Refreshing actions run their runtime pump synchronously and freeze the UI during hashing. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-03 | Require one reusable checksum session for all candidates. | Reinitializing providers and buffers for each same-size file slowed scans down. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Verify streamed listing and unknown-total scan progress. | Large directories must update the user during a single-pass enumeration. | | openai/gpt-6-luna-pro |
@@ -110,8 +111,8 @@ def main():
     stop = next(item for item in actions if item.get("id") == "stopScan")
     if stop.get("cancelStorageKey") != "scan.cancel":
         fail("Stop search must signal the active scan directly through Salamatrix storage")
-    if int(file_system.get("refreshIntervalMs", 0)) <= 0:
-        fail("the duplicate panel must periodically refresh while its background scan runs")
+    if int(file_system.get("refreshIntervalMs", 0)) != 0:
+        fail("Same Files must not start background list workers while its scan owns progress")
 
     main_script = (EXTENSION / "main.ps1").read_text(encoding="utf-8")
     require(main_script, "folderpicker", "the folder dialog must use the Salamatrix folder picker")
@@ -133,6 +134,10 @@ def main():
             "the scanner must receive the Salamatrix storage object directly")
     require(main_script, "& $scanPath @scanArguments",
             "the panel action must invoke the storage-backed scanner")
+    require(main_script, "function Request-SameFilesRefresh",
+            "the result panel must refresh after the scan dialog closes")
+    require(main_script, "$fileOperations.Refresh()",
+            "scan results must be published after completion without concurrent polling")
     require(main_script, "@('SHA256', 'SHA512')",
             "Same Files must request both full-content digests")
     require(main_script, "cancelStorageKey = 'scan.cancel'",

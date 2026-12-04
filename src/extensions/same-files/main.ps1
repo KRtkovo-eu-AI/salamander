@@ -12,6 +12,7 @@
 # | 2026-12-03 | Open a native folder dialog and read the other panel. | The prompt row opened Explorer, and Scan other panel ignored a disk folder. | | Grok 4.7 |
 # | 2026-12-03 | Browse duplicate files from a Salamatrix panel. | Folder search, Explorer, and delete keep the Same Files rules. | | Grok 4.7 |
 # | 2026-12-04 | Keep scanner storage writes inside the scan script. | Parent-scope callbacks could not resolve main-script functions after scan startup. | | OpenAI GPT-6 Luna Pro |
+# | 2026-12-04 | Refresh results once the background scan is done. | Periodic list executions raced the scan's native progress dialog and froze the host. | | OpenAI GPT-6 Luna Pro |
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
@@ -872,6 +873,13 @@ function Show-SameFilesMessage {
     [void]$Salamander.ui.MessageBox($Message, [string]$Text.errorTitle, 'OK', $Icon)
 }
 
+function Request-SameFilesRefresh {
+    try {
+        $fileOperations = Get-ObjectProperty $Salamander 'file_operations'
+        if ($null -ne $fileOperations) { [void]$fileOperations.Refresh() }
+    } catch { }
+}
+
 function ConvertTo-ProgressInt {
     param([long]$Value)
     if ($Value -lt 0) { return 0 }
@@ -1241,6 +1249,7 @@ function Wait-ForDuplicateSearch {
         if ($cancelled) {
             Show-SameFilesMessage $Text ([string]$Text.scanCancelled) 'Information'
             Clear-ScanTransientData
+            Request-SameFilesRefresh
             return
         }
     }
@@ -1280,7 +1289,10 @@ function Wait-ForDuplicateSearch {
         if ([string]::IsNullOrWhiteSpace($detail)) { $detail = [string]$Text.scanCancelled }
         Show-SameFilesMessage $Text (Format-Text ([string]$Text.scanFailed) @($detail)) 'Error'
     }
-    if ($state -ne 'running') { Clear-ScanTransientData }
+    if ($state -ne 'running') {
+        Clear-ScanTransientData
+        Request-SameFilesRefresh
+    }
 }
 
 function Start-DuplicateSearch {

@@ -4260,6 +4260,16 @@ def main() -> int:
         r"session->Stop\(\)",
         "an active one-shot extension command must stop during package shutdown")
     require(
+        execute_command,
+        r'backgroundFileSystemListing\s*=\s*_stricmp\(commandId,\s*"salamatrix\.fileSystem\.list"\).*?'
+        r'if \(!backgroundFileSystemListing\)\s*\{\s*'
+        r'package->Operations = operations;\s*ReleaseProgress\(package\);\s*\}.*?'
+        r'const bool zipProgressOpen = !backgroundFileSystemListing.*?'
+        r'const bool operationOpen = !backgroundFileSystemListing.*?'
+        r'if \(!backgroundFileSystemListing\)\s*\{\s*'
+        r'ReleaseProgress\(package\);\s*package->Operations = NULL;\s*\}',
+        "background file-system refresh must not close or overwrite a concurrent action's progress context")
+    require(
         packages,
         r"BOOL ChecksumProgressCancelled\(.*?PackageStopping.*?"
         r"InterlockedCompareExchange\(context->PackageStopping.*?"

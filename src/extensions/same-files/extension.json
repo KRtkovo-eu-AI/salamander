@@ -101,7 +101,7 @@
     "deleteHandler": "deleteDuplicates",
     "icon": "icon.svg",
     "iconDark": "icon-dark.svg",
-    "refreshIntervalMs": 2000,
+    "refreshIntervalMs": 0,
     "refreshDepth": 0,
     "columns": [
       {"id": "size", "name": "Size", "description": "Length of one copy", "width": 90, "numeric": true, "size": true},

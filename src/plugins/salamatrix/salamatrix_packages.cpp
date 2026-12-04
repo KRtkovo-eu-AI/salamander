@@ -4708,6 +4708,12 @@ BOOL PackageManager::ExecuteCommand(
     if (InterlockedCompareExchange(&ShuttingDown, FALSE, FALSE) != FALSE ||
         InterlockedCompareExchange(&package->Stopping, FALSE, FALSE) != FALSE)
         return FALSE;
+    // File-system listings run on a separate refresh thread while actions can
+    // be showing a native progress dialog. They do not own package-level
+    // operation state, so starting or finishing a listing must not release or
+    // overwrite the active action's progress, checksum, or operation context.
+    const BOOL backgroundFileSystemListing =
+        _stricmp(commandId, "salamatrix.fileSystem.list") == 0;
     Runtime::IRuntimeAdapter* adapter = Runtimes->FindAdapter(
         package->Manifest.RuntimeId.c_str(), package->Manifest.MinimumRuntimeVersion);
     if (adapter == NULL || !adapter->IsAvailable())
@@ -4727,7 +4733,8 @@ BOOL PackageManager::ExecuteCommand(
                 Automation::GeneratedScriptResult compatibilityResult;
                 BOOL executed = scriptRunner->ExecuteGenerated(
                     &compatibilityRequest, &compatibilityResult);
-                package->Operations = NULL;
+                if (!backgroundFileSystemListing)
+                    package->Operations = NULL;
                 if (executed)
                     return TRUE;
             }
@@ -4746,8 +4753,11 @@ BOOL PackageManager::ExecuteCommand(
                     Runtime::RuntimeExecutionFlagOneShotWorker;
     request.HostDispatch = HostDispatch;
     request.HostDispatchContext = package;
-    package->Operations = operations;
-    ReleaseProgress(package);
+    if (!backgroundFileSystemListing)
+    {
+        package->Operations = operations;
+        ReleaseProgress(package);
+    }
     Runtime::IRuntimeSession* session = NULL;
     if (!adapter->StartPersistent(&request, &session) || session == NULL)
     {
@@ -4756,7 +4766,8 @@ BOOL PackageManager::ExecuteCommand(
         if (adapterDescriptor == NULL ||
             (adapterDescriptor->Flags & Runtime::RuntimeAdapterFlagCompatibility) == 0)
         {
-            package->Operations = NULL;
+            if (!backgroundFileSystemListing)
+                package->Operations = NULL;
             return FALSE;
         }
         Automation::IScriptRunner* scriptRunner = QueryScriptRunner(General);
@@ -4772,10 +4783,12 @@ BOOL PackageManager::ExecuteCommand(
             Automation::GeneratedScriptResult compatibilityResult;
             BOOL executed = scriptRunner->ExecuteGenerated(
                 &compatibilityRequest, &compatibilityResult);
-            package->Operations = NULL;
+            if (!backgroundFileSystemListing)
+                package->Operations = NULL;
             return executed;
         }
-        package->Operations = NULL;
+        if (!backgroundFileSystemListing)
+            package->Operations = NULL;
         return FALSE;
     }
 
@@ -4791,8 +4804,10 @@ BOOL PackageManager::ExecuteCommand(
             session->Stop();
             break;
         }
-        const bool zipProgressOpen = package->Progress != NULL && package->Progress->IsOpen();
-        const bool operationOpen = package->OperationProgress != NULL;
+        const bool zipProgressOpen = !backgroundFileSystemListing &&
+                                     package->Progress != NULL && package->Progress->IsOpen();
+        const bool operationOpen = !backgroundFileSystemListing &&
+                                   package->OperationProgress != NULL;
         const ULONGLONG limit = zipProgressOpen ? 60ULL * 60ULL * 1000ULL
                                                 : static_cast<ULONGLONG>(request.TimeoutMs);
         if (!operationOpen && GetTickCount64() - startedAt >= limit)
@@ -4820,8 +4835,11 @@ BOOL PackageManager::ExecuteCommand(
     DWORD exitCode = 1;
     BOOL succeeded = session->GetExitCode(&exitCode) && exitCode == 0;
     session->Release();
-    ReleaseProgress(package);
-    package->Operations = NULL;
+    if (!backgroundFileSystemListing)
+    {
+        ReleaseProgress(package);
+        package->Operations = NULL;
+    }
     return succeeded;
 }
 
