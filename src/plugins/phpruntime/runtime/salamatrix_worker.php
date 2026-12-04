@@ -108,7 +108,7 @@ class SalamatrixChecksum {
     public function hashFile($path, $algorithms = array('SHA256'), $options = array()) {
         if (!is_array($algorithms)) $algorithms = array((string)$algorithms);
         $arguments = array('path' => (string)$path, 'algorithms' => array_values(array_map('strval', $algorithms)));
-        if (is_array($options)) foreach (array('operation', 'status', 'target', 'totalDone', 'totalSize', 'cancelPath') as $key)
+        if (is_array($options)) foreach (array('operation', 'status', 'target', 'totalDone', 'totalSize', 'cancelPath', 'cancelStorageKey') as $key)
             if (array_key_exists($key, $options)) $arguments[$key] = $options[$key];
         return $this->client->call('salamander.checksum.hashFile', $arguments);
     }
@@ -119,7 +119,7 @@ class SalamatrixChecksum {
     }
     public function hashFileWithSession($hasherId, $path, $options = array()) {
         $arguments = array('hasherId' => (string)$hasherId, 'path' => (string)$path);
-        if (is_array($options)) foreach (array('operation', 'status', 'target', 'totalDone', 'totalSize', 'cancelPath') as $key)
+        if (is_array($options)) foreach (array('operation', 'status', 'target', 'totalDone', 'totalSize', 'cancelPath', 'cancelStorageKey') as $key)
             if (array_key_exists($key, $options)) $arguments[$key] = $options[$key];
         return $this->client->call('salamander.checksum.hashFileWithSession', $arguments);
     }

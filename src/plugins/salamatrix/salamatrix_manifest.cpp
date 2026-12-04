@@ -1671,6 +1671,7 @@ bool CExtensionManifest::Parse(
                         !ReadString(actionValue, "title", !action.Separator, action.Title, error) ||
                         !ReadString(actionValue, "handler", !action.Separator, action.Handler, error) ||
                         !ReadString(actionValue, "itemIdPrefix", false, action.ItemIdPrefix, error) ||
+                        !ReadString(actionValue, "cancelStorageKey", false, action.CancelStorageKey, error) ||
                         !ReadBoolean(actionValue, "default", false, action.Default, error) ||
                         !ReadBoolean(actionValue, "refresh", true, action.Refresh, error) ||
                         !ReadBoolean(actionValue, "panelMenu", false, action.PanelMenu, error))
@@ -1678,15 +1679,35 @@ bool CExtensionManifest::Parse(
                     if (action.Separator)
                     {
                         if (!action.Id.empty() || !action.Title.empty() ||
-                            !action.Handler.empty() || action.Default)
-                            return SetValidationError(error, "File-system action separators cannot declare id, title, handler, or default");
+                            !action.Handler.empty() || !action.CancelStorageKey.empty() || action.Default)
+                            return SetValidationError(error, "File-system action separators cannot declare id, title, handler, cancellation key, or default");
                         fileSystem.Actions.push_back(action);
                         continue;
                     }
                     if (!IsIdentifier(action.Id) || !IsIdentifier(action.Handler) ||
                         action.Title.empty() || action.Title.size() > 255 ||
-                        action.ItemIdPrefix.size() > 255)
-                        return SetValidationError(error, "File-system action ids, handlers, and titles are invalid");
+                        action.ItemIdPrefix.size() > 255 ||
+                        (!action.CancelStorageKey.empty() &&
+                         !IsIdentifier(action.CancelStorageKey)))
+                        return SetValidationError(error, "File-system action ids, handlers, titles, or cancellation keys are invalid");
+                    if (!action.CancelStorageKey.empty() && CapabilitiesDeclared)
+                    {
+                        bool hasStorageCapability = false;
+                        for (size_t capabilityIndex = 0;
+                             capabilityIndex < Capabilities.size(); ++capabilityIndex)
+                        {
+                            if (_stricmp(Capabilities[capabilityIndex].c_str(), "storage") == 0 ||
+                                _stricmp(Capabilities[capabilityIndex].c_str(), "*") == 0)
+                            {
+                                hasStorageCapability = true;
+                                break;
+                            }
+                        }
+                        if (!hasStorageCapability)
+                            return SetValidationError(
+                                error,
+                                "File-system action cancellation keys require the storage capability");
+                    }
                     if (action.Default && hasDefault)
                         return SetValidationError(error, "File system may declare only one default action");
                     hasDefault = hasDefault || action.Default;

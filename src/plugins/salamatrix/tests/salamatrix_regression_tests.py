@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-04 | Stop active one-shot workers and hashes during shutdown. | A long extension action kept Salamander waiting for the package execution to finish. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Run synchronous provider callbacks dispatched through SendMessage. | InSendMessage() rejects the synchronous bridge before its callback runs. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Require a private, non-reentrant provider main-thread dispatch. | The shared WM_APP+421 id crashed Same Files hashing. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require safe Salamatrix FS plugin-data teardown. | A released panel plugin-data object must not be dereferenced after refresh. | | openai/gpt-6-luna-pro |
@@ -4218,7 +4219,7 @@ def main() -> int:
         "src/plugins/luaruntime/runtime/salamatrix_worker.lua":
             (r"hash_file", "local checksum = {}", "local icons = {}"),
     }
-    checksum_options = ("operation", "status", "target", "totalDone", "totalSize", "cancelPath")
+    checksum_options = ("operation", "status", "target", "totalDone", "totalSize", "cancelPath", "cancelStorageKey")
     checksum_session_methods = ("createHasher", "hashFileWithSession", "destroyHasher")
     for relative, (method, start_marker, end_marker) in checksum_workers.items():
         worker = read(relative)
@@ -4238,6 +4239,37 @@ def main() -> int:
                     relative + " does not expose reusable checksum session method " + session_method)
 
     packages = read("src/plugins/salamatrix/salamatrix_packages.cpp")
+    manifest_cpp = read("src/plugins/salamatrix/salamatrix_manifest.cpp")
+    require(
+        manifest_cpp,
+        r"ReadString\(actionValue, \"cancelStorageKey\", false, action\.CancelStorageKey.*?"
+        r"IsIdentifier\(action\.CancelStorageKey\)",
+        "file-system cancel keys must be parsed and validated in the manifest")
+    file_system_action = cpp_function(
+        packages, "BOOL PackageManager::ExecuteFileSystemAction(")
+    require(
+        file_system_action,
+        r"!action\.CancelStorageKey\.empty\(\).*?ManifestAllowsCapability\(.*?"
+        r"\"storage\".*?Storage->SetBoolean\(",
+        "manifest cancellation actions must signal storage without starting another runtime")
+    execute_command = cpp_function(packages, "BOOL PackageManager::ExecuteCommand(")
+    require(
+        execute_command,
+        r"InterlockedCompareExchange\(&ShuttingDown,\s*FALSE,\s*FALSE\).*?"
+        r"InterlockedCompareExchange\(&package->Stopping,\s*FALSE,\s*FALSE\).*?"
+        r"session->Stop\(\)",
+        "an active one-shot extension command must stop during package shutdown")
+    require(
+        packages,
+        r"BOOL ChecksumProgressCancelled\(.*?PackageStopping.*?"
+        r"InterlockedCompareExchange\(context->PackageStopping.*?"
+        r"ChecksumProgressStorageFlag\(context, context->CancelStorageKey\)",
+        "checksum callbacks must observe shutdown and storage cancellation")
+    require(
+        packages,
+        r"hasStorageCapability = ManifestAllowsCapability\(\s*package->Manifest,\s*\"storage\"\s*\).*?"
+        r"cancelStorageKey.*?ConfigureChecksumProgress\(",
+        "checksum cancellation storage must respect the extension storage capability")
     require(packages,
             r"backgroundChecksumHash\s*=\s*method == \"salamander\.checksum\.hashFile\"\s*\|\|\s*method == \"salamander\.checksum\.hashFileWithSession\"",
             "checksum requests are still marshalled synchronously through the UI thread")

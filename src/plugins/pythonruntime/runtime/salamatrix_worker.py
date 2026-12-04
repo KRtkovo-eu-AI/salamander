@@ -323,7 +323,7 @@ class _Checksum:
         else:
             values = [str(name) for name in algorithms]
         payload: dict[str, Any] = {"path": str(path), "algorithms": values}
-        for key in ("operation", "status", "target", "totalDone", "totalSize", "cancelPath"):
+        for key in ("operation", "status", "target", "totalDone", "totalSize", "cancelPath", "cancelStorageKey"):
             if key in options:
                 payload[key] = options[key]
         return self._transport.call("salamander.checksum.hashFile", **payload)
@@ -344,7 +344,7 @@ class _Checksum:
                                **options: Any) -> dict:
         payload: dict[str, Any] = {
             "hasherId": str(hasher_id), "path": str(path)}
-        for key in ("operation", "status", "target", "totalDone", "totalSize", "cancelPath"):
+        for key in ("operation", "status", "target", "totalDone", "totalSize", "cancelPath", "cancelStorageKey"):
             if key in options:
                 payload[key] = options[key]
         return self._transport.call(

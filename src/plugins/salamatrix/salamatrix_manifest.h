@@ -116,6 +116,7 @@ struct CExtensionManifestFileSystem
         std::string Title;
         std::string Handler;
         std::string ItemIdPrefix;
+        std::string CancelStorageKey;
         bool Default;
         bool Separator;
         bool Refresh;

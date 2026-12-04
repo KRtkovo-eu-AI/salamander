@@ -1,16 +1,18 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-04 | Keep all scan state in Salamatrix storage. | Temp workspace files could disappear between async actions and left scan data outside the extension store. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-03 | Stream directory listing in bounded batches and throttle progress polling. | Large directories retained every entry and triggered per-file UI updates while totals were unknown. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Compare full-file SHA-256 and SHA-512 in one read pass. | Avoid edge sampling and repeated reads while rejecting same-size non-matches. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Sample both file edges before full SHA-256 verification. | Shared headers alone sent many unrelated same-size files through full hashing. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Hash a short sample before reading a whole file. | A full SHA-256 and a fresh buffer made every file look stuck. | | Grok 4.7 |
 # | 2026-12-03 | Report the current file and honor pause. | The copy dialog needs the file name, both bars, and a pause the scanner waits on. | | Grok 4.7 |
-# | 2026-12-03 | Keep the status file writable while the panel reads it. | A sharing failure on status.json cancelled the whole search. | | Grok 4.7 |
 # | 2026-12-03 | Compare two folders as well as one. | A second folder means files that occur in both trees, not only copies inside one folder. | | Grok 4.7 |
 # | 2026-12-03 | Find duplicate files by size and SHA-256. | A folder search has to keep running after the panel script returns. | | Grok 4.7 |
 param(
-    [Parameter(Mandatory = $true)][string]$DataDir,
+    [Parameter(Mandatory = $true)][object]$Storage,
+    [Parameter(Mandatory = $true)][scriptblock]$StorageWriteText,
+    [Parameter(Mandatory = $true)][scriptblock]$StorageRemoveText,
     [object]$Progress = $null,
     [scriptblock]$HashProvider = $null,
     [string]$ProgressOperation = 'Searching for duplicate files',
@@ -57,36 +59,6 @@ function Get-IdentityPath {
     $stored = ConvertTo-StoredPath $Path
     if ($stored.Length -gt 3) { return $stored.TrimEnd('\') }
     return $stored
-}
-
-function Write-AtomicText {
-    param([string]$Path, [string]$Text)
-    $directory = [IO.Path]::GetDirectoryName($Path)
-    if (-not [IO.Directory]::Exists($directory)) {
-        [void][IO.Directory]::CreateDirectory($directory)
-    }
-    $encoding = New-Object Text.UTF8Encoding $false
-    $bytes = $encoding.GetBytes([string]$Text)
-    $last = $null
-    for ($attempt = 0; $attempt -lt 8; $attempt++) {
-        $stream = $null
-        try {
-            $stream = New-Object IO.FileStream(
-                $Path,
-                [IO.FileMode]::Create,
-                [IO.FileAccess]::Write,
-                [IO.FileShare]::ReadWrite)
-            $stream.Write($bytes, 0, $bytes.Length)
-            $stream.Flush()
-            return
-        } catch {
-            $last = $_
-            Start-Sleep -Milliseconds (25 * ($attempt + 1))
-        } finally {
-            if ($null -ne $stream) { $stream.Dispose() }
-        }
-    }
-    if ($null -ne $last) { throw $last }
 }
 
 function Get-IoKind {
@@ -152,13 +124,12 @@ function Write-OmittedDocument {
     $json = '{"deniedDirectories":' + (ConvertTo-JsonStringList $script:DeniedDirectories) +
         ',"deniedFiles":' + (ConvertTo-JsonStringList $script:DeniedFiles) +
         ',"lockedFiles":' + (ConvertTo-JsonStringList $script:LockedFiles) + '}'
-    Write-AtomicText (Join-Path $script:DataDirectory 'omitted.json') $json
+    & $script:StorageWriteText 'omitted' $json
 }
 
 function Remove-RecoveryCatalog {
-    foreach ($name in @('hashes.txt', 'singles.txt')) {
-        $path = Join-Path $script:DataDirectory $name
-        try { if ([IO.File]::Exists($path)) { [IO.File]::Delete($path) } } catch {}
+    foreach ($name in @('hashes', 'singles')) {
+        try { & $script:StorageRemoveText $name } catch {}
     }
 }
 
@@ -191,7 +162,7 @@ function Write-RecoveryFiles {
             }
         }
     }
-    Write-AtomicText (Join-Path $script:DataDirectory 'hashes.txt') (
+    & $script:StorageWriteText 'hashes' (
         [string]::Join("`n", $lines.ToArray()))
     $singleLines = New-Object System.Collections.Generic.List[string]
     foreach ($table in @($FirstSizes, $SecondSizes)) {
@@ -206,7 +177,7 @@ function Write-RecoveryFiles {
             }
         }
     }
-    Write-AtomicText (Join-Path $script:DataDirectory 'singles.txt') (
+    & $script:StorageWriteText 'singles' (
         [string]::Join("`n", $singleLines.ToArray()))
 }
 
@@ -217,21 +188,20 @@ function Update-ScanControl {
     if ($elapsed -lt 0) { $elapsed = 1000 }
     if (-not $Force -and $script:ControlTick -ne 0 -and $elapsed -lt 100) { return }
     $script:ControlTick = $now
-    $directory = [string]$script:DataDirectory
-    $script:CancelCached = [IO.File]::Exists((Join-Path $directory 'cancel.flag'))
-    $script:PauseCached = [IO.File]::Exists((Join-Path $directory 'pause.flag'))
+    $script:CancelCached = [bool]$script:Storage.Get('scan.cancel', $false)
+    $storedPause = [bool]$script:Storage.Get('scan.pause', $false)
     if ($null -ne $script:Progress) {
         try {
             if ([bool]$script:Progress.IsCancelled()) { $script:CancelCached = $true }
         } catch { }
         try {
-            if ([bool]$script:Progress.IsPaused()) { $script:PauseCached = $true }
-            elseif ([IO.File]::Exists((Join-Path $directory 'pause.flag'))) {
-                [IO.File]::Delete((Join-Path $directory 'pause.flag'))
-                $script:PauseCached = $false
+            $progressPaused = [bool]$script:Progress.IsPaused()
+            if ($progressPaused -ne $storedPause) {
+                $script:Storage.Set('scan.pause', $progressPaused)
             }
+            $script:PauseCached = $progressPaused
         } catch { }
-    }
+    } else { $script:PauseCached = $storedPause }
 }
 
 function Test-ScanCancelled {
@@ -484,8 +454,7 @@ function Write-ScanStatus {
         pid = $PID
         message = $message
     }
-    Write-AtomicText (Join-Path $script:DataDirectory 'status.json') (
-        $payload | ConvertTo-Json -Compress)
+    $script:Storage.Set('scan.status', ($payload | ConvertTo-Json -Compress))
 }
 
 function Update-ScanProgress {
@@ -556,7 +525,7 @@ function Write-DuplicateGroups {
     }
     $json = '{"root":' + $rootJson + ',"groups":[' +
         [string]::Join(',', $items.ToArray()) + ']}'
-    Write-AtomicText (Join-Path $script:DataDirectory 'groups.json') $json
+    & $script:StorageWriteText 'groups' $json
 }
 
 function Add-ResultGroup {
@@ -988,8 +957,11 @@ function Get-ScanRoots {
 }
 
 function Invoke-DuplicateScan {
-    $requestPath = Join-Path $script:DataDirectory 'request.json'
-    $request = Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $requestText = [string]$script:Storage.Get('scan.request', '')
+    if ([string]::IsNullOrWhiteSpace($requestText)) {
+        throw 'The scan request is missing from Salamatrix storage.'
+    }
+    $request = $requestText | ConvertFrom-Json
     $script:RequestedRoots = $null
     Get-ScanRoots $request
     $roots = $script:RequestedRoots
@@ -1107,7 +1079,10 @@ function Invoke-DuplicateScan {
     }
 }
 
-$script:DataDirectory = [IO.Path]::GetFullPath($DataDir)
+if ($null -eq $Storage) { throw 'Salamatrix storage is unavailable.' }
+$script:Storage = $Storage
+$script:StorageWriteText = $StorageWriteText
+$script:StorageRemoveText = $StorageRemoveText
 $script:ScanRoot = ''
 $script:CurrentPath = ''
 $script:FileDone = [int64]0

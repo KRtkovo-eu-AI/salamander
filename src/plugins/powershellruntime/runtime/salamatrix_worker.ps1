@@ -700,7 +700,7 @@ $checksum | Add-Member ScriptMethod HashFile {
     param([string]$Path, [string[]]$Algorithms = @('SHA256'), [hashtable]$Options = $null)
     $arguments = @{ path = $Path; algorithms = @($Algorithms) }
     if ($null -ne $Options) {
-        foreach ($name in @('operation', 'status', 'target', 'totalDone', 'totalSize', 'cancelPath')) {
+        foreach ($name in @('operation', 'status', 'target', 'totalDone', 'totalSize', 'cancelPath', 'cancelStorageKey')) {
             if ($Options.ContainsKey($name)) { $arguments[$name] = $Options[$name] }
         }
     }
@@ -714,7 +714,7 @@ $checksum | Add-Member ScriptMethod HashFileWithSession {
     param([string]$HasherId, [string]$Path, [hashtable]$Options = $null)
     $arguments = @{ hasherId = [string]$HasherId; path = $Path }
     if ($null -ne $Options) {
-        foreach ($name in @('operation', 'status', 'target', 'totalDone', 'totalSize', 'cancelPath')) {
+        foreach ($name in @('operation', 'status', 'target', 'totalDone', 'totalSize', 'cancelPath', 'cancelStorageKey')) {
             if ($Options.ContainsKey($name)) { $arguments[$name] = $Options[$name] }
         }
     }

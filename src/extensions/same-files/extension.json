@@ -112,7 +112,7 @@
     "actions": [
       {"id": "scanFolder", "title": "Choose folders...", "handler": "scanFolder", "refresh": false, "panelMenu": true},
       {"id": "scanOther", "title": "Scan other panel", "handler": "scanOther", "refresh": false, "panelMenu": true},
-      {"id": "stopScan", "title": "Stop search", "handler": "stopScan", "refresh": true, "panelMenu": true},
+      {"id": "stopScan", "title": "Stop search", "handler": "stopScan", "cancelStorageKey": "scan.cancel", "refresh": true, "panelMenu": true},
       {"separator": true},
       {"id": "showLocation", "title": "Show in Explorer", "handler": "showLocation", "default": true, "refresh": true},
       {"id": "preview", "title": "Preview", "handler": "previewFile", "refresh": false},

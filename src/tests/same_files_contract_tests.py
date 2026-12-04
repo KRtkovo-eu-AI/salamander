@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-04 | Require storage-only scan data and shutdown-aware cancellation. | Temp workspace races broke scans, and a long hash kept shutdown waiting. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Keep long-running scan actions off the panel callback thread. | Refreshing actions run their runtime pump synchronously and freeze the UI during hashing. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-03 | Require one reusable checksum session for all candidates. | Reinitializing providers and buffers for each same-size file slowed scans down. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Verify streamed listing and unknown-total scan progress. | Large directories must update the user during a single-pass enumeration. | | openai/gpt-6-luna-pro |
@@ -11,10 +12,9 @@
 # | 2026-12-03 | Require the copy progress dialog for a duplicate search. | The scan must show the current file, both bars, and pause. | | Grok 4.7 |
 # | 2026-12-03 | Require Salamatrix storage for the saved search. | The result must not stay in a private AppData folder. | | Grok 4.7 |
 # | 2026-12-03 | Require the Salamatrix file operation and file icon. | Delete and panel icons must use the framework features other extensions already use. | | Grok 4.7 |
-# | 2026-12-03 | Guard file progress, shared status writes, and protected reads. | A scan must stay visible and must not fail because the panel is reading its status. | | Grok 4.7 |
+# | 2026-12-03 | Guard file progress and protected reads. | A scan must stay visible while reading protected files. | | Grok 4.7 |
 # | 2026-12-03 | Guard the Same Files folder dialog and two-folder compare. | A prompt row opened Explorer, and the other panel was reported as not a disk folder. | | Grok 4.7 |
 """Same Files asks for folders in a Salamatrix dialog and compares two trees."""
-import ctypes
 import hashlib
 import json
 import subprocess
@@ -53,10 +53,34 @@ def function_source(text, name):
     return text[start:next_function]
 
 
-def forbid_status_delete(text):
-    writer = function_source(text, "Write-AtomicText")
-    if "[IO.File]::Delete" in writer or "[IO.File]::Replace" in writer:
-        fail("the status writer must not delete or replace a file a reader may hold")
+def require_storage_only_scan(main_script, scan_script):
+    forbidden = (
+        "GetTempPath", "LOCALAPPDATA", "same-files-", "DataDir", "DataDirectory",
+        "request.json", "status.json", "groups.json", "omitted.json", "hashes.txt",
+        "singles.txt", "pause.flag", "cancel.flag", "Write-AtomicText",
+        "Read-SharedText",
+    )
+    for marker in forbidden:
+        if marker in main_script or marker in scan_script:
+            fail(f"Same Files scan state must not use a temp-file artifact: {marker}")
+    if "[IO.File]::WriteAllText" in scan_script or "[IO.Directory]::CreateDirectory" in scan_script:
+        fail("the scanner must not write its working state to the filesystem")
+    require(main_script, "function Write-StoredText",
+            "scan results must use chunked Salamatrix storage")
+    require(main_script, "function Remove-StoredText",
+            "stale scan chunks must be reclaimed from Salamatrix storage")
+    require(main_script, "$maxChunks = 200",
+            "chunked scan data must leave room under Salamatrix's 1024-key limit")
+    for key in ("scan.request", "scan.status", "scan.cancel", "scan.pause"):
+        require(main_script, key, f"{key} must be stored by Salamatrix")
+    require(scan_script, "$script:Storage.Get('scan.request'",
+            "the scan request must be read from Salamatrix storage")
+    require(scan_script, "$script:Storage.Set('scan.status'",
+            "live scan status must be written to Salamatrix storage")
+    require(scan_script, "$script:Storage.Get('scan.cancel'",
+            "the scanner must poll its storage cancellation flag")
+    require(scan_script, "$script:Storage.Get('scan.pause'",
+            "the scanner must poll its storage pause flag")
 
 
 def main():
@@ -76,6 +100,9 @@ def main():
     for long_running_action in (scan, scan_other):
         if long_running_action.get("refresh") is not False:
             fail("folder scans must run asynchronously instead of blocking the panel callback")
+    stop = next(item for item in actions if item.get("id") == "stopScan")
+    if stop.get("cancelStorageKey") != "scan.cancel":
+        fail("Stop search must signal the active scan directly through Salamatrix storage")
     if int(file_system.get("refreshIntervalMs", 0)) <= 0:
         fail("the duplicate panel must periodically refresh while its background scan runs")
 
@@ -97,10 +124,10 @@ def main():
             "Same Files must pass the checksum provider into its scanner")
     require(main_script, "@('SHA256', 'SHA512')",
             "Same Files must request both full-content digests")
-    require(main_script, "cancelPath = $cancelPath",
-            "the native hash worker must observe the Same Files stop flag")
-    require(main_script, "pause.flag",
-            "pause in the progress dialog must reach the scanner")
+    require(main_script, "cancelStorageKey = 'scan.cancel'",
+            "the native hash worker must observe the Salamatrix stop flag")
+    require(main_script, "scan.pause",
+            "pause in the progress dialog must reach the scanner through storage")
     require(main_script, "if ($null -eq $Progress) { return $true }",
             "a missing progress dialog must not block the panel")
     require(main_script, "BeginElevatedRead",
@@ -115,10 +142,7 @@ def main():
         fail("Same Files must keep its result in Salamatrix storage")
     require(main_script, "function Write-StoredText",
             "the saved search must use Salamatrix storage")
-    require(main_script, "GetTempPath",
-            "the scanner scratch folder must be temporary")
-    if "Get-SameFilesDirectory" in main_script:
-        fail("Same Files must not keep a private AppData directory")
+    require_storage_only_scan(main_script, (EXTENSION / "scan.ps1").read_text(encoding="utf-8"))
     require(main_script, "file_operations",
             "delete must use the Salamatrix file operation")
     require(main_script, "DeletePaths",
@@ -141,18 +165,17 @@ def main():
             "duplicate rows must pass lookup PNGs through the filesystem item field")
     require(main_script, "maxBatchBytes = 700 * 1024",
             "PNG-bearing duplicate rows must keep host frames below the protocol limit")
-    forbid_status_delete(main_script)
-
     scan_script = (EXTENSION / "scan.ps1").read_text(encoding="utf-8")
     require(scan_script, "$secondSizes", "two folders are compared separately from one folder")
     require(scan_script, "secondHashes", "a compare keeps only content that exists in both folders")
     require(scan_script, ',"sha256":',
             "recovery rows must keep the SHA-256 lookup key alongside the dual-hash key")
-    writer = function_source(scan_script, "Write-AtomicText")
-    require(writer, "[IO.FileShare]::ReadWrite",
-            "the scanner status writer must allow the panel to read concurrently")
-    require(scan_script, "pause.flag",
+    require(scan_script, "StorageWriteText",
+            "groups, omitted files, and recovery catalogs must use Salamatrix storage")
+    require(scan_script, "scan.pause",
             "the scanner must wait while the progress dialog is paused")
+    require(scan_script, "scan.cancel",
+            "the scanner must stop when the storage cancellation flag is set")
     pause_wait = function_source(scan_script, "Wait-IfScanPaused")
     require(pause_wait, "Update-ScanControl $false",
             "the scanner must use cached pause and cancel state between control polls")
@@ -163,7 +186,7 @@ def main():
     require(scan_script, "$script:HashProvider",
             "the scanner must accept the Salamatrix checksum provider")
     require(scan_script, "Get-ScanOperationText",
-            "the status file and operation dialog must identify the active scan phase")
+            "the storage status and operation dialog must identify the active scan phase")
     require(scan_script, "$script:HashBuffer",
             "the scanner must reuse one hash buffer")
     require(scan_script, "$script:Sha256Algorithm",
@@ -228,7 +251,6 @@ def main():
             "recovery must look up existing dual-hash groups by their SHA-256 digest")
     require(repair, "Get-ContentSha256 $row",
             "recovery catalogs must expose the primary SHA-256 lookup digest")
-    forbid_status_delete(scan_script)
     listing = function_source(main_script, "Show-DuplicateListing")
     rows = function_source(main_script, "Add-ListedDuplicateFiles")
     if "-Directory $true" in listing:
@@ -281,16 +303,15 @@ def main():
         shared.mkdir()
         (shared / "same.txt").write_bytes(b"hello")
         (shared / "pair.txt").write_bytes(b"hello")
-        status = data / "status.json"
-        status.write_text('{"state":"running"}', encoding="utf-8")
-        kernel32, handle = hold_shared(status)
-        try:
-            run_scan(data, [str(shared)])
-        finally:
-            close_shared(kernel32, handle)
-        held = read_groups(data)
-        if len(held) != 1 or set(names(held[0])) != {"same.txt", "pair.txt"}:
-            fail(f"a shared status file should not stop the scan, got {held}")
+        run_scan(data, [str(shared)])
+        stored = read_groups(data)
+        if len(stored) != 1 or set(names(stored[0])) != {"same.txt", "pair.txt"}:
+            fail(f"the Salamatrix storage scan should keep duplicate results, got {stored}")
+        snapshot = json.loads((data / "storage.json").read_text(encoding="utf-8-sig"))
+        if "scan.request" not in snapshot or "scan.status" not in snapshot:
+            fail("the scan request and status must be present in Salamatrix storage")
+        if "request.json" in snapshot or not any(key.startswith("groups.") for key in snapshot):
+            fail("scan requests and groups must use Salamatrix storage keys, not scratch files")
         prefix = b"P" * 65536
         wide = folder / "wide"
         other = folder / "wide-right"
@@ -387,59 +408,102 @@ def read_groups(data):
     return document["groups"]
 
 
-def hold_shared(path):
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel32.CreateFileW.argtypes = [
-        ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p,
-        ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p,
-    ]
-    kernel32.CreateFileW.restype = ctypes.c_void_p
-    handle = kernel32.CreateFileW(
-        str(path), 0x80000000, 0x1 | 0x2, None, 3, 0x80, None)
-    if not handle or handle == ctypes.c_void_p(-1).value:
-        fail(f"could not hold {path}")
-    return kernel32, handle
-
-
-def close_shared(kernel32, handle):
-    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
-    kernel32.CloseHandle.restype = ctypes.c_int
-    kernel32.CloseHandle(handle)
-
-
 def run_scan(data, roots, progress_log=None):
     request = {"root": roots[0], "roots": roots}
-    (data / "request.json").write_text(json.dumps(request), encoding="utf-8")
-    cancel = data / "cancel.flag"
-    if cancel.exists():
-        cancel.unlink()
-    command = ["powershell.exe", "-NoProfile", "-File", str(EXTENSION / "scan.ps1"),
-               "-DataDir", str(data)]
-    if progress_log is not None:
-        runner = data / "run-with-progress.ps1"
-        runner.write_text(r"""
-param([string]$ScanPath, [string]$DataDir, [string]$LogPath)
-$progress = [pscustomobject]@{ LogPath = $LogPath }
-$progress | Add-Member ScriptMethod IsCancelled { return $false }
-$progress | Add-Member ScriptMethod IsPaused { return $false }
-$progress | Add-Member ScriptMethod Update {
-    param([string]$Source = '', [long]$FileDone = 0, [long]$FileTotal = 0,
-        [long]$TotalDone = 0, [long]$TotalSize = 0, [string]$Operation = '',
-        [string]$Preposition = '', [string]$Target = '', [string]$Status = '')
-    $record = [pscustomobject]@{
-        source = $Source; fileDone = $FileDone; fileTotal = $FileTotal
-        totalDone = $TotalDone; totalSize = $TotalSize; operation = $Operation
-        status = $Status
-    }
-    $encoding = New-Object Text.UTF8Encoding $false
-    [IO.File]::AppendAllText($this.LogPath,
-        ($record | ConvertTo-Json -Compress) + "`n", $encoding)
+    runner = data / "run-with-storage.ps1"
+    runner.write_text(r"""
+param([string]$ScanPath, [string]$DataDir, [string]$RequestJson, [string]$LogPath)
+$storage = [pscustomobject]@{ Values = @{} }
+$storage | Add-Member ScriptMethod Get {
+    param([string]$Key, [object]$Default = $null)
+    if ($this.Values.ContainsKey($Key)) { return $this.Values[$Key] }
+    return $Default
+}
+$storage | Add-Member ScriptMethod Set {
+    param([string]$Key, [object]$Value)
+    [void]($this.Values[$Key] = $Value)
+}
+$storage | Add-Member ScriptMethod Remove {
+    param([string]$Key)
+    [void]$this.Values.Remove($Key)
     return $true
 }
-& $ScanPath -DataDir $DataDir -Progress $progress
+$storage | Add-Member ScriptMethod Keys {
+    $keys = New-Object System.Collections.Generic.List[object]
+    foreach ($key in $this.Values.Keys) {
+        $keys.Add([pscustomobject]@{ key = [string]$key; type = 'string' })
+    }
+    return $keys.ToArray()
+}
+$storage.Set('scan.request', $RequestJson)
+$storage.Set('scan.cancel', $false)
+$storage.Set('scan.pause', $false)
+$writeStoredText = {
+    param([string]$Name, [string]$Text)
+    $encoding = [Text.Encoding]::UTF8
+    $bytes = $encoding.GetBytes($Text)
+    $parts = New-Object System.Collections.Generic.List[string]
+    for ($offset = 0; $offset -lt $bytes.Length; ) {
+        $take = [Math]::Min(12000, $bytes.Length - $offset)
+        while ($take -gt 1 -and ($offset + $take) -lt $bytes.Length -and
+            ($bytes[$offset + $take] -band 0xC0) -eq 0x80) { $take-- }
+        $parts.Add($encoding.GetString($bytes, $offset, $take))
+        $offset += $take
+    }
+    for ($index = 0; $index -lt $parts.Count; $index++) {
+        $storage.Set($Name + '.' + $index.ToString('D3'), $parts[$index])
+    }
+    $storage.Set($Name + '.count', $parts.Count)
+}.GetNewClosure()
+$removeStoredText = {
+    param([string]$Name)
+    foreach ($entry in @($storage.Keys())) {
+        if ([string]$entry.key -like ($Name + '.*')) { [void]$storage.Remove([string]$entry.key) }
+    }
+}.GetNewClosure()
+$progress = $null
+if (-not [string]::IsNullOrWhiteSpace($LogPath)) {
+    $progress = [pscustomobject]@{ LogPath = $LogPath }
+    $progress | Add-Member ScriptMethod IsCancelled { return $false }
+    $progress | Add-Member ScriptMethod IsPaused { return $false }
+    $progress | Add-Member ScriptMethod Update {
+        param([string]$Source = '', [long]$FileDone = 0, [long]$FileTotal = 0,
+            [long]$TotalDone = 0, [long]$TotalSize = 0, [string]$Operation = '',
+            [string]$Preposition = '', [string]$Target = '', [string]$Status = '')
+        $record = [pscustomobject]@{
+            source = $Source; fileDone = $FileDone; fileTotal = $FileTotal
+            totalDone = $TotalDone; totalSize = $TotalSize; operation = $Operation
+            status = $Status
+        }
+        $encoding = New-Object Text.UTF8Encoding $false
+        [IO.File]::AppendAllText($this.LogPath,
+            ($record | ConvertTo-Json -Compress) + "`n", $encoding)
+        return $true
+    }
+}
+& $ScanPath -Storage $storage -StorageWriteText $writeStoredText `
+    -StorageRemoveText $removeStoredText -Progress $progress
+function Read-StoredText([string]$Name) {
+    $count = [int]$storage.Get($Name + '.count', 0)
+    $parts = New-Object System.Collections.Generic.List[string]
+    for ($index = 0; $index -lt $count; $index++) {
+        $parts.Add([string]$storage.Get($Name + '.' + $index.ToString('D3'), ''))
+    }
+    return [string]::Join('', $parts.ToArray())
+}
+$encoding = New-Object Text.UTF8Encoding $false
+[IO.File]::WriteAllText((Join-Path $DataDir 'groups.json'),
+    (Read-StoredText 'groups'), $encoding)
+[IO.File]::WriteAllText((Join-Path $DataDir 'omitted.json'),
+    (Read-StoredText 'omitted'), $encoding)
+[IO.File]::WriteAllText((Join-Path $DataDir 'status.json'),
+    [string]$storage.Get('scan.status', '{}'), $encoding)
+[IO.File]::WriteAllText((Join-Path $DataDir 'storage.json'),
+    ($storage.Values | ConvertTo-Json -Depth 8 -Compress), $encoding)
 """, encoding="utf-8")
-        command = ["powershell.exe", "-NoProfile", "-File", str(runner),
-                   str(EXTENSION / "scan.ps1"), str(data), str(progress_log)]
+    command = ["powershell.exe", "-NoProfile", "-File", str(runner),
+               str(EXTENSION / "scan.ps1"), str(data), json.dumps(request),
+               str(progress_log) if progress_log is not None else ""]
     completed = subprocess.run(
         command,
         cwd=str(EXTENSION),

@@ -527,7 +527,7 @@ function checksum.hash_file(path, algorithms, options)
         values[1] = "SHA256"
     end
     local arguments = {path = tostring(path), algorithms = values}
-    for _, key in ipairs({"operation", "status", "target", "totalDone", "totalSize", "cancelPath"}) do
+    for _, key in ipairs({"operation", "status", "target", "totalDone", "totalSize", "cancelPath", "cancelStorageKey"}) do
         if options[key] ~= nil then arguments[key] = options[key] end
     end
     return host_call("salamander.checksum.hashFile", arguments)
@@ -547,7 +547,7 @@ end
 function checksum.hash_file_with_session(hasher_id, path, options)
     options = options or {}
     local arguments = {hasherId = tostring(hasher_id), path = tostring(path)}
-    for _, key in ipairs({"operation", "status", "target", "totalDone", "totalSize", "cancelPath"}) do
+    for _, key in ipairs({"operation", "status", "target", "totalDone", "totalSize", "cancelPath", "cancelStorageKey"}) do
         if options[key] ~= nil then arguments[key] = options[key] end
     end
     return host_call("salamander.checksum.hashFileWithSession", arguments)

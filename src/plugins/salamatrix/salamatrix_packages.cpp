@@ -4705,6 +4705,9 @@ BOOL PackageManager::ExecuteCommand(
 {
     if (package == NULL || commandId == NULL || Runtimes == NULL)
         return FALSE;
+    if (InterlockedCompareExchange(&ShuttingDown, FALSE, FALSE) != FALSE ||
+        InterlockedCompareExchange(&package->Stopping, FALSE, FALSE) != FALSE)
+        return FALSE;
     Runtime::IRuntimeAdapter* adapter = Runtimes->FindAdapter(
         package->Manifest.RuntimeId.c_str(), package->Manifest.MinimumRuntimeVersion);
     if (adapter == NULL || !adapter->IsAvailable())
@@ -4782,6 +4785,12 @@ BOOL PackageManager::ExecuteCommand(
     const bool onUiThread = uiThread != 0 && uiThread == GetCurrentThreadId();
     while (session->IsAlive())
     {
+        if (InterlockedCompareExchange(&ShuttingDown, FALSE, FALSE) != FALSE ||
+            InterlockedCompareExchange(&package->Stopping, FALSE, FALSE) != FALSE)
+        {
+            session->Stop();
+            break;
+        }
         const bool zipProgressOpen = package->Progress != NULL && package->Progress->IsOpen();
         const bool operationOpen = package->OperationProgress != NULL;
         const ULONGLONG limit = zipProgressOpen ? 60ULL * 60ULL * 1000ULL
@@ -4974,11 +4983,27 @@ BOOL PackageManager::ExecuteFileSystemAction(
             {
                 const CExtensionManifestFileSystem::Action& action =
                     fileSystem.Actions[actionIndex];
-                if (_stricmp(action.Id.c_str(), actionId.c_str()) == 0 &&
-                    !action.Refresh)
+                if (_stricmp(action.Id.c_str(), actionId.c_str()) == 0)
                 {
-                    return QueueFileSystemAction(
-                        packageId, fileSystemId, actionId, invocationJson);
+                    if (!action.CancelStorageKey.empty())
+                    {
+                        ExecutionGuard execution(this);
+                        if (InterlockedCompareExchange(
+                                &ShuttingDown, FALSE, FALSE) != FALSE ||
+                            InterlockedCompareExchange(
+                                &package->Stopping, FALSE, FALSE) != FALSE ||
+                            Storage == NULL ||
+                            !ManifestAllowsCapability(
+                                package->Manifest, "storage"))
+                            return FALSE;
+                        return Storage->SetBoolean(
+                            package->Id.c_str(), action.CancelStorageKey.c_str(), TRUE);
+                    }
+                    if (!action.Refresh)
+                    {
+                        return QueueFileSystemAction(
+                            packageId, fileSystemId, actionId, invocationJson);
+                    }
                 }
             }
         }
@@ -6122,11 +6147,15 @@ std::wstring ExtendedChecksumPath(const std::wstring& path)
 struct ChecksumProgressContext
 {
     CSalamanderGeneralAbstract* General;
+    Storage::IStorageService* Storage;
+    volatile LONG* PackageStopping;
     void* Progress;
+    std::string ExtensionId;
     std::string Operation;
     std::string Source;
     std::string Target;
     std::string Status;
+    std::string CancelStorageKey;
     std::wstring CancelPath;
     ULONGLONG TotalDone;
     ULONGLONG TotalSize;
@@ -6136,7 +6165,8 @@ struct ChecksumProgressContext
     BOOL HasReported;
 
     ChecksumProgressContext()
-        : General(NULL), Progress(NULL), TotalDone(0), TotalSize(0),
+        : General(NULL), Storage(NULL), PackageStopping(NULL), Progress(NULL),
+          TotalDone(0), TotalSize(0),
           LastReportedBytes(0), LastProgressTick(0), LastCancelTick(0),
           HasReported(FALSE)
     {
@@ -6146,21 +6176,29 @@ struct ChecksumProgressContext
 void ConfigureChecksumProgress(
     ChecksumProgressContext& progress,
     CSalamanderGeneralAbstract* general,
+    Storage::IStorageService* storage,
+    const std::string& extensionId,
+    volatile LONG* packageStopping,
     void* operationProgress,
     const std::string& pathUtf8,
     const std::string& operation,
     const std::string& status,
     const std::string& target,
+    const std::string& cancelStorageKey,
     ULONGLONG totalDone,
     ULONGLONG totalSize,
     const std::wstring& cancelPath)
 {
     progress.General = general;
+    progress.Storage = storage;
+    progress.ExtensionId = extensionId;
+    progress.PackageStopping = packageStopping;
     progress.Progress = operationProgress;
     progress.Operation = operation;
     progress.Source = pathUtf8;
     progress.Target = target;
     progress.Status = status;
+    progress.CancelStorageKey = cancelStorageKey;
     progress.CancelPath = cancelPath;
     progress.TotalDone = totalDone;
     progress.TotalSize = totalSize;
@@ -6170,9 +6208,23 @@ void ConfigureChecksumProgress(
     progress.HasReported = FALSE;
 }
 
+BOOL ChecksumProgressStorageFlag(
+    ChecksumProgressContext* context, const std::string& key)
+{
+    if (context == NULL || context->Storage == NULL || key.empty() ||
+        context->ExtensionId.empty())
+        return FALSE;
+    BOOL value = FALSE;
+    return context->Storage->GetBoolean(
+               context->ExtensionId.c_str(), key.c_str(), &value) && value;
+}
+
 BOOL ChecksumProgressCancelled(ChecksumProgressContext* context)
 {
     if (context == NULL)
+        return TRUE;
+    if (context->PackageStopping != NULL &&
+        InterlockedCompareExchange(context->PackageStopping, FALSE, FALSE) != FALSE)
         return TRUE;
     if (context->Progress != NULL && context->General != NULL &&
         context->General->OperationProgressCancelled(context->Progress))
@@ -6182,10 +6234,25 @@ BOOL ChecksumProgressCancelled(ChecksumProgressContext* context)
         (context->LastCancelTick == 0 || now - context->LastCancelTick >= 100))
     {
         context->LastCancelTick = now;
-        if (GetFileAttributesW(context->CancelPath.c_str()) != INVALID_FILE_ATTRIBUTES)
+        if (ChecksumProgressStorageFlag(context, context->CancelStorageKey) ||
+            GetFileAttributesW(context->CancelPath.c_str()) != INVALID_FILE_ATTRIBUTES)
+            return TRUE;
+    }
+    else if (!context->CancelStorageKey.empty() &&
+             (context->LastCancelTick == 0 || now - context->LastCancelTick >= 100))
+    {
+        context->LastCancelTick = now;
+        if (ChecksumProgressStorageFlag(context, context->CancelStorageKey))
             return TRUE;
     }
     return FALSE;
+}
+
+BOOL ChecksumProgressPaused(ChecksumProgressContext* context)
+{
+    return context != NULL && context->Progress != NULL &&
+           context->General != NULL &&
+           context->General->OperationProgressPaused(context->Progress);
 }
 
 BOOL WINAPI ReportChecksumProgress(void* rawContext, ULONGLONG fileDone,
@@ -6197,8 +6264,7 @@ BOOL WINAPI ReportChecksumProgress(void* rawContext, ULONGLONG fileDone,
         return FALSE;
     if (ChecksumProgressCancelled(context))
         return FALSE;
-    while (context->Progress != NULL && context->General != NULL &&
-           context->General->OperationProgressPaused(context->Progress))
+    while (ChecksumProgressPaused(context))
     {
         Sleep(50);
         if (ChecksumProgressCancelled(context))
@@ -7735,6 +7801,14 @@ BOOL WINAPI PackageManager::HostDispatch(
                     payloadJson, "cancelPath", &cancelPathUtf8) &&
                 !cancelPathUtf8.empty())
                 PackageManager::ToWide(cancelPathUtf8, &cancelPath);
+            std::string cancelStorageKey;
+            const BOOL hasStorageCapability = ManifestAllowsCapability(
+                package->Manifest, "storage");
+            if (hasStorageCapability)
+            {
+                Runtime::Protocol::Json::FindStringMember(
+                    payloadJson, "cancelStorageKey", &cancelStorageKey);
+            }
             if (progress.Operation.empty())
                 progress.Operation = "Hashing";
             if (progress.Status.empty())
@@ -7755,8 +7829,12 @@ BOOL WINAPI PackageManager::HostDispatch(
                 return static_cast<unsigned __int64>(value);
             };
             ConfigureChecksumProgress(
-                progress, owner->General, package->OperationProgress, pathUtf8,
+                progress, owner->General,
+                hasStorageCapability ? owner->Storage : NULL,
+                hasStorageCapability ? package->Id : std::string(),
+                &package->Stopping, package->OperationProgress, pathUtf8,
                 progress.Operation, progress.Status, progress.Target,
+                cancelStorageKey,
                 quantity("totalDone"), quantity("totalSize"), cancelPath);
 
             if (package->ChecksumHasher != NULL)

@@ -656,7 +656,7 @@ const checksum = {
         ? algorithms.map((name) => String(name))
         : [String(algorithms)],
     };
-    for (const key of ["operation", "status", "target", "totalDone", "totalSize", "cancelPath"]) {
+    for (const key of ["operation", "status", "target", "totalDone", "totalSize", "cancelPath", "cancelStorageKey"]) {
       if (options && Object.prototype.hasOwnProperty.call(options, key)) values[key] = options[key];
     }
     return hostCall("salamander.checksum.hashFile", values);
@@ -668,7 +668,7 @@ const checksum = {
   }).then((response) => String(response.hasherId)),
   hashFileWithSession: (hasherId, path, options = {}) => {
     const values = { hasherId: String(hasherId), path: String(path) };
-    for (const key of ["operation", "status", "target", "totalDone", "totalSize", "cancelPath"]) {
+    for (const key of ["operation", "status", "target", "totalDone", "totalSize", "cancelPath", "cancelStorageKey"]) {
       if (options && Object.prototype.hasOwnProperty.call(options, key)) values[key] = options[key];
     }
     return hostCall("salamander.checksum.hashFileWithSession", values);
