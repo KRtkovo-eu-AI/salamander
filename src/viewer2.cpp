@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-03 | Reset the viewer status when opening a document. | File navigation left the previous selection count visible until the mouse moved. | | GPT-6 |
 | 2026-12-03 | Fall back to the hex viewer if the wrap index exceeds available storage. | Keep the document open when a long line exhausts index memory. | https://github.com/KRtkovo-eu-AI/salamander/issues/894 | GPT-6 |
 | 2026-12-03 | Index plain UTF-8 wrap rows in blocks and reuse their offsets for navigation. | Opening a long logical line repeatedly shaped overlapping text. | https://github.com/KRtkovo-eu-AI/salamander/issues/894 | GPT-6 |
 | 2026-11-28 | Route viewer keys through its custom menu bar. | Alt mnemonics and F10 were missing from the viewer message loop. | https://github.com/KRtkovo-eu-AI/salamander/issues/862 | openrouter/openai/gpt-6-luna-pro |
@@ -999,6 +1000,9 @@ void CViewerWindow::OpenFile(const char* file, const char* caption, BOOL wholeCa
     CALL_STACK_MESSAGE3("CViewerWindow::OpenFile(%s, %s)", file, caption);
     CancelLogViewRetry();
     StopLogViewWatcher();
+    StartSelection = EndSelection = -1;
+    StatusOffset = -1;
+    UpdateStatusBar();
     // Close the preceding document's handle when switching and never watch a protected path.
     ProtectedSnapshot = std::move(snapshot);
     ProtectedReadHandle = std::move(readHandle);
