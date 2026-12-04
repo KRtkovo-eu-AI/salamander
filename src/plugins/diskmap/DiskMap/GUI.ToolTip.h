@@ -1,7 +1,12 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Measure and draw DiskMap tooltip titles as UTF-16. | Preserve Unicode file and directory names. | | GPT-6 |
 
 #pragma once
+
+#include <string>
 
 #include "GUI.CFrameWindow.h"
 #include "TreeMap.FileData.CZDirectory.h"
@@ -20,6 +25,7 @@ const TCHAR szToolTipWindowClass[] = TEXT("Zar.DM.ToolTip.WC");
 
 #define TT_MARGIN_X 6
 #define TT_MARGIN_Y 6
+constexpr int TT_TITLE_X = 32 + 2 * TT_MARGIN_X + TT_MARGIN_X / 2;
 #define TT_UNDER_OFFSET_X -2
 #define TT_UNDER_OFFSET_Y 24
 
@@ -107,8 +113,7 @@ protected:
 
     BOOL _isDirty;
 
-    TCHAR _stitle[2 * MAX_PATH + 1];
-    size_t _stitlelen;
+    std::wstring _title;
     TCHAR _sftype[MAX_TYPELEN];
     size_t _sftypelen;
 
@@ -155,40 +160,39 @@ protected:
 
     void PrepareTitle()
     {
+        this->_title.clear();
         if (this->_file == NULL)
-        {
-            this->_stitle[0] = TEXT('\0');
-            this->_stitlelen = 0;
             return;
+
+        std::basic_string<TCHAR> path;
+        const TCHAR* title = this->_file->GetName();
+        if (this->_type != ETT_FileInfo || this->_pathFormat != ETPF_FileName)
+        {
+            path.resize(SAL_MAX_PATH);
+            if (this->_type == ETT_FileInfo && this->_pathFormat == ETPF_RelativeRoot)
+                this->_file->GetRelativeName(this->_rootRelDir, path.data(), path.size());
+            else if (this->_type == ETT_FileInfo && this->_pathFormat == ETPF_RelativeView)
+                this->_file->GetRelativeName(this->_viewRelDir, path.data(), path.size());
+            else
+                this->_file->GetFullName(path.data(), path.size());
+            title = path.c_str();
         }
 
-        if (this->_type == ETT_FileInfo)
-        {
-            switch (this->_pathFormat)
-            {
-            case ETPF_Absolute:
-                this->_stitlelen = this->_file->GetFullName(this->_stitle, ARRAYSIZE(this->_stitle));
-                break;
-            case ETPF_RelativeRoot:
-                this->_stitlelen = this->_file->GetRelativeName(this->_rootRelDir, this->_stitle, ARRAYSIZE(this->_stitle));
-                break;
-            case ETPF_RelativeView:
-                this->_stitlelen = this->_file->GetRelativeName(this->_viewRelDir, this->_stitle, ARRAYSIZE(this->_stitle));
-                break;
-            case ETPF_FileName:
-                //this->_stitlelen = file->GetRelativeName(view, this->_stitle, ARRAYSIZE(this->_stitle));
-                _tcscpy(this->_stitle, this->_file->GetName());
-                this->_stitlelen = this->_file->GetNameLen();
-                break;
-            default:
-                this->_stitlelen = this->_file->GetFullName(this->_stitle, ARRAYSIZE(this->_stitle));
-                break;
-            }
-        }
-        else
-        {
-            this->_stitlelen = this->_file->GetFullName(this->_stitle, ARRAYSIZE(this->_stitle));
-        }
+#ifdef UNICODE
+        this->_title = title;
+#else
+        // File names in the Samandarin process are UTF-8. GDI's ANSI text APIs
+        // still interpret the bytes using the selected font's code page.
+        const int length = (int)strlen(title);
+        if (length == 0)
+            return;
+        this->_title.resize(length);
+        int written = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, title, length,
+                                          this->_title.data(), length);
+        if (written == 0)
+            written = MultiByteToWideChar(CP_ACP, 0, title, length, this->_title.data(), length);
+        this->_title.resize(written);
+#endif
     }
 
     void MakeDirty()
@@ -218,7 +222,6 @@ public:
 
         this->_sFormatter = NULL;
 
-        this->_stitlelen = 0;
         this->_sftypelen = 0;
 
         this->_headers[TT_LID_CREATETIME] = new CZResourceString(IDS_DISKMAP_TTIP_TIMECREATE);
@@ -342,10 +345,6 @@ public:
         this->_file = dir;
 
         this->PrepareTitle();
-        //this->_stitlelen = dir->GetFullName(this->_stitle, ARRAYSIZE(this->_stitle));
-
-        //this->_stitlelen = dir->GetFullName(this->_stitle, 2 * MAX_PATH);
-        //this->_stitlelen = _tcslen(this->_stitle);
 
         dir->LoadFileInfo(NULL, this->_sftype);
         this->_sftypelen = _tcslen(this->_sftype);
@@ -379,9 +378,6 @@ public:
 
         this->PrepareTitle();
 
-        //this->_stitlelen = file->GetFullName(this->_stitle, 2 * MAX_PATH);
-        //file->GetRelativeName(file->GetParent()->GetRoot(),this->_stitle, MAX_PATH);
-        //this->_stitlelen = _tcslen(this->_stitle);
 
         file->LoadFileInfo(NULL, this->_sftype);
         this->_sftypelen = _tcslen(this->_sftype);
@@ -414,8 +410,8 @@ public:
 
         HFONT hfold;
         hfold = SelectFont(hdc, this->_hftitle);
-        GetTextExtentPoint32(hdc, this->_stitle, (int)this->_stitlelen, &sz);
-        wsz.cx = max(sz.cx + 32 + TT_MARGIN_X + TT_MARGIN_X, wsz.cx);
+        GetTextExtentPoint32W(hdc, this->_title.c_str(), (int)this->_title.size(), &sz);
+        wsz.cx = max(TT_TITLE_X + sz.cx + TT_MARGIN_X, wsz.cx);
         this->_headerheight += sz.cy;
 
         //Select normal font
@@ -563,7 +559,7 @@ public:
         int linepos = TT_MARGIN_Y + max(16, szc.cy + TT_MARGIN_Y / 2);
         RECT rct = oR;
         rct.bottom = linepos + 1;
-        ExtTextOut(hdc, TT_MARGIN_X + TT_MARGIN_X + 32 + TT_MARGIN_X / 2, TT_MARGIN_Y + 0, ETO_OPAQUE, &rct, this->_stitle, (UINT)this->_stitlelen, NULL);
+        ExtTextOutW(hdc, TT_TITLE_X, TT_MARGIN_Y, ETO_OPAQUE, &rct, this->_title.c_str(), (UINT)this->_title.size(), NULL);
 
         //Dividing line
         MoveToEx(hdc, TT_MARGIN_X + TT_MARGIN_X + 32, linepos, NULL);
