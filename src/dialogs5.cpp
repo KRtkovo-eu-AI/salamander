@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Enable tooltip thumbnails only with panel tooltips. | Keep the child preference unavailable while its parent feature is off. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Transfer the panel tooltip thumbnail preference. | Keep the Appearance checkbox connected to configuration state. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Allocate the Change Drive order header without throwing. | A failed header allocation stays on the existing low-memory path. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Show WSL in the order list only while its checkbox is on. | The row is not offered when Windows Subsystem for Linux is turned off. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
@@ -9419,6 +9420,9 @@ void CCfgPageAppearance::EnableControls()
 {
     BOOL pathInTitle = IsDlgButtonChecked(HWindow, IDC_TITLEBAR_PATH);
     EnableWindow(GetDlgItem(HWindow, IDC_TITLEBAR_MODE), pathInTitle);
+
+    BOOL panelTooltips = IsDlgButtonChecked(HWindow, IDC_PANELTOOLTIPS) == BST_CHECKED;
+    EnableWindow(GetDlgItem(HWindow, IDC_PANELTOOLTIPTHUMBNAILS), panelTooltips);
 }
 
 void CCfgPageAppearance::Transfer(CTransferInfo& ti)
