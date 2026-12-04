@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Reserve rotation memory only when the worker can rotate the raster. | Fit RAW preparation beside the retained image. | | gpt-6.2-sol |
 // | 2026-11-21 | Estimate compact opaque cache entries. | Match the raster retained after dropping the duplicate GDI bitmap. | | gpt-6.2-sol |
 // | 2026-11-21 | Define five prefetch budgets and matching estimates. | Keep the Performance page and worker limits in agreement. | | gpt-6.2-sol |
 
@@ -35,9 +36,14 @@ inline Limit At(unsigned level)
 
 // Allow for full raster copies, a temporary rotation/conversion, scaled
 // pixels and the EXIF input. Codec-internal memory is implementation-dependent.
-inline uint64_t WorkingBytes(uint64_t pixels, uint64_t displayPixels, uint64_t fileBytes)
+inline constexpr uint64_t WorkingBytesPerPixel(bool mayRotate)
 {
-    return 20 * pixels + 12 * displayPixels + 2 * fileBytes + MiB;
+    return mayRotate ? 20 : 16;
+}
+
+inline uint64_t WorkingBytes(uint64_t pixels, uint64_t displayPixels, uint64_t fileBytes, bool mayRotate = true)
+{
+    return WorkingBytesPerPixel(mayRotate) * pixels + 12 * displayPixels + 2 * fileBytes + MiB;
 }
 
 inline unsigned Estimate(Limit limit, unsigned megapixels)
