@@ -1,5 +1,7 @@
 /* | Date | Summary | Reason | Ticket | Model | */
+/* | 2026-12-03 | Rename help CSS files to samandarin_help. | Rebrand help CSS filenames for Open Samandarin. | | nvidia/nemotron-3.5-super-vl:free | */
 /* | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 | */
+/* | 2026-12-03 | Add dark mode support and Samandarin branding. | Respect Open Samandarin rebranding and dark mode scheme. | | nvidia/nemotron-3.5-super-vl:free | */
 /* Cascading Style Sheet for Open Samandarin Help */
 /* Shared part used for both CHM and WEB */
 
@@ -8,6 +10,11 @@
   margin: 2px;
   padding: 0px;
   background: #fff; 
+}
+
+body.darkmode #help_page
+{
+  background: #1a1a1a;
 }
 
 #help_page .header
@@ -19,6 +26,14 @@
   
   font-family: Verdana, sans-serif;
   font-size: 110%;
+  color: #000000;
+}
+
+body.darkmode #help_page .header
+{
+  background: #2d2d2d;
+  color: #e0e0e0;
+  border-bottom: 1px solid #3a3a3a;
 }
 
 #help_page .page
@@ -26,6 +41,13 @@
   padding: 0px 0.7em 0px 0.7em;
   border: 0px;
   background: #fff; 
+  color: #000000;
+}
+
+body.darkmode #help_page .page
+{
+  background: #1a1a1a;
+  color: #e0e0e0;
 }
 
 #help_page .footer
@@ -39,12 +61,29 @@
   font-size: 90%;
   text-align:center;
   color: #228B22;
+  border-top: 1px solid #ddd;
+}
+
+body.darkmode #help_page .footer
+{
+  background: #1a1a1a;
+  color: #888888;
+  border-top: 1px solid #3a3a3a;
 }
 
 #help_page h1, h2, h3, h4
 {
   font-family: Verdana, Arial, Helvetica, sans-serif;
   margin: 0px;
+  color: #000000;
+}
+
+body.darkmode #help_page h1,
+body.darkmode #help_page h2,
+body.darkmode #help_page h3,
+body.darkmode #help_page h4
+{
+  color: #ffffff;
 }
 
 #help_page h1
@@ -89,6 +128,12 @@
   margin-left: 2.5em;
   margin-bottom: 1em;
   margin-top: 1.5em;
+  color: #000000;
+}
+
+body.darkmode #help_page h5
+{
+  color: #ffffff;
 }
 
 #help_page p
@@ -96,6 +141,12 @@
   margin-left: 2.5em;
   margin-top: .6em;
   margin-bottom: .6em;
+  color: #000000;
+}
+
+body.darkmode #help_page p
+{
+  color: #e0e0e0;
 }
 
 #help_page p.indent
@@ -141,6 +192,12 @@
 #help_page li
 {
   margin-bottom: .6em;
+  color: #000000;
+}
+
+body.darkmode #help_page li
+{
+  color: #e0e0e0;
 }
 
 #help_page dl
@@ -152,11 +209,23 @@
 #help_page dd
 {
   margin-left: 1.5em; 
+  color: #000000;
+}
+
+body.darkmode #help_page dd
+{
+  color: #e0e0e0;
 }
 
 #help_page dt
 {
   margin-top: .6em; 
+  color: #000000;
+}
+
+body.darkmode #help_page dt
+{
+  color: #ffffff;
 }
 
 #help_page dl ul
@@ -179,6 +248,12 @@
   background: #ffffff;
 }
 
+body.darkmode #help_page table
+{
+  background: #2a2a2a;
+  border:2px solid #1a1a1a;
+}
+
 #help_page ol li table
 {
   margin-top: 0.5em;
@@ -191,6 +266,13 @@
   text-align: left;
   vertical-align: top;
   margin: .25em;
+  color: #000000;
+}
+
+body.darkmode #help_page th
+{
+  background: #3a3a3a;
+  color: #ffffff;
 }
     
 #help_page td
@@ -199,6 +281,13 @@
   padding: 2px 4px;
   background: #eeeeee;
   vertical-align: top;
+  color: #000000;
+}
+
+body.darkmode #help_page td
+{
+  background: #2a2a2a;
+  color: #e0e0e0;
 }
 
 #help_page td.nowrap
@@ -217,6 +306,13 @@
   width: 10%;           /* zuzime levou stranu tabulky na minimum */
   padding-right :10px;  /* ale nechame tam alespon 10 bodu, at to trochu vypada */
   white-space: nowrap;
+  color: #000000;
+}
+
+body.darkmode #help_page td.hdr
+{
+  background: #3a3a3a;
+  color: #ffffff;
 }
 
 #help_page tr
@@ -250,6 +346,12 @@
   margin-top: .6em;
   margin-bottom: .6em; 
   margin-left: 2.5em;
+  color: #000000;
+}
+
+body.darkmode #help_page pre
+{
+  color: #e0e0e0;
 }
 
 #help_page pre,
@@ -259,12 +361,26 @@
   color: #660000;
 }
   
+body.darkmode #help_page pre,
+body.darkmode #help_page code
+{
+  color: #cc9999;
+}
+
 #help_page .quote
 {
   border: 1px solid #999999;
   background: #eeeeee;
   padding: 1em;
   margin-left: 2.5em;
+  color: #000000;
+}
+
+body.darkmode #help_page .quote
+{
+  border: 1px solid #4a4a4a;
+  background: #2a2a2a;
+  color: #e0e0e0;
 }
 #help_page .quote p
 {
@@ -317,6 +433,15 @@
   padding: 3px 0px 4px 0px;
   font-family: Verdana, sans-serif;
   font-size: 9pt;
+  color: #000000;
+}
+
+body.darkmode #help_page table.headerbartable td,
+body.darkmode #help_page table.headerbarshade td
+{
+  background: #1a5fb4;
+  border-left: 2px solid #1a1a1a;
+  color: #ffffff;
 }
 
 #help_page table.headerbartable td.header
@@ -324,4 +449,3 @@
   padding-left: 4px;
   text-align: left;
 }
-

@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Rename help CSS references to samandarin_help. | Rebrand help CSS filenames for Open Samandarin. | | nvidia/nemotron-3.5-super-vl:free |
 
 // doxml2hh.cpp : Defines the entry point for the console application.
 //
@@ -12,8 +15,8 @@ static const TCHAR HTML_HEADER[] =
     _T("<head>\n")
     _T("<title>%s</title>\n")
     _T("<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" />\n")
-    _T("<link rel=\"stylesheet\" type=\"text/css\" href=\"../salamander_help.css\" />\n")
-    _T("<link rel=\"stylesheet\" type=\"text/css\" href=\"../salamander_help_shared.css\" />\n")
+    _T("<link rel=\"stylesheet\" type=\"text/css\" href=\"../samandarin_help.css\" />\n")
+    _T("<link rel=\"stylesheet\" type=\"text/css\" href=\"../samandarin_help_shared.css\" />\n")
     _T("</head>\n")
     _T("\n")
     _T("<body>\n")

@@ -16,8 +16,8 @@ Title=UnCAB Help
 $global_ssdefault=,"salamand.chm::\salamand.hhc","uncab.hhk","hh\uncab\introduction_intro.htm","hh\uncab\introduction_intro.htm",,,,"Web Help",0x3520,,0x180e,,,,,,,,0
 
 [FILES]
-hh\salamander_help.css
-hh\salamander_help_shared.css
+hh\samandarin_help.css
+hh\samandarin_help_shared.css
 
 [ALIAS]
 
@@ -62,4 +62,5 @@ diskmap.chm
 demomenu.chm
 
 [INFOTYPES]
+
 

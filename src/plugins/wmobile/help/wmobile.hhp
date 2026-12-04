@@ -16,8 +16,8 @@ Title=Windows Mobile Help
 $global_ssdefault=,"salamand.chm::\salamand.hhc","wmobile.hhk","hh\wmobile\introduction_intro.htm","hh\wmobile\introduction_intro.htm",,,,"Web Help",0x3520,,0x180e,,,,,,,,0
 
 [FILES]
-hh\salamander_help.css
-hh\salamander_help_shared.css
+hh\samandarin_help.css
+hh\samandarin_help_shared.css
 
 [ALIAS]
 IDD_ATTRIBUTES=hh\wmobile\dlgboxes_chattr.htm
@@ -63,4 +63,5 @@ diskmap.chm
 demomenu.chm
 
 [INFOTYPES]
+
 
