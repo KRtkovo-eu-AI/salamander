@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | 2026-12-03 | Serve panel tooltip thumbnail requests. | Let the shared tooltip render the panel's cached thumbnail bitmap. | | openrouter/openai/gpt-6-luna-pro |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Fit complete archive names | Support long UTF-8 names in icon and brief views | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 // | 2026-12-03 | Open Branch View help from the focused panel. | Make F1 explain the active panel mode. | | GPT-6 (Codex) |
 // | 2026-11-12 | Keep the previous panel frame visible during directory replacement. | Avoid exposing the temporary empty listing while activation refresh re-enumerates the directory. | | openai/gpt-6-luna-pro |
 // | 2026-11-05 | Forward panel ContextMenu messages to SafeHandleContextMenuMsg2. | Owner-draw HandleMenuMsg SEH must stay out of WindowProc (C2712). | https://github.com/KRtkovo-eu-AI/salamander/issues/773 | Composer |
@@ -2228,7 +2229,7 @@ int CFilesBox::GetIndex(int x, int y, BOOL nearest, RECT* labelRect)
         {
             if (ViewMode == vmDetailed)
                 x += XOffset;
-            char formatedFileName[MAX_PATH];
+            char formatedFileName[TRANSFER_BUFFER_MAX];
             CFileData* f;
             BOOL isDir = itemIndex < Parent->Dirs->Count;
             if (isDir)
@@ -2260,7 +2261,7 @@ int CFilesBox::GetIndex(int x, int y, BOOL nearest, RECT* labelRect)
                     goto SKIP_MES;
                 }
                 else
-                    len = f->NameLen;
+                    len = f->GetNameLen();
             }
 
             // find the real length of the text
@@ -2313,7 +2314,7 @@ int CFilesBox::GetIndex(int x, int y, BOOL nearest, RECT* labelRect)
             BOOL hitIcon = PtInRect(&rect, pt);
 
             // detect a click on the text below the icon
-            char formatedFileName[MAX_PATH];
+            char formatedFileName[TRANSFER_BUFFER_MAX];
             CFileData* f;
             BOOL isItemUpDir = FALSE;
             if (itemIndex < Parent->Dirs->Count)
@@ -2339,7 +2340,7 @@ int CFilesBox::GetIndex(int x, int y, BOOL nearest, RECT* labelRect)
             int out2Width;
             HDC hDC = ItemBitmap.HMemDC;
             HFONT hOldFont = (HFONT)SelectObject(hDC, Parent->GetPanelFont());
-            SplitText(hDC, formatedFileName, f->NameLen, &maxWidth,
+            SplitText(hDC, formatedFileName, f->GetNameLen(), &maxWidth,
                       out1, &out1Len, &out1Width,
                       out2, &out2Len, &out2Width, Parent->GetTextEllipsisWidth());
             SelectObject(hDC, hOldFont);

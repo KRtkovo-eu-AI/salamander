@@ -1,5 +1,10 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// | Date | Change | Reason | Ticket | Model |
+// | --- | --- | --- | --- | --- |
+// | 2026-12-04 | Fit complete archive names | Provide space for long UTF-8 names in panel text | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 
 #include "precomp.h"
 
@@ -103,7 +108,7 @@ BOOL CFilesMap::CreateMap()
     {
         // Brief || Detailed
         // items are stored top to bottom and then left to right (Brief view)
-        char formatedFileName[MAX_PATH];
+        char formatedFileName[TRANSFER_BUFFER_MAX];
         HDC dc = HANDLES(GetDC(Panel->GetListBoxHWND()));
         HFONT hOldFont = (HFONT)SelectObject(dc, Font);
         int width = Panel->ListBox->GetItemWidth();
@@ -146,7 +151,7 @@ BOOL CFilesMap::CreateMap()
                                 len = (int)(f->Ext - f->Name - 1);
                             }
                             else
-                                len = f->NameLen;
+                                len = f->GetNameLen();
                         }
                         else
                         {

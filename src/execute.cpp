@@ -1,5 +1,10 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// | Date | Change | Reason | Ticket | Model |
+// | --- | --- | --- | --- | --- |
+// | 2026-12-04 | Use actual extension length | Avoid using the cached name length for a long archive entry | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 
 #include "precomp.h"
 
@@ -1007,7 +1012,7 @@ const char* WINAPI FileDataExpFileExtension(HWND msgParent, void* param)
     if (!data->IsDir && data->FileData->Ext != NULL && *data->FileData->Ext != 0)
     {
         memmove(data->Buffer, data->Buffer + (data->FileData->Ext - data->FileData->Name),
-                data->FileData->NameLen - (data->FileData->Ext - data->FileData->Name) + 1);
+                strlen(data->FileData->Ext) + 1);
     }
     else
         *data->Buffer = 0;

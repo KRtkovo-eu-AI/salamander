@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Keep full names when copying panel text | Avoid truncating long archive names and paths | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 // | 2026-12-03 | Guard thumbnail data before creating a tooltip bitmap. | Avoid dereferencing an absent payload after a cache lookup. | https://github.com/KRtkovo-eu-AI/salamander/pull/916 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Return cached supported thumbnails for panel tooltips. | Use the same cache entry and dimensions as the panel's thumbnail loader. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Implement project-workspace state and physical path-boundary checks. | Preserve fixed roots, titles, and restriction state independently of generic tab locking. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
@@ -2203,7 +2204,7 @@ HIMAGELIST
 CFilesWindow::CreateDragImage(int cursorX, int cursorY, int& dxHotspot, int& dyHotspot, int& imgWidth, int& imgHeight)
 {
     CALL_STACK_MESSAGE3("CFilesWindow::CreateDragImage(%d, %d, , , )", cursorX, cursorY);
-    char buff[2 * MAX_PATH];
+    char buff[TRANSFER_BUFFER_MAX];
     int selCount = GetSelCount();
     int iconWidth = 0;
     int itemIndex = 0;
@@ -2547,7 +2548,7 @@ BOOL CFilesWindow::CopyFocusedNameToClipboard(CCopyFocusedNameModeEnum mode)
         return FALSE;
     }
 
-    char buff[2 * MAX_PATH];
+    char buff[SAL_MAX_PATH];
     buff[0] = 0;
 
     if (mode == cfnmUNC)
@@ -2557,11 +2558,11 @@ BOOL CFilesWindow::CopyFocusedNameToClipboard(CCopyFocusedNameModeEnum mode)
         if (Is(ptDisk) || Is(ptZIPArchive))
         {
             // obtain the current path in the panel
-            GetGeneralPath(buff, 2 * MAX_PATH);
-            SalPathAddBackslash(buff, 2 * MAX_PATH);
+            GetGeneralPath(buff, _countof(buff));
+            SalPathAddBackslash(buff, _countof(buff));
 
             CFileData* item = (FocusedIndex < Dirs->Count) ? &Dirs->At(FocusedIndex) : &Files->At(FocusedIndex - Dirs->Count);
-            char itemName[MAX_PATH];
+            char itemName[TRANSFER_BUFFER_MAX];
             AlterFileName(itemName, item->Name, -1, Configuration.FileNameFormat, 0, FocusedIndex < Dirs->Count);
 
             if (CopyUNCPathToClipboard(buff, itemName, FocusedIndex < Dirs->Count, MainWindow->HWindow))
@@ -2575,8 +2576,8 @@ BOOL CFilesWindow::CopyFocusedNameToClipboard(CCopyFocusedNameModeEnum mode)
         // full name
         if (Is(ptDisk) || Is(ptZIPArchive))
         {
-            GetGeneralPath(buff, 2 * MAX_PATH);
-            SalPathAddBackslash(buff, 2 * MAX_PATH);
+            GetGeneralPath(buff, _countof(buff));
+            SalPathAddBackslash(buff, _countof(buff));
         }
     }
 
@@ -2596,10 +2597,10 @@ BOOL CFilesWindow::CopyFocusedNameToClipboard(CCopyFocusedNameModeEnum mode)
             return CopyTextToClipboardW(text.c_str());
         }
 
-        char fileName[MAX_PATH];
+        char fileName[TRANSFER_BUFFER_MAX];
         AlterFileName(fileName, file->Name, -1, Configuration.FileNameFormat, 0, FocusedIndex < Dirs->Count);
         int l = (int)strlen(buff);
-        lstrcpyn(buff + l, fileName, 2 * MAX_PATH - l);
+        lstrcpyn(buff + l, fileName, _countof(buff) - l);
         return CopyTextToClipboard(buff);
     }
     else
@@ -2609,7 +2610,7 @@ BOOL CFilesWindow::CopyFocusedNameToClipboard(CCopyFocusedNameModeEnum mode)
             strcpy(buff, GetPluginFS()->GetPluginFSName());
             strcat(buff, ":");
             int l = (int)strlen(buff);
-            if (GetPluginFS()->GetFullName(*file, FocusedIndex < Dirs->Count ? 1 : 0, buff + l, 2 * MAX_PATH - l))
+            if (GetPluginFS()->GetFullName(*file, FocusedIndex < Dirs->Count ? 1 : 0, buff + l, _countof(buff) - l))
             {
                 GetPluginFS()->GetPluginInterfaceForFS()->ConvertPathToExternal(GetPluginFS()->GetPluginFSName(),
                                                                                 GetPluginFS()->GetPluginFSNameIndex(),

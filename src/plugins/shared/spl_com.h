@@ -1,5 +1,10 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// | Date | Change | Reason | Ticket | Model |
+// | --- | --- | --- | --- | --- |
+// | 2026-12-04 | Expose the full filename length | Keep the historical binary layout for archive entries | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 
 //****************************************************************************
 //
@@ -10,6 +15,8 @@
 //****************************************************************************
 
 #pragma once
+
+#include <string.h>
 
 #ifdef _MSC_VER
 #pragma pack(push, enter_include_spl_com) // aby byly struktury nezavisle na nastavenem zarovnavani
@@ -215,6 +222,7 @@ struct CFileData // nesmi sem prijit destruktor !
     char* DosName;                 // naalokovane DOS 8.3 jmeno souboru, neni-li treba je NULL, nutne
                                    // alokovat na heapu Salamandera (viz CSalamanderGeneralAbstract::Alloc/Realloc/Free)
     DWORD_PTR PluginData;          // pouziva plugin skrze CPluginDataInterfaceAbstract, Salamander ignoruje
+    enum { MaxCachedNameLen = 511 };
     unsigned NameLen : 9;          // delka retezce Name (strlen(Name)) - POZOR: maximalni delka jmena je (MAX_PATH - 5)
     unsigned Hidden : 1;           // je hidden? (je-li 1, ikonka je pruhlednejsi o 50% - ghosted)
     unsigned IsLink : 1;           // je link? (je-li 1, ikonka ma overlay linku) - standardni plneni viz CSalamanderGeneralAbstract::IsFileLink(CFileData::Ext), pri zobrazeni ma prednost pred IsOffline, ale IconOverlayIndex ma prednost
@@ -235,6 +243,12 @@ struct CFileData // nesmi sem prijit destruktor !
     // (including Total Commander proxy builds) pass CFileData with the original
     // layout, so inserting anything before NameLen/flags corrupts the bitfields.
     wchar_t* NameW;                // optional exact Unicode filename; NULL when Name is authoritative/enough
+
+    // A saturated legacy length lets the host recover the full byte count without changing the layout.
+    unsigned GetNameLen() const
+    {
+        return NameLen == MaxCachedNameLen && Name != NULL ? static_cast<unsigned>(strlen(Name)) : NameLen;
+    }
 
     bool UseWideName() const { return NameW != NULL && NameW[0] != L'\0'; }
 };
