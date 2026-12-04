@@ -5231,8 +5231,6 @@ CMainWindow::WindowProcImpl(UINT uMsg, WPARAM wParam, LPARAM lParam)
         if (call == NULL || call->StructSize < sizeof(CSalamanderMainThreadCall) ||
             call->Callback == NULL)
             return 0;
-        if (InSendMessage())
-            return 0;
         return call->Callback(call->Context) ? 1 : 0;
     }
 

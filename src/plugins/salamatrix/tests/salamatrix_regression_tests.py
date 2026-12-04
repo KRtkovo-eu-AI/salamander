@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-04 | Run synchronous provider callbacks dispatched through SendMessage. | InSendMessage() rejects the synchronous bridge before its callback runs. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Require a private, non-reentrant provider main-thread dispatch. | The shared WM_APP+421 id crashed Same Files hashing. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require safe Salamatrix FS plugin-data teardown. | A released panel plugin-data object must not be dereferenced after refresh. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Require reusable checksum sessions across runtime facades. | Same Files must keep one native hasher warm for every same-size candidate. | | openai/gpt-6-luna-pro |
@@ -1928,11 +1929,20 @@ def main() -> int:
         r"#define WM_USER_EXPLORER_SORT_DONE WM_APP \+ 434\b",
         "Explorer sort completion still collides with provider dispatch")
     mainwnd_impl = read("src/mainwnd3.cpp")
-    require(
+    main_thread_dispatch = re.search(
+        r"case WM_USER_SALAMANDER_MAIN_THREAD:(.*?)case WM_CREATE:",
         mainwnd_impl,
-        r"case WM_USER_SALAMANDER_MAIN_THREAD:.*?if \(InSendMessage\(\)\).*?"
-        r"return 0;",
-        "nested provider dispatch can execute a stack callback reentrantly")
+        re.DOTALL)
+    if main_thread_dispatch is None:
+        raise AssertionError("provider main-thread dispatch handler is missing")
+    require(
+        main_thread_dispatch.group(1),
+        r"return call->Callback\(call->Context\) \? 1 : 0;",
+        "provider main-thread dispatch does not invoke its synchronous callback")
+    require_absent(
+        main_thread_dispatch.group(1),
+        r"InSendMessage\(\)",
+        "synchronous provider dispatch is rejected before its callback")
     require(packages, r"InteractiveParentWindow\(CSalamanderGeneralAbstract\* general\).*?"
             r"GetForegroundWindow\(\).*?GetWindowThreadProcessId",
             "extension UI does not select the active same-process window as its owner")

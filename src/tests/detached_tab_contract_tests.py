@@ -200,9 +200,15 @@ def main() -> None:
     if "MainWindow->LeftPanel == panel ? PANEL_LEFT : PANEL_RIGHT" in shellsup:
         raise AssertionError(
             "Detached left plugin tabs are still misreported as PANEL_RIGHT")
-    require(salamatrix_packages,
-            "file->PluginData == static_cast<DWORD_PTR>(-1)",
-            "Salamatrix context-menu guard for a foreign panel item sentinel")
+    require(
+        salamatrix_packages,
+        "pointer != reinterpret_cast<const void*>(static_cast<DWORD_PTR>(-1))",
+        "Salamatrix plugin-data validator rejects a foreign panel item sentinel")
+    require(
+        salamatrix_packages,
+        "if (file == NULL || !IsValidSalamatrixFileSystemItemData("
+        "reinterpret_cast<const void*>(file->PluginData)))",
+        "Salamatrix context-menu validates a foreign panel item before dereference")
     require(mainwnd_h, "activePanel == DetachedTabPanel",
             "detached target-panel routing by original side")
     require(zip_cpp, "PostMessage(detachedPanel->HWindow, WM_USER_REFRESH_DIR, 0, t1);",
