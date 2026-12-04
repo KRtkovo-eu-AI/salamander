@@ -7711,6 +7711,11 @@ BOOL WINAPI PackageManager::HostDispatch(
         const char* provider = useChecksum ? "checksum" : "native";
         SalamanderChecksumHashResultV1 hashResult = {};
         hashResult.StructSize = sizeof(hashResult);
+        ChecksumPluginService checksumService;
+        if (useChecksum && !checksumService.Open())
+            return CopyResult(
+                "{\"ok\":false,\"error\":\"checksum provider is unavailable\"}",
+                resultJson, resultCapacity, resultLength);
 
         if (error == ERROR_SUCCESS)
         {
@@ -7756,7 +7761,6 @@ BOOL WINAPI PackageManager::HostDispatch(
 
             if (package->ChecksumHasher != NULL)
             {
-                ChecksumPluginService checksumService;
                 if (useChecksum)
                 {
                     error = checksumService.HashFileWithSession(
@@ -7772,7 +7776,6 @@ BOOL WINAPI PackageManager::HostDispatch(
             }
             else
             {
-                ChecksumPluginService checksumService;
                 if (useChecksum)
                 {
                     error = checksumService.HashFile(

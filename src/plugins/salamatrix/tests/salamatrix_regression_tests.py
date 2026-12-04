@@ -4234,6 +4234,18 @@ def main() -> int:
     require(packages,
             r"if \(StartsWith\(method, \"salamander\.checksum\.\"\)\)\s*return \"files\.read\"",
             "checksum methods do not require the files.read capability")
+    require(
+        packages,
+        r"ChecksumPluginService checksumService;\s*"
+        r"if \(useChecksum && !checksumService\.Open\(\)\).*?"
+        r"checksumService\.HashFileWithSession\(",
+        "checksum session hashing calls an unopened provider and crashes at RIP=0")
+    require(
+        packages,
+        r"ChecksumPluginService checksumService;\s*"
+        r"if \(useChecksum && !checksumService\.Open\(\)\).*?"
+        r"checksumService\.HashFile\(",
+        "one-shot checksum hashing calls an unopened provider and crashes at RIP=0")
     dispatch_count = len(re.findall(
         r'if \(method == "salamander\.checksum\.(?:hashFile|createHasher|destroyHasher)" \|\|',
         packages))
