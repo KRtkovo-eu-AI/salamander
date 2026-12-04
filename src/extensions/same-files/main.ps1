@@ -11,6 +11,7 @@
 # | 2026-12-03 | Show file progress and finish protected or locked files. | The search froze, and a status-file lock cancelled the result. | | Grok 4.7 |
 # | 2026-12-03 | Open a native folder dialog and read the other panel. | The prompt row opened Explorer, and Scan other panel ignored a disk folder. | | Grok 4.7 |
 # | 2026-12-03 | Browse duplicate files from a Salamatrix panel. | Folder search, Explorer, and delete keep the Same Files rules. | | Grok 4.7 |
+# | 2026-12-04 | Keep scanner storage writes inside the scan script. | Parent-scope callbacks could not resolve main-script functions after scan startup. | | OpenAI GPT-6 Luna Pro |
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
@@ -1196,20 +1197,8 @@ function Wait-ForDuplicateSearch {
                 $checksumApi.HashFile($Path, @('SHA256', 'SHA512'), $options)
             }.GetNewClosure()
         }
-        $storageWriteText = {
-            param([string]$Name, [string]$Value)
-            if (-not (Write-StoredText $Name $Value)) {
-                throw 'Salamatrix storage could not save the scan data.'
-            }
-        }.GetNewClosure()
-        $storageRemoveText = {
-            param([string]$Name)
-            Remove-StoredText $Name
-        }.GetNewClosure()
         $scanArguments = @{
             Storage = Get-ExtensionStorage
-            StorageWriteText = $storageWriteText
-            StorageRemoveText = $storageRemoveText
             Progress = $progress
             HashProvider = $hashProvider
             ProgressOperation = $progressOperation

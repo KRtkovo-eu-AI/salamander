@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
 # | 2026-12-04 | Require storage-only scan data and shutdown-aware cancellation. | Temp workspace races broke scans, and a long hash kept shutdown waiting. | | OpenAI GPT-6 Luna Pro |
+# | 2026-12-04 | Exercise the scanner's own Salamatrix storage writer. | Parent-scope callbacks failed after scan startup and were masked by the test mock. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Keep long-running scan actions off the panel callback thread. | Refreshing actions run their runtime pump synchronously and freeze the UI during hashing. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-03 | Require one reusable checksum session for all candidates. | Reinitializing providers and buffers for each same-size file slowed scans down. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Verify streamed listing and unknown-total scan progress. | Large directories must update the user during a single-pass enumeration. | | openai/gpt-6-luna-pro |
@@ -81,6 +82,12 @@ def require_storage_only_scan(main_script, scan_script):
             "the scanner must poll its storage cancellation flag")
     require(scan_script, "$script:Storage.Get('scan.pause'",
             "the scanner must poll its storage pause flag")
+    require(scan_script, "function Write-ScanStoredText",
+            "the scanner must write results directly to Salamatrix storage")
+    require(scan_script, "function Remove-ScanStoredText",
+            "the scanner must reclaim stale storage chunks itself")
+    if "StorageWriteText" in main_script or "StorageRemoveText" in main_script:
+        fail("the scanner must not depend on callbacks to functions in the parent script scope")
 
 
 def main():
@@ -122,6 +129,10 @@ def main():
             "Same Files must use the Salamatrix Checksum capability for candidate hashes")
     require(main_script, "$hashProvider = {",
             "Same Files must pass the checksum provider into its scanner")
+    require(main_script, "Storage = Get-ExtensionStorage",
+            "the scanner must receive the Salamatrix storage object directly")
+    require(main_script, "& $scanPath @scanArguments",
+            "the panel action must invoke the storage-backed scanner")
     require(main_script, "@('SHA256', 'SHA512')",
             "Same Files must request both full-content digests")
     require(main_script, "cancelStorageKey = 'scan.cancel'",
@@ -170,7 +181,7 @@ def main():
     require(scan_script, "secondHashes", "a compare keeps only content that exists in both folders")
     require(scan_script, ',"sha256":',
             "recovery rows must keep the SHA-256 lookup key alongside the dual-hash key")
-    require(scan_script, "StorageWriteText",
+    require(scan_script, "Write-ScanStoredText 'groups'",
             "groups, omitted files, and recovery catalogs must use Salamatrix storage")
     require(scan_script, "scan.pause",
             "the scanner must wait while the progress dialog is paused")
@@ -438,29 +449,6 @@ $storage | Add-Member ScriptMethod Keys {
 $storage.Set('scan.request', $RequestJson)
 $storage.Set('scan.cancel', $false)
 $storage.Set('scan.pause', $false)
-$writeStoredText = {
-    param([string]$Name, [string]$Text)
-    $encoding = [Text.Encoding]::UTF8
-    $bytes = $encoding.GetBytes($Text)
-    $parts = New-Object System.Collections.Generic.List[string]
-    for ($offset = 0; $offset -lt $bytes.Length; ) {
-        $take = [Math]::Min(12000, $bytes.Length - $offset)
-        while ($take -gt 1 -and ($offset + $take) -lt $bytes.Length -and
-            ($bytes[$offset + $take] -band 0xC0) -eq 0x80) { $take-- }
-        $parts.Add($encoding.GetString($bytes, $offset, $take))
-        $offset += $take
-    }
-    for ($index = 0; $index -lt $parts.Count; $index++) {
-        $storage.Set($Name + '.' + $index.ToString('D3'), $parts[$index])
-    }
-    $storage.Set($Name + '.count', $parts.Count)
-}.GetNewClosure()
-$removeStoredText = {
-    param([string]$Name)
-    foreach ($entry in @($storage.Keys())) {
-        if ([string]$entry.key -like ($Name + '.*')) { [void]$storage.Remove([string]$entry.key) }
-    }
-}.GetNewClosure()
 $progress = $null
 if (-not [string]::IsNullOrWhiteSpace($LogPath)) {
     $progress = [pscustomobject]@{ LogPath = $LogPath }
@@ -481,13 +469,13 @@ if (-not [string]::IsNullOrWhiteSpace($LogPath)) {
         return $true
     }
 }
-& $ScanPath -Storage $storage -StorageWriteText $writeStoredText `
-    -StorageRemoveText $removeStoredText -Progress $progress
+& $ScanPath -Storage $storage -Progress $progress
 function Read-StoredText([string]$Name) {
     $count = [int]$storage.Get($Name + '.count', 0)
     $parts = New-Object System.Collections.Generic.List[string]
     for ($index = 0; $index -lt $count; $index++) {
-        $parts.Add([string]$storage.Get($Name + '.' + $index.ToString('D3'), ''))
+        $parts.Add([string]$storage.Get($Name + '.' + $index.ToString(
+            [Globalization.CultureInfo]::InvariantCulture), ''))
     }
     return [string]::Join('', $parts.ToArray())
 }

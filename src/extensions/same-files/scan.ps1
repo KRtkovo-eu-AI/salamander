@@ -9,10 +9,9 @@
 # | 2026-12-03 | Report the current file and honor pause. | The copy dialog needs the file name, both bars, and a pause the scanner waits on. | | Grok 4.7 |
 # | 2026-12-03 | Compare two folders as well as one. | A second folder means files that occur in both trees, not only copies inside one folder. | | Grok 4.7 |
 # | 2026-12-03 | Find duplicate files by size and SHA-256. | A folder search has to keep running after the panel script returns. | | Grok 4.7 |
+# | 2026-12-04 | Write scan chunks directly through Salamatrix storage. | Avoid parent-scope callback lookup failures during result persistence. | | OpenAI GPT-6 Luna Pro |
 param(
     [Parameter(Mandatory = $true)][object]$Storage,
-    [Parameter(Mandatory = $true)][scriptblock]$StorageWriteText,
-    [Parameter(Mandatory = $true)][scriptblock]$StorageRemoveText,
     [object]$Progress = $null,
     [scriptblock]$HashProvider = $null,
     [string]$ProgressOperation = 'Searching for duplicate files',
@@ -92,6 +91,84 @@ function Get-ScanProperty {
     return $property.Value
 }
 
+function Get-ScanStoredCount {
+    param([string]$Name)
+    try {
+        $value = $script:Storage.Get($Name + '.count', 0)
+        if ($null -eq $value) { return 0 }
+        return [int]$value
+    } catch {
+        return 0
+    }
+}
+
+function Remove-ScanStoredText {
+    param([string]$Name)
+    if ($null -eq $script:Storage) { return }
+    $prefix = $Name + '.'
+    $enumerated = $false
+    try {
+        foreach ($entry in @($script:Storage.Keys())) {
+            $key = if ($entry -is [string]) { [string]$entry } else {
+                [string](Get-ScanProperty $entry 'key')
+            }
+            if ($key.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+                try { [void]$script:Storage.Remove($key) } catch { }
+            }
+        }
+        $enumerated = $true
+    } catch { }
+    if (-not $enumerated) {
+        for ($index = 0; $index -lt 400; $index++) {
+            $key = $Name + '.' + $index.ToString([Globalization.CultureInfo]::InvariantCulture)
+            try { [void]$script:Storage.Remove($key) } catch { }
+        }
+    }
+    try { [void]$script:Storage.Remove($Name + '.count') } catch { }
+}
+
+function Write-ScanStoredText {
+    param([string]$Name, [AllowEmptyString()][string]$Text)
+    if ($null -eq $script:Storage) { throw 'Salamatrix storage is unavailable.' }
+    $previous = Get-ScanStoredCount $Name
+    if ($previous -lt 0 -or $previous -gt 400) { $previous = 400 }
+    $encoding = [Text.Encoding]::UTF8
+    $bytes = $encoding.GetBytes([string]$Text)
+    $maxChunks = 200
+    $maxBytes = $maxChunks * 12000
+    if ($bytes.Length -gt $maxBytes) {
+        $count = $maxBytes
+        while ($count -gt 0 -and ($bytes[$count - 1] -band 0xC0) -eq 0x80) { $count-- }
+        $limitedText = if ($count -le 0) { '' } else { $encoding.GetString($bytes, 0, $count) }
+        $end = $limitedText.LastIndexOf('},{"hash":')
+        if ($end -ge 0) { $limitedText = $limitedText.Substring(0, $end + 1) + ']}' }
+        $bytes = $encoding.GetBytes($limitedText)
+    }
+    $parts = New-Object System.Collections.Generic.List[string]
+    $offset = 0
+    while ($offset -lt $bytes.Length -and $parts.Count -lt $maxChunks) {
+        $take = [Math]::Min(12000, $bytes.Length - $offset)
+        while ($take -gt 1 -and ($offset + $take) -lt $bytes.Length -and
+            ($bytes[$offset + $take] -band 0xC0) -eq 0x80) { $take-- }
+        $parts.Add($encoding.GetString($bytes, $offset, $take))
+        $offset += $take
+    }
+    try {
+        for ($index = 0; $index -lt $parts.Count; $index++) {
+            $key = $Name + '.' + $index.ToString([Globalization.CultureInfo]::InvariantCulture)
+            [void]$script:Storage.Set($key, $parts[$index])
+        }
+        [void]$script:Storage.Set($Name + '.count', $parts.Count)
+        for ($index = $parts.Count; $index -lt $previous; $index++) {
+            $key = $Name + '.' + $index.ToString([Globalization.CultureInfo]::InvariantCulture)
+            [void]$script:Storage.Remove($key)
+        }
+    } catch {
+        Remove-ScanStoredText $Name
+        throw 'Salamatrix storage could not save the scan data.'
+    }
+}
+
 function Get-ScanIoKindFromCode {
     param([int]$Code)
     if ($Code -eq 5) { return 'denied' }
@@ -124,12 +201,12 @@ function Write-OmittedDocument {
     $json = '{"deniedDirectories":' + (ConvertTo-JsonStringList $script:DeniedDirectories) +
         ',"deniedFiles":' + (ConvertTo-JsonStringList $script:DeniedFiles) +
         ',"lockedFiles":' + (ConvertTo-JsonStringList $script:LockedFiles) + '}'
-    & $script:StorageWriteText 'omitted' $json
+    Write-ScanStoredText 'omitted' $json
 }
 
 function Remove-RecoveryCatalog {
     foreach ($name in @('hashes', 'singles')) {
-        try { & $script:StorageRemoveText $name } catch {}
+        try { Remove-ScanStoredText $name } catch {}
     }
 }
 
@@ -162,8 +239,7 @@ function Write-RecoveryFiles {
             }
         }
     }
-    & $script:StorageWriteText 'hashes' (
-        [string]::Join("`n", $lines.ToArray()))
+    Write-ScanStoredText 'hashes' ([string]::Join("`n", $lines.ToArray()))
     $singleLines = New-Object System.Collections.Generic.List[string]
     foreach ($table in @($FirstSizes, $SecondSizes)) {
         if ($null -eq $table) { continue }
@@ -177,8 +253,7 @@ function Write-RecoveryFiles {
             }
         }
     }
-    & $script:StorageWriteText 'singles' (
-        [string]::Join("`n", $singleLines.ToArray()))
+    Write-ScanStoredText 'singles' ([string]::Join("`n", $singleLines.ToArray()))
 }
 
 function Update-ScanControl {
@@ -525,7 +600,7 @@ function Write-DuplicateGroups {
     }
     $json = '{"root":' + $rootJson + ',"groups":[' +
         [string]::Join(',', $items.ToArray()) + ']}'
-    & $script:StorageWriteText 'groups' $json
+    Write-ScanStoredText 'groups' $json
 }
 
 function Add-ResultGroup {
@@ -1081,8 +1156,6 @@ function Invoke-DuplicateScan {
 
 if ($null -eq $Storage) { throw 'Salamatrix storage is unavailable.' }
 $script:Storage = $Storage
-$script:StorageWriteText = $StorageWriteText
-$script:StorageRemoveText = $StorageRemoveText
 $script:ScanRoot = ''
 $script:CurrentPath = ''
 $script:FileDone = [int64]0
