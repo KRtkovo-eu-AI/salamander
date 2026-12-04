@@ -1,5 +1,8 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Return the byte count from case conversion. | Allow Unicode mappings with different UTF-8 lengths. | https://github.com/KRtkovo-eu-AI/salamander/issues/926 | GPT-6 |
 
 #pragma once
 
@@ -193,5 +196,6 @@ protected:
     int RESubst(const char* source, int len, char* dest, int max);
 };
 
-void ChangeCase(CChangeCase change, char* dst, const char* src,
-                const char* start, const char* end);
+// Returns the number of bytes written, or -1 on conversion or capacity failure.
+int ChangeCase(CChangeCase change, char* dest, int capacity, const char* source,
+               const char* start, int length);

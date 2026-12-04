@@ -1,6 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Samandarin Contributors
 # SPDX-FileCopyrightText: 2026 Open Salamander Authors
+# SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
+# | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-04 | Exercise the production Unicode rename casing. | Cover changes in UTF-8 length and target capacity. | https://github.com/KRtkovo-eu-AI/salamander/issues/926 | GPT-6 |
 """Exercise actual Renamer intake, source constructors and target-parent calculation without UI."""
 import argparse
 import os
@@ -68,6 +71,7 @@ def main():
     sdk = read("src/plugins/shared/spl_gen.h")
     host = read("src/zip.cpp")
     new_api = "SelectionValid" in dialog
+    unicode_case = "static std::wstring DecodeCaseText(" in engine
     ctor_start = engine.index("CSourceFile::CSourceFile(")
     ctor_end = engine.index("// CRenamerOptions", ctor_start)
     rename = block(engine, "int CRenamer::Rename(")
@@ -91,6 +95,11 @@ def main():
         "INTAKE": block(dialog, "void CRenamerDialog::LoadSelection()"),
         "RENAME_DECL": rename_decl,
         "RENAME": rename,
+        "UNICODE_CASE": "1" if unicode_case else "0",
+        "CASE_IMPL": "\n".join(block(engine, marker) for marker in (
+            "static std::wstring DecodeCaseText(", "static bool AppendMappedCase(",
+            "static bool IsCaseWordCharacter(", "static bool AppendMixedCase(", "int ChangeCase("
+        )) if unicode_case else "",
         "MANUAL_DECL": manual_decl,
         "MANUAL": manual,
         "NEW_API": "1" if new_api else "0",

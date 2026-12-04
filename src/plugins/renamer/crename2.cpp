@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Track the mapped size of template variables. | Preserve Unicode in upper, lower, and mixed case modifiers. | https://github.com/KRtkovo-eu-AI/salamander/issues/926 | GPT-6 |
 
 #include "precomp.h"
 
@@ -124,19 +127,13 @@ public:
         e = CountEndFrom > 0 ? srcStart + CutEnd : srcEnd - CutEnd;
         if (e > srcEnd)
             e = srcEnd;
-        int l = (int)(e - s);
-        if (l > 0)
-        {
-            if (end - string < l)
-                return -1;
-            if (Case == ccDontChange)
-                memcpy(string, s, l);
-            else
-                ChangeCase(Case, string, srcStart, s, e);
-            string += l;
-            return l;
-        }
-        return 0;
+        if (e <= s)
+            return 0;
+
+        const int written = ChangeCase(Case, string, (int)(end - string), srcStart, s, (int)(e - s));
+        if (written >= 0)
+            string += written;
+        return written;
     }
 };
 
