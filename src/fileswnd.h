@@ -67,6 +67,7 @@ void LaunchElevatedFileEdit(HWND owner, const std::wstring& document, const Uac:
 
 #ifndef SAL_MAX_PATH
 #define SAL_MAX_PATH 32768
+#endif
 
 // The CFileData ABI caches at most 511 bytes. Archive entries can retain a longer NUL-terminated name.
 constexpr unsigned CACHED_FILE_NAME_LENGTH_MAX = 511;
@@ -77,7 +78,6 @@ inline unsigned FileDataNameLength(const CFileData& file)
                ? static_cast<unsigned>(strlen(file.Name))
                : file.NameLen;
 }
-#endif
 
 #define NUM_OF_CHECKTHREADS 30                   // max. pocet threadu pro "neblokujici" testy pristupnosti cest
 #define ICONOVR_REFRESH_PERIOD 2000              // minimalni odstup refreshu icon-overlays v panelu (viz IconOverlaysChangedOnPath)
