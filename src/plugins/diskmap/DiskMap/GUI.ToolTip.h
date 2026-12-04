@@ -2,11 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Reuse the shared Unicode name conversion. | Keep tooltip and directory label decoding consistent. | | GPT-6 |
 // | 2026-12-04 | Measure and draw DiskMap tooltip titles as UTF-16. | Preserve Unicode file and directory names. | | GPT-6 |
 
 #pragma once
-
-#include <string>
 
 #include "GUI.CFrameWindow.h"
 #include "TreeMap.FileData.CZDirectory.h"
@@ -178,21 +177,7 @@ protected:
             title = path.c_str();
         }
 
-#ifdef UNICODE
-        this->_title = title;
-#else
-        // File names in the Samandarin process are UTF-8. GDI's ANSI text APIs
-        // still interpret the bytes using the selected font's code page.
-        const int length = (int)strlen(title);
-        if (length == 0)
-            return;
-        this->_title.resize(length);
-        int written = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, title, length,
-                                          this->_title.data(), length);
-        if (written == 0)
-            written = MultiByteToWideChar(CP_ACP, 0, title, length, this->_title.data(), length);
-        this->_title.resize(written);
-#endif
+        this->_title = DiskMapNameToWide(title);
     }
 
     void MakeDirty()
