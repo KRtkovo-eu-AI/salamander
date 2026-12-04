@@ -110,8 +110,8 @@
       {"id": "hash", "name": "Hash", "description": "SHA-256 and SHA-512 of the file contents", "width": 180}
     ],
     "actions": [
-      {"id": "scanFolder", "title": "Choose folders...", "handler": "scanFolder", "refresh": true, "panelMenu": true},
-      {"id": "scanOther", "title": "Scan other panel", "handler": "scanOther", "refresh": true, "panelMenu": true},
+      {"id": "scanFolder", "title": "Choose folders...", "handler": "scanFolder", "refresh": false, "panelMenu": true},
+      {"id": "scanOther", "title": "Scan other panel", "handler": "scanOther", "refresh": false, "panelMenu": true},
       {"id": "stopScan", "title": "Stop search", "handler": "stopScan", "refresh": true, "panelMenu": true},
       {"separator": true},
       {"id": "showLocation", "title": "Show in Explorer", "handler": "showLocation", "default": true, "refresh": true},

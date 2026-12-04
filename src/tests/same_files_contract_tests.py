@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-04 | Keep long-running scan actions off the panel callback thread. | Refreshing actions run their runtime pump synchronously and freeze the UI during hashing. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-03 | Require one reusable checksum session for all candidates. | Reinitializing providers and buffers for each same-size file slowed scans down. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Verify streamed listing and unknown-total scan progress. | Large directories must update the user during a single-pass enumeration. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Match contracts to the checksum provider facade and null-progress behavior. | The scanner receives the host API through a closure and can run without a native progress session. | | openrouter/openai/gpt-6-luna-pro |
@@ -63,13 +64,20 @@ def main():
     capabilities = manifest["capabilities"]
     if "panels.read" not in capabilities:
         fail("Same Files cannot read the other panel without panels.read")
-    actions = manifest["fileSystems"][0]["actions"]
+    file_system = manifest["fileSystems"][0]
+    actions = file_system["actions"]
     show = next(item for item in actions if item.get("id") == "showLocation")
     if show.get("default") is not True or show.get("refresh") is not True:
         fail("double-click must refresh after the folder dialog replaces Explorer")
     scan = next(item for item in actions if item.get("id") == "scanFolder")
     if scan.get("panelMenu") is not True or scan.get("handler") != "scanFolder":
         fail("Choose folders must stay on the panel menu")
+    scan_other = next(item for item in actions if item.get("id") == "scanOther")
+    for long_running_action in (scan, scan_other):
+        if long_running_action.get("refresh") is not False:
+            fail("folder scans must run asynchronously instead of blocking the panel callback")
+    if int(file_system.get("refreshIntervalMs", 0)) <= 0:
+        fail("the duplicate panel must periodically refresh while its background scan runs")
 
     main_script = (EXTENSION / "main.ps1").read_text(encoding="utf-8")
     require(main_script, "folderpicker", "the folder dialog must use the Salamatrix folder picker")
