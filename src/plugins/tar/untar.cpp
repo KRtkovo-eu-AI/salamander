@@ -1,7 +1,14 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// | Date | Change | Reason | Ticket | Model |
+// | --- | --- | --- | --- | --- |
+// | 2026-12-04 | Read per-entry PAX paths | Preserve Unicode names in TAR listings and extraction | https://github.com/KRtkovo-eu-AI/salamander/issues/927 | GPT-6 |
 
 #include "precomp.h"
+
+#include <string>
 
 #include "dlldefs.h"
 #include "fileio.h"
@@ -238,20 +245,19 @@ BOOL CArchive::ListArchive(const char* prefix, CSalamanderDirectoryAbstract* dir
         // ignore entries we cannot interpret
         if (!header.Ignored)
         {
-            char path[2 * MAX_PATH];
-
+            std::string path;
             if (prefix)
             {
-                strcpy(path, prefix);
+                path = prefix;
                 if (header.Path)
-                    strcat(path, header.Path);
+                    path += header.Path;
             }
             // add either a new file or a directory
             if (!header.IsDir)
             {
                 // TODO: also add user data with the file position inside the archive to separate identically named files
                 // this is a file, add the file
-                if (!dir->AddFile(prefix ? path : header.Path, header.FileInfo, NULL))
+                if (!dir->AddFile(prefix ? path.c_str() : header.Path, header.FileInfo, NULL))
                 {
                     SalamanderGeneral->ShowMessageBox(LoadStr(IDS_TARERR_FDATA), LoadStr(IDS_TARERR_TITLE),
                                                       MSGBOX_ERROR);
@@ -262,7 +268,7 @@ BOOL CArchive::ListArchive(const char* prefix, CSalamanderDirectoryAbstract* dir
             {
                 // TODO: also add user data with the file position inside the archive to separate identically named files
                 // this is a directory, add the directory
-                if (!dir->AddDir(prefix ? path : header.Path, header.FileInfo, NULL))
+                if (!dir->AddDir(prefix ? path.c_str() : header.Path, header.FileInfo, NULL))
                 {
                     SalamanderGeneral->ShowMessageBox(LoadStr(IDS_TARERR_FDATA), LoadStr(IDS_TARERR_TITLE),
                                                       MSGBOX_ERROR);
@@ -528,7 +534,7 @@ BOOL CArchive::DoUnpackArchive(const char* targetPath, const char* archiveRoot, 
     }
 }
 
-void CArchive::MakeFileInfo(const SCommonHeader& header, char* arcfiledata, char* arcfilename)
+void CArchive::MakeFileInfo(const SCommonHeader& header, char* arcfiledata, std::string& arcfilename)
 {
     CALL_STACK_MESSAGE1("CArchive::MakeFileInfo( , , )");
 
@@ -536,7 +542,7 @@ void CArchive::MakeFileInfo(const SCommonHeader& header, char* arcfiledata, char
     {
         // this does not matter for directories
         arcfiledata[0] = '\0';
-        arcfilename[0] = '\0';
+        arcfilename.clear();
     }
     else
     {
@@ -552,7 +558,9 @@ void CArchive::MakeFileInfo(const SCommonHeader& header, char* arcfiledata, char
             sprintf(date, "%u.%u.%u", st.wDay, st.wMonth, st.wYear);
         sprintf(arcfiledata, "%s, %s, %s", SalamanderGeneral->NumberToStr(number, header.FileInfo.Size), date, time);
         // filename
-        sprintf(arcfilename, "%s\\%s", Stream->GetArchiveName(), header.Name);
+        arcfilename = Stream->GetArchiveName();
+        arcfilename += '\\';
+        arcfilename += header.Name;
     }
 }
 
@@ -581,13 +589,13 @@ int CArchive::WriteOutData(const SCommonHeader& header, const char* targetPath,
         strcat(extractedName, (targetName[0] == '\\' ? 1 : 0) + targetName);
         // create the new file
         char arcfiledata[500];
-        char arcfilename[500];
+        std::string arcfilename;
         MakeFileInfo(header, arcfiledata, arcfilename);
         if (!simulate)
         {
             file = SalamanderSafeFile->SafeFileCreate(extractedName, GENERIC_WRITE, 0, FILE_ATTRIBUTE_NORMAL,
                                                       header.IsDir, SalamanderGeneral->GetMainWindowHWND(),
-                                                      arcfilename, arcfiledata, &Silent, TRUE, &toSkip, NULL, 0, NULL, NULL);
+                                                      arcfilename.c_str(), arcfiledata, &Silent, TRUE, &toSkip, NULL, 0, NULL, NULL);
             // abort on any problem
             if (file == INVALID_HANDLE_VALUE)
             {
@@ -603,13 +611,9 @@ int CArchive::WriteOutData(const SCommonHeader& header, const char* targetPath,
         // update the file name in the progress dialog
         if (doProgress)
         {
-            char progresstxt[1000];
-            if (!toSkip)
-                strcpy(progresstxt, LoadStr(IDS_UNPACKPROGRESS_TEXT));
-            else
-                strcpy(progresstxt, LoadStr(IDS_SKIPPROGRESS_TEXT));
-            strcat(progresstxt, header.Name);
-            SalamanderIf->ProgressDialogAddText(progresstxt, TRUE);
+            std::string progressText = LoadStr(toSkip ? IDS_SKIPPROGRESS_TEXT : IDS_UNPACKPROGRESS_TEXT);
+            progressText += header.Name;
+            SalamanderIf->ProgressDialogAddText(progressText.c_str(), TRUE);
         }
     }
     unsigned long checksum = 0;
@@ -995,6 +999,8 @@ int CArchive::ReadArchiveHeader(SCommonHeader& header, BOOL probe)
     // abort when an error occurs
     if (ret != TAR_OK)
         return ret;
+    if (header.Finished)
+        return TAR_OK;
     // align the block
     ret = SkipBlockPadding(header);
     if (ret != TAR_OK)
@@ -1436,6 +1442,90 @@ BOOL CArchive::IsTarHeader(const unsigned char* buffer, BOOL& finished, EArchive
     return TRUE;
 }
 
+static bool ReadPaxPath(CDecompressFile* stream, CQuadWord& offset, unsigned __int64 size,
+                        bool localHeader, std::string& path)
+{
+    auto read = [&](unsigned short count) -> const unsigned char*
+    {
+        const unsigned char* bytes = stream->GetBlock(count);
+        if (bytes != NULL)
+            offset += CQuadWord(count, 0);
+        return bytes;
+    };
+    auto consume = [&](unsigned __int64 count, char* destination = nullptr) -> bool
+    {
+        while (count != 0)
+        {
+            const auto chunk = static_cast<unsigned short>(min(count, BUFSIZE));
+            const unsigned char* bytes = read(chunk);
+            if (bytes == NULL)
+                return false;
+            if (destination != nullptr)
+            {
+                memcpy(destination, bytes, chunk);
+                destination += chunk;
+            }
+            count -= chunk;
+        }
+        return true;
+    };
+
+    // PAX records are "<byte count> <keyword>=<value>\n", including the prefix and newline.
+    while (localHeader && size != 0)
+    {
+        unsigned __int64 recordSize = 0;
+        unsigned __int64 prefixSize = 0;
+        while (prefixSize < size)
+        {
+            const unsigned char* byte = read(1);
+            if (byte == NULL)
+                return false;
+            ++prefixSize;
+            if (*byte == ' ')
+                break;
+            if (*byte < '0' || *byte > '9' || *byte - '0' > size ||
+                recordSize > (size - (*byte - '0')) / 10)
+                return consume(size - prefixSize);
+            recordSize = recordSize * 10 + (*byte - '0');
+        }
+        if (recordSize <= prefixSize)
+            return consume(size - prefixSize);
+
+        auto bodySize = recordSize - prefixSize;
+        size -= recordSize;
+        constexpr char pathKey[] = "path=";
+        constexpr size_t keySize = sizeof(pathKey) - 1;
+        // A Windows path of at most 32767 UTF-16 code units fits in this many UTF-8 bytes.
+        constexpr unsigned int maxPathBytes = 32767 * 3;
+        if (bodySize > keySize && bodySize <= keySize + maxPathBytes + 1)
+        {
+            const unsigned char* key = read(keySize);
+            if (key == NULL)
+                return false;
+            bodySize -= keySize;
+            if (memcmp(key, pathKey, keySize) == 0)
+            {
+                std::string value(static_cast<size_t>(bodySize), '\0');
+                if (!consume(bodySize, value.data()))
+                    return false;
+                if (value.back() == '\n')
+                {
+                    value.pop_back();
+                    if (value.empty() ||
+                        (value.find('\0') == std::string::npos &&
+                         MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(),
+                                             static_cast<int>(value.size()), NULL, 0) != 0))
+                        path.swap(value);
+                }
+                continue;
+            }
+        }
+        if (!consume(bodySize))
+            return false;
+    }
+    return consume(size);
+}
+
 int CArchive::ReadTarHeader(const unsigned char* buffer, SCommonHeader& header)
 {
     CALL_STACK_MESSAGE1("CArchive::ReadTarHeader(, )");
@@ -1444,7 +1534,8 @@ int CArchive::ReadTarHeader(const unsigned char* buffer, SCommonHeader& header)
     const TTarBlock* tarHeader = (const TTarBlock*)buffer;
     Offset += CQuadWord(BLOCKSIZE, 0);
 
-    for (;;)
+    std::string paxPath;
+    while (!header.Finished)
     {
         // extract the data size (TODO: in the original tar only LNKTYPE uses zero while the rest are read; check the others for correctness
         // verify the remaining cases to ensure they are correct)
@@ -1459,9 +1550,19 @@ int CArchive::ReadTarHeader(const unsigned char* buffer, SCommonHeader& header)
             return TAR_ERROR;
         }
 
-        // handle long GNU names
-        if (tarHeader->Header.typeflag == GNUTYPE_LONGNAME ||
-            tarHeader->Header.typeflag == GNUTYPE_LONGLINK)
+        const char typeFlag = tarHeader->Header.typeflag;
+        const bool paxHeader = typeFlag == XHDTYPE || typeFlag == XGLTYPE;
+        if (paxHeader)
+        {
+            if (!ReadPaxPath(Stream, Offset, header.FileInfo.Size.Value, typeFlag == XHDTYPE, paxPath) ||
+                SkipBlockPadding(header) != TAR_OK)
+            {
+                SalamanderGeneral->ShowMessageBox(LoadErr(Stream->GetErrorCode(), Stream->GetLastErr()),
+                                                  LoadStr(IDS_GZERR_TITLE), MSGBOX_ERROR);
+                return TAR_ERROR;
+            }
+        }
+        else if (typeFlag == GNUTYPE_LONGNAME || typeFlag == GNUTYPE_LONGLINK)
         {
             // sanity checking
             if (header.FileInfo.Size > CQuadWord(10000, 0))
@@ -1485,7 +1586,6 @@ int CArchive::ReadTarHeader(const unsigned char* buffer, SCommonHeader& header)
             DWORD toread = header.FileInfo.Size.LoDWord;
             DWORD offs = 0;
             // data referenced by tarHeader is no longer valid once GetBlock is called
-            char typeFlag = tarHeader->Header.typeflag;
             while (toread > 0)
             {
                 const unsigned char* ptr = Stream->GetBlock(BLOCKSIZE);
@@ -1506,7 +1606,10 @@ int CArchive::ReadTarHeader(const unsigned char* buffer, SCommonHeader& header)
             // terminate with a null character...
             if (typeFlag == GNUTYPE_LONGNAME)
                 *(header.Name + offs) = '\0';
-            // and read the next block for further processing
+        }
+        if (paxHeader || typeFlag == GNUTYPE_LONGNAME || typeFlag == GNUTYPE_LONGLINK)
+        {
+            // Metadata applies to the next real entry.
             tarHeader = (const TTarBlock*)Stream->GetBlock(BLOCKSIZE);
             if (tarHeader == NULL)
             {
@@ -1523,7 +1626,18 @@ int CArchive::ReadTarHeader(const unsigned char* buffer, SCommonHeader& header)
             // and loop again
             continue;
         }
-        // if no long name was read, use the name from the header
+        if (!paxPath.empty())
+        {
+            free(header.Name);
+            header.Name = _strdup(paxPath.c_str());
+            if (header.Name == NULL)
+            {
+                SalamanderGeneral->ShowMessageBox(LoadStr(IDS_TARERR_MEMORY), LoadStr(IDS_TARERR_TITLE),
+                                                  MSGBOX_ERROR);
+                return TAR_ERROR;
+            }
+        }
+        // If no extended name was read, use the name from the header.
         if (header.Name == NULL)
         {
             // TODO: name matching in the original TAR ignores the prefix. That probably should not hurt us
@@ -1567,8 +1681,6 @@ int CArchive::ReadTarHeader(const unsigned char* buffer, SCommonHeader& header)
         case BLKTYPE:
         case FIFOTYPE:
         case CHRSPEC:
-        case XHDTYPE:
-        case XGLTYPE:
             // types we cannot handle
             header.Ignored = TRUE;
             break;
@@ -1623,6 +1735,7 @@ int CArchive::ReadTarHeader(const unsigned char* buffer, SCommonHeader& header)
         //   such as a long name, it needs to be handled here
         return TAR_OK;
     }
+    return TAR_OK;
 }
 
 BOOL CArchive::GetStreamHeader(SCommonHeader& header)
@@ -1734,11 +1847,11 @@ BOOL CArchive::UnpackStream(const char* targetPath, BOOL doProgress,
     strcat(extractedName, (newName[0] == '\\' ? 1 : 0) + newName);
     // create the new file
     char arcfiledata[500];
-    char arcfilename[500];
+    std::string arcfilename;
     MakeFileInfo(header, arcfiledata, arcfilename);
     file = SalamanderSafeFile->SafeFileCreate(extractedName, GENERIC_WRITE, 0, FILE_ATTRIBUTE_NORMAL,
                                               header.IsDir, SalamanderGeneral->GetMainWindowHWND(),
-                                              arcfilename, arcfiledata, &Silent, TRUE, &toSkip, NULL, 0, NULL, NULL);
+                                              arcfilename.c_str(), arcfiledata, &Silent, TRUE, &toSkip, NULL, 0, NULL, NULL);
     // abort on any problem
     if (file == INVALID_HANDLE_VALUE)
     {
@@ -1752,10 +1865,9 @@ BOOL CArchive::UnpackStream(const char* targetPath, BOOL doProgress,
     // update the file name in the progress dialog
     if (doProgress)
     {
-        char progresstxt[1000];
-        strcpy(progresstxt, LoadStr(IDS_UNPACKPROGRESS_TEXT));
-        strcat(progresstxt, header.Name);
-        SalamanderIf->ProgressDialogAddText(progresstxt, TRUE);
+        std::string progressText = LoadStr(IDS_UNPACKPROGRESS_TEXT);
+        progressText += header.Name;
+        SalamanderIf->ProgressDialogAddText(progressText.c_str(), TRUE);
     }
     // the size field in the header may not be reliable; keep unpacking while data remains
     for (;;)
