@@ -1,5 +1,10 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// | Date | Change | Reason | Ticket | Model |
+// | --- | --- | --- | --- | --- |
+// | 2026-12-04 | Allocate FAT long names by encoded byte count | Preserve Unicode names in archive listings and extraction | https://github.com/KRtkovo-eu-AI/salamander/issues/928 | GPT-6 |
 
 //****************************************************************************
 //
@@ -412,28 +417,33 @@ BOOL CFATImage::AddDirectory(char* root, TDirectArray<DWORD>* fat,
             }
         }
 
-        // determine the length of the long name (UNICODE)
-        int longNameLen = 0;
-        if (longNameOrd == 1)
+        if (longNameOrd == 1 && longName[0] != L'\0')
         {
-            while (longName[longNameLen] != 0)
-                longNameLen++;
-            longNameOrd = 0;
-        }
-
-        if (longNameLen > 0)
-        {
-            file.Name = (char*)SalamanderGeneral->Alloc(longNameLen + 1);
-            if (file.Name == NULL)
+            // The archive API uses the process code page, which is UTF-8 in Samandarin.
+            const int nameBytes = WideCharToMultiByte(CP_ACP, 0, longName, -1,
+                                                      NULL, 0, NULL, NULL);
+            // CFileData::NameLen is a 9-bit byte count excluding the terminator.
+            if (nameBytes > 0 && nameBytes <= 511 + 1)
             {
-                TRACE_E(LOW_MEMORY);
-                ok = FALSE;
-                break;
+                file.Name = (char*)SalamanderGeneral->Alloc(nameBytes);
+                if (file.Name == NULL)
+                {
+                    TRACE_E(LOW_MEMORY);
+                    ok = FALSE;
+                    break;
+                }
+                if (WideCharToMultiByte(CP_ACP, 0, longName, -1,
+                                        file.Name, nameBytes, NULL, NULL) != nameBytes)
+                {
+                    SalamanderGeneral->Free(file.Name);
+                    file.Name = NULL;
+                }
             }
-            // Convert the UNICODE string to ANSI
-            WideCharToMultiByte(CP_ACP, 0, longName, longNameLen + 1,
-                                file.Name, longNameLen + 1, NULL, NULL);
-            file.Name[longNameLen] = 0;
+        }
+        longNameOrd = 0;
+
+        if (file.Name != NULL)
+        {
             file.DosName = SalamanderGeneral->DupStr(name8_3);
             if (file.DosName == NULL)
             {
