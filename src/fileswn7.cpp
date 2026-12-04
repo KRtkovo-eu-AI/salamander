@@ -158,7 +158,7 @@ ENUM_NEXT:
             if (localIsDir)
             {
                 int zipPathLen = (int)strlen(curZIPPath);
-                if (zipPathLen + (zipPathLen > 0 ? 1 : 0) + f->GetNameLen() >= SAL_MAX_PATH)
+                if (zipPathLen + (zipPathLen > 0 ? 1 : 0) + FileDataNameLength(*f) >= SAL_MAX_PATH)
                 { // path is too long
                     if (errorOccured != NULL)
                         *errorOccured = SALENUM_ERROR;
@@ -240,9 +240,9 @@ ENUM_NEXT:
                 if (data->EnumLastDir->IsDirectory(data->EnumLastIndex)) // directory -> descend
                 {
                     CFileData* f = data->EnumLastDir->GetDirEx(data->EnumLastIndex);
-                    BOOL tooLong1 = strlen(data->EnumLastPath) + 1 + f->GetNameLen() >= SAL_MAX_PATH;
+                    BOOL tooLong1 = strlen(data->EnumLastPath) + 1 + FileDataNameLength(*f) >= SAL_MAX_PATH;
                     BOOL tooLong2 = data->DiskDirectoryTree != NULL && strlen(data->EnumLastDosPath) + 1 +
-                                                                               (f->DosName == NULL ? f->GetNameLen() : strlen(f->DosName)) >=
+                                                                               (f->DosName == NULL ? FileDataNameLength(*f) : strlen(f->DosName)) >=
                                                                            SAL_MAX_PATH;
                     if (tooLong1 || tooLong2)
                     { // path is too long
@@ -284,10 +284,10 @@ ENUM_NEXT:
                         CFileData* f = data->EnumLastDir->GetFileEx(data->EnumLastIndex);
                         int zipPathLen = (int)strlen(curZIPPath);
                         BOOL tooLong1 = strlen(data->EnumLastPath) - (zipPathLen + (zipPathLen > 0 ? 1 : 0)) +
-                                            1 + f->GetNameLen() >=
+                                            1 + FileDataNameLength(*f) >=
                                         SAL_MAX_PATH;
                         BOOL tooLong2 = data->DiskDirectoryTree != NULL && strlen(data->EnumLastDosPath) + 1 +
-                                                                                   (f->DosName == NULL ? f->GetNameLen() : strlen(f->DosName)) >=
+                                                                                   (f->DosName == NULL ? FileDataNameLength(*f) : strlen(f->DosName)) >=
                                                                                SAL_MAX_PATH;
                         if (tooLong1 || tooLong2)
                         { // path is too long

@@ -5174,7 +5174,7 @@ BOOL CFilesWindow::ChangeAndListPathOnFS(const char* fsName, int fsNameIndex, co
         for (i = 0; i < count; i++)
         {
             CFileData* f = &(files->At(i));
-            if (cutFileNameLen == f->GetNameLen() &&
+            if (cutFileNameLen == FileDataNameLength(*f) &&
                 StrICmpEx(f->Name, cutFileNameLen, cutFileName, cutFileNameLen) == 0)
                 break;
         }
@@ -6053,18 +6053,18 @@ void CFilesWindow::RefreshListBox(int suggestedXOffset,
         for (i = 0; i < Dirs->Count; i++)
         {
             CFileData* f = &Dirs->At(i);
-            AlterFileName(formatedFileName, f->Name, f->GetNameLen(),
+            AlterFileName(formatedFileName, f->Name, FileDataNameLength(*f),
                           Configuration.FileNameFormat, 0, TRUE);
-            GetTextExtentPoint32(dc, formatedFileName, f->GetNameLen(), &act);
+            GetTextExtentPoint32(dc, formatedFileName, FileDataNameLength(*f), &act);
             if (max.cx < act.cx)
                 max.cx = act.cx;
         }
         for (i = 0; i < Files->Count; i++)
         {
             CFileData* f = &Files->At(i);
-            AlterFileName(formatedFileName, f->Name, f->GetNameLen(),
+            AlterFileName(formatedFileName, f->Name, FileDataNameLength(*f),
                           Configuration.FileNameFormat, 0, FALSE);
-            GetTextExtentPoint32(dc, formatedFileName, f->GetNameLen(), &act);
+            GetTextExtentPoint32(dc, formatedFileName, FileDataNameLength(*f), &act);
             if (max.cx < act.cx)
                 max.cx = act.cx;
         }
@@ -6238,11 +6238,11 @@ void CFilesWindow::RefreshListBox(int suggestedXOffset,
                                     f->Ext[0] != 0 && f->Ext > f->Name + 1; // exception for names like ".htaccess"; they appear in Name even though they are extensions
             if (Columns[0].FixedWidth == 0 || (autoWidthColumns & VIEW_SHOW_EXTENSION) && extIsInExtColumn)
             {
-                AlterFileName(formatedFileName, f->Name, f->GetNameLen(), // preparation of the formatted name to also compute the width of the separate Ext column
+                AlterFileName(formatedFileName, f->Name, FileDataNameLength(*f), // preparation of the formatted name to also compute the width of the separate Ext column
                               Configuration.FileNameFormat, 0, isDir);
                 if (Columns[0].FixedWidth == 0)
                 {
-                    nameLen = extIsInExtColumn ? (int)(f->Ext - f->Name - 1) : f->GetNameLen();
+                    nameLen = extIsInExtColumn ? (int)(f->Ext - f->Name - 1) : FileDataNameLength(*f);
 
                     GetTextExtentPoint32(dc, formatedFileName, nameLen, &act);
                     act.cx += 1 + GetIconSize(ICONSIZE_16) + 1 + 2 + SPACE_WIDTH;
@@ -6255,7 +6255,7 @@ void CFilesWindow::RefreshListBox(int suggestedXOffset,
             //--- extension
             if ((autoWidthColumns & VIEW_SHOW_EXTENSION) && extIsInExtColumn)
             {
-                GetTextExtentPoint32(dc, formatedFileName + (int)(f->Ext - f->Name), (int)(f->GetNameLen() - (f->Ext - f->Name)), &act);
+                GetTextExtentPoint32(dc, formatedFileName + (int)(f->Ext - f->Name), (int)(FileDataNameLength(*f) - (f->Ext - f->Name)), &act);
                 act.cx += SPACE_WIDTH;
                 if (columnWidthExt < act.cx)
                     columnWidthExt = act.cx;

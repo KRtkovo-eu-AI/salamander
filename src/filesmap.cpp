@@ -151,7 +151,7 @@ BOOL CFilesMap::CreateMap()
                                 len = (int)(f->Ext - f->Name - 1);
                             }
                             else
-                                len = f->GetNameLen();
+                                len = FileDataNameLength(*f);
                         }
                         else
                         {

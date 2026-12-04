@@ -21,14 +21,13 @@ void operator delete(void* p,size_t)noexcept{free(p);}
 enum CPanelSide{cpsLeft,cpsRight};enum{ptDisk,ptZIPArchive,ptPluginFS};
 struct CQuadWord { DWORD LoDWord,HiDWord;CQuadWord(DWORD l=0,DWORD h=0):LoDWord(l),HiDWord(h){} };
 struct CFileData {
-    enum { MaxCachedNameLen = 511 };
     const char* Name = "same.txt";
     const char* DosName = nullptr;
     unsigned NameLen = 8;
     DWORD Attr = 0;
     CQuadWord Size{42, 0};
-    @@NAME_LENGTH@@
 };
+@@NAME_LENGTH@@
 static int BorrowedReads=0;static bool EnumCurrent=true,InvalidateOnOpen=false,InvalidateOnMessage=false;
 struct CFilesArray {CFileData Item;int Count=1;CFileData& At(int){++BorrowedReads;return Item;}};
 struct CSalamanderDirectory {
@@ -109,7 +108,7 @@ static void CheckEnumeratorLifetime(){
      longName += u8"日";
  longName += ".txt";
  dirs.Item.Name = longName.c_str();
- dirs.Item.NameLen = CFileData::MaxCachedNameLen;
+ dirs.Item.NameLen = CACHED_FILE_NAME_LENGTH_MAX;
  root.assign(SAL_MAX_PATH - 550, 'x');
  state->ZIPPath = root.c_str();
  error = SALENUM_SUCCESS;

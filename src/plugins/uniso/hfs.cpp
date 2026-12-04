@@ -334,7 +334,8 @@ BOOL CHFS::ListDirectory(char* rootPath, int session,
         {
             return Error(IDS_INSUFFICIENT_MEMORY, FALSE);
         }
-        fd.NameLen = static_cast<unsigned>(min(fileName.size(), size_t{CFileData::MaxCachedNameLen}));
+        // The SDK bitfield caches at most 511 bytes. Name retains the entire UTF-8 string.
+        fd.NameLen = static_cast<unsigned>(min(fileName.size(), size_t{511}));
         // Extension
         char* ext = strrchr(fd.Name, '.');
         if (ext != NULL)

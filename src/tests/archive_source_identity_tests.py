@@ -19,7 +19,8 @@ def main():
  parts={'EPOCH':'\n'.join(block(h,x) for x in ('ULONGLONG GetListingIdentityGeneration(', 'void AdvanceListingIdentity(')), 'FINDLIVE':block(read('src/fileactiondisktarget.h'),'static CFilesWindow* FindLive('), 'SOURCE':block(read('src/fileactionarchivesource.h'),'struct CFilesActionArchiveSource')+';'}
  enum_source=read('src/fileswn7.cpp')
  current=read('src/fileswn7.cpp')
- parts.update({'NAME_LENGTH':block(read('src/plugins/shared/spl_com.h'),'unsigned GetNameLen() const'),
+ name_length = re.search(r'^constexpr unsigned CACHED_FILE_NAME_LENGTH_MAX[^\n]*', h, re.M).group()
+ parts.update({'NAME_LENGTH':name_length+'\n'+block(h,'inline unsigned FileDataNameLength('),
   'CONSTANTS':'\n'.join(re.findall(r'^#define SALENUM_(?:SUCCESS|ERROR|CANCEL)\b[^\n]*',read('src/plugins/shared/spl_com.h'),re.M)),
   'ENUM_STATE':block(h,'struct CPanelTmpEnumData')+';',
   'ENUM_METHODS':'\n'.join(block(current,x) for x in ('CPanelTmpEnumData::CPanelTmpEnumData(', 'CPanelTmpEnumData::~CPanelTmpEnumData(', 'void CPanelTmpEnumData::Reset(')),

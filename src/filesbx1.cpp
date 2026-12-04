@@ -2261,7 +2261,7 @@ int CFilesBox::GetIndex(int x, int y, BOOL nearest, RECT* labelRect)
                     goto SKIP_MES;
                 }
                 else
-                    len = f->GetNameLen();
+                    len = FileDataNameLength(*f);
             }
 
             // find the real length of the text
@@ -2340,7 +2340,7 @@ int CFilesBox::GetIndex(int x, int y, BOOL nearest, RECT* labelRect)
             int out2Width;
             HDC hDC = ItemBitmap.HMemDC;
             HFONT hOldFont = (HFONT)SelectObject(hDC, Parent->GetPanelFont());
-            SplitText(hDC, formatedFileName, f->GetNameLen(), &maxWidth,
+            SplitText(hDC, formatedFileName, FileDataNameLength(*f), &maxWidth,
                       out1, &out1Len, &out1Width,
                       out2, &out2Len, &out2Width, Parent->GetTextEllipsisWidth());
             SelectObject(hDC, hOldFont);
