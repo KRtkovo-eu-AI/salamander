@@ -11,6 +11,7 @@
 # | 2026-12-03 | Show file progress and finish protected or locked files. | The search froze, and a status-file lock cancelled the result. | | Grok 4.7 |
 # | 2026-12-03 | Open a native folder dialog and read the other panel. | The prompt row opened Explorer, and Scan other panel ignored a disk folder. | | Grok 4.7 |
 # | 2026-12-03 | Browse duplicate files from a Salamatrix panel. | Folder search, Explorer, and delete keep the Same Files rules. | | Grok 4.7 |
+# | 2026-12-04 | Let the scanner own initial result writes and require a cancellable progress dialog. | A parent-scope writer failed at startup, and missing progress disabled cancellation. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Keep scanner storage writes inside the scan script. | Parent-scope callbacks could not resolve main-script functions after scan startup. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Refresh results once the background scan is done. | Periodic list executions raced the scan's native progress dialog and froze the host. | | OpenAI GPT-6 Luna Pro |
 Set-StrictMode -Version 2.0
@@ -1173,7 +1174,16 @@ function Wait-ForDuplicateSearch {
     $progress = $null
     try {
         $progress = $Salamander.ui.OperationProgress([string]$Text.searchTitle, $true)
-    } catch { $progress = $null }
+        if ($null -eq $progress) { throw 'The host did not create the operation progress dialog.' }
+    } catch {
+        $detail = Limit-Utf8Text ([string]$_.Exception.Message) 400
+        $rootText = [string]::Join(' | ', [string[]](ConvertTo-ItemArray $Roots))
+        [void](Write-ScanStatus $rootText 'failed' 'failed' 0 0 $detail $PID)
+        Clear-ScanTransientData
+        Show-SameFilesMessage $Text (Format-Text ([string]$Text.scanFailed) @($detail)) 'Error'
+        Request-SameFilesRefresh
+        return
+    }
     $cancelled = $false
     $repair = 'ok'
     try {
@@ -1326,8 +1336,6 @@ function Start-DuplicateSearch {
     $started = (Set-StorageValue 'scan.cancel' $false) -and
         (Set-StorageValue 'scan.pause' $false) -and
         (Set-StorageValue 'scan.request' $request) -and
-        (Write-GroupsFile $display @()) -and
-        (Write-StoredText 'omitted' '{"deniedDirectories":[],"deniedFiles":[],"lockedFiles":[]}') -and
         (Write-ScanStatus $display 'running' 'listing' 0 0 '' $PID)
     if (-not $started) {
         Clear-ScanTransientData

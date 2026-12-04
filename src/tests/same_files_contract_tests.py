@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
 # | 2026-12-04 | Require storage-only scan data and shutdown-aware cancellation. | Temp workspace races broke scans, and a long hash kept shutdown waiting. | | OpenAI GPT-6 Luna Pro |
+# | 2026-12-04 | Exercise scan startup and progress-dialog cancellation. | The scan entry path and native progress bridge were not covered by scanner-only tests. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Exercise the scanner's own Salamatrix storage writer. | Parent-scope callbacks failed after scan startup and were masked by the test mock. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Refresh Same Files after a scan instead of during it. | Concurrent refresh workers closed the scan progress and raced package operation state. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Keep long-running scan actions off the panel callback thread. | Refreshing actions run their runtime pump synchronously and freeze the UI during hashing. | | OpenAI GPT-6 Luna Pro |
@@ -89,6 +90,11 @@ def require_storage_only_scan(main_script, scan_script):
             "the scanner must reclaim stale storage chunks itself")
     if "StorageWriteText" in main_script or "StorageRemoveText" in main_script:
         fail("the scanner must not depend on callbacks to functions in the parent script scope")
+    start_search = function_source(main_script, "Start-DuplicateSearch")
+    if "Write-StoredText" in start_search or "Write-GroupsFile" in start_search:
+        fail("scan startup must leave chunked result writes to the scanner's own script scope")
+    require(scan_script, "Write-OmittedDocument\n    $firstSizes",
+            "the scanner must initialize omitted-file results after reading its request")
 
 
 def main():
@@ -126,6 +132,9 @@ def main():
     require(main_script,
             "OperationProgress([string]$Text.searchTitle, $true)",
             "Same Files must show its operation-specific status in the native dialog")
+    wait_for_scan = function_source(main_script, "Wait-ForDuplicateSearch")
+    require(wait_for_scan, "The host did not create the operation progress dialog.",
+            "a missing progress bridge must fail instead of starting an uninterruptible scan")
     require(main_script, "$checksumApi.HashFile",
             "Same Files must use the Salamatrix Checksum capability for candidate hashes")
     require(main_script, "$hashProvider = {",
@@ -138,6 +147,26 @@ def main():
             "the result panel must refresh after the scan dialog closes")
     require(main_script, "$fileOperations.Refresh()",
             "scan results must be published after completion without concurrent polling")
+    runtime_worker = (ROOT / "src" / "plugins" / "automation" / "runtime" /
+                      "salamatrix_worker.ps1").read_text(encoding="utf-8")
+    for marker in (
+        "Add-Member ScriptMethod OperationProgress",
+        "salamander.ui.operationProgress.update",
+        "salamander.ui.operationProgress.cancelled",
+        "salamander.ui.operationProgress.paused",
+        "salamander.ui.operationProgress.close",
+    ):
+        require(runtime_worker, marker,
+                "PowerShell scan progress must update, cancel, pause, and close through Salamatrix")
+    release_root = ROOT / "build" / "salamander" / "Release_x64"
+    for source_path, release_path in (
+        (EXTENSION / "main.ps1", release_root / "extensions" / "same-files" / "main.ps1"),
+        (ROOT / "src" / "plugins" / "automation" / "runtime" / "salamatrix_worker.ps1",
+         release_root / "plugins" / "automation" / "runtime" / "salamatrix_worker.ps1"),
+    ):
+        if release_path.is_file() and source_path.read_text(encoding="utf-8") != \
+                release_path.read_text(encoding="utf-8"):
+            fail(f"Release x64 payload is stale: {release_path.relative_to(ROOT)}")
     require(main_script, "@('SHA256', 'SHA512')",
             "Same Files must request both full-content digests")
     require(main_script, "cancelStorageKey = 'scan.cancel'",
@@ -407,6 +436,18 @@ def main():
                 final_status.get("scanned") != len(list(progressed.iterdir())) or
                 final_status.get("total") != final_status.get("scanned")):
             fail(f"matching counters must not replace the final scan totals, got {final_status}")
+        cancel_folder = folder / "cancelled"
+        cancel_data = folder / "cancel-data"
+        cancel_log = folder / "cancel.jsonl"
+        cancel_folder.mkdir()
+        cancel_data.mkdir()
+        for index in range(128):
+            (cancel_folder / f"item-{index:04}.bin").write_bytes(b"cancel test")
+        run_scan(cancel_data, [str(cancel_folder)], cancel_log, cancel_after_update=1)
+        cancel_status = json.loads(
+            (cancel_data / "status.json").read_text(encoding="utf-8-sig"))
+        if cancel_status.get("state") != "cancelled":
+            fail(f"the operation-progress cancel signal must stop an active scan, got {cancel_status}")
     print("PASS: Same Files folder dialog and compare")
     return 0
 
@@ -424,11 +465,12 @@ def read_groups(data):
     return document["groups"]
 
 
-def run_scan(data, roots, progress_log=None):
+def run_scan(data, roots, progress_log=None, cancel_after_update=0):
     request = {"root": roots[0], "roots": roots}
     runner = data / "run-with-storage.ps1"
     runner.write_text(r"""
-param([string]$ScanPath, [string]$DataDir, [string]$RequestJson, [string]$LogPath)
+param([string]$ScanPath, [string]$DataDir, [string]$RequestJson, [string]$LogPath,
+    [int]$CancelAfterUpdate)
 $storage = [pscustomobject]@{ Values = @{} }
 $storage | Add-Member ScriptMethod Get {
     param([string]$Key, [object]$Default = $null)
@@ -456,13 +498,21 @@ $storage.Set('scan.cancel', $false)
 $storage.Set('scan.pause', $false)
 $progress = $null
 if (-not [string]::IsNullOrWhiteSpace($LogPath)) {
-    $progress = [pscustomobject]@{ LogPath = $LogPath }
-    $progress | Add-Member ScriptMethod IsCancelled { return $false }
+    $progress = [pscustomobject]@{
+        LogPath = $LogPath
+        CancelAfterUpdate = $CancelAfterUpdate
+        UpdateCount = 0
+    }
+    $progress | Add-Member ScriptMethod IsCancelled {
+        return ($this.CancelAfterUpdate -gt 0 -and
+            $this.UpdateCount -ge $this.CancelAfterUpdate)
+    }
     $progress | Add-Member ScriptMethod IsPaused { return $false }
     $progress | Add-Member ScriptMethod Update {
         param([string]$Source = '', [long]$FileDone = 0, [long]$FileTotal = 0,
             [long]$TotalDone = 0, [long]$TotalSize = 0, [string]$Operation = '',
             [string]$Preposition = '', [string]$Target = '', [string]$Status = '')
+        $this.UpdateCount++
         $record = [pscustomobject]@{
             source = $Source; fileDone = $FileDone; fileTotal = $FileTotal
             totalDone = $TotalDone; totalSize = $TotalSize; operation = $Operation
@@ -471,6 +521,8 @@ if (-not [string]::IsNullOrWhiteSpace($LogPath)) {
         $encoding = New-Object Text.UTF8Encoding $false
         [IO.File]::AppendAllText($this.LogPath,
             ($record | ConvertTo-Json -Compress) + "`n", $encoding)
+        if ($this.CancelAfterUpdate -gt 0 -and
+            $this.UpdateCount -ge $this.CancelAfterUpdate) { return $false }
         return $true
     }
 }
@@ -496,7 +548,8 @@ $encoding = New-Object Text.UTF8Encoding $false
 """, encoding="utf-8")
     command = ["powershell.exe", "-NoProfile", "-File", str(runner),
                str(EXTENSION / "scan.ps1"), str(data), json.dumps(request),
-               str(progress_log) if progress_log is not None else ""]
+               str(progress_log) if progress_log is not None else "",
+               str(cancel_after_update)]
     completed = subprocess.run(
         command,
         cwd=str(EXTENSION),
