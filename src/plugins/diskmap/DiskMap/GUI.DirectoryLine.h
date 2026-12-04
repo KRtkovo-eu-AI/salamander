@@ -1,7 +1,12 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Measure and draw DiskMap paths in UTF-16. | Preserve Unicode labels and map visible text to the original directories. | | GPT-6 |
 
 #pragma once
+
+#include <vector>
 
 #include "GUI.CChildWindow.h"
 #include "Utils.CZString.h"
@@ -13,26 +18,17 @@ const TCHAR szDirectoryLineClass[] = TEXT("Zar.DM.DirLine.WC");
 
 #define MAX_LONGSIZELEN 64
 #define MAX_SHORTSIZELEN 32
-#define LAST_NODEX 0x7fffffff
-
+#define NODEID_SIZE -3
 #define NODEID_NOXY -2
 #define NODEID_NONE -1
 #define NODEID_ROOT 0
-#define NODEID_MAXP 0x7f
-#define NODEID_SIZE 0x80
-//#define NODEID_ICON 0x81 !! TODO !!
 
-/*
- * /-------------------------------------------NODEID_NOXY---------------------------\
- * | NODEID_ICON | NODEID_ROOT\1\2\...\NODEID_MAXP      NODEID_NONE      NODEID_SIZE |
- * \---------------------------------------------------------------------------------/
- */
-
-typedef struct drlDIRNODE
+struct TDIRNODE
 {
-    int strpos;
-    int xright;
-} TDIRNODE, *PTDIRNODE;
+    size_t pathEnd;
+    size_t textEnd;
+    int xRight = 0;
+};
 
 class CDirectoryLine : public CChildWindow
 {
@@ -48,28 +44,25 @@ protected:
     BOOL _isActive;
 
     // Data
-    CZStringBuffer* _path;
-    int _rootLen;
+    std::basic_string<TCHAR> _path;
+    size_t _rootLen;
     INT64 _disksize;
 
     // Cached values - size
     BOOL _sizeCached;
-    TCHAR const* _pathstr; // Points to this->_path (whole path) or this->_pathtemp (ellipsis)
-    int _pathlen;
-
+    std::wstring _widePath;
+    std::wstring _displayPath;
     int _rootX;
+    int _ellipsisLeft;
+    int _ellipsisRight;
 
     int _sizeX;
     CZStringBuffer* _sizestr;      //selected string
     CZStringBuffer* _sizestrlong;  //long version "1 234 567 bytes (1,23MB)"
     CZStringBuffer* _sizestrshort; //short version "1,23MB"
 
-    TDIRNODE _nodes[MAX_PATH / 2];
-    int _nodeCount;
+    std::vector<TDIRNODE> _nodes;
     int _mouseNode;
-
-    // string for storing a copy of the path with an ellipsis
-    TCHAR _pathtemp[MAX_PATH + 3];
 
     // Cached values - colors: active/inactive
     COLORREF _backColor;
@@ -111,40 +104,36 @@ protected:
             this->_sFormatter->FormatShortFileSize(this->_sizestrshort, this->_disksize);
         }
 
-        TCHAR const* str = this->_path->GetString();
-        int strlen = (int)this->_path->GetLength();
-
-        int nodeid = 0;
-
-        int p = this->_rootLen;
-
-        this->_nodes[nodeid++].strpos = p;
-
-        p++;
-        while (p < strlen)
+        this->_widePath = DiskMapNameToWide(this->_path.substr(0, this->_rootLen).c_str());
+        this->_nodes.clear();
+        this->_nodes.push_back({this->_rootLen, this->_widePath.size()});
+        size_t end = this->_rootLen;
+        while (end < this->_path.size())
         {
-            while (p < strlen && str[p] != TEXT('\\'))
-                p++;
-            this->_nodes[nodeid++].strpos = p;
-            p++;
+            const size_t previousEnd = end;
+            const size_t start = end + (this->_path[end] == TEXT('\\'));
+            end = this->_path.find(TEXT('\\'), start);
+            if (end == std::basic_string<TCHAR>::npos)
+                end = this->_path.size();
+            this->_widePath += DiskMapNameToWide(this->_path.substr(previousEnd, end - previousEnd).c_str());
+            this->_nodes.push_back({end, this->_widePath.size()});
         }
 
-        this->_nodeCount = nodeid;
-        this->_nodes[this->_nodeCount].xright = LAST_NODEX;
-
+        this->_mouseNode = NODEID_NONE;
         this->_sizeCached = FALSE;
         this->Repaint();
     }
-    int SearchNode(int X)
+
+    int SearchNode(int x) const
     {
-        if (X < 0)
+        if (x >= this->_ellipsisLeft && x < this->_ellipsisRight)
             return NODEID_NONE;
-        int ni = 0;
-        while (X >= this->_nodes[ni].xright)
-            ni++;
-        if (this->_nodes[ni].xright == LAST_NODEX)
-            return NODEID_NONE;
-        return ni;
+        for (size_t i = 0; i < this->_nodes.size(); i++)
+        {
+            if (x < this->_nodes[i].xRight)
+                return (int)i;
+        }
+        return NODEID_NONE;
     }
 
     void GetPathRect(RECT* rect)
@@ -166,171 +155,103 @@ protected:
     }
     int GetMouseNodeID(int x, int y)
     {
-        if (IsInPathRect(x, y))
-        {
-            int ni = SearchNode(x);
-            if (ni == NODEID_NONE)
-            {
-                if (x >= this->_sizeX && this->_sizeX >= 0)
-                    ni = NODEID_SIZE;
-            }
-            return ni;
-        }
-        else
-        {
+        if (!IsInPathRect(x, y))
             return NODEID_NOXY;
+
+        if (!this->_sizeCached)
+        {
+            HDC hdc = GetDC(this->_hWnd);
+            if (hdc == NULL)
+                return NODEID_NONE;
+            HFONT oldFont = SelectFont(hdc, this->_hfont);
+            this->UpdateSizeCache(hdc);
+            SelectFont(hdc, oldFont);
+            ReleaseDC(this->_hWnd, hdc);
         }
+
+        if (this->_sizeX >= 0 && x >= this->_sizeX)
+            return NODEID_SIZE;
+
+        RECT rct;
+        GetPathRect(&rct);
+        return x >= rct.left ? SearchNode(x) : NODEID_NONE;
     }
+
     void PrecalcTextSize(HDC hdc)
     {
         RECT rct;
         GetPathRect(&rct);
 
-        int width = rct.right - rct.left;
-
+        int width = max(0, rct.right - rct.left);
         this->_sizeX = -1;
+        this->_rootX = -1;
+        this->_ellipsisLeft = 0;
+        this->_ellipsisRight = 0;
 
-        SIZE sz;
-        int sizewidth = 0;
-        int pathwidth = 0;
-        int dx[MAX_PATH + 3];
-        GetTextExtentExPoint(hdc, this->_path->GetString(), (int)this->_path->GetLength(), 0, NULL, dx, &sz);
-        pathwidth = sz.cx;
         if (this->_disksize >= 0)
         {
+            SIZE sz = {};
             GetTextExtentPoint32(hdc, this->_sizestrlong->GetString(), (int)this->_sizestrlong->GetLength(), &sz);
-            sizewidth = sz.cx + 2;
-
-            this->_sizestr = this->_sizestrlong;
-
-            /*if (pathwidth <= width - sizewidth)
-			{
-				this->_sizestr = this->_sizestrlong;
-			}
-			else
-			{
-				GetTextExtentPoint32(hdc, this->_sizestrshort->GetString(), this->_sizestrshort->GetLength(), &sz);
-				sizewidth = sz.cx + 4;
-				this->_sizestr = this->_sizestrshort;
-			}*/
-
-            if (sizewidth < width)
+            const int sizeWidth = sz.cx + 2;
+            if (sizeWidth < width)
             {
-                width -= sizewidth;
-                this->_sizeX = rct.right - sizewidth;
+                width -= sizeWidth;
+                this->_sizeX = rct.right - sizeWidth;
             }
-
-            /*if (sz.cx < width)
-			{
-				width -= sz.cx + 1;
-				this->_sizeX = rct.right - sz.cx - 1;
-				//rct.right = this->_sizeX;
-			}*/
         }
 
-        if (pathwidth <= width)
+        const std::wstring& path = this->_widePath;
+        std::vector<int> advance(path.size() + 1);
+        SIZE fullSize = {};
+        GetTextExtentExPointW(hdc, path.c_str(), (int)path.size(), 0, NULL, advance.data() + 1, &fullSize);
+        this->_displayPath = path;
+
+        const bool shortened = fullSize.cx > width;
+        size_t prefixEnd = 0;
+        size_t suffixStart = 0;
+        if (shortened)
         {
-            this->_pathstr = this->_path->GetString();
-            this->_pathlen = (int)this->_path->GetLength();
+            prefixEnd = path.find(L'\\');
+            if (prefixEnd == std::wstring::npos || advance[prefixEnd] + this->_dotsWidth >= width)
+                prefixEnd = 0;
 
-            this->_rootX = dx[this->_rootLen - 1] + rct.left;
-
-            for (int i = 0; i < this->_nodeCount; i++)
+            // Skip whole components. If the leaf alone is too wide, keep it
+            // intact in the display string and let GDI clip it at the edge.
+            suffixStart = path.find_last_of(L'\\');
+            if (suffixStart == std::wstring::npos)
+                suffixStart = 0;
+            const int suffixWidth = width - advance[prefixEnd] - this->_dotsWidth;
+            for (size_t separator = path.find(L'\\', prefixEnd + 1);
+                 separator != std::wstring::npos;
+                 separator = path.find(L'\\', separator + 1))
             {
-                int ppos = this->_nodes[i].strpos;
-                this->_nodes[i].xright = dx[ppos - 1] + rct.left;
+                if (fullSize.cx - advance[separator] <= suffixWidth)
+                {
+                    suffixStart = separator;
+                    break;
+                }
             }
+
+            this->_displayPath.assign(path, 0, prefixEnd);
+            this->_displayPath += L"...";
+            this->_displayPath.append(path, suffixStart, std::wstring::npos);
+            advance.resize(this->_displayPath.size() + 1);
+            SIZE displaySize = {};
+            GetTextExtentExPointW(hdc, this->_displayPath.c_str(), (int)this->_displayPath.size(),
+                                  0, NULL, advance.data() + 1, &displaySize);
+            this->_ellipsisLeft = rct.left + advance[prefixEnd];
+            this->_ellipsisRight = rct.left + min(width, advance[prefixEnd + 3]);
         }
-        else
+
+        for (TDIRNODE& node : this->_nodes)
         {
-            TCHAR* ostr = this->_pathtemp;
-            int ostrlen = 0;
-            if (width > this->_dotsWidth)
-            {
-                TCHAR const* str = this->_path->GetString();
-                int strlen = (int)this->_path->GetLength();
-
-                int remwidth = width - this->_dotsWidth;
-
-                int p = 0;
-                while (p < strlen && dx[p] <= remwidth && str[p] != TEXT('\\'))
-                {
-                    ostr[p] = str[p];
-                    p++;
-                    ostrlen++;
-                }
-                BOOL found = (str[p] == TEXT('\\'));
-
-                while (p < strlen && dx[p] <= remwidth && str[p] == TEXT('\\'))
-                {
-                    ostr[p] = str[p];
-                    p++;
-                    ostrlen++;
-                }
-                BOOL whole = (str[p] != TEXT('\\'));
-
-                ostr[ostrlen++] = TEXT('.');
-                ostr[ostrlen++] = TEXT('.');
-                ostr[ostrlen++] = TEXT('.');
-
-                if (found && whole)
-                {
-                    int rp = p;
-                    int miswidth = pathwidth - width + this->_dotsWidth + dx[p - 1];
-
-                    dx[strlen] = miswidth; //stopper
-                    while (miswidth > dx[rp])
-                        rp++;
-
-                    int i;
-                    for (i = rp + 1; i < strlen; i++)
-                    {
-                        ostr[ostrlen++] = str[i];
-                    }
-                    if (this->_rootLen > rp)
-                    {
-                        this->_rootX = dx[this->_rootLen - 1] + rct.left - dx[rp] + this->_dotsWidth + dx[p - 1];
-                    }
-                    else
-                    {
-                        this->_rootX = dx[p - 1] + rct.left;
-                    }
-                    for (i = 0; i < this->_nodeCount; i++)
-                    {
-                        int ppos = this->_nodes[i].strpos;
-                        if (ppos > rp)
-                        {
-                            this->_nodes[i].xright = dx[ppos - 1] + rct.left - dx[rp] + this->_dotsWidth + dx[p - 1];
-                        }
-                        else
-                        {
-                            this->_nodes[i].xright = dx[p - 1] + rct.left;
-                        }
-                    }
-                }
-                else
-                {
-                    this->_rootX = -1;
-                    //TODO: nodes...
-                    this->_nodes[0].xright = rct.left + width;
-                    this->_nodes[1].xright = LAST_NODEX;
-                }
-            }
-            else
-            {
-                this->_rootX = -1;
-                //TODO: node clean - nothing!
-                this->_nodes[0].xright = LAST_NODEX;
-            }
-            ostr[ostrlen] = TEXT('\0');
-            this->_pathstr = ostr;
-            this->_pathlen = ostrlen;
+            size_t end = node.textEnd;
+            if (shortened)
+                end = end > suffixStart ? prefixEnd + 3 + end - suffixStart : min(end, prefixEnd);
+            node.xRight = rct.left + min(width, advance[end]);
         }
-
-        if ((size_t)this->_rootLen == this->_path->GetLength())
-        {
-            this->_rootX = -1;
-        }
+        if (this->_nodes.size() > 1)
+            this->_rootX = this->_nodes.front().xRight;
     }
 
     void UpdateSizeCache(HDC hdc)
@@ -462,7 +383,7 @@ protected:
         }
 
         //root string color:
-        if ((this->_mouseNode >= NODEID_ROOT) && (this->_mouseNode <= NODEID_MAXP))
+        if ((this->_mouseNode >= NODEID_ROOT) && (this->_mouseNode < (int)this->_nodes.size()))
         {
             SetTextColor(hdc, this->_rootColorHot);
         }
@@ -479,14 +400,14 @@ protected:
             {
                 //root string
                 trct.right = this->_rootX;
-                ExtTextOut(hdc, rct.left + 1, rct.top + texttop, ETO_OPAQUE | ETO_CLIPPED, &trct, this->_pathstr, this->_pathlen, NULL);
+                ExtTextOutW(hdc, rct.left + 1, rct.top + texttop, ETO_OPAQUE | ETO_CLIPPED, &trct, this->_displayPath.c_str(), (UINT)this->_displayPath.size(), NULL);
                 trct.right = rct.right;
             }
             trct.left = this->_rootX;
-            BOOL isLastNodeHighlighted = (this->_mouseNode == this->_nodeCount - 1);
+            BOOL isLastNodeHighlighted = (this->_mouseNode == (int)this->_nodes.size() - 1);
 
             //path string
-            if ((this->_mouseNode > NODEID_ROOT) && (this->_mouseNode <= NODEID_MAXP))
+            if ((this->_mouseNode > NODEID_ROOT) && (this->_mouseNode < (int)this->_nodes.size()))
             {
                 //highlighted part
                 SetTextColor(hdc, this->_textColorHot);
@@ -494,68 +415,65 @@ protected:
                 if (!isLastNodeHighlighted)
                 {
                     int oR = trct.right;
-                    int nr = this->_nodes[this->_mouseNode].xright;
+                    int nr = this->_nodes[this->_mouseNode].xRight;
                     trct.right = nr;
-                    ExtTextOut(hdc, rct.left + 1, rct.top + texttop, ETO_OPAQUE | ETO_CLIPPED, &trct, this->_pathstr, this->_pathlen, NULL);
+                    ExtTextOutW(hdc, rct.left + 1, rct.top + texttop, ETO_OPAQUE | ETO_CLIPPED, &trct, this->_displayPath.c_str(), (UINT)this->_displayPath.size(), NULL);
                     trct.left = nr;
                     trct.right = oR;
                 }
                 else
                 {
                     //whole string highlighted
-                    ExtTextOut(hdc, rct.left + 1, rct.top + texttop, ETO_OPAQUE | ETO_CLIPPED, &trct, this->_pathstr, this->_pathlen, NULL);
+                    ExtTextOutW(hdc, rct.left + 1, rct.top + texttop, ETO_OPAQUE | ETO_CLIPPED, &trct, this->_displayPath.c_str(), (UINT)this->_displayPath.size(), NULL);
                 }
             }
             if (!isLastNodeHighlighted)
             {
                 //normal - remaining part
                 SetTextColor(hdc, this->_textColor);
-                ExtTextOut(hdc, rct.left + 1, rct.top + texttop, ETO_OPAQUE | ETO_CLIPPED, &trct, this->_pathstr, this->_pathlen, NULL);
+                ExtTextOutW(hdc, rct.left + 1, rct.top + texttop, ETO_OPAQUE | ETO_CLIPPED, &trct, this->_displayPath.c_str(), (UINT)this->_displayPath.size(), NULL);
             }
         }
         else
         {
             //root string only
-            ExtTextOut(hdc, rct.left + 1, rct.top + texttop, ETO_OPAQUE | ETO_CLIPPED, &rct, this->_pathstr, this->_pathlen, NULL);
+            ExtTextOutW(hdc, rct.left + 1, rct.top + texttop, ETO_OPAQUE | ETO_CLIPPED, &rct, this->_displayPath.c_str(), (UINT)this->_displayPath.size(), NULL);
         }
 
         SelectFont(hdc, hfold);
     }
 
-    void OnLButtonDown(/*BOOL fDoubleClick, */ int x, int y, UINT keyFlags)
+    void OnLButtonDown(int x, int y)
     {
-        if (this->_mouseNode >= NODEID_ROOT && this->_mouseNode <= NODEID_MAXP)
+        const int node = this->GetMouseNodeID(x, y);
+        if (node >= NODEID_ROOT)
         {
-            int gotolevel = this->_nodeCount - this->_mouseNode - 1;
-            if (gotolevel > 0)
-            {
-                this->_connector->DM_ZoomOut(gotolevel);
-            }
+            const int goToLevel = (int)this->_nodes.size() - node - 1;
+            if (goToLevel > 0)
+                this->_connector->DM_ZoomOut(goToLevel);
         }
     }
 
     void OnContextMenu(HWND hwndContext, int xPos, int yPos)
     {
-        if (this->_mouseNode >= NODEID_ROOT && this->_mouseNode <= NODEID_MAXP)
+        if (this->_mouseNode >= NODEID_ROOT && this->_mouseNode < (int)this->_nodes.size())
         {
-            TCHAR buff[MAX_PATH];
-            size_t plen = this->_nodes[this->_mouseNode].strpos;
-            size_t l = this->_path->GetSubString(0, plen, buff, ARRAYSIZE(buff));
-            if (l > 0)
+            auto directory = this->_path.substr(0, this->_nodes[this->_mouseNode].pathEnd);
+            if (!directory.empty())
             {
                 int icmd = 0;
-                int gotolevel = this->_nodeCount - this->_mouseNode - 1;
+                int gotolevel = (int)this->_nodes.size() - this->_mouseNode - 1;
 #ifdef SALAMANDER
                 if (this->_connector->GetSalamander() != NULL)
                 {
-                    icmd = this->_shellmenu->ShowDirMenu(buff, xPos, yPos, this->_connector->GetSalamander()->CanOpenFolder(), gotolevel > 0);
+                    icmd = this->_shellmenu->ShowDirMenu(directory.data(), xPos, yPos, this->_connector->GetSalamander()->CanOpenFolder(), gotolevel > 0);
                 }
                 else
                 {
-                    icmd = this->_shellmenu->ShowDirMenu(buff, xPos, yPos, FALSE, gotolevel > 0);
+                    icmd = this->_shellmenu->ShowDirMenu(directory.data(), xPos, yPos, FALSE, gotolevel > 0);
                 }
 #else
-                icmd = this->_shellmenu->ShowDirMenu(buff, xPos, yPos, gotolevel > 0);
+                icmd = this->_shellmenu->ShowDirMenu(directory.data(), xPos, yPos, gotolevel > 0);
 #endif
                 if (icmd == IDM_GOTO)
                 {
@@ -565,7 +483,7 @@ protected:
                 else if (icmd == IDM_OPEN)
                 {
                     if (this->_connector->GetSalamander())
-                        this->_connector->GetSalamander()->OpenFolder(buff);
+                        this->_connector->GetSalamander()->OpenFolder(directory.c_str());
                 }
 #endif
             }
@@ -599,7 +517,6 @@ public:
 
         this->_sFormatter = NULL;
 
-        this->_path = new CZStringBuffer(MAX_PATH + 4);
         this->_rootLen = 0;
         this->_disksize = -1;
         //this->_disksize = 12345678;
@@ -628,9 +545,6 @@ public:
     }
     ~CDirectoryLine()
     {
-        if (this->_path)
-            delete this->_path;
-        this->_path = NULL;
         if (this->_sFormatter)
             delete this->_sFormatter;
         this->_sFormatter = NULL;
@@ -671,31 +585,20 @@ public:
 
         CZIconLoader::BeginAsyncLoadIcon(path, SHGFI_SMALLICON | SHGFI_ADDOVERLAYS, this->_hWnd, WM_APP_ICONLOADED, (void*)this->_id)->SetSelfDelete(TRUE);
 
-        this->_path->AppendAt(path, 0);
-        this->_rootLen = (int)this->_path->GetLength();
+        this->_path = path->GetString();
+        this->_rootLen = this->_path.size();
 
         this->UpdateValues();
         return TRUE;
     }
     BOOL SetSubPath(CZString const* subpath) //subpath does NOT start with a backslash
     {
-        if (subpath->GetLength() == 0)
+        this->_path.resize(this->_rootLen);
+        if (subpath->GetLength() != 0)
         {
-            this->_path->Left(this->_rootLen);
-        }
-        else
-        {
-            //if the root "C:\" already ends with a trailing backslash
-            if (this->_path->IsCharAt(TEXT('\\'), this->_rootLen - 1)) //if _rootLen happened to be 0, it would overflow to MAX_INT and return FALSE
-            {
-                this->_path->AppendAt(subpath, this->_rootLen);
-            }
-            else
-            {
-                //normal paths do not end with a backslash, so append one
-                this->_path->AppendAt(TEXT('\\'), this->_rootLen);
-                this->_path->AppendAt(subpath, this->_rootLen + 1);
-            }
+            if (!this->_path.empty() && this->_path.back() != TEXT('\\'))
+                this->_path += TEXT('\\');
+            this->_path += subpath->GetString();
         }
 
         this->UpdateValues();
@@ -745,8 +648,9 @@ public:
         HFONT hfold = SelectFont(hdc, this->_hfont);
 
         SIZE sz;
-        GetTextExtentPoint32(hdc, TEXT("..."), 3, &sz); //obtain the width of "..." and character height
+        GetTextExtentPoint32W(hdc, L"...", 3, &sz); //obtain the width of "..." and character height
         this->_dotsWidth = sz.cx;
+        this->_sizeCached = FALSE;
         this->_height = max(sz.cy, this->_cySmIcon) + 8;
 
         this->_textTop = max(0, (this->_height - 8 - sz.cy) / 2);
@@ -780,9 +684,9 @@ public:
                 }
                 this->Repaint();
             }
-            if (this->_mouseNode >= NODEID_ROOT && this->_mouseNode <= NODEID_MAXP)
+            if (this->_mouseNode >= NODEID_ROOT && this->_mouseNode < (int)this->_nodes.size())
             {
-                int parentlevel = this->_nodeCount - this->_mouseNode - 1;
+                int parentlevel = (int)this->_nodes.size() - this->_mouseNode - 1;
                 dir = this->_connector->DM_GetViewDirectory(parentlevel);
             }
             else if (this->_mouseNode == NODEID_SIZE)
@@ -864,7 +768,7 @@ public:
             //case WM_APP_LOGUPDATED: return this->OnLogUpdated(wParam, lParam), 0;
 
         case WM_LBUTTONDOWN:
-            return this->OnLButtonDown(/*FALSE,*/ (int)(short)LOWORD(lParam), (int)(short)HIWORD(lParam), (UINT)(wParam)), 0;
+            return this->OnLButtonDown((short)LOWORD(lParam), (short)HIWORD(lParam)), 0;
             //case WM_RBUTTONDOWN:	return this->OnRButtonDown(/*FALSE,*/ (int)(short)LOWORD(lParam), (int)(short)HIWORD(lParam), (UINT)(wParam)), 0;
 
         case WM_CONTEXTMENU:
