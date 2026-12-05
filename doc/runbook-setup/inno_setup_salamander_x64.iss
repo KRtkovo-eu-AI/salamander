@@ -1,4 +1,6 @@
 ; | Date | Summary | Reason | Ticket | Model |
+; | 2026-12-05 | Install Same Files, Windows Fonts, and Windows Screensavers. | Include the remaining first-party extension payloads and dependencies. | | openai/gpt-6-luna-pro |
+; | 2026-12-05 | Offer Tabule SprŽel in the web installer. | Expose the existing catalog package to online setup. | | openai/gpt-6-luna-pro |
 ; | 2026-12-03 | Install the primary panel tab icon for both themes. | Make the Salamander hand SVG available to the tab bar after setup. | | openai/gpt-6-luna-pro |
 ; | 2026-12-03 | Offer the Same Files extension. | Install the duplicate-file panel with the PowerShell runtime. | | Grok 4.7 |
 ; | 2026-12-02 | Offer Share Link, Delivery Package, and Folder Plan. | Install the PowerShell extensions with the PowerShell runtime. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
@@ -1634,6 +1636,9 @@ Name: "{app}\extensions\json-viewer-nodejs"
 Name: "{app}\extensions\share-link"
 Name: "{app}\extensions\delivery-package"
 Name: "{app}\extensions\folder-plan"
+Name: "{app}\extensions\same-files"
+Name: "{app}\extensions\windows-fonts"
+Name: "{app}\extensions\windows-screensavers"
 Name: "{app}\plugins\serviceexplorer"
 Name: "{app}\plugins\serviceexplorer\lang"
 Name: "{app}\plugins\splitcbn"
@@ -1942,6 +1947,9 @@ Source: "{#PayloadDir}\extensions\json-viewer-nodejs\*"; DestDir: "{app}\extensi
 Source: "{#PayloadDir}\extensions\share-link\*"; DestDir: "{app}\extensions\share-link"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsPluginSelected('sharelink')
 Source: "{#PayloadDir}\extensions\delivery-package\*"; DestDir: "{app}\extensions\delivery-package"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsPluginSelected('deliverypackage')
 Source: "{#PayloadDir}\extensions\folder-plan\*"; DestDir: "{app}\extensions\folder-plan"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsPluginSelected('folderplan')
+Source: "{#PayloadDir}\extensions\same-files\*"; DestDir: "{app}\extensions\same-files"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsPluginSelected('samefiles')
+Source: "{#PayloadDir}\extensions\windows-fonts\*"; DestDir: "{app}\extensions\windows-fonts"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsPluginSelected('windowsfonts')
+Source: "{#PayloadDir}\extensions\windows-screensavers\*"; DestDir: "{app}\extensions\windows-screensavers"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsPluginSelected('windowsscreensavers')
 Source: "{#PayloadDir}\plugins\extension-runtimes\javascriptruntime\javascriptruntime.spl"; DestDir: "{app}\plugins\extension-runtimes\javascriptruntime"; Flags: ignoreversion; Check: IsPluginSelected('javascriptruntime')
 Source: "{#PayloadDir}\plugins\extension-runtimes\javascriptruntime\runtime\salamatrix_worker.mjs"; DestDir: "{app}\plugins\extension-runtimes\javascriptruntime\runtime"; Flags: ignoreversion; Check: IsPluginSelected('javascriptruntime')
 Source: "{#PayloadDir}\plugins\extension-runtimes\luaruntime\luaruntime.spl"; DestDir: "{app}\plugins\extension-runtimes\luaruntime"; Flags: ignoreversion; Check: IsPluginSelected('luaruntime')
@@ -2415,6 +2423,12 @@ begin
   AddPluginDependency('sharelink', 'powershellruntime');
   AddPluginDependency('deliverypackage', 'powershellruntime');
   AddPluginDependency('folderplan', 'powershellruntime');
+  AddPluginDependency('samefiles', 'powershellruntime');
+  AddPluginDependency('windowsfonts', 'powershellruntime');
+  AddPluginDependency('windowsscreensavers', 'powershellruntime');
+
+  { Tabule SprŽel uses the JavaScript runtime. }
+  AddPluginDependency('tabulesprzel', 'javascriptruntime');
 
   { The demo package contains one Automation extension and five runtime demos. }
   AddPluginDependency('salamatrixdemos', 'automation');
@@ -2608,6 +2622,10 @@ begin
   else if CompareText(PluginId, 'sharelink') = 0 then ExpectedPath := 'extensions/share-link/'
   else if CompareText(PluginId, 'deliverypackage') = 0 then ExpectedPath := 'extensions/delivery-package/'
   else if CompareText(PluginId, 'folderplan') = 0 then ExpectedPath := 'extensions/folder-plan/'
+  else if CompareText(PluginId, 'samefiles') = 0 then ExpectedPath := 'extensions/same-files/'
+  else if CompareText(PluginId, 'windowsfonts') = 0 then ExpectedPath := 'extensions/windows-fonts/'
+  else if CompareText(PluginId, 'windowsscreensavers') = 0 then ExpectedPath := 'extensions/windows-screensavers/'
+  else if CompareText(PluginId, 'tabulesprzel') = 0 then ExpectedPath := 'extensions/TabuleSprZel/'
   else if CompareText(PluginId, 'salamatrixdemos') = 0 then ExpectedPath := 'plugins/automation/scripts/Salamatrix Progress Demo/'
   else Exit;
   Count := StrToIntDef(GetIniString('InstalledPlugins', 'Count', '0', ExpandConstant('{app}\configstorage.ini')), 0);
@@ -2637,6 +2655,8 @@ begin
      (CompareText(PluginId, 'jsonwebviewer') = 0) or (CompareText(PluginId, 'sharelink') = 0) or
      (CompareText(PluginId, 'networkscanner') = 0) or
      (CompareText(PluginId, 'deliverypackage') = 0) or (CompareText(PluginId, 'folderplan') = 0) or
+     (CompareText(PluginId, 'samefiles') = 0) or (CompareText(PluginId, 'windowsfonts') = 0) or
+     (CompareText(PluginId, 'windowsscreensavers') = 0) or (CompareText(PluginId, 'tabulesprzel') = 0) or
      (CompareText(PluginId, 'salamatrixdemos') = 0) then
   begin
     Result := GetInstalledExtensionVersion(PluginId);
@@ -2988,6 +3008,14 @@ begin
     ExpectedRoot := 'extensions\delivery-package\'
   else if CompareText(PluginId, 'folderplan') = 0 then
     ExpectedRoot := 'extensions\folder-plan\'
+  else if CompareText(PluginId, 'samefiles') = 0 then
+    ExpectedRoot := 'extensions\same-files\'
+  else if CompareText(PluginId, 'windowsfonts') = 0 then
+    ExpectedRoot := 'extensions\windows-fonts\'
+  else if CompareText(PluginId, 'windowsscreensavers') = 0 then
+    ExpectedRoot := 'extensions\windows-screensavers\'
+  else if CompareText(PluginId, 'tabulesprzel') = 0 then
+    ExpectedRoot := 'extensions\TabuleSprZel\'
   else if IsExtensionRuntimePlugin(PluginId) then
     ExpectedRoot := 'plugins\extension-runtimes\' + PluginId + '\'
   else
@@ -3866,66 +3894,72 @@ begin
   end;
   UpgradeInstall := False;
 
-  AddPlugin('7zip', '7-Zip', '1.37 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('automation', 'Automation', '2.9 (x64)', 'advanced,expert');
-  AddPlugin('checksum', 'Checksum', '2.5 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('dbviewer', 'Database Viewer', '1.28 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('demoplug', 'Demo Plugin', '2.1 (x64)', 'expert');
+  AddPlugin('7zip', '7-Zip', '1.38 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('automation', 'Automation', '2.10 (x64)', 'advanced,expert');
+  AddPlugin('checksum', 'Checksum', '2.6 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('dbviewer', 'Database Viewer', '1.29 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('demoplug', 'Demo Plugin', '2.2 (x64)', 'expert');
   AddPlugin('diskdir', 'DiskDir', '1.1 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('diskmap', 'DiskMap', '1.15 (x64)', 'advanced,expert');
+  AddPlugin('diskmap', 'DiskMap', '1.16 (x64)', 'advanced,expert');
   AddPlugin('extensionmenubuilder', 'Extension Menu Builder', '1.1.3 (x64)', 'advanced,expert');
-  AddPlugin('filecomp', 'File Comparator', '1.23 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('filecomp', 'File Comparator', '1.24 (x64)', 'base,standard,advanced,expert');
   AddPlugin('filelockinspector', 'File Lock Inspector', '1.0.3 (x64)', 'advanced,expert');
   AddPlugin('processexplorer', 'Process Explorer', '1.3.0 (x64)', 'advanced,expert');
   AddPlugin('hardwaremonitor', 'Hardware Monitor', '1.0.0 (x64)', 'advanced,expert');
   AddPlugin('eventviewer', 'Event Viewer', '1.0.0 (x64)', 'advanced,expert');
   AddPlugin('networkscanner', 'Network Scanner', '1.0.0 (x64)', 'advanced,expert');
+  AddPlugin('samefiles', 'Same Files', '1.0.0 (x64)', 'advanced,expert');
   AddPlugin('jsonwebviewer', 'JSON Viewer (nodeJS)', '1.2.5 (x64)', 'advanced,expert');
   AddPlugin('sharelink', 'Share Link', '1.0.0 (x64)', 'advanced,expert');
   AddPlugin('deliverypackage', 'Delivery Package', '1.0.0 (x64)', 'advanced,expert');
   AddPlugin('folderplan', 'Folder Plan', '1.0.0 (x64)', 'advanced,expert');
+#if WebInstaller
+  AddPlugin('tabulesprzel', 'Tabule SprŽel', '1.6.0 (x64)', 'advanced,expert');
+#endif
   AddPlugin('folders', 'Folders', '0.4 (x64)', 'advanced,expert');
-  AddPlugin('ftp', 'FTP Client', '1.39 (x64)', 'standard,advanced,expert');
+  AddPlugin('ftp', 'FTP Client', '1.40 (x64)', 'standard,advanced,expert');
   AddPlugin('gitworktreenavigator', 'Git Worktree Navigator', '1.0.2 (x64)', 'advanced,expert');
-  AddPlugin('hypervm', 'Hyper-V Machines', '1.11 (x64)', 'advanced,expert');
-  AddPlugin('ieviewer', 'Internet Explorer Viewer', '1.14 (x64)', 'expert');
-  AddPlugin('javascriptruntime', 'JavaScript Runtime', '0.4 (x64)', 'expert');
-  AddPlugin('jsonviewer', 'JSON Viewer .NET', '1.6 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('luaruntime', 'Lua Runtime', '0.3.2 (x64)', 'expert');
-  AddPlugin('mmviewer', 'Multimedia Viewer', '1.19 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('nethood', 'Network', '1.11 (x64)', 'standard,advanced,expert');
-  AddPlugin('pak', 'PAK', '1.74 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('phpruntime', 'PHP Runtime', '0.4 (x64)', 'expert');
-  AddPlugin('pictview', 'PictView', '2.28 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('hypervm', 'Hyper-V Machines', '1.12 (x64)', 'advanced,expert');
+  AddPlugin('ieviewer', 'Internet Explorer Viewer', '1.15 (x64)', 'expert');
+  AddPlugin('javascriptruntime', 'JavaScript Runtime', '0.5 (x64)', 'expert');
+  AddPlugin('jsonviewer', 'JSON Viewer .NET', '1.7 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('luaruntime', 'Lua Runtime', '0.3.3 (x64)', 'expert');
+  AddPlugin('mmviewer', 'Multimedia Viewer', '1.20 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('nethood', 'Network', '1.12 (x64)', 'standard,advanced,expert');
+  AddPlugin('pak', 'PAK', '1.75 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('phpruntime', 'PHP Runtime', '0.5 (x64)', 'expert');
+  AddPlugin('pictview', 'PictView', '2.29 (x64)', 'base,standard,advanced,expert');
   AddPlugin('portables', 'Portable Devices', '0.7 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('peviewer', 'Portable Executable Viewer', '3.2 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('pythonruntime', 'Python Runtime', '0.3.2 (x64)', 'expert');
+  AddPlugin('peviewer', 'Portable Executable Viewer', '3.3 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('pythonruntime', 'Python Runtime', '0.3.3 (x64)', 'expert');
   AddPlugin('textviewer', 'Prism Text Viewer', '1.6 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('regedt', 'Registry Editor', '1.18 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('renamer', 'Renamer', '1.17 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('salamatrix', 'Salamatrix Framework', '0.7.15 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('regedt', 'Registry Editor', '1.19 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('renamer', 'Renamer', '1.18 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('salamatrix', 'Salamatrix Framework', '0.7.16 (x64)', 'base,standard,advanced,expert');
   AddPlugin('salamatrixai', 'Salamatrix AI', '0.3 (x64)', 'expert');
   AddPlugin('salamatrixailocalllama', 'Salamatrix AI Local LLaMA', '0.2 (x64)', 'expert');
   AddPlugin('salamatrixdemos', 'Salamatrix Demo Sample Scripts', '1.4.2 (x64)', 'expert');
-  AddPlugin('sftp', 'SFTP/SCP Client', '1.4 beta (x64)', 'advanced,expert');
-  AddPlugin('powershellruntime', 'PowerShell Runtime', '0.4 (x64)', 'expert');
-  AddPlugin('samandarin', 'Samandarin Update Notifier', '0.11 (x64)', 'standard,advanced,expert');
+  AddPlugin('sftp', 'SFTP/SCP Client', '1.5 beta (x64)', 'advanced,expert');
+  AddPlugin('powershellruntime', 'PowerShell Runtime', '0.5 (x64)', 'expert');
+  AddPlugin('samandarin', 'Samandarin Update Notifier', '0.22 (x64)', 'standard,advanced,expert');
   AddPlugin('serviceexplorer', 'Service Explorer', '0.16 (x64)', 'advanced,expert');
-  AddPlugin('splitcbn', 'Split & Combine', '1.13 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('tar', 'TAR', '3.36 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('unarj', 'UnARJ', '1.24 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('uncab', 'UnCAB', '1.30 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('unchm', 'UnCHM', '1.7 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('unfat', 'UnFAT', '1.4 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('uniso', 'UnISO', '1.40 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('unlha', 'UnLHA', '1.16 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('unmime', 'UnMIME', '1.17 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('splitcbn', 'Split & Combine', '1.14 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('tar', 'TAR', '3.37 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('unarj', 'UnARJ', '1.25 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('uncab', 'UnCAB', '1.31 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('unchm', 'UnCHM', '1.8 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('unfat', 'UnFAT', '1.5 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('uniso', 'UnISO', '1.41 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('unlha', 'UnLHA', '1.17 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('unmime', 'UnMIME', '1.18 (x64)', 'base,standard,advanced,expert');
   AddPlugin('unole', 'UnOLE', '1.4 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('unrar', 'UnRAR', '3.5 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('undelete', 'Undelete', '1.14 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('unrar', 'UnRAR', '3.6 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('undelete', 'Undelete', '1.15 (x64)', 'base,standard,advanced,expert');
   AddPlugin('webview2renderviewer', 'WebView2 Render Viewer', '1.6 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('wmobile', 'Windows Mobile', '1.12 (x64)', 'expert');
-  AddPlugin('zip', 'ZIP', '1.9 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('windowsfonts', 'Windows Fonts', '1.0.0 (x64)', 'advanced,expert');
+  AddPlugin('windowsscreensavers', 'Windows Screensavers', '1.0.0 (x64)', 'advanced,expert');
+  AddPlugin('wmobile', 'Windows Mobile', '1.13 (x64)', 'expert');
+  AddPlugin('zip', 'ZIP', '1.10 (x64)', 'base,standard,advanced,expert');
   PopulatePluginRemovalList;
   SelectAllPluginDependencies;
   if (SilentPluginSelection = '') and (SilentPluginConfiguration <> '') then

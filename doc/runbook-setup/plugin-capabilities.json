@@ -1,16 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-16T03:56:36Z",
+  "generatedAt": "2026-12-05T20:15:57Z",
   "changelog": [
     {
-      "date": "2026-12-02",
-      "summary": "Record Network Scanner network and process capabilities.",
-      "reason": "The extension scans the local network through a detached host.",
-      "ticket": "",
-      "model": "Grok 4.7"
-    },
-    {
-      "date": "2026-11-16",
+      "date": "2026-12-05",
       "summary": "Refresh the shipped package security capability inventory.",
       "reason": "Keep the bundled trust metadata synchronized with installer packages.",
       "ticket": "",
@@ -74,6 +67,17 @@
       }
     },
     {
+      "id": "delivery-package",
+      "packageType": "extension",
+      "security": {
+        "networkAccess": "no",
+        "externalProcesses": "no",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
+        "elevation": "never"
+      }
+    },
+    {
       "id": "demoplug",
       "packageType": "plugin",
       "security": {
@@ -118,6 +122,17 @@
       }
     },
     {
+      "id": "everything-search",
+      "packageType": "plugin",
+      "security": {
+        "networkAccess": "possible",
+        "externalProcesses": "yes",
+        "scriptExecution": "no",
+        "activeWebContent": "no",
+        "elevation": "install"
+      }
+    },
+    {
       "id": "extension-menu-builder",
       "packageType": "extension",
       "security": {
@@ -146,6 +161,17 @@
         "networkAccess": "no",
         "externalProcesses": "no",
         "scriptExecution": "no",
+        "activeWebContent": "no",
+        "elevation": "never"
+      }
+    },
+    {
+      "id": "folder-plan",
+      "packageType": "extension",
+      "security": {
+        "networkAccess": "no",
+        "externalProcesses": "no",
+        "scriptExecution": "yes",
         "activeWebContent": "no",
         "elevation": "never"
       }
@@ -476,6 +502,17 @@
         "networkAccess": "yes",
         "externalProcesses": "no",
         "scriptExecution": "no",
+        "activeWebContent": "no",
+        "elevation": "never"
+      }
+    },
+    {
+      "id": "share-link",
+      "packageType": "extension",
+      "security": {
+        "networkAccess": "yes",
+        "externalProcesses": "no",
+        "scriptExecution": "yes",
         "activeWebContent": "no",
         "elevation": "never"
       }

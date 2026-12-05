@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-05 | Map the new first-party extensions and TabuleSprZel. | Keep extension dependencies and web destinations aligned with setup. | | openai/gpt-6-luna-pro |
 # | 2026-12-02 | Map the share, delivery, and folder-plan extensions. | The installer catalog can resolve their component ids and destinations. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
 # | 2026-11-15 | Emit Pascal comments in the generated Inno code include. | The include is parsed inside the installer [Code] section. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-14 | Generate the Inno web-package lookup from stable package catalogs. | Keep installer download URLs, hashes, dependencies, and component IDs synchronized. | | openrouter/openai/gpt-6-luna-pro |
@@ -40,6 +41,11 @@ INSTALLER_ID_ALIASES = {
     "share-link": "sharelink",
     "delivery-package": "deliverypackage",
     "folder-plan": "folderplan",
+    "same-files": "samefiles",
+    "windows-fonts": "windowsfonts",
+    "windows-screensavers": "windowsscreensavers",
+    "TabuleSprZel": "tabulesprzel",
+    "network-scanner": "networkscanner",
     "git-worktree-navigator": "gitworktreenavigator",
     "hardware-monitor": "hardwaremonitor",
     "json-viewer-nodejs": "jsonwebviewer",
@@ -52,6 +58,11 @@ EXTENSION_INSTALL_PATHS = {
     "share-link": "extensions\\share-link",
     "delivery-package": "extensions\\delivery-package",
     "folder-plan": "extensions\\folder-plan",
+    "same-files": "extensions\\same-files",
+    "windows-fonts": "extensions\\windows-fonts",
+    "windows-screensavers": "extensions\\windows-screensavers",
+    "TabuleSprZel": "extensions\\TabuleSprZel",
+    "network-scanner": "extensions\\network-scanner",
     "git-worktree-navigator": "extensions\\git-worktree-navigator",
     "hardware-monitor": "extensions\\hardware-monitor",
     "json-viewer-nodejs": "extensions\\json-viewer-nodejs",

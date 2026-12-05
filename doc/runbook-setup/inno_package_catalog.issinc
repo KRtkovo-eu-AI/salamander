@@ -4,14 +4,17 @@
 
 procedure AddGeneratedInstallerPackageDependencies;
 begin
+  AddPluginDependency('deliverypackage', 'powershellruntime');
   AddPluginDependency('eventviewer', 'powershellruntime');
   AddPluginDependency('extensionmenubuilder', 'powershellruntime');
   AddPluginDependency('filelockinspector', 'powershellruntime');
+  AddPluginDependency('folderplan', 'powershellruntime');
   AddPluginDependency('gitworktreenavigator', 'powershellruntime');
   AddPluginDependency('hardwaremonitor', 'powershellruntime');
   AddPluginDependency('javascriptruntime', 'salamatrix');
   AddPluginDependency('jsonwebviewer', 'javascriptruntime');
   AddPluginDependency('luaruntime', 'salamatrix');
+  AddPluginDependency('networkscanner', 'powershellruntime');
   AddPluginDependency('phpruntime', 'salamatrix');
   AddPluginDependency('powershellruntime', 'salamatrix');
   AddPluginDependency('processexplorer', 'powershellruntime');
@@ -19,8 +22,13 @@ begin
   AddPluginDependency('salamatrixai', 'salamatrix');
   AddPluginDependency('salamatrixailocalllama', 'salamatrixai');
   AddPluginDependency('salamatrixdemos', 'salamatrix');
+  AddPluginDependency('samefiles', 'powershellruntime');
+  AddPluginDependency('sharelink', 'powershellruntime');
+  AddPluginDependency('tabulesprzel', 'javascriptruntime');
   AddPluginDependency('textviewer', 'salamatrix');
   AddPluginDependency('webview2renderviewer', 'salamatrix');
+  AddPluginDependency('windowsfonts', 'powershellruntime');
+  AddPluginDependency('windowsscreensavers', 'powershellruntime');
 end;
 
 function GetInstallerWebPackage(const InstallerId: String; var PackageId, PackageType, PackageVersion, PackageUrl, PackageSha256, InstallRelativePath: String): Boolean;
@@ -384,6 +392,16 @@ begin
     PackageUrl := 'https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_salamatrixdemos_1.4.2_x64/plugin_5.0_salamatrixdemos_1.4.2_x64.7z';
     PackageSha256 := '52a9cf289decd97ec4bac40451c6eeb190bb0a0d755e6aae3dba4a54b2d01917';
     InstallRelativePath := 'extensions\demos';
+    Exit;
+  end;
+  if CompareText(InstallerId, 'tabulesprzel') = 0 then
+  begin
+    PackageId := 'TabuleSprZel';
+    PackageType := 'extension';
+    PackageVersion := '1.6.0 (x64)';
+    PackageUrl := 'https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_tabuleSprZel_1.6.0_x64/plugin_5.0_tabuleSprZel_1.6.0_x64.7z';
+    PackageSha256 := '83e77a7eb252d21b3b2651fad21f3d7b74531f2cd191d6cad0828c4f57a65271';
+    InstallRelativePath := 'extensions\TabuleSprZel';
     Exit;
   end;
   if CompareText(InstallerId, 'samandarin') = 0 then
