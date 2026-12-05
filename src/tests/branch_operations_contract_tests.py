@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | Date | Change | Reason | Ticket | Model |
+# | --- | --- | --- | --- | --- |
+# | 2026-12-04 | Match clipboard code by its operation boundary | Keep wide-name checks independent of scratch-buffer size | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 # | 2026-11-11 | Check the current protected-delete access probes. | Cover read-only deletion and denied directory enumeration. | #731 | GPT-6.1 Terra |
 # | 2026-11-10 | Check prepared deletes across protected disk and Branch View selections. | Keep exact identities and preparation errors ahead of local fallback. | #731 | GPT-6.1 Sol |
 # | 2026-11-10 | Verify the exact Branch View delete row across dispatch. | Guard relative labels, prepared identities and failed-row handling. | #731 | GPT-6.1 Sol |
@@ -186,7 +189,7 @@ class BranchOperationsContracts(unittest.TestCase):
         text = source('fileswn9.cpp')
         start = text.index('BOOL CFilesWindow::CopyFocusedNameToClipboard(')
         part = text[start:text.index('BOOL CFilesWindow::CopyCurrentPathToClipboard', start)]
-        branch = part[part.index('if (Is(ptDisk))'):part.index('    char buff[2 * MAX_PATH];')]
+        branch = part[part.index('if (Is(ptDisk))'):part.index('\n    if (mode == cfnmUNC)')]
         self.assertIn('GetItemFullPathW(file)', branch)
         self.assertIn('BranchClipboardUNCPath(fullPath, unc)', branch)
         self.assertEqual(branch.count('CopyTextToClipboardW('), 3)
@@ -239,7 +242,7 @@ class BranchOperationsContracts(unittest.TestCase):
     def test_disk_text_clipboard_preserves_exact_wide_name(self):
         text = source('fileswn9.cpp')
         part = text[text.index('BOOL CFilesWindow::CopyFocusedNameToClipboard'):text.index('BOOL CFilesWindow::CopyCurrentPathToClipboard')]
-        disk = part[part.index('    if (Is(ptDisk))'):part.index('    char buff[2 * MAX_PATH]')]
+        disk = part[part.index('    if (Is(ptDisk))'):part.index('\n    if (mode == cfnmUNC)')]
         self.assertIn('GetItemFullPathW(file)', disk)
         self.assertIn('if (fullPath.empty()) return FALSE', disk)
         self.assertIn('CopyTextToClipboardW(fullPath.c_str())', disk)

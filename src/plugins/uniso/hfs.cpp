@@ -1,7 +1,14 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// | Date | Change | Reason | Ticket | Model |
+// | --- | --- | --- | --- | --- |
+// | 2026-12-04 | Decode full HFS+ catalog names | Preserve Unicode in listings and extracted filenames | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 
 #include "precomp.h"
+
+#include <string>
 #include "dbg.h"
 
 #include "uniso.h"
@@ -250,6 +257,29 @@ BOOL CHFS::DumpInfo(FILE* outStream)
     return FALSE;
 }
 
+static std::string HfsCatalogName(const CHFS::HFSPlusCatalogKey& key)
+{
+    const int nameLen = FromM16(key.nodeName.length);
+    if (nameLen == 0 || nameLen > static_cast<int>(_countof(key.nodeName.unicode)) ||
+        FromM16(key.keyLength) != 6 + nameLen * 2)
+        return {};
+
+    wchar_t wideName[255];
+    for (int i = 0; i < nameLen; ++i)
+    {
+        wideName[i] = FromM16(key.nodeName.unicode[i]);
+        if (wideName[i] == L'\0')
+            return {};
+    }
+    const int bytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wideName, nameLen, NULL, 0, NULL, NULL);
+    if (bytes == 0)
+        return {};
+    std::string name(bytes, '\0');
+    if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wideName, nameLen, name.data(), bytes, NULL, NULL) != bytes)
+        return {};
+    return name;
+}
+
 BOOL CHFS::GetRootName(char* rootName, int maxlen)
 {
     CALL_STACK_MESSAGE3("CHFS::GetRootName(%s, %i)", rootName, maxlen);
@@ -258,18 +288,13 @@ BOOL CHFS::GetRootName(char* rootName, int maxlen)
     for (int i = 0; i < min(5, nRecords); i++)
     {
         HFSPlusCatalogKey* pKey = (HFSPlusCatalogKey*)pCatalog->GetRecord(i);
-        int keyLen = FromM16(pKey->keyLength);
-        int nameLen = FromM16(pKey->nodeName.length);
-        wchar_t fileNameW[256];
+        if (pKey->parentID != FromM32(kHFSRootParentID))
+            continue;
 
-        if ((keyLen <= 6) || (nameLen == 0) || (pKey->parentID != FromM32(kHFSRootParentID)))
-            continue; // skip threads
-        for (int j = 0; j < nameLen; j++)
-            fileNameW[j] = FromM16(pKey->nodeName.unicode[j]);
-        fileNameW[nameLen] = 0;
-        if (WideCharToMultiByte(CP_ACP, WC_COMPOSITECHECK, fileNameW, nameLen + 1, rootName, maxlen, NULL, NULL) > 0)
+        const std::string name = HfsCatalogName(*pKey);
+        if (!name.empty() && maxlen > 0 && name.size() < static_cast<size_t>(maxlen))
         {
-            rootName[maxlen - 1] = 0;
+            memcpy(rootName, name.c_str(), name.size() + 1);
             bSkipRootParent = TRUE;
             return TRUE;
         }
@@ -287,9 +312,6 @@ BOOL CHFS::ListDirectory(char* rootPath, int session,
     {
         HFSPlusCatalogKey* pKey = (HFSPlusCatalogKey*)pCatalog->GetRecord(i);
         int keyLen = FromM16(pKey->keyLength);
-        int nameLen = FromM16(pKey->nodeName.length);
-        wchar_t fileNameW[256];
-        char fileName[256 * 2]; // twice the length for MBCS
         CFileData fd = {0};
         char* path = rootPath;
         union
@@ -299,34 +321,27 @@ BOOL CHFS::ListDirectory(char* rootPath, int session,
             HFSPlusCatalogFile* file;
         } rec;
 
-        if ((keyLen <= 6) || (nameLen == 0) || (bSkipRootParent && pKey->parentID == FromM32(kHFSRootParentID)))
-        {
-            continue; // Skip threads with empty name and RootParent already used as volume label
-        }
-        for (int j = 0; j < nameLen; j++)
-            fileNameW[j] = FromM16(pKey->nodeName.unicode[j]);
-        fileNameW[nameLen] = 0;
-        if ((WideCharToMultiByte(CP_ACP, WC_COMPOSITECHECK, fileNameW, nameLen + 1, fileName, sizeof(fileName), NULL, NULL) <= 0) || !fileName[0])
-        {
-            // Invalid or empty (thread,...) name -> silently skip
+        if (bSkipRootParent && pKey->parentID == FromM32(kHFSRootParentID))
             continue;
-        }
 
-        FixIllegalFSChars(fileName);
-        memset(&fd, 0, sizeof(CFileData));
-        // File Name
-        fd.Name = SalamanderGeneral->DupStr(fileName);
+        std::string fileName = HfsCatalogName(*pKey);
+        if (fileName.empty())
+            continue;
+
+        FixIllegalFSChars(fileName.data());
+        fd.Name = SalamanderGeneral->DupStr(fileName.c_str());
         if (!fd.Name)
         {
             return Error(IDS_INSUFFICIENT_MEMORY, FALSE);
         }
-        fd.NameLen = strlen(fd.Name);
+        // The SDK bitfield caches at most 511 bytes. Name retains the entire UTF-8 string.
+        fd.NameLen = static_cast<unsigned>(min(fileName.size(), size_t{511}));
         // Extension
         char* ext = strrchr(fd.Name, '.');
         if (ext != NULL)
             fd.Ext = ext + 1; // ".cvspass" is extension in Windows
         else
-            fd.Ext = fd.Name + fd.NameLen;
+            fd.Ext = fd.Name + fileName.size();
 
         CISOImage::CFilePos* filePos = new CISOImage::CFilePos;
         if (!filePos)
@@ -364,14 +379,14 @@ BOOL CHFS::ListDirectory(char* rootPath, int session,
         {
             ConvertHFSDate(fd.LastWrite, rec.dir->contentModDate ? rec.dir->contentModDate : rec.dir->createDate);
 
-            size_t strElements = strlen(path) + 1 + strlen(fileName) + 1;
+            size_t strElements = strlen(path) + 1 + fileName.size() + 1;
             FolderInfo* fi = (FolderInfo*)malloc(sizeof(FolderInfo) + strElements - 1); // one character is already part of the FolderInfo structure
             if (fi)
             {
                 fi->id = rec.dir->folderID;
                 strcpy_s(fi->name, strElements, path); // due to the FolderInfo structure, the destination buffer size checking via the strcpy_s templates fails
                 strcat_s(fi->name, strElements, "\\");
-                strcat_s(fi->name, strElements, fileName);
+                strcat_s(fi->name, strElements, fileName.c_str());
 
                 if (nFolders >= nAllocedFolders)
                 {
@@ -388,7 +403,7 @@ BOOL CHFS::ListDirectory(char* rootPath, int session,
                     nAllocedFolders += 32;
                 }
                 if (!SortByExtDirsAsFiles)
-                    fd.Ext = fd.Name + fd.NameLen; // directories do not have an extension
+                    fd.Ext = fd.Name + fileName.size(); // directories do not have an extension
                 if (dir->AddDir(path, fd, pluginData))
                 {
                     pFolders[nFolders++] = fi;
@@ -433,6 +448,25 @@ BOOL CHFS::ListDirectory(char* rootPath, int session,
     return TRUE;
 }
 
+static std::wstring HfsOutputPath(const char* path)
+{
+    const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, NULL, 0);
+    if (count == 0)
+        return {};
+    std::wstring widePath(count, L'\0');
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, widePath.data(), count) != count)
+        return {};
+    widePath.pop_back();
+    if (widePath.size() >= MAX_PATH && widePath.compare(0, 4, L"\\\\?\\") != 0)
+    {
+        if (widePath.compare(0, 2, L"\\\\") == 0)
+            widePath.replace(0, 2, L"\\\\?\\UNC\\");
+        else
+            widePath.insert(0, L"\\\\?\\");
+    }
+    return widePath;
+}
+
 int CHFS::UnpackFile(CSalamanderForOperationsAbstract* salamander, const char* srcPath, const char* path,
                      const char* nameInArc, const CFileData* fileData, DWORD& silent, BOOL& toSkip)
 {
@@ -455,13 +489,12 @@ int CHFS::UnpackFile(CSalamanderForOperationsAbstract* salamander, const char* s
         UInt64 size = fileData->Size.Value;
         DWORD attrs = fileData->Attr;
         HANDLE hFile;
-        char name[MAX_PATH], fileInfo[100];
+        char name[SAL_MAX_PATH], fileInfo[100];
         FILETIME ft;
         BOOL bFileComplete = TRUE;
         CQuadWord qwSize;
 
-        strncpy_s(name, path, _TRUNCATE);
-        if (!SalamanderGeneral->SalPathAppend(name, fileData->Name, MAX_PATH))
+        if (strcpy_s(name, path) != 0 || !SalamanderGeneral->SalPathAppend(name, fileData->Name, _countof(name)))
         {
             Error(IDS_ERR_TOO_LONG_NAME, FALSE);
             return UNPACK_ERROR;
@@ -563,22 +596,26 @@ int CHFS::UnpackFile(CSalamanderForOperationsAbstract* salamander, const char* s
             ret = UNPACK_CANCEL;
             bFileComplete = FALSE;
         }
+        const std::wstring outputPath = HfsOutputPath(name);
         if (!bFileComplete)
         {
             // because it was created with the read-only attribute, we must clear
             // the R attribute so the file can be deleted
             attrs &= ~FILE_ATTRIBUTE_READONLY;
-            if (!SetFileAttributes(name, attrs))
+            if (!SetFileAttributesW(outputPath.c_str(), attrs))
                 Error(LoadStr(IDS_CANT_SET_ATTRS), GetLastError());
 
             // the user cancelled the operation
             // delete the incomplete file afterwards
-            if (!DeleteFile(name))
+            if (!DeleteFileW(outputPath.c_str()))
                 Error(LoadStr(IDS_CANT_DELETE_TEMP_FILE), GetLastError());
         }
         else
         {
-            SetFileAttrs(name, attrs);
+            if (Options.ClearReadOnly)
+                attrs &= ~FILE_ATTRIBUTE_READONLY;
+            if (!SetFileAttributesW(outputPath.c_str(), attrs))
+                Error(LoadStr(IDS_CANT_SET_ATTRS), GetLastError());
         }
     }
     return ret;

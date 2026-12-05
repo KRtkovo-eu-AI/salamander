@@ -1,11 +1,16 @@
-﻿// | Date | Summary | Reason | Ticket | Model |
-// | 2026-11-20 | Attach the source image and report whether viewer launch succeeded. | Preserve UnISO report navigation from its source list. | | gpt-6.2-sol |
-// | 2026-11-20 | Keep full disc-image captions and handle temporary report failures. | Preserve exact Branch View file identity. |  | gpt-6.2-sol |
-// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// | Date | Change | Reason | Ticket | Model |
+// | --- | --- | --- | --- | --- |
+// | 2026-12-04 | Use long paths for image extraction | Pass full HFS+ names to the filesystem handler | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
+// | 2026-11-20 | Attach the source image and report whether viewer launch succeeded. | Preserve UnISO report navigation from its source list. | | gpt-6.2-sol |
+// | 2026-11-20 | Keep full disc-image captions and handle temporary report failures. | Preserve exact Branch View file identity. |  | gpt-6.2-sol |
 
 #include "precomp.h"
+
+#include <string>
 #include "../shared/spl_diskselection.h"
 #include "dbg.h"
 
@@ -539,18 +544,13 @@ BOOL CPluginInterfaceForArchiver::UnpackArchive(CSalamanderForOperationsAbstract
         DWORD silent = 0;
         BOOL toSkip = FALSE, bAudioEncountered = FALSE;
 
-        char currentISOPath[ISO_MAX_PATH_LEN];
-        strcpy(currentISOPath, archiveRoot);
-
         ret = TRUE;
         next(NULL, -1, NULL, NULL, NULL, nextParam, NULL);
         while ((name = next(NULL /* we do not print the errors a second time */, 1, &isDir, &size, &fileData, nextParam, NULL)) != NULL)
         {
             // directories do not interest us; they are created while unpacking files
-            char destPath[MAX_PATH];
-            strncpy_s(destPath, targetDir, _TRUNCATE);
-
-            if (SalamanderGeneral->SalPathAppend(destPath, name, MAX_PATH))
+            char destPath[SAL_MAX_PATH];
+            if (strcpy_s(destPath, targetDir) == 0 && SalamanderGeneral->SalPathAppend(destPath, name, _countof(destPath)))
             {
                 if (isDir)
                 {
@@ -576,7 +576,7 @@ BOOL CPluginInterfaceForArchiver::UnpackArchive(CSalamanderForOperationsAbstract
                     salamander->ProgressSetSize(CQuadWord(0, 0), CQuadWord(-1, -1), TRUE);
                     salamander->ProgressSetTotalSize(fileData->Size + CQuadWord(1, 0), CQuadWord(-1, -1));
 
-                    int err = isoImage.UnpackFile(salamander, currentISOPath, destPath, fileData, silent, toSkip);
+                    int err = isoImage.UnpackFile(salamander, archiveRoot, destPath, fileData, silent, toSkip);
 
                     if ((UNPACK_AUDIO_UNSUP == err) && !bAudioEncountered)
                     {
@@ -641,15 +641,14 @@ BOOL CPluginInterfaceForArchiver::UnpackOneFile(CSalamanderForOperationsAbstract
     salamander->OpenProgressDialog(LoadStr(IDS_UNPACKING_ARCHIVE), FALSE, NULL, FALSE);
     salamander->ProgressSetTotalSize(fileData->Size + CQuadWord(1, 0), CQuadWord(-1, -1));
 
-    char name[MAX_PATH];
-    strncpy_s(name, targetDir, _TRUNCATE);
+    char name[SAL_MAX_PATH];
     const char* lastComp = strrchr(nameInArchive, '\\');
     if (lastComp != NULL)
         lastComp++;
     else
         lastComp = nameInArchive;
 
-    if (SalamanderGeneral->SalPathAppend(name, lastComp, MAX_PATH))
+    if (strcpy_s(name, targetDir) == 0 && SalamanderGeneral->SalPathAppend(name, lastComp, _countof(name)))
     {
         DWORD silent = 0;
         BOOL toSkip = FALSE;
@@ -657,13 +656,8 @@ BOOL CPluginInterfaceForArchiver::UnpackOneFile(CSalamanderForOperationsAbstract
 
         salamander->ProgressDialogAddText(name, TRUE); // delayedPaint==TRUE, so we do not slow things down
 
-        char srcPath[MAX_PATH];
-        strcpy(srcPath, nameInArchive);
-        char* lComp = strrchr(srcPath, '\\');
-        if (lComp != NULL)
-            *lComp = '\0';
-
-        err = isoImage.UnpackFile(salamander, srcPath, targetDir, fileData, silent, toSkip);
+        const std::string srcPath(nameInArchive, lastComp == nameInArchive ? 0 : static_cast<size_t>(lastComp - nameInArchive - 1));
+        err = isoImage.UnpackFile(salamander, srcPath.c_str(), targetDir, fileData, silent, toSkip);
         if (UNPACK_AUDIO_UNSUP == err)
             Error(IDS_AUDIO_NOT_EXTRACTABLE);
         ret = err == UNPACK_OK;
@@ -727,12 +721,12 @@ BOOL CPluginInterfaceForArchiver::UnpackWholeArchive(CSalamanderForOperationsAbs
     CPluginDataInterfaceAbstract* pluginData = NULL;
     if (ListArchive(salamander, fileName, dir, pluginData))
     {
-        char path[MAX_PATH];
+        char path[SAL_MAX_PATH];
         path[0] = 0;
 
         CQuadWord totalSize(0, 0);
         CQuadWord fileCount(0, 0);
-        CalcSize(dir, mask, path, MAX_PATH, totalSize, fileCount);
+        CalcSize(dir, mask, path, _countof(path), totalSize, fileCount);
 
         BOOL delTempDir = TRUE;
         if (SalamanderGeneral->TestFreeSpace(SalamanderGeneral->GetMsgBoxParent(),
@@ -753,11 +747,11 @@ BOOL CPluginInterfaceForArchiver::UnpackWholeArchive(CSalamanderForOperationsAbs
 
                 DWORD silent = 0;
                 BOOL toSkip = FALSE;
-                char strTarget[MAX_PATH];
-                strcpy(strTarget, targetDir);
+                char strTarget[SAL_MAX_PATH];
+                strcpy_s(strTarget, targetDir);
                 char srcPath[ISO_MAX_PATH_LEN];
                 srcPath[0] = '\0';
-                ret = isoImage.ExtractAllItems(salamander, srcPath, dir, modmask, strTarget, MAX_PATH, silent, toSkip) != UNPACK_CANCEL;
+                ret = isoImage.ExtractAllItems(salamander, srcPath, dir, modmask, strTarget, _countof(strTarget), silent, toSkip) != UNPACK_CANCEL;
             }
 
             salamander->CloseProgressDialog();

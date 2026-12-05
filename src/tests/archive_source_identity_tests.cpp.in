@@ -1,5 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Samandarin Contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Change | Reason | Ticket | Model |
+// | --- | --- | --- | --- | --- |
+// | 2026-12-04 | Check the full archive name length | Cover a UTF-8 path above the cached byte length | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -17,7 +20,14 @@ void operator delete(void* p)noexcept{free(p);}
 void operator delete(void* p,size_t)noexcept{free(p);}
 enum CPanelSide{cpsLeft,cpsRight};enum{ptDisk,ptZIPArchive,ptPluginFS};
 struct CQuadWord { DWORD LoDWord,HiDWord;CQuadWord(DWORD l=0,DWORD h=0):LoDWord(l),HiDWord(h){} };
-struct CFileData {const char* Name="same.txt";const char* DosName=nullptr;size_t NameLen=8;DWORD Attr=0;CQuadWord Size{42,0};};
+struct CFileData {
+    const char* Name = "same.txt";
+    const char* DosName = nullptr;
+    unsigned NameLen = 8;
+    DWORD Attr = 0;
+    CQuadWord Size{42, 0};
+};
+@@NAME_LENGTH@@
 static int BorrowedReads=0;static bool EnumCurrent=true,InvalidateOnOpen=false,InvalidateOnMessage=false;
 struct CFilesArray {CFileData Item;int Count=1;CFileData& At(int){++BorrowedReads;return Item;}};
 struct CSalamanderDirectory {
@@ -91,6 +101,19 @@ static void CheckEnumeratorLifetime(){
  Check(PanelSalEnumSelection(nullptr,1,nullptr,nullptr,nullptr,state.get(),&error)==nullptr&&error==SALENUM_CANCEL&&BorrowedReads==2,"recursive descent rechecks context before touching newly retired tree");InvalidateOnOpen=false;
  state->Reset();std::string root(SAL_MAX_PATH-2,'x');state->ZIPPath=root.c_str();EnumCurrent=true;InvalidateOnMessage=true;BorrowedReads=0;
  Check(PanelSalEnumSelection(reinterpret_cast<HWND>(1),1,nullptr,nullptr,nullptr,state.get(),&error)==nullptr&&error==SALENUM_CANCEL&&GetLastError()==ERROR_RETRY&&BorrowedReads==1,"modal error callback invalidation is caught on ENUM_NEXT before another source read");InvalidateOnMessage=false;EnumCurrent=true;
+
+ state->Reset();
+ std::string longName;
+ for (int i = 0; i < 200; ++i)
+     longName += u8"日";
+ longName += ".txt";
+ dirs.Item.Name = longName.c_str();
+ dirs.Item.NameLen = CACHED_FILE_NAME_LENGTH_MAX;
+ root.assign(SAL_MAX_PATH - 550, 'x');
+ state->ZIPPath = root.c_str();
+ error = SALENUM_SUCCESS;
+ Check(PanelSalEnumSelection(nullptr, 1, nullptr, nullptr, nullptr, state.get(), &error) == nullptr &&
+       error == SALENUM_ERROR, "archive path checks count every UTF-8 byte in a long directory name");
 }
 
 int main(){

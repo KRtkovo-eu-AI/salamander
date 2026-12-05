@@ -1,6 +1,10 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// | Date | Change | Reason | Ticket | Model |
+// | --- | --- | --- | --- | --- |
+// | 2026-12-04 | Measure complete archive names | Fit long UTF-8 names and extensions in panel columns | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 // | 2026-12-03 | Update a plugin file-system listing in place. | Same-path refresh keeps rows whose keys remain and adds or removes only the difference. | | Grok 4.7 |
 // | 2026-12-02 | Open the Tree View node menu for path operations. | A right-click uses the selected node instead of the panel selection. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-12-02 | Rebuild Tree View icons after a DPI change. | A new image list is filled with GetFileIcon instead of shell indexes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -2197,7 +2201,8 @@ void CFilesWindow::ItemFocused(int index)
         LastFocus = index;
         CFileData* f = (index < Dirs->Count) ? &Dirs->At(index) : &Files->At(index - Dirs->Count);
 
-        char buff[1000];
+        CPathBuffer infoBuffer;
+        char* buff = infoBuffer.Data();
         DWORD varPlacements[100];
         int varPlacementsCount = 100;
         BOOL done = FALSE;
@@ -2218,7 +2223,7 @@ void CFilesWindow::ItemFocused(int index)
 
         if (done ||
             ExpandInfoLineItems(HWindow, Configuration.InfoLineContent, &PluginData, f,
-                                index < Dirs->Count, buff, 1000,
+                                index < Dirs->Count, buff, infoBuffer.Capacity(),
                                 varPlacements, &varPlacementsCount, ValidFileData, Is(ptDisk)))
         {
             if (StatusLine->SetText(buff))
@@ -5169,7 +5174,7 @@ BOOL CFilesWindow::ChangeAndListPathOnFS(const char* fsName, int fsNameIndex, co
         for (i = 0; i < count; i++)
         {
             CFileData* f = &(files->At(i));
-            if (cutFileNameLen == f->NameLen &&
+            if (cutFileNameLen == FileDataNameLength(*f) &&
                 StrICmpEx(f->Name, cutFileNameLen, cutFileName, cutFileNameLen) == 0)
                 break;
         }
@@ -6036,7 +6041,7 @@ void CFilesWindow::RefreshListBox(int suggestedXOffset,
     HFONT of = (HFONT)SelectObject(dc, GetPanelFont());
     SIZE act;
 
-    char formatedFileName[MAX_PATH];
+    char formatedFileName[TRANSFER_BUFFER_MAX];
     switch (GetViewMode())
     {
     case vmBrief:
@@ -6048,18 +6053,18 @@ void CFilesWindow::RefreshListBox(int suggestedXOffset,
         for (i = 0; i < Dirs->Count; i++)
         {
             CFileData* f = &Dirs->At(i);
-            AlterFileName(formatedFileName, f->Name, f->NameLen,
+            AlterFileName(formatedFileName, f->Name, FileDataNameLength(*f),
                           Configuration.FileNameFormat, 0, TRUE);
-            GetTextExtentPoint32(dc, formatedFileName, f->NameLen, &act);
+            GetTextExtentPoint32(dc, formatedFileName, FileDataNameLength(*f), &act);
             if (max.cx < act.cx)
                 max.cx = act.cx;
         }
         for (i = 0; i < Files->Count; i++)
         {
             CFileData* f = &Files->At(i);
-            AlterFileName(formatedFileName, f->Name, f->NameLen,
+            AlterFileName(formatedFileName, f->Name, FileDataNameLength(*f),
                           Configuration.FileNameFormat, 0, FALSE);
-            GetTextExtentPoint32(dc, formatedFileName, f->NameLen, &act);
+            GetTextExtentPoint32(dc, formatedFileName, FileDataNameLength(*f), &act);
             if (max.cx < act.cx)
                 max.cx = act.cx;
         }
@@ -6233,11 +6238,11 @@ void CFilesWindow::RefreshListBox(int suggestedXOffset,
                                     f->Ext[0] != 0 && f->Ext > f->Name + 1; // exception for names like ".htaccess"; they appear in Name even though they are extensions
             if (Columns[0].FixedWidth == 0 || (autoWidthColumns & VIEW_SHOW_EXTENSION) && extIsInExtColumn)
             {
-                AlterFileName(formatedFileName, f->Name, f->NameLen, // preparation of the formatted name to also compute the width of the separate Ext column
+                AlterFileName(formatedFileName, f->Name, FileDataNameLength(*f), // preparation of the formatted name to also compute the width of the separate Ext column
                               Configuration.FileNameFormat, 0, isDir);
                 if (Columns[0].FixedWidth == 0)
                 {
-                    nameLen = extIsInExtColumn ? (int)(f->Ext - f->Name - 1) : f->NameLen;
+                    nameLen = extIsInExtColumn ? (int)(f->Ext - f->Name - 1) : FileDataNameLength(*f);
 
                     GetTextExtentPoint32(dc, formatedFileName, nameLen, &act);
                     act.cx += 1 + GetIconSize(ICONSIZE_16) + 1 + 2 + SPACE_WIDTH;
@@ -6250,7 +6255,7 @@ void CFilesWindow::RefreshListBox(int suggestedXOffset,
             //--- extension
             if ((autoWidthColumns & VIEW_SHOW_EXTENSION) && extIsInExtColumn)
             {
-                GetTextExtentPoint32(dc, formatedFileName + (int)(f->Ext - f->Name), (int)(f->NameLen - (f->Ext - f->Name)), &act);
+                GetTextExtentPoint32(dc, formatedFileName + (int)(f->Ext - f->Name), (int)(FileDataNameLength(*f) - (f->Ext - f->Name)), &act);
                 act.cx += SPACE_WIDTH;
                 if (columnWidthExt < act.cx)
                     columnWidthExt = act.cx;

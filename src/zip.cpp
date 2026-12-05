@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Keep complete archive path components | Store and match names above the cached byte length | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 // | 2026-12-02 | Forward icon lookup and explicit-path file operations. | Plug-ins and Salamatrix call the shared native implementation. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-29 | Publish the optional service and preserve the host-selected viewer. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
 // | 2026-11-25 | Pass the report plug-in after the protected viewer arguments. | OpenViewer keeps optional snapshots and the generated-report source. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
@@ -5025,7 +5026,7 @@ void CSalamanderGeneral::GetCommonFSOperSourceDescr(char* sourceDescr, int sourc
         int fileNameFormat;
         GetConfigParameter(SALCFG_FILENAMEFORMAT, &fileNameFormat,
                            sizeof(fileNameFormat), NULL);
-        char formatedFileName[MAX_PATH]; // CFileData::Name is at most MAX_PATH-5 characters long - Salamander's limit
+        char formatedFileName[TRANSFER_BUFFER_MAX];
         ::AlterFileName(formatedFileName, name, -1, fileNameFormat, 0, nameIsDir);
         _snprintf_s(sourceDescr, sourceDescrSize, _TRUNCATE,
                     ::LoadStr(nameIsDir ? (forDlgCaption ? IDS_DLG_QUESTION_DIRECTORY : IDS_QUESTION_DIRECTORY) : (forDlgCaption ? IDS_DLG_QUESTION_FILE : IDS_QUESTION_FILE)),
@@ -6853,14 +6854,14 @@ BOOL CSalamanderDirectory::FindDir(const char* path, const char*& s, int& i, con
 
     for (i = 0; i < Dirs.Count; i++)
     {
-        if (SalDirStrCmpEx(Dirs[i].Name, Dirs[i].NameLen, path, (int)(s - path)) == 0)
+        if (SalDirStrCmpEx(Dirs[i].Name, FileDataNameLength(Dirs[i]), path, (int)(s - path)) == 0)
             break;
     }
     if (i == Dirs.Count) // we must create it
     {
         ptrdiff_t componentLen = s - path;
         ptrdiff_t archivePathLen = s - archivePath;
-        if (componentLen <= 0 || componentLen > 511 ||
+        if (componentLen <= 0 || componentLen >= TRANSFER_BUFFER_MAX ||
             archivePathLen <= 0 || archivePathLen >= SAL_MAX_PATH)
         {
             TRACE_E("CSalamanderDirectory::FindDir(): too long archive directory component/path!");
@@ -6877,10 +6878,10 @@ BOOL CSalamanderDirectory::FindDir(const char* path, const char*& s, int& i, con
         }
         memcpy(data.Name, path, componentLen); // copy of the text
         data.Name[componentLen] = 0;
-        data.NameLen = (unsigned)componentLen;
+        data.NameLen = static_cast<unsigned>(min(componentLen, static_cast<ptrdiff_t>(CACHED_FILE_NAME_LENGTH_MAX)));
         //--- extension
         if (!Configuration.SortDirsByExt)
-            data.Ext = data.Name + data.NameLen; // directories have no extensions
+            data.Ext = data.Name + componentLen; // directories have no extensions
         else
         {
             const char* ss = s;
@@ -6890,7 +6891,7 @@ BOOL CSalamanderDirectory::FindDir(const char* path, const char*& s, int& i, con
                 data.Ext = data.Name + (ss - path + 1); // ".cvspass" is an extension in Windows...
                                                         //      if (ss > path) data.Ext = data.Name + (ss - path + 1);
             else
-                data.Ext = data.Name + data.NameLen;
+                data.Ext = data.Name + componentLen;
         }
         //--- other fields
         data.Size = CQuadWord(0, 0);
@@ -7004,7 +7005,7 @@ BOOL CSalamanderDirectory::AddFile(const char* path, CFileData& file, CPluginDat
     CFileData& addFile = fileCopy;
 
         int pathLen = 0;
-    if (path != NULL && ((pathLen = (int)strlen(path)) > SAL_MAX_PATH - 5 || addFile.NameLen > 511))
+    if (path != NULL && ((pathLen = (int)strlen(path)) > SAL_MAX_PATH - 5 || FileDataNameLength(addFile) >= TRANSFER_BUFFER_MAX))
     {
         TRACE_E("Too long path or file name!");
         return FALSE;
@@ -7014,7 +7015,7 @@ BOOL CSalamanderDirectory::AddFile(const char* path, CFileData& file, CPluginDat
 
     // zero out variables that the plugin does not define
     if ((ValidData & VALID_DATA_EXTENSION) == 0)
-        addFile.Ext = addFile.Name + addFile.NameLen;
+        addFile.Ext = addFile.Name + FileDataNameLength(addFile);
     if ((ValidData & VALID_DATA_DOSNAME) == 0)
         addFile.DosName = NULL;
     if ((ValidData & VALID_DATA_SIZE) == 0)
@@ -7126,7 +7127,7 @@ BOOL CSalamanderDirectory::AddDir(const char* path, CFileData& dir, CPluginDataI
     dirCopy.NameW = NULL; // do not read/copy ABI-extension fields from old binary plug-ins
     CFileData& addDir = dirCopy;
 
-        if (path != NULL && (strlen(path) > SAL_MAX_PATH - 5 || addDir.NameLen > 511))
+        if (path != NULL && (strlen(path) > SAL_MAX_PATH - 5 || FileDataNameLength(addDir) >= TRANSFER_BUFFER_MAX))
     {
         TRACE_E("Too long path or file name!");
         return FALSE;
@@ -7136,7 +7137,7 @@ BOOL CSalamanderDirectory::AddDir(const char* path, CFileData& dir, CPluginDataI
 
     // zero out variables that the plugin does not define
     if ((ValidData & VALID_DATA_EXTENSION) == 0)
-        addDir.Ext = addDir.Name + addDir.NameLen;
+        addDir.Ext = addDir.Name + FileDataNameLength(addDir);
     if ((ValidData & VALID_DATA_DOSNAME) == 0)
         addDir.DosName = NULL;
     if ((ValidData & VALID_DATA_SIZE) == 0)
@@ -7312,7 +7313,7 @@ CSalamanderDirectory::AddDirInt(const char* path, CFileData& dir,
         int i;
         for (i = 0; i < Dirs.Count; i++)
         {
-            if (SalDirStrCmpEx(Dirs[i].Name, Dirs[i].NameLen, dir.Name, dir.NameLen) == 0)
+            if (SalDirStrCmpEx(Dirs[i].Name, FileDataNameLength(Dirs[i]), dir.Name, FileDataNameLength(dir)) == 0)
                 break;
         }
         newDir = (i == Dirs.Count); // not created yet
@@ -7339,7 +7340,7 @@ CSalamanderDirectory::AddDirInt(const char* path, CFileData& dir,
                 free(Dirs[i].DosName);
             Dirs[i].DosName = dir.DosName;
             Dirs[i].PluginData = dir.PluginData;
-            // Dirs[i].NameLen should be the same as dir.NameLen
+            // FileDataNameLength(Dirs[i]) should be the same as FileDataNameLength(dir)
             Dirs[i].Hidden = dir.Hidden;
             Dirs[i].IsLink = dir.IsLink;
             Dirs[i].IsOffline = dir.IsOffline;
@@ -7474,7 +7475,7 @@ CSalamanderDirectory::GetDirs(const char* path)
             int i;
             for (i = 0; i < Dirs.Count; i++)
             {
-                if (SalDirStrCmpEx(Dirs[i].Name, Dirs[i].NameLen, path, (int)(s - path)) == 0)
+                if (SalDirStrCmpEx(Dirs[i].Name, FileDataNameLength(Dirs[i]), path, (int)(s - path)) == 0)
                 {
                     CSalamanderDirectory* salDir = SalamDirs[i];
                     if (salDir != NULL ||                    // already allocated
@@ -7510,7 +7511,7 @@ CSalamanderDirectory::GetFiles(const char* path)
             int i;
             for (i = 0; i < Dirs.Count; i++)
             {
-                if (SalDirStrCmpEx(Dirs[i].Name, Dirs[i].NameLen, path, (int)(s - path)) == 0)
+                if (SalDirStrCmpEx(Dirs[i].Name, FileDataNameLength(Dirs[i]), path, (int)(s - path)) == 0)
                 {
                     CSalamanderDirectory* salDir = SalamDirs[i];
                     if (salDir != NULL ||                    // already allocated
@@ -7546,7 +7547,7 @@ CSalamanderDirectory::GetUpperDir(const char* path)
             int i;
             for (i = 0; i < Dirs.Count; i++)
             {
-                if (SalDirStrCmpEx(Dirs[i].Name, Dirs[i].NameLen, path, (int)(s - path)) == 0)
+                if (SalDirStrCmpEx(Dirs[i].Name, FileDataNameLength(Dirs[i]), path, (int)(s - path)) == 0)
                 {
                     if (*s == 0 || *(s + 1) == 0)
                         return &Dirs[i]; // the last path component = the requested parent directory
@@ -7613,7 +7614,7 @@ CSalamanderDirectory::GetDirSize(const char* path, const char* dirName, int* dir
             int i;
             for (i = 0; i < Dirs.Count; i++)
             {
-                if (SalDirStrCmpEx(Dirs[i].Name, Dirs[i].NameLen, path, (int)(s - path)) == 0)
+                if (SalDirStrCmpEx(Dirs[i].Name, FileDataNameLength(Dirs[i]), path, (int)(s - path)) == 0)
                 {
                     CSalamanderDirectory* salDir = SalamDirs[i];
                     if (salDir != NULL)
@@ -7662,7 +7663,7 @@ CSalamanderDirectory::GetSalamanderDir(const char* path, BOOL readOnly)
             int i;
             for (i = 0; i < Dirs.Count; i++)
             {
-                if (SalDirStrCmpEx(Dirs[i].Name, Dirs[i].NameLen, path, (int)(s - path)) == 0)
+                if (SalDirStrCmpEx(Dirs[i].Name, FileDataNameLength(Dirs[i]), path, (int)(s - path)) == 0)
                 {
                     CSalamanderDirectory* salDir = SalamDirs[i];
                     if (salDir != NULL)

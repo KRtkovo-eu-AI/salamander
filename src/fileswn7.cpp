@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | 2026-11-08 | Prevent copying and deleting from the protected archive pilot. | Keep the archive listing read-only. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Check full names during archive enumeration | Account for the complete UTF-8 path length | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-27 | Restore the selected archive target when copy history supplies its universal mask. | Archive extraction accepts a directory, not the `*.*` entry used by ordinary copy history. | https://github.com/KRtkovo-eu-AI/salamander/issues/780 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-15 | Explain protected ZIP staging. | Document workspace ownership and pre-publication validation. | #731 | GPT-6 |
@@ -157,7 +158,7 @@ ENUM_NEXT:
             if (localIsDir)
             {
                 int zipPathLen = (int)strlen(curZIPPath);
-                if (zipPathLen + (zipPathLen > 0 ? 1 : 0) + f->NameLen >= SAL_MAX_PATH)
+                if (zipPathLen + (zipPathLen > 0 ? 1 : 0) + FileDataNameLength(*f) >= SAL_MAX_PATH)
                 { // path is too long
                     if (errorOccured != NULL)
                         *errorOccured = SALENUM_ERROR;
@@ -239,9 +240,9 @@ ENUM_NEXT:
                 if (data->EnumLastDir->IsDirectory(data->EnumLastIndex)) // directory -> descend
                 {
                     CFileData* f = data->EnumLastDir->GetDirEx(data->EnumLastIndex);
-                    BOOL tooLong1 = strlen(data->EnumLastPath) + 1 + f->NameLen >= SAL_MAX_PATH;
+                    BOOL tooLong1 = strlen(data->EnumLastPath) + 1 + FileDataNameLength(*f) >= SAL_MAX_PATH;
                     BOOL tooLong2 = data->DiskDirectoryTree != NULL && strlen(data->EnumLastDosPath) + 1 +
-                                                                               (f->DosName == NULL ? f->NameLen : strlen(f->DosName)) >=
+                                                                               (f->DosName == NULL ? FileDataNameLength(*f) : strlen(f->DosName)) >=
                                                                            SAL_MAX_PATH;
                     if (tooLong1 || tooLong2)
                     { // path is too long
@@ -283,10 +284,10 @@ ENUM_NEXT:
                         CFileData* f = data->EnumLastDir->GetFileEx(data->EnumLastIndex);
                         int zipPathLen = (int)strlen(curZIPPath);
                         BOOL tooLong1 = strlen(data->EnumLastPath) - (zipPathLen + (zipPathLen > 0 ? 1 : 0)) +
-                                            1 + f->NameLen >=
+                                            1 + FileDataNameLength(*f) >=
                                         SAL_MAX_PATH;
                         BOOL tooLong2 = data->DiskDirectoryTree != NULL && strlen(data->EnumLastDosPath) + 1 +
-                                                                                   (f->DosName == NULL ? f->NameLen : strlen(f->DosName)) >=
+                                                                                   (f->DosName == NULL ? FileDataNameLength(*f) : strlen(f->DosName)) >=
                                                                                SAL_MAX_PATH;
                         if (tooLong1 || tooLong2)
                         { // path is too long

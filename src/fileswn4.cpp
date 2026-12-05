@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Use full byte lengths when drawing filenames | Render long UTF-8 archive entries | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 // | 2026-11-15 | Draw the UAC shield for protected files as well as directories. | Preserve the item's existing icon and shell overlay. | #731 | GPT-6 |
 // | 2026-11-15 | Overlay protected folder icons with the system shield. | Show known denied directory access without replacing shell overlays. | #731 | GPT-6 |
 // | 2026-11-15 | Explain partial size in tile views. | Distinguish skipped protected branches from complete totals. | #731 | GPT-6 |
@@ -359,8 +360,8 @@ void CFilesWindow::DrawIcon(HDC hDC, CFileData* f, BOOL isDir, BOOL isItemUpDir,
             else // FS, pitFromPlugin
             {
                 int icon;
-                //        memmove(fileName, f->Name, f->NameLen);
-                //        *(DWORD *)(fileName + f->NameLen) = 0;
+                //        memmove(fileName, f->Name, FileDataNameLength(*f));
+                //        *(DWORD *)(fileName + FileDataNameLength(*f)) = 0;
 
                 if (!IconCache->GetIndex(NULL /*fileName*/, icon, &PluginData, f) ||                // the icon-thread isn't loading it
                     IconCache->At(icon).GetFlag() != 1 && IconCache->At(icon).GetFlag() != 2 ||     // neither new nor old icon is loaded
@@ -681,7 +682,7 @@ void CFilesWindow::DrawBriefDetailedItem(HDC hTgtDC, int itemIndex, RECT* itemRe
             nameLen = (int)(f->Ext - f->Name - 1);
         }
         else
-            nameLen = f->NameLen;
+            nameLen = FileDataNameLength(*f);
 
         // set the the applied font, background color and text color
         SetFontAndColors(hDC, highlightMasksItem, f, isItemFocusedOrEditMode, itemIndex);
@@ -974,7 +975,7 @@ void CFilesWindow::DrawBriefDetailedItem(HDC hTgtDC, int itemIndex, RECT* itemRe
                             {
                                 if (!fileNameFormated)
                                     AlterFileName(TransferBuffer, f->Name, -1, Configuration.FileNameFormat, 0, isDir);
-                                TransferLen = (int)(f->NameLen - (f->Ext - f->Name));
+                                TransferLen = (int)(FileDataNameLength(*f) - (f->Ext - f->Name));
                                 if (TransferLen > 0)
                                     MoveMemory(TransferBuffer, TransferBuffer + (f->Ext - f->Name), TransferLen); // buffer overlap may occur
                             }
@@ -1583,7 +1584,7 @@ void CFilesWindow::DrawIconThumbnailItem(HDC hTgtDC, int itemIndex, RECT* itemRe
             SetBkColor(hDC, GetCOLORREF(CurrentColors[ITEM_BK_FOCUSED]));
         }
 
-        int nameLen = f->NameLen;
+        int nameLen = FileDataNameLength(*f);
         int itemWidth = rect.right - rect.left; // item width
 
         // format the name to the user-defined form
@@ -1732,7 +1733,7 @@ void GetTileTexts(CFileData* f, int isDir,
     // format the name to the user-defined form
     AlterFileName(out0, f->Name, -1, Configuration.FileNameFormat, 0, isDir != 0);
     // 1st line: NAME
-    *out0Len = f->NameLen;
+    *out0Len = FileDataNameLength(*f);
     // the string may be longer than available space and may need to be shortened with "..."
     *widthNeeded = 0;
     TruncateSringToFitWidth(hDC, out0, out0Len, maxTextWidth, ellipsisWidth, widthNeeded);
@@ -1976,7 +1977,7 @@ void CFilesWindow::DrawTileItem(HDC hTgtDC, int itemIndex, RECT* itemRect, DWORD
             SetBkColor(hDC, GetCOLORREF(CurrentColors[ITEM_BK_FOCUSED]));
         }
 
-        int nameLen = f->NameLen;
+        int nameLen = FileDataNameLength(*f);
         int itemWidth = rect.right - rect.left; // item width
 
         // texts must not exceed this length in pixels

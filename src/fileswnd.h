@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-04 | Read full archive filename lengths in the host | Keep the SDK header and binary layout unchanged | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 // | 2026-12-03 | Declare tooltip thumbnail lookup and cache-key tagging. | Reuse the panel thumbnail cache without replacing regular icons in other view modes. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Refresh an incremental plugin listing in place. | A running file-system refresh must not empty the panel and recreate every row. | | Grok 4.7 |
 // | 2026-12-02 | Report whether an explicit copy or move started. | Path operations need cancel, busy, and failure apart from a started progress dialog. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -67,6 +68,16 @@ void LaunchElevatedFileEdit(HWND owner, const std::wstring& document, const Uac:
 #ifndef SAL_MAX_PATH
 #define SAL_MAX_PATH 32768
 #endif
+
+// The CFileData ABI caches at most 511 bytes. Archive entries can retain a longer NUL-terminated name.
+constexpr unsigned CACHED_FILE_NAME_LENGTH_MAX = 511;
+
+inline unsigned FileDataNameLength(const CFileData& file)
+{
+    return file.NameLen == CACHED_FILE_NAME_LENGTH_MAX && file.Name != NULL
+               ? static_cast<unsigned>(strlen(file.Name))
+               : file.NameLen;
+}
 
 #define NUM_OF_CHECKTHREADS 30                   // max. pocet threadu pro "neblokujici" testy pristupnosti cest
 #define ICONOVR_REFRESH_PERIOD 2000              // minimalni odstup refreshu icon-overlays v panelu (viz IconOverlaysChangedOnPath)
