@@ -1,7 +1,14 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// | Date | Change | Reason | Ticket | Model |
+// | --- | --- | --- | --- | --- |
+// | 2026-12-04 | Update extraction filename parameter | Keep full UTF-8 entry paths in extraction messages | https://github.com/KRtkovo-eu-AI/salamander/issues/927 | GPT-6 |
 
 #pragma once
+
+#include <string>
 
 #include "names.h"
 #include "dlldefs.h"
@@ -304,7 +311,7 @@ private:
     BOOL IsTarHeader(const unsigned char* buffer, BOOL& finished,
                      EArchiveFormat& format);
     int ReadCpioName(unsigned long namesize, SCommonHeader& header);
-    void MakeFileInfo(const SCommonHeader& header, char* arcfiledata, char* arcfilename);
+    void MakeFileInfo(const SCommonHeader& header, char* arcfiledata, std::string& arcfilename);
 
 public:
     CArchive(LPCTSTR fileName, CSalamanderForOperationsAbstract* salamander, DWORD offset, CQuadWord inputSize);
