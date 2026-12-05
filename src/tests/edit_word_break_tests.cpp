@@ -1,6 +1,7 @@
-// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
+﻿// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Test repeated backward word selection. | Verify that a native edit keeps the original keyboard selection anchor. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-11-04 | Expect stops on both sides of spaces. | Spaces must match punctuation: stop before and after the run. | | Composer |
 // | 2026-11-04 | Cover edit word-boundary movement. | Ctrl+arrow must stop around punctuation and symbols. | | Grok 4.7 |
 
@@ -315,6 +316,48 @@ void LiveDoubleClick(HWND edit, int index, int expectedStart, int expectedEnd, c
     }
 }
 
+void TestLiveWordSelection(HWND edit)
+{
+    const wchar_t* text = L"aaa bbb ccc ddd";
+    const int length = (int)std::wcslen(text);
+    SetWindowTextW(edit, text);
+    SetFocus(edit);
+    Check(GetFocus() == edit, "focus the native edit control");
+
+    // End, then Ctrl+Left, puts the insertion point before ddd.
+    EditWordSelection previous = {-1, -1};
+    SetEditCaret(edit, length, length);
+    EditWordSelection selected = GetEditWordSelection(edit, previous);
+    const EditWordSelection moved = MoveEditWordCaret(text, length, selected.Anchor, selected.Caret, FALSE, FALSE);
+    SetEditCaret(edit, moved.Anchor, moved.Caret);
+    previous = moved;
+    Check(moved.Anchor == 12 && moved.Caret == 12, "Ctrl+Left starts before ddd");
+
+    // The second Ctrl+Shift+Left used to collapse the range. Keep extending
+    // through word and space boundaries, including after reaching the start.
+    const int carets[] = {11, 8, 7, 4, 3, 0, 0};
+    for (int caret : carets)
+    {
+        selected = GetEditWordSelection(edit, previous);
+        const EditWordSelection extended = MoveEditWordCaret(text, length, selected.Anchor, selected.Caret, TRUE, FALSE);
+        Check(extended.Anchor == 12 && extended.Caret == caret, "Ctrl+Shift+Left keeps its original anchor");
+        SetEditCaret(edit, extended.Anchor, extended.Caret);
+        previous = extended;
+        int start = 0;
+        int end = 0;
+        SendMessageW(edit, EM_GETSEL, (WPARAM)&start, (LPARAM)&end);
+        Check(start == caret && end == 12, "the native edit displays the expected range");
+    }
+
+    selected = GetEditWordSelection(edit, previous);
+    const EditWordSelection shortened = MoveEditWordCaret(text, length, selected.Anchor, selected.Caret, TRUE, TRUE);
+    Check(shortened.Anchor == 12 && shortened.Caret == 3, "reversing direction shrinks the same range");
+
+    SetEditCaret(edit, 4, 4);
+    selected = GetEditWordSelection(edit, previous);
+    Check(selected.Anchor == 4 && selected.Caret == 4, "a different native range supersedes the remembered direction");
+}
+
 void TestLiveEditControl()
 {
     const HINSTANCE instance = GetModuleHandleW(NULL);
@@ -333,6 +376,7 @@ void TestLiveEditControl()
     LiveDoubleClick(edit, 5, 4, 7, "double-click inside bar selects bar");
     LiveDoubleClick(edit, 8, 8, 11, "double-click inside baz selects baz");
 
+    TestLiveWordSelection(edit);
     DestroyWindow(edit);
 }
 }

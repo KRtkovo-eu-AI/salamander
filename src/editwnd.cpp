@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Preserve the direction of keyboard word selection. | The native edit control moves its caret to the upper selection bound. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-11-04 | Stop Ctrl+arrow on both sides of spaces too. | Spaces were still skipped while punctuation already stopped before and after. | | Composer |
 // | 2026-11-04 | Stop Ctrl+arrow on punctuation and symbol runs. | Word movement skipped characters such as '-' and ':'. | | Grok 4.7 |
 
@@ -221,56 +222,6 @@ static int WideIndexToEdit(const EditWordTextBuffer* text, int wideIndex)
     return EditWordWideToAnsi(text->Wide, text->WideLength, wideIndex, text->AnsiLength);
 }
 
-static int EditDistance(int left, int right)
-{
-    int delta = left - right;
-    return delta < 0 ? -delta : delta;
-}
-
-// EM_GETSEL returns the selection in order, so the caret is the end nearest the caret point.
-static int EditIndexNearCaret(HWND hwnd, int selStart, int selEnd)
-{
-    POINT caret;
-    int candidates[2];
-    int best;
-    int bestDistance;
-    int i;
-
-    if (selStart == selEnd)
-        return selStart;
-    if (!GetCaretPos(&caret))
-        return selEnd;
-
-    candidates[0] = selStart;
-    candidates[1] = selEnd;
-    best = selEnd;
-    bestDistance = INT_MAX;
-    for (i = 0; i < 2; i++)
-    {
-        LRESULT packed;
-        int distance;
-
-        packed = SendMessage(hwnd, EM_POSFROMCHAR, candidates[i], 0);
-        if (packed == -1)
-            continue;
-        distance = EditDistance((short)LOWORD(packed), caret.x) + EditDistance((short)HIWORD(packed), caret.y);
-        if (distance < bestDistance)
-        {
-            bestDistance = distance;
-            best = candidates[i];
-        }
-    }
-    return best;
-}
-
-static void SetEditCaret(HWND hwnd, int anchor, int caret)
-{
-    if (IsWindowUnicode(hwnd))
-        SendMessageW(hwnd, EM_SETSEL, anchor, caret);
-    else
-        SendMessageA(hwnd, EM_SETSEL, anchor, caret);
-}
-
 static void ReplaceEditSelection(HWND hwnd, int start, int end)
 {
     if (start == end)
@@ -287,7 +238,7 @@ static void ReplaceEditSelection(HWND hwnd, int start, int end)
     }
 }
 
-static BOOL HandleEditWordKey(HWND hwnd, WPARAM wParam, LPARAM lParam)
+static BOOL HandleEditWordKey(HWND hwnd, WPARAM wParam, LPARAM lParam, EditWordSelection& previous)
 {
     BOOL controlPressed;
     BOOL altPressed;
@@ -295,10 +246,6 @@ static BOOL HandleEditWordKey(HWND hwnd, WPARAM wParam, LPARAM lParam)
     BOOL forward;
     BOOL deleting;
     EditWordTextBuffer text;
-    int selStart;
-    int selEnd;
-    int caretEdit;
-    int anchorEdit;
     int caretWide;
     int anchorWide;
     UINT repeat;
@@ -321,21 +268,15 @@ static BOOL HandleEditWordKey(HWND hwnd, WPARAM wParam, LPARAM lParam)
     if (!LoadEditWordText(hwnd, &text))
         return FALSE;
 
-    selStart = 0;
-    selEnd = 0;
-    if (IsWindowUnicode(hwnd))
-        SendMessageW(hwnd, EM_GETSEL, (WPARAM)&selStart, (LPARAM)&selEnd);
-    else
-        SendMessageA(hwnd, EM_GETSEL, (WPARAM)&selStart, (LPARAM)&selEnd);
-    caretEdit = EditIndexNearCaret(hwnd, selStart, selEnd);
-    anchorEdit = caretEdit == selStart ? selEnd : selStart;
-    caretWide = EditIndexToWide(&text, caretEdit);
-    anchorWide = EditIndexToWide(&text, anchorEdit);
+    const EditWordSelection selection = GetEditWordSelection(hwnd, previous);
+    caretWide = EditIndexToWide(&text, selection.Caret);
+    anchorWide = EditIndexToWide(&text, selection.Anchor);
 
     if (deleting)
     {
         EditWordSelection range = EditWordDeleteRange(text.Wide, text.WideLength, anchorWide, caretWide, forward);
         ReplaceEditSelection(hwnd, WideIndexToEdit(&text, range.Anchor), WideIndexToEdit(&text, range.Caret));
+        previous = {-1, -1};
         FreeEditWordText(&text);
         return TRUE;
     }
@@ -353,68 +294,98 @@ static BOOL HandleEditWordKey(HWND hwnd, WPARAM wParam, LPARAM lParam)
         anchorWide = moved.Anchor;
         caretWide = moved.Caret;
     }
-    SetEditCaret(hwnd, WideIndexToEdit(&text, anchorWide), WideIndexToEdit(&text, caretWide));
+    const EditWordSelection moved = {WideIndexToEdit(&text, anchorWide), WideIndexToEdit(&text, caretWide)};
+    SetEditCaret(hwnd, moved.Anchor, moved.Caret);
+    previous = moved;
     FreeEditWordText(&text);
     return TRUE;
 }
 
+struct EditWordSubclass
+{
+    WNDPROC OldWndProc;
+    EditWordSelection PreviousSelection;
+};
+
 LRESULT CALLBACK
 BSHandlerSubclassProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
-    WNDPROC OldWndProc = (WNDPROC)GetProp(hwnd, BACKSPACE_SUBCLASSPROC);
-    if (OldWndProc == NULL)
+    EditWordSubclass* subclass = (EditWordSubclass*)GetProp(hwnd, BACKSPACE_SUBCLASSPROC);
+    if (subclass == NULL)
     {
-        TRACE_E("BSHandlerSubclassProc: OldWndProc == NULL");
+        TRACE_E("BSHandlerSubclassProc: subclass == NULL");
         return 0;
     }
+
+    const WNDPROC oldWndProc = subclass->OldWndProc;
     switch (message)
     {
     case WM_CHAR:
-    {
         if (wParam == 127) // discard the "Ctrl+Backspace" character
-            return 0;      // we handled it
+            return 0;
+        subclass->PreviousSelection = {-1, -1};
         break;
-    }
 
     case WM_KEYDOWN:
-    {
-        if (HandleEditWordKey(hwnd, wParam, lParam))
+        if (HandleEditWordKey(hwnd, wParam, lParam, subclass->PreviousSelection))
             return 0;
+        // Releasing and pressing the modifiers again must keep the selection.
+        if (wParam != VK_SHIFT && wParam != VK_CONTROL && wParam != VK_MENU)
+            subclass->PreviousSelection = {-1, -1};
         break;
-    }
+
+    case EM_SETSEL:
+    case EM_REPLACESEL:
+    case EM_UNDO:
+    case WM_UNDO:
+    case WM_SETTEXT:
+    case WM_CLEAR:
+    case WM_CUT:
+    case WM_PASTE:
+    case WM_LBUTTONDOWN:
+    case WM_LBUTTONDBLCLK:
+    case WM_KILLFOCUS:
+        subclass->PreviousSelection = {-1, -1};
+        break;
 
     case WM_DESTROY:
-    {
-        // clean up the stored OldWndProc
-        WNDPROC currentWndProc = (WNDPROC)GetWindowLongPtr(hwnd, GWLP_WNDPROC);
         if (IsWindowUnicode(hwnd))
-            SetWindowLongPtrW(hwnd, GWLP_WNDPROC, (LONG_PTR)OldWndProc);
+            SetWindowLongPtrW(hwnd, GWLP_WNDPROC, (LONG_PTR)oldWndProc);
         else
-            SetWindowLongPtrA(hwnd, GWLP_WNDPROC, (LONG_PTR)OldWndProc);
-
+            SetWindowLongPtrA(hwnd, GWLP_WNDPROC, (LONG_PTR)oldWndProc);
         RemoveProp(hwnd, BACKSPACE_SUBCLASSPROC);
+        HeapFree(GetProcessHeap(), 0, subclass);
         break;
     }
-    }
     if (IsWindowUnicode(hwnd))
-        return CallWindowProcW(OldWndProc, hwnd, message, wParam, lParam);
-    return CallWindowProcA(OldWndProc, hwnd, message, wParam, lParam);
+        return CallWindowProcW(oldWndProc, hwnd, message, wParam, lParam);
+    return CallWindowProcA(oldWndProc, hwnd, message, wParam, lParam);
 }
 
 // we don't use WinLib's subclass so we don't step on its toes
 // (some windows we need to attach may already be or will be under WinLib)
 BOOL AttachBackspaceHandler(HWND hwndEdit)
 {
-    WNDPROC oldWndProc = (WNDPROC)GetWindowLongPtr(hwndEdit, GWLP_WNDPROC);
-    if (SetProp(hwndEdit, BACKSPACE_SUBCLASSPROC, (HANDLE)oldWndProc))
-    {
-        if (IsWindowUnicode(hwndEdit))
-            SetWindowLongPtrW(hwndEdit, GWLP_WNDPROC, (LONG_PTR)BSHandlerSubclassProc);
-        else
-            SetWindowLongPtrA(hwndEdit, GWLP_WNDPROC, (LONG_PTR)BSHandlerSubclassProc);
+    if (GetProp(hwndEdit, BACKSPACE_SUBCLASSPROC) != NULL)
         return TRUE;
+
+    EditWordSubclass* subclass = (EditWordSubclass*)HeapAlloc(GetProcessHeap(), 0, sizeof(EditWordSubclass));
+    if (subclass == NULL)
+        return FALSE;
+
+    subclass->OldWndProc = (WNDPROC)GetWindowLongPtr(hwndEdit, GWLP_WNDPROC);
+    subclass->PreviousSelection = {-1, -1};
+    if (!SetProp(hwndEdit, BACKSPACE_SUBCLASSPROC, (HANDLE)subclass))
+    {
+        HeapFree(GetProcessHeap(), 0, subclass);
+        return FALSE;
     }
-    return FALSE;
+
+    if (IsWindowUnicode(hwndEdit))
+        SetWindowLongPtrW(hwndEdit, GWLP_WNDPROC, (LONG_PTR)BSHandlerSubclassProc);
+    else
+        SetWindowLongPtrA(hwndEdit, GWLP_WNDPROC, (LONG_PTR)BSHandlerSubclassProc);
+    return TRUE;
 }
 
 BOOL InstallWordBreakProc(HWND hWindow)

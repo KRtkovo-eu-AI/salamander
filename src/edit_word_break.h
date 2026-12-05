@@ -1,11 +1,14 @@
-// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
+﻿// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Resolve the active end of a word selection. | Keep keyboard extensions anchored across repeated presses. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-11-04 | Stop on both sides of space runs. | Spaces were still skipped while punctuation already stopped before and after. | | Composer |
 // | 2026-11-04 | Add word boundaries for edit controls. | Ctrl+arrow must stop around punctuation and symbols. | | Grok 4.7 |
 
 #ifndef _EDIT_WORD_BREAK_H
 #define _EDIT_WORD_BREAK_H
+
+#include <limits.h>
 
 #ifndef _WINDOWS_
 #include <windows.h>
@@ -34,6 +37,73 @@ struct EditWordSelection
     int Anchor;
     int Caret;
 };
+
+inline int EditDistance(int left, int right)
+{
+    int delta = left - right;
+    return delta < 0 ? -delta : delta;
+}
+
+// EM_GETSEL returns the selection in order, so the caret is the end nearest the caret point.
+inline int EditIndexNearCaret(HWND hwnd, int selStart, int selEnd)
+{
+    POINT caret;
+    int candidates[2];
+    int best;
+    int bestDistance;
+    int i;
+
+    if (selStart == selEnd)
+        return selStart;
+    if (!GetCaretPos(&caret))
+        return selEnd;
+
+    candidates[0] = selStart;
+    candidates[1] = selEnd;
+    best = selEnd;
+    bestDistance = INT_MAX;
+    for (i = 0; i < 2; i++)
+    {
+        LRESULT packed;
+        int distance;
+
+        packed = SendMessage(hwnd, EM_POSFROMCHAR, candidates[i], 0);
+        if (packed == -1)
+            continue;
+        distance = EditDistance((short)LOWORD(packed), caret.x) + EditDistance((short)HIWORD(packed), caret.y);
+        if (distance < bestDistance)
+        {
+            bestDistance = distance;
+            best = candidates[i];
+        }
+    }
+    return best;
+}
+
+inline void SetEditCaret(HWND hwnd, int anchor, int caret)
+{
+    if (IsWindowUnicode(hwnd))
+        SendMessageW(hwnd, EM_SETSEL, anchor, caret);
+    else
+        SendMessageA(hwnd, EM_SETSEL, anchor, caret);
+}
+
+inline EditWordSelection GetEditWordSelection(HWND hwnd, const EditWordSelection& previous)
+{
+    int start = 0;
+    int end = 0;
+    SendMessage(hwnd, EM_GETSEL, (WPARAM)&start, (LPARAM)&end);
+
+    // EM_SETSEL can put the native caret at the upper bound even when the
+    // requested active end is the lower bound. Keep that direction as long
+    // as the range still matches the selection made by our keyboard handler.
+    if ((previous.Anchor == start && previous.Caret == end) ||
+        (previous.Anchor == end && previous.Caret == start))
+        return previous;
+
+    const int caret = EditIndexNearCaret(hwnd, start, end);
+    return {caret == start ? end : start, caret};
+}
 
 inline BOOL EditWordIsCombiningMark(wchar_t ch)
 {
