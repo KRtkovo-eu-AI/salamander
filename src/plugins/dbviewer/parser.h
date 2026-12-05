@@ -1,5 +1,10 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// | Date | Change | Reason | Ticket | Model |
+// | --- | --- | --- | --- | --- |
+// | 2026-12-04 | Remove the obsolete buffer validator declaration | Limit UTF-8 detection to the CSV implementation | | GPT-6 |
 
 #pragma once
 
@@ -22,7 +27,6 @@ enum CParserStatusEnum
     psSystemError = 0x70000000 // lower 28 bits contain OS error
 };
 
-bool IsUTF8Encoded(const char* s, int cnt);
 
 struct CFieldInfo
 {

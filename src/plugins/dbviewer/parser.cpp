@@ -1,5 +1,10 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// | Date | Change | Reason | Ticket | Model |
+// | --- | --- | --- | --- | --- |
+// | 2026-12-04 | Detect UTF-8 throughout BOM-less CSV files | Find Unicode after an ASCII prefix | | GPT-6 |
 
 #include "precomp.h"
 
@@ -16,86 +21,58 @@
 
 #define UTF8_DETECT_BUF_SIZE 65536
 
-static bool DetectUTF8EncodedFileSample(FILE* f);
-
 #define LongSwap(x) ((UINT32)((((UINT32)((x) & 0x000000FFL)) << 24) | \
                               (((UINT32)((x) & 0x0000FF00L)) << 8) | \
                               (((UINT32)((x) & 0x00FF0000L)) >> 8) | \
                               (((UINT32)((x) & 0xFF000000L)) >> 24)))
 
-bool IsUTF8Encoded(const char* s, int cnt)
+static bool DetectUTF8EncodedFile(FILE* file)
 {
-    if (s == NULL || cnt <= 0)
-        return false;
-
-    const unsigned char* bytes = (const unsigned char*)s;
+    // Leave room to carry up to three bytes of a split UTF-8 character.
+    char buffer[UTF8_DETECT_BUF_SIZE + 3];
+    size_t pending = 0;
     bool sawMultibyte = false;
-
-    for (int i = 0; i < cnt;)
+    rewind(file);
+    for (;;)
     {
-        unsigned char lead = bytes[i];
-        if (lead == 0)
-            return false;
-        if (lead < 0x80)
-        {
-            i++;
-            continue;
-        }
-
-        int need = 0;
-        unsigned int scalar = 0;
-        unsigned int minScalar = 0;
-        if (lead >= 0xC2 && lead <= 0xDF)
-        {
-            need = 2;
-            scalar = lead & 0x1F;
-            minScalar = 0x80;
-        }
-        else if (lead >= 0xE0 && lead <= 0xEF)
-        {
-            need = 3;
-            scalar = lead & 0x0F;
-            minScalar = 0x800;
-        }
-        else if (lead >= 0xF0 && lead <= 0xF4)
-        {
-            need = 4;
-            scalar = lead & 0x07;
-            minScalar = 0x10000;
-        }
-        else
+        const size_t count = fread(buffer + pending, 1, UTF8_DETECT_BUF_SIZE, file);
+        if (ferror(file))
             return false;
 
-        if (i + need > cnt)
-            break;
-        for (int j = 1; j < need; j++)
+        const size_t total = pending + count;
+        size_t complete = total;
+        if (!feof(file) && total != 0)
         {
-            if ((bytes[i + j] & 0xC0) != 0x80)
-                return false;
-            scalar = (scalar << 6) | (bytes[i + j] & 0x3F);
+            // Validate complete characters now and finish a partial one on the next read.
+            size_t leadIndex = total - 1;
+            while (leadIndex > 0 && total - leadIndex < 4 &&
+                   (static_cast<unsigned char>(buffer[leadIndex]) & 0xC0) == 0x80)
+                --leadIndex;
+
+            const auto lead = static_cast<unsigned char>(buffer[leadIndex]);
+            const size_t width = lead >= 0xF0 && lead <= 0xF4 ? 4 :
+                                 lead >= 0xE0 && lead <= 0xEF ? 3 :
+                                 lead >= 0xC2 && lead <= 0xDF ? 2 : 1;
+            if (total - leadIndex < width)
+                complete = leadIndex;
         }
-        if (scalar < minScalar || scalar > 0x10FFFF || (scalar >= 0xD800 && scalar <= 0xDFFF))
+
+        if (complete != 0 &&
+            (memchr(buffer, '\0', complete) != NULL ||
+             MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, buffer,
+                                 static_cast<int>(complete), NULL, 0) == 0))
             return false;
-        sawMultibyte = true;
-        i += need;
+
+        for (size_t i = 0; !sawMultibyte && i < complete; ++i)
+            sawMultibyte = static_cast<unsigned char>(buffer[i]) >= 0x80;
+
+        if (feof(file))
+            return sawMultibyte;
+
+        pending = total - complete;
+        if (pending != 0)
+            memmove(buffer, buffer + complete, pending);
     }
-
-    return sawMultibyte;
-}
-
-static bool DetectUTF8EncodedFileSample(FILE* f)
-{
-    if (f == NULL)
-        return false;
-
-    char buf[UTF8_DETECT_BUF_SIZE];
-    fseek(f, 0, SEEK_SET);
-    size_t len = fread(buf, 1, sizeof(buf), f);
-    fseek(f, 0, SEEK_SET);
-
-    if (ferror(f) || len == 0)
-        return false;
-    return IsUTF8Encoded(buf, (int)len);
 }
 
 void CParserInterfaceAbstract::ShowParserError(HWND hParent, CParserStatusEnum status)
@@ -881,18 +858,13 @@ CParserInterfaceCSV::OpenFile(const char* fileName)
     FILE* f = fopen(fileName, "rb");
     if (f)
     {
-        WORD w;
-        fread(&w, 1, 2, f);
-        IsUnicode = (w == 0xFEFF) || (w == 0xFFFE); // UTFE16 LE & BE BOM's
-        // CP_UTF8
-        if (w == 0xBBEF)
-        {
-            BYTE b;
-            fread(&b, 1, 1, f);
-            IsUnicode = IsUTF8 = b == 0xBF;
-        }
+        unsigned char bom[3];
+        const size_t bytesRead = fread(bom, 1, sizeof(bom), f);
+        IsUnicode = bytesRead >= 2 &&
+                    ((bom[0] == 0xFF && bom[1] == 0xFE) || (bom[0] == 0xFE && bom[1] == 0xFF));
         if (!IsUnicode)
-            IsUnicode = IsUTF8 = DetectUTF8EncodedFileSample(f);
+            IsUnicode = IsUTF8 = (bytesRead == sizeof(bom) && memcmp(bom, "\xEF\xBB\xBF", 3) == 0) ||
+                                  DetectUTF8EncodedFile(f);
         fclose(f);
     }
 
