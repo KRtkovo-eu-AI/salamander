@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-05 | Restore member locations within their own workspace. | Reuse the native workspace boundary and root recovery when creating or reopening a tab. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Restore group positions from saved tab order. | Migrate older interleaved members without losing the active tab. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Save the last displayed group member by GUID. | Restore permanent stacks without reading legacy expand state or process-local tab IDs. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Translate tab indices during configuration restore. | Keep cleanup and selection aligned with the grouped display projection. | | openai/gpt-6-luna-pro |
@@ -2985,6 +2986,31 @@ static BOOL TryRestoreProjectWorkspaceRoot(CFilesWindow* panel)
     panel->UpdateDriveIcon(FALSE);
     panel->RefreshHostedTreeViews();
     return FALSE;
+}
+
+void CMainWindow::RestorePanelTabLocation(CFilesWindow* panel, const SPanelTabLocation& location)
+{
+    const bool restricted = panel->IsProjectWorkspaceRestricted();
+    if (!location.DiskPathW.empty())
+    {
+        panel->ChangePathToDiskW(panel->HWindow, location.DiskPathW.c_str(), -1, NULL,
+                                 NULL, TRUE, FALSE, restricted, NULL, !restricted);
+    }
+    else if (restricted)
+    {
+        if (!location.ArchiveFile.empty())
+        {
+            // Refresh-mode path handling checks the real archive against the
+            // project root and never prompts to remove the restriction.
+            panel->ChangePathToArchive(location.ArchiveFile.c_str(), location.ArchiveDirectory.c_str(),
+                                        -1, NULL, FALSE, NULL, TRUE, NULL, TRUE);
+        }
+    }
+    else if (!location.GeneralPath.empty())
+        panel->ChangeDir(location.GeneralPath.c_str());
+
+    if (restricted && !panel->IsCurrentPathInProjectWorkspace())
+        TryRestoreProjectWorkspaceRoot(panel);
 }
 
 // A directory can allow metadata queries while denying enumeration. The saved

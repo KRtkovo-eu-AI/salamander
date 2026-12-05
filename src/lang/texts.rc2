@@ -1,4 +1,5 @@
 ﻿// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Label group lock and project-root actions. | Make workspace navigation and bulk tab locks discoverable from context menus. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Drop obsolete group expand/collapse captions. | The strip displays groups as permanent stacks. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Name the group-menu new-tab action. | Clearly create the tab inside the selected group. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Name the stackable-tab group actions. | Localize creating, assigning, renaming, coloring, collapsing, and closing tab groups. | | openai/gpt-6-luna-pro |
@@ -154,6 +155,7 @@ STRINGTABLE
  IDS_MENU_TAB_PROJECT_RESTRICT, "Restrict Navigation to Project Root"
  IDS_MENU_TAB_PROJECT_RELAX, "Remove Project Navigation Restriction"
   IDS_MENU_TAB_PROJECT_CLEAR, "Clear Project Workspace"
+  IDS_MENU_TAB_PROJECT_GO_ROOT, "Go to Project Root"
   IDS_MENU_TABGROUP_CREATE, "Create Tab Group"
   IDS_MENU_TABGROUP_ADD, "Add Tab to Group"
   IDS_MENU_TABGROUP_REMOVE, "Remove Tab from Group"
@@ -163,6 +165,8 @@ STRINGTABLE
   IDS_TABGROUP_NAME_TITLE, "Rename Tab Group"
   IDS_TABGROUP_NAME_PROMPT, "Enter a name for the tab group:"
   IDS_MENU_TABGROUP_NEWTAB, "New tab in this group"
+  IDS_MENU_TABGROUP_LOCK, "Lock Group Tabs"
+  IDS_MENU_TABGROUP_UNLOCK, "Unlock Group Tabs"
  IDS_MENU_LEFT_DUPLICATETABRIGHT, "Duplicate Tab to &Right Side"
  IDS_MENU_LEFT_MOVETABTORIGHT,    "Move Tab to &Right Side"
  IDS_MENU_LEFT_CLOSEALLEXCEPTDEFAULT, "Close all &Left Side tabs except default"

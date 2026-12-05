@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-05 | Follow the shared tab location on duplicate and reopen. | Keep Branch View restoration tied to the exact original directory. | | openrouter/openai/gpt-6.2-sol-pro |
 # | 2026-12-02 | Follow the integer DropCopyMove result. | The Branch drop gate stays on the function that now returns a status. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-11-26 | Keep the Branch history assertion on the updated loader. | The loader now reports whether a history was saved. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 # | 2026-11-25 | Keep protected Branch lifetime checks beside PictView admission. | Transition gates still cover deletion identity and bundled viewers. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
@@ -113,7 +114,9 @@ class BranchTransitionContracts(unittest.TestCase):
   for command in ('CM_DUPLICATETAB','CM_LEFT_DUPLICATETAB','CM_RIGHT_DUPLICATETAB','CM_LEFT_DUPLICATETABTORIGHT','CM_RIGHT_DUPLICATETABTOLEFT','CM_REOPENTAB','CM_LEFT_REOPENTAB','CM_RIGHT_REOPENTAB','CM_ACTIVEBACK','CM_ACTIVEFORWARD','CM_LBACK','CM_LFORWARD','CM_RBACK','CM_RFORWARD'):
    self.assertIn('case '+command+':',gate)
   self.assertIn('return false;',gate)
-  for signature,condition in (('CFilesWindow* CMainWindow::CreateDuplicatePanelTab(','sourceDiskPath == newPanel->GetPathW()'),('bool CMainWindow::CommandReopenClosedTab(','entry.DiskPathW == panel->GetPathW()')):
+  for signature,condition in (
+      ('CFilesWindow* CMainWindow::CreateDuplicatePanelTab(','location.DiskPathW == newPanel->GetPathW()'),
+      ('bool CMainWindow::CommandReopenClosedTab(','entry.Location.DiskPathW == panel->GetPathW()')):
    route=function('mainwnd3.cpp',signature)
    self.assertLess(route.index(condition),route.index('RestoreBranchViewState('))
   capture=function('fileswn2.cpp','void CFilesWindow::RefreshPathHistoryData(')

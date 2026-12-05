@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-05 | Guard group lock, hidden-member actions and membership across reopen. | Prevent whole-group operations from bypassing per-tab state. | | openrouter/openai/gpt-6.2-sol-pro |
 # | 2026-12-05 | Cover mixed strip order, whole-group transfers and distinct drop targets. | Guard against appending chips, splitting groups, or joining a group from its insertion slot. | | openrouter/openai/gpt-6.2-sol-pro |
 # | 2026-12-05 | Guard permanently stacked tabs and editable, draggable menu rows. | Catch regressions in group projection, remembered member identity, and explicit drop targets. | | openrouter/openai/gpt-6.2-sol-pro |
 # | 2026-12-05 | Verify group-chip clicks activate the recent member. | Prevent a chip click from expanding the group's tabs into the strip. | | openrouter/openai/gpt-6-luna-pro |
@@ -71,12 +72,13 @@ class TabGroupContracts(unittest.TestCase):
         representative = body("mainwnd3.cpp", "CFilesWindow* CMainWindow::GetPanelTabGroupRepresentedMember(")
         self.assertIn("IsEqualGUID(panel->GetHistoryTabId(), group.ActiveTabId)", representative)
         title = body("mainwnd3.cpp", "std::wstring CMainWindow::BuildPanelTabGroupChipText(")
-        self.assertIn("GetPanelTabGroupRepresentedMember(side, group, &memberCount)", title)
+        self.assertIn("GetPanelTabGroupRepresentedMember(side, group, &state)", title)
         self.assertIn("group.Name", title)
         self.assertIn("BuildTabName(member)", title)
-        self.assertIn('L"(" + std::to_wstring(memberCount) + L")"', title)
+        self.assertIn('L"(" + std::to_wstring(state.MemberCount) + L")"', title)
         update_title = body("mainwnd3.cpp", "void CMainWindow::UpdatePanelTabTitle(")
-        self.assertIn("SetTabText(chipIndex, BuildPanelTabGroupChipText(side, *group)", update_title)
+        self.assertIn("GetPanelTabGroupRepresentedMember(side, *group) == panel", update_title)
+        self.assertIn("UpdatePanelTabGroupChipTitle(side, *group)", update_title)
 
     def test_group_button_draws_an_icon_and_has_a_separate_menu_arrow(self):
         draw = body("tabwnd.cpp", "void CTabWindow::DrawColoredTab(")
@@ -112,8 +114,11 @@ class TabGroupContracts(unittest.TestCase):
         self.assertGreater(context.rindex("FindPanelTabByStableId(this, side, tabId, &index)"),
                            context.index("popup.Track("))
         for action in ("CommandSetPanelTabPrefix", "CommandSetPanelTabColor", "CommandLockTab",
-                       "CommandUnlockTab", "CommandCloseTab", "RemovePanelTabFromGroup"):
+                       "CommandUnlockTab", "ClosePanelTab", "RemovePanelTabFromGroup"):
             self.assertIn(f"{action}(", context)
+        for action in ("CommandSetPanelTabPrefix", "CommandSetPanelTabColor", "CommandLockTab",
+                       "CommandUnlockTab", "ClosePanelTab"):
+            self.assertIn(f"{action}(targetPanel)", context)
 
     def test_member_actions_accept_mouse_and_keyboard_context_requests(self):
         arrow = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabGroupChipArrowClicked(")
@@ -239,14 +244,51 @@ class TabGroupContracts(unittest.TestCase):
         self.assertIn("CM_TABGROUP_ADD_TO_BASE", mainwnd)
 
     def test_groups_coexist_with_project_workspace(self):
-        # Group assignment must not clear project-workspace fields.
+        # Changing membership or transferring a range is not a workspace change.
         move = body("mainwnd3.cpp", "bool CMainWindow::MovePanelTabToModelPosition(")
-        self.assertNotIn("ClearProjectWorkspace", move)
         self.assertIn("SetTabGroupId", move)
+        transfer = body("mainwnd3.cpp", "int CMainWindow::TransferPanelTabRange(")
+        for path in (move, transfer):
+            self.assertNotRegex(path, r"(?:Set|Clear)ProjectWorkspace")
 
-        # Duplicate/reopen still copy the project workspace (unchanged contract).
-        dup = body("mainwnd3.cpp", "CFilesWindow* CMainWindow::CreateDuplicatePanelTab(")
-        self.assertIn("SetProjectWorkspace(sourcePanel->GetProjectWorkspaceRoot().c_str()", dup)
+    def test_lock_in_any_member_prevents_moving_the_group(self):
+        update_drag = body("tabwnd.cpp", "void CTabWindow::UpdateDragTracking(")
+        self.assertLess(update_drag.index("!MainWindow->CanMovePanelTabGroup(Side, DragSourceGroupId)"),
+                        update_drag.index("OnPanelTabDragStarted"))
+        drop = body("mainwnd3.cpp", "bool CMainWindow::TryCompletePanelTabGroupDrag(")
+        self.assertLess(drop.index("!CanMovePanelTabGroup(side, groupId)"), drop.index("ResolvePanelTabStripDrop("))
+        check = body("mainwnd3.cpp", "bool CMainWindow::CanMovePanelTabGroup(")
+        self.assertIn("state.MemberCount != 0 && state.LockedCount == 0", check)
+
+        lock = body("mainwnd3.cpp", "void CMainWindow::SetPanelTabLockState(")
+        self.assertIn("UpdatePanelTabGroupChipTitle(side, *group)", lock)
+        self.assertNotIn("SwitchPanelTab", lock)
+        bulk = body("mainwnd3.cpp", "void CMainWindow::SetPanelTabGroupLockState(")
+        self.assertIn("GetPanelTabGroupRange(side, groupId, first, end)", bulk)
+        self.assertIn("GetPanelTabAt(side, i)->SetTabLocked(locked)", bulk)
+        self.assertNotIn("SwitchPanelTab", bulk)
+
+    def test_group_close_uses_normal_locked_tab_guards_and_keeps_reopen_order(self):
+        menu = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabGroupChipContextMenu(")
+        self.assertIn("IDS_MENU_TABGROUP_CLOSE, state.ClosableCount > 0", menu)
+        self.assertIn("IDS_MENU_TABGROUP_LOCK, state.LockedCount < state.MemberCount", menu)
+        self.assertIn("IDS_MENU_TABGROUP_UNLOCK, state.LockedCount > 0", menu)
+        close_group = body("mainwnd3.cpp", "void CMainWindow::CommandCloseTabGroup(")
+        self.assertIn("for (int i = end - 1; i >= first; --i)", close_group)
+        self.assertIn("FindPanelTabByStableId(this, side, tabId)", close_group)
+        self.assertIn("ClosePanelTab(panel)", close_group)
+
+        close = body("mainwnd3.cpp", "void CMainWindow::ClosePanelTab(")
+        snapshot = close.index("RememberClosedTab(side, panel, index)")
+        self.assertLess(close.index("if (storeForReopen && panel->IsTabLocked())"), snapshot)
+        self.assertLess(snapshot, close.index("tabs.Detach(index)"))
+        remember = body("mainwnd3.cpp", "void CMainWindow::RememberClosedTab(")
+        self.assertIn("info.Group = *group", remember)
+        self.assertIn("info.GroupMemberIndex = insertIndex - first", remember)
+        reopen = body("mainwnd3.cpp", "bool CMainWindow::CommandReopenClosedTab(")
+        add = reopen.index("AddPanelTab(side, insertIndex, groupId)")
+        self.assertLess(reopen.index("insertIndex = first + min(entry.GroupMemberIndex, end - first)"), add)
+        self.assertLess(reopen.index("GetPanelTabGroups(side).push_back(entry.Group)"), add)
 
     def test_group_strings_are_localized_in_every_language(self):
         catalogs = sorted((ROOT.parent / "translations").glob("*/salamand.slt"))
@@ -255,8 +297,8 @@ class TabGroupContracts(unittest.TestCase):
             text = slt.read_text(encoding="utf-8-sig")
             with self.subTest(catalog=slt.parent.name):
                 self.assertTrue(text.startswith("[EXPORTINFO]"))
-                for sid in (15130, 15131, 15132, 15136, 15137, 15138, 15139, 15140, 15141):
-                    self.assertRegex(text, rf'(?m)^{sid},1,"[^\n]+"$')
+                for sid in (15130, 15131, 15132, *range(15136, 15145)):
+                    self.assertEqual(len(re.findall(rf'(?m)^{sid},1,"[^\n]+"$', text)), 1)
                 self.assertNotRegex(text, r"(?m)^1513[345],")
 
     def test_cross_side_drop_assigns_the_destination_group_before_rebuild(self):

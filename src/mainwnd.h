@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-05 | Share workspace location snapshots and group lock state. | Preserve a member's workspace and membership through tab lifecycle actions. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Model tab groups as movable spans in the strip order. | Preserve mixed tab and group positions on both sides. | | openrouter/openai/gpt-6.2-sol-pro |
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-05 | Represent tab groups as permanent stacks. | Give each group one button with member actions and explicit drop targets. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -455,13 +456,20 @@ public:
     };
     std::vector<SPanelTabDisplayItem> LeftTabDisplayMap;
     std::vector<SPanelTabDisplayItem> RightTabDisplayMap;
+    struct SPanelTabLocation
+    {
+        std::wstring DiskPathW;
+        std::string GeneralPath;
+        std::string ArchiveFile;
+        std::string ArchiveDirectory;
+    };
     struct SClosedPanelTab
     {
         int InsertIndex;
         GUID HistoryTabId;
-        std::string GeneralPath;
-        std::string FallbackPath;
-        std::wstring DiskPathW;
+        SPanelTabGroup Group;
+        int GroupMemberIndex = 0;
+        SPanelTabLocation Location;
         CBranchViewRestoreState BranchState;
         int ViewTemplateIndex;
         CSortType SortType;
@@ -689,7 +697,7 @@ public:
     void FocusPanel(CFilesWindow* focus, BOOL testIfMainWndActive = FALSE); // clears EditMode because focus is put into the panel
     void FocusLeftPanel();                                                  // calls FocusPanel for the left panel
 
-    CFilesWindow* AddPanelTab(CPanelSide side, int index = -1);
+    CFilesWindow* AddPanelTab(CPanelSide side, int index = -1, const GUID& groupId = GUID{});
     BOOL CreatePanelTab(CPanelSide side, const char* path, int insertIndex, ULONGLONG* tabId);
     BOOL ReorderPanelTab(ULONGLONG tabId, int newIndex);
     BOOL MovePanelTab(ULONGLONG tabId, CPanelSide targetSide, int targetIndex);
@@ -720,6 +728,7 @@ public:
     void OnPanelTabDragUpdated(CPanelSide side, int index, POINT screenPt);
     bool TryCompletePanelTabDrag(CPanelSide side, int index, POINT screenPt);
     bool TryCompletePanelTabGroupDrag(CPanelSide side, const GUID& groupId, POINT screenPt);
+    bool CanMovePanelTabGroup(CPanelSide side, const GUID& groupId) const;
     void CancelPanelTabDrag();
     void GetDetachedTabWindowRect(const POINT* dropPoint, CFilesWindow* sourcePanel, RECT* windowRect) const;
     void ShowPanelTabDetachPreview(POINT screenPt);
@@ -750,7 +759,8 @@ public:
     int GetPanelTabIndex(CPanelSide side, CFilesWindow* panel) const;
     int GetPanelTabCount(CPanelSide side) const;
     CFilesWindow* GetPanelTabAt(CPanelSide side, int index) const;
-    void CommandNewTab(CPanelSide side, bool addAtEnd = false, const GUID* targetGroup = NULL);
+    void CommandNewTab(CPanelSide side, bool addAtEnd = false, const GUID* targetGroup = NULL,
+                       ULONGLONG sourceTabId = 0);
     void CommandCloseTab(CPanelSide side);
     void CommandCloseAllTabsExceptDefault(CPanelSide side);
     void CommandCloseAllTabsExceptThisAndDefault(CPanelSide side, CFilesWindow* keepPanel = NULL);
@@ -1148,9 +1158,21 @@ private:
     bool GetPanelTabGroupRange(CPanelSide side, const GUID& group, int& first, int& end) const;
     int GetPanelTabInsertionIndex(CPanelSide side, int index, const GUID& group) const;
     void NormalizePanelTabGroupOrder(CPanelSide side);
+    struct SPanelTabGroupState
+    {
+        int MemberCount = 0;
+        int LockedCount = 0;
+        int ClosableCount = 0;
+    };
     CFilesWindow* GetPanelTabGroupRepresentedMember(CPanelSide side, const SPanelTabGroup& group,
-                                                    int* memberCount = NULL) const;
+                                                    SPanelTabGroupState* state = NULL) const;
     std::wstring BuildPanelTabGroupChipText(CPanelSide side, const SPanelTabGroup& group) const;
+    void UpdatePanelTabGroupChipTitle(CPanelSide side, const SPanelTabGroup& group);
+    void SetPanelTabLockState(CFilesWindow* panel, bool locked);
+    void SetPanelTabGroupLockState(CPanelSide side, const GUID& groupId, bool locked);
+    void CommandGoToPanelProjectRoot(CPanelSide side, ULONGLONG tabId, const GUID* groupId = NULL);
+    static SPanelTabLocation CapturePanelTabLocation(CFilesWindow* panel);
+    static void RestorePanelTabLocation(CFilesWindow* panel, const SPanelTabLocation& location);
     void ShowPanelTabContextMenu(CPanelSide side, ULONGLONG tabId, const POINT& screenPt);
     void UpdatePanelTabVisibility(CPanelSide side);
     void ReloadPanelToolBars(CPanelSide side, HWND exceptToolBar = NULL);

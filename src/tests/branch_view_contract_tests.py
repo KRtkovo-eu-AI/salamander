@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-05 | Follow the shared location snapshot for duplicate and reopen. | Restore Branch View only at its original path after workspace fallback. | | openrouter/openai/gpt-6.2-sol-pro |
 # | 2026-11-14 | Check deferred protected panel scope. | Match the nonblocking approved-session lookup. | #731 | GPT-6 |
 # | 2026-11-11 | Check captured Find viewer identity routing. | Prevent pathname-only fallback while preserving ordinary Branch View. | #731 | GPT-6.1 Terra |
 # | 2026-11-11 | Check the explicit Stop publication boundary. | Retain refresh cancellation and protected session ownership. | #731 | GPT-6.1 Terra |
@@ -214,12 +215,16 @@ class BranchViewContracts(unittest.TestCase):
 
     def test_tab_state_captured_before_creation_restored_before_activation(self):
         duplicate = body("mainwnd3.cpp", "CFilesWindow* CMainWindow::CreateDuplicatePanelTab(")
-        self.ordered(duplicate, "sourcePanel->CaptureBranchViewState()", "AddPanelTab(", "ChangePathToDiskW(", "sourceDiskPath == newPanel->GetPathW()", "RestoreBranchViewState(sourceBranchView)", "SwitchPanelTab(newPanel)")
+        self.ordered(duplicate, "sourcePanel->CaptureBranchViewState()", "AddPanelTab(",
+                     "RestorePanelTabLocation(newPanel, location)", "location.DiskPathW == newPanel->GetPathW()",
+                     "RestoreBranchViewState(sourceBranchView)", "SwitchPanelTab(newPanel)")
         closed = body("mainwnd3.cpp", "void CMainWindow::RememberClosedTab(")
         self.assertIn("info.BranchState = panel->CaptureBranchViewState()", closed)
-        self.assertIn("info.DiskPathW", closed)
+        self.assertIn("info.Location = CapturePanelTabLocation(panel)", closed)
         reopen = body("mainwnd3.cpp", "bool CMainWindow::CommandReopenClosedTab(")
-        self.ordered(reopen, "ChangePathToDiskW(", "entry.DiskPathW == panel->GetPathW()", "RestoreBranchViewState(entry.BranchState)", "SwitchPanelTab(panel)")
+        self.ordered(reopen, "RestorePanelTabLocation(panel, entry.Location)",
+                     "entry.Location.DiskPathW == panel->GetPathW()", "RestoreBranchViewState(entry.BranchState)",
+                     "SwitchPanelTab(panel)")
 
     def test_history_owns_snapshot_and_preserves_unicode_focus(self):
         history = body("salamdr3.cpp", "void CPathHistory::ChangeActualPathData(")

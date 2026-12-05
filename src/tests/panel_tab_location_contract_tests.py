@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# | 2026-12-05 | Check shared location snapshots for grouped tab creation. | Preserve wide paths and archive locations before creating any target panel. | | openrouter/openai/gpt-6.2-sol-pro |
 # | 2026-12-05 | Guard the group new-tab path snapshot and initialization order. | Keep long source locations intact before creating and activating the member. | | openrouter/openai/gpt-6.2-sol-pro |
 # | 2026-12-05 | Track the grouped new-tab overload. | Preserve the existing tab-location creation contract when a target group is supplied. | | openai/gpt-6-luna-pro |
 """Regression guards for panel-tab location ownership and restoration."""
@@ -29,11 +30,12 @@ def require_order(source: str, *fragments: str) -> None:
 
 def main() -> int:
     try:
-        add_tab = body(MAINWND3, r"CFilesWindow\* CMainWindow::AddPanelTab\(CPanelSide side, int index\)")
+        add_tab = body(MAINWND3, r"CFilesWindow\* CMainWindow::AddPanelTab\(CPanelSide side, int index,")
         if "InsertPanelTabInstance(side, index, panel, false)" not in add_tab:
             raise AssertionError("AddPanelTab must register the new tab")
         if "SwitchPanelTab(panel);" in add_tab:
             raise AssertionError("AddPanelTab must not activate an uninitialized tab")
+        require_order(add_tab, "panel->SetTabGroupId(groupId)", "InsertPanelTabInstance(side, index, panel, false)")
 
         default_dir = body(MAINWND1, r"void CMainWindow::UpdateDefaultDir\(BOOL activePrefered\)")
         if (
@@ -52,23 +54,28 @@ def main() -> int:
                       "panel->ChangeDir(targetPath)",
                       "SwitchPanelTab(panel);")
 
-        new_tab = body(MAINWND3, r"void CMainWindow::CommandNewTab\(CPanelSide side, bool addAtEnd, const GUID\* targetGroup\)")
+        snapshot = body(MAINWND3, r"CMainWindow::SPanelTabLocation CMainWindow::CapturePanelTabLocation\(")
+        for fragment in ("location.DiskPathW = panel->GetPathW()", "location.ArchiveFile = panel->GetZIPArchive()",
+                         "location.ArchiveDirectory = panel->GetZIPPath()", "CPathBuffer path(4 * SAL_MAX_PATH)",
+                         "GetGeneralPath(path.Data(), path.Capacity(), TRUE)"):
+            if fragment not in snapshot:
+                raise AssertionError("Tab location snapshot must preserve: " + fragment)
+
+        new_tab = body(MAINWND3, r"void CMainWindow::CommandNewTab\(CPanelSide side, bool addAtEnd, const GUID\* targetGroup,")
         require_order(new_tab,
                       "GetPanelTabGroupRepresentedMember(side, *requestedGroup)",
-                      "previous->GetGeneralPath(targetPath.Data(), targetPath.Capacity(), TRUE)",
+                      "CapturePanelTabLocation(source)",
                       "CFilesWindow* panel = AddPanelTab",
-                      "panel->ChangeDir(targetPath.Data());",
+                      "RestorePanelTabLocation(panel, location);",
                       "SwitchPanelTab(panel);")
 
         duplicate_tab = body(MAINWND3, r"CFilesWindow\* CMainWindow::CreateDuplicatePanelTab\(")
         require_order(duplicate_tab,
                       "CFilesWindow* previousTarget =",
-                      "CPathBuffer sourcePathBuffer(4 * SAL_MAX_PATH);",
+                      "CapturePanelTabLocation(sourcePanel)",
                       "CFilesWindow* newPanel = AddPanelTab",
-                      "newPanel->ChangeDir(sourcePath);",
+                      "RestorePanelTabLocation(newPanel, location);",
                       "SwitchPanelTab(newPanel);")
-        if duplicate_tab.find("sourcePanel->GetGeneralPath") > duplicate_tab.find("CFilesWindow* newPanel = AddPanelTab"):
-            raise AssertionError("Duplicate must capture the source location before creating the target tab")
 
         close_tab = body(MAINWND3, r"void CMainWindow::ClosePanelTab\(CFilesWindow\* panel, bool storeForReopen\)")
         require_order(close_tab,
