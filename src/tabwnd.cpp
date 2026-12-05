@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Reserve enough width for the primary-tab hand icon. | Keep short path captions readable instead of squeezing them into the former flag-sized slot. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Render the primary panel tab with the Salamander hand SVG. | Reuse the light/dark artwork and reserve space for its caption. | | openai/gpt-6-luna-pro |
 // | 2026-11-04 | Always scroll the selected tab into view when it is clipped. | Startup cleared the one-shot pending flag while the first tab was still visible, so a later active overflow tab stayed hidden. | | Composer |
 // | 2026-11-04 | Fix first-launch "+" selection and startup overflow scroll-to-active tab. | Clean default config left the new-tab button selected, and initial overflow positioning cleared its pending flag before the selected tab was actually visible. | | Composer |
@@ -527,11 +528,17 @@ void CTabWindow::SetTabText(int index, const wchar_t* text)
     if (index == 0)
         desired.insert(0, kPrimaryTabIconTextPlaceholder);
 
+    int primaryTabExtraPaddingCount = 0;
+    int primaryTabExtraPaddingWidth = 0;
     auto setItemText = [&](const std::wstring& value) {
+        std::wstring paddedValue = value;
+        if (primaryTabExtraPaddingCount > 0)
+            paddedValue.append(primaryTabExtraPaddingCount, kTabWidthPaddingChar);
+
         TCITEMW item;
         ZeroMemory(&item, sizeof(item));
         item.mask = TCIF_TEXT;
-        item.pszText = const_cast<LPWSTR>(value.c_str());
+        item.pszText = const_cast<LPWSTR>(paddedValue.c_str());
         SendMessageW(HWindow, TCM_SETITEMW, index, (LPARAM)&item);
     };
 
@@ -539,7 +546,6 @@ void CTabWindow::SetTabText(int index, const wchar_t* text)
     int maxWidthPx = DipToPixels(Configuration.TabButtonMaxWidth);
 
     std::wstring finalText = desired;
-    setItemText(finalText);
 
     int closeBtnExtraPx = 0;
     if (ShouldShowCloseButton(index, TabCtrl_GetCurSel(HWindow)))
@@ -555,6 +561,7 @@ void CTabWindow::SetTabText(int index, const wchar_t* text)
     HDC hdc = GetDC(HWindow);
     if (hdc == NULL)
     {
+        setItemText(finalText);
         EnsureSelectedTabVisible();
         return;
     }
@@ -564,6 +571,29 @@ void CTabWindow::SetTabText(int index, const wchar_t* text)
                       (HDPIFont != NULL ? HDPIFont : EnvFont);
     if (fontToUse != NULL)
         oldFont = (HFONT)SelectObject(hdc, fontToUse);
+
+    if (index == 0 && HPrimaryTabIcon != NULL && PrimaryTabIconSize > 0)
+    {
+        SIZE iconPlaceholderSize = {0, 0};
+        SIZE paddingSize = {0, 0};
+        if (GetTextExtentPoint32W(hdc, kPrimaryTabIconTextPlaceholder, 1, &iconPlaceholderSize) &&
+            GetTextExtentPoint32W(hdc, &kTabWidthPaddingChar, 1, &paddingSize) && paddingSize.cx > 0)
+        {
+            int extraTextWidth = DipToPixels(4);
+            int iconWidthDeficit = PrimaryTabIconSize - iconPlaceholderSize.cx;
+            if (iconWidthDeficit > extraTextWidth)
+                extraTextWidth = iconWidthDeficit;
+            if (extraTextWidth > 0)
+            {
+                primaryTabExtraPaddingCount = (extraTextWidth + paddingSize.cx - 1) / paddingSize.cx;
+                primaryTabExtraPaddingWidth = primaryTabExtraPaddingCount * paddingSize.cx;
+                if (maxWidthPx > 0)
+                    maxWidthPx += primaryTabExtraPaddingWidth;
+            }
+        }
+    }
+
+    setItemText(finalText);
 
     int desiredWidth = 0;
     if (!desired.empty())
