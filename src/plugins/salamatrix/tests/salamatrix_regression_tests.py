@@ -1026,6 +1026,9 @@ def main() -> int:
             r'extensionManifest.*?schema.*?schemaVersionAlias.*?capabilityValues.*?generatedPackage',
             "AI extension slice does not describe manifest packaging and capabilities")
     require(ai_contract,
+            r'fileSystemActionFields.*?refreshAfterAction.*?fileSystemActionRefreshAfterSemantics',
+            "AI extension slice does not describe the queued-action refresh contract")
+    require(ai_contract,
             r'statictext.*?toolbarheader.*?styleFlags.*?buttonMask',
             "AI UI contract omits framework-native controls or extended options")
     require(bundled, r'this\.selectedItems does not exist',

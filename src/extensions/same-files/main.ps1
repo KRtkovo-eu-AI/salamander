@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-05 | Refresh scan results after the queued action completes. | The list worker could race the scan action's final storage writes. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-05 | Refresh the originating panel and add result reset actions. | The file-operation refresh command did not reload the virtual Same Files view. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Show localized file-count progress through listing, hashing, and matching. | Users need visible phase details before the scanner knows the total byte count. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Hide transfer-only status text during duplicate scans. | The native dialog should not imply that scan bytes are being copied. | | openrouter/openai/gpt-6-luna-pro |
@@ -1207,7 +1208,6 @@ function Wait-ForDuplicateSearch {
         [void](Write-ScanStatus $rootText 'failed' 'failed' 0 0 $detail $PID)
         Clear-ScanTransientData
         Show-SameFilesMessage $Text (Format-Text ([string]$Text.scanFailed) @($detail)) 'Error'
-        Request-SameFilesRefresh
         return
     }
     $cancelled = $false
@@ -1285,7 +1285,6 @@ function Wait-ForDuplicateSearch {
         if ($cancelled) {
             Show-SameFilesMessage $Text ([string]$Text.scanCancelled) 'Information'
             Clear-ScanTransientData
-            Request-SameFilesRefresh
             return
         }
     }
@@ -1327,7 +1326,6 @@ function Wait-ForDuplicateSearch {
     }
     if ($state -ne 'running') {
         Clear-ScanTransientData
-        Request-SameFilesRefresh
     }
 }
 

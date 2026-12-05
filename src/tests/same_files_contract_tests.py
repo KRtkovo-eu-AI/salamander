@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-05 | Require scan refresh after the queued action returns. | The immediate refresh completed before final scan results were readable. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-05 | Cover Same Files auto-refresh, conditional cancellation, and reset. | Results should load without re-entering the FS, and panel actions must follow search state. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-05 | Match Release staging to the PowerShell runtime. | Same Files uses the PowerShell extension runtime, not the Automation plugin path. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-04 | Require storage-only scan data and shutdown-aware cancellation. | Temp workspace races broke scans, and a long hash kept shutdown waiting. | | OpenAI GPT-6 Luna Pro |
@@ -107,15 +108,17 @@ def main():
     file_system = manifest["fileSystems"][0]
     actions = file_system["actions"]
     show = next(item for item in actions if item.get("id") == "showLocation")
-    if show.get("default") is not True or show.get("refresh") is not False:
-        fail("the default prompt action must run asynchronously and refresh its own panel after scanning")
+    if (show.get("default") is not True or show.get("refresh") is not False or
+            show.get("refreshAfterAction") is not True):
+        fail("the default prompt action must run asynchronously and refresh after its scan returns")
     scan = next(item for item in actions if item.get("id") == "scanFolder")
     if scan.get("panelMenu") is not True or scan.get("handler") != "scanFolder":
         fail("Choose folders must stay on the panel menu")
     scan_other = next(item for item in actions if item.get("id") == "scanOther")
     for long_running_action in (scan, scan_other):
-        if long_running_action.get("refresh") is not False:
-            fail("folder scans must run asynchronously instead of blocking the panel callback")
+        if (long_running_action.get("refresh") is not False or
+                long_running_action.get("refreshAfterAction") is not True):
+            fail("folder scans must refresh only after their asynchronous action returns")
     stop = next(item for item in actions if item.get("id") == "stopScan")
     if stop.get("cancelStorageKey") != "scan.cancel":
         fail("Stop search must signal the active scan directly through Salamatrix storage")
@@ -141,6 +144,8 @@ def main():
     wait_for_scan = function_source(main_script, "Wait-ForDuplicateSearch")
     require(wait_for_scan, "The host did not create the operation progress dialog.",
             "a missing progress bridge must fail instead of starting an uninterruptible scan")
+    if "Request-SameFilesRefresh" in wait_for_scan:
+        fail("scan result refresh must happen after the queued action returns")
     require(main_script, "$checksumApi.HashFile",
             "Same Files must use the Salamatrix Checksum capability for candidate hashes")
     require(main_script, "$hashProvider = {",
@@ -150,22 +155,19 @@ def main():
     require(main_script, "& $scanPath @scanArguments",
             "the panel action must invoke the storage-backed scanner")
     require(main_script, "function Request-SameFilesRefresh",
-            "the result panel must refresh after the scan dialog closes")
+            "result erasure must refresh the panel")
     refresh_panel = function_source(main_script, "Request-SameFilesRefresh")
-    require(refresh_panel, "panelSide", "scan refresh must target its originating panel")
-    require(refresh_panel, "$Salamander.left_side", "scan refresh supports the left panel")
-    require(refresh_panel, "$Salamander.right_side", "scan refresh supports the right panel")
+    require(refresh_panel, "panelSide", "result erasure must target its originating panel")
+    require(refresh_panel, "$Salamander.left_side", "result erasure supports the left panel")
+    require(refresh_panel, "$Salamander.right_side", "result erasure supports the right panel")
     require(refresh_panel, "Get-ObjectProperty $activeTab 'tab'",
-            "scan refresh reads the active tab response before checking its path")
+            "result erasure checks the active tab before refreshing")
     require(refresh_panel, "$side.Refresh($true, $false)",
-            "scan refresh must force the virtual filesystem panel to reload")
+            "result erasure must force the virtual filesystem panel to reload")
     require(refresh_panel, "salamatrix:SameFiles!duplicates",
-            "scan completion must not refresh a panel that navigated away from Same Files")
+            "result erasure must not refresh a panel that navigated away from Same Files")
     if "$fileOperations.Refresh()" in refresh_panel:
         fail("Same Files must refresh its virtual panel through Salamatrix.Sides")
-    wait_for_scan = function_source(main_script, "Wait-ForDuplicateSearch")
-    require(wait_for_scan, "Request-SameFilesRefresh",
-            "scan completion must refresh after publishing the final result state")
     erase_results = function_source(main_script, "Erase-DuplicateResults")
     require(erase_results, "Test-ScanRunning", "result erasure must not race an active scan")
     require(erase_results, "Clear-ScanTransientData", "result erasure clears scan controls")
@@ -179,6 +181,52 @@ def main():
 
     salamatrix_packages = (ROOT / "src" / "plugins" / "salamatrix" /
                            "salamatrix_packages.cpp").read_text(encoding="utf-8-sig")
+    manifest_parser = (ROOT / "src" / "plugins" / "salamatrix" /
+                       "salamatrix_manifest.cpp").read_text(encoding="utf-8-sig")
+    require(manifest_parser, '"refreshAfterAction"',
+            "the manifest parser must accept deferred action refreshes")
+    execute_action_start = salamatrix_packages.find(
+        "BOOL PackageManager::ExecuteFileSystemAction(")
+    execute_action_end = salamatrix_packages.find(
+        "struct ActionOperationsRequest", execute_action_start)
+    if execute_action_start < 0 or execute_action_end < 0:
+        fail("file-system action dispatch is missing")
+    execute_action = salamatrix_packages[execute_action_start:execute_action_end]
+    require(execute_action, "action.RefreshAfterAction",
+            "the manifest refresh setting must be carried into the queued task")
+    require(salamatrix_packages, "task->RefreshAfterAction = refreshAfterAction",
+            "queued file-system tasks must retain the post-action refresh setting")
+    action_thread_start = salamatrix_packages.find(
+        "DWORD WINAPI PackageManager::FileSystemActionThreadProc(")
+    action_thread_end = salamatrix_packages.find(
+        "void PackageManager::RefreshFileSystemActionPanel(", action_thread_start)
+    if action_thread_start < 0 or action_thread_end < 0:
+        fail("queued file-system action completion refresh is missing")
+    action_thread = salamatrix_packages[action_thread_start:action_thread_end]
+    require(action_thread, "task->RefreshAfterAction",
+            "queued actions must retain their manifest post-action refresh setting")
+    action_return = action_thread.find("ExecuteFileSystemActionNow(")
+    action_refresh = action_thread.find("RefreshFileSystemActionPanel(task)")
+    if action_return < 0 or action_refresh < action_return:
+        fail("the originating panel must refresh after its action handler returns")
+    refresh_request_start = salamatrix_packages.find(
+        "void PackageManager::RefreshFileSystemActionPanel(")
+    refresh_callback_start = salamatrix_packages.find(
+        "BOOL WINAPI PackageManager::FileSystemActionRefreshOnMainThread(")
+    if refresh_request_start < 0 or refresh_callback_start < 0:
+        fail("queued file-system refresh request is missing")
+    refresh_request = salamatrix_packages[refresh_request_start:refresh_callback_start]
+    require(refresh_request, "InvokeOnMainThread",
+            "queued panel refresh must use Salamander's UI-thread dispatcher")
+    refresh_callback_end = salamatrix_packages.find(
+        "BOOL WINAPI PackageManager::ManagementCallback(", refresh_callback_start)
+    if refresh_callback_start < 0 or refresh_callback_end < 0:
+        fail("queued action refresh must run through Salamander's main-thread dispatcher")
+    refresh_callback = salamatrix_packages[refresh_callback_start:refresh_callback_end]
+    require(refresh_callback, "ExpectedPath",
+            "queued refresh must leave a panel that navigated away untouched")
+    require(refresh_callback, "Sides->Refresh",
+            "queued refresh must reload the originating physical panel")
     invocation_start = salamatrix_packages.find("static std::string Invocation(")
     invocation_end = salamatrix_packages.find("static void AppendPanelNavigation(", invocation_start)
     if invocation_start < 0 or invocation_end < 0:

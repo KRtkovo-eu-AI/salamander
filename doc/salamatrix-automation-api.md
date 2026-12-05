@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-05 | Document file-system refresh after queued actions finish. | Long scans must persist their final rows before the listing handler runs. | | OpenAI GPT-6 Luna Pro |
 | 2026-12-05 | Document file-system action visibility and originating-panel context. | Long-running actions need a scoped cancellation menu and a stable panel for refresh. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Document native checksum and files.read capability. | Scripts need one-pass multi-hash access on a worker thread and the required manifest permission. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Document per-session native operation progress. | Extensions can hide transfer-only status without changing the existing default. | | openrouter/openai/gpt-6-luna-pro |
@@ -154,8 +155,12 @@ Schema 2 adds two optional native roles while schema 1 remains accepted:
   Columns are rendered and sorted by the native detailed panel;
   numeric columns use numeric ordering. An executable action declares `id`,
   `title`, `handler`, optional `default`, and optional `refresh` (true by
-  default). Optional `itemIdPrefix` limits an action (or separator) to matching
-  item ids; a standalone `{ "separator": true }` inserts a native menu separator.
+  default). `refreshAfterAction: true` is available with `refresh: false`: it
+  queues the action and refreshes its originating panel after the handler
+  returns, provided that panel is still showing the same provider. This is
+  intended for long-running actions that persist results while running.
+  Optional `itemIdPrefix` limits an action (or separator) to matching item ids;
+  a standalone `{ "separator": true }` inserts a native menu separator.
   Only an explicitly default action executes on Enter. The native Unicode context
   menu exposes the declared actions in order, and locale resources may translate
   their captions through `fileSystems.<fileSystemId>.actions.<actionId>`.
@@ -210,8 +215,9 @@ list/action invocations. The runtime providers pass this append-only context as
 strict JSON and preserve Unicode and embedded quotes through Windows command-line
 escaping.
 File-system action invocations include `panelSide` (`left` or `right`) when
-launched from a panel, allowing a long-running action to refresh that same panel
-even if the source side changes before it completes.
+launched from a panel. A queued action with `refreshAfterAction: true` refreshes
+that same physical panel after the handler returns, if it still shows the
+originating provider, even if the source side changes while the action runs.
 
 An action with `cancelStorageKey` is shown only while a queued file-system action
 for that package is pending and the named storage value is Boolean. While such an

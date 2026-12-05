@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Refresh queued file-system actions after completion. | Final scan storage writes must finish before the panel's list handler runs. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-05 | Show file-system cancellation only while queued work is active. | Keep Stop search out of the panel menu when its scan is not running. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Reuse one checksum hasher across Same Files candidates. | Repeated provider setup, buffer allocation, and PowerShell dispatch dominated scans with many same-size files. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Remove duplicate checksum dispatch and validate fallback file paths. | Keep the hash API single-entry and make its native provider handle relative and changing files consistently. | | openrouter/openai/gpt-6-luna-pro |
@@ -940,10 +941,19 @@ struct PackageManager::FileSystemActionTask
     PackageManager* Owner;
     Package* PackageContext;
     LONG Generation;
+    BOOL RefreshAfterAction;
     std::string PackageId;
     std::string FileSystemId;
     std::string ActionId;
     std::string InvocationJson;
+};
+
+struct PackageManager::FileSystemActionRefreshRequest
+{
+    PackageManager* Owner;
+    Sides::SideReference Side;
+    std::string ExpectedPath;
+    BOOL Refreshed;
 };
 
 class PackageManager::MenuExtension : public CPluginInterfaceForMenuExtAbstract
@@ -5053,7 +5063,8 @@ BOOL PackageManager::ExecuteFileSystemAction(
                     if (!action.Refresh)
                     {
                         return QueueFileSystemAction(
-                            packageId, fileSystemId, actionId, invocationJson);
+                            packageId, fileSystemId, actionId,
+                            action.RefreshAfterAction, invocationJson);
                     }
                 }
             }
@@ -5143,6 +5154,7 @@ BOOL PackageManager::QueueFileSystemAction(
     const std::string& packageId,
     const std::string& fileSystemId,
     const std::string& actionId,
+    BOOL refreshAfterAction,
     const char* invocationJson)
 {
     Package* package = NULL;
@@ -5185,6 +5197,7 @@ BOOL PackageManager::QueueFileSystemAction(
     task->Owner = this;
     task->PackageContext = package;
     task->Generation = generation;
+    task->RefreshAfterAction = refreshAfterAction;
     task->PackageId = packageId;
     task->FileSystemId = fileSystemId;
     task->ActionId = actionId;
@@ -5240,12 +5253,76 @@ DWORD WINAPI PackageManager::FileSystemActionThreadProc(void* context)
             task->PackageId, task->FileSystemId,
             task->ActionId, task->InvocationJson.c_str());
     }
+    if (task->RefreshAfterAction &&
+        InterlockedCompareExchange(&owner->ShuttingDown, FALSE, FALSE) == FALSE)
+        owner->RefreshFileSystemActionPanel(task);
     if (package != NULL)
         InterlockedCompareExchange(
             &package->FileSystemActionPending, 0, task->Generation);
     delete task;
     owner->FinishExecution();
     return 0;
+}
+
+void PackageManager::RefreshFileSystemActionPanel(
+    const FileSystemActionTask* task)
+{
+    if (task == NULL || General == NULL || Sides == NULL)
+        return;
+    std::string sideName;
+    Sides::SideReference side;
+    if (!Runtime::Protocol::Json::FindStringMember(
+            task->InvocationJson.c_str(), "panelSide", &sideName) ||
+        !RuntimeTrySideFromName(sideName, &side) ||
+        (side != Sides::SideReferenceLeft &&
+         side != Sides::SideReferenceRight))
+        return;
+
+    FileSystemActionRefreshRequest request;
+    request.Owner = this;
+    request.Side = side;
+    request.ExpectedPath = std::string("salamatrix:") + task->PackageId + "!" +
+                           task->FileSystemId;
+    request.Refreshed = FALSE;
+    General->InvokeOnMainThread(
+        FileSystemActionRefreshOnMainThread, &request, INFINITE);
+}
+
+BOOL WINAPI PackageManager::FileSystemActionRefreshOnMainThread(void* context)
+{
+    FileSystemActionRefreshRequest* request =
+        static_cast<FileSystemActionRefreshRequest*>(context);
+    if (request == NULL || request->Owner == NULL ||
+        request->Owner->General == NULL || request->Owner->Sides == NULL ||
+        InterlockedCompareExchange(
+            &request->Owner->ShuttingDown, FALSE, FALSE) != FALSE)
+        return FALSE;
+
+    Sides::TabInfo activeTab;
+    if (!request->Owner->Sides->GetActiveTabInfo(request->Side, &activeTab))
+        return TRUE;
+    char activePath[SALAMATRIX_SIDE_ITEM_PATH_CAPACITY];
+    activePath[0] = '\0';
+    int pathType = activeTab.PathType;
+    if (!request->Owner->Sides->GetTabPath(
+            activeTab.TabId, activePath, _countof(activePath), &pathType))
+        return TRUE;
+
+    const size_t expectedLength = request->ExpectedPath.size();
+    if (expectedLength >= _countof(activePath) ||
+        _strnicmp(activePath, request->ExpectedPath.c_str(), expectedLength) != 0)
+        return TRUE;
+    const char boundary = activePath[expectedLength];
+    if (boundary != '\0' && boundary != '\\' && boundary != '/')
+        return TRUE;
+
+    request->Refreshed = request->Owner->Sides->Refresh(
+        request->Side, TRUE, FALSE);
+    if (request->Refreshed && request->Owner->Events != NULL)
+        Events::PublishSideOperation(
+            request->Owner->Events, request->Owner->Sides,
+            Events::EventKindSideRefreshed, request->Side, 0);
+    return TRUE;
 }
 
 BOOL WINAPI PackageManager::ManagementCallback(

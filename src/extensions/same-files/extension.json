@@ -110,12 +110,12 @@
       {"id": "hash", "name": "Hash", "description": "SHA-256 and SHA-512 of the file contents", "width": 180}
     ],
     "actions": [
-      {"id": "scanFolder", "title": "Choose folders...", "handler": "scanFolder", "refresh": false, "panelMenu": true},
-      {"id": "scanOther", "title": "Scan other panel", "handler": "scanOther", "refresh": false, "panelMenu": true},
+      {"id": "scanFolder", "title": "Choose folders...", "handler": "scanFolder", "refresh": false, "refreshAfterAction": true, "panelMenu": true},
+      {"id": "scanOther", "title": "Scan other panel", "handler": "scanOther", "refresh": false, "refreshAfterAction": true, "panelMenu": true},
       {"id": "stopScan", "title": "Stop search", "handler": "stopScan", "cancelStorageKey": "scan.cancel", "refresh": true, "panelMenu": true},
       {"id": "eraseResults", "title": "Erase results", "handler": "eraseResults", "refresh": false, "panelMenu": true},
       {"separator": true},
-      {"id": "showLocation", "title": "Show in Explorer", "handler": "showLocation", "default": true, "refresh": false},
+      {"id": "showLocation", "title": "Show in Explorer", "handler": "showLocation", "default": true, "refresh": false, "refreshAfterAction": true},
       {"id": "preview", "title": "Preview", "handler": "previewFile", "refresh": false},
       {"id": "deleteDuplicates", "title": "Delete", "handler": "deleteDuplicates", "refresh": true}
     ]
