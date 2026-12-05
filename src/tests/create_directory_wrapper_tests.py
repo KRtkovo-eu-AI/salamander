@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Samandarin Contributors
+# SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-05 | Exercise the production F7 edit subclass chain. | Verify keyboard selection and final cleanup on confirmation and cancellation. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 # | 2026-11-29 | Compile calendar and panel expansion helpers and target numbering. | Exercise all grouped F7 choices without opening a modal dialog. | | GPT-6.2-sol |
 # | 2026-11-29 | Test the F7 preview text with the production evaluator. | Cover rendering valid, incomplete and invalid templates. | | GPT-6.2-sol |
 # | 2026-11-29 | Exercise F7 edit-menu commands in the native fixture. | Verify variable coverage and caret or selection insertion. | | GPT-6.2-sol |
@@ -18,6 +20,7 @@ from safe_file_paths_tests import block, compiler_environment, read, run
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--configuration", choices=("Debug", "Release", "Both"), default="Both")
+    parser.add_argument("--edit-source-ref", help="use the word handler from an earlier Git revision")
     args = parser.parse_args()
     host = block(read("src/worker.cpp"), "BOOL SalCreateDirectoryEx(const char* name, DWORD* err)")
     sdk = block(read("src/zip.cpp"), "BOOL CSalamanderGeneral::SalCreateDirectoryEx(")
@@ -26,6 +29,10 @@ def main():
     generated = generated.replace("@@HOST_WRAPPER@@", host).replace("@@SDK_WRAPPER@@", sdk)
     panel = read("src/fileswn5.cpp")
     dialog = read("src/dialogs3.cpp")
+    dialog_helpers = read("src/salamdr3.cpp")
+    edit = read("src/editwnd.cpp", args.edit_source_ref)
+    word_start = edit.index("static int EditWordAnsiToWide(")
+    word_end = edit.index('// returns TRUE if this is the "cd *" command', word_start)
     menu_code = "\n".join((
         block(dialog, "struct MkdirVariableItem", ";"),
         block(dialog, "constexpr MkdirVariableItem MkdirVariables[]", ";"),
@@ -33,12 +40,24 @@ def main():
         block(dialog, "bool InsertMkdirVariable("),
         block(dialog, "enum MkdirEditCommand", ";"),
         block(dialog, "bool ShowMkdirEditMenu("),
+        "#define RemoveWindowSubclass RecordMkdirSubclassRemoval",
         block(dialog, "LRESULT CALLBACK MkdirEditSubclass("),
+        "#undef RemoveWindowSubclass",
     ))
     resource_ids = sorted(set(re.findall(r"\bIDS_\w+", menu_code)) -
                           {"IDS_TOOLONGPATH", "IDS_MKDIR_TEMPLATE_SYNTAX"})
     wide = read("src/common/widepath.cpp")
     pieces = {
+        "WORD_HANDLER": edit[word_start:word_end],
+        "DIALOG_KEYS": "\n".join((
+            re.search(r"(?m)^#define WM_USER_KEYDOWN [^\n]+", read("src/plugins/shared/spl_gui.h")).group(),
+            "#define stricmp _stricmp",
+            block(dialog_helpers, "DWORD OnKeyDownHandleSelectAll("),
+            "#undef stricmp",
+            block(dialog_helpers, "struct KeyForwarderState", ";"),
+            block(dialog_helpers, "static LRESULT CALLBACK KeyForwarderSubclassProc("),
+            block(dialog_helpers, "BOOL CreateKeyForwarder("),
+        )),
         "WIDE_WRAPPER": "\n".join((
             block(wide, "BOOL SalIsExtendedLengthPathW("),
             block(wide, "std::wstring SalPathAddExtendedPrefixW("),
@@ -80,6 +99,8 @@ def main():
         directory = Path(temp)
         source = directory / "test.cpp"
         source.write_text(generated, encoding="utf-8")
+        (directory / "edit_word_break.h").write_text(
+            read("src/edit_word_break.h", args.edit_source_ref), encoding="utf-8")
         exe = directory / "test.exe"
         for configuration in configurations:
             flags = ["/MDd", "/D_DEBUG", "/Od"] if configuration == "Debug" else ["/MD", "/DNDEBUG", "/O2"]

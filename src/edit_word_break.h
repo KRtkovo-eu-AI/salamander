@@ -1,11 +1,15 @@
-// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
+﻿// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Locate the native caret at the end of text. | The edit control does not return character coordinates past the last character. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
+// | 2026-12-05 | Resolve the active end of a word selection. | Keep keyboard extensions anchored across repeated presses. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-11-04 | Stop on both sides of space runs. | Spaces were still skipped while punctuation already stopped before and after. | | Composer |
 // | 2026-11-04 | Add word boundaries for edit controls. | Ctrl+arrow must stop around punctuation and symbols. | | Grok 4.7 |
 
 #ifndef _EDIT_WORD_BREAK_H
 #define _EDIT_WORD_BREAK_H
+
+#include <limits.h>
 
 #ifndef _WINDOWS_
 #include <windows.h>
@@ -34,6 +38,65 @@ struct EditWordSelection
     int Anchor;
     int Caret;
 };
+
+inline int EditDistance(int left, int right)
+{
+    int delta = left - right;
+    return delta < 0 ? -delta : delta;
+}
+
+// EM_GETSEL returns the selection in order, so the caret is the end nearest the caret point.
+inline int EditIndexNearCaret(HWND hwnd, int selStart, int selEnd)
+{
+    POINT caret;
+    if (selStart == selEnd || !GetCaretPos(&caret))
+        return selEnd;
+
+    const LRESULT startPos = SendMessage(hwnd, EM_POSFROMCHAR, selStart, 0);
+    const LRESULT endPos = SendMessage(hwnd, EM_POSFROMCHAR, selEnd, 0);
+    if (startPos != -1 && endPos != -1)
+    {
+        const int startDistance = EditDistance((short)LOWORD(startPos), caret.x) + EditDistance((short)HIWORD(startPos), caret.y);
+        const int endDistance = EditDistance((short)LOWORD(endPos), caret.x) + EditDistance((short)HIWORD(endPos), caret.y);
+        return startDistance <= endDistance ? selStart : selEnd;
+    }
+
+    // EM_POSFROMCHAR cannot locate the insertion point after the last
+    // character, but hit testing the visible caret still returns its index.
+    const LRESULT hit = SendMessage(hwnd, EM_CHARFROMPOS, 0, MAKELPARAM(caret.x, caret.y));
+    if (hit != -1 && selEnd <= USHRT_MAX)
+    {
+        const int index = LOWORD(hit);
+        return EditDistance(index, selStart) <= EditDistance(index, selEnd) ? selStart : selEnd;
+    }
+
+    return endPos == -1 && startPos != -1 ? selStart : selEnd;
+}
+
+inline void SetEditCaret(HWND hwnd, int anchor, int caret)
+{
+    if (IsWindowUnicode(hwnd))
+        SendMessageW(hwnd, EM_SETSEL, anchor, caret);
+    else
+        SendMessageA(hwnd, EM_SETSEL, anchor, caret);
+}
+
+inline EditWordSelection GetEditWordSelection(HWND hwnd, const EditWordSelection& previous)
+{
+    int start = 0;
+    int end = 0;
+    SendMessage(hwnd, EM_GETSEL, (WPARAM)&start, (LPARAM)&end);
+
+    // EM_SETSEL can put the native caret at the upper bound even when the
+    // requested active end is the lower bound. Keep that direction as long
+    // as the range still matches the selection made by our keyboard handler.
+    if ((previous.Anchor == start && previous.Caret == end) ||
+        (previous.Anchor == end && previous.Caret == start))
+        return previous;
+
+    const int caret = EditIndexNearCaret(hwnd, start, end);
+    return {caret == start ? end : start, caret};
+}
 
 inline BOOL EditWordIsCombiningMark(wchar_t ch)
 {

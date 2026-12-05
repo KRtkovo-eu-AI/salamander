@@ -1,0 +1,125 @@
+﻿// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
+// SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Verify native teardown in ANSI and Unicode edits. | Ensure WM_NCDESTROY reaches the original edit and releases state. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
+// | 2026-12-05 | Close native edits from nested messages. | Catch accesses to released keyboard selection state. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
+
+#include <windows.h>
+#include <commctrl.h>
+#include <cstdio>
+#include <cstdlib>
+#include "edit_word_break.h"
+
+#define TRACE_E(message) ((void)0)
+#define CALL_STACK_MESSAGE2(...) ((void)0)
+#define CALL_STACK_MESSAGE5(...) ((void)0)
+#define StrICmp _stricmp
+
+void Check(bool ok, const char* message)
+{
+    if (!ok)
+    {
+        std::fprintf(stderr, "FAILED: %s\n", message);
+        std::exit(1);
+    }
+}
+
+void* AllocateGuardedSubclass(size_t size)
+{
+    return VirtualAlloc(NULL, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+}
+
+void ReleaseGuardedSubclass(void* allocation)
+{
+    DWORD oldProtect;
+    Check(VirtualProtect(allocation, 1, PAGE_NOACCESS, &oldProtect) != FALSE,
+          "protect released subclass memory");
+}
+
+#pragma warning(push)
+#pragma warning(disable : 4100) // The standalone fixture omits the application's compiler settings.
+@@EDIT_HANDLER@@
+#pragma warning(pop)
+
+HWND editToClose;
+WNDPROC nativeEditProc;
+bool closeOnSetSelection;
+int nativeDestroyCount;
+
+LRESULT CALLBACK ParentProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    if (message == WM_COMMAND && HIWORD(wParam) == EN_CHANGE && (HWND)lParam == editToClose)
+    {
+        DestroyWindow(editToClose);
+        return 0;
+    }
+    return DefWindowProcW(hwnd, message, wParam, lParam);
+}
+
+LRESULT CALLBACK ObserveNativeEdit(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    if (message == EM_SETSEL && closeOnSetSelection && hwnd == editToClose)
+    {
+        DestroyWindow(hwnd);
+        return 0;
+    }
+    if (message == WM_NCDESTROY)
+        ++nativeDestroyCount;
+    if (IsWindowUnicode(hwnd))
+        return CallWindowProcW(nativeEditProc, hwnd, message, wParam, lParam);
+    return CallWindowProcA(nativeEditProc, hwnd, message, wParam, lParam);
+}
+
+void TestCloseDuringEdit(HINSTANCE instance, bool unicode, bool whileSettingSelection)
+{
+    const HWND owner = CreateWindowExW(0, L"EditLifetimeTest", L"", WS_POPUP,
+                                       -2000, -2000, 500, 60, NULL, NULL, instance, NULL);
+    Check(owner != NULL, "create the off-screen dialog owner");
+    const DWORD style = WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL;
+    const HWND edit = unicode
+                          ? CreateWindowExW(0, L"EDIT", L"aaa bbb", style, 0, 0, 400, 24, owner, (HMENU)1, instance, NULL)
+                          : CreateWindowExA(0, "EDIT", "aaa bbb", style, 0, 0, 400, 24, owner, (HMENU)1, instance, NULL);
+    Check(edit != NULL, "create a native edit");
+    closeOnSetSelection = whileSettingSelection;
+    nativeDestroyCount = 0;
+    nativeEditProc = unicode ? (WNDPROC)SetWindowLongPtrW(edit, GWLP_WNDPROC, (LONG_PTR)ObserveNativeEdit)
+                             : (WNDPROC)SetWindowLongPtrA(edit, GWLP_WNDPROC, (LONG_PTR)ObserveNativeEdit);
+    Check(nativeEditProc != NULL, "observe the original edit procedure");
+    Check(InstallWordBreakProc(edit) != FALSE, "install the production word handler");
+    Check(!!IsWindowUnicode(edit) == unicode, "the handler preserves the original edit encoding");
+    void* allocation = GetPropA(edit, BACKSPACE_SUBCLASSPROC);
+    Check(allocation != NULL, "the subclass has guarded storage");
+    SendMessageW(edit, EM_SETSEL, 7, 7);
+
+    BYTE original[256];
+    BYTE ctrl[256] = {};
+    ctrl[VK_CONTROL] = 0x80;
+    Check(GetKeyboardState(original) != FALSE && SetKeyboardState(ctrl) != FALSE, "set thread Ctrl state");
+    editToClose = edit;
+    SendMessageW(edit, WM_KEYDOWN, whileSettingSelection ? VK_LEFT : VK_BACK, 1);
+    editToClose = NULL;
+    Check(SetKeyboardState(original) != FALSE, "restore thread Ctrl state");
+    Check(!IsWindow(edit), "edit was destroyed before the key handler returned");
+    Check(nativeDestroyCount == 1, "the original edit receives WM_NCDESTROY once");
+    MEMORY_BASIC_INFORMATION memory = {};
+    Check(VirtualQuery(allocation, &memory, sizeof(memory)) != 0 && memory.Protect == PAGE_NOACCESS,
+          "the edit subclass releases its guarded storage");
+    Check(VirtualFree(allocation, 0, MEM_RELEASE) != FALSE, "release the guard page");
+    DestroyWindow(owner);
+}
+
+int main()
+{
+    const HINSTANCE instance = GetModuleHandleW(NULL);
+    WNDCLASSW ownerClass = {};
+    ownerClass.hInstance = instance;
+    ownerClass.lpfnWndProc = ParentProc;
+    ownerClass.lpszClassName = L"EditLifetimeTest";
+    Check(RegisterClassW(&ownerClass) != 0, "register the test dialog owner");
+
+    TestCloseDuringEdit(instance, true, false);
+    TestCloseDuringEdit(instance, false, false);
+    TestCloseDuringEdit(instance, true, true);
+    TestCloseDuringEdit(instance, false, true);
+    std::puts("Edit lifetime passed for EN_CHANGE and EM_SETSEL.");
+}
