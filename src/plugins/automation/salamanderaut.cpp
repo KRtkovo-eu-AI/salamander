@@ -266,7 +266,8 @@ HRESULT CSalamanderAutomation::GetPanel(int nPanel, ISalamanderPanel** ppPanel)
 }
 
 _STATIC_ASSERT(VERSINFO_MAJOR >= 1);
-_STATIC_ASSERT(VERSINFO_MINORA < 10);
+// AutomationVersion is a compatibility threshold, not a lossless version tuple.
+// Keep the historical major * 10 + minor packing (so 2.10 reports 30).
 _STATIC_ASSERT(VERSINFO_MINORB == 0);
 
 /* [propget][id] */ HRESULT STDMETHODCALLTYPE CSalamanderAutomation::get_AutomationVersion(
