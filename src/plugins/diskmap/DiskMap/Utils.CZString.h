@@ -1,9 +1,33 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Share the UTF-16 conversion for DiskMap names. | Use the same decoding in tooltips and directory labels. | | GPT-6 |
 
 #pragma once
 
+#include <string>
+
 #include "TreeMap.FileData.CZFile.h"
+
+inline std::wstring DiskMapNameToWide(const TCHAR* name)
+{
+#ifdef UNICODE
+    return name;
+#else
+    const int length = (int)strlen(name);
+    if (length == 0)
+        return {};
+
+    // GDI's ANSI text APIs decode bytes using the selected font's code page.
+    std::wstring wide(length, L'\0');
+    int written = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name, length, wide.data(), length);
+    if (written == 0)
+        written = MultiByteToWideChar(CP_ACP, 0, name, length, wide.data(), length);
+    wide.resize(written);
+    return wide;
+#endif
+}
 
 class CStringFormatter;
 

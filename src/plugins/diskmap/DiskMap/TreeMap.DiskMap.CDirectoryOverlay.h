@@ -1,7 +1,14 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Render directory labels with Unicode GDI. | Preserve names in both the text and shadow on the treemap. | | GPT-6 |
 
 #pragma once
+
+#include <vector>
+
+#include "Utils.CZString.h"
 
 #define MAX_DIRECTORIES 1024
 
@@ -364,6 +371,12 @@ protected:
         int width = pix->GetWidth();
         int height = pix->GetHeight();
 
+        // Use the same decoded label for the shadow bitmap and the foreground text.
+        std::vector<std::wstring> labels;
+        labels.reserve(this->_majorDirectoryCount);
+        for (int i = 0; i < this->_majorDirectoryCount; i++)
+            labels.push_back(DiskMapNameToWide(this->_majorDirectories[i].directory->GetFile()->GetName()));
+
         BYTE* dta = pix->LockBits();
 
         if (dta != NULL)
@@ -397,9 +410,9 @@ protected:
                 SetTextColor(bgdc, RGB(255, 255, 255));
                 SetBkMode(bgdc, OPAQUE);
                 hfold = SelectFont(bgdc, hfnormal);
-                CZFile* file = item->directory->GetFile();
+                const std::wstring& label = labels[i];
                 bgRect.right = item->width;
-                ExtTextOut(bgdc, 5, 1, ETO_OPAQUE | ETO_CLIPPED, &bgRect, file->GetName(), (UINT)file->GetNameLen(), NULL);
+                ExtTextOutW(bgdc, 5, 1, ETO_OPAQUE | ETO_CLIPPED, &bgRect, label.c_str(), (UINT)label.size(), NULL);
                 SelectFont(bgdc, hfold);
 
                 BYTE* titledta = bgTxt->LockBits();
@@ -503,9 +516,8 @@ protected:
                     rct.top = item->y;
                     rct.bottom = item->y + item->height - 2 - 1; // TODO: Should the title extend all the way to the bottom edge?
 
-                    CZFile* file = item->directory->GetFile();
-
-                    ExtTextOut(dc, item->x + 5, item->y + 3, ETO_CLIPPED, &rct, file->GetName(), (UINT)file->GetNameLen(), NULL);
+                    const std::wstring& label = labels[i];
+                    ExtTextOutW(dc, item->x + 5, item->y + 3, ETO_CLIPPED, &rct, label.c_str(), (UINT)label.size(), NULL);
                 }
                 SelectFont(dc, hfold);
 
