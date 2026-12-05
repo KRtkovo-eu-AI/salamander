@@ -1,6 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Pair directory entries by comparator sign. | Avoid matching different names when the comparator returns a value other than -1 or 1. | https://github.com/KRtkovo-eu-AI/salamander/issues/829 | GPT-6 |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Explain protected comparison state. | Document per-side consent and content identity. | #731 | GPT-6 |
 // | 2026-11-14 | Format comparison errors without interpreting input. | Preserve localized messages while avoiding format-string injection. | #731 | GPT-6 |
@@ -1382,7 +1384,7 @@ void CMainWindow::CompareDirectories(DWORD flags)
                 if (r < right->Count) // both panels contain files
                 {
                     compRes = CmpNameExtIgnCase(*leftFile, *rightFile);
-                    if (compRes == -1) // left < right
+                    if (compRes < 0) // left < right
                     {
                         if (!getTotal)
                         {
@@ -1394,7 +1396,7 @@ void CMainWindow::CompareDirectories(DWORD flags)
                     }
                     else
                     {
-                        if (compRes == 1) // left > right
+                        if (compRes > 0) // left > right
                         {
                             if (!getTotal)
                             {
@@ -1582,7 +1584,7 @@ void CMainWindow::CompareDirectories(DWORD flags)
                     if (r < right->Count) // both panels contain directories
                     {
                         compRes = CmpNameExtIgnCase(*leftDir, *rightDir);
-                        if (compRes == -1) // left < right
+                        if (compRes < 0) // left < right
                         {
                             leftDir->Selected = 1;
                             identical = FALSE;
@@ -1591,7 +1593,7 @@ void CMainWindow::CompareDirectories(DWORD flags)
                         }
                         else
                         {
-                            if (compRes == 1) // left > right
+                            if (compRes > 0) // left > right
                             {
                                 rightDir->Selected = 1;
                                 identical = FALSE;
