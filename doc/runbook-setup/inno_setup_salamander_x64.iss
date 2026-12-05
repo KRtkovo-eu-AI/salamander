@@ -1,4 +1,5 @@
 ; | Date | Summary | Reason | Ticket | Model |
+; | 2026-12-05 | Persist portable profile mode and pass installer language as a Welcome hint. | Store portable catalogs beside binaries without overriding an existing profile's language on update. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 ; | 2026-12-03 | Install the primary panel tab icon for both themes. | Make the Salamander hand SVG available to the tab bar after setup. | | openai/gpt-6-luna-pro |
 ; | 2026-12-03 | Offer the Same Files extension. | Install the duplicate-file panel with the PowerShell runtime. | | Grok 4.7 |
 ; | 2026-12-02 | Offer Share Link, Delivery Package, and Folder Plan. | Install the PowerShell extensions with the PowerShell runtime. | https://github.com/KRtkovo-eu-AI/salamander/issues/878 https://github.com/KRtkovo-eu-AI/salamander/issues/879 https://github.com/KRtkovo-eu-AI/salamander/issues/883 | Grok 4.7 |
@@ -2262,7 +2263,7 @@ Name: "{autodesktop}\Open Samandarin (x64)"; Filename: "{app}\{#AppToInstallExeN
 Name: "{group}\Open Samandarin (x64)"; Filename: "{app}\{#AppToInstallExeName}"; WorkingDir: "{app}"; Check: ShouldCreateShortcut('startmenu')
 
 [Run]
-Filename: "{app}\{#AppToInstallExeName}"; Parameters: "-welcome -language ""{code:GetApplicationLanguage}"""; Description: "{cm:LaunchProgram}"; Flags: nowait postinstall; Check: ShouldRunApplication
+Filename: "{app}\{#AppToInstallExeName}"; Parameters: "-welcome -language-hint ""{code:GetApplicationLanguage}"""; Description: "{cm:LaunchProgram}"; Flags: nowait postinstall; Check: ShouldRunApplication
 
 
 [UninstallRun]
@@ -4233,6 +4234,14 @@ var
 begin
   if CurStep = ssPostInstall then
   begin
+    if IsPortableInstall() then
+    begin
+      if not SaveStringToFile(ExpandConstant('{app}\profiles.portable'), 'portable' + #13#10, False) then
+        RaiseException('The portable profile-storage marker could not be written.');
+    end
+    else
+      DeleteFile(ExpandConstant('{app}\profiles.portable'));
+
     CollectPreviousVersionUninstallKeysForAppDir;
     RemovePreviousVersionUninstallKeys;
 
@@ -4253,7 +4262,6 @@ begin
     end;
 #endif
     ApplyManagedFileInventory;
-
   end;
 end;
 

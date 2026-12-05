@@ -1,11 +1,15 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Scope Jump Lists and taskbar identity to named profiles. | Prevent profile hot paths from replacing another profile's destinations. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 
 #include "precomp.h"
 #include <ShObjIdl.h>
 #include "versinfo.rh2"
 #include "jumplist.h"
 #include "mainwnd.h"
+#include "configstorage.h"
 //#include "propvarutil.h"
 
 //#pragma comment(lib,"Shlwapi.lib")
@@ -149,7 +153,20 @@ DEFINE_PROPERTYKEY(PKEY_AppUserModel_IsDestListSeparator, 0x9F4C2855, 0x9F79, 0x
 HRESULT CreateShellLink(const char* path, const char* name, IShellLink** psl)
 {
     char params[HOTPATHITEM_MAXPATH + 100];
-    sprintf(params, "-AJ \"%s\"", path);
+    if (ProfileCatalog.IsActiveProfileSelected())
+    {
+        wchar_t profileId[40];
+        char profileIdA[40];
+        if (StringFromGUID2(ProfileCatalog.GetActiveProfileId(), profileId, (int)SizeOf(profileId)) == 0 ||
+            WideCharToMultiByte(CP_ACP, 0, profileId, -1, profileIdA, SizeOf(profileIdA), NULL, NULL) == 0)
+        {
+            *psl = NULL;
+            return E_FAIL;
+        }
+        _snprintf_s(params, _TRUNCATE, "-profile-id %s -AJ \"%s\"", profileIdA, path);
+    }
+    else
+        _snprintf_s(params, _TRUNCATE, "-AJ \"%s\"", path);
     if (strlen(params) < INFOTIPSIZE) // length limit for W2K+ when using SetArguments
     {
         HRESULT hres;
@@ -275,7 +292,7 @@ HRESULT AddTasksToList(ICustomDestinationList* pcdl)
 
 void CreateJumpList()
 {
-    ICustomDestinationList* pcdl;
+    ICustomDestinationList* pcdl = NULL;
     HRESULT hr = CoCreateInstance(
         CLSID_DestinationList,
         NULL,
@@ -283,32 +300,56 @@ void CreateJumpList()
         IID_PPV_ARGS(&pcdl));
     if (SUCCEEDED(hr))
     {
-        //important to setup App Id for the Jump List
-        //wchar_t appID[500];
-        //ConvertA2U(SALAMANDER_APP_ID, -1, appID, _countof(appID));
-        //hr = pcdl->SetAppID(appID);
-        //    if (SUCCEEDED(hr))
+        std::wstring appUserModelId;
+        if (ProfileCatalog.GetAppUserModelId(appUserModelId))
         {
-            UINT uMaxSlots;
-            IObjectArray* poaRemoved;
-            hr = pcdl->BeginList(
-                &uMaxSlots,
-                IID_PPV_ARGS(&poaRemoved));
+            hr = pcdl->SetAppID(appUserModelId.c_str());
+            if (FAILED(hr))
+                TRACE_E("CreateJumpList: SetAppID() failed for the active profile.");
+        }
+        if (FAILED(hr))
+        {
+            pcdl->Release();
+            return;
+        }
+
+        UINT uMaxSlots = 0;
+        IObjectArray* poaRemoved = NULL;
+        hr = pcdl->BeginList(&uMaxSlots, IID_PPV_ARGS(&poaRemoved));
+        if (SUCCEEDED(hr))
+        {
+            hr = AddTasksToList(pcdl);
             if (SUCCEEDED(hr))
             {
-                hr = AddTasksToList(pcdl);
-                if (SUCCEEDED(hr))
-                {
-                    hr = pcdl->CommitList();
-                    if (!SUCCEEDED(hr))
-                        TRACE_E("CreateJumpList: CommitList() failed!");
-                }
-                poaRemoved->Release();
+                hr = pcdl->CommitList();
+                if (!SUCCEEDED(hr))
+                    TRACE_E("CreateJumpList: CommitList() failed!");
             }
-            else
-                TRACE_E("CreateJumpList: BeginList() failed!");
+            poaRemoved->Release();
         }
+        else
+            TRACE_E("CreateJumpList: BeginList() failed!");
+        pcdl->Release();
+        return;
     }
     else
         TRACE_E("CreateJumpList: CoCreateInstance(CLSID_DestinationList) failed!");
+}
+
+BOOL SetCurrentProfileAppUserModelID()
+{
+    std::wstring appUserModelId;
+    if (!ProfileCatalog.GetAppUserModelId(appUserModelId))
+        return TRUE;
+    typedef HRESULT(WINAPI * FSetCurrentProcessAppUserModelID)(PCWSTR);
+    HMODULE shell = GetModuleHandleW(L"shell32.dll");
+    FSetCurrentProcessAppUserModelID setAppId = shell != NULL
+        ? reinterpret_cast<FSetCurrentProcessAppUserModelID>(GetProcAddress(shell, "SetCurrentProcessExplicitAppUserModelID"))
+        : NULL;
+    if (setAppId == NULL)
+        return FALSE;
+    HRESULT result = setAppId(appUserModelId.c_str());
+    if (FAILED(result))
+        TRACE_E("SetCurrentProcessExplicitAppUserModelID failed: " << result);
+    return SUCCEEDED(result);
 }

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Expose isolated profile-version migration. | Keep existing profiles readable after configuration-root version changes. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Allow tab-layout refreshes to resize their host windows. | Reflow panel layouts when the configured tab bar height changes. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Preserve project-workspace settings in closed-tab snapshots. | Undo Close Tab must restore the fixed root and its active navigation restriction. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Identify explicit panel refresh commands. | Prompt for a fresh archive read only on user refresh. | | GPT-6.1 Sol (Codex) |
@@ -32,9 +33,18 @@ extern const int SPLIT_LINE_WIDTH;
 extern const int MIN_WIN_WIDTH;
 
 struct CCommandLineParams;
+class CSalamanderRegistryExAbstractA;
+class CSalamanderRegistryExAbstractW;
+#ifdef UNICODE
+typedef CSalamanderRegistryExAbstractW CSalamanderRegistryExAbstractProfile;
+#else
+typedef CSalamanderRegistryExAbstractA CSalamanderRegistryExAbstractProfile;
+#endif
 
 // if the user disallows multiple instances, just activate the previous one
 BOOL CheckOnlyOneInstance(const CCommandLineParams* cmdLineParams);
+BOOL MCDMigrateProfileConfiguration(CSalamanderRegistryExAbstractProfile* profileRegistry,
+                                    BOOL* hasConfiguration, BOOL* migrated);
 
 // sends the WM_USER_CFGCHANGED message to open internal viewer and find windows
 void BroadcastConfigChanged();

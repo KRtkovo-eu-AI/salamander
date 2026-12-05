@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- | Date | Summary | Reason | Ticket | Model |
+| 2026-12-05 | Compile named profile catalog and activation support. | Link the issue #876 profile runtime into the main executable. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 | 2026-12-03 | Compile protected-read and file-lock helpers. | Extensions can hash a protected file and see which process holds it. | | Grok 4.7 |
 | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-12-02 | Compile ReFS block cloning and the operation journal. | The copy worker and startup recovery need both sources. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -371,6 +372,8 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="..\configstorage.cpp">
+    </ClCompile>
+    <ClCompile Include="..\profilecatalog.cpp">
     </ClCompile>
     <ClCompile Include="..\pluginsecurity.cpp">
     </ClCompile>

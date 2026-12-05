@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Migrate older configuration roots inside each profile. | Keep profile-local settings through configuration format upgrades without touching legacy storage. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Persist the custom panel tab-button height. | Preserve the user’s DPI-independent tab height across restarts. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Persist panel tooltip thumbnails with the active configuration. | Keep the optional preview preference across restarts and configuration switches. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Persist the Change Drive block order. | Plugin items, Hot Paths, and WSL keep the arrangement chosen in Configuration. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
@@ -8,7 +10,6 @@
 // | 2026-12-02 | Queue operation recovery after the first visible frame. | The prompt appears over the main window instead of before it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Persist the WSL Drive Bar option. | The checkbox survives a restart and defaults to hidden. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-11-28 | Persist project roots and Unicode workspace titles with every panel tab. | Restore navigation boundaries and names across restarts without narrowing long UTF-16 paths. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
-// | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-26 | Save working directory histories in either scope. | Preserve shared visit order and closed-tab entries across a restart in per-tab mode. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-26 | Persist the working directory history icon color setting. | Restore the display preference from saved configurations. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-26 | Save and restore optional persistent tab GUIDs. | Retain working directory history attribution across restarts. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
@@ -829,6 +830,51 @@ BOOL MCDApplyConfigurationSelection(HWND parent, const CManageConfigsDialog& dlg
     }
     targetReg->Release();
     return ret;
+}
+
+BOOL MCDMigrateProfileConfiguration(CSalamanderRegistryExAbstract* profileRegistry,
+                                    BOOL* hasConfiguration, BOOL* migrated)
+{
+    if (profileRegistry == NULL || hasConfiguration == NULL || migrated == NULL)
+        return FALSE;
+    *hasConfiguration = FALSE;
+    *migrated = FALSE;
+
+    HKEY rootKey;
+    if (profileRegistry->OpenKey(HKEY_CURRENT_USER, SalamanderConfigurationRoots[0], rootKey))
+    {
+        HKEY configKey;
+        *hasConfiguration = profileRegistry->OpenKey(rootKey, SALAMANDER_CONFIG_REG, configKey);
+        if (*hasConfiguration)
+            profileRegistry->CloseKey(configKey);
+        profileRegistry->CloseKey(rootKey);
+        if (*hasConfiguration)
+            return TRUE;
+    }
+
+    for (int rootIndex = 1; rootIndex < SALCFG_ROOTS_COUNT; ++rootIndex)
+    {
+        const char* sourceSubkey = SalamanderConfigurationRoots[rootIndex];
+        if (!profileRegistry->OpenKey(HKEY_CURRENT_USER, sourceSubkey, rootKey))
+            continue;
+        HKEY configKey;
+        BOOL sourceHasConfiguration = profileRegistry->OpenKey(rootKey, SALAMANDER_CONFIG_REG, configKey);
+        if (sourceHasConfiguration)
+            profileRegistry->CloseKey(configKey);
+        profileRegistry->CloseKey(rootKey);
+        if (!sourceHasConfiguration)
+            continue;
+
+        if (!MCDCopyRegistryBranchToTarget(profileRegistry, sourceSubkey, profileRegistry,
+                                           SalamanderConfigurationRoots[0], TRUE))
+            return FALSE;
+        if (MCDShouldMigrateSamandarin01To06Scheme(sourceSubkey, NULL))
+            MCDNormalizeSamandarin01To06ColorScheme(profileRegistry, SalamanderConfigurationRoots[0]);
+        *hasConfiguration = TRUE;
+        *migrated = TRUE;
+        return TRUE;
+    }
+    return TRUE;
 }
 
 //
