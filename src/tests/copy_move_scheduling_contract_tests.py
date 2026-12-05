@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-05 | Cover external progress waits by worker state. | The resume event is signaled during normal operation and must not spin the progress loop. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Cover paused external progress without blocking the host. | Pause and minimize must not freeze the main window during Same Files scans. | | openai/gpt-6-luna-pro |
 # | 2026-11-12 | Locate readiness predicate before its scoped lock helper. | Keep scheduling contract coverage after removal of redundant queues. | #731 | GPT-6 (Codex) |
 # | 2026-11-11 | Check identity guards without assuming adjacent read-only preparation. | Preserve wide-path and stale-target coverage after overwrite preparation. | #731 | GPT-6 (Codex) |
@@ -607,8 +608,30 @@ def main() -> None:
         "BOOL StartProgressDialog(")
     require(external_progress, "while (PeekMessage(&message, NULL, 0, 0, PM_REMOVE))",
             "external progress pumps dialog messages while the host is paused")
-    require(external_progress, "HANDLE waits[2] = {dlgData.CancelWorkerEvent, dlgData.WorkerNotSuspended};",
-            "external progress waits on pause and cancellation together")
+    require(external_progress,
+            "WaitForSingleObject(dlgData.WorkerNotSuspended, 0) == WAIT_TIMEOUT",
+            "external progress detects pause before waiting on the resume event")
+    wait_policy = function_slice(
+        external_progress,
+        "const BOOL workerPaused =",
+        "if (dlgData.CancelWorker != NULL && *dlgData.CancelWorker)")
+    pause_wait = function_slice(
+        wait_policy,
+        "if (workerPaused && dlgData.CancelWorkerEvent != NULL)",
+        "else if (dlgData.CancelWorkerEvent != NULL)")
+    require(pause_wait, "WaitForMultipleObjects(2, waits, FALSE, 100)",
+            "paused external progress wakes on cancellation or resume")
+    running_wait = function_slice(
+        wait_policy,
+        "else if (dlgData.CancelWorkerEvent != NULL)",
+        "else\n            Sleep(100)")
+    require(running_wait, "WaitForSingleObject(dlgData.CancelWorkerEvent, 100)",
+            "running external progress uses a timed cancellation wait")
+    forbid(running_wait, "WaitForMultipleObjects",
+           "running external progress must not wait on the signaled resume event")
+    require(external_progress,
+            "WorkerNotSuspended is signaled while the operation is running",
+            "external progress documents why it must not wait on the signaled resume event")
     set_progress_dialog = function_slice(
         worker_cpp,
         "void SetProgressDialog(",
@@ -885,10 +908,13 @@ def main() -> None:
     require(external_progress, "IsDialogMessage(hProgressDlg, &message)",
             "external progress keeps pause and minimize responsive")
     require(external_progress,
-            "HANDLE waits[2] = {dlgData.CancelWorkerEvent, dlgData.WorkerNotSuspended};",
-            "external progress waits on cancellation and resume together")
+            "const BOOL workerPaused = dlgData.WorkerNotSuspended != NULL",
+            "external progress distinguishes running from paused event states")
     require(external_progress, "WaitForMultipleObjects(2, waits, FALSE, 100)",
-            "external pause polling must not block the main window")
+            "paused external progress wakes on cancellation or resume")
+    require(external_progress,
+            "WaitForSingleObject(dlgData.CancelWorkerEvent, 100)",
+            "running external progress waits without spinning on the signaled resume event")
 
     print("copy_move_scheduling_contract_tests: ok")
 

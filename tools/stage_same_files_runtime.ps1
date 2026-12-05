@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
-# | 2026-12-04 | Stage Same Files and its PowerShell host bridge for Release x64. | The Inno payload stager does not include this Salamatrix-built extension. | | OpenAI GPT-6 Luna Pro |
+# | 2026-12-05 | Stage Same Files with the PowerShell extension runtime. | Its worker lives under extension-runtimes/powershellruntime in Release x64. | | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-04 | Stage Same Files and its PowerShell runtime for Release x64. | The Inno payload stager omits this extension and its runtime bootstrap. | | OpenAI GPT-6 Luna Pro |
 
 [CmdletBinding()]
 param(
@@ -15,8 +16,8 @@ $repositoryRoot = (Resolve-Path -LiteralPath $RepositoryRoot).Path
 $releaseRoot = Join-Path $repositoryRoot 'build\salamander\Release_x64'
 $extensionSourceRoot = Join-Path $repositoryRoot 'src\extensions\same-files'
 $extensionDestinationRoot = Join-Path $releaseRoot 'extensions\same-files'
-$workerSource = Join-Path $repositoryRoot 'src\plugins\automation\runtime\salamatrix_worker.ps1'
-$workerDestination = Join-Path $releaseRoot 'plugins\automation\runtime\salamatrix_worker.ps1'
+$workerSource = Join-Path $repositoryRoot 'src\plugins\powershellruntime\runtime\salamatrix_worker.ps1'
+$workerDestination = Join-Path $releaseRoot 'plugins\extension-runtimes\powershellruntime\runtime\salamatrix_worker.ps1'
 
 foreach ($requiredPath in @(
     $releaseRoot,
@@ -31,7 +32,7 @@ foreach ($requiredPath in @(
 }
 if (-not (Test-Path -LiteralPath (Join-Path $extensionSourceRoot 'extension.json') -PathType Leaf) -or
     -not (Test-Path -LiteralPath $workerSource -PathType Leaf)) {
-    throw 'Same Files source or Automation PowerShell runtime worker is missing.'
+    throw 'Same Files source or PowerShell runtime worker is missing.'
 }
 
 function Copy-IfDifferent {
@@ -61,4 +62,4 @@ if (Copy-IfDifferent -SourcePath $workerSource -DestinationPath $workerDestinati
     $updated++
 }
 
-Write-Host "Staged $($extensionFiles.Count) Same Files files and the Automation PowerShell worker ($updated updated)."
+Write-Host "Staged $($extensionFiles.Count) Same Files files and the PowerShell runtime worker ($updated updated)."

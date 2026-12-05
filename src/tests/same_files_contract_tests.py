@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-05 | Match Release staging to the PowerShell runtime. | Same Files uses the PowerShell extension runtime, not the Automation plugin path. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-04 | Require storage-only scan data and shutdown-aware cancellation. | Temp workspace races broke scans, and a long hash kept shutdown waiting. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Exercise scan startup and progress-dialog cancellation. | The scan entry path and native progress bridge were not covered by scanner-only tests. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Exercise the scanner's own Salamatrix storage writer. | Parent-scope callbacks failed after scan startup and were masked by the test mock. | | OpenAI GPT-6 Luna Pro |
@@ -147,7 +148,7 @@ def main():
             "the result panel must refresh after the scan dialog closes")
     require(main_script, "$fileOperations.Refresh()",
             "scan results must be published after completion without concurrent polling")
-    runtime_worker = (ROOT / "src" / "plugins" / "automation" / "runtime" /
+    runtime_worker = (ROOT / "src" / "plugins" / "powershellruntime" / "runtime" /
                       "salamatrix_worker.ps1").read_text(encoding="utf-8")
     for marker in (
         "Add-Member ScriptMethod OperationProgress",
@@ -163,8 +164,9 @@ def main():
         (EXTENSION / "extension.json", release_root / "extensions" / "same-files" / "extension.json"),
         (EXTENSION / "main.ps1", release_root / "extensions" / "same-files" / "main.ps1"),
         (EXTENSION / "scan.ps1", release_root / "extensions" / "same-files" / "scan.ps1"),
-        (ROOT / "src" / "plugins" / "automation" / "runtime" / "salamatrix_worker.ps1",
-         release_root / "plugins" / "automation" / "runtime" / "salamatrix_worker.ps1"),
+        (ROOT / "src" / "plugins" / "powershellruntime" / "runtime" / "salamatrix_worker.ps1",
+         release_root / "plugins" / "extension-runtimes" / "powershellruntime" / "runtime" /
+         "salamatrix_worker.ps1"),
     ):
         if release_path.is_file() and source_path.read_text(encoding="utf-8") != \
                 release_path.read_text(encoding="utf-8"):
