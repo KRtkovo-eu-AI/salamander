@@ -29,6 +29,7 @@
         "scanFolder": "Vælg mapper...",
         "scanOther": "Gennemsøg det andet panel",
         "stopScan": "Stop søgningen",
+        "eraseResults": "Ryd resultater",
         "showLocation": "Vis i Stifinder",
         "preview": "Vis eksempel",
         "deleteDuplicates": "Slet"

@@ -29,6 +29,7 @@
         "scanFolder": "Chọn thư mục...",
         "scanOther": "Quét bảng điều khiển kia",
         "stopScan": "Dừng tìm kiếm",
+        "eraseResults": "Xóa kết quả",
         "showLocation": "Hiện trong Explorer",
         "preview": "Xem trước",
         "deleteDuplicates": "Xóa"

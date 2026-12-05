@@ -29,6 +29,7 @@
         "scanFolder": "Ordner auswählen...",
         "scanOther": "Anderen Bereich durchsuchen",
         "stopScan": "Suche anhalten",
+        "eraseResults": "Ergebnisse löschen",
         "showLocation": "Im Explorer anzeigen",
         "preview": "Vorschau",
         "deleteDuplicates": "Löschen"

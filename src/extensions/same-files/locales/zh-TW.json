@@ -29,6 +29,7 @@
         "scanFolder": "選擇資料夾...",
         "scanOther": "掃描另一面板",
         "stopScan": "停止搜尋",
+        "eraseResults": "清除結果",
         "showLocation": "在檔案總管中顯示",
         "preview": "預覽",
         "deleteDuplicates": "刪除"

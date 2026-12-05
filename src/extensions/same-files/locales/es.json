@@ -29,6 +29,7 @@
         "scanFolder": "Elegir carpetas...",
         "scanOther": "Examinar el otro panel",
         "stopScan": "Detener la búsqueda",
+        "eraseResults": "Borrar resultados",
         "showLocation": "Mostrar en el Explorador",
         "preview": "Vista previa",
         "deleteDuplicates": "Eliminar"

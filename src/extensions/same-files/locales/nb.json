@@ -29,6 +29,7 @@
         "scanFolder": "Velg mapper...",
         "scanOther": "Søk i det andre panelet",
         "stopScan": "Stopp søket",
+        "eraseResults": "Slett resultater",
         "showLocation": "Vis i Filutforsker",
         "preview": "Forhåndsvis",
         "deleteDuplicates": "Slett"

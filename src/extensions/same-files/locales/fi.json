@@ -29,6 +29,7 @@
         "scanFolder": "Valitse kansiot...",
         "scanOther": "Etsi toisesta paneelista",
         "stopScan": "Pysäytä haku",
+        "eraseResults": "Tyhjennä tulokset",
         "showLocation": "Näytä Resurssienhallinnassa",
         "preview": "Esikatselu",
         "deleteDuplicates": "Poista"

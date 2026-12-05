@@ -29,6 +29,7 @@
         "scanFolder": "选择文件夹...",
         "scanOther": "扫描另一面板",
         "stopScan": "停止搜索",
+        "eraseResults": "清除结果",
         "showLocation": "在资源管理器中显示",
         "preview": "预览",
         "deleteDuplicates": "删除"

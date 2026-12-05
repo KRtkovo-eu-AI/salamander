@@ -29,6 +29,7 @@
         "scanFolder": "フォルダーを選択...",
         "scanOther": "もう一方のパネルを検索",
         "stopScan": "検索を停止",
+        "eraseResults": "結果を消去",
         "showLocation": "エクスプローラーで表示",
         "preview": "プレビュー",
         "deleteDuplicates": "削除"

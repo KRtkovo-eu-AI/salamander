@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Show file-system cancellation only while queued work is active. | Keep Stop search out of the panel menu when its scan is not running. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Reuse one checksum hasher across Same Files candidates. | Repeated provider setup, buffer allocation, and PowerShell dispatch dominated scans with many same-size files. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Remove duplicate checksum dispatch and validate fallback file paths. | Keep the hash API single-entry and make its native provider handle relative and changing files consistently. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Render PNG row icons and configure progress status per session. | SMX icons display on file-system rows and scans can hide transfer-only text. | | openrouter/openai/gpt-6-luna-pro |
@@ -2123,7 +2124,8 @@ private:
         const SalamatrixFileSystemItemData* data,
         const char* actionId = NULL,
         const char* path = NULL,
-        HWND parentWindow = NULL)
+        HWND parentWindow = NULL,
+        int panel = -1)
     {
         std::string result = std::string("{\"role\":\"fileSystem\",\"operation\":\"") +
             JsonEscape(operation) + "\",\"packageId\":\"" + JsonEscape(packageId.c_str()) +
@@ -2136,6 +2138,9 @@ private:
             result += std::string(",\"parentWindow\":\"") +
                 std::to_string(static_cast<unsigned long long>(
                     reinterpret_cast<ULONG_PTR>(parentWindow))) + "\"";
+        if (panel == PANEL_LEFT || panel == PANEL_RIGHT)
+            result += std::string(",\"panelSide\":\"") +
+                (panel == PANEL_RIGHT ? "right" : "left") + "\"";
         if (data != NULL)
             result += std::string(",\"item\":{\"id\":\"") + JsonEscape(data->Item.Id.c_str()) +
                 "\",\"name\":\"" + JsonEscape(data->Item.Name.c_str()) +
@@ -2353,7 +2358,8 @@ public:
                     "action", data->PackageId, data->FileSystemId,
                     data, actionId.c_str(), NULL,
                     SalamanderGeneral != NULL
-                        ? SalamanderGeneral->GetMainWindowHWND() : NULL);
+                        ? SalamanderGeneral->GetMainWindowHWND() : NULL,
+                    panel);
                 AppendPanelNavigation(&invocation, panel, data);
                 const BOOL executed = Owner->ExecuteFileSystemAction(
                     data->PackageId, data->FileSystemId,
@@ -3069,6 +3075,19 @@ public:
         else
             manifestFs = FindFileSystem(Path, &packageId, &fileSystemId);
         if (manifestFs == NULL || manifestFs->Actions.empty() || packageId.empty()) return;
+        Package* actionPackage = NULL;
+        for (size_t p = 0; p < Owner->Packages.size(); ++p)
+        {
+            if (Owner->Packages[p] != NULL &&
+                _stricmp(Owner->Packages[p]->Id.c_str(), packageId.c_str()) == 0)
+            {
+                actionPackage = Owner->Packages[p];
+                break;
+            }
+        }
+        const BOOL fileSystemActionPending = actionPackage != NULL &&
+            InterlockedCompareExchange(
+                &actionPackage->FileSystemActionPending, FALSE, FALSE) != 0;
         // A placeholder row is not a network or a device. Offer the same limited menu.
         BOOL limited = panelSurface || data == NULL;
         if (!limited && data->Item.Id.size() >= 5 &&
@@ -3080,6 +3099,19 @@ public:
         for (size_t a = 0; a < manifestFs->Actions.size(); ++a)
         {
             const CExtensionManifestFileSystem::Action& action = manifestFs->Actions[a];
+            if (fileSystemActionPending)
+            {
+                // While a queued action owns the package lock, expose only
+                // cancellation actions whose active storage flag exists.
+                if (action.Separator || action.CancelStorageKey.empty() ||
+                    Owner->Storage == NULL ||
+                    Owner->Storage->GetValueType(
+                        packageId.c_str(), action.CancelStorageKey.c_str()) !=
+                        Storage::StorageValueBoolean)
+                    continue;
+            }
+            else if (!action.Separator && !action.CancelStorageKey.empty())
+                continue;
             if (action.Separator)
             {
                 if (limited)
@@ -3124,7 +3156,8 @@ public:
                 "action", packageId, fileSystemId,
                 data, action.Id.c_str(), data == NULL ? Path.c_str() : NULL,
                 SalamanderGeneral != NULL
-                    ? SalamanderGeneral->GetMainWindowHWND() : NULL);
+                    ? SalamanderGeneral->GetMainWindowHWND() : NULL,
+                panel);
             if (data != NULL)
                 AppendPanelNavigation(&invocation, panel, data);
             std::wstring listFile;

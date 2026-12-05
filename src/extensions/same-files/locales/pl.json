@@ -29,6 +29,7 @@
         "scanFolder": "Wybierz foldery...",
         "scanOther": "Przeszukaj drugi panel",
         "stopScan": "Zatrzymaj wyszukiwanie",
+        "eraseResults": "Wyczyść wyniki",
         "showLocation": "Pokaż w Eksploratorze",
         "preview": "Podgląd",
         "deleteDuplicates": "Usuń"

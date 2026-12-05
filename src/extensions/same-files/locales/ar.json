@@ -29,6 +29,7 @@
         "scanFolder": "اختيار المجلدات...",
         "scanOther": "فحص اللوحة الأخرى",
         "stopScan": "إيقاف البحث",
+        "eraseResults": "مسح النتائج",
         "showLocation": "إظهار في المستكشف",
         "preview": "معاينة",
         "deleteDuplicates": "حذف"

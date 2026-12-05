@@ -29,6 +29,7 @@
         "scanFolder": "Odaberi mape...",
         "scanOther": "Pretraži drugu ploču",
         "stopScan": "Zaustavi pretragu",
+        "eraseResults": "Izbriši rezultate",
         "showLocation": "Prikaži u Exploreru",
         "preview": "Pretpregled",
         "deleteDuplicates": "Izbriši"

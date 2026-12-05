@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-05 | Refresh the originating panel and add result reset actions. | The file-operation refresh command did not reload the virtual Same Files view. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Show localized file-count progress through listing, hashing, and matching. | Users need visible phase details before the scanner knows the total byte count. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Hide transfer-only status text during duplicate scans. | The native dialog should not imply that scan bytes are being copied. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Show native file-type icons on duplicate results. | The filesystem rows can render PNGs returned by Salamatrix icon lookup. | | openrouter/openai/gpt-6-luna-pro |
@@ -876,9 +877,34 @@ function Show-SameFilesMessage {
 
 function Request-SameFilesRefresh {
     try {
-        $fileOperations = Get-ObjectProperty $Salamander 'file_operations'
-        if ($null -ne $fileOperations) { [void]$fileOperations.Refresh() }
+        $panelSide = [string](Get-ObjectProperty $Salamander.invocation 'panelSide')
+        if ($panelSide -eq 'left') {
+            $side = $Salamander.left_side
+        } elseif ($panelSide -eq 'right') {
+            $side = $Salamander.right_side
+        } else {
+            $side = $Salamander.source_side
+        }
+        $activeTab = $side.ActiveTab()
+        $tab = Get-ObjectProperty $activeTab 'tab'
+        $path = [string](Get-ObjectProperty $tab 'path')
+        if ($path.StartsWith('salamatrix:SameFiles!duplicates', [StringComparison]::OrdinalIgnoreCase)) {
+            [void]$side.Refresh($true, $false)
+        }
     } catch { }
+}
+
+function Erase-DuplicateResults {
+    param($Text)
+    $status = Read-ScanStatus
+    if (Test-ScanRunning $status) {
+        Show-SameFilesMessage $Text ([string]$Text.busy) 'Information'
+        return
+    }
+    Clear-ScanTransientData
+    Clear-ScanResultData
+    Remove-StorageValue 'scan.status'
+    Request-SameFilesRefresh
 }
 
 function ConvertTo-ProgressInt {
@@ -1527,6 +1553,11 @@ if ($handler -eq 'scanOther') {
 
 if ($handler -eq 'stopScan') {
     Stop-DuplicateSearch $text
+    return
+}
+
+if ($handler -eq 'eraseResults') {
+    Erase-DuplicateResults $text
     return
 }
 

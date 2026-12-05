@@ -29,6 +29,7 @@
         "scanFolder": "Escolher pastas...",
         "scanOther": "Examinar o outro painel",
         "stopScan": "Parar a pesquisa",
+        "eraseResults": "Apagar resultados",
         "showLocation": "Mostrar no Explorer",
         "preview": "Visualizar",
         "deleteDuplicates": "Excluir"

@@ -29,6 +29,7 @@
         "scanFolder": "Вибрати папки...",
         "scanOther": "Переглянути іншу панель",
         "stopScan": "Зупинити пошук",
+        "eraseResults": "Очистити результати",
         "showLocation": "Показати в Провіднику",
         "preview": "Перегляд",
         "deleteDuplicates": "Видалити"

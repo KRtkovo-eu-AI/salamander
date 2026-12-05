@@ -29,6 +29,7 @@
         "scanFolder": "Scegli cartelle...",
         "scanOther": "Esamina l'altro pannello",
         "stopScan": "Interrompi la ricerca",
+        "eraseResults": "Cancella risultati",
         "showLocation": "Mostra in Esplora file",
         "preview": "Anteprima",
         "deleteDuplicates": "Elimina"

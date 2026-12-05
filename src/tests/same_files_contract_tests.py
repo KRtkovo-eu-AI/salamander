@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-05 | Cover Same Files auto-refresh, conditional cancellation, and reset. | Results should load without re-entering the FS, and panel actions must follow search state. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-05 | Match Release staging to the PowerShell runtime. | Same Files uses the PowerShell extension runtime, not the Automation plugin path. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-04 | Require storage-only scan data and shutdown-aware cancellation. | Temp workspace races broke scans, and a long hash kept shutdown waiting. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Exercise scan startup and progress-dialog cancellation. | The scan entry path and native progress bridge were not covered by scanner-only tests. | | OpenAI GPT-6 Luna Pro |
@@ -106,8 +107,8 @@ def main():
     file_system = manifest["fileSystems"][0]
     actions = file_system["actions"]
     show = next(item for item in actions if item.get("id") == "showLocation")
-    if show.get("default") is not True or show.get("refresh") is not True:
-        fail("double-click must refresh after the folder dialog replaces Explorer")
+    if show.get("default") is not True or show.get("refresh") is not False:
+        fail("the default prompt action must run asynchronously and refresh its own panel after scanning")
     scan = next(item for item in actions if item.get("id") == "scanFolder")
     if scan.get("panelMenu") is not True or scan.get("handler") != "scanFolder":
         fail("Choose folders must stay on the panel menu")
@@ -118,6 +119,10 @@ def main():
     stop = next(item for item in actions if item.get("id") == "stopScan")
     if stop.get("cancelStorageKey") != "scan.cancel":
         fail("Stop search must signal the active scan directly through Salamatrix storage")
+    erase = next(item for item in actions if item.get("id") == "eraseResults")
+    if (erase.get("handler") != "eraseResults" or erase.get("panelMenu") is not True or
+            erase.get("refresh") is not False):
+        fail("Erase results must run asynchronously from the panel context menu")
     if int(file_system.get("refreshIntervalMs", 0)) != 0:
         fail("Same Files must not start background list workers while its scan owns progress")
 
@@ -146,8 +151,53 @@ def main():
             "the panel action must invoke the storage-backed scanner")
     require(main_script, "function Request-SameFilesRefresh",
             "the result panel must refresh after the scan dialog closes")
-    require(main_script, "$fileOperations.Refresh()",
-            "scan results must be published after completion without concurrent polling")
+    refresh_panel = function_source(main_script, "Request-SameFilesRefresh")
+    require(refresh_panel, "panelSide", "scan refresh must target its originating panel")
+    require(refresh_panel, "$Salamander.left_side", "scan refresh supports the left panel")
+    require(refresh_panel, "$Salamander.right_side", "scan refresh supports the right panel")
+    require(refresh_panel, "Get-ObjectProperty $activeTab 'tab'",
+            "scan refresh reads the active tab response before checking its path")
+    require(refresh_panel, "$side.Refresh($true, $false)",
+            "scan refresh must force the virtual filesystem panel to reload")
+    require(refresh_panel, "salamatrix:SameFiles!duplicates",
+            "scan completion must not refresh a panel that navigated away from Same Files")
+    if "$fileOperations.Refresh()" in refresh_panel:
+        fail("Same Files must refresh its virtual panel through Salamatrix.Sides")
+    wait_for_scan = function_source(main_script, "Wait-ForDuplicateSearch")
+    require(wait_for_scan, "Request-SameFilesRefresh",
+            "scan completion must refresh after publishing the final result state")
+    erase_results = function_source(main_script, "Erase-DuplicateResults")
+    require(erase_results, "Test-ScanRunning", "result erasure must not race an active scan")
+    require(erase_results, "Clear-ScanTransientData", "result erasure clears scan controls")
+    require(erase_results, "Clear-ScanResultData", "result erasure removes saved result chunks")
+    require(erase_results, "Remove-StorageValue 'scan.status'",
+            "result erasure returns the panel to its initial no-search state")
+    require(erase_results, "Request-SameFilesRefresh",
+            "result erasure refreshes the originating panel")
+    require(main_script, "if ($handler -eq 'eraseResults')",
+            "the Erase results manifest action is dispatched")
+
+    salamatrix_packages = (ROOT / "src" / "plugins" / "salamatrix" /
+                           "salamatrix_packages.cpp").read_text(encoding="utf-8-sig")
+    invocation_start = salamatrix_packages.find("static std::string Invocation(")
+    invocation_end = salamatrix_packages.find("static void AppendPanelNavigation(", invocation_start)
+    if invocation_start < 0 or invocation_end < 0:
+        fail("file-system action invocation builder is missing")
+    invocation_builder = salamatrix_packages[invocation_start:invocation_end]
+    require(invocation_builder, "panelSide", "file-system actions retain their physical panel")
+    context_start = salamatrix_packages.find("virtual void WINAPI ContextMenu(")
+    context_end = salamatrix_packages.find("virtual BOOL WINAPI HandleMenuMsg(", context_start)
+    if context_start < 0 or context_end < 0:
+        fail("file-system context-menu implementation is missing")
+    context_menu = salamatrix_packages[context_start:context_end]
+    require(context_menu, "fileSystemActionPending",
+            "context actions observe the package's queued file-system work")
+    require(context_menu, "Storage::StorageValueBoolean",
+            "Stop search requires the active Boolean cancellation key")
+    require(context_menu, "action.CancelStorageKey.empty()",
+            "only a live cancellation action remains visible while work is pending")
+    require(context_menu, "else if (!action.Separator && !action.CancelStorageKey.empty())",
+            "cancel actions are hidden when no file-system action is pending")
     runtime_worker = (ROOT / "src" / "plugins" / "powershellruntime" / "runtime" /
                       "salamatrix_worker.ps1").read_text(encoding="utf-8")
     for marker in (
@@ -318,9 +368,16 @@ def main():
         missing = [name for name in STRINGS if not strings.get(name)]
         if missing:
             fail(f"{locale.name} is missing {', '.join(missing)}")
+        localized_actions = document["fileSystems"]["duplicates"]["actions"]
+        if not localized_actions.get("eraseResults"):
+            fail(f"{locale.name} is missing the Erase results action title")
         title = document["fileSystems"]["duplicates"]["actions"]["scanFolder"]
         if title.endswith("...") is False or not title.strip():
             fail(f"{locale.name} has no folder action title")
+
+    listing = function_source(main_script, "Show-DuplicateListing")
+    require(listing, "$Text.noScan",
+            "an erased search must return the panel to its initial prompt row")
 
     with tempfile.TemporaryDirectory(prefix="same-files-") as temp:
         folder = Path(temp)

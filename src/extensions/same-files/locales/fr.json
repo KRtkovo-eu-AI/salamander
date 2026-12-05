@@ -29,6 +29,7 @@
         "scanFolder": "Choisir des dossiers...",
         "scanOther": "Analyser l'autre panneau",
         "stopScan": "Arrêter la recherche",
+        "eraseResults": "Effacer les résultats",
         "showLocation": "Afficher dans l'Explorateur",
         "preview": "Aperçu",
         "deleteDuplicates": "Supprimer"

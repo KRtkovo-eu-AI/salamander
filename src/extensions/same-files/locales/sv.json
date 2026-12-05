@@ -29,6 +29,7 @@
         "scanFolder": "Välj mappar...",
         "scanOther": "Sök i den andra panelen",
         "stopScan": "Stoppa sökningen",
+        "eraseResults": "Rensa resultat",
         "showLocation": "Visa i Utforskaren",
         "preview": "Förhandsgranska",
         "deleteDuplicates": "Ta bort"

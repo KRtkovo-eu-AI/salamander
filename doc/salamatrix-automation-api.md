@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-05 | Document file-system action visibility and originating-panel context. | Long-running actions need a scoped cancellation menu and a stable panel for refresh. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Document native checksum and files.read capability. | Scripts need one-pass multi-hash access on a worker thread and the required manifest permission. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Document per-session native operation progress. | Extensions can hide transfer-only status without changing the existing default. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Document PNG file-system item icons. | Extensions can pass native lookup results directly to filesystem rows. | | openrouter/openai/gpt-6-luna-pro |
@@ -208,6 +209,14 @@ empty for ordinary commands and carries role-specific data for Viewer and FS
 list/action invocations. The runtime providers pass this append-only context as
 strict JSON and preserve Unicode and embedded quotes through Windows command-line
 escaping.
+File-system action invocations include `panelSide` (`left` or `right`) when
+launched from a panel, allowing a long-running action to refresh that same panel
+even if the source side changes before it completes.
+
+An action with `cancelStorageKey` is shown only while a queued file-system action
+for that package is pending and the named storage value is Boolean. While such an
+action is pending, other file-system actions are hidden; selecting the cancel
+action sets its storage key to `true` directly in the host.
 
 ### How the AI consumes this contract
 
