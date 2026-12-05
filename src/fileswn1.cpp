@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | 2026-12-03 | Resolve tooltip thumbnail cache entries to their source items. | Keep path loading, visible-item prioritization, and refresh notifications tied to the original panel row. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-03 | Default a new panel tab to the implicit group. | Stackable tabs start ungrouped until assigned. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Initialize incremental plugin-listing refresh state. | A panel starts without an in-place file-system update pending. | | Grok 4.7 |
 // | 2026-12-02 | Resolve Tree View icons with GetFileIcon. | Each node stores an image-list index from the same lookup the panels use. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-28 | Confirm navigation leaving project roots and route Go to Root to the stored workspace root. | Keep project navigation independent of the general tab lock. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
@@ -3105,6 +3106,7 @@ CFilesWindow::CFilesWindow(CMainWindow* parent, CPanelSide side)
     TabLocked = false;
     ProjectWorkspaceRoot.clear();
     ProjectWorkspaceRestricted = false;
+    TabGroupId = GUID{};
     ViewTemplate = parent->ViewTemplates.Get(2); // detailed view
     BuildColumnsTemplate();
     CopyColumnsTemplateToColumns();

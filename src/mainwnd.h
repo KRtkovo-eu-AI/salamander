@@ -1,8 +1,15 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-05 | Share workspace location snapshots and group lock state. | Preserve a member's workspace and membership through tab lifecycle actions. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Model tab groups as movable spans in the strip order. | Preserve mixed tab and group positions on both sides. | | openrouter/openai/gpt-6.2-sol-pro |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Represent tab groups as permanent stacks. | Give each group one button with member actions and explicit drop targets. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Preserve collapsed groups when activating their last tab. | Let the group chip activate its recent member without expanding the strip. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-05 | Keep group-menu drag helpers inside CMainWindow. | Preserve private tab-window access while resolving callback errors. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-05 | Expose group-menu tab selection and creation hooks. | Let the chip arrow access group members and create a tab in that group. | | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Allow tab-layout refreshes to resize their host windows. | Reflow panel layouts when the configured tab bar height changes. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-03 | Add the stackable-tab group model and command surface. | Group panel tabs into collapsible chips that coexist with project workspaces. | | openai/gpt-6-luna-pro |
 // | 2026-11-28 | Preserve project-workspace settings in closed-tab snapshots. | Undo Close Tab must restore the fixed root and its active navigation restriction. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Identify explicit panel refresh commands. | Prompt for a fresh archive read only on user refresh. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
@@ -65,6 +72,7 @@ class CMenuNew;
 class CToolTip;
 class CAnimate;
 class CTabWindow;
+struct STabStripDropTarget;
 
 struct CDetachedTabInfo
 {
@@ -428,13 +436,40 @@ public:
         *RightPanel;
     TIndirectArray<CFilesWindow> LeftPanelTabs;
     TIndirectArray<CFilesWindow> RightPanelTabs;
+    // Group metadata is side-local. Members of each non-default group form
+    // one contiguous range in the tab array, shown as one button in that order.
+    // The locked index-0 tab is always standalone (zero group id).
+    struct SPanelTabGroup
+    {
+        GUID Id = GUID{};
+        std::wstring Name;
+        COLORREF Color = 0;
+        bool HasColor = false;
+        GUID ActiveTabId = {}; // history identity of the last displayed member
+    };
+    std::vector<SPanelTabGroup> LeftTabGroups;
+    std::vector<SPanelTabGroup> RightTabGroups;
+    struct SPanelTabDisplayItem
+    {
+        int ModelIndex; // -1 for a group button
+        GUID GroupId;   // zero for a standalone tab
+    };
+    std::vector<SPanelTabDisplayItem> LeftTabDisplayMap;
+    std::vector<SPanelTabDisplayItem> RightTabDisplayMap;
+    struct SPanelTabLocation
+    {
+        std::wstring DiskPathW;
+        std::string GeneralPath;
+        std::string ArchiveFile;
+        std::string ArchiveDirectory;
+    };
     struct SClosedPanelTab
     {
         int InsertIndex;
         GUID HistoryTabId;
-        std::string GeneralPath;
-        std::string FallbackPath;
-        std::wstring DiskPathW;
+        SPanelTabGroup Group;
+        int GroupMemberIndex = 0;
+        SPanelTabLocation Location;
         CBranchViewRestoreState BranchState;
         int ViewTemplateIndex;
         CSortType SortType;
@@ -624,14 +659,8 @@ protected:
 
     bool PanelTabCrossDragActive;
     CPanelSide PanelTabCrossDragSourceSide;
-    int PanelTabCrossDragSourceIndex;
-    bool PanelTabCrossDragHasTarget;
-    int PanelTabCrossDragDisplayedInsertIndex;
-    int PanelTabCrossDragDisplayedMarkItem;
-    DWORD PanelTabCrossDragDisplayedMarkFlags;
+    int PanelTabCrossDragSourceIndex; // -1 when dragging a whole group
     int PanelTabCrossDragStoredInsertIndex;
-    int PanelTabCrossDragStoredMarkItem;
-    DWORD PanelTabCrossDragStoredMarkFlags;
     UINT PendingPanelTabContextCommand;
     ULONGLONG PendingPanelTabContextTabId;
     CPanelSide PendingPanelTabContextSide;
@@ -668,7 +697,7 @@ public:
     void FocusPanel(CFilesWindow* focus, BOOL testIfMainWndActive = FALSE); // clears EditMode because focus is put into the panel
     void FocusLeftPanel();                                                  // calls FocusPanel for the left panel
 
-    CFilesWindow* AddPanelTab(CPanelSide side, int index = -1);
+    CFilesWindow* AddPanelTab(CPanelSide side, int index = -1, const GUID& groupId = GUID{});
     BOOL CreatePanelTab(CPanelSide side, const char* path, int insertIndex, ULONGLONG* tabId);
     BOOL ReorderPanelTab(ULONGLONG tabId, int newIndex);
     BOOL MovePanelTab(ULONGLONG tabId, CPanelSide targetSide, int targetIndex);
@@ -694,10 +723,12 @@ public:
     void OnPanelTabSelected(CPanelSide side, int index);
     void OnPanelTabContextMenu(CPanelSide side, int index, const POINT& screenPt);
     void OnPanelTabNewTabAreaContextMenu(CPanelSide side, const POINT& screenPt);
-    void OnPanelTabReordered(CPanelSide side, int from, int to);
     void OnPanelTabDragStarted(CPanelSide side, int index);
-    bool OnPanelTabDragUpdated(CPanelSide side, int index, POINT screenPt);
+    bool IsPanelTabDragActive() const { return PanelTabCrossDragActive; }
+    void OnPanelTabDragUpdated(CPanelSide side, int index, POINT screenPt);
     bool TryCompletePanelTabDrag(CPanelSide side, int index, POINT screenPt);
+    bool TryCompletePanelTabGroupDrag(CPanelSide side, const GUID& groupId, POINT screenPt);
+    bool CanMovePanelTabGroup(CPanelSide side, const GUID& groupId) const;
     void CancelPanelTabDrag();
     void GetDetachedTabWindowRect(const POINT* dropPoint, CFilesWindow* sourcePanel, RECT* windowRect) const;
     void ShowPanelTabDetachPreview(POINT screenPt);
@@ -728,7 +759,8 @@ public:
     int GetPanelTabIndex(CPanelSide side, CFilesWindow* panel) const;
     int GetPanelTabCount(CPanelSide side) const;
     CFilesWindow* GetPanelTabAt(CPanelSide side, int index) const;
-    void CommandNewTab(CPanelSide side, bool addAtEnd = false);
+    void CommandNewTab(CPanelSide side, bool addAtEnd = false, const GUID* targetGroup = NULL,
+                       ULONGLONG sourceTabId = 0);
     void CommandCloseTab(CPanelSide side);
     void CommandCloseAllTabsExceptDefault(CPanelSide side);
     void CommandCloseAllTabsExceptThisAndDefault(CPanelSide side, CFilesWindow* keepPanel = NULL);
@@ -747,11 +779,36 @@ public:
     void CommandClearPanelProjectWorkspace(CFilesWindow* panel);
     void CommandTogglePanelProjectWorkspaceRestriction(CFilesWindow* panel);
     void CommandDuplicateTabToOtherSide(CPanelSide side, int index);
-    int CommandMoveTabToOtherSide(CPanelSide side, int index, int targetInsertIndex = -1);
+    int CommandMoveTabToOtherSide(CPanelSide side, int index, int targetInsertIndex = -1,
+                                  const GUID* dropGroup = NULL);
     int CommandMoveTabToOtherSide(CPanelSide side, CFilesWindow* panel, int targetInsertIndex = -1);
     void CommandLockTab(CFilesWindow* panel);
     void CommandUnlockTab(CFilesWindow* panel);
 
+    // Stackable tabs (tab groups)
+    std::vector<SPanelTabGroup>& GetPanelTabGroups(CPanelSide side);
+    const std::vector<SPanelTabGroup>& GetPanelTabGroups(CPanelSide side) const;
+    int GetPanelTabGroupCount(CPanelSide side) const;
+    const SPanelTabGroup* FindPanelTabGroup(CPanelSide side, const GUID& id) const;
+    SPanelTabGroup* FindPanelTabGroup(CPanelSide side, const GUID& id);
+    int GetPanelTabGroupIndex(CPanelSide side, CFilesWindow* panel) const;
+    const SPanelTabGroup* GetPanelTabGroupForPanel(CPanelSide side, CFilesWindow* panel) const;
+    void EnsurePanelTabGroups(CPanelSide side);
+    void RebuildPanelTabGroups(CPanelSide side);
+    GUID CreatePanelTabGroup(CPanelSide side);
+    void AssignPanelTabToGroup(CPanelSide side, CFilesWindow* panel, const GUID& group);
+    void RemovePanelTabFromGroup(CPanelSide side, CFilesWindow* panel);
+    void CommandCreateTabGroup(CPanelSide side, int index);
+    void CommandRenameTabGroup(CPanelSide side, const GUID& group);
+    void CommandSetTabGroupColor(CPanelSide side, const GUID& group);
+    void CommandCloseTabGroup(CPanelSide side, const GUID& group);
+    void OnPanelTabGroupChipClicked(CPanelSide side, int chipIndex);
+    void OnPanelTabGroupChipContextMenu(CPanelSide side, int chipIndex, const POINT& screenPt);
+    void OnPanelTabGroupChipArrowClicked(CPanelSide side, int chipIndex, const RECT& chipRect);
+    GUID GetPanelTabGroupIdAt(CPanelSide side, int displayIndex) const;
+    int GetPanelTabGroupChipDisplayIndex(CPanelSide side, const GUID& group) const;
+    int GetPanelTabModelIndex(CPanelSide side, int displayIndex) const;
+    int GetPanelTabDisplayIndex(CPanelSide side, int modelIndex) const;
     // compares directories in the left and right panels
     void CompareDirectories(DWORD flags); // flags are a combination of COMPARE_DIRECTORIES_xxx
 
@@ -1097,9 +1154,41 @@ private:
 
     TIndirectArray<CFilesWindow>& GetPanelTabs(CPanelSide side);
     CTabWindow* GetPanelTabWindow(CPanelSide side) const;
+    const SPanelTabGroup* GetPanelTabGroupByChipIndex(CPanelSide side, int chipIndex) const;
+    bool GetPanelTabGroupRange(CPanelSide side, const GUID& group, int& first, int& end) const;
+    int GetPanelTabInsertionIndex(CPanelSide side, int index, const GUID& group) const;
+    void NormalizePanelTabGroupOrder(CPanelSide side);
+    struct SPanelTabGroupState
+    {
+        int MemberCount = 0;
+        int LockedCount = 0;
+        int ClosableCount = 0;
+    };
+    CFilesWindow* GetPanelTabGroupRepresentedMember(CPanelSide side, const SPanelTabGroup& group,
+                                                    SPanelTabGroupState* state = NULL) const;
+    std::wstring BuildPanelTabGroupChipText(CPanelSide side, const SPanelTabGroup& group) const;
+    void UpdatePanelTabGroupChipTitle(CPanelSide side, const SPanelTabGroup& group);
+    void SetPanelTabLockState(CFilesWindow* panel, bool locked);
+    void SetPanelTabGroupLockState(CPanelSide side, const GUID& groupId, bool locked);
+    void CommandGoToPanelProjectRoot(CPanelSide side, ULONGLONG tabId, const GUID* groupId = NULL);
+    static SPanelTabLocation CapturePanelTabLocation(CFilesWindow* panel);
+    static void RestorePanelTabLocation(CFilesWindow* panel, const SPanelTabLocation& location);
+    void ShowPanelTabContextMenu(CPanelSide side, ULONGLONG tabId, const POINT& screenPt);
     void UpdatePanelTabVisibility(CPanelSide side);
     void ReloadPanelToolBars(CPanelSide side, HWND exceptToolBar = NULL);
     void RebuildPanelTabs(CPanelSide side);
+    bool ResolvePanelTabGroupDropPosition(CPanelSide side, const STabStripDropTarget& target,
+                                          int& modelInsertIndex, GUID& group) const;
+    bool ResolvePanelTabStripDrop(POINT screenPt, bool allowGroupJoin, CPanelSide& side,
+                                  int& insertIndex, GUID& group) const;
+    bool IsPointInPanelTabDragWindow(POINT screenPt) const;
+    bool MovePanelTabToModelPosition(CPanelSide side, int sourceIndex, int insertIndex, const GUID& targetGroup);
+    int TransferPanelTabRange(CPanelSide side, int first, int count, int targetInsertIndex,
+                              GUID destinationGroup, const SPanelTabGroup* copyGroup,
+                              CFilesWindow* activatePanel);
+    static BOOL PanelTabGroupMenuItemDragCallback(void* callbackContext, DWORD itemID,
+                                                  DWORD targetItemID, UINT phase,
+                                                  BOOL afterTarget, POINT screenPt);
     void ClearPanelTabDragTargetIndicator();
     CFilesWindow* CreateDuplicatePanelTab(CPanelSide targetSide, CFilesWindow* sourcePanel, int insertIndex);
     void RestorePanelTabHistoryId(CFilesWindow* panel, const GUID& tabId);

@@ -1,6 +1,10 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-05 | Track group-button drags, explicit drop placements and overflow scrolling. | Keep group joins distinct from insertion beside a button, including on long strips. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Share strip hit testing across drag sources. | Resolve drag targets before editing the tab model. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Add a dedicated group-chip arrow button. | Open the group tab menu without toggling its collapsed state. | | openai/gpt-6-luna-pro |
+// | 2026-12-03 | Support stackable-tab group chips in the tab strip. | Render collapsible group headers and route chip clicks. | | openai/gpt-6-luna-pro |
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-05 | Paint and hit-test custom-height tab items using the full row. | Keep visuals and interaction aligned without changing native item metrics. | | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Add tab-item height updates alongside DPI resources. | Keep custom button sizing synchronized with the tab bar and monitor DPI. | | openrouter/openai/gpt-6-luna-pro |
@@ -17,6 +21,13 @@
 
 class CMainWindow;
 enum CPanelSide;
+
+struct STabStripDropTarget
+{
+    enum class Placement { Before, After, IntoGroup };
+    int Index = -1;
+    Placement Position = Placement::Before;
+};
 
 class CTabWindow : public CWindow
 {
@@ -43,10 +54,10 @@ public:
     void SetTabColor(int index, COLORREF color);
     void ClearTabColor(int index);
 
-    bool ComputeExternalDropTarget(POINT screenPt, int& targetIndex, int& markItem, DWORD& markFlags) const;
-    void ShowExternalDropIndicator(int markItem, DWORD markFlags);
-    void HideExternalDropIndicator();
-    void MoveTab(int from, int to);
+    bool IsPointOverStrip(POINT screenPt) const;
+    STabStripDropTarget ComputeExternalDropTarget(POINT screenPt, bool allowGroupJoin) const;
+    void UpdateExternalDragFeedback(const STabStripDropTarget& target, POINT screenPt);
+    void ClearExternalDragFeedback();
 
     CPanelSide GetSide() const { return Side; }
 
@@ -54,6 +65,13 @@ public:
     void RefreshDPIResources();
 
     HWND GetTabToolTip() const { return HTabTipWnd; }
+
+    // Sentinel lParam identifying a group chip item (never a real panel ptr).
+    static constexpr LPARAM GroupChipParam = (LPARAM)-2;
+    bool IsChipIndex(int index) const;
+    // Translate a tab-control display hit index to a model tab index, or -1 for
+    // chips / the new-tab button / out-of-range.
+    int GetModelHitIndex(int displayHit) const;
 
 protected:
     virtual LRESULT WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam);
@@ -75,16 +93,15 @@ private:
     bool IsReorderableIndex(int index) const;
     void StartDragTracking(int index, const POINT& pt);
     void UpdateDragTracking(const POINT& pt);
-    void FinishDragTracking(const POINT& pt, bool canceled);
+    void FinishDragTracking(const POINT& pt);
     void CancelDragTracking();
-    void UpdateDragIndicator(const POINT& pt);
-    void SetInsertMark(int item, DWORD flags);
+    void SetInsertMark(const STabStripDropTarget& target);
     void ClearInsertMark();
     void UpdateInsertMarkRect();
     void PaintDragIndicator(HDC hdc) const;
-    bool ComputeDragTargetInfo(POINT pt, int fromIndex, int& targetIndex, int& markItem, DWORD& markFlags) const;
-    int ComputeDragTargetIndex(POINT pt, int fromIndex) const;
-    void MoveTabInternal(int from, int to);
+    HWND FindDragOverflowButton(POINT screenPt, int& direction) const;
+    void ScrollDragOverflow();
+    void StopDragScroll();
     void InvalidateTab(int index);
     void ExpandSelectedTabRect(RECT& rect) const;
     bool HandleMouseWheel(WPARAM wParam);
@@ -104,7 +121,6 @@ private:
     void EnsureTabColorCapacity();
     void InsertTabColorSlot(int index, int currentCount);
     void RemoveTabColorSlot(int index);
-    void MoveTabColor(int from, int to);
     STabColor* GetTabColor(int index);
     const STabColor* GetTabColor(int index) const;
     bool TryResolveTabColor(int index, COLORREF& color) const;
@@ -123,13 +139,13 @@ private:
     bool DragTracking;
     bool Dragging;
     POINT DragStartPoint;
-    int DragSourceIndex;
-    bool DragHasExternalTarget;
-    int DragCurrentTarget;
-    int DragInsertMarkItem;
-    DWORD DragInsertMarkFlags;
+    int DragSourceModelIndex;
+    ULONGLONG DragSourceTabId;
+    GUID DragSourceGroupId = {};
+    STabStripDropTarget DragInsertMark;
     RECT DragIndicatorRect;
     bool DragIndicatorVisible;
+    bool DragScrollTimerActive = false;
 
     int LastClickedIndex;
     bool LastClickWasSelected;
@@ -147,6 +163,9 @@ private:
     bool TabTipTracking;
 
     int CloseButtonHoverIndex;
+    int GroupArrowHoverIndex;
+    int GroupArrowPressedIndex;
+    bool GroupArrowPressedInside;
     HFONT HDPIFont;
     HFONT HDPIFontBold;
     int DPIFontHeight;
@@ -157,6 +176,6 @@ private:
     bool PrimaryTabIconCacheValid;
 
     RECT GetTabCloseButtonRect(const RECT& tabRect) const;
+    RECT GetTabGroupArrowRect(const RECT& tabRect) const;
     bool ShouldShowCloseButton(int tabIndex, int selectedIndex) const;
-
 };

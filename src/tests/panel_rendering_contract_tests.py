@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-05 | Check source repaint in the shared cross-side transfer. | Moving a group must populate the exposed source tab as promptly as moving a single tab. | | openrouter/openai/gpt-6.2-sol-pro |
 # | 2026-12-02 | Expect the WSL row inside Additional items. | The Change Drive page grew for the subsystem checkbox and the order list. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 # | 2026-12-02 | Require a disabled icon-overlay list to ignore hover. | The dimmed list was still lighting the row under the pointer. | | Grok 4.7 |
 # | 2026-12-02 | Require Tree View icons from GetFileIcon. | DPI refresh must not copy the process-wide shell image list. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -919,8 +920,7 @@ def main() -> int:
         re.DOTALL,
     )
     move_tab = re.search(
-        r"int CMainWindow::CommandMoveTabToOtherSide\(CPanelSide side, int index,"
-        r".*?\n\}",
+        r"int CMainWindow::TransferPanelTabRange\(.*?\n\}",
         mainwnd3,
         re.DOTALL,
     )
@@ -935,7 +935,8 @@ def main() -> int:
         or "EnsurePanelRefreshAndRequest(panel, refreshActive, postRefreshMessage);"
         not in switch_tab.group(0)
         or move_tab is None
-        or "SwitchPanelTab(newPanel, false);" not in move_tab.group(0)
+        or re.search(r"SwitchPanelTab\(newPanel, false\);.*?SwitchPanelTab\(activatePanel\);",
+                     move_tab.group(0), re.DOTALL) is None
         or detach_tab is None
         or "SwitchPanelTab(replacement, false);" not in detach_tab.group(0)
     ):
