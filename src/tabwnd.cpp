@@ -2574,7 +2574,7 @@ void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect)
             TrimTabWidthPadding(drawTextBuffer);
             drawText = drawTextBuffer.c_str();
         }
-        DrawColoredTab(hdc, itemRect, drawText, baseColor, isSelected, isHot, hasFocus, hasCustomColor,
+        DrawColoredTab(hdc, itemRect, drawText, baseColor, isSelected, isHot, hasFocus, hasCustomColor || isChip,
                        i, selected, isPrimaryTab ? HPrimaryTabIcon : NULL,
                        isPrimaryTab ? PrimaryTabIconSize : 0);
     }
