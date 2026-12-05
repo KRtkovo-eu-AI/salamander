@@ -1,4 +1,8 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Expose reusable checksum hasher sessions to JavaScript extensions. | Same Files can hash many candidates without reloading the native provider. | | openai/gpt-6-luna-pro |
+// | 2026-12-03 | Allow operation progress to hide transfer-only status text. | JavaScript exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-03 | Expose the file-operation progress dialog. | JavaScript extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
+// | 2026-12-03 | Expose protected reads and file locks. | JavaScript extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 // | 2026-12-03 | Update and remove file-system rows by id. | JavaScript listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 // | 2026-12-02 | Expose path file operations and icon lookup. | JavaScript extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
@@ -413,9 +417,65 @@ class Progress {
   }
 }
 
+class OperationProgress {
+  constructor(title = "Salamatrix", showStatus = true) {
+    this.title = title;
+    this.showStatus = Boolean(showStatus);
+    this.id = null;
+  }
+
+  async create() {
+    const result = await hostCall("salamander.ui.operationProgress.create", {
+      title: this.title,
+      showStatus: this.showStatus,
+    });
+    this.id = result.progressId;
+    return this;
+  }
+
+  async update(source = "", options = {}) {
+    const values = options && typeof options === "object" ? options : {};
+    const result = await hostCall("salamander.ui.operationProgress.update", {
+      progressId: this.id,
+      source: String(source ?? ""),
+      fileDone: Number(values.fileDone ?? 0),
+      fileTotal: Number(values.fileTotal ?? 0),
+      totalDone: Number(values.totalDone ?? 0),
+      totalSize: Number(values.totalSize ?? 0),
+      operation: String(values.operation ?? ""),
+      preposition: String(values.preposition ?? ""),
+      target: String(values.target ?? ""),
+      status: String(values.status ?? ""),
+    });
+    return result.continued !== false;
+  }
+
+  async isPaused() {
+    const result = await hostCall("salamander.ui.operationProgress.paused", {
+      progressId: this.id,
+    });
+    return result.paused === true;
+  }
+
+  async isCancelled() {
+    const result = await hostCall("salamander.ui.operationProgress.cancelled", {
+      progressId: this.id,
+    });
+    return result.cancelled === true;
+  }
+
+  async close() {
+    if (this.id === null) return;
+    await hostCall("salamander.ui.operationProgress.close", { progressId: this.id });
+    this.id = null;
+  }
+}
+
 const ui = {
   progress: async (title = "Salamatrix", total = 0, options = {}) =>
     new Progress(title, total, options).create(),
+  operationProgress: async (title = "Salamatrix", showStatus = true) =>
+    new OperationProgress(title, showStatus).create(),
   messageBox: (message, title = "Salamander", buttons = "OK",
                icon = "Information") =>
     hostCall("salamander.ui.messageBox", {
@@ -573,6 +633,48 @@ fileOperations.renamePath = (path, newName) => {
 };
 fileOperations.createDirectoryPath = (path) =>
   hostCall("salamander.fileOperations.createDirectoryPath", { path: String(path) });
+
+const files = {
+  locks: (path) => hostCall("salamander.files.locks", { path: String(path) }),
+  beginElevatedRead: (roots) => hostCall("salamander.files.beginElevatedRead", {
+    roots: Array.isArray(roots) ? roots.map((root) => String(root)) : [String(roots)],
+  }),
+  endElevatedRead: () => hostCall("salamander.files.endElevatedRead", {}),
+  list: (path, offset = 0, limit = 100) => hostCall("salamander.files.list", {
+    path: String(path),
+    offset: Number(offset),
+    limit: Number(limit),
+  }),
+  hash: (path) => hostCall("salamander.files.hash", { path: String(path) }),
+};
+const checksum = {
+  algorithms: () => hostCall("salamander.checksum.algorithms", {}),
+  hashFile: (path, algorithms = ["SHA256"], options = {}) => {
+    const values = {
+      path: String(path),
+      algorithms: Array.isArray(algorithms)
+        ? algorithms.map((name) => String(name))
+        : [String(algorithms)],
+    };
+    for (const key of ["operation", "status", "target", "totalDone", "totalSize", "cancelPath", "cancelStorageKey"]) {
+      if (options && Object.prototype.hasOwnProperty.call(options, key)) values[key] = options[key];
+    }
+    return hostCall("salamander.checksum.hashFile", values);
+  },
+  createHasher: (algorithms = ["SHA256"]) => hostCall("salamander.checksum.createHasher", {
+    algorithms: Array.isArray(algorithms)
+      ? algorithms.map((name) => String(name))
+      : [String(algorithms)],
+  }).then((response) => String(response.hasherId)),
+  hashFileWithSession: (hasherId, path, options = {}) => {
+    const values = { hasherId: String(hasherId), path: String(path) };
+    for (const key of ["operation", "status", "target", "totalDone", "totalSize", "cancelPath", "cancelStorageKey"]) {
+      if (options && Object.prototype.hasOwnProperty.call(options, key)) values[key] = options[key];
+    }
+    return hostCall("salamander.checksum.hashFileWithSession", values);
+  },
+  destroyHasher: (hasherId) => hostCall("salamander.checksum.destroyHasher", { hasherId: String(hasherId) }),
+};
 const icons = {
   lookup(paths, size = 16, fallback = true) {
     const payload = { size: Number(size), fallback: !!fallback };
@@ -632,6 +734,8 @@ const Salamander = {
   },
   fileOperations,
   file_operations: fileOperations,
+  files,
+  checksum,
   icons,
   fileSystem: {
     addItem: (id, name, options = {}) => hostCall(

@@ -2,6 +2,8 @@
   "_notice": "SPDX-FileCopyrightText: 2026 Samandarin Contributors; SPDX-License-Identifier: GPL-2.0-or-later; SPDX-FileCopyrightText: 2026 Open Samandarin Authors",
   "_changelog": [
     "| Date | Summary | Reason | Ticket | Model |",
+    "| 2026-12-03 | Pin the appended operation-progress status method. | The operation status extension must preserve the released plug-in vtable prefix. | https://github.com/KRtkovo-eu-AI/salamander/pull/912 | openrouter/openai/gpt-6-luna-pro |",
+    "| 2026-12-03 | Pin the current append-only host API additions. | Same Files and the runtimes can use new host methods while the released vtable prefix stays frozen. | https://github.com/KRtkovo-eu-AI/salamander/pull/912 | openrouter/openai/gpt-6-luna-pro |",
     "| 2026-12-02 | Accept the appended path-operation methods on the general interface. | The released virtual prefix stays frozen while the current class body includes icon lookup and explicit paths. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |",
     "| 2026-11-06 | Pin exact integrated upstream SDK class bodies beside released ABI evidence. | Permit the reviewed appended operation method while retaining strict class hashes and released virtual prefixes. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |"
   ],
@@ -16,13 +18,19 @@
   },
   "spl_com_sha256": "51b648668e5224ebaa8c9de4343b40c71a700896899f5be23796eac4516ff123",
   "accepted_upstream": {
-    "source_commit": "304beb54b3a9463df483c48dac3d9ba405f4fc16",
+    "source_commit": "f263d5acfb6fb845fd38b416a0ff9b81b1edc928",
     "spl_gen_abstract_classes": {
       "CSalamanderPNGAbstract": "e27049835421a402ec73a75d3f07526a7aed07de6798b2e618b94670bd22f861",
       "CSalamanderPasswordManagerAbstract": "921b1edfd84eb892ca559379ec5edc557041574cabc2c2d51d16101b35684396",
       "CSalamanderStartupProgressAbstract": "0837b7f3c03a321e9e8a35c179b1e9518fa00e02277f3f63056e65726d893b68",
       "CSalamanderShutdownProgressAbstract": "1cb10cf84a3e9f19bd5252222776f73e0662b001e05c10e32c9a784409424cf7",
       "CSalamanderGeneralAbstract": "82368f4a58963cba6305b784e6691b1b61b356fec4b5770323e90defb2b07654"
+    }
+  },
+  "accepted_current": {
+    "source_commit": "478312a9b2c754b4169026d5e28abb6df09efb5d",
+    "spl_gen_abstract_classes": {
+      "CSalamanderGeneralAbstract": "63db54ca638a9a1782eaf690ed8e71f06c6859b96d754ca211b8966097c06b0a"
     }
   }
 }

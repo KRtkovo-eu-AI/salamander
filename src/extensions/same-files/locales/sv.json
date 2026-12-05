@@ -1,0 +1,78 @@
+{
+  "name": "Lika filer",
+  "description": "Hittar filer med samma innehåll och kan ta bort extra kopior.",
+  "commands": {
+    "SameFiles.open": "Öppna lika filer"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Dubblettfiler",
+      "columns": {
+        "size": {
+          "name": "Storlek",
+          "description": "Längd på en kopia"
+        },
+        "copies": {
+          "name": "Kopior",
+          "description": "Antal filer med samma innehåll"
+        },
+        "path": {
+          "name": "Sökväg",
+          "description": "Mapp som innehåller filen"
+        },
+        "hash": {
+          "name": "Hash",
+          "description": "SHA-256 för filinnehållet"
+        }
+      },
+      "actions": {
+        "scanFolder": "Välj mappar...",
+        "scanOther": "Sök i den andra panelen",
+        "stopScan": "Stoppa sökningen",
+        "eraseResults": "Rensa resultat",
+        "showLocation": "Visa i Utforskaren",
+        "preview": "Förhandsgranska",
+        "deleteDuplicates": "Ta bort"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Välj mappen som ska sökas igenom",
+    "alreadyRunning": "En sökning pågår redan.",
+    "notAFolder": "Den andra panelen visar inte en mapp på disken.",
+    "noScan": "Välj mapparna där filer med samma innehåll ska sökas.",
+    "noDuplicates": "Inga dubblettfiler hittades.",
+    "listing": "Listar filer: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Sökningen är klar. {0} dubblettfiler hittades.",
+    "scanCancelled": "Sökningen avbröts.",
+    "scanFailed": "Sökningen stoppades: {0}",
+    "confirmDelete": "Ta bort {0} extra kopior?\n{1}",
+    "nothingToDelete": "Välj de extra kopior som ska tas bort.",
+    "keptLastCopy": "Minst en kopia av varje fil behölls.",
+    "deleteDone": "Borttagningen är klar. {0} filer togs bort.",
+    "deleteIncomplete": "Vissa filer kunde inte tas bort.",
+    "errorTitle": "Lika filer",
+    "showFailed": "Filen kunde inte visas i Utforskaren. {0}",
+    "previewFailed": "Filen kunde inte öppnas. {0}",
+    "busy": "Vänta tills sökningen är klar.",
+    "notRunning": "Ingen sökning pågår.",
+    "groupGone": "Den här gruppen är inte längre en uppsättning dubblettfiler.",
+    "moreItems": "Visar {0} objekt. {1} till finns inte i listan.",
+    "searchTitle": "Söker efter dubblettfiler",
+    "listingOperation": "Listar filer",
+    "hashOperation": "Beräknar SHA-256 och SHA-512",
+    "matchingOperation": "Jämför hashvärden",
+    "folderHint": "Välj en mapp för att söka dubbletter i den. Välj en andra mapp för att jämföra de två mapparna.",
+    "firstFolder": "Mapp",
+    "secondFolder": "Andra mappen",
+    "browse": "Bläddra...",
+    "ok": "OK",
+    "cancel": "Avbryt",
+    "needFolder": "Välj en mapp på disken.",
+    "sameFolder": "De två mapparna är samma mapp.",
+    "protectedRead": "Läser skyddade filer",
+    "protectedSkipped": "Skyddade filer utelämnades.",
+    "lockedFiles": "Vissa filer används: {0}"
+  }
+}

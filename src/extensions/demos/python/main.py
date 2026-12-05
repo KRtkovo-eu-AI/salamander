@@ -1,3 +1,5 @@
+# | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Demonstrate hidden-status native operation progress. | The demo exercises the shared per-session option instead of implying copied bytes. | | openrouter/openai/gpt-6-luna-pro |
 from pathlib import Path
 import time
 
@@ -60,10 +62,15 @@ if handler in ("inspectDemoMachine", "toggleDemoMachine"):
 
 if handler == "run":
     Salamander.ui.notify("CPython extension package is running through Salamatrix.", "Salamatrix Python Demo", 2500)
-    progress = Salamander.ui.progress("Salamatrix Python Progress Demo", 5)
+    progress = Salamander.ui.operation_progress(
+        "Salamatrix Python Progress Demo", show_status=False)
     try:
         for step in range(1, 6):
-            progress.update(step, text=f"Step {step} of 5")
+            while progress.is_paused():
+                time.sleep(0.05)
+            if progress.is_cancelled():
+                break
+            progress.update("demo-file.dat", step, 5, step, 5, "Scanning")
             time.sleep(0.15)
             if progress.is_cancelled():
                 break

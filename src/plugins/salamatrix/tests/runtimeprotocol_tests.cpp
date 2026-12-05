@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Verify checksum metadata in both complete and focused API descriptions. | Runtimes and AI consumers need the shared service and its files.read capability documented. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-03 | Verify operation progress in the focused UI slice. | AI callers must learn the new default without losing existing UI slice fields. | | openrouter/openai/gpt-6-luna-pro |
 
 #include <cstdio>
 
@@ -614,14 +617,34 @@ void TestAssistantService()
     Check(strstr(service.GetApiDescription(), "Salamander.runtimes") != NULL &&
               strstr(service.GetApiDescription(), "\"list\"") != NULL,
           "assistant API description advertises runtime discovery");
+    Check(strstr(service.GetApiDescription(), "Salamander.checksum") != NULL &&
+              strstr(service.GetApiDescription(),
+                     "\"capabilityValues\":[\"panels.read\",\"panels.write\","
+                     "\"ui.dialogs\",\"commands\",\"file-operations\","
+                     "\"files.read\"") != NULL,
+          "complete assistant API description advertises checksum and read capability");
     const char* uiSlice = service.GetApiDescriptionSlice("ui");
     Check(uiSlice != NULL && strstr(uiSlice, "\"topic\":\"ui\"") != NULL &&
-              strstr(uiSlice, "dialog.validation") != NULL &&
+               strstr(uiSlice, "operationProgress") != NULL &&
+               strstr(uiSlice, "showStatus=true") != NULL &&
+               strstr(uiSlice, "status?") != NULL &&
+               strstr(uiSlice, "current operation instead of transfer metrics") != NULL &&
+               strstr(uiSlice, "dialog.validation") != NULL &&
               strstr(uiSlice, "statictext") != NULL &&
               strstr(uiSlice, "toolbarheader") != NULL &&
               strstr(uiSlice, "styleFlags") != NULL &&
               strstr(uiSlice, "buttonMask") != NULL,
-          "assistant API description exposes a focused UI slice");
+           "assistant API description exposes a focused UI slice");
+    const char* checksumSlice = service.GetApiDescriptionSlice("checksum");
+    Check(checksumSlice != NULL && strstr(checksumSlice, "Salamander.checksum") != NULL &&
+              strstr(checksumSlice, "files.read") != NULL &&
+              strstr(checksumSlice, "hashFile") != NULL &&
+              strstr(checksumSlice, "SHA512") != NULL &&
+              strstr(checksumSlice, "worker thread") != NULL &&
+              strstr(checksumSlice, "createHasher") != NULL &&
+              strstr(checksumSlice, "hashFileWithSession") != NULL &&
+              strstr(checksumSlice, "native fallback supports SHA256 and SHA512") != NULL,
+           "assistant API description exposes the optional Checksum service and fallback");
     const char* uiOptionsSlice = service.GetApiDescriptionSlice("uiOptions");
     Check(uiOptionsSlice != NULL && strstr(uiOptionsSlice, "keepOpen") != NULL &&
               strstr(uiOptionsSlice, "filter") != NULL &&

@@ -1,0 +1,78 @@
+{
+  "name": "同一ファイル",
+  "description": "内容が同じファイルを探し、余分なコピーを削除できます。",
+  "commands": {
+    "SameFiles.open": "同一ファイルを開く"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "重複ファイル",
+      "columns": {
+        "size": {
+          "name": "サイズ",
+          "description": "1つのコピーの長さ"
+        },
+        "copies": {
+          "name": "コピー",
+          "description": "内容が同じファイルの数"
+        },
+        "path": {
+          "name": "パス",
+          "description": "ファイルがあるフォルダー"
+        },
+        "hash": {
+          "name": "ハッシュ",
+          "description": "ファイル内容の SHA-256"
+        }
+      },
+      "actions": {
+        "scanFolder": "フォルダーを選択...",
+        "scanOther": "もう一方のパネルを検索",
+        "stopScan": "検索を停止",
+        "eraseResults": "結果を消去",
+        "showLocation": "エクスプローラーで表示",
+        "preview": "プレビュー",
+        "deleteDuplicates": "削除"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "検索するフォルダーを選択してください",
+    "alreadyRunning": "検索はすでに実行中です。",
+    "notAFolder": "もう一方のパネルはディスク上のフォルダーを表示していません。",
+    "noScan": "同じ内容のファイルを探すフォルダーを選んでください。",
+    "noDuplicates": "重複ファイルは見つかりませんでした。",
+    "listing": "ファイルを列挙しています: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "検索が完了しました。重複ファイルが {0} 個見つかりました。",
+    "scanCancelled": "検索は取り消されました。",
+    "scanFailed": "検索が停止しました: {0}",
+    "confirmDelete": "余分なコピー {0} 個を削除しますか?\n{1}",
+    "nothingToDelete": "削除する余分なコピーを選んでください。",
+    "keptLastCopy": "各ファイルのコピーが少なくとも 1 つ残されました。",
+    "deleteDone": "削除が完了しました。{0} 個のファイルを削除しました。",
+    "deleteIncomplete": "一部のファイルを削除できませんでした。",
+    "errorTitle": "同一ファイル",
+    "showFailed": "エクスプローラーでファイルを表示できませんでした。{0}",
+    "previewFailed": "ファイルを開けませんでした。{0}",
+    "busy": "検索が終わるまで待ってください。",
+    "notRunning": "実行中の検索はありません。",
+    "groupGone": "このグループは、もう重複ファイルの集まりではありません。",
+    "moreItems": "{0} 項目を表示しています。ほかの {1} 項目は一覧にありません。",
+    "searchTitle": "重複ファイルを検索しています",
+    "listingOperation": "ファイルを一覧表示中",
+    "hashOperation": "SHA-256 と SHA-512 を計算中",
+    "matchingOperation": "ハッシュを比較中",
+    "folderHint": "1つのフォルダーを選ぶと、その中の重複ファイルを探します。2つ目も選ぶと、2つのフォルダーの内容を比較します。",
+    "firstFolder": "フォルダー",
+    "secondFolder": "2つ目のフォルダー",
+    "browse": "参照...",
+    "ok": "OK",
+    "cancel": "キャンセル",
+    "needFolder": "ディスク上のフォルダーを選んでください。",
+    "sameFolder": "2つのフォルダーは同じです。",
+    "protectedRead": "保護されたファイルを読み取り中",
+    "protectedSkipped": "保護されたファイルは除外されました。",
+    "lockedFiles": "使用中のファイルがあります: {0}"
+  }
+}

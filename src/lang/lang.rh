@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Reserve control IDs for the custom tab-button height row. | Keep the new localized input and dp suffix addressable. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Reserve the panel tooltip thumbnail control identifier. | Make the new Appearance option addressable by localized resources. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Reserve the interrupted-operation checkbox identifier. | File Operations can address the recovery option. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Reserve the WSL Drive Bar checkbox identifier. | The Change Drive page can address the new option. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
@@ -790,6 +791,9 @@
 #define IDC_TABS_MAXWIDTH_UNITS         2696
 #define IDC_TABS_ALIGN_LABEL            2697
 #define IDC_TABS_ALIGN                  2698
+#define IDC_TABS_HEIGHT_LABEL           2711
+#define IDC_TABS_HEIGHT                 2712
+#define IDC_TABS_HEIGHT_UNITS           2713
 #define IDC_TABS_ACTIVEBORDER           2699
 #define IDC_TABS_ACTIVEBORDER_COLOR     2710
 #define IDC_TABS_CLOSEBUTTONACTIVE      2707

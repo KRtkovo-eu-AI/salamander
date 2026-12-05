@@ -2,6 +2,10 @@
 -- SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 -- SPDX-License-Identifier: GPL-2.0-or-later
 -- | Date | Summary | Reason | Ticket | Model |
+-- | 2026-12-03 | Expose reusable checksum hasher sessions to Lua extensions. | Same Files can hash many candidates without reloading the native provider. | | openai/gpt-6-luna-pro |
+-- | 2026-12-03 | Allow operation progress to hide transfer-only status text. | Lua exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
+-- | 2026-12-03 | Expose the file-operation progress dialog. | Lua extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
+-- | 2026-12-03 | Expose protected reads and file locks. | Lua extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 -- | 2026-12-03 | Update and remove file-system rows by id. | Lua listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 -- | 2026-12-02 | Expose path file operations and icon lookup. | Lua extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 -- | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
@@ -478,6 +482,79 @@ function file_operations.create_directory_path(path)
     return host_call("salamander.fileOperations.createDirectoryPath",
         {path = tostring(path)})
 end
+local files = {}
+function files.locks(path)
+    return host_call("salamander.files.locks", {path = tostring(path)})
+end
+function files.begin_elevated_read(roots)
+    local list = json_array()
+    if type(roots) == "string" then
+        list[1] = roots
+    elseif type(roots) == "table" then
+        local index = 1
+        for _, root in pairs(roots) do
+            list[index] = tostring(root)
+            index = index + 1
+        end
+    end
+    return host_call("salamander.files.beginElevatedRead", {roots = list})
+end
+function files.end_elevated_read()
+    return host_call("salamander.files.endElevatedRead", {})
+end
+function files.list(path, offset, limit)
+    return host_call("salamander.files.list", {
+        path = tostring(path),
+        offset = tonumber(offset) or 0,
+        limit = tonumber(limit) or 100
+    })
+end
+function files.hash(path)
+    return host_call("salamander.files.hash", {path = tostring(path)})
+end
+local checksum = {}
+function checksum.algorithms()
+    return host_call("salamander.checksum.algorithms", {})
+end
+function checksum.hash_file(path, algorithms, options)
+    options = options or {}
+    local values = {}
+    if type(algorithms) == "string" then
+        values[1] = algorithms
+    elseif type(algorithms) == "table" then
+        for _, name in ipairs(algorithms) do values[#values + 1] = tostring(name) end
+    else
+        values[1] = "SHA256"
+    end
+    local arguments = {path = tostring(path), algorithms = values}
+    for _, key in ipairs({"operation", "status", "target", "totalDone", "totalSize", "cancelPath", "cancelStorageKey"}) do
+        if options[key] ~= nil then arguments[key] = options[key] end
+    end
+    return host_call("salamander.checksum.hashFile", arguments)
+end
+function checksum.create_hasher(algorithms)
+    local values = {}
+    if type(algorithms) == "string" then
+        values[1] = algorithms
+    elseif type(algorithms) == "table" then
+        for _, name in ipairs(algorithms) do values[#values + 1] = tostring(name) end
+    else
+        values[1] = "SHA256"
+    end
+    local response = host_call("salamander.checksum.createHasher", {algorithms = values})
+    return tostring(response.hasherId)
+end
+function checksum.hash_file_with_session(hasher_id, path, options)
+    options = options or {}
+    local arguments = {hasherId = tostring(hasher_id), path = tostring(path)}
+    for _, key in ipairs({"operation", "status", "target", "totalDone", "totalSize", "cancelPath", "cancelStorageKey"}) do
+        if options[key] ~= nil then arguments[key] = options[key] end
+    end
+    return host_call("salamander.checksum.hashFileWithSession", arguments)
+end
+function checksum.destroy_hasher(hasher_id)
+    host_call("salamander.checksum.destroyHasher", {hasherId = tostring(hasher_id)})
+end
 local icons = {}
 function icons.lookup(paths, size, fallback)
     local payload = {size = tonumber(size) or 16, fallback = fallback ~= false}
@@ -730,6 +807,39 @@ function ui.progress(title, total, options)
     return progress
 end
 
+function ui.operation_progress(title, show_status)
+    local created = host_call("salamander.ui.operationProgress.create", {
+        title = title or "Salamatrix",
+        showStatus = show_status ~= false
+    })
+    local progress = {id = created.progressId, closed = false}
+    function progress.update(source, options)
+        options = options or {}
+        return host_call("salamander.ui.operationProgress.update", {
+            progressId = progress.id, source = source or "",
+            fileDone = options.file_done or 0, fileTotal = options.file_total or 0,
+            totalDone = options.total_done or 0, totalSize = options.total_size or 0,
+            operation = options.operation or "", preposition = options.preposition or "",
+            target = options.target or "", status = options.status or ""
+        }).continued
+    end
+    function progress.is_paused()
+        return host_call("salamander.ui.operationProgress.paused",
+            {progressId = progress.id}).paused
+    end
+    function progress.is_cancelled()
+        return host_call("salamander.ui.operationProgress.cancelled",
+            {progressId = progress.id}).cancelled
+    end
+    function progress.close()
+        if not progress.closed then
+            host_call("salamander.ui.operationProgress.close", {progressId = progress.id})
+            progress.closed = true
+        end
+    end
+    return progress
+end
+
 function ui.dialog(title, width, height, resizable)
     local created = host_call("salamander.ui.dialog.create", {
         title = title or "Salamander", width = width or 320,
@@ -915,6 +1025,8 @@ Salamander = {
     commands = commands,
     storage = storage,
     file_operations = file_operations,
+    files = files,
+    checksum = checksum,
     icons = icons,
     file_system = file_system,
     sides = sides,

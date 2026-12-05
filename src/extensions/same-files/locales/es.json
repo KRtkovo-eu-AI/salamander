@@ -1,0 +1,78 @@
+{
+  "name": "Archivos iguales",
+  "description": "Busca archivos con el mismo contenido y puede borrar las copias de más.",
+  "commands": {
+    "SameFiles.open": "Abrir archivos iguales"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Archivos duplicados",
+      "columns": {
+        "size": {
+          "name": "Tamaño",
+          "description": "Longitud de una copia"
+        },
+        "copies": {
+          "name": "Copias",
+          "description": "Número de archivos con el mismo contenido"
+        },
+        "path": {
+          "name": "Ruta",
+          "description": "Carpeta que contiene el archivo"
+        },
+        "hash": {
+          "name": "Hash",
+          "description": "SHA-256 del contenido del archivo"
+        }
+      },
+      "actions": {
+        "scanFolder": "Elegir carpetas...",
+        "scanOther": "Examinar el otro panel",
+        "stopScan": "Detener la búsqueda",
+        "eraseResults": "Borrar resultados",
+        "showLocation": "Mostrar en el Explorador",
+        "preview": "Vista previa",
+        "deleteDuplicates": "Eliminar"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Seleccione la carpeta que se va a examinar",
+    "alreadyRunning": "Ya hay una búsqueda en curso.",
+    "notAFolder": "El otro panel no muestra una carpeta del disco.",
+    "noScan": "Elija las carpetas en las que buscar archivos con el mismo contenido.",
+    "noDuplicates": "No se encontraron archivos duplicados.",
+    "listing": "Listando archivos: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Búsqueda completa. Se encontraron {0} archivos duplicados.",
+    "scanCancelled": "La búsqueda se canceló.",
+    "scanFailed": "La búsqueda se detuvo: {0}",
+    "confirmDelete": "¿Eliminar {0} copias de más?\n{1}",
+    "nothingToDelete": "Seleccione las copias de más que se eliminarán.",
+    "keptLastCopy": "Se conservó al menos una copia de cada archivo.",
+    "deleteDone": "Eliminación completa. Se eliminaron {0} archivos.",
+    "deleteIncomplete": "No se pudieron eliminar algunos archivos.",
+    "errorTitle": "Archivos iguales",
+    "showFailed": "No se pudo mostrar el archivo en el Explorador. {0}",
+    "previewFailed": "No se pudo abrir el archivo. {0}",
+    "busy": "Espere a que termine la búsqueda.",
+    "notRunning": "No hay ninguna búsqueda en curso.",
+    "groupGone": "Este grupo ya no es un conjunto de archivos duplicados.",
+    "moreItems": "Se muestran {0} elementos. {1} más no están en la lista.",
+    "searchTitle": "Buscando archivos duplicados",
+    "listingOperation": "Enumerando archivos",
+    "hashOperation": "Calculando SHA-256 y SHA-512",
+    "matchingOperation": "Comparando hashes",
+    "folderHint": "Elija una carpeta para buscar duplicados dentro de ella. Elija una segunda carpeta para comparar las dos.",
+    "firstFolder": "Carpeta",
+    "secondFolder": "Segunda carpeta",
+    "browse": "Examinar...",
+    "ok": "Aceptar",
+    "cancel": "Cancelar",
+    "needFolder": "Elija una carpeta del disco.",
+    "sameFolder": "Las dos carpetas son la misma.",
+    "protectedRead": "Leyendo archivos protegidos",
+    "protectedSkipped": "Se omitieron los archivos protegidos.",
+    "lockedFiles": "Algunos archivos están en uso: {0}"
+  }
+}

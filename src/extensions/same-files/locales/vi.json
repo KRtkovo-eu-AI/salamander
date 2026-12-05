@@ -1,0 +1,78 @@
+{
+  "name": "Tệp trùng nhau",
+  "description": "Tìm các tệp có cùng nội dung và có thể xóa các bản sao thừa.",
+  "commands": {
+    "SameFiles.open": "Mở tệp trùng nhau"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Tệp trùng lặp",
+      "columns": {
+        "size": {
+          "name": "Kích thước",
+          "description": "Độ dài của một bản sao"
+        },
+        "copies": {
+          "name": "Bản sao",
+          "description": "Số tệp có cùng nội dung"
+        },
+        "path": {
+          "name": "Đường dẫn",
+          "description": "Thư mục chứa tệp"
+        },
+        "hash": {
+          "name": "Hàm băm",
+          "description": "SHA-256 của nội dung tệp"
+        }
+      },
+      "actions": {
+        "scanFolder": "Chọn thư mục...",
+        "scanOther": "Quét bảng điều khiển kia",
+        "stopScan": "Dừng tìm kiếm",
+        "eraseResults": "Xóa kết quả",
+        "showLocation": "Hiện trong Explorer",
+        "preview": "Xem trước",
+        "deleteDuplicates": "Xóa"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Chọn thư mục cần quét",
+    "alreadyRunning": "Một lượt tìm kiếm đang chạy.",
+    "notAFolder": "Panel còn lại không hiển thị thư mục trên đĩa.",
+    "noScan": "Hãy chọn các thư mục để tìm tệp có cùng nội dung.",
+    "noDuplicates": "Không tìm thấy tệp trùng lặp.",
+    "listing": "Đang liệt kê tệp: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Tìm kiếm hoàn tất. Đã tìm thấy {0} tệp trùng lặp.",
+    "scanCancelled": "Tìm kiếm đã bị hủy.",
+    "scanFailed": "Tìm kiếm đã dừng: {0}",
+    "confirmDelete": "Xóa {0} bản sao thừa?\n{1}",
+    "nothingToDelete": "Chọn các bản sao thừa sẽ xóa.",
+    "keptLastCopy": "Mỗi tệp được giữ lại ít nhất một bản sao.",
+    "deleteDone": "Xóa hoàn tất. Đã xóa {0} tệp.",
+    "deleteIncomplete": "Không xóa được một số tệp.",
+    "errorTitle": "Tệp trùng nhau",
+    "showFailed": "Không thể hiện tệp trong Explorer. {0}",
+    "previewFailed": "Không thể mở tệp. {0}",
+    "busy": "Hãy đợi cho đến khi tìm kiếm kết thúc.",
+    "notRunning": "Không có lượt tìm kiếm nào đang chạy.",
+    "groupGone": "Nhóm này không còn là một tập tệp trùng lặp.",
+    "moreItems": "Đang hiện {0} mục. {1} mục nữa không có trong danh sách.",
+    "searchTitle": "Đang tìm tệp trùng lặp",
+    "listingOperation": "Đang liệt kê tệp",
+    "hashOperation": "Đang tính SHA-256 và SHA-512",
+    "matchingOperation": "Đang so sánh mã băm",
+    "folderHint": "Chọn một thư mục để tìm các tệp trùng nhau bên trong nó. Chọn thêm thư mục thứ hai để so sánh hai thư mục.",
+    "firstFolder": "Thư mục",
+    "secondFolder": "Thư mục thứ hai",
+    "browse": "Duyệt...",
+    "ok": "OK",
+    "cancel": "Hủy",
+    "needFolder": "Hãy chọn một thư mục trên đĩa.",
+    "sameFolder": "Hai thư mục này là một.",
+    "protectedRead": "Đang đọc các tệp được bảo vệ",
+    "protectedSkipped": "Các tệp được bảo vệ đã bị bỏ qua.",
+    "lockedFiles": "Một số tệp đang được dùng: {0}"
+  }
+}

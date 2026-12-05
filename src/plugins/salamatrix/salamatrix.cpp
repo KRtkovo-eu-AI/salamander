@@ -340,6 +340,12 @@ BOOL WINAPI CPluginInterface::Release(HWND parent, BOOL force)
     return TRUE;
 }
 
+void WINAPI CPluginInterface::ReleasePluginDataInterface(
+    CPluginDataInterfaceAbstract* pluginData)
+{
+    Salamatrix::Packages::ReleaseSalamatrixFileSystemPluginData(pluginData);
+}
+
 CPluginInterfaceForMenuExtAbstract* WINAPI CPluginInterface::GetInterfaceForMenuExt()
 {
     return SalamatrixPackages != NULL ? SalamatrixPackages->GetMenuExtension() : NULL;

@@ -1,0 +1,78 @@
+{
+  "name": "Rovnaké súbory",
+  "description": "Nájde súbory s rovnakým obsahom a môže zmazať kópie navyše.",
+  "commands": {
+    "SameFiles.open": "Otvoriť rovnaké súbory"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Duplicitné súbory",
+      "columns": {
+        "size": {
+          "name": "Veľkosť",
+          "description": "Dĺžka jednej kópie"
+        },
+        "copies": {
+          "name": "Kópie",
+          "description": "Počet súborov s rovnakým obsahom"
+        },
+        "path": {
+          "name": "Cesta",
+          "description": "Priečinok, v ktorom je súbor"
+        },
+        "hash": {
+          "name": "Odtlačok",
+          "description": "SHA-256 obsahu súboru"
+        }
+      },
+      "actions": {
+        "scanFolder": "Vybrať priečinky...",
+        "scanOther": "Prehľadať druhý panel",
+        "stopScan": "Zastaviť hľadanie",
+        "eraseResults": "Vymazať výsledky",
+        "showLocation": "Zobraziť v Prieskumníkovi",
+        "preview": "Náhľad",
+        "deleteDuplicates": "Zmazať"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Vyberte priečinok na prehľadávanie",
+    "alreadyRunning": "Hľadanie už prebieha.",
+    "notAFolder": "Druhý panel nezobrazuje priečinok na disku.",
+    "noScan": "Vyberte priečinky, v ktorých sa majú hľadať súbory s rovnakým obsahom.",
+    "noDuplicates": "Nenašli sa žiadne duplicitné súbory.",
+    "listing": "Prechádzanie súborov: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Hľadanie je hotové. Nájdených {0} duplicitných súborov.",
+    "scanCancelled": "Hľadanie bolo zrušené.",
+    "scanFailed": "Hľadanie sa zastavilo: {0}",
+    "confirmDelete": "Zmazať {0} kópií navyše?\n{1}",
+    "nothingToDelete": "Vyberte kópie navyše, ktoré sa majú zmazať.",
+    "keptLastCopy": "Z každého súboru zostala aspoň jedna kópia.",
+    "deleteDone": "Mazanie je hotové. Zmazaných {0} súborov.",
+    "deleteIncomplete": "Niektoré súbory sa nepodarilo zmazať.",
+    "errorTitle": "Rovnaké súbory",
+    "showFailed": "Súbor sa nepodarilo zobraziť v Prieskumníkovi. {0}",
+    "previewFailed": "Súbor sa nepodarilo otvoriť. {0}",
+    "busy": "Počkajte, kým sa hľadanie skončí.",
+    "notRunning": "Žiadne hľadanie neprebieha.",
+    "groupGone": "Táto skupina už nie je sada duplicitných súborov.",
+    "moreItems": "Zobrazených {0} položiek. Ďalších {1} nie je v zozname.",
+    "searchTitle": "Hľadanie duplicitných súborov",
+    "listingOperation": "Zobrazovanie súborov",
+    "hashOperation": "Počítanie hashov SHA-256 a SHA-512",
+    "matchingOperation": "Porovnávanie hashov",
+    "folderHint": "Vyberte jeden priečinok na hľadanie duplicít v ňom. Druhý priečinok vyberte, keď chcete porovnať obsah dvoch priečinkov.",
+    "firstFolder": "Priečinok",
+    "secondFolder": "Druhý priečinok",
+    "browse": "Prehľadávať...",
+    "ok": "OK",
+    "cancel": "Zrušiť",
+    "needFolder": "Vyberte priečinok na disku.",
+    "sameFolder": "Oba priečinky sú ten istý.",
+    "protectedRead": "Čítanie chránených súborov",
+    "protectedSkipped": "Chránené súbory boli vynechané.",
+    "lockedFiles": "Niektoré súbory sa používajú: {0}"
+  }
+}

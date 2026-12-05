@@ -1,0 +1,78 @@
+{
+  "name": "相同文件",
+  "description": "查找内容相同的文件，并可以删除多余的副本。",
+  "commands": {
+    "SameFiles.open": "打开相同文件"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "重复文件",
+      "columns": {
+        "size": {
+          "name": "大小",
+          "description": "一个副本的长度"
+        },
+        "copies": {
+          "name": "副本",
+          "description": "内容相同的文件数"
+        },
+        "path": {
+          "name": "路径",
+          "description": "包含该文件的文件夹"
+        },
+        "hash": {
+          "name": "哈希",
+          "description": "文件内容的 SHA-256"
+        }
+      },
+      "actions": {
+        "scanFolder": "选择文件夹...",
+        "scanOther": "扫描另一面板",
+        "stopScan": "停止搜索",
+        "eraseResults": "清除结果",
+        "showLocation": "在资源管理器中显示",
+        "preview": "预览",
+        "deleteDuplicates": "删除"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "选择要搜索的文件夹",
+    "alreadyRunning": "搜索已在进行。",
+    "notAFolder": "另一个面板没有显示磁盘上的文件夹。",
+    "noScan": "请选择要在其中查找内容相同的文件的文件夹。",
+    "noDuplicates": "没有找到重复文件。",
+    "listing": "正在列出文件: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "搜索完成。找到 {0} 个重复文件。",
+    "scanCancelled": "搜索已取消。",
+    "scanFailed": "搜索已停止: {0}",
+    "confirmDelete": "删除 {0} 个多余副本?\n{1}",
+    "nothingToDelete": "选择要删除的多余副本。",
+    "keptLastCopy": "每个文件都至少保留了一个副本。",
+    "deleteDone": "删除完成。已删除 {0} 个文件。",
+    "deleteIncomplete": "有些文件无法删除。",
+    "errorTitle": "相同文件",
+    "showFailed": "无法在资源管理器中显示该文件。{0}",
+    "previewFailed": "无法打开该文件。{0}",
+    "busy": "请等待搜索结束。",
+    "notRunning": "没有正在进行的搜索。",
+    "groupGone": "这个分组不再是一组重复文件。",
+    "moreItems": "正在显示 {0} 项。另有 {1} 项未列出。",
+    "searchTitle": "正在搜索重复文件",
+    "listingOperation": "正在列出文件",
+    "hashOperation": "正在计算 SHA-256 和 SHA-512",
+    "matchingOperation": "正在比较哈希值",
+    "folderHint": "选择一个文件夹，即在其中查找重复文件。再选择第二个文件夹，则比较这两个文件夹的内容。",
+    "firstFolder": "文件夹",
+    "secondFolder": "第二个文件夹",
+    "browse": "浏览...",
+    "ok": "确定",
+    "cancel": "取消",
+    "needFolder": "请选择磁盘上的文件夹。",
+    "sameFolder": "两个文件夹是同一个。",
+    "protectedRead": "正在读取受保护的文件",
+    "protectedSkipped": "已跳过受保护的文件。",
+    "lockedFiles": "某些文件正在使用: {0}"
+  }
+}

@@ -2,6 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Refresh queued filesystem actions after completion. | The originating panel must list persisted results after the worker returns. | | OpenAI GPT-6 Luna Pro |
+// | 2026-12-03 | Own a reusable checksum hasher per extension package. | Same Files can keep native hashing resources warm across candidates. | | openai/gpt-6-luna-pro |
+// | 2026-12-03 | Accept PNG data on file-system rows. | Extensions can display icons returned by Salamatrix.icons.lookup. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Publish file-system rows while the listing handler is still running. | A large folder stayed blank until the worker returned every item at once. | | Grok 4.7 |
 // | 2026-11-27 | Declare the Salamatrix Change Drive submenu builder. | Expose the manifest-backed union to the real Change Drive cascade. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-06 | Remember ViewFile placement for ui.viewer.open. | JSON Viewer chrome must not depend on the script round-tripping geometry. |  | Composer |
@@ -28,6 +31,11 @@ namespace Salamatrix
 namespace Packages
 {
 
+class PackageManager;
+
+void ReleaseSalamatrixFileSystemPluginData(
+    CPluginDataInterfaceAbstract* pluginData);
+
 class PackageManager
 {
 private:
@@ -38,6 +46,7 @@ private:
     class OpenFileSystem;
     class ExecutionGuard;
     struct FileSystemActionTask;
+    struct FileSystemActionRefreshRequest;
 
     CSalamanderGeneralAbstract* General;
     Runtime::IRuntimeService* Runtimes;
@@ -97,6 +106,7 @@ public:
         std::string Name;
         std::string Icon;
         std::string IconDark;
+        std::string IconPng;
         std::string FileIcon;
         std::string CompactName;
         std::vector<std::string> ColumnValues;
@@ -149,6 +159,7 @@ private:
         int moveDelta);
     static DWORD WINAPI PumpThreadProc(void* context);
     static DWORD WINAPI FileSystemActionThreadProc(void* context);
+    static BOOL WINAPI FileSystemActionRefreshOnMainThread(void* context);
     static BOOL WINAPI HostDispatch(
         void* context,
         Runtime::Protocol::MessageType type,
@@ -195,6 +206,7 @@ private:
     void CancelFileSystemListingForShutdown(const std::string& packageId);
     void StopSession(Package* package);
     void ReleaseProgress(Package* package);
+    void ReleaseChecksumHasher(Package* package);
     void ReleaseDialogs(Package* package);
     void ReleaseEventSubscriptions(Package* package);
     BOOL ExecuteCommand(
@@ -227,7 +239,9 @@ private:
         const std::string& packageId,
         const std::string& fileSystemId,
         const std::string& actionId,
+        BOOL refreshAfterAction,
         const char* invocationJson);
+    void RefreshFileSystemActionPanel(const FileSystemActionTask* task);
     void RegisterToolbarButtons();
     void UnregisterToolbarButtons();
     BOOL BuildChangeDriveMenu(CGUIMenuPopupAbstract* menu, DWORD eventMask,

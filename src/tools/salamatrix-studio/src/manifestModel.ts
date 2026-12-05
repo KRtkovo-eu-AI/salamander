@@ -25,6 +25,7 @@ export interface ExtensionFileSystemAction {
   id: string;
   title: string;
   handler: string;
+  cancelStorageKey?: string;
   default?: boolean;
 }
 

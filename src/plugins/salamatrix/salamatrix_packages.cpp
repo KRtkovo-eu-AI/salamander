@@ -2,6 +2,13 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Refresh queued file-system actions after completion. | Final scan storage writes must finish before the panel's list handler runs. | | OpenAI GPT-6 Luna Pro |
+// | 2026-12-05 | Show file-system cancellation only while queued work is active. | Keep Stop search out of the panel menu when its scan is not running. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-03 | Reuse one checksum hasher across Same Files candidates. | Repeated provider setup, buffer allocation, and PowerShell dispatch dominated scans with many same-size files. | | openai/gpt-6-luna-pro |
+// | 2026-12-03 | Remove duplicate checksum dispatch and validate fallback file paths. | Keep the hash API single-entry and make its native provider handle relative and changing files consistently. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-03 | Render PNG row icons and configure progress status per session. | SMX icons display on file-system rows and scans can hide transfer-only text. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-03 | Dispatch the file-operation progress dialog. | An extension scan can use the copy dialog without the unpack progress window. | | Grok 4.7 |
+// | 2026-12-03 | Keep the file progress dialog alive during an extension action. | A search can report progress on the UI thread and read protected files through the host. | | Grok 4.7 |
 // | 2026-12-03 | Offer file-system actions on empty panel space. | A right-click past the rows had no menu, so Open KillerScan was unreachable. | | Grok 4.7 |
 // | 2026-12-03 | Accept delete and disk import when a manifest asks for them. | Windows Fonts can install a dropped font and uninstall with its own Yes/No dialog. | | Grok 4.7 |
 // | 2026-12-03 | Update listed file-system rows in place. | A refresh replaces changed rows and adds or removes only the difference. | | Grok 4.7 |
@@ -26,11 +33,15 @@
 #include "salamatrix_settings.h"
 #include "../shared/salamatrix_thread_join.h"
 #include "../shared/webviewviewer/native_viewer.h"
+#include "../checksum/checksum_service.h"
 #include "../../darkmode.h"
 
 #include <algorithm>
+#include <bcrypt.h>
 #include <memory>
 #include <sstream>
+
+#pragma comment(lib, "bcrypt.lib")
 
 #ifndef DROPEFFECT_COPY
 #define DROPEFFECT_COPY 1
@@ -248,8 +259,12 @@ static const char* RuntimeCapabilityForMethod(const std::string& method)
         return "commands";
     if (StartsWith(method, "salamander.icons."))
         return "icons";
+    if (StartsWith(method, "salamander.checksum."))
+        return "files.read";
     if (StartsWith(method, "salamander.fileOperations."))
         return "file-operations";
+    if (StartsWith(method, "salamander.files."))
+        return "files.read";
     if (StartsWith(method, "salamander.storage."))
         return "storage";
     if (StartsWith(method, "salamander.events."))
@@ -572,6 +587,61 @@ static std::string Base64Encode(const std::vector<unsigned char>& input)
     return output;
 }
 
+static int SalamatrixBase64Value(unsigned char value)
+{
+    if (value >= 'A' && value <= 'Z')
+        return value - 'A';
+    if (value >= 'a' && value <= 'z')
+        return value - 'a' + 26;
+    if (value >= '0' && value <= '9')
+        return value - '0' + 52;
+    if (value == '+')
+        return 62;
+    if (value == '/')
+        return 63;
+    return -1;
+}
+
+static BOOL SalamatrixBase64Decode(
+    const std::string& input, std::vector<unsigned char>* output)
+{
+    if (output == NULL || input.empty() || input.size() > 131068 ||
+        (input.size() % 4) != 0)
+        return FALSE;
+    output->clear();
+    output->reserve((input.size() / 4) * 3);
+    for (size_t index = 0; index < input.size(); index += 4)
+    {
+        const bool lastBlock = index + 4 == input.size();
+        const bool padThird = input[index + 2] == '=';
+        const bool padFourth = input[index + 3] == '=';
+        const int first = SalamatrixBase64Value(
+            static_cast<unsigned char>(input[index]));
+        const int second = SalamatrixBase64Value(
+            static_cast<unsigned char>(input[index + 1]));
+        const int third = padThird ? 0 : SalamatrixBase64Value(
+            static_cast<unsigned char>(input[index + 2]));
+        const int fourth = padFourth ? 0 : SalamatrixBase64Value(
+            static_cast<unsigned char>(input[index + 3]));
+        if (first < 0 || second < 0 || third < 0 || fourth < 0 ||
+            (padThird && (!padFourth || !lastBlock || (second & 0x0f) != 0)) ||
+            (padFourth && (!lastBlock || (!padThird && (third & 0x03) != 0)))
+            )
+            return FALSE;
+        const unsigned int value =
+            (static_cast<unsigned int>(first) << 18) |
+            (static_cast<unsigned int>(second) << 12) |
+            (static_cast<unsigned int>(third) << 6) |
+            static_cast<unsigned int>(fourth);
+        output->push_back(static_cast<unsigned char>((value >> 16) & 0xff));
+        if (!padThird)
+            output->push_back(static_cast<unsigned char>((value >> 8) & 0xff));
+        if (!padFourth)
+            output->push_back(static_cast<unsigned char>(value & 0xff));
+    }
+    return !output->empty();
+}
+
 static std::string SerializeWindowIcon(HICON icon)
 {
     if (icon == NULL)
@@ -776,6 +846,11 @@ struct PackageManager::Package
     CSalamanderForOperationsAbstract* Operations;
     UI::IProgressDialog* Progress;
     ULONGLONG ProgressId;
+    void* OperationProgress;
+    ULONGLONG OperationProgressId;
+    HMODULE ChecksumHasherModule;
+    void* ChecksumHasher;
+    ULONGLONG ChecksumHasherId;
     struct RuntimeDialog
     {
         Package* Owner;
@@ -817,6 +892,11 @@ struct PackageManager::Package
           Operations(NULL),
           Progress(NULL),
           ProgressId(0),
+          OperationProgress(NULL),
+          OperationProgressId(0),
+          ChecksumHasherModule(NULL),
+          ChecksumHasher(NULL),
+          ChecksumHasherId(0),
           NextDialogId(1),
           CommandsChanged(FALSE),
           Session(NULL),
@@ -861,10 +941,19 @@ struct PackageManager::FileSystemActionTask
     PackageManager* Owner;
     Package* PackageContext;
     LONG Generation;
+    BOOL RefreshAfterAction;
     std::string PackageId;
     std::string FileSystemId;
     std::string ActionId;
     std::string InvocationJson;
+};
+
+struct PackageManager::FileSystemActionRefreshRequest
+{
+    PackageManager* Owner;
+    Sides::SideReference Side;
+    std::string ExpectedPath;
+    BOOL Refreshed;
 };
 
 class PackageManager::MenuExtension : public CPluginInterfaceForMenuExtAbstract
@@ -1222,6 +1311,12 @@ struct SalamatrixFileSystemItemData
     std::string FileSystemId;
 };
 
+BOOL IsValidSalamatrixFileSystemItemData(const void* pointer)
+{
+    return pointer != NULL &&
+           pointer != reinterpret_cast<const void*>(static_cast<DWORD_PTR>(-1));
+}
+
 static int WINAPI SalamatrixFileSystemSimpleIconIndex()
 {
     return 0;
@@ -1259,6 +1354,34 @@ static int SalamatrixIconSizeToPixels(int iconSize)
     default:
         return 16;
     }
+}
+
+static DWORD SalamatrixPngDimension(const unsigned char* value)
+{
+    return (static_cast<DWORD>(value[0]) << 24) |
+           (static_cast<DWORD>(value[1]) << 16) |
+           (static_cast<DWORD>(value[2]) << 8) |
+           static_cast<DWORD>(value[3]);
+}
+
+static HICON SalamatrixCreatePngIcon(
+    const std::string& encodedPng, int iconSize)
+{
+    std::vector<unsigned char> png;
+    static const unsigned char signature[] =
+        {137, 80, 78, 71, 13, 10, 26, 10};
+    if (!SalamatrixBase64Decode(encodedPng, &png) || png.size() < 24 ||
+        memcmp(&png[0], signature, sizeof(signature)) != 0 ||
+        memcmp(&png[12], "IHDR", 4) != 0)
+        return NULL;
+    const DWORD width = SalamatrixPngDimension(&png[16]);
+    const DWORD height = SalamatrixPngDimension(&png[20]);
+    if (width == 0 || width > 256 || height == 0 || height > 256)
+        return NULL;
+    const int pixels = SalamatrixIconSizeToPixels(iconSize);
+    return CreateIconFromResourceEx(
+        &png[0], static_cast<DWORD>(png.size()), TRUE, 0x00030000,
+        pixels, pixels, LR_DEFAULTCOLOR);
 }
 
 static HICON SalamatrixExtractFileIcon(
@@ -1403,7 +1526,8 @@ static void WINAPI SalamatrixFileSystemColumnText()
     const bool sortKey = (customData & SALAMATRIX_FS_SORT_KEY) != 0;
     const size_t index = static_cast<size_t>(
         (customData & ~SALAMATRIX_FS_COLUMN_FLAGS) - 1);
-    if (data == NULL || index >= data->Item.ColumnValues.size())
+    if (!IsValidSalamatrixFileSystemItemData(data) ||
+        index >= data->Item.ColumnValues.size())
         return;
     const std::string value = dateTimeColumn && !sortKey
         ? SalamatrixFormatFileSystemDateTime(data->Item.ColumnValues[index])
@@ -1427,7 +1551,7 @@ static void WINAPI SalamatrixFileSystemNameText()
     const SalamatrixFileSystemItemData* data =
         reinterpret_cast<const SalamatrixFileSystemItemData*>(
             (*SalamatrixFsTransferFileData)->PluginData);
-    if (data == NULL)
+    if (!IsValidSalamatrixFileSystemItemData(data))
         return;
     const std::string& value =
         SalamatrixFsTransferActCustomData != NULL &&
@@ -1471,6 +1595,11 @@ public:
     virtual void WINAPI ReleasePluginData(CFileData& file, BOOL isDir)
     {
         UNREFERENCED_PARAMETER(isDir);
+        if (!IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(file.PluginData)))
+        {
+            file.PluginData = 0;
+            return;
+        }
         delete reinterpret_cast<SalamatrixFileSystemItemData*>(file.PluginData);
         file.PluginData = 0;
     }
@@ -1504,16 +1633,18 @@ public:
         UNREFERENCED_PARAMETER(isDir);
         const SalamatrixFileSystemItemData* data =
             reinterpret_cast<const SalamatrixFileSystemItemData*>(file.PluginData);
-        return data == NULL ||
+        return !IsValidSalamatrixFileSystemItemData(data) ||
                (data->Item.Icon.empty() && data->Item.IconDark.empty() &&
-                data->Item.FileIcon.empty() && DefaultFileIcon.empty());
+                data->Item.IconPng.empty() && data->Item.FileIcon.empty() &&
+                DefaultFileIcon.empty());
     }
     virtual HICON WINAPI GetPluginIcon(
         const CFileData* file, int iconSize, BOOL& destroyIcon)
     {
         destroyIcon = TRUE;
         const int pixels = SalamatrixIconSizeToPixels(iconSize);
-        const SalamatrixFileSystemItemData* data = file != NULL
+        const SalamatrixFileSystemItemData* data = file != NULL &&
+            IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(file->PluginData))
             ? reinterpret_cast<const SalamatrixFileSystemItemData*>(file->PluginData)
             : NULL;
         if (data != NULL && SalamanderGUI != NULL)
@@ -1531,6 +1662,10 @@ public:
                 return icon;
         }
         HICON icon = data != NULL
+            ? SalamatrixCreatePngIcon(data->Item.IconPng, iconSize) : NULL;
+        if (icon != NULL)
+            return icon;
+        icon = data != NULL
             ? SalamatrixExtractFileIcon(data->Item.FileIcon, iconSize) : NULL;
         if (icon != NULL)
             return icon;
@@ -1550,7 +1685,8 @@ public:
         const SalamatrixFileSystemItemData* data2 =
             reinterpret_cast<const SalamatrixFileSystemItemData*>(
                 file2->PluginData);
-        if (data1 != NULL && data2 != NULL)
+        if (IsValidSalamatrixFileSystemItemData(data1) &&
+            IsValidSalamatrixFileSystemItemData(data2))
         {
             int result = lstrcmpiA(data1->Item.Id.c_str(), data2->Item.Id.c_str());
             return result != 0 ? result : strcmp(data1->Item.Id.c_str(), data2->Item.Id.c_str());
@@ -1652,8 +1788,7 @@ public:
         if (buffer == NULL)
             return FALSE;
         buffer[0] = '\0';
-        if (file == NULL || file->PluginData == 0 ||
-            file->PluginData == static_cast<DWORD_PTR>(-1))
+        if (file == NULL || !IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(file->PluginData)))
             return FALSE;
         const SalamatrixFileSystemItemData* data =
             reinterpret_cast<const SalamatrixFileSystemItemData*>(file->PluginData);
@@ -1692,6 +1827,12 @@ public:
     virtual BOOL WINAPI GetLastWriteTime(const CFileData* file, BOOL isDir, SYSTEMTIME* time)
     { UNREFERENCED_PARAMETER(file); UNREFERENCED_PARAMETER(isDir); UNREFERENCED_PARAMETER(time); return FALSE; }
 };
+
+void ReleaseSalamatrixFileSystemPluginData(
+    CPluginDataInterfaceAbstract* pluginData)
+{
+    delete static_cast<SalamatrixFileSystemPluginData*>(pluginData);
+}
 
 class PackageManager::OpenFileSystem : public CPluginFSInterfaceAbstract
 {
@@ -1993,7 +2134,8 @@ private:
         const SalamatrixFileSystemItemData* data,
         const char* actionId = NULL,
         const char* path = NULL,
-        HWND parentWindow = NULL)
+        HWND parentWindow = NULL,
+        int panel = -1)
     {
         std::string result = std::string("{\"role\":\"fileSystem\",\"operation\":\"") +
             JsonEscape(operation) + "\",\"packageId\":\"" + JsonEscape(packageId.c_str()) +
@@ -2006,6 +2148,9 @@ private:
             result += std::string(",\"parentWindow\":\"") +
                 std::to_string(static_cast<unsigned long long>(
                     reinterpret_cast<ULONG_PTR>(parentWindow))) + "\"";
+        if (panel == PANEL_LEFT || panel == PANEL_RIGHT)
+            result += std::string(",\"panelSide\":\"") +
+                (panel == PANEL_RIGHT ? "right" : "left") + "\"";
         if (data != NULL)
             result += std::string(",\"item\":{\"id\":\"") + JsonEscape(data->Item.Id.c_str()) +
                 "\",\"name\":\"" + JsonEscape(data->Item.Name.c_str()) +
@@ -2030,8 +2175,7 @@ private:
         while ((item = SalamanderGeneral->GetPanelItem(
                     panel, &enumeration, &isDir)) != NULL)
         {
-            if (isDir || item->PluginData == 0 ||
-                item->PluginData == static_cast<DWORD_PTR>(-1))
+            if (isDir || !IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(item->PluginData)))
                 continue;
             SalamatrixFileSystemItemData* data =
                 reinterpret_cast<SalamatrixFileSystemItemData*>(item->PluginData);
@@ -2200,7 +2344,7 @@ public:
     {
         SalamatrixFileSystemItemData* data =
             reinterpret_cast<SalamatrixFileSystemItemData*>(file.PluginData);
-        if (data == NULL || !data->Item.Enabled)
+        if (!IsValidSalamatrixFileSystemItemData(data) || !data->Item.Enabled)
             return FALSE;
         for (size_t p = 0; p < Owner->Packages.size(); ++p)
         {
@@ -2224,7 +2368,8 @@ public:
                     "action", data->PackageId, data->FileSystemId,
                     data, actionId.c_str(), NULL,
                     SalamanderGeneral != NULL
-                        ? SalamanderGeneral->GetMainWindowHWND() : NULL);
+                        ? SalamanderGeneral->GetMainWindowHWND() : NULL,
+                    panel);
                 AppendPanelNavigation(&invocation, panel, data);
                 const BOOL executed = Owner->ExecuteFileSystemAction(
                     data->PackageId, data->FileSystemId,
@@ -2599,7 +2744,7 @@ public:
         const CFileData* file = NULL;
         while ((file = SalamanderGeneral->GetPanelSelectedItem(panel, &index, &isDir)) != NULL)
         {
-            if (file->PluginData == 0 || file->PluginData == static_cast<DWORD_PTR>(-1))
+            if (!IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(file->PluginData)))
                 continue;
             const SalamatrixFileSystemItemData* data =
                 reinterpret_cast<const SalamatrixFileSystemItemData*>(file->PluginData);
@@ -2611,8 +2756,7 @@ public:
         if (!ids->empty())
             return;
         file = SalamanderGeneral->GetPanelFocusedItem(panel, &isDir);
-        if (file == NULL || file->PluginData == 0 ||
-            file->PluginData == static_cast<DWORD_PTR>(-1))
+        if (file == NULL || !IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(file->PluginData)))
             return;
         const SalamatrixFileSystemItemData* data =
             reinterpret_cast<const SalamatrixFileSystemItemData*>(file->PluginData);
@@ -2681,14 +2825,17 @@ public:
         if (reloadIcon != NULL)
             *reloadIcon = FALSE;
         SalamatrixFileSystemItemData* destination =
-            target != NULL ? reinterpret_cast<SalamatrixFileSystemItemData*>(target->PluginData) : NULL;
+            target != NULL && IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(target->PluginData))
+            ? reinterpret_cast<SalamatrixFileSystemItemData*>(target->PluginData) : NULL;
         const SalamatrixFileSystemItemData* incoming =
-            source != NULL ? reinterpret_cast<const SalamatrixFileSystemItemData*>(source->PluginData) : NULL;
+            source != NULL && IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(source->PluginData))
+            ? reinterpret_cast<const SalamatrixFileSystemItemData*>(source->PluginData) : NULL;
         if (destination == NULL || incoming == NULL)
             return FALSE;
         const BOOL iconChanged =
             destination->Item.Icon != incoming->Item.Icon ||
             destination->Item.IconDark != incoming->Item.IconDark ||
+            destination->Item.IconPng != incoming->Item.IconPng ||
             destination->Item.FileIcon != incoming->Item.FileIcon;
         const BOOL changed = iconChanged ||
                              destination->Item.Id != incoming->Item.Id ||
@@ -2714,7 +2861,7 @@ public:
             return FALSE;
         const SalamatrixFileSystemItemData* data =
             reinterpret_cast<const SalamatrixFileSystemItemData*>(file->PluginData);
-        if (data == NULL || data->Item.Id.empty() ||
+        if (!IsValidSalamatrixFileSystemItemData(data) || data->Item.Id.empty() ||
             static_cast<int>(data->Item.Id.size()) >= keySize)
             return FALSE;
         memcpy(key, data->Item.Id.c_str(), data->Item.Id.size() + 1);
@@ -2726,7 +2873,7 @@ public:
     }
     virtual void WINAPI ReleaseUninstalledFileSystemPluginData(CPluginDataInterfaceAbstract* pluginData)
     {
-        delete static_cast<SalamatrixFileSystemPluginData*>(pluginData);
+        ReleaseSalamatrixFileSystemPluginData(pluginData);
     }
     virtual BOOL WINAPI GetChangeDriveOrDisconnectItem(const char* fsName, char*& title, HICON& icon, BOOL& destroyIcon)
     {
@@ -2917,8 +3064,7 @@ public:
             if (selectedFiles == 0 && selectedDirs == 0)
                 file = SalamanderGeneral->GetPanelFocusedItem(panel, &isDir);
             else { int index = 0; file = SalamanderGeneral->GetPanelSelectedItem(panel, &index, &isDir); }
-            if (file == NULL || file->PluginData == 0 ||
-                file->PluginData == static_cast<DWORD_PTR>(-1))
+            if (file == NULL || !IsValidSalamatrixFileSystemItemData(reinterpret_cast<const void*>(file->PluginData)))
                 return;
             data = reinterpret_cast<SalamatrixFileSystemItemData*>(file->PluginData);
             if (!data->Item.Enabled) return;
@@ -2939,6 +3085,19 @@ public:
         else
             manifestFs = FindFileSystem(Path, &packageId, &fileSystemId);
         if (manifestFs == NULL || manifestFs->Actions.empty() || packageId.empty()) return;
+        Package* actionPackage = NULL;
+        for (size_t p = 0; p < Owner->Packages.size(); ++p)
+        {
+            if (Owner->Packages[p] != NULL &&
+                _stricmp(Owner->Packages[p]->Id.c_str(), packageId.c_str()) == 0)
+            {
+                actionPackage = Owner->Packages[p];
+                break;
+            }
+        }
+        const BOOL fileSystemActionPending = actionPackage != NULL &&
+            InterlockedCompareExchange(
+                &actionPackage->FileSystemActionPending, FALSE, FALSE) != 0;
         // A placeholder row is not a network or a device. Offer the same limited menu.
         BOOL limited = panelSurface || data == NULL;
         if (!limited && data->Item.Id.size() >= 5 &&
@@ -2950,6 +3109,19 @@ public:
         for (size_t a = 0; a < manifestFs->Actions.size(); ++a)
         {
             const CExtensionManifestFileSystem::Action& action = manifestFs->Actions[a];
+            if (fileSystemActionPending)
+            {
+                // While a queued action owns the package lock, expose only
+                // cancellation actions whose active storage flag exists.
+                if (action.Separator || action.CancelStorageKey.empty() ||
+                    Owner->Storage == NULL ||
+                    Owner->Storage->GetValueType(
+                        packageId.c_str(), action.CancelStorageKey.c_str()) !=
+                        Storage::StorageValueBoolean)
+                    continue;
+            }
+            else if (!action.Separator && !action.CancelStorageKey.empty())
+                continue;
             if (action.Separator)
             {
                 if (limited)
@@ -2994,7 +3166,8 @@ public:
                 "action", packageId, fileSystemId,
                 data, action.Id.c_str(), data == NULL ? Path.c_str() : NULL,
                 SalamanderGeneral != NULL
-                    ? SalamanderGeneral->GetMainWindowHWND() : NULL);
+                    ? SalamanderGeneral->GetMainWindowHWND() : NULL,
+                panel);
             if (data != NULL)
                 AppendPanelNavigation(&invocation, panel, data);
             std::wstring listFile;
@@ -3239,7 +3412,7 @@ public:
             return;
         }
         SalamatrixFileSystemItemData* data = reinterpret_cast<SalamatrixFileSystemItemData*>(file.PluginData);
-        if (data == NULL) return;
+        if (!IsValidSalamatrixFileSystemItemData(data)) return;
         if (opened->IsRoot() && isDir != 0)
         { int failReason = 0; SalamanderGeneral->ChangePanelPathToPluginFS(panel, pluginFSName, data->Item.Id.c_str(), &failReason); return; }
         if (isDir != 0)
@@ -4514,9 +4687,50 @@ void PackageManager::ReleaseDialogs(Package* package)
     package->Dialogs.clear();
 }
 
+namespace
+{
+struct CngChecksumHasherSession;
+void HashFileWithCngSessionDestroy(CngChecksumHasherSession* session);
+}
+
+void PackageManager::ReleaseChecksumHasher(Package* package)
+{
+    if (package == NULL)
+        return;
+    if (package->ChecksumHasherModule != NULL)
+    {
+        if (package->ChecksumHasher != NULL)
+        {
+            SalamanderChecksumDestroyHasherV1Function destroy =
+                reinterpret_cast<SalamanderChecksumDestroyHasherV1Function>(
+                    GetProcAddress(package->ChecksumHasherModule,
+                                   SALAMANDER_CHECKSUM_DESTROY_HASHER_V1));
+            if (destroy != NULL)
+                destroy(package->ChecksumHasher);
+        }
+        FreeLibrary(package->ChecksumHasherModule);
+    }
+    else if (package->ChecksumHasher != NULL)
+        HashFileWithCngSessionDestroy(
+            static_cast<CngChecksumHasherSession*>(package->ChecksumHasher));
+    package->ChecksumHasherModule = NULL;
+    package->ChecksumHasher = NULL;
+    package->ChecksumHasherId = 0;
+}
+
 void PackageManager::ReleaseProgress(Package* package)
 {
-    if (package == NULL || package->Progress == NULL)
+    if (package == NULL)
+        return;
+    ReleaseChecksumHasher(package);
+    if (package->OperationProgress != NULL && General != NULL)
+    {
+        void* session = package->OperationProgress;
+        package->OperationProgress = NULL;
+        package->OperationProgressId = 0;
+        General->CloseOperationProgress(session);
+    }
+    if (package->Progress == NULL)
         return;
     package->Progress->Close();
     if (UI != NULL)
@@ -4534,6 +4748,15 @@ BOOL PackageManager::ExecuteCommand(
 {
     if (package == NULL || commandId == NULL || Runtimes == NULL)
         return FALSE;
+    if (InterlockedCompareExchange(&ShuttingDown, FALSE, FALSE) != FALSE ||
+        InterlockedCompareExchange(&package->Stopping, FALSE, FALSE) != FALSE)
+        return FALSE;
+    // File-system listings run on a separate refresh thread while actions can
+    // be showing a native progress dialog. They do not own package-level
+    // operation state, so starting or finishing a listing must not release or
+    // overwrite the active action's progress, checksum, or operation context.
+    const BOOL backgroundFileSystemListing =
+        _stricmp(commandId, "salamatrix.fileSystem.list") == 0;
     Runtime::IRuntimeAdapter* adapter = Runtimes->FindAdapter(
         package->Manifest.RuntimeId.c_str(), package->Manifest.MinimumRuntimeVersion);
     if (adapter == NULL || !adapter->IsAvailable())
@@ -4553,7 +4776,8 @@ BOOL PackageManager::ExecuteCommand(
                 Automation::GeneratedScriptResult compatibilityResult;
                 BOOL executed = scriptRunner->ExecuteGenerated(
                     &compatibilityRequest, &compatibilityResult);
-                package->Operations = NULL;
+                if (!backgroundFileSystemListing)
+                    package->Operations = NULL;
                 if (executed)
                     return TRUE;
             }
@@ -4572,8 +4796,11 @@ BOOL PackageManager::ExecuteCommand(
                     Runtime::RuntimeExecutionFlagOneShotWorker;
     request.HostDispatch = HostDispatch;
     request.HostDispatchContext = package;
-    package->Operations = operations;
-    ReleaseProgress(package);
+    if (!backgroundFileSystemListing)
+    {
+        package->Operations = operations;
+        ReleaseProgress(package);
+    }
     Runtime::IRuntimeSession* session = NULL;
     if (!adapter->StartPersistent(&request, &session) || session == NULL)
     {
@@ -4582,7 +4809,8 @@ BOOL PackageManager::ExecuteCommand(
         if (adapterDescriptor == NULL ||
             (adapterDescriptor->Flags & Runtime::RuntimeAdapterFlagCompatibility) == 0)
         {
-            package->Operations = NULL;
+            if (!backgroundFileSystemListing)
+                package->Operations = NULL;
             return FALSE;
         }
         Automation::IScriptRunner* scriptRunner = QueryScriptRunner(General);
@@ -4598,24 +4826,63 @@ BOOL PackageManager::ExecuteCommand(
             Automation::GeneratedScriptResult compatibilityResult;
             BOOL executed = scriptRunner->ExecuteGenerated(
                 &compatibilityRequest, &compatibilityResult);
-            package->Operations = NULL;
+            if (!backgroundFileSystemListing)
+                package->Operations = NULL;
             return executed;
         }
-        package->Operations = NULL;
+        if (!backgroundFileSystemListing)
+            package->Operations = NULL;
         return FALSE;
     }
 
     const ULONGLONG startedAt = GetTickCount64();
-    while (session->IsAlive() && GetTickCount64() - startedAt < request.TimeoutMs)
-        session->Pump(250);
+    HWND mainWindow = General != NULL ? General->GetMainWindowHWND() : NULL;
+    const DWORD uiThread = mainWindow != NULL ? GetWindowThreadProcessId(mainWindow, NULL) : 0;
+    const bool onUiThread = uiThread != 0 && uiThread == GetCurrentThreadId();
+    while (session->IsAlive())
+    {
+        if (InterlockedCompareExchange(&ShuttingDown, FALSE, FALSE) != FALSE ||
+            InterlockedCompareExchange(&package->Stopping, FALSE, FALSE) != FALSE)
+        {
+            session->Stop();
+            break;
+        }
+        const bool zipProgressOpen = !backgroundFileSystemListing &&
+                                     package->Progress != NULL && package->Progress->IsOpen();
+        const bool operationOpen = !backgroundFileSystemListing &&
+                                   package->OperationProgress != NULL;
+        const ULONGLONG limit = zipProgressOpen ? 60ULL * 60ULL * 1000ULL
+                                                : static_cast<ULONGLONG>(request.TimeoutMs);
+        if (!operationOpen && GetTickCount64() - startedAt >= limit)
+            break;
+        if (onUiThread && zipProgressOpen)
+        {
+            HWND progress = package->Progress->GetHWND();
+            MSG message;
+            for (int guard = 0; progress != NULL && IsWindow(progress) && guard < 32; ++guard)
+            {
+                if (!PeekMessage(&message, progress, 0, 0, PM_REMOVE))
+                    break;
+                if (!IsDialogMessage(progress, &message))
+                {
+                    TranslateMessage(&message);
+                    DispatchMessage(&message);
+                }
+            }
+        }
+        session->Pump((zipProgressOpen || operationOpen) && onUiThread ? 50 : 250);
+    }
 
     if (session->IsAlive())
         session->Stop();
     DWORD exitCode = 1;
     BOOL succeeded = session->GetExitCode(&exitCode) && exitCode == 0;
     session->Release();
-    ReleaseProgress(package);
-    package->Operations = NULL;
+    if (!backgroundFileSystemListing)
+    {
+        ReleaseProgress(package);
+        package->Operations = NULL;
+    }
     return succeeded;
 }
 
@@ -4777,11 +5044,28 @@ BOOL PackageManager::ExecuteFileSystemAction(
             {
                 const CExtensionManifestFileSystem::Action& action =
                     fileSystem.Actions[actionIndex];
-                if (_stricmp(action.Id.c_str(), actionId.c_str()) == 0 &&
-                    !action.Refresh)
+                if (_stricmp(action.Id.c_str(), actionId.c_str()) == 0)
                 {
-                    return QueueFileSystemAction(
-                        packageId, fileSystemId, actionId, invocationJson);
+                    if (!action.CancelStorageKey.empty())
+                    {
+                        ExecutionGuard execution(this);
+                        if (InterlockedCompareExchange(
+                                &ShuttingDown, FALSE, FALSE) != FALSE ||
+                            InterlockedCompareExchange(
+                                &package->Stopping, FALSE, FALSE) != FALSE ||
+                            Storage == NULL ||
+                            !ManifestAllowsCapability(
+                                package->Manifest, "storage"))
+                            return FALSE;
+                        return Storage->SetBoolean(
+                            package->Id.c_str(), action.CancelStorageKey.c_str(), TRUE);
+                    }
+                    if (!action.Refresh)
+                    {
+                        return QueueFileSystemAction(
+                            packageId, fileSystemId, actionId,
+                            action.RefreshAfterAction, invocationJson);
+                    }
                 }
             }
         }
@@ -4791,12 +5075,41 @@ BOOL PackageManager::ExecuteFileSystemAction(
         packageId, fileSystemId, actionId, invocationJson);
 }
 
+struct ActionOperationsRequest
+{
+    CSalamanderGeneralAbstract* General;
+    CSalamanderForOperationsAbstract* Operations;
+};
+
+static BOOL WINAPI ResolveActionOperations(void* context)
+{
+    ActionOperationsRequest* request = static_cast<ActionOperationsRequest*>(context);
+    if (request == NULL || request->General == NULL)
+        return FALSE;
+    request->Operations = request->General->GetSalamanderForOperations(NULL);
+    return TRUE;
+}
+
 BOOL PackageManager::ExecuteFileSystemActionNow(
     const std::string& packageId,
     const std::string& fileSystemId,
     const std::string& actionId,
     const char* invocationJson)
 {
+    CSalamanderForOperationsAbstract* operations = NULL;
+    if (General != NULL)
+    {
+        HWND mainWindow = General->GetMainWindowHWND();
+        const DWORD uiThread = mainWindow != NULL
+                                   ? GetWindowThreadProcessId(mainWindow, NULL)
+                                   : 0;
+        ActionOperationsRequest request = {General, NULL};
+        if (uiThread != 0 && uiThread != GetCurrentThreadId())
+            General->InvokeOnMainThread(ResolveActionOperations, &request, 30000);
+        else
+            ResolveActionOperations(&request);
+        operations = request.Operations;
+    }
     // Actions must not hold the listing lock while they synchronously marshal
     // a modal dialog to the UI thread. A panel reload can otherwise block the
     // UI on FileSystemExecutionLock while this worker is blocked waiting for
@@ -4824,13 +5137,13 @@ BOOL PackageManager::ExecuteFileSystemActionNow(
                     fileSystem.Actions[actionIndex];
                 if (_stricmp(action.Id.c_str(), actionId.c_str()) == 0)
                     return ExecuteCommand(
-                        package, NULL, action.Id.c_str(),
+                        package, operations, action.Id.c_str(),
                         action.Handler.c_str(), invocationJson);
             }
             if (!fileSystem.OpenHandler.empty() &&
                 (_stricmp(actionId.c_str(), "open") == 0 || actionId.empty()))
                 return ExecuteCommand(
-                    package, NULL, "salamatrix.fileSystem.open",
+                    package, operations, "salamatrix.fileSystem.open",
                     fileSystem.OpenHandler.c_str(), invocationJson);
         }
     }
@@ -4841,6 +5154,7 @@ BOOL PackageManager::QueueFileSystemAction(
     const std::string& packageId,
     const std::string& fileSystemId,
     const std::string& actionId,
+    BOOL refreshAfterAction,
     const char* invocationJson)
 {
     Package* package = NULL;
@@ -4883,6 +5197,7 @@ BOOL PackageManager::QueueFileSystemAction(
     task->Owner = this;
     task->PackageContext = package;
     task->Generation = generation;
+    task->RefreshAfterAction = refreshAfterAction;
     task->PackageId = packageId;
     task->FileSystemId = fileSystemId;
     task->ActionId = actionId;
@@ -4938,12 +5253,76 @@ DWORD WINAPI PackageManager::FileSystemActionThreadProc(void* context)
             task->PackageId, task->FileSystemId,
             task->ActionId, task->InvocationJson.c_str());
     }
+    if (task->RefreshAfterAction &&
+        InterlockedCompareExchange(&owner->ShuttingDown, FALSE, FALSE) == FALSE)
+        owner->RefreshFileSystemActionPanel(task);
     if (package != NULL)
         InterlockedCompareExchange(
             &package->FileSystemActionPending, 0, task->Generation);
     delete task;
     owner->FinishExecution();
     return 0;
+}
+
+void PackageManager::RefreshFileSystemActionPanel(
+    const FileSystemActionTask* task)
+{
+    if (task == NULL || General == NULL || Sides == NULL)
+        return;
+    std::string sideName;
+    Sides::SideReference side;
+    if (!Runtime::Protocol::Json::FindStringMember(
+            task->InvocationJson.c_str(), "panelSide", &sideName) ||
+        !RuntimeTrySideFromName(sideName, &side) ||
+        (side != Sides::SideReferenceLeft &&
+         side != Sides::SideReferenceRight))
+        return;
+
+    FileSystemActionRefreshRequest request;
+    request.Owner = this;
+    request.Side = side;
+    request.ExpectedPath = std::string("salamatrix:") + task->PackageId + "!" +
+                           task->FileSystemId;
+    request.Refreshed = FALSE;
+    General->InvokeOnMainThread(
+        FileSystemActionRefreshOnMainThread, &request, INFINITE);
+}
+
+BOOL WINAPI PackageManager::FileSystemActionRefreshOnMainThread(void* context)
+{
+    FileSystemActionRefreshRequest* request =
+        static_cast<FileSystemActionRefreshRequest*>(context);
+    if (request == NULL || request->Owner == NULL ||
+        request->Owner->General == NULL || request->Owner->Sides == NULL ||
+        InterlockedCompareExchange(
+            &request->Owner->ShuttingDown, FALSE, FALSE) != FALSE)
+        return FALSE;
+
+    Sides::TabInfo activeTab;
+    if (!request->Owner->Sides->GetActiveTabInfo(request->Side, &activeTab))
+        return TRUE;
+    char activePath[SALAMATRIX_SIDE_ITEM_PATH_CAPACITY];
+    activePath[0] = '\0';
+    int pathType = activeTab.PathType;
+    if (!request->Owner->Sides->GetTabPath(
+            activeTab.TabId, activePath, _countof(activePath), &pathType))
+        return TRUE;
+
+    const size_t expectedLength = request->ExpectedPath.size();
+    if (expectedLength >= _countof(activePath) ||
+        _strnicmp(activePath, request->ExpectedPath.c_str(), expectedLength) != 0)
+        return TRUE;
+    const char boundary = activePath[expectedLength];
+    if (boundary != '\0' && boundary != '\\' && boundary != '/')
+        return TRUE;
+
+    request->Refreshed = request->Owner->Sides->Refresh(
+        request->Side, TRUE, FALSE);
+    if (request->Refreshed && request->Owner->Events != NULL)
+        Events::PublishSideOperation(
+            request->Owner->Events, request->Owner->Sides,
+            Events::EventKindSideRefreshed, request->Side, 0);
+    return TRUE;
 }
 
 BOOL WINAPI PackageManager::ManagementCallback(
@@ -5733,6 +6112,719 @@ static std::string PathOperationJson(const CSalamanderPathOperationResult& opera
            ",\"rejected\":" + std::to_string(operation.Rejected) + "}";
 }
 
+namespace
+{
+enum ChecksumHashIndex
+{
+    ChecksumHashCrc32,
+    ChecksumHashMd5,
+    ChecksumHashSha1,
+    ChecksumHashSha256,
+    ChecksumHashSha512,
+    ChecksumHashCount
+};
+
+const DWORD ChecksumHashMasks[ChecksumHashCount] = {
+    SalamanderChecksumCrc32,
+    SalamanderChecksumMd5,
+    SalamanderChecksumSha1,
+    SalamanderChecksumSha256,
+    SalamanderChecksumSha512};
+
+const char* ChecksumHashNames[ChecksumHashCount] = {
+    "CRC32", "MD5", "SHA1", "SHA256", "SHA512"};
+
+const DWORD ChecksumHashSizes[ChecksumHashCount] = {4, 16, 20, 32, 64};
+
+BYTE* ChecksumHashDigest(SalamanderChecksumHashResultV1* result, int index)
+{
+    switch (index)
+    {
+    case ChecksumHashCrc32: return result->Crc32;
+    case ChecksumHashMd5: return result->Md5;
+    case ChecksumHashSha1: return result->Sha1;
+    case ChecksumHashSha256: return result->Sha256;
+    case ChecksumHashSha512: return result->Sha512;
+    default: return NULL;
+    }
+}
+
+const BYTE* ChecksumHashDigest(const SalamanderChecksumHashResultV1& result,
+                               int index)
+{
+    return ChecksumHashDigest(
+        const_cast<SalamanderChecksumHashResultV1*>(&result), index);
+}
+
+std::string ChecksumHashHex(const BYTE* bytes, DWORD length)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    std::string text;
+    text.reserve(static_cast<size_t>(length) * 2);
+    for (DWORD index = 0; index < length; ++index)
+    {
+        text.push_back(digits[(bytes[index] >> 4) & 15]);
+        text.push_back(digits[bytes[index] & 15]);
+    }
+    return text;
+}
+
+bool ParseChecksumHashName(const std::string& input, int* index)
+{
+    std::string normalized;
+    normalized.reserve(input.size());
+    for (size_t position = 0; position < input.size(); ++position)
+    {
+        const unsigned char value = static_cast<unsigned char>(input[position]);
+        if (value >= 'a' && value <= 'z')
+            normalized.push_back(static_cast<char>(value - 'a' + 'A'));
+        else if ((value >= 'A' && value <= 'Z') ||
+                 (value >= '0' && value <= '9'))
+            normalized.push_back(static_cast<char>(value));
+    }
+    for (int candidate = 0; candidate < ChecksumHashCount; ++candidate)
+    {
+        if (normalized == ChecksumHashNames[candidate])
+        {
+            if (index != NULL)
+                *index = candidate;
+            return true;
+        }
+    }
+    return false;
+}
+
+struct ChecksumPluginService
+{
+    HMODULE Module;
+    SalamanderChecksumHashFileV1Function HashFile;
+    SalamanderChecksumCreateHasherV1Function CreateHasher;
+    SalamanderChecksumHashFileV2Function HashFileWithSession;
+    SalamanderChecksumDestroyHasherV1Function DestroyHasher;
+
+    ChecksumPluginService()
+        : Module(NULL), HashFile(NULL), CreateHasher(NULL),
+          HashFileWithSession(NULL), DestroyHasher(NULL) {}
+    ~ChecksumPluginService()
+    {
+        if (Module != NULL)
+            FreeLibrary(Module);
+    }
+
+    bool IsAvailable() const { return HashFile != NULL; }
+
+    bool Open()
+    {
+        if (!GetModuleHandleExA(0, "checksum.spl", &Module))
+            return false;
+        HashFile = reinterpret_cast<SalamanderChecksumHashFileV1Function>(
+            GetProcAddress(Module, SALAMANDER_CHECKSUM_HASH_FILE_V1));
+        CreateHasher = reinterpret_cast<SalamanderChecksumCreateHasherV1Function>(
+            GetProcAddress(Module, SALAMANDER_CHECKSUM_CREATE_HASHER_V1));
+        HashFileWithSession = reinterpret_cast<SalamanderChecksumHashFileV2Function>(
+            GetProcAddress(Module, SALAMANDER_CHECKSUM_HASH_FILE_V2));
+        DestroyHasher = reinterpret_cast<SalamanderChecksumDestroyHasherV1Function>(
+            GetProcAddress(Module, SALAMANDER_CHECKSUM_DESTROY_HASHER_V1));
+        if (HashFile == NULL ||
+            (CreateHasher == NULL || HashFileWithSession == NULL ||
+             DestroyHasher == NULL))
+        {
+            HashFile = NULL;
+            CreateHasher = NULL;
+            HashFileWithSession = NULL;
+            DestroyHasher = NULL;
+            FreeLibrary(Module);
+            Module = NULL;
+        }
+        return HashFile != NULL;
+    }
+
+    ChecksumPluginService(const ChecksumPluginService&) = delete;
+    ChecksumPluginService& operator=(const ChecksumPluginService&) = delete;
+};
+
+std::wstring ExtendedChecksumPath(const std::wstring& path)
+{
+    std::wstring value(path);
+    for (size_t index = 0; index < value.size(); ++index)
+    {
+        if (value[index] == L'/')
+            value[index] = L'\\';
+    }
+    if (value.compare(0, 4, L"\\\\?\\") == 0)
+        return value;
+
+    const BOOL uncPath = value.compare(0, 2, L"\\\\") == 0;
+    const BOOL absoluteDrivePath = value.size() >= 3 && value[1] == L':' &&
+                                   value[2] == L'\\';
+    if (!uncPath && !absoluteDrivePath)
+    {
+        std::vector<wchar_t> fullPath(32768, L'\0');
+        const DWORD count = GetFullPathNameW(
+            value.c_str(), static_cast<DWORD>(fullPath.size()), &fullPath[0], NULL);
+        if (count == 0 || count >= fullPath.size())
+            return std::wstring();
+        value.assign(&fullPath[0], count);
+    }
+
+    if (value.compare(0, 2, L"\\\\") == 0)
+        return L"\\\\?\\UNC\\" + value.substr(2);
+    return L"\\\\?\\" + value;
+}
+
+struct ChecksumProgressContext
+{
+    CSalamanderGeneralAbstract* General;
+    Storage::IStorageService* Storage;
+    volatile LONG* PackageStopping;
+    void* Progress;
+    std::string ExtensionId;
+    std::string Operation;
+    std::string Source;
+    std::string Target;
+    std::string Status;
+    std::string CancelStorageKey;
+    std::wstring CancelPath;
+    ULONGLONG TotalDone;
+    ULONGLONG TotalSize;
+    ULONGLONG LastReportedBytes;
+    DWORD LastProgressTick;
+    DWORD LastCancelTick;
+    BOOL HasReported;
+
+    ChecksumProgressContext()
+        : General(NULL), Storage(NULL), PackageStopping(NULL), Progress(NULL),
+          TotalDone(0), TotalSize(0),
+          LastReportedBytes(0), LastProgressTick(0), LastCancelTick(0),
+          HasReported(FALSE)
+    {
+    }
+};
+
+void ConfigureChecksumProgress(
+    ChecksumProgressContext& progress,
+    CSalamanderGeneralAbstract* general,
+    Storage::IStorageService* storage,
+    const std::string& extensionId,
+    volatile LONG* packageStopping,
+    void* operationProgress,
+    const std::string& pathUtf8,
+    const std::string& operation,
+    const std::string& status,
+    const std::string& target,
+    const std::string& cancelStorageKey,
+    ULONGLONG totalDone,
+    ULONGLONG totalSize,
+    const std::wstring& cancelPath)
+{
+    progress.General = general;
+    progress.Storage = storage;
+    progress.ExtensionId = extensionId;
+    progress.PackageStopping = packageStopping;
+    progress.Progress = operationProgress;
+    progress.Operation = operation;
+    progress.Source = pathUtf8;
+    progress.Target = target;
+    progress.Status = status;
+    progress.CancelStorageKey = cancelStorageKey;
+    progress.CancelPath = cancelPath;
+    progress.TotalDone = totalDone;
+    progress.TotalSize = totalSize;
+    progress.LastReportedBytes = 0;
+    progress.LastProgressTick = 0;
+    progress.LastCancelTick = 0;
+    progress.HasReported = FALSE;
+}
+
+BOOL ChecksumProgressStorageFlag(
+    ChecksumProgressContext* context, const std::string& key)
+{
+    if (context == NULL || context->Storage == NULL || key.empty() ||
+        context->ExtensionId.empty())
+        return FALSE;
+    BOOL value = FALSE;
+    return context->Storage->GetBoolean(
+               context->ExtensionId.c_str(), key.c_str(), &value) && value;
+}
+
+BOOL ChecksumProgressCancelled(ChecksumProgressContext* context)
+{
+    if (context == NULL)
+        return TRUE;
+    if (context->PackageStopping != NULL &&
+        InterlockedCompareExchange(context->PackageStopping, FALSE, FALSE) != FALSE)
+        return TRUE;
+    if (context->Progress != NULL && context->General != NULL &&
+        context->General->OperationProgressCancelled(context->Progress))
+        return TRUE;
+    const DWORD now = GetTickCount();
+    if (!context->CancelPath.empty() &&
+        (context->LastCancelTick == 0 || now - context->LastCancelTick >= 100))
+    {
+        context->LastCancelTick = now;
+        if (ChecksumProgressStorageFlag(context, context->CancelStorageKey) ||
+            GetFileAttributesW(context->CancelPath.c_str()) != INVALID_FILE_ATTRIBUTES)
+            return TRUE;
+    }
+    else if (!context->CancelStorageKey.empty() &&
+             (context->LastCancelTick == 0 || now - context->LastCancelTick >= 100))
+    {
+        context->LastCancelTick = now;
+        if (ChecksumProgressStorageFlag(context, context->CancelStorageKey))
+            return TRUE;
+    }
+    return FALSE;
+}
+
+BOOL ChecksumProgressPaused(ChecksumProgressContext* context)
+{
+    return context != NULL && context->Progress != NULL &&
+           context->General != NULL &&
+           context->General->OperationProgressPaused(context->Progress);
+}
+
+BOOL WINAPI ReportChecksumProgress(void* rawContext, ULONGLONG fileDone,
+                                   ULONGLONG fileTotal)
+{
+    ChecksumProgressContext* context =
+        static_cast<ChecksumProgressContext*>(rawContext);
+    if (context == NULL)
+        return FALSE;
+    if (ChecksumProgressCancelled(context))
+        return FALSE;
+    while (ChecksumProgressPaused(context))
+    {
+        Sleep(50);
+        if (ChecksumProgressCancelled(context))
+            return FALSE;
+    }
+    if (context->Progress == NULL || context->General == NULL)
+        return TRUE;
+
+    const DWORD now = GetTickCount();
+    const BOOL first = fileDone == 0;
+    const BOOL final = fileDone >= fileTotal;
+    const BOOL timeDue = !context->HasReported || now - context->LastProgressTick >= 100;
+    const BOOL bytesDue = !context->HasReported ||
+                          fileDone - context->LastReportedBytes >= 16 * 1024 * 1024;
+    if (!first && !final && !timeDue && !bytesDue)
+        return TRUE;
+
+    const ULONGLONG totalDone =
+        context->TotalDone > static_cast<ULONGLONG>(-1) - fileDone
+            ? static_cast<ULONGLONG>(-1)
+            : context->TotalDone + fileDone;
+    const BOOL continued = context->General->UpdateOperationProgress(
+        context->Progress, context->Operation.c_str(), context->Source.c_str(), "",
+        context->Target.c_str(), fileDone, fileTotal, totalDone, context->TotalSize);
+    const BOOL statusUpdated = context->General->UpdateOperationProgressStatus(
+        context->Progress, context->Status.c_str());
+    context->LastReportedBytes = fileDone;
+    context->LastProgressTick = now;
+    context->HasReported = TRUE;
+    return continued && statusUpdated;
+}
+
+struct CngChecksumHasherSession
+{
+    BCRYPT_ALG_HANDLE Providers[ChecksumHashCount];
+    BCRYPT_HASH_HANDLE Hashes[ChecksumHashCount];
+    std::vector<BYTE> Buffer;
+
+    CngChecksumHasherSession() : Buffer(1024 * 1024)
+    {
+        for (int index = 0; index < ChecksumHashCount; ++index)
+        {
+            Providers[index] = NULL;
+            Hashes[index] = NULL;
+        }
+    }
+
+    ~CngChecksumHasherSession()
+    {
+        for (int index = 0; index < ChecksumHashCount; ++index)
+        {
+            if (Hashes[index] != NULL)
+                BCryptDestroyHash(Hashes[index]);
+            if (Providers[index] != NULL)
+                BCryptCloseAlgorithmProvider(Providers[index], 0);
+        }
+    }
+};
+
+void HashFileWithCngSessionDestroy(CngChecksumHasherSession* session);
+
+CngChecksumHasherSession* HashFileWithCngSessionCreate(DWORD algorithms)
+{
+    if (algorithms == 0 ||
+        (algorithms & ~(SalamanderChecksumSha256 | SalamanderChecksumSha512)) != 0)
+        return NULL;
+#ifdef new
+#undef new
+#define RESTORE_CNG_CHECKSUM_SESSION_DEBUG_NEW_MACRO
+#endif
+    CngChecksumHasherSession* session =
+        new (std::nothrow) CngChecksumHasherSession();
+#ifdef RESTORE_CNG_CHECKSUM_SESSION_DEBUG_NEW_MACRO
+#define new new (_NORMAL_BLOCK, __FILE__, __LINE__)
+#undef RESTORE_CNG_CHECKSUM_SESSION_DEBUG_NEW_MACRO
+#endif
+    if (session == NULL)
+        return NULL;
+    for (int index = ChecksumHashSha256;
+         index <= ChecksumHashSha512; ++index)
+    {
+        if ((algorithms & ChecksumHashMasks[index]) == 0)
+            continue;
+        const wchar_t* name = index == ChecksumHashSha256
+                                  ? BCRYPT_SHA256_ALGORITHM
+                                  : BCRYPT_SHA512_ALGORITHM;
+        NTSTATUS status = BCryptOpenAlgorithmProvider(
+            &session->Providers[index], name, NULL, 0);
+        if (status >= 0)
+            status = BCryptCreateHash(
+                session->Providers[index], &session->Hashes[index], NULL, 0,
+                NULL, 0, 0);
+        if (status < 0)
+        {
+            delete session;
+            return NULL;
+        }
+    }
+    return session;
+}
+
+void HashFileWithCngSessionDestroy(CngChecksumHasherSession* session)
+{
+    delete session;
+}
+
+DWORD HashFileWithCngSession(
+    CngChecksumHasherSession* session,
+    const std::wstring& path,
+    SalamanderChecksumHashResultV1* result,
+    SalamanderChecksumProgressCallbackV1 progress,
+    void* progressContext)
+{
+    if (session == NULL || result == NULL || result->StructSize < sizeof(*result))
+        return ERROR_INVALID_PARAMETER;
+    const std::wstring ioPath = ExtendedChecksumPath(path);
+    if (ioPath.empty())
+        return ERROR_INVALID_NAME;
+    HANDLE file = CreateFileW(ioPath.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
+                              OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    if (file == INVALID_HANDLE_VALUE)
+        return GetLastError();
+
+    DWORD error = ERROR_SUCCESS;
+    LARGE_INTEGER fileSize = {};
+    if (!GetFileSizeEx(file, &fileSize) || fileSize.QuadPart < 0)
+    {
+        error = GetLastError();
+        if (error == ERROR_SUCCESS)
+            error = ERROR_READ_FAULT;
+    }
+    else
+        result->FileSize = static_cast<ULONGLONG>(fileSize.QuadPart);
+
+    for (int index = ChecksumHashSha256;
+         index <= ChecksumHashSha512 && error == ERROR_SUCCESS; ++index)
+    {
+        if (session->Hashes[index] == NULL)
+            continue;
+        BCryptDestroyHash(session->Hashes[index]);
+        session->Hashes[index] = NULL;
+        const wchar_t* name = index == ChecksumHashSha256
+                                  ? BCRYPT_SHA256_ALGORITHM
+                                  : BCRYPT_SHA512_ALGORITHM;
+        NTSTATUS status = BCryptOpenAlgorithmProvider(
+            &session->Providers[index], name, NULL, 0);
+        if (status >= 0)
+            status = BCryptCreateHash(
+                session->Providers[index], &session->Hashes[index], NULL, 0,
+                NULL, 0, 0);
+        if (status < 0)
+            error = ERROR_GEN_FAILURE;
+    }
+
+    try
+    {
+        ULONGLONG done = 0;
+        if (error == ERROR_SUCCESS && progress != NULL &&
+            !progress(progressContext, 0, result->FileSize))
+            error = ERROR_CANCELLED;
+        while (error == ERROR_SUCCESS && done < result->FileSize)
+        {
+            const DWORD ask = static_cast<DWORD>(std::min<ULONGLONG>(
+                session->Buffer.size(), result->FileSize - done));
+            DWORD read = 0;
+            if (!ReadFile(file, &session->Buffer[0], ask, &read, NULL))
+            {
+                error = GetLastError();
+                if (error == ERROR_SUCCESS)
+                    error = ERROR_READ_FAULT;
+                break;
+            }
+            if (read == 0)
+            {
+                error = ERROR_READ_FAULT;
+                break;
+            }
+            for (int index = ChecksumHashSha256;
+                 index <= ChecksumHashSha512; ++index)
+            {
+                if (session->Hashes[index] != NULL &&
+                    BCryptHashData(session->Hashes[index], &session->Buffer[0],
+                                   read, 0) < 0)
+                {
+                    error = ERROR_GEN_FAILURE;
+                    break;
+                }
+            }
+            done += read;
+            if (error == ERROR_SUCCESS && progress != NULL &&
+                !progress(progressContext, done, result->FileSize))
+                error = ERROR_CANCELLED;
+        }
+
+        if (error == ERROR_SUCCESS)
+        {
+            LARGE_INTEGER finalSize = {};
+            if (!GetFileSizeEx(file, &finalSize))
+            {
+                error = GetLastError();
+                if (error == ERROR_SUCCESS)
+                    error = ERROR_READ_FAULT;
+            }
+            else if (finalSize.QuadPart != fileSize.QuadPart)
+                error = ERROR_FILE_INVALID;
+        }
+    }
+    catch (const std::bad_alloc&)
+    {
+        error = ERROR_NOT_ENOUGH_MEMORY;
+    }
+    catch (...)
+    {
+        error = ERROR_GEN_FAILURE;
+    }
+
+    if (error == ERROR_SUCCESS)
+    {
+        for (int index = ChecksumHashSha256;
+             index <= ChecksumHashSha512 && error == ERROR_SUCCESS; ++index)
+        {
+            if (session->Hashes[index] == NULL)
+                continue;
+            BYTE* digest = ChecksumHashDigest(result, index);
+            if (BCryptFinishHash(session->Hashes[index], digest,
+                                 ChecksumHashSizes[index], 0) < 0)
+                error = ERROR_GEN_FAILURE;
+        }
+    }
+    if (error == ERROR_SUCCESS && progress != NULL &&
+        !progress(progressContext, result->FileSize, result->FileSize))
+        error = ERROR_CANCELLED;
+
+    CloseHandle(file);
+    if (error != ERROR_SUCCESS)
+        result->FileSize = 0;
+    return error;
+}
+
+DWORD HashFileWithCng(const std::wstring& path, DWORD algorithms,
+                      SalamanderChecksumHashResultV1* result,
+                      SalamanderChecksumProgressCallbackV1 progress,
+                      void* progressContext)
+{
+    if ((algorithms & ~(SalamanderChecksumSha256 | SalamanderChecksumSha512)) != 0)
+        return ERROR_NOT_SUPPORTED;
+    const std::wstring ioPath = ExtendedChecksumPath(path);
+    HANDLE file = CreateFileW(ioPath.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
+                              OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    if (file == INVALID_HANDLE_VALUE)
+        return GetLastError();
+
+    BCRYPT_ALG_HANDLE providers[ChecksumHashCount] = {};
+    BCRYPT_HASH_HANDLE hashes[ChecksumHashCount] = {};
+    DWORD error = ERROR_SUCCESS;
+    LARGE_INTEGER fileSize = {};
+    if (!GetFileSizeEx(file, &fileSize) || fileSize.QuadPart < 0)
+    {
+        error = GetLastError();
+        if (error == ERROR_SUCCESS)
+            error = ERROR_READ_FAULT;
+    }
+    else
+        result->FileSize = static_cast<ULONGLONG>(fileSize.QuadPart);
+
+    for (int index = ChecksumHashSha256;
+         index <= ChecksumHashSha512 && error == ERROR_SUCCESS; ++index)
+    {
+        if ((algorithms & ChecksumHashMasks[index]) == 0)
+            continue;
+        const wchar_t* name = index == ChecksumHashSha256
+                                  ? BCRYPT_SHA256_ALGORITHM
+                                  : BCRYPT_SHA512_ALGORITHM;
+        NTSTATUS status = BCryptOpenAlgorithmProvider(&providers[index], name, NULL, 0);
+        if (status >= 0)
+            status = BCryptCreateHash(providers[index], &hashes[index], NULL, 0,
+                                     NULL, 0, 0);
+        if (status < 0)
+            error = ERROR_GEN_FAILURE;
+    }
+
+    try
+    {
+        std::vector<BYTE> buffer(1024 * 1024);
+        ULONGLONG done = 0;
+        if (error == ERROR_SUCCESS && progress != NULL &&
+            !progress(progressContext, 0, result->FileSize))
+            error = ERROR_CANCELLED;
+        while (error == ERROR_SUCCESS && done < result->FileSize)
+        {
+            const DWORD ask = static_cast<DWORD>(std::min<ULONGLONG>(
+                buffer.size(), result->FileSize - done));
+            DWORD read = 0;
+            if (!ReadFile(file, &buffer[0], ask, &read, NULL))
+            {
+                error = GetLastError();
+                if (error == ERROR_SUCCESS)
+                    error = ERROR_READ_FAULT;
+                break;
+            }
+            if (read == 0)
+            {
+                error = ERROR_READ_FAULT;
+                break;
+            }
+            for (int index = ChecksumHashSha256;
+                 index <= ChecksumHashSha512; ++index)
+            {
+                if (hashes[index] != NULL &&
+                    BCryptHashData(hashes[index], &buffer[0], read, 0) < 0)
+                {
+                    error = ERROR_GEN_FAILURE;
+                    break;
+                }
+            }
+            done += read;
+            if (error == ERROR_SUCCESS && progress != NULL &&
+                !progress(progressContext, done, result->FileSize))
+                error = ERROR_CANCELLED;
+        }
+
+        if (error == ERROR_SUCCESS)
+        {
+            LARGE_INTEGER finalSize = {};
+            if (!GetFileSizeEx(file, &finalSize))
+            {
+                error = GetLastError();
+                if (error == ERROR_SUCCESS)
+                    error = ERROR_READ_FAULT;
+            }
+            else if (finalSize.QuadPart != fileSize.QuadPart)
+                error = ERROR_FILE_INVALID;
+        }
+    }
+    catch (const std::bad_alloc&)
+    {
+        error = ERROR_NOT_ENOUGH_MEMORY;
+    }
+    catch (...)
+    {
+        error = ERROR_GEN_FAILURE;
+    }
+
+    if (error == ERROR_SUCCESS)
+    {
+        for (int index = ChecksumHashSha256;
+             index <= ChecksumHashSha512 && error == ERROR_SUCCESS; ++index)
+        {
+            if (hashes[index] == NULL)
+                continue;
+            BYTE* digest = ChecksumHashDigest(result, index);
+            if (BCryptFinishHash(hashes[index], digest, ChecksumHashSizes[index], 0) < 0)
+                error = ERROR_GEN_FAILURE;
+        }
+    }
+    if (error == ERROR_SUCCESS && progress != NULL &&
+        !progress(progressContext, result->FileSize, result->FileSize))
+        error = ERROR_CANCELLED;
+
+    for (int index = 0; index < ChecksumHashCount; ++index)
+    {
+        if (hashes[index] != NULL)
+            BCryptDestroyHash(hashes[index]);
+        if (providers[index] != NULL)
+            BCryptCloseAlgorithmProvider(providers[index], 0);
+    }
+    CloseHandle(file);
+    if (error != ERROR_SUCCESS)
+        result->FileSize = 0;
+    return error;
+}
+
+std::string ChecksumAlgorithmsJson()
+{
+    ChecksumPluginService service;
+    const BOOL useChecksum = service.Open();
+    std::string response = std::string("{\"ok\":true,\"provider\":\"") +
+                           (useChecksum ? "checksum" : "native") +
+                           "\",\"algorithms\":[";
+    if (useChecksum)
+    {
+        response += "\"CRC32\",\"MD5\",\"SHA1\",\"SHA256\",\"SHA512\"]}";
+    }
+    else
+        response += "\"SHA256\",\"SHA512\"]}";
+    return response;
+}
+
+std::string ChecksumHashResultJson(
+    DWORD error, const char* provider, const std::vector<int>& algorithms,
+    const SalamanderChecksumHashResultV1& result)
+{
+    std::string response = std::string("{\"ok\":true,\"error\":") +
+                           std::to_string(error) + ",\"provider\":\"" + provider +
+                           "\",\"size\":\"" + std::to_string(result.FileSize) +
+                           "\",\"hashes\":{";
+    bool first = true;
+    if (error == ERROR_SUCCESS)
+    {
+        for (size_t position = 0; position < algorithms.size(); ++position)
+        {
+            const int index = algorithms[position];
+            if (!first)
+                response += ",";
+            first = false;
+            response += std::string("\"") + ChecksumHashNames[index] + "\":\"" +
+                        ChecksumHashHex(ChecksumHashDigest(result, index),
+                                        ChecksumHashSizes[index]) + "\"";
+        }
+    }
+    response += "}";
+    if (error == ERROR_SUCCESS)
+    {
+        for (size_t position = 0; position < algorithms.size(); ++position)
+        {
+            const int index = algorithms[position];
+            if (index == ChecksumHashSha256 || index == ChecksumHashSha512)
+            {
+                response += std::string(",\"") +
+                            (index == ChecksumHashSha256 ? "sha256" : "sha512") +
+                            "\":\"" + ChecksumHashHex(
+                                ChecksumHashDigest(result, index),
+                                ChecksumHashSizes[index]) + "\"";
+            }
+        }
+    }
+    response += "}";
+    return response;
+}
+
+} // namespace
+
 BOOL WINAPI PackageManager::HostDispatch(
     void* context, Runtime::Protocol::MessageType type, ULONGLONG requestId,
     const char* payloadJson, char* resultJson, DWORD resultCapacity, DWORD* resultLength)
@@ -5748,7 +6840,7 @@ BOOL WINAPI PackageManager::HostDispatch(
     PackageManager* owner = package->Owner;
     if (type == Runtime::Protocol::MessageHello)
         return CopyResult(
-            "{\"ok\":true,\"protocol\":1,\"services\":[\"commands\",\"fileOperations\",\"icons\",\"fileSystem\",\"sides\",\"storage\",\"ui\",\"events\",\"runtimes\"]}",
+            "{\"ok\":true,\"protocol\":1,\"services\":[\"commands\",\"fileOperations\",\"icons\",\"checksum\",\"fileSystem\",\"sides\",\"storage\",\"ui\",\"events\",\"runtimes\"]}",
             resultJson, resultCapacity, resultLength);
     if (type != Runtime::Protocol::MessageCall)
         return FALSE;
@@ -5769,8 +6861,17 @@ BOOL WINAPI PackageManager::HostDispatch(
          method == "salamander.fileSystem.removeItem" ||
          method == "salamander.fileSystem.removeItems") &&
         package->FileSystemListing;
+    const BOOL backgroundChecksumHash =
+        method == "salamander.checksum.hashFile" ||
+        method == "salamander.checksum.hashFileWithSession";
+    // StorageService protects its own state with a critical section. Keep
+    // scan-control and result-storage RPCs on the runtime worker instead of
+    // synchronously bouncing each poll through Salamander's UI message loop.
+    const BOOL backgroundStorageAccess =
+        StartsWith(method, "salamander.storage.");
     if (CurrentMainThreadDispatch == NULL && owner->General != NULL &&
-        !backgroundFileSystemItem)
+        !backgroundFileSystemItem && !backgroundChecksumHash &&
+        !backgroundStorageAccess)
     {
         MainThreadDispatch call = {
             context, type, requestId, payloadJson,
@@ -5790,7 +6891,12 @@ BOOL WINAPI PackageManager::HostDispatch(
             method == "salamander.fileOperations.movePaths" ||
             method == "salamander.fileOperations.deletePaths" ||
             method == "salamander.fileOperations.renamePath" ||
-            method == "salamander.fileOperations.createDirectoryPath";
+            method == "salamander.fileOperations.createDirectoryPath" ||
+            method == "salamander.files.beginElevatedRead" ||
+            method == "salamander.files.hash" ||
+            method == "salamander.files.list" ||
+            method == "salamander.ui.operationProgress.create" ||
+            method == "salamander.ui.operationProgress.close";
         return owner->General->InvokeOnMainThread(
             HostDispatchOnMainThread, &call,
             interactiveModalCall ? INFINITE : 120000);
@@ -6018,6 +7124,7 @@ BOOL WINAPI PackageManager::HostDispatch(
                 error = "{\"ok\":false,\"error\":\"File-system item requires id and name\",\"code\":\"invalid_argument\"}";
             Runtime::Protocol::Json::FindStringMember(itemJson, "icon", &item.Icon);
             Runtime::Protocol::Json::FindStringMember(itemJson, "iconDark", &item.IconDark);
+            Runtime::Protocol::Json::FindStringMember(itemJson, "iconPng", &item.IconPng);
             Runtime::Protocol::Json::FindStringMember(itemJson, "fileIcon", &item.FileIcon);
             Runtime::Protocol::Json::FindStringMember(itemJson, "compactName", &item.CompactName);
             BOOL boolValue = FALSE;
@@ -6050,6 +7157,8 @@ BOOL WINAPI PackageManager::HostDispatch(
                 error = "{\"ok\":false,\"error\":\"File-system item icons must be safe relative SVG paths\",\"code\":\"invalid_argument\"}";
             if (error == NULL && item.FileIcon.size() > 131068)
                 error = "{\"ok\":false,\"error\":\"File-system item icon file path is too long\",\"code\":\"invalid_argument\"}";
+            if (error == NULL && item.IconPng.size() > 131068)
+                error = "{\"ok\":false,\"error\":\"File-system item PNG icon is too large\",\"code\":\"invalid_argument\"}";
             std::string columnValues;
             if (Runtime::Protocol::Json::FindRawMember(itemJson, "columns", &columnValues) &&
                 (package->ListingFileSystem == NULL || columnValues.empty() || columnValues[0] != '{'))
@@ -6515,6 +7624,388 @@ BOOL WINAPI PackageManager::HostDispatch(
         }
         response += "]}";
         return CopyResult(response, resultJson, resultCapacity, resultLength);
+    }
+    if (method == "salamander.files.locks" ||
+        method == "salamander.files.beginElevatedRead" ||
+        method == "salamander.files.endElevatedRead" ||
+        method == "salamander.files.list" ||
+        method == "salamander.files.hash")
+    {
+        if (owner->General == NULL)
+            return CopyResult(
+                "{\"ok\":false,\"error\":\"files service unavailable\"}",
+                resultJson, resultCapacity, resultLength);
+        if (method == "salamander.files.endElevatedRead")
+        {
+            owner->General->EndElevatedRead();
+            return CopyResult(
+                "{\"ok\":true,\"error\":0}",
+                resultJson, resultCapacity, resultLength);
+        }
+        std::vector<std::string> utf8Paths;
+        BOOL tooMany = FALSE;
+        if (method == "salamander.files.beginElevatedRead")
+        {
+            if (!CollectUtf8Values(payloadJson, "roots", "root", 8, &utf8Paths, &tooMany) ||
+                tooMany || utf8Paths.empty())
+            {
+                return CopyResult(
+                    "{\"ok\":true,\"error\":87}",
+                    resultJson, resultCapacity, resultLength);
+            }
+            std::vector<std::wstring> wideRoots;
+            wideRoots.reserve(utf8Paths.size());
+            for (size_t index = 0; index < utf8Paths.size(); ++index)
+            {
+                std::wstring wide;
+                if (!PackageManager::ToWide(utf8Paths[index], &wide) || wide.empty())
+                    return CopyResult(
+                        "{\"ok\":true,\"error\":87}",
+                        resultJson, resultCapacity, resultLength);
+                wideRoots.push_back(wide);
+            }
+            std::vector<const wchar_t*> pointers(wideRoots.size());
+            for (size_t index = 0; index < wideRoots.size(); ++index)
+                pointers[index] = wideRoots[index].c_str();
+            const DWORD error = owner->General->BeginElevatedRead(
+                &pointers[0], static_cast<int>(pointers.size()), NULL);
+            return CopyResult(
+                std::string("{\"ok\":true,\"error\":") + std::to_string(error) + "}",
+                resultJson, resultCapacity, resultLength);
+        }
+
+        std::string pathUtf8;
+        std::wstring path;
+        if (!Runtime::Protocol::Json::FindStringMember(payloadJson, "path", &pathUtf8) ||
+            pathUtf8.empty() || !PackageManager::ToWide(pathUtf8, &path))
+        {
+            return CopyResult(
+                "{\"ok\":true,\"error\":87}",
+                resultJson, resultCapacity, resultLength);
+        }
+        if (method == "salamander.files.locks")
+        {
+            const int count = owner->General->QueryFileLockingProcesses(path.c_str(), NULL, 0);
+            std::string response = std::string("{\"ok\":true,\"error\":") +
+                                   (count < 0 ? "-1" : "0") + ",\"count\":" +
+                                   std::to_string(count < 0 ? 0 : count) + ",\"processes\":[";
+            if (count > 0)
+            {
+                const int copy = std::min<int>(count, 16);
+                std::vector<CSalamanderGeneralAbstract::CSalamanderLockingProcess> processes(
+                    static_cast<size_t>(copy));
+                const int stored = owner->General->QueryFileLockingProcesses(
+                    path.c_str(), &processes[0], copy);
+                const int reported = stored < 0 ? 0 : std::min<int>(stored, copy);
+                for (int index = 0; index < reported; ++index)
+                {
+                    if (index > 0)
+                        response += ",";
+                    std::string name;
+                    PackageManager::ToUtf8(
+                        std::wstring(processes[static_cast<size_t>(index)].Name), &name);
+                    response += std::string("{\"pid\":") +
+                                std::to_string(processes[static_cast<size_t>(index)].ProcessId) +
+                                ",\"name\":\"" + JsonEscape(name.c_str()) +
+                                "\",\"service\":" +
+                                (processes[static_cast<size_t>(index)].Service ? "true" : "false") +
+                                "}";
+                }
+            }
+            response += "]}";
+            return CopyResult(response, resultJson, resultCapacity, resultLength);
+        }
+        if (method == "salamander.files.hash")
+        {
+            BYTE digest[32];
+            memset(digest, 0, sizeof(digest));
+            ULONGLONG size = 0;
+            BOOL elevated = FALSE;
+            const DWORD error = owner->General->HashFileSha256(
+                path.c_str(), digest, &size, &elevated);
+            std::string hex;
+            if (error == ERROR_SUCCESS)
+            {
+                hex.reserve(64);
+                static const char digits[] = "0123456789ABCDEF";
+                for (int index = 0; index < 32; ++index)
+                {
+                    hex.push_back(digits[(digest[index] >> 4) & 15]);
+                    hex.push_back(digits[digest[index] & 15]);
+                }
+            }
+            return CopyResult(
+                std::string("{\"ok\":true,\"error\":") + std::to_string(error) +
+                    ",\"hash\":\"" + hex + "\",\"size\":\"" + std::to_string(size) +
+                    "\",\"elevated\":" + (elevated ? "true}" : "false}"),
+                resultJson, resultCapacity, resultLength);
+        }
+
+        int offset = 0;
+        int limit = 100;
+        Runtime::Protocol::Json::FindIntegerMember(payloadJson, "offset", &offset);
+        Runtime::Protocol::Json::FindIntegerMember(payloadJson, "limit", &limit);
+        if (offset < 0)
+            offset = 0;
+        if (limit < 1)
+            limit = 1;
+        if (limit > 128)
+            limit = 128;
+        std::vector<WIN32_FIND_DATAW> entries(static_cast<size_t>(limit));
+        int returned = 0;
+        int total = 0;
+        const DWORD error = owner->General->ListDirectoryPage(
+            path.c_str(), offset, limit, &entries[0], &returned, &total);
+        std::string response = std::string("{\"ok\":true,\"error\":") + std::to_string(error) +
+                               ",\"total\":" + std::to_string(total) + ",\"entries\":[";
+        if (error == ERROR_SUCCESS)
+        {
+            bool first = true;
+            for (int index = 0; index < returned; ++index)
+            {
+                const WIN32_FIND_DATAW& entry = entries[static_cast<size_t>(index)];
+                if (wcscmp(entry.cFileName, L".") == 0 || wcscmp(entry.cFileName, L"..") == 0)
+                    continue;
+                std::string name;
+                if (!PackageManager::ToUtf8(std::wstring(entry.cFileName), &name) || name.empty())
+                    continue;
+                if (!first)
+                    response += ",";
+                first = false;
+                const ULONGLONG bytes =
+                    (static_cast<ULONGLONG>(entry.nFileSizeHigh) << 32) |
+                    entry.nFileSizeLow;
+                const bool directory = (entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+                const bool reparse = (entry.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+                response += std::string("{\"name\":\"") + JsonEscape(name.c_str()) +
+                            "\",\"directory\":" + (directory ? "true" : "false") +
+                            ",\"reparse\":" + (reparse ? "true" : "false") +
+                            ",\"size\":\"" + std::to_string(bytes) + "\"}";
+            }
+        }
+        const int nextOffset = offset + returned;
+        response += std::string("],\"nextOffset\":") + std::to_string(nextOffset) +
+                    ",\"more\":" + (error == ERROR_SUCCESS && nextOffset < total ? "true}" : "false}");
+        return CopyResult(response, resultJson, resultCapacity, resultLength);
+    }
+    if (method == "salamander.checksum.algorithms")
+        return CopyResult(ChecksumAlgorithmsJson(), resultJson, resultCapacity, resultLength);
+    if (method == "salamander.checksum.createHasher" ||
+        method == "salamander.checksum.hashFile" ||
+        method == "salamander.checksum.hashFileWithSession" ||
+        method == "salamander.checksum.destroyHasher")
+    {
+        std::string pathUtf8;
+        std::wstring path;
+        std::string rawAlgorithms;
+        const BOOL hasAlgorithms =
+            Runtime::Protocol::Json::FindRawMember(payloadJson, "algorithms", &rawAlgorithms) ||
+            Runtime::Protocol::Json::FindRawMember(payloadJson, "algorithm", &rawAlgorithms);
+        std::vector<std::string> requestedNames;
+        BOOL tooMany = FALSE;
+        DWORD error = ERROR_SUCCESS;
+        if (!hasAlgorithms)
+            requestedNames.push_back("SHA256");
+        else if (!CollectUtf8Values(payloadJson, "algorithms", "algorithm",
+                                    ChecksumHashCount, &requestedNames, &tooMany) ||
+                 tooMany)
+            error = ERROR_INVALID_PARAMETER;
+
+        std::vector<int> algorithms;
+        DWORD algorithmMask = 0;
+        for (size_t position = 0; position < requestedNames.size() && error == ERROR_SUCCESS;
+             ++position)
+        {
+            int index = -1;
+            if (!ParseChecksumHashName(requestedNames[position], &index))
+            {
+                error = ERROR_INVALID_PARAMETER;
+                break;
+            }
+            if ((algorithmMask & ChecksumHashMasks[index]) != 0)
+                continue;
+            algorithmMask |= ChecksumHashMasks[index];
+            algorithms.push_back(index);
+        }
+        if (error == ERROR_SUCCESS && algorithms.empty())
+            error = ERROR_INVALID_PARAMETER;
+
+        if (method == "salamander.checksum.destroyHasher")
+        {
+            std::string sessionText;
+            if (!Runtime::Protocol::Json::FindStringMember(
+                    payloadJson, "hasherId", &sessionText) ||
+                sessionText.empty())
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"hasher is not open\"}",
+                    resultJson, resultCapacity, resultLength);
+            char* end = NULL;
+            const ULONGLONG hasherId = _strtoui64(sessionText.c_str(), &end, 10);
+            if (end == sessionText.c_str() || *end != '\0' ||
+                package->ChecksumHasher == NULL ||
+                package->ChecksumHasherId != hasherId)
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"hasher is not open\"}",
+                    resultJson, resultCapacity, resultLength);
+            owner->ReleaseChecksumHasher(package);
+            return CopyResult(
+                "{\"ok\":true,\"destroyed\":true}",
+                resultJson, resultCapacity, resultLength);
+        }
+
+        if (method == "salamander.checksum.createHasher")
+        {
+            owner->ReleaseChecksumHasher(package);
+            ChecksumPluginService checksumService;
+            const BOOL useChecksum = checksumService.Open();
+            if (useChecksum)
+            {
+                package->ChecksumHasher = checksumService.CreateHasher(algorithmMask);
+                package->ChecksumHasherModule = checksumService.Module;
+                checksumService.Module = NULL;
+            }
+            else
+                package->ChecksumHasher = HashFileWithCngSessionCreate(algorithmMask);
+            if (package->ChecksumHasher == NULL)
+                return CopyResult(
+                    "{\"ok\":false,\"error\":" +
+                        std::to_string(ERROR_NOT_ENOUGH_MEMORY) + "}",
+                    resultJson, resultCapacity, resultLength);
+            package->ChecksumHasherId =
+                package->ChecksumHasherId == static_cast<ULONGLONG>(-1)
+                    ? 1
+                    : package->ChecksumHasherId + 1;
+            if (package->ChecksumHasherId == 0)
+                package->ChecksumHasherId = 1;
+            return CopyResult(
+                "{\"ok\":true,\"hasherId\":\"" +
+                    std::to_string(package->ChecksumHasherId) + "\"}",
+                resultJson, resultCapacity, resultLength);
+        }
+
+        if (method == "salamander.checksum.hashFileWithSession")
+        {
+            std::string sessionText;
+            if (!Runtime::Protocol::Json::FindStringMember(
+                    payloadJson, "hasherId", &sessionText) ||
+                sessionText.empty())
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"hasher is not open\"}",
+                    resultJson, resultCapacity, resultLength);
+            char* end = NULL;
+            const ULONGLONG hasherId = _strtoui64(sessionText.c_str(), &end, 10);
+            if (end == sessionText.c_str() || *end != '\0' ||
+                package->ChecksumHasher == NULL ||
+                package->ChecksumHasherId != hasherId)
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"hasher is not open\"}",
+                    resultJson, resultCapacity, resultLength);
+        }
+        else if (!Runtime::Protocol::Json::FindStringMember(
+                     payloadJson, "path", &pathUtf8) ||
+                 pathUtf8.empty() || !PackageManager::ToWide(pathUtf8, &path) ||
+                 path.empty())
+            error = ERROR_INVALID_PARAMETER;
+
+        const BOOL useChecksum = package->ChecksumHasherModule != NULL;
+        const char* provider = useChecksum ? "checksum" : "native";
+        SalamanderChecksumHashResultV1 hashResult = {};
+        hashResult.StructSize = sizeof(hashResult);
+        ChecksumPluginService checksumService;
+        if (useChecksum && !checksumService.Open())
+            return CopyResult(
+                "{\"ok\":false,\"error\":\"checksum provider is unavailable\"}",
+                resultJson, resultCapacity, resultLength);
+
+        if (error == ERROR_SUCCESS)
+        {
+            ChecksumProgressContext progress;
+            progress.General = owner->General;
+            progress.Progress = package->OperationProgress;
+            progress.Source = pathUtf8;
+            Runtime::Protocol::Json::FindStringMember(
+                payloadJson, "operation", &progress.Operation);
+            Runtime::Protocol::Json::FindStringMember(
+                payloadJson, "status", &progress.Status);
+            Runtime::Protocol::Json::FindStringMember(
+                payloadJson, "target", &progress.Target);
+            std::string cancelPathUtf8;
+            std::wstring cancelPath;
+            if (Runtime::Protocol::Json::FindStringMember(
+                    payloadJson, "cancelPath", &cancelPathUtf8) &&
+                !cancelPathUtf8.empty())
+                PackageManager::ToWide(cancelPathUtf8, &cancelPath);
+            std::string cancelStorageKey;
+            const BOOL hasStorageCapability = ManifestAllowsCapability(
+                package->Manifest, "storage");
+            if (hasStorageCapability)
+            {
+                Runtime::Protocol::Json::FindStringMember(
+                    payloadJson, "cancelStorageKey", &cancelStorageKey);
+            }
+            if (progress.Operation.empty())
+                progress.Operation = "Hashing";
+            if (progress.Status.empty())
+            {
+                progress.Status = "Hashing ";
+                for (size_t position = 0; position < algorithms.size(); ++position)
+                {
+                    if (position != 0)
+                        progress.Status += " + ";
+                    progress.Status += ChecksumHashNames[algorithms[position]];
+                }
+            }
+            auto quantity = [&](const char* name) -> unsigned __int64 {
+                LONGLONG value = 0;
+                if (!Runtime::Protocol::Json::FindInteger64Member(
+                        payloadJson, name, &value) || value < 0)
+                    return 0;
+                return static_cast<unsigned __int64>(value);
+            };
+            ConfigureChecksumProgress(
+                progress, owner->General,
+                hasStorageCapability ? owner->Storage : NULL,
+                hasStorageCapability ? package->Id : std::string(),
+                &package->Stopping, package->OperationProgress, pathUtf8,
+                progress.Operation, progress.Status, progress.Target,
+                cancelStorageKey,
+                quantity("totalDone"), quantity("totalSize"), cancelPath);
+
+            if (package->ChecksumHasher != NULL)
+            {
+                if (useChecksum)
+                {
+                    error = checksumService.HashFileWithSession(
+                        package->ChecksumHasher, path.c_str(), &hashResult,
+                        ReportChecksumProgress, &progress);
+                }
+                else
+                {
+                    error = HashFileWithCngSession(
+                        static_cast<CngChecksumHasherSession*>(package->ChecksumHasher),
+                        path, &hashResult, ReportChecksumProgress, &progress);
+                }
+            }
+            else
+            {
+                if (useChecksum)
+                {
+                    error = checksumService.HashFile(
+                        path.c_str(), algorithmMask, &hashResult,
+                        ReportChecksumProgress, &progress);
+                }
+                else
+                {
+                    error = HashFileWithCng(
+                        path, algorithmMask, &hashResult,
+                        ReportChecksumProgress, &progress);
+                }
+            }
+        }
+
+        return CopyResult(
+            ChecksumHashResultJson(error, provider, algorithms, hashResult),
+            resultJson, resultCapacity, resultLength);
     }
     if (method == "salamander.fileOperations.copyPaths" ||
         method == "salamander.fileOperations.movePaths" ||
@@ -7743,6 +9234,101 @@ BOOL WINAPI PackageManager::HostDispatch(
         return CopyResult(
             std::string("{\"ok\":true,\"icon\":\"") +
                 encodedIcon + "\"}",
+            resultJson, resultCapacity, resultLength);
+    }
+    if (method == "salamander.ui.operationProgress.create" ||
+        method == "salamander.ui.operationProgress.update" ||
+        method == "salamander.ui.operationProgress.paused" ||
+        method == "salamander.ui.operationProgress.cancelled" ||
+        method == "salamander.ui.operationProgress.close")
+    {
+        if (owner->General == NULL)
+            return CopyResult(
+                "{\"ok\":false,\"error\":\"operation progress unavailable\"}",
+                resultJson, resultCapacity, resultLength);
+        if (method == "salamander.ui.operationProgress.create")
+        {
+            owner->ReleaseProgress(package);
+            std::string title;
+            BOOL showStatus = TRUE;
+            Runtime::Protocol::Json::FindStringMember(payloadJson, "title", &title);
+            Runtime::Protocol::Json::FindBoolMember(
+                payloadJson, "showStatus", &showStatus);
+            void* session = owner->General->OpenOperationProgressEx(
+                title.empty() ? "Salamatrix" : title.c_str(), showStatus);
+            if (session == NULL)
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"operation progress unavailable\"}",
+                    resultJson, resultCapacity, resultLength);
+            package->OperationProgress = session;
+            package->OperationProgressId = package->OperationProgressId == static_cast<ULONGLONG>(-1)
+                                               ? 1
+                                               : package->OperationProgressId + 1;
+            if (package->OperationProgressId == 0)
+                package->OperationProgressId = 1;
+            char idText[32];
+            _ui64toa_s(package->OperationProgressId, idText, _countof(idText), 10);
+            return CopyResult(
+                std::string("{\"ok\":true,\"progressId\":\"") + idText + "\"}",
+                resultJson, resultCapacity, resultLength);
+        }
+        std::string idText;
+        if (!Runtime::Protocol::Json::FindStringMember(payloadJson, "progressId", &idText))
+            return CopyResult(
+                "{\"ok\":false,\"error\":\"operation progress is not open\"}",
+                resultJson, resultCapacity, resultLength);
+        char* idEnd = NULL;
+        const ULONGLONG progressId = _strtoui64(idText.c_str(), &idEnd, 10);
+        if (idEnd == idText.c_str() || *idEnd != '\0' ||
+            package->OperationProgress == NULL || package->OperationProgressId != progressId)
+            return CopyResult(
+                "{\"ok\":false,\"error\":\"operation progress is not open\"}",
+                resultJson, resultCapacity, resultLength);
+        if (method == "salamander.ui.operationProgress.close")
+        {
+            void* session = package->OperationProgress;
+            package->OperationProgress = NULL;
+            package->OperationProgressId = 0;
+            owner->General->CloseOperationProgress(session);
+            return CopyResult(
+                "{\"ok\":true,\"closed\":true}",
+                resultJson, resultCapacity, resultLength);
+        }
+        if (method == "salamander.ui.operationProgress.paused")
+            return CopyResult(
+                std::string("{\"ok\":true,\"paused\":") +
+                    (owner->General->OperationProgressPaused(package->OperationProgress) ? "true}" : "false}"),
+                resultJson, resultCapacity, resultLength);
+        if (method == "salamander.ui.operationProgress.cancelled")
+            return CopyResult(
+                std::string("{\"ok\":true,\"cancelled\":") +
+                    (owner->General->OperationProgressCancelled(package->OperationProgress) ? "true}" : "false}"),
+                resultJson, resultCapacity, resultLength);
+        std::string operation;
+        std::string source;
+        std::string preposition;
+        std::string target;
+        Runtime::Protocol::Json::FindStringMember(payloadJson, "operation", &operation);
+        Runtime::Protocol::Json::FindStringMember(payloadJson, "source", &source);
+        Runtime::Protocol::Json::FindStringMember(payloadJson, "preposition", &preposition);
+        Runtime::Protocol::Json::FindStringMember(payloadJson, "target", &target);
+        auto quantity = [&](const char* name) -> unsigned __int64 {
+            LONGLONG value = 0;
+            if (!Runtime::Protocol::Json::FindInteger64Member(payloadJson, name, &value) || value < 0)
+                return 0;
+            return static_cast<unsigned __int64>(value);
+        };
+        const BOOL continued = owner->General->UpdateOperationProgress(
+            package->OperationProgress, operation.c_str(), source.c_str(), preposition.c_str(),
+            target.c_str(), quantity("fileDone"), quantity("fileTotal"),
+            quantity("totalDone"), quantity("totalSize"));
+        std::string status;
+        Runtime::Protocol::Json::FindStringMember(payloadJson, "status", &status);
+        const BOOL statusUpdated = owner->General->UpdateOperationProgressStatus(
+            package->OperationProgress, status.c_str());
+        return CopyResult(
+            std::string("{\"ok\":true,\"continued\":") +
+                (continued && statusUpdated ? "true}" : "false}"),
             resultJson, resultCapacity, resultLength);
     }
     if (method == "salamander.ui.progress.create" ||

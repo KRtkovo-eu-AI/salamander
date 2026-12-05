@@ -1,0 +1,78 @@
+{
+  "name": "Ens filer",
+  "description": "Finder filer med samme indhold og kan slette ekstra kopier.",
+  "commands": {
+    "SameFiles.open": "Åbn ens filer"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Duplikerede filer",
+      "columns": {
+        "size": {
+          "name": "Størrelse",
+          "description": "Længde af én kopi"
+        },
+        "copies": {
+          "name": "Kopier",
+          "description": "Antal filer med samme indhold"
+        },
+        "path": {
+          "name": "Sti",
+          "description": "Mappe som indeholder filen"
+        },
+        "hash": {
+          "name": "Hash",
+          "description": "SHA-256 for filindholdet"
+        }
+      },
+      "actions": {
+        "scanFolder": "Vælg mapper...",
+        "scanOther": "Gennemsøg det andet panel",
+        "stopScan": "Stop søgningen",
+        "eraseResults": "Ryd resultater",
+        "showLocation": "Vis i Stifinder",
+        "preview": "Vis eksempel",
+        "deleteDuplicates": "Slet"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Vælg den mappe der skal gennemsøges",
+    "alreadyRunning": "En søgning kører allerede.",
+    "notAFolder": "Det andet panel viser ikke en mappe på disken.",
+    "noScan": "Vælg de mapper, der skal gennemsøges for filer med samme indhold.",
+    "noDuplicates": "Der blev ikke fundet duplikerede filer.",
+    "listing": "Opretter filliste: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Søgningen er færdig. Der blev fundet {0} duplikerede filer.",
+    "scanCancelled": "Søgningen blev annulleret.",
+    "scanFailed": "Søgningen stoppede: {0}",
+    "confirmDelete": "Slet {0} ekstra kopier?\n{1}",
+    "nothingToDelete": "Vælg de ekstra kopier der skal slettes.",
+    "keptLastCopy": "Mindst én kopi af hver fil blev beholdt.",
+    "deleteDone": "Sletningen er færdig. {0} filer blev slettet.",
+    "deleteIncomplete": "Nogle filer kunne ikke slettes.",
+    "errorTitle": "Ens filer",
+    "showFailed": "Filen kunne ikke vises i Stifinder. {0}",
+    "previewFailed": "Filen kunne ikke åbnes. {0}",
+    "busy": "Vent til søgningen er færdig.",
+    "notRunning": "Der kører ingen søgning.",
+    "groupGone": "Denne gruppe er ikke længere et sæt duplikerede filer.",
+    "moreItems": "Viser {0} elementer. {1} flere er ikke på listen.",
+    "searchTitle": "Søger efter duplikerede filer",
+    "listingOperation": "Viser filer",
+    "hashOperation": "Beregner SHA-256 og SHA-512",
+    "matchingOperation": "Sammenligner hashværdier",
+    "folderHint": "Vælg én mappe for at finde dubletter i den. Vælg en anden mappe for at sammenligne de to mapper.",
+    "firstFolder": "Mappe",
+    "secondFolder": "Anden mappe",
+    "browse": "Gennemse...",
+    "ok": "OK",
+    "cancel": "Annuller",
+    "needFolder": "Vælg en mappe på disken.",
+    "sameFolder": "De to mapper er den samme.",
+    "protectedRead": "Læser beskyttede filer",
+    "protectedSkipped": "Beskyttede filer blev sprunget over.",
+    "lockedFiles": "Nogle filer er i brug: {0}"
+  }
+}

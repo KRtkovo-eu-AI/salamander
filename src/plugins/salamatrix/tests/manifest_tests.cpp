@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Test queued-action refresh manifest semantics. | Deferred refresh is valid only for non-refreshing asynchronous actions. | | OpenAI GPT-6 Luna Pro |
 // | 2026-11-15 | Test manifests with expanded locale lists. | Ensure localized extensions remain valid beyond the former 32-locale limit. | | openai/gpt-6-luna-pro |
 
 #include "../salamatrix_manifest.h"
@@ -74,7 +75,7 @@ static void TestCompleteManifest()
         "\"web\":\"https://samandarin.net/\","
         "\"security\":{\"networkAccess\":\"possible\",\"externalProcesses\":\"yes\","
         "\"scriptExecution\":\"yes\",\"activeWebContent\":\"no\",\"elevation\":\"never\"},"
-        "\"capabilities\":[\"panels.read\",\"ui.dialogs\"],"
+        "\"capabilities\":[\"panels.read\",\"ui.dialogs\",\"storage\"],"
         "\"dependencies\":[\"org.opensalamander.Core\",\"org.opensalamander.Shared\"],"
         "\"locales\":{\"en\":\"locales/en.json\",\"cs-CZ\":\"locales/cs-CZ.json\"},"
         "\"settings\":["
@@ -108,9 +109,9 @@ static void TestCompleteManifest()
         "{\"id\":\"cpu\",\"name\":\"CPU\",\"icon\":\"assets/cpu.svg\"}],\"columns\":["
         "{\"id\":\"pid\",\"name\":\"PID\",\"description\":\"Process id\",\"width\":72,\"numeric\":true,\"size\":true},"
         "{\"id\":\"logged\",\"name\":\"Logged\",\"dateTime\":true}],\"actions\":["
-        "{\"id\":\"connect\",\"title\":\"Connect\",\"handler\":\"connect\",\"itemIdPrefix\":\"machine-\",\"default\":true},"
+        "{\"id\":\"connect\",\"title\":\"Connect\",\"handler\":\"connect\",\"itemIdPrefix\":\"machine-\",\"default\":true,\"refresh\":false,\"refreshAfterAction\":true},"
         "{\"separator\":true},"
-        "{\"id\":\"start\",\"title\":\"Start\",\"handler\":\"start\",\"refresh\":false}]}]"
+        "{\"id\":\"start\",\"title\":\"Start\",\"handler\":\"start\",\"cancelStorageKey\":\"scan.cancel\",\"refresh\":false}]}]"
         "}";
 
     CExtensionManifest manifest;
@@ -135,7 +136,7 @@ static void TestCompleteManifest()
     CHECK(manifest.Viewers.size() == 1);
     CHECK(manifest.Viewers[0].Name == "Markdown preview");
     CHECK(manifest.CapabilitiesDeclared);
-    CHECK(manifest.Capabilities.size() == 2);
+    CHECK(manifest.Capabilities.size() == 3);
     CHECK(manifest.Dependencies.size() == 2);
     CHECK(manifest.Dependencies[0] == "org.opensalamander.Core");
     CHECK(manifest.Locales.size() == 2);
@@ -203,14 +204,23 @@ static void TestCompleteManifest()
     CHECK(manifest.FileSystems[0].Actions.size() == 3);
     CHECK(manifest.FileSystems[0].Actions[0].Default);
     CHECK(manifest.FileSystems[0].Actions[0].ItemIdPrefix == "machine-");
+    CHECK(manifest.FileSystems[0].Actions[0].RefreshAfterAction);
     CHECK(manifest.FileSystems[0].Actions[1].Separator);
     CHECK(!manifest.FileSystems[0].Actions[2].Refresh);
+    CHECK(manifest.FileSystems[0].Actions[2].CancelStorageKey == "scan.cancel");
 
     const char* invalidActionSeparator =
         "{\"id\":\"Example.InvalidSeparator\",\"runtime\":\"PowerShell\","
         "\"entryPoint\":\"main.ps1\",\"fileSystems\":[{\"id\":\"fs\","
         "\"name\":\"FS\",\"listHandler\":\"list\",\"actions\":[{"
         "\"separator\":true,\"id\":\"bad\"}]}]}";
+
+    const char* invalidRefreshAfterAction =
+        "{\"id\":\"Example.InvalidRefreshAfterAction\",\"runtime\":\"PowerShell\","
+        "\"entryPoint\":\"main.ps1\",\"fileSystems\":[{\"id\":\"fs\","
+        "\"name\":\"FS\",\"listHandler\":\"list\",\"actions\":[{"
+        "\"id\":\"deferred\",\"title\":\"Deferred\","
+        "\"handler\":\"deferred\",\"refreshAfterAction\":true}]}]}";
 
     const char* invalidTypedColumn =
         "{\"id\":\"Example.InvalidColumn\",\"runtime\":\"PowerShell\","
@@ -220,6 +230,8 @@ static void TestCompleteManifest()
         "\"dateTime\":true}]}]}";
     CHECK(!Parse(invalidTypedColumn, manifest, error));
     CHECK(!Parse(invalidActionSeparator, manifest, error));
+    CHECK(!error.Message.empty());
+    CHECK(!Parse(invalidRefreshAfterAction, manifest, error));
     CHECK(!error.Message.empty());
 
     const char* invalidToolbarMenu =

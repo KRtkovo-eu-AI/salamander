@@ -1,0 +1,78 @@
+{
+  "name": "File uguali",
+  "description": "Trova i file con lo stesso contenuto e può eliminare le copie in più.",
+  "commands": {
+    "SameFiles.open": "Apri file uguali"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "File duplicati",
+      "columns": {
+        "size": {
+          "name": "Dimensione",
+          "description": "Lunghezza di una copia"
+        },
+        "copies": {
+          "name": "Copie",
+          "description": "Numero di file con lo stesso contenuto"
+        },
+        "path": {
+          "name": "Percorso",
+          "description": "Cartella che contiene il file"
+        },
+        "hash": {
+          "name": "Hash",
+          "description": "SHA-256 del contenuto del file"
+        }
+      },
+      "actions": {
+        "scanFolder": "Scegli cartelle...",
+        "scanOther": "Esamina l'altro pannello",
+        "stopScan": "Interrompi la ricerca",
+        "eraseResults": "Cancella risultati",
+        "showLocation": "Mostra in Esplora file",
+        "preview": "Anteprima",
+        "deleteDuplicates": "Elimina"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Selezionare la cartella da esaminare",
+    "alreadyRunning": "Una ricerca è già in corso.",
+    "notAFolder": "L'altro pannello non mostra una cartella sul disco.",
+    "noScan": "Scegli le cartelle in cui cercare file con lo stesso contenuto.",
+    "noDuplicates": "Non sono stati trovati file duplicati.",
+    "listing": "Elenco dei file: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Ricerca completata. Trovati {0} file duplicati.",
+    "scanCancelled": "La ricerca è stata annullata.",
+    "scanFailed": "La ricerca si è fermata: {0}",
+    "confirmDelete": "Eliminare {0} copie in più?\n{1}",
+    "nothingToDelete": "Selezionare le copie in più da eliminare.",
+    "keptLastCopy": "È stata conservata almeno una copia di ogni file.",
+    "deleteDone": "Eliminazione completata. Eliminati {0} file.",
+    "deleteIncomplete": "Alcuni file non sono stati eliminati.",
+    "errorTitle": "File uguali",
+    "showFailed": "Impossibile mostrare il file in Esplora file. {0}",
+    "previewFailed": "Impossibile aprire il file. {0}",
+    "busy": "Attendere la fine della ricerca.",
+    "notRunning": "Nessuna ricerca è in corso.",
+    "groupGone": "Questo gruppo non è più un insieme di file duplicati.",
+    "moreItems": "{0} elementi visualizzati. Altri {1} non sono nell'elenco.",
+    "searchTitle": "Ricerca dei file duplicati",
+    "listingOperation": "Elenco dei file",
+    "hashOperation": "Calcolo di SHA-256 e SHA-512",
+    "matchingOperation": "Confronto degli hash",
+    "folderHint": "Scegli una cartella per cercare i duplicati al suo interno. Scegli una seconda cartella per confrontare le due cartelle.",
+    "firstFolder": "Cartella",
+    "secondFolder": "Seconda cartella",
+    "browse": "Sfoglia...",
+    "ok": "OK",
+    "cancel": "Annulla",
+    "needFolder": "Scegli una cartella sul disco.",
+    "sameFolder": "Le due cartelle sono la stessa.",
+    "protectedRead": "Lettura dei file protetti",
+    "protectedSkipped": "I file protetti sono stati esclusi.",
+    "lockedFiles": "Alcuni file sono in uso: {0}"
+  }
+}

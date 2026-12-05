@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Default the custom tab-button height to the native height. | Keep existing tab layout unless the user sets a value. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Default panel tooltip thumbnails to off. | Preserve existing tooltip behavior until the user opts in. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Default the Change Drive block order to plug-ins, Hot Paths, WSL. | WSL stays at the end until the user moves that block. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Forget an old operation journal when recovery is enabled. | Turning the option on must not offer an operation from before it was enabled. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -916,6 +917,7 @@ CConfiguration::CConfiguration()
     TabCaptionMode = TITLE_BAR_MODE_DIRECTORY;
     TabButtonMinWidth = 0;
     TabButtonMaxWidth = 0;
+    TabButtonCustomHeight = 0;
     TabCaptionAlignment = TAB_CAPTION_ALIGN_CENTER;
     TabActiveBorder = TRUE;
     TabActiveBorderColor = CLR_INVALID;

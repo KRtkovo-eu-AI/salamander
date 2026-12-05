@@ -1,4 +1,5 @@
 ﻿// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Add a localized custom tab-button height field. | Let users set tab-strip height in dp beside the width controls. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Add the panel tooltip thumbnail option. | Keep the preview setting beside panel item tooltips. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Give WSL its own row and replace the order combo with a list. | The full name does not fit the third column, and the three blocks need move buttons. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Align the WSL Drive Bar checkbox with the third column. | Cloud Storage, Download and Videos share x=197; the WSL checkbox sat at x=175. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
@@ -2399,7 +2400,7 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,1,247,295,12
 END
 
-IDD_CFGPAGE_TABS DIALOGEX 64, 22, 299, 104
+IDD_CFGPAGE_TABS DIALOGEX 64, 22, 299, 120
 STYLE DS_SETFONT | DS_FIXEDSYS | DS_CONTROL | WS_CHILD | WS_CAPTION
 CAPTION "Tabs"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
@@ -2412,12 +2413,15 @@ BEGIN
     LTEXT           "Ma&ximal tab button width:",IDC_TABS_MAXWIDTH_LABEL,1,38,150,8
     EDITTEXT        IDC_TABS_MAXWIDTH,164,36,40,12,ES_AUTOHSCROLL | ES_NUMBER | WS_TABSTOP
     LTEXT           "dp",IDC_TABS_MAXWIDTH_UNITS,208,38,30,8
-    LTEXT           "Tab button caption align&ment:",IDC_TABS_ALIGN_LABEL,1,54,150,8
-    COMBOBOX        IDC_TABS_ALIGN,164,52,130,55,CBS_DROPDOWNLIST | WS_TABSTOP
-    CONTROL         "Show active tab &border",IDC_TABS_ACTIVEBORDER,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,1,68,100,12
-    PUSHBUTTON      "",IDC_TABS_ACTIVEBORDER_COLOR,164,68,30,12
-    CONTROL         "Show close button on &active tab",IDC_TABS_CLOSEBUTTONACTIVE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,1,80,150,12
-    CONTROL         "Show close button on &all tabs",IDC_TABS_CLOSEBUTTONALL,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,1,92,150,12
+    LTEXT           "Tab button custom &height:",IDC_TABS_HEIGHT_LABEL,1,54,150,8
+    EDITTEXT        IDC_TABS_HEIGHT,164,52,40,12,ES_AUTOHSCROLL | ES_NUMBER | WS_TABSTOP
+    LTEXT           "dp",IDC_TABS_HEIGHT_UNITS,208,54,30,8
+    LTEXT           "Tab button caption align&ment:",IDC_TABS_ALIGN_LABEL,1,70,150,8
+    COMBOBOX        IDC_TABS_ALIGN,164,68,130,55,CBS_DROPDOWNLIST | WS_TABSTOP
+    CONTROL         "Show active tab &border",IDC_TABS_ACTIVEBORDER,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,1,84,100,12
+    PUSHBUTTON      "",IDC_TABS_ACTIVEBORDER_COLOR,164,84,30,12
+    CONTROL         "Show close button on &active tab",IDC_TABS_CLOSEBUTTONACTIVE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,1,96,150,12
+    CONTROL         "Show close button on &all tabs",IDC_TABS_CLOSEBUTTONALL,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,1,108,150,12
 END
 
 IDD_CANNOTSETATTRSINFO DIALOGEX 15, 33, 353, 89

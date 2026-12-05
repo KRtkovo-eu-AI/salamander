@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Store the custom panel tab-button height. | Let users choose tab-strip height in DPI-independent units. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Store the panel tooltip thumbnail preference. | Let tooltips preview supported files using the configured thumbnail size. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Remember where WSL sits while its order row is hidden. | Unchecking the option removes the row without forgetting its place. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Store the Change Drive block order, including WSL. | Plugin items, Hot Paths, and WSL can be arranged by the user. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
@@ -615,6 +616,7 @@ struct CConfiguration
     int TabCaptionMode;                          // rezim zobrazeni nazvu tabu (TITLE_BAR_MODE_xxx)
     int TabButtonMinWidth;                       // minimalni sirka tlacitka tabu v device-independent pixelech (dp) (0 = bez omezeni)
     int TabButtonMaxWidth;                       // maximalni sirka tlacitka tabu v device-independent pixelech (dp) (0 = bez omezeni)
+    int TabButtonCustomHeight;                   // vyska tlacitka tabu v device-independent pixelech (dp) (0 = vychozi vyska)
     int TabCaptionAlignment;                     // zarovnani titulku tlacitek tabu (TAB_CAPTION_ALIGN_xxx)
     int TabActiveBorder;                         // zobrazit barevnou linku na hornim okraji aktivniho tabu
     COLORREF TabActiveBorderColor;               // barva aktivniho okraje tabu (CLR_INVALID = automaticka z ACTIVE_CAPTION_BK)

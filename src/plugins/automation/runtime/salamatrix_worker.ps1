@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-04 | Expose native operation progress to PowerShell workers. | Long-running scripts need host progress, pause, and cancellation signals. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-03 | Update and remove file-system rows by id. | The automation PowerShell worker stays equivalent to the runtime worker. | | Grok 4.7 |
 # | 2026-12-02 | Expose path file operations and icon lookup. | The automation PowerShell worker stays equivalent to the runtime worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 
@@ -471,6 +472,62 @@ $ui | Add-Member ScriptMethod Progress {
     $progress | Add-Member ScriptMethod Close {
         if (-not $this.Closed) {
             [void](Invoke-Host -Method 'salamander.ui.progress.close' -Arguments @{ progressId = $this.ProgressId })
+            $this.Closed = $true
+        }
+    }
+    return $progress
+}
+$ui | Add-Member ScriptMethod OperationProgress {
+    param([string]$Title = 'Salamatrix', [bool]$ShowStatus = $true)
+    $created = Invoke-Host -Method 'salamander.ui.operationProgress.create' -Arguments @{
+        title = $Title
+        showStatus = $ShowStatus
+    }
+    $progress = [pscustomobject]@{
+        ProgressId = [string]$created.progressId
+        Closed = $false
+    }
+    $progress | Add-Member ScriptMethod Update {
+        param(
+            [string]$Source = '',
+            [long]$FileDone = 0,
+            [long]$FileTotal = 0,
+            [long]$TotalDone = 0,
+            [long]$TotalSize = 0,
+            [string]$Operation = '',
+            [string]$Preposition = '',
+            [string]$Target = '',
+            [string]$Status = ''
+        )
+        $arguments = @{
+            progressId = $this.ProgressId
+            operation = $Operation
+            source = $Source
+            preposition = $Preposition
+            target = $Target
+            fileDone = $FileDone
+            fileTotal = $FileTotal
+            totalDone = $TotalDone
+            totalSize = $TotalSize
+            status = $Status
+        }
+        (Invoke-Host -Method 'salamander.ui.operationProgress.update' -Arguments $arguments).continued
+    }
+    $progress | Add-Member ScriptMethod IsCancelled {
+        (Invoke-Host -Method 'salamander.ui.operationProgress.cancelled' -Arguments @{
+            progressId = $this.ProgressId
+        }).cancelled
+    }
+    $progress | Add-Member ScriptMethod IsPaused {
+        (Invoke-Host -Method 'salamander.ui.operationProgress.paused' -Arguments @{
+            progressId = $this.ProgressId
+        }).paused
+    }
+    $progress | Add-Member ScriptMethod Close {
+        if (-not $this.Closed) {
+            [void](Invoke-Host -Method 'salamander.ui.operationProgress.close' -Arguments @{
+                progressId = $this.ProgressId
+            })
             $this.Closed = $true
         }
     }

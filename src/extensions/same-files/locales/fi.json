@@ -1,0 +1,78 @@
+{
+  "name": "Samat tiedostot",
+  "description": "Etsii tiedostot, joilla on sama sisältö, ja voi poistaa ylimääräiset kopiot.",
+  "commands": {
+    "SameFiles.open": "Avaa samat tiedostot"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Tiedostojen kaksoiskappaleet",
+      "columns": {
+        "size": {
+          "name": "Koko",
+          "description": "Yhden kopion pituus"
+        },
+        "copies": {
+          "name": "Kopiot",
+          "description": "Saman sisältöisten tiedostojen määrä"
+        },
+        "path": {
+          "name": "Polku",
+          "description": "Kansio, jossa tiedosto on"
+        },
+        "hash": {
+          "name": "Tiiviste",
+          "description": "Tiedoston sisällön SHA-256"
+        }
+      },
+      "actions": {
+        "scanFolder": "Valitse kansiot...",
+        "scanOther": "Etsi toisesta paneelista",
+        "stopScan": "Pysäytä haku",
+        "eraseResults": "Tyhjennä tulokset",
+        "showLocation": "Näytä Resurssienhallinnassa",
+        "preview": "Esikatselu",
+        "deleteDuplicates": "Poista"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Valitse etsittävä kansio",
+    "alreadyRunning": "Haku on jo käynnissä.",
+    "notAFolder": "Toinen paneeli ei näytä levykansiota.",
+    "noScan": "Valitse kansiot, joista etsitään saman sisältöisiä tiedostoja.",
+    "noDuplicates": "Tiedostojen kaksoiskappaleita ei löytynyt.",
+    "listing": "Luetteloidaan tiedostoja: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Haku valmis. Löytyi {0} tiedostojen kaksoiskappaletta.",
+    "scanCancelled": "Haku peruutettiin.",
+    "scanFailed": "Haku pysähtyi: {0}",
+    "confirmDelete": "Poistetaanko {0} ylimääräistä kopiota?\n{1}",
+    "nothingToDelete": "Valitse poistettavat ylimääräiset kopiot.",
+    "keptLastCopy": "Jokaisesta tiedostosta säilytettiin vähintään yksi kopio.",
+    "deleteDone": "Poisto valmis. Poistettiin {0} tiedostoa.",
+    "deleteIncomplete": "Joitakin tiedostoja ei voitu poistaa.",
+    "errorTitle": "Samat tiedostot",
+    "showFailed": "Tiedostoa ei voitu näyttää Resurssienhallinnassa. {0}",
+    "previewFailed": "Tiedostoa ei voitu avata. {0}",
+    "busy": "Odota, kunnes haku päättyy.",
+    "notRunning": "Hakua ei ole käynnissä.",
+    "groupGone": "Tämä ryhmä ei ole enää joukko tiedostojen kaksoiskappaleita.",
+    "moreItems": "Näytetään {0} kohdetta. {1} muuta ei ole luettelossa.",
+    "searchTitle": "Etsitään tiedostojen kaksoiskappaleita",
+    "listingOperation": "Luetellaan tiedostoja",
+    "hashOperation": "Lasketaan SHA-256 ja SHA-512",
+    "matchingOperation": "Verrataan tiivisteitä",
+    "folderHint": "Valitse yksi kansio, jos haluat etsiä kaksoiskappaleita sen sisältä. Valitse toinen kansio, jos haluat verrata kahta kansiota.",
+    "firstFolder": "Kansio",
+    "secondFolder": "Toinen kansio",
+    "browse": "Selaa...",
+    "ok": "OK",
+    "cancel": "Peruuta",
+    "needFolder": "Valitse levykansio.",
+    "sameFolder": "Molemmat kansiot ovat sama kansio.",
+    "protectedRead": "Luetaan suojattuja tiedostoja",
+    "protectedSkipped": "Suojatut tiedostot jätettiin pois.",
+    "lockedFiles": "Jotkin tiedostot ovat käytössä: {0}"
+  }
+}

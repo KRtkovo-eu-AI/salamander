@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Parse deferred file-system action refreshes. | A long-running action must finish before its panel loads final results. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-03 | Read which file-system actions belong on empty panel space. | The panel menu can list the actions that do not need a selected row. | | Grok 4.7 |
 // | 2026-12-03 | Read optional file-system delete and import handlers. | Only an extension that declares them accepts Delete or a drop from disk. | | Grok 4.7 |
 // | 2026-11-15 | Allow extension manifests to declare up to 64 locales. | Keep extensions registrable as their localized language sets grow. | | openai/gpt-6-luna-pro |
@@ -1671,22 +1672,53 @@ bool CExtensionManifest::Parse(
                         !ReadString(actionValue, "title", !action.Separator, action.Title, error) ||
                         !ReadString(actionValue, "handler", !action.Separator, action.Handler, error) ||
                         !ReadString(actionValue, "itemIdPrefix", false, action.ItemIdPrefix, error) ||
+                        !ReadString(actionValue, "cancelStorageKey", false, action.CancelStorageKey, error) ||
                         !ReadBoolean(actionValue, "default", false, action.Default, error) ||
                         !ReadBoolean(actionValue, "refresh", true, action.Refresh, error) ||
+                        !ReadBoolean(actionValue, "refreshAfterAction", false, action.RefreshAfterAction, error) ||
                         !ReadBoolean(actionValue, "panelMenu", false, action.PanelMenu, error))
                         return false;
                     if (action.Separator)
                     {
                         if (!action.Id.empty() || !action.Title.empty() ||
-                            !action.Handler.empty() || action.Default)
-                            return SetValidationError(error, "File-system action separators cannot declare id, title, handler, or default");
+                            !action.Handler.empty() || !action.CancelStorageKey.empty() ||
+                            action.Default || action.RefreshAfterAction)
+                            return SetValidationError(error, "File-system action separators cannot declare id, title, handler, cancellation key, default, or refreshAfterAction");
                         fileSystem.Actions.push_back(action);
                         continue;
                     }
+                    if (action.RefreshAfterAction && action.Refresh)
+                        return SetValidationError(
+                            error,
+                            "File-system action refreshAfterAction requires refresh to be false");
+                    if (action.RefreshAfterAction && !action.CancelStorageKey.empty())
+                        return SetValidationError(
+                            error,
+                            "File-system action cancellation keys cannot request refreshAfterAction");
                     if (!IsIdentifier(action.Id) || !IsIdentifier(action.Handler) ||
                         action.Title.empty() || action.Title.size() > 255 ||
-                        action.ItemIdPrefix.size() > 255)
-                        return SetValidationError(error, "File-system action ids, handlers, and titles are invalid");
+                        action.ItemIdPrefix.size() > 255 ||
+                        (!action.CancelStorageKey.empty() &&
+                         !IsIdentifier(action.CancelStorageKey)))
+                        return SetValidationError(error, "File-system action ids, handlers, titles, or cancellation keys are invalid");
+                    if (!action.CancelStorageKey.empty() && CapabilitiesDeclared)
+                    {
+                        bool hasStorageCapability = false;
+                        for (size_t capabilityIndex = 0;
+                             capabilityIndex < Capabilities.size(); ++capabilityIndex)
+                        {
+                            if (_stricmp(Capabilities[capabilityIndex].c_str(), "storage") == 0 ||
+                                _stricmp(Capabilities[capabilityIndex].c_str(), "*") == 0)
+                            {
+                                hasStorageCapability = true;
+                                break;
+                            }
+                        }
+                        if (!hasStorageCapability)
+                            return SetValidationError(
+                                error,
+                                "File-system action cancellation keys require the storage capability");
+                    }
                     if (action.Default && hasDefault)
                         return SetValidationError(error, "File system may declare only one default action");
                     hasDefault = hasDefault || action.Default;

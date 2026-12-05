@@ -1,0 +1,78 @@
+{
+  "name": "Same Files",
+  "description": "Finds files that have the same contents and can delete the extra copies.",
+  "commands": {
+    "SameFiles.open": "Open Same Files"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Duplicate Files",
+      "columns": {
+        "size": {
+          "name": "Size",
+          "description": "Length of one copy"
+        },
+        "copies": {
+          "name": "Copies",
+          "description": "Number of files with the same contents"
+        },
+        "path": {
+          "name": "Path",
+          "description": "Folder that contains the file"
+        },
+        "hash": {
+          "name": "Hash",
+          "description": "SHA-256 of the file contents"
+        }
+      },
+      "actions": {
+        "scanFolder": "Choose folders...",
+        "scanOther": "Scan other panel",
+        "stopScan": "Stop search",
+        "eraseResults": "Erase results",
+        "showLocation": "Show in Explorer",
+        "preview": "Preview",
+        "deleteDuplicates": "Delete"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Select the folder to search",
+    "alreadyRunning": "A search is already running.",
+    "notAFolder": "The other panel is not showing a folder on disk.",
+    "noScan": "Choose folders to search for files with the same contents.",
+    "noDuplicates": "No duplicate files were found.",
+    "listing": "Listing files: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Scan complete. Found {0} duplicate files.",
+    "scanCancelled": "The search was cancelled.",
+    "scanFailed": "The search stopped: {0}",
+    "confirmDelete": "Delete {0} extra copies?\n{1}",
+    "nothingToDelete": "Select the extra copies to delete.",
+    "keptLastCopy": "At least one copy of each file was kept.",
+    "deleteDone": "Deletion complete. Deleted {0} files.",
+    "deleteIncomplete": "Some files could not be deleted.",
+    "errorTitle": "Same Files",
+    "showFailed": "Explorer could not show the file. {0}",
+    "previewFailed": "The file could not be opened. {0}",
+    "busy": "Wait until the search finishes.",
+    "notRunning": "No search is running.",
+    "groupGone": "This group is no longer a set of duplicate files.",
+    "moreItems": "Showing {0} items. {1} more are not listed.",
+    "searchTitle": "Searching for duplicate files",
+    "listingOperation": "Listing files",
+    "hashOperation": "Calculating SHA-256 + SHA-512",
+    "matchingOperation": "Comparing hashes",
+    "folderHint": "Choose one folder to find duplicate files inside it. Choose a second folder to compare the two folders.",
+    "firstFolder": "Folder",
+    "secondFolder": "Second folder",
+    "browse": "Browse...",
+    "ok": "OK",
+    "cancel": "Cancel",
+    "needFolder": "Choose a folder on disk.",
+    "sameFolder": "The two folders are the same.",
+    "protectedRead": "Reading protected files",
+    "protectedSkipped": "Protected files were left out.",
+    "lockedFiles": "Some files are in use: {0}"
+  }
+}

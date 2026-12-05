@@ -1,8 +1,9 @@
-﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-04 | Keep complete archive path components | Store and match names above the cached byte length | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
+// | 2026-12-03 | Close an elevated read when the plug-in host goes away. | A broker session must not outlive the plug-in that asked for it. | | Grok 4.7 |
 // | 2026-12-02 | Forward icon lookup and explicit-path file operations. | Plug-ins and Salamatrix call the shared native implementation. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-29 | Publish the optional service and preserve the host-selected viewer. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
 // | 2026-11-25 | Pass the report plug-in after the protected viewer arguments. | OpenViewer keeps optional snapshots and the generated-report source. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
@@ -540,6 +541,7 @@ CSalamanderGeneral::CSalamanderGeneral()
 
 CSalamanderGeneral::~CSalamanderGeneral()
 {
+    EndElevatedRead();
     delete PanelOperations;
     PanelOperations = NULL;
     if (LanguageModule != NULL)

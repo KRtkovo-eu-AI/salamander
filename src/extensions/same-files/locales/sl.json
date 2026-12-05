@@ -1,0 +1,78 @@
+{
+  "name": "Enake datoteke",
+  "description": "Poišče datoteke z enako vsebino in lahko izbriše odvečne kopije.",
+  "commands": {
+    "SameFiles.open": "Odpri enake datoteke"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Podvojene datoteke",
+      "columns": {
+        "size": {
+          "name": "Velikost",
+          "description": "Dolžina ene kopije"
+        },
+        "copies": {
+          "name": "Kopije",
+          "description": "Število datotek z enako vsebino"
+        },
+        "path": {
+          "name": "Pot",
+          "description": "Mapa, v kateri je datoteka"
+        },
+        "hash": {
+          "name": "Razpršilo",
+          "description": "SHA-256 vsebine datoteke"
+        }
+      },
+      "actions": {
+        "scanFolder": "Izberi mapi...",
+        "scanOther": "Preišči drugo ploščo",
+        "stopScan": "Ustavi iskanje",
+        "eraseResults": "Počisti rezultate",
+        "showLocation": "Pokaži v Raziskovalcu",
+        "preview": "Predogled",
+        "deleteDuplicates": "Izbriši"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Izberite mapo za preiskovanje",
+    "alreadyRunning": "Iskanje že poteka.",
+    "notAFolder": "Druga plošča ne prikazuje mape na disku.",
+    "noScan": "Izberite mapi, v katerih naj se iščejo datoteke z enako vsebino.",
+    "noDuplicates": "Podvojene datoteke niso bile najdene.",
+    "listing": "Navajanje datotek: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Iskanje je končano. Najdenih je {0} podvojenih datotek.",
+    "scanCancelled": "Iskanje je bilo preklicano.",
+    "scanFailed": "Iskanje se je ustavilo: {0}",
+    "confirmDelete": "Izbrišem {0} odvečnih kopij?\n{1}",
+    "nothingToDelete": "Izberite odvečne kopije za brisanje.",
+    "keptLastCopy": "Od vsake datoteke je ostala vsaj ena kopija.",
+    "deleteDone": "Brisanje je končano. Izbrisanih je {0} datotek.",
+    "deleteIncomplete": "Nekaterih datotek ni bilo mogoče izbrisati.",
+    "errorTitle": "Enake datoteke",
+    "showFailed": "Datoteke ni bilo mogoče pokazati v Raziskovalcu. {0}",
+    "previewFailed": "Datoteke ni bilo mogoče odpreti. {0}",
+    "busy": "Počakajte, da se iskanje konča.",
+    "notRunning": "Nobeno iskanje ne poteka.",
+    "groupGone": "Ta skupina ni več nabor podvojenih datotek.",
+    "moreItems": "Prikazanih je {0} elementov. Še {1} ni na seznamu.",
+    "searchTitle": "Iskanje podvojenih datotek",
+    "listingOperation": "Izpisovanje datotek",
+    "hashOperation": "Računanje SHA-256 in SHA-512",
+    "matchingOperation": "Primerjava zgoščenih vrednosti",
+    "folderHint": "Izberite eno mapo za iskanje dvojnikov v njej. Izberite še drugo mapo, če želite primerjati dve mapi.",
+    "firstFolder": "Mapa",
+    "secondFolder": "Druga mapa",
+    "browse": "Prebrskaj...",
+    "ok": "V redu",
+    "cancel": "Prekliči",
+    "needFolder": "Izberite mapo na disku.",
+    "sameFolder": "Obe mapi sta ista mapa.",
+    "protectedRead": "Branje zaščitenih datotek",
+    "protectedSkipped": "Zaščitene datoteke so izpuščene.",
+    "lockedFiles": "Nekatere datoteke so v uporabi: {0}"
+  }
+}

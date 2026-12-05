@@ -1,0 +1,78 @@
+{
+  "name": "Fichiers identiques",
+  "description": "Trouve les fichiers au contenu identique et peut supprimer les copies en trop.",
+  "commands": {
+    "SameFiles.open": "Ouvrir les fichiers identiques"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Fichiers en double",
+      "columns": {
+        "size": {
+          "name": "Taille",
+          "description": "Longueur d'une copie"
+        },
+        "copies": {
+          "name": "Copies",
+          "description": "Nombre de fichiers au contenu identique"
+        },
+        "path": {
+          "name": "Chemin",
+          "description": "Dossier qui contient le fichier"
+        },
+        "hash": {
+          "name": "Empreinte",
+          "description": "SHA-256 du contenu du fichier"
+        }
+      },
+      "actions": {
+        "scanFolder": "Choisir des dossiers...",
+        "scanOther": "Analyser l'autre panneau",
+        "stopScan": "Arrêter la recherche",
+        "eraseResults": "Effacer les résultats",
+        "showLocation": "Afficher dans l'Explorateur",
+        "preview": "Aperçu",
+        "deleteDuplicates": "Supprimer"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Sélectionner le dossier à analyser",
+    "alreadyRunning": "Une recherche est déjà en cours.",
+    "notAFolder": "L'autre panneau n'affiche pas un dossier du disque.",
+    "noScan": "Choisissez les dossiers dans lesquels chercher des fichiers au contenu identique.",
+    "noDuplicates": "Aucun fichier en double n'a été trouvé.",
+    "listing": "Liste des fichiers : {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Recherche terminée. {0} fichiers en double trouvés.",
+    "scanCancelled": "La recherche a été annulée.",
+    "scanFailed": "La recherche s'est arrêtée : {0}",
+    "confirmDelete": "Supprimer {0} copies en trop ?\n{1}",
+    "nothingToDelete": "Sélectionnez les copies en trop à supprimer.",
+    "keptLastCopy": "Au moins une copie de chaque fichier a été conservée.",
+    "deleteDone": "Suppression terminée. {0} fichiers supprimés.",
+    "deleteIncomplete": "Certains fichiers n'ont pas pu être supprimés.",
+    "errorTitle": "Fichiers identiques",
+    "showFailed": "Impossible d'afficher le fichier dans l'Explorateur. {0}",
+    "previewFailed": "Impossible d'ouvrir le fichier. {0}",
+    "busy": "Attendez la fin de la recherche.",
+    "notRunning": "Aucune recherche n'est en cours.",
+    "groupGone": "Ce groupe n'est plus un ensemble de fichiers en double.",
+    "moreItems": "{0} éléments affichés. {1} autres ne sont pas dans la liste.",
+    "searchTitle": "Recherche de fichiers en double",
+    "listingOperation": "Liste des fichiers",
+    "hashOperation": "Calcul de SHA-256 et SHA-512",
+    "matchingOperation": "Comparaison des empreintes",
+    "folderHint": "Choisissez un dossier pour y chercher des doublons. Choisissez un second dossier pour comparer les deux.",
+    "firstFolder": "Dossier",
+    "secondFolder": "Second dossier",
+    "browse": "Parcourir...",
+    "ok": "OK",
+    "cancel": "Annuler",
+    "needFolder": "Choisissez un dossier sur le disque.",
+    "sameFolder": "Les deux dossiers sont identiques.",
+    "protectedRead": "Lecture des fichiers protégés",
+    "protectedSkipped": "Les fichiers protégés ont été ignorés.",
+    "lockedFiles": "Certains fichiers sont utilisés : {0}"
+  }
+}

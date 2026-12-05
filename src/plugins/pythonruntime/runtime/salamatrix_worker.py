@@ -2,6 +2,11 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Expose reusable checksum hasher sessions to Python extensions. | Same Files can hash many candidates without reloading the native provider. | | openai/gpt-6-luna-pro |
+# | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Allow operation progress to hide transfer-only status text. | Python exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-03 | Expose the file-operation progress dialog. | Python extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
+# | 2026-12-03 | Expose protected reads and file locks. | Python extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 # | 2026-12-03 | Update and remove file-system rows by id. | Python listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 # | 2026-12-02 | Expose path file operations and icon lookup. | Python extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
@@ -275,6 +280,81 @@ class _FileOperations:
             "salamander.fileOperations.createDirectoryPath", path=path)
 
 
+class _Files:
+    def __init__(self, transport: _Transport) -> None:
+        self._transport = transport
+
+    def locks(self, path: str) -> dict:
+        return self._transport.call("salamander.files.locks", path=str(path))
+
+    def begin_elevated_read(self, roots: Any) -> dict:
+        if isinstance(roots, str):
+            values = [roots]
+        else:
+            values = [str(root) for root in roots]
+        return self._transport.call(
+            "salamander.files.beginElevatedRead", roots=values)
+
+    def end_elevated_read(self) -> dict:
+        return self._transport.call("salamander.files.endElevatedRead")
+
+    def list(self, path: str, offset: int = 0, limit: int = 100) -> dict:
+        return self._transport.call(
+            "salamander.files.list",
+            path=str(path), offset=int(offset), limit=int(limit))
+
+    def hash(self, path: str) -> dict:
+        return self._transport.call("salamander.files.hash", path=str(path))
+
+
+class _Checksum:
+    def __init__(self, transport: _Transport) -> None:
+        self._transport = transport
+
+    def algorithms(self) -> dict:
+        return self._transport.call("salamander.checksum.algorithms")
+
+    def hash_file(self, path: str, algorithms: Any = None,
+                  **options: Any) -> dict:
+        if algorithms is None:
+            algorithms = ["SHA256"]
+        if isinstance(algorithms, str):
+            values = [algorithms]
+        else:
+            values = [str(name) for name in algorithms]
+        payload: dict[str, Any] = {"path": str(path), "algorithms": values}
+        for key in ("operation", "status", "target", "totalDone", "totalSize", "cancelPath", "cancelStorageKey"):
+            if key in options:
+                payload[key] = options[key]
+        return self._transport.call("salamander.checksum.hashFile", **payload)
+
+
+    def create_hasher(self, algorithms: Any = None) -> str:
+        if algorithms is None:
+            algorithms = ["SHA256"]
+        if isinstance(algorithms, str):
+            values = [algorithms]
+        else:
+            values = [str(name) for name in algorithms]
+        response = self._transport.call(
+            "salamander.checksum.createHasher", algorithms=values)
+        return str(response["hasherId"])
+
+    def hash_file_with_session(self, hasher_id: str, path: str,
+                               **options: Any) -> dict:
+        payload: dict[str, Any] = {
+            "hasherId": str(hasher_id), "path": str(path)}
+        for key in ("operation", "status", "target", "totalDone", "totalSize", "cancelPath", "cancelStorageKey"):
+            if key in options:
+                payload[key] = options[key]
+        return self._transport.call(
+            "salamander.checksum.hashFileWithSession", **payload)
+
+    def destroy_hasher(self, hasher_id: str) -> None:
+        self._transport.call(
+            "salamander.checksum.destroyHasher", hasherId=str(hasher_id))
+
+
 class _Icons:
     def __init__(self, transport: _Transport) -> None:
         self._transport = transport
@@ -521,6 +601,14 @@ class _UI:
         )
         return _Progress(self._transport, str(result["progressId"]))
 
+    def operation_progress(self, title: str = "Salamatrix",
+                           show_status: bool = True) -> "_OperationProgress":
+        result = self._transport.call(
+            "salamander.ui.operationProgress.create", title=title,
+            showStatus=bool(show_status)
+        )
+        return _OperationProgress(self._transport, str(result["progressId"]))
+
     def dialog(self, title: str = "Salamander", width: int = 320,
                height: int = 180, resizable: bool = False) -> "_Dialog":
         result = self._transport.call(
@@ -601,6 +689,49 @@ class _Progress:
             self._closed = True
 
     def __enter__(self) -> "_Progress":
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback) -> None:
+        self.close()
+
+
+class _OperationProgress:
+    def __init__(self, transport: _Transport, progress_id: str) -> None:
+        self._transport = transport
+        self.progress_id = progress_id
+        self._closed = False
+
+    def update(self, source: str = "", file_done: int = 0, file_total: int = 0,
+               total_done: int = 0, total_size: int = 0, operation: str = "",
+               preposition: str = "", target: str = "",
+               status: str = "") -> bool:
+        return bool(self._transport.call(
+            "salamander.ui.operationProgress.update",
+            progressId=self.progress_id, source=source,
+            fileDone=int(file_done), fileTotal=int(file_total),
+            totalDone=int(total_done), totalSize=int(total_size),
+            operation=operation, preposition=preposition, target=target,
+            status=status
+        ).get("continued", True))
+
+    def is_paused(self) -> bool:
+        return bool(self._transport.call(
+            "salamander.ui.operationProgress.paused", progressId=self.progress_id
+        ).get("paused", False))
+
+    def is_cancelled(self) -> bool:
+        return bool(self._transport.call(
+            "salamander.ui.operationProgress.cancelled", progressId=self.progress_id
+        ).get("cancelled", False))
+
+    def close(self) -> None:
+        if not self._closed:
+            self._transport.call(
+                "salamander.ui.operationProgress.close", progressId=self.progress_id
+            )
+            self._closed = True
+
+    def __enter__(self) -> "_OperationProgress":
         return self
 
     def __exit__(self, exc_type, exc_value, traceback) -> None:
@@ -873,6 +1004,8 @@ class _Salamander:
         self.commands = _Commands(transport)
         self.storage = _Storage(transport)
         self.file_operations = _FileOperations(transport)
+        self.files = _Files(transport)
+        self.checksum = _Checksum(transport)
         self.icons = _Icons(transport)
         self.file_system = _FileSystem(transport)
         self.sides = _Sides(transport)

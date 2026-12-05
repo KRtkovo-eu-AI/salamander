@@ -1,0 +1,78 @@
+{
+  "name": "Gelijke bestanden",
+  "description": "Zoekt bestanden met dezelfde inhoud en kan extra kopieën verwijderen.",
+  "commands": {
+    "SameFiles.open": "Gelijke bestanden openen"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Dubbele bestanden",
+      "columns": {
+        "size": {
+          "name": "Grootte",
+          "description": "Lengte van één kopie"
+        },
+        "copies": {
+          "name": "Kopieën",
+          "description": "Aantal bestanden met dezelfde inhoud"
+        },
+        "path": {
+          "name": "Pad",
+          "description": "Map waarin het bestand staat"
+        },
+        "hash": {
+          "name": "Hash",
+          "description": "SHA-256 van de bestandsinhoud"
+        }
+      },
+      "actions": {
+        "scanFolder": "Mappen kiezen...",
+        "scanOther": "Ander paneel doorzoeken",
+        "stopScan": "Zoeken stoppen",
+        "eraseResults": "Resultaten wissen",
+        "showLocation": "Weergeven in Verkenner",
+        "preview": "Voorbeeld",
+        "deleteDuplicates": "Verwijderen"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Selecteer de map om te doorzoeken",
+    "alreadyRunning": "Er wordt al gezocht.",
+    "notAFolder": "Het andere paneel toont geen map op de schijf.",
+    "noScan": "Kies de mappen waarin naar bestanden met dezelfde inhoud wordt gezocht.",
+    "noDuplicates": "Er zijn geen dubbele bestanden gevonden.",
+    "listing": "Bestanden worden opgesomd: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Zoeken voltooid. {0} dubbele bestanden gevonden.",
+    "scanCancelled": "Het zoeken is geannuleerd.",
+    "scanFailed": "Het zoeken is gestopt: {0}",
+    "confirmDelete": "{0} extra kopieën verwijderen?\n{1}",
+    "nothingToDelete": "Selecteer de extra kopieën die worden verwijderd.",
+    "keptLastCopy": "Van elk bestand is minstens één kopie bewaard.",
+    "deleteDone": "Verwijderen voltooid. {0} bestanden verwijderd.",
+    "deleteIncomplete": "Sommige bestanden konden niet worden verwijderd.",
+    "errorTitle": "Gelijke bestanden",
+    "showFailed": "Het bestand kon niet in Verkenner worden weergegeven. {0}",
+    "previewFailed": "Het bestand kon niet worden geopend. {0}",
+    "busy": "Wacht tot het zoeken is afgelopen.",
+    "notRunning": "Er wordt niet gezocht.",
+    "groupGone": "Deze groep is geen set dubbele bestanden meer.",
+    "moreItems": "{0} items worden getoond. Nog {1} staan niet in de lijst.",
+    "searchTitle": "Dubbele bestanden zoeken",
+    "listingOperation": "Bestanden opsommen",
+    "hashOperation": "SHA-256 en SHA-512 berekenen",
+    "matchingOperation": "Hashes vergelijken",
+    "folderHint": "Kies één map om daarin duplicaten te zoeken. Kies een tweede map om de twee mappen te vergelijken.",
+    "firstFolder": "Map",
+    "secondFolder": "Tweede map",
+    "browse": "Bladeren...",
+    "ok": "OK",
+    "cancel": "Annuleren",
+    "needFolder": "Kies een map op de schijf.",
+    "sameFolder": "De twee mappen zijn dezelfde map.",
+    "protectedRead": "Beveiligde bestanden lezen",
+    "protectedSkipped": "Beveiligde bestanden zijn overgeslagen.",
+    "lockedFiles": "Sommige bestanden zijn in gebruik: {0}"
+  }
+}

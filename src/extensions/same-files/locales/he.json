@@ -1,0 +1,78 @@
+{
+  "name": "קבצים זהים",
+  "description": "מוצא קבצים בעלי אותו תוכן ויכול למחוק עותקים מיותרים.",
+  "commands": {
+    "SameFiles.open": "פתיחת קבצים זהים"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "קבצים כפולים",
+      "columns": {
+        "size": {
+          "name": "גודל",
+          "description": "אורך של עותק אחד"
+        },
+        "copies": {
+          "name": "עותקים",
+          "description": "מספר הקבצים בעלי אותו תוכן"
+        },
+        "path": {
+          "name": "נתיב",
+          "description": "התיקייה שמכילה את הקובץ"
+        },
+        "hash": {
+          "name": "גיבוב",
+          "description": "SHA-256 של תוכן הקובץ"
+        }
+      },
+      "actions": {
+        "scanFolder": "בחירת תיקיות...",
+        "scanOther": "סריקת הלוח השני",
+        "stopScan": "עצירת החיפוש",
+        "eraseResults": "מחיקת התוצאות",
+        "showLocation": "הצגה בסייר",
+        "preview": "תצוגה מקדימה",
+        "deleteDuplicates": "מחיקה"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "בחרו את התיקייה לסריקה",
+    "alreadyRunning": "חיפוש כבר פועל.",
+    "notAFolder": "הלוח השני אינו מציג תיקייה בכונן.",
+    "noScan": "בחרו תיקיות שבהן יחפשו קבצים עם אותו תוכן.",
+    "noDuplicates": "לא נמצאו קבצים כפולים.",
+    "listing": "הקבצים נרשמים: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "החיפוש הושלם. נמצאו {0} קבצים כפולים.",
+    "scanCancelled": "החיפוש בוטל.",
+    "scanFailed": "החיפוש נעצר: {0}",
+    "confirmDelete": "למחוק {0} עותקים מיותרים?\n{1}",
+    "nothingToDelete": "בחרו את העותקים המיותרים למחיקה.",
+    "keptLastCopy": "לפחות עותק אחד מכל קובץ נשמר.",
+    "deleteDone": "המחיקה הושלמה. נמחקו {0} קבצים.",
+    "deleteIncomplete": "לא ניתן היה למחוק חלק מהקבצים.",
+    "errorTitle": "קבצים זהים",
+    "showFailed": "לא ניתן היה להציג את הקובץ בסייר. {0}",
+    "previewFailed": "לא ניתן היה לפתוח את הקובץ. {0}",
+    "busy": "המתינו עד שהחיפוש יסתיים.",
+    "notRunning": "אין חיפוש שפועל.",
+    "groupGone": "קבוצה זו אינה עוד קבוצת קבצים כפולים.",
+    "moreItems": "מוצגים {0} פריטים. עוד {1} אינם ברשימה.",
+    "searchTitle": "חיפוש קבצים כפולים",
+    "listingOperation": "מציג רשימת קבצים",
+    "hashOperation": "מחשב SHA-256 ו-SHA-512",
+    "matchingOperation": "משווה גיבובים",
+    "folderHint": "בחרו תיקייה אחת כדי לחפש בה כפילויות. בחרו תיקייה שנייה כדי להשוות בין שתי התיקיות.",
+    "firstFolder": "תיקייה",
+    "secondFolder": "תיקייה שנייה",
+    "browse": "עיון...",
+    "ok": "אישור",
+    "cancel": "ביטול",
+    "needFolder": "בחרו תיקייה בכונן.",
+    "sameFolder": "שתי התיקיות זהות.",
+    "protectedRead": "קורא קבצים מוגנים",
+    "protectedSkipped": "קבצים מוגנים הושמטו.",
+    "lockedFiles": "חלק מהקבצים בשימוש: {0}"
+  }
+}

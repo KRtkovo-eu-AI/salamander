@@ -1,0 +1,78 @@
+{
+  "name": "Takie same pliki",
+  "description": "Wyszukuje pliki o tej samej zawartości i może usunąć zbędne kopie.",
+  "commands": {
+    "SameFiles.open": "Otwórz takie same pliki"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Zduplikowane pliki",
+      "columns": {
+        "size": {
+          "name": "Rozmiar",
+          "description": "Długość jednej kopii"
+        },
+        "copies": {
+          "name": "Kopie",
+          "description": "Liczba plików o tej samej zawartości"
+        },
+        "path": {
+          "name": "Ścieżka",
+          "description": "Folder, w którym jest plik"
+        },
+        "hash": {
+          "name": "Skrót",
+          "description": "SHA-256 zawartości pliku"
+        }
+      },
+      "actions": {
+        "scanFolder": "Wybierz foldery...",
+        "scanOther": "Przeszukaj drugi panel",
+        "stopScan": "Zatrzymaj wyszukiwanie",
+        "eraseResults": "Wyczyść wyniki",
+        "showLocation": "Pokaż w Eksploratorze",
+        "preview": "Podgląd",
+        "deleteDuplicates": "Usuń"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Wybierz folder do przeszukania",
+    "alreadyRunning": "Wyszukiwanie już trwa.",
+    "notAFolder": "Drugi panel nie pokazuje folderu na dysku.",
+    "noScan": "Wybierz foldery, w których mają być szukane pliki o tej samej zawartości.",
+    "noDuplicates": "Nie znaleziono zduplikowanych plików.",
+    "listing": "Przeglądanie plików: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Wyszukiwanie zakończone. Znaleziono {0} zduplikowanych plików.",
+    "scanCancelled": "Wyszukiwanie zostało anulowane.",
+    "scanFailed": "Wyszukiwanie zostało zatrzymane: {0}",
+    "confirmDelete": "Usunąć {0} zbędnych kopii?\n{1}",
+    "nothingToDelete": "Wybierz zbędne kopie do usunięcia.",
+    "keptLastCopy": "Z każdego pliku została zachowana co najmniej jedna kopia.",
+    "deleteDone": "Usuwanie zakończone. Usunięto {0} plików.",
+    "deleteIncomplete": "Niektórych plików nie udało się usunąć.",
+    "errorTitle": "Takie same pliki",
+    "showFailed": "Nie udało się pokazać pliku w Eksploratorze. {0}",
+    "previewFailed": "Nie udało się otworzyć pliku. {0}",
+    "busy": "Poczekaj, aż wyszukiwanie się zakończy.",
+    "notRunning": "Żadne wyszukiwanie nie trwa.",
+    "groupGone": "Ta grupa nie jest już zbiorem zduplikowanych plików.",
+    "moreItems": "Wyświetlono {0} elementów. Kolejnych {1} nie ma na liście.",
+    "searchTitle": "Wyszukiwanie zduplikowanych plików",
+    "listingOperation": "Wyświetlanie listy plików",
+    "hashOperation": "Obliczanie SHA-256 i SHA-512",
+    "matchingOperation": "Porównywanie skrótów",
+    "folderHint": "Wybierz jeden folder, aby szukać w nim duplikatów. Wybierz drugi folder, aby porównać zawartość dwóch folderów.",
+    "firstFolder": "Folder",
+    "secondFolder": "Drugi folder",
+    "browse": "Przeglądaj...",
+    "ok": "OK",
+    "cancel": "Anuluj",
+    "needFolder": "Wybierz folder na dysku.",
+    "sameFolder": "Oba foldery są tym samym folderem.",
+    "protectedRead": "Odczyt chronionych plików",
+    "protectedSkipped": "Chronione pliki zostały pominięte.",
+    "lockedFiles": "Niektóre pliki są używane: {0}"
+  }
+}

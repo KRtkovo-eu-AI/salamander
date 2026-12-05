@@ -2,6 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Verify the appended operation-progress status method in the current SDK body. | The ABI fixture now pins the current extension of the reviewed virtual prefix. | https://github.com/KRtkovo-eu-AI/salamander/pull/912 | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-03 | Pin current append-only host API methods separately from the reviewed SDK body. | Keep CI passing while retaining exact released-prefix and current-class checks. | https://github.com/KRtkovo-eu-AI/salamander/pull/912 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-01 | Compile the FS viewer row enumerator in the native harness. | Exercise navigation after a failed image open. | https://github.com/KRtkovo-eu-AI/salamander/issues/895 | GPT-6 |
 # | 2026-11-29 | Include the FS viewer source SDK in the generated harness. | Compile the current host service dispatcher. | https://github.com/KRtkovo-eu-AI/salamander/pull/893 | gpt-6.2-sol |
 # | 2026-11-06 | Validate exact upstream SDK bodies and released virtual prefixes. | Accept the reviewed appended method without dropping historical layout/signature checks. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
@@ -23,18 +25,22 @@ def main():
     parser.add_argument('--query-source-ref', help='Negative control: earlier QueryService with current resolver')
     args = parser.parse_args()
     sdk = native.read('src/plugins/shared/spl_gen.h')
-    # Freeze the released base and reviewed upstream bodies separately, so CI
-    # needs no historical object and an allowed append cannot hide an old edit.
-    # Full accepted class bodies/layout remain protected, not only virtual counts.
+    # Freeze the released base, reviewed upstream bodies, and accepted current
+    # append separately, so no allowed append can hide an old-slot edit.
     abi = json.loads(native.read('src/tests/panel_item_paths_abi.json'))
     assert abi['source_commit'] == 'a84dbed6db632a9e63b5ed9f4bc6691e4cc5f449'
     def digest(text):
         return hashlib.sha256(text.replace('\r\n', '\n').encode('utf-8')).hexdigest()
     classes = abi['spl_gen_abstract_classes']
     accepted = abi['accepted_upstream']
-    assert accepted['source_commit'] == '304beb54b3a9463df483c48dac3d9ba405f4fc16'
+    assert accepted['source_commit'] == 'f263d5acfb6fb845fd38b416a0ff9b81b1edc928'
     assert set(accepted['spl_gen_abstract_classes']) == set(classes)
-    for name, expected in accepted['spl_gen_abstract_classes'].items():
+    current = dict(accepted['spl_gen_abstract_classes'])
+    accepted_current = abi['accepted_current']
+    assert accepted_current['source_commit'] == '478312a9b2c754b4169026d5e28abb6df09efb5d'
+    assert set(accepted_current['spl_gen_abstract_classes']).issubset(classes)
+    current.update(accepted_current['spl_gen_abstract_classes'])
+    for name, expected in current.items():
         assert digest(native.block(sdk, 'class ' + name + '\n', ';')) == expected, name
     # Keep full accepted class bodies frozen, and independently retain every
     # released virtual signature/order. An append cannot excuse an old-slot edit.
@@ -54,8 +60,11 @@ def main():
         integrated = native.read('src/plugins/shared/spl_gen.h', accepted['source_commit'])
         for name, expected in accepted['spl_gen_abstract_classes'].items():
             assert digest(native.block(integrated, 'class ' + name + '\n', ';')) == expected, name
-        print('ABI fixtures verified against pinned release and accepted upstream:', abi['source_commit'], accepted['source_commit'], flush=True)
-    print('Released SDK prefixes/layout and exact accepted upstream classes preserved:', len(classes), flush=True)
+        current_source = native.read('src/plugins/shared/spl_gen.h', accepted_current['source_commit'])
+        for name, expected in accepted_current['spl_gen_abstract_classes'].items():
+            assert digest(native.block(current_source, 'class ' + name + '\n', ';')) == expected, name
+        print('ABI fixtures verified against pinned release, accepted upstream and current append:', abi['source_commit'], accepted['source_commit'], accepted_current['source_commit'], flush=True)
+    print('Released SDK prefixes/layout and exact accepted class bodies preserved:', len(classes), flush=True)
     common = native.read('src/plugins/shared/spl_com.h')
     wide = native.read('src/common/widepath.cpp')
     panel = native.read('src/branch_view.cpp')

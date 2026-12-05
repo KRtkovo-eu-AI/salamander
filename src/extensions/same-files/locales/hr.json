@@ -1,0 +1,78 @@
+{
+  "name": "Iste datoteke",
+  "description": "Pronalazi datoteke istog sadržaja i može obrisati suvišne kopije.",
+  "commands": {
+    "SameFiles.open": "Otvori iste datoteke"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Dvostruke datoteke",
+      "columns": {
+        "size": {
+          "name": "Veličina",
+          "description": "Duljina jedne kopije"
+        },
+        "copies": {
+          "name": "Kopije",
+          "description": "Broj datoteka s istim sadržajem"
+        },
+        "path": {
+          "name": "Put",
+          "description": "Mapa u kojoj je datoteka"
+        },
+        "hash": {
+          "name": "Sažetak",
+          "description": "SHA-256 sadržaja datoteke"
+        }
+      },
+      "actions": {
+        "scanFolder": "Odaberi mape...",
+        "scanOther": "Pretraži drugu ploču",
+        "stopScan": "Zaustavi pretragu",
+        "eraseResults": "Izbriši rezultate",
+        "showLocation": "Prikaži u Exploreru",
+        "preview": "Pretpregled",
+        "deleteDuplicates": "Izbriši"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Odaberite mapu za pretragu",
+    "alreadyRunning": "Pretraga je već u tijeku.",
+    "notAFolder": "Druga ploča ne prikazuje mapu na disku.",
+    "noScan": "Odaberite mape u kojima se traže datoteke istog sadržaja.",
+    "noDuplicates": "Nisu pronađene dvostruke datoteke.",
+    "listing": "Popis datoteka: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Pretraga je gotova. Pronađeno je {0} dvostrukih datoteka.",
+    "scanCancelled": "Pretraga je otkazana.",
+    "scanFailed": "Pretraga je zaustavljena: {0}",
+    "confirmDelete": "Izbrisati {0} suvišnih kopija?\n{1}",
+    "nothingToDelete": "Odaberite suvišne kopije za brisanje.",
+    "keptLastCopy": "Od svake datoteke zadržana je barem jedna kopija.",
+    "deleteDone": "Brisanje je gotovo. Izbrisano je {0} datoteka.",
+    "deleteIncomplete": "Neke datoteke nije bilo moguće izbrisati.",
+    "errorTitle": "Iste datoteke",
+    "showFailed": "Datoteku nije bilo moguće prikazati u Exploreru. {0}",
+    "previewFailed": "Datoteku nije bilo moguće otvoriti. {0}",
+    "busy": "Pričekajte da pretraga završi.",
+    "notRunning": "Nijedna pretraga nije u tijeku.",
+    "groupGone": "Ova grupa više nije skup dvostrukih datoteka.",
+    "moreItems": "Prikazano je {0} stavki. Još {1} nije na popisu.",
+    "searchTitle": "Traženje dvostrukih datoteka",
+    "listingOperation": "Popisivanje datoteka",
+    "hashOperation": "Računanje SHA-256 i SHA-512",
+    "matchingOperation": "Usporedba sažetaka",
+    "folderHint": "Odaberite jednu mapu za traženje duplikata u njoj. Odaberite i drugu mapu za usporedbu dviju mapa.",
+    "firstFolder": "Mapa",
+    "secondFolder": "Druga mapa",
+    "browse": "Pregledaj...",
+    "ok": "U redu",
+    "cancel": "Odustani",
+    "needFolder": "Odaberite mapu na disku.",
+    "sameFolder": "Obje mape su ista mapa.",
+    "protectedRead": "Čitanje zaštićenih datoteka",
+    "protectedSkipped": "Zaštićene datoteke su izostavljene.",
+    "lockedFiles": "Neke se datoteke koriste: {0}"
+  }
+}

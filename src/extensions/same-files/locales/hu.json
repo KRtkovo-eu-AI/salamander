@@ -1,0 +1,78 @@
+{
+  "name": "Azonos fájlok",
+  "description": "Megkeresi az azonos tartalmú fájlokat, és törölheti a felesleges másolatokat.",
+  "commands": {
+    "SameFiles.open": "Azonos fájlok megnyitása"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Ismétlődő fájlok",
+      "columns": {
+        "size": {
+          "name": "Méret",
+          "description": "Egy másolat hossza"
+        },
+        "copies": {
+          "name": "Másolatok",
+          "description": "Az azonos tartalmú fájlok száma"
+        },
+        "path": {
+          "name": "Elérési út",
+          "description": "A fájlt tartalmazó mappa"
+        },
+        "hash": {
+          "name": "Kivonat",
+          "description": "A fájltartalom SHA-256 értéke"
+        }
+      },
+      "actions": {
+        "scanFolder": "Mappák kiválasztása...",
+        "scanOther": "A másik panel vizsgálata",
+        "stopScan": "Keresés leállítása",
+        "eraseResults": "Eredmények törlése",
+        "showLocation": "Megjelenítés az Intézőben",
+        "preview": "Előnézet",
+        "deleteDuplicates": "Törlés"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Válassza ki a vizsgálandó mappát",
+    "alreadyRunning": "Már fut egy keresés.",
+    "notAFolder": "A másik panel nem lemezen lévő mappát mutat.",
+    "noScan": "Válassza ki a mappákat, amelyekben azonos tartalmú fájlokat kell keresni.",
+    "noDuplicates": "Nem találhatók ismétlődő fájlok.",
+    "listing": "Fájlok felsorolása: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "A keresés kész. {0} ismétlődő fájl található.",
+    "scanCancelled": "A keresés meg lett szakítva.",
+    "scanFailed": "A keresés leállt: {0}",
+    "confirmDelete": "Töröl {0} felesleges másolatot?\n{1}",
+    "nothingToDelete": "Válassza ki a törlendő felesleges másolatokat.",
+    "keptLastCopy": "Minden fájlból legalább egy másolat megmaradt.",
+    "deleteDone": "A törlés kész. {0} fájl törölve.",
+    "deleteIncomplete": "Néhány fájlt nem sikerült törölni.",
+    "errorTitle": "Azonos fájlok",
+    "showFailed": "A fájlt nem sikerült megjeleníteni az Intézőben. {0}",
+    "previewFailed": "A fájlt nem sikerült megnyitni. {0}",
+    "busy": "Várja meg, amíg a keresés befejeződik.",
+    "notRunning": "Nem fut keresés.",
+    "groupGone": "Ez a csoport már nem ismétlődő fájlok együttese.",
+    "moreItems": "{0} elem látható. További {1} nincs a listában.",
+    "searchTitle": "Ismétlődő fájlok keresése",
+    "listingOperation": "Fájlok listázása",
+    "hashOperation": "SHA-256 és SHA-512 számítása",
+    "matchingOperation": "Hash-ek összehasonlítása",
+    "folderHint": "Válasszon egy mappát, ha azon belül keres duplikátumokat. Válasszon egy második mappát, ha a két mappa tartalmát hasonlítja össze.",
+    "firstFolder": "Mappa",
+    "secondFolder": "Második mappa",
+    "browse": "Tallózás...",
+    "ok": "OK",
+    "cancel": "Mégse",
+    "needFolder": "Válasszon egy mappát a lemezen.",
+    "sameFolder": "A két mappa ugyanaz.",
+    "protectedRead": "Védett fájlok olvasása",
+    "protectedSkipped": "A védett fájlokat kihagytuk.",
+    "lockedFiles": "Néhány fájl használatban van: {0}"
+  }
+}

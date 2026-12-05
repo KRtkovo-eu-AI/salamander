@@ -3,6 +3,10 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Expose reusable checksum hasher sessions to PHP extensions. | Same Files can hash many candidates without reloading the native provider. | | openai/gpt-6-luna-pro |
+// | 2026-12-03 | Allow operation progress to hide transfer-only status text. | PHP exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-03 | Expose the file-operation progress dialog. | PHP extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
+// | 2026-12-03 | Expose protected reads and file locks. | PHP extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 // | 2026-12-03 | Update and remove file-system rows by id. | PHP listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 // | 2026-12-02 | Expose path file operations and icon lookup. | PHP extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
@@ -89,6 +93,40 @@ class SalamatrixFileOperations {
     public function renamePath($path, $newName = null) { $arguments = array('path' => (string)$path); if ($newName !== null) $arguments['newName'] = (string)$newName; return $this->client->call('salamander.fileOperations.renamePath', $arguments); }
     public function createDirectoryPath($path) { return $this->client->call('salamander.fileOperations.createDirectoryPath', array('path' => (string)$path)); }
 }
+class SalamatrixFiles {
+    private $client; public function __construct($client) { $this->client = $client; }
+    private function roots($roots) { return is_array($roots) ? array_values(array_map('strval', $roots)) : array((string)$roots); }
+    public function locks($path) { return $this->client->call('salamander.files.locks', array('path' => (string)$path)); }
+    public function beginElevatedRead($roots) { return $this->client->call('salamander.files.beginElevatedRead', array('roots' => $this->roots($roots))); }
+    public function endElevatedRead() { return $this->client->call('salamander.files.endElevatedRead', array()); }
+    public function list($path, $offset = 0, $limit = 100) { return $this->client->call('salamander.files.list', array('path' => (string)$path, 'offset' => (int)$offset, 'limit' => (int)$limit)); }
+    public function hash($path) { return $this->client->call('salamander.files.hash', array('path' => (string)$path)); }
+}
+class SalamatrixChecksum {
+    private $client; public function __construct($client) { $this->client = $client; }
+    public function algorithms() { return $this->client->call('salamander.checksum.algorithms', array()); }
+    public function hashFile($path, $algorithms = array('SHA256'), $options = array()) {
+        if (!is_array($algorithms)) $algorithms = array((string)$algorithms);
+        $arguments = array('path' => (string)$path, 'algorithms' => array_values(array_map('strval', $algorithms)));
+        if (is_array($options)) foreach (array('operation', 'status', 'target', 'totalDone', 'totalSize', 'cancelPath', 'cancelStorageKey') as $key)
+            if (array_key_exists($key, $options)) $arguments[$key] = $options[$key];
+        return $this->client->call('salamander.checksum.hashFile', $arguments);
+    }
+    public function createHasher($algorithms = array('SHA256')) {
+        if (!is_array($algorithms)) $algorithms = array((string)$algorithms);
+        $response = $this->client->call('salamander.checksum.createHasher', array('algorithms' => array_values(array_map('strval', $algorithms))));
+        return (string)$response['hasherId'];
+    }
+    public function hashFileWithSession($hasherId, $path, $options = array()) {
+        $arguments = array('hasherId' => (string)$hasherId, 'path' => (string)$path);
+        if (is_array($options)) foreach (array('operation', 'status', 'target', 'totalDone', 'totalSize', 'cancelPath', 'cancelStorageKey') as $key)
+            if (array_key_exists($key, $options)) $arguments[$key] = $options[$key];
+        return $this->client->call('salamander.checksum.hashFileWithSession', $arguments);
+    }
+    public function destroyHasher($hasherId) {
+        $this->client->call('salamander.checksum.destroyHasher', array('hasherId' => (string)$hasherId));
+    }
+}
 class SalamatrixIcons {
     private $client; public function __construct($client) { $this->client = $client; }
     public function lookup($paths, $size = 16, $fallback = true) {
@@ -169,6 +207,11 @@ class SalamatrixUi {
         $r = $this->client->call('salamander.ui.progress.create', $args);
         return new SalamatrixProgress($this->client, (string)$r['progressId']);
     }
+    public function operationProgress($title = 'Salamatrix', $showStatus = true) {
+        $r = $this->client->call('salamander.ui.operationProgress.create', array(
+            'title' => $title, 'showStatus' => (bool)$showStatus));
+        return new SalamatrixOperationProgress($this->client, (string)$r['progressId']);
+    }
     public function dialog($title = 'Salamander', $width = 320, $height = 180, $resizable = false) { $r = $this->client->call('salamander.ui.dialog.create', array('title' => $title, 'width' => (int)$width, 'height' => (int)$height, 'resizable' => (bool)$resizable)); return new SalamatrixDialog($this->client, (string)$r['dialogId']); }
 }
 class SalamatrixProgress {
@@ -195,6 +238,20 @@ class SalamatrixProgress {
     public function setCancelEnabled($enabled) { $this->client->call('salamander.ui.progress.setCancelEnabled', array('progressId' => $this->id, 'enabled' => (bool)$enabled)); }
     public function isCancelled() { $r = $this->client->call('salamander.ui.progress.cancelled', array('progressId' => $this->id)); return !empty($r['cancelled']); }
     public function close() { if (!$this->closed) { $this->client->call('salamander.ui.progress.close', array('progressId' => $this->id)); $this->closed = true; } }
+}
+class SalamatrixOperationProgress {
+    private $client; private $id; private $closed = false;
+    public function __construct($client, $id) { $this->client = $client; $this->id = $id; }
+    public function update($source = '', $fileDone = 0, $fileTotal = 0, $totalDone = 0, $totalSize = 0, $operation = '', $preposition = '', $target = '', $status = '') {
+        $r = $this->client->call('salamander.ui.operationProgress.update', array(
+            'progressId' => $this->id, 'source' => $source, 'fileDone' => (int)$fileDone, 'fileTotal' => (int)$fileTotal,
+            'totalDone' => (int)$totalDone, 'totalSize' => (int)$totalSize, 'operation' => $operation,
+            'preposition' => $preposition, 'target' => $target, 'status' => $status));
+        return !isset($r['continued']) || !empty($r['continued']);
+    }
+    public function isPaused() { $r = $this->client->call('salamander.ui.operationProgress.paused', array('progressId' => $this->id)); return !empty($r['paused']); }
+    public function isCancelled() { $r = $this->client->call('salamander.ui.operationProgress.cancelled', array('progressId' => $this->id)); return !empty($r['cancelled']); }
+    public function close() { if (!$this->closed) { $this->client->call('salamander.ui.operationProgress.close', array('progressId' => $this->id)); $this->closed = true; } }
 }
 class SalamatrixClipboard {
     private $client; public function __construct($client) { $this->client = $client; }
@@ -349,6 +406,8 @@ if (!is_array($Salamander->invocation)) throw new RuntimeException('--invocation
 $Salamander->commands = new SalamatrixCommands($client);
 $Salamander->storage = new SalamatrixStorage($client);
 $Salamander->file_operations = new SalamatrixFileOperations($client);
+$Salamander->files = new SalamatrixFiles($client);
+$Salamander->checksum = new SalamatrixChecksum($client);
 $Salamander->icons = new SalamatrixIcons($client);
 $Salamander->file_system = new SalamatrixFileSystem($client);
 $Salamander->sides = new SalamatrixSides($client);

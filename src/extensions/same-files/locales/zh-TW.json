@@ -1,0 +1,78 @@
+{
+  "name": "相同檔案",
+  "description": "尋找內容相同的檔案，並可以刪除多餘的複本。",
+  "commands": {
+    "SameFiles.open": "開啟相同檔案"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "重複檔案",
+      "columns": {
+        "size": {
+          "name": "大小",
+          "description": "一個複本的長度"
+        },
+        "copies": {
+          "name": "複本",
+          "description": "內容相同的檔案數"
+        },
+        "path": {
+          "name": "路徑",
+          "description": "包含該檔案的資料夾"
+        },
+        "hash": {
+          "name": "雜湊",
+          "description": "檔案內容的 SHA-256"
+        }
+      },
+      "actions": {
+        "scanFolder": "選擇資料夾...",
+        "scanOther": "掃描另一面板",
+        "stopScan": "停止搜尋",
+        "eraseResults": "清除結果",
+        "showLocation": "在檔案總管中顯示",
+        "preview": "預覽",
+        "deleteDuplicates": "刪除"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "選取要搜尋的資料夾",
+    "alreadyRunning": "搜尋已在進行。",
+    "notAFolder": "另一個面板沒有顯示磁碟上的資料夾。",
+    "noScan": "請選擇要在其中尋找內容相同的檔案的資料夾。",
+    "noDuplicates": "沒有找到重複檔案。",
+    "listing": "正在列出檔案: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "搜尋完成。找到 {0} 個重複檔案。",
+    "scanCancelled": "搜尋已取消。",
+    "scanFailed": "搜尋已停止: {0}",
+    "confirmDelete": "刪除 {0} 個多餘複本?\n{1}",
+    "nothingToDelete": "選取要刪除的多餘複本。",
+    "keptLastCopy": "每個檔案都至少保留了一個複本。",
+    "deleteDone": "刪除完成。已刪除 {0} 個檔案。",
+    "deleteIncomplete": "有些檔案無法刪除。",
+    "errorTitle": "相同檔案",
+    "showFailed": "無法在檔案總管中顯示該檔案。{0}",
+    "previewFailed": "無法開啟該檔案。{0}",
+    "busy": "請等候搜尋結束。",
+    "notRunning": "沒有正在進行的搜尋。",
+    "groupGone": "這個群組不再是一組重複檔案。",
+    "moreItems": "正在顯示 {0} 項。另有 {1} 項未列出。",
+    "searchTitle": "正在搜尋重複檔案",
+    "listingOperation": "正在列出檔案",
+    "hashOperation": "正在計算 SHA-256 與 SHA-512",
+    "matchingOperation": "正在比較雜湊值",
+    "folderHint": "選擇一個資料夾，即在其中尋找重複檔案。再選擇第二個資料夾，則比較這兩個資料夾的內容。",
+    "firstFolder": "資料夾",
+    "secondFolder": "第二個資料夾",
+    "browse": "瀏覽...",
+    "ok": "確定",
+    "cancel": "取消",
+    "needFolder": "請選擇磁碟上的資料夾。",
+    "sameFolder": "兩個資料夾是同一個。",
+    "protectedRead": "正在讀取受保護的檔案",
+    "protectedSkipped": "已略過受保護的檔案。",
+    "lockedFiles": "某些檔案正在使用: {0}"
+  }
+}

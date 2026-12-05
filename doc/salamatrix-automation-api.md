@@ -1,5 +1,10 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-05 | Document file-system refresh after queued actions finish. | Long scans must persist their final rows before the listing handler runs. | | OpenAI GPT-6 Luna Pro |
+| 2026-12-05 | Document file-system action visibility and originating-panel context. | Long-running actions need a scoped cancellation menu and a stable panel for refresh. | | openrouter/openai/gpt-6-luna-pro |
+| 2026-12-03 | Document native checksum and files.read capability. | Scripts need one-pass multi-hash access on a worker thread and the required manifest permission. | | openrouter/openai/gpt-6-luna-pro |
+| 2026-12-03 | Document per-session native operation progress. | Extensions can hide transfer-only status without changing the existing default. | | openrouter/openai/gpt-6-luna-pro |
+| 2026-12-03 | Document PNG file-system item icons. | Extensions can pass native lookup results directly to filesystem rows. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Document in-place file-system row refresh. | A same-path refresh updates listed rows and adds or removes only the difference. | | Grok 4.7 |
 | 2026-12-02 | Document explicit path operations and native icon lookup. | Extensions can target paths and request transport-safe PNG icons. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 -->
@@ -139,17 +144,23 @@ Schema 2 adds two optional native roles while schema 1 remains accepted:
   prefix published while the handler is still running does not remove rows
   that have not been enumerated yet. Item records contain
   `id`, `name`, optional `compactName` used outside Detailed view, optional package-relative SVG `icon`/`iconDark`, optional
-  `fileIcon` containing the fully qualified Unicode path of a file whose embedded
-  icon resource should be displayed, `directory`, and `enabled`, and an optional
-  `columns` object mapping declared column ids to display strings. File icons are
-  extracted lazily and directly from the file, without consulting file-extension
-  associations; an unavailable path or a file without an icon resource first
-  falls back to the provider's `defaultFileIcon`, then to the Salamatrix icon.
+  `iconPng` containing a base64 PNG (for example the `png` returned by
+  `Salamander.icons.lookup`), optional `fileIcon` containing the fully qualified
+  Unicode path of a file whose embedded icon resource should be displayed,
+  `directory`, and `enabled`, and an optional `columns` object mapping declared
+  column ids to display strings. Theme-selected package SVGs take precedence,
+  followed by `iconPng`, embedded `fileIcon`, the provider's `defaultFileIcon`,
+  and the Salamatrix icon. Embedded `fileIcon` resources are extracted directly
+  from the file without consulting file-extension associations.
   Columns are rendered and sorted by the native detailed panel;
   numeric columns use numeric ordering. An executable action declares `id`,
   `title`, `handler`, optional `default`, and optional `refresh` (true by
-  default). Optional `itemIdPrefix` limits an action (or separator) to matching
-  item ids; a standalone `{ "separator": true }` inserts a native menu separator.
+  default). `refreshAfterAction: true` is available with `refresh: false`: it
+  queues the action and refreshes its originating panel after the handler
+  returns, provided that panel is still showing the same provider. This is
+  intended for long-running actions that persist results while running.
+  Optional `itemIdPrefix` limits an action (or separator) to matching item ids;
+  a standalone `{ "separator": true }` inserts a native menu separator.
   Only an explicitly default action executes on Enter. The native Unicode context
   menu exposes the declared actions in order, and locale resources may translate
   their captions through `fileSystems.<fileSystemId>.actions.<actionId>`.
@@ -181,7 +192,8 @@ these manifest contributions: `commands[]` is shown as **Menu Extension**,
 
 An extension must declare every applicable gated framework surface it calls.
 Public capability names are `panels.read`, `panels.write`, `ui.dialogs`, `commands`,
-`file-operations`, `icons`, `file-system`, `storage`, `events`, `ai`, `clipboard`, and `runtimes`.
+`file-operations`, `files.read`, `icons`, `file-system`, `storage`, `events`,
+`ai`, `clipboard`, and `runtimes`.
 For backward compatibility, omitting `capabilities` keeps the legacy unrestricted
 behavior. An explicitly empty `capabilities: []` is deny-all, and any non-empty
 list grants only the named surfaces (or `*`).
@@ -202,12 +214,22 @@ empty for ordinary commands and carries role-specific data for Viewer and FS
 list/action invocations. The runtime providers pass this append-only context as
 strict JSON and preserve Unicode and embedded quotes through Windows command-line
 escaping.
+File-system action invocations include `panelSide` (`left` or `right`) when
+launched from a panel. A queued action with `refreshAfterAction: true` refreshes
+that same physical panel after the handler returns, if it still shows the
+originating provider, even if the source side changes while the action runs.
+
+An action with `cancelStorageKey` is shown only while a queued file-system action
+for that package is pending and the named storage value is Boolean. While such an
+action is pending, other file-system actions are hidden; selecting the cancel
+action sets its storage key to `true` directly in the host.
 
 ### How the AI consumes this contract
 
 The live `Salamatrix.AI` service publishes versioned machine-readable slices
-for invocation context, extension manifests, sides, file operations, commands,
-UI, storage, clipboard, application state, events, runtime discovery, and AI.
+for invocation context, extension manifests, sides, file operations, checksums,
+commands, UI, storage, clipboard, application state, events, runtime discovery,
+and AI.
 The assistant selects slices from the user's task instead of sending an
 unbounded copy of the whole manual. A request explicitly asking for the whole
 framework receives every public slice.
@@ -343,8 +365,40 @@ numbers. Tab objects contain `id`, `index`, `side`, `pathType`, `flags`, and
 ## File contents versus Salamander file operations
 
 The runtime language may read or write a path returned by `sides.context` using
-its standard filesystem APIs. This is the correct approach for hashing,
-parsing, creating sidecar files, or transforming contents.
+its standard filesystem APIs. This is suitable for parsing, creating sidecar
+files, or transforming contents. For hashing with Salamander-managed progress
+and the native provider, use `Salamander.checksum`.
+
+### Native checksum service
+
+`Salamander.checksum.algorithms()` reports the selected provider and algorithms.
+`Salamander.checksum.hashFile(path, algorithms=['SHA256'], options?)` hashes a
+fully qualified file path on a worker thread. All requested digests are computed
+in one sequential read. The loaded Checksum plug-in supports `CRC32`, `MD5`,
+`SHA1`, `SHA256`, and `SHA512`; the native BCrypt fallback supports `SHA256`
+and `SHA512`. Both methods require the manifest capability `files.read`.
+
+| Runtime | Hash call |
+| --- | --- |
+| JavaScript | `await Salamander.checksum.hashFile(path, ['SHA256', 'SHA512'])` |
+| Python | `Salamander.checksum.hash_file(path, ['SHA256', 'SHA512'])` |
+| PowerShell | `$Salamander.checksum.HashFile($path, @('SHA256', 'SHA512'))` |
+| PHP | `$Salamander->checksum->hashFile($path, array('SHA256', 'SHA512'))` |
+| Lua | `Salamander.checksum.hash_file(path, {'SHA256', 'SHA512'})` |
+
+An optional third argument carries `operation`, `status`, `target`, `totalDone`,
+`totalSize`, and `cancelPath`. When a native `operationProgress` session is
+active, the service updates its file and total bars and can display `status`.
+The result has `provider`, decimal-string `size`, a `hashes` object containing
+uppercase hexadecimal digests, and optional `sha256`/`sha512` convenience
+fields. Check `error == 0` before using a digest; `error` is a Win32 error code,
+with `1223` representing cancellation.
+
+For scans that hash many files with the same algorithms, create one reusable
+session with `Salamander.checksum.createHasher(algorithms)`, call
+`hashFileWithSession(hasherId, path, options?)` for each candidate, and release
+it with `destroyHasher(hasherId)`. The session keeps its native provider,
+buffers, and algorithm handles warm across files.
 
 `Salamander.fileOperations` has two groups. The original methods invoke
 Salamander's interactive commands for the current panel selection and do not
@@ -381,7 +435,9 @@ as a string. Several paths are an array. Python uses
 `Salamander.icons.lookup(paths, size=16, fallback=true)` requires the `icons`
 capability. `size` is 16, 32, or 48. A call accepts at most 16 paths. Each
 returned icon is a base64 PNG produced by the same native lookup Salamander
-uses for a path. The host does not send an `HICON`.
+uses for a path. The host does not send an `HICON`. A returned `png` value can be
+assigned directly to the `iconPng` field of a filesystem item; use a 48-pixel
+lookup when the row may appear in a large-icon panel view.
 
 Python uses `file_operations.create_directory()`. PowerShell uses
 `$Salamander.FileOperations.CreateDirectory()`. PHP uses
@@ -505,6 +561,7 @@ the required control exists.
 | `pickFile` | save, title, filter, initial | `{selected, path}` |
 | `pickFolder` | title, initial | `{selected, path}` |
 | `progress` | title, total, style flags, optional second total | progress object |
+| `operationProgress` | title, `showStatus=true` | native file-operation progress object |
 
 `fileProperties` invokes the native Windows File Properties sheet from the
 long-lived Salamander host process through `SHObjectProperties` with
@@ -514,6 +571,18 @@ method as `file_properties`.
 | `uptime` | none | host uptime in milliseconds as a decimal string |
 
 Python uses `message_box`, `input_box`, `pick_file`, and `pick_folder`.
+
+`operationProgress(title, showStatus)` opens Salamander's native file-operation
+dialog. `showStatus` defaults to `true` for every runtime, preserving the
+existing behavior; `false` hides only the transfer-status text beneath the total
+bar. The file and total bars, pause/resume, cancel, minimize, and close behavior
+remain available. The returned object provides `update`, `isPaused`,
+`isCancelled`, and `close` (`is_paused`/`is_cancelled` in Python and Lua).
+
+Runtime call names are `Salamander.ui.operationProgress(title, showStatus)` in
+JavaScript, `$Salamander.ui.OperationProgress(title, showStatus)` in PowerShell,
+`$Salamander->ui->operationProgress(title, showStatus)` in PHP, and
+`Salamander.ui.operation_progress(title, show_status)` in Python and Lua.
 
 File filters are pipe-separated description/pattern pairs, for example
 `"Text files|*.txt|All files|*.*"`. Save mode enables overwrite prompting.
@@ -619,8 +688,8 @@ The assistant itself must return exactly one JSON object:
 Allowed capability names are exactly:
 
 ```text
-panels.read, panels.write, ui.dialogs, commands, file-operations, icons,
-storage, events, ai, clipboard, runtimes
+panels.read, panels.write, ui.dialogs, commands, file-operations, files.read,
+icons, storage, events, ai, clipboard, runtimes
 ```
 
 All eight effect keys are mandatory booleans. `capabilities` says which

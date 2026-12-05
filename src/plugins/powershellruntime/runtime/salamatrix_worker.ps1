@@ -2,6 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-03 | Expose reusable checksum hasher sessions to PowerShell extensions. | Same Files can hash many candidates without reloading the native provider. | | openai/gpt-6-luna-pro |
+# | 2026-12-03 | Allow operation progress to hide transfer-only status text. | PowerShell exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-03 | Expose the file-operation progress dialog. | PowerShell extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
+# | 2026-12-03 | Expose protected reads and file locks. | PowerShell extensions can hash a protected file and see who holds it. | | Grok 4.7 |
 # | 2026-12-03 | Update and remove file-system rows by id. | PowerShell listings can refresh a panel without appending a second copy of every row. | | Grok 4.7 |
 # | 2026-12-02 | Expose path file operations and icon lookup. | PowerShell extensions use the same host methods as the other runtimes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 # | 2026-11-07 | Forward invocation Find phrase and flags through ui.viewer. | All Salamatrix runtimes must preserve Find context for shared viewers. | https://github.com/KRtkovo-eu-AI/salamander/issues/758 | openai/gpt-5.6-luna-pro |
@@ -529,6 +533,34 @@ $ui | Add-Member ScriptMethod Progress {
     }
     return $progress
 }
+$ui | Add-Member ScriptMethod OperationProgress {
+    param([string]$Title = 'Salamatrix', [bool]$ShowStatus = $true)
+    $created = Invoke-Host -Method 'salamander.ui.operationProgress.create' -Arguments @{
+        title = $Title; showStatus = $ShowStatus
+    }
+    $progress = [pscustomobject]@{ ProgressId = [string]$created.progressId; Closed = $false }
+    $progress | Add-Member ScriptMethod Update {
+        param([string]$Source = '', [int64]$FileDone = 0, [int64]$FileTotal = 0, [int64]$TotalDone = 0, [int64]$TotalSize = 0, [string]$Operation = '', [string]$Preposition = '', [string]$Target = '', [string]$Status = '')
+        $result = Invoke-Host -Method 'salamander.ui.operationProgress.update' -Arguments @{
+            progressId = $this.ProgressId; source = $Source; fileDone = $FileDone; fileTotal = $FileTotal
+            totalDone = $TotalDone; totalSize = $TotalSize; operation = $Operation; preposition = $Preposition; target = $Target; status = $Status
+        }
+        $result.continued
+    }
+    $progress | Add-Member ScriptMethod IsPaused {
+        (Invoke-Host -Method 'salamander.ui.operationProgress.paused' -Arguments @{ progressId = $this.ProgressId }).paused
+    }
+    $progress | Add-Member ScriptMethod IsCancelled {
+        (Invoke-Host -Method 'salamander.ui.operationProgress.cancelled' -Arguments @{ progressId = $this.ProgressId }).cancelled
+    }
+    $progress | Add-Member ScriptMethod Close {
+        if (-not $this.Closed) {
+            [void](Invoke-Host -Method 'salamander.ui.operationProgress.close' -Arguments @{ progressId = $this.ProgressId })
+            $this.Closed = $true
+        }
+    }
+    return $progress
+}
 $ui | Add-Member ScriptMethod Dialog {
     param([string]$Title = 'Salamander', [int]$Width = 320, [int]$Height = 180, [bool]$Resizable = $false)
     $created = Invoke-Host -Method 'salamander.ui.dialog.create' -Arguments @{ title = $Title; width = $Width; height = $Height; resizable = $Resizable }
@@ -640,6 +672,58 @@ $runtimes = [pscustomobject]@{}
 $runtimes | Add-Member ScriptMethod List {
     (Invoke-Host -Method 'salamander.runtimes.list' -Arguments @{}).runtimes
 }
+$files = [pscustomobject]@{}
+$files | Add-Member ScriptMethod Locks {
+    param([string]$Path)
+    Invoke-Host -Method 'salamander.files.locks' -Arguments @{ path = $Path }
+}
+$files | Add-Member ScriptMethod BeginElevatedRead {
+    param([string[]]$Roots)
+    Invoke-Host -Method 'salamander.files.beginElevatedRead' -Arguments @{ roots = @($Roots) }
+}
+$files | Add-Member ScriptMethod EndElevatedRead {
+    Invoke-Host -Method 'salamander.files.endElevatedRead' -Arguments @{}
+}
+$files | Add-Member ScriptMethod List {
+    param([string]$Path, [int]$Offset = 0, [int]$Limit = 100)
+    Invoke-Host -Method 'salamander.files.list' -Arguments @{ path = $Path; offset = $Offset; limit = $Limit }
+}
+$files | Add-Member ScriptMethod Hash {
+    param([string]$Path)
+    Invoke-Host -Method 'salamander.files.hash' -Arguments @{ path = $Path }
+}
+$checksum = [pscustomobject]@{}
+$checksum | Add-Member ScriptMethod Algorithms {
+    Invoke-Host -Method 'salamander.checksum.algorithms' -Arguments @{}
+}
+$checksum | Add-Member ScriptMethod HashFile {
+    param([string]$Path, [string[]]$Algorithms = @('SHA256'), [hashtable]$Options = $null)
+    $arguments = @{ path = $Path; algorithms = @($Algorithms) }
+    if ($null -ne $Options) {
+        foreach ($name in @('operation', 'status', 'target', 'totalDone', 'totalSize', 'cancelPath', 'cancelStorageKey')) {
+            if ($Options.ContainsKey($name)) { $arguments[$name] = $Options[$name] }
+        }
+    }
+    Invoke-Host -Method 'salamander.checksum.hashFile' -Arguments $arguments
+}
+$checksum | Add-Member ScriptMethod CreateHasher {
+    param([string[]]$Algorithms = @('SHA256'))
+    (Invoke-Host -Method 'salamander.checksum.createHasher' -Arguments @{ algorithms = @($Algorithms) }).hasherId
+}
+$checksum | Add-Member ScriptMethod HashFileWithSession {
+    param([string]$HasherId, [string]$Path, [hashtable]$Options = $null)
+    $arguments = @{ hasherId = [string]$HasherId; path = $Path }
+    if ($null -ne $Options) {
+        foreach ($name in @('operation', 'status', 'target', 'totalDone', 'totalSize', 'cancelPath', 'cancelStorageKey')) {
+            if ($Options.ContainsKey($name)) { $arguments[$name] = $Options[$name] }
+        }
+    }
+    Invoke-Host -Method 'salamander.checksum.hashFileWithSession' -Arguments $arguments
+}
+$checksum | Add-Member ScriptMethod DestroyHasher {
+    param([string]$HasherId)
+    [void](Invoke-Host -Method 'salamander.checksum.destroyHasher' -Arguments @{ hasherId = [string]$HasherId })
+}
 $application = [pscustomobject]@{}
 $application | Add-Member ScriptMethod Language {
     Invoke-Host -Method 'salamander.host.language' -Arguments @{}
@@ -660,6 +744,8 @@ $Salamander = [pscustomobject]@{
     commands = $commands
     storage = $storage
     file_operations = $fileOperations
+    files = $files
+    checksum = $checksum
     icons = $icons
     file_system = $fileSystem
     sides = $sides

@@ -1,3 +1,5 @@
+-- | Date | Summary | Reason | Ticket | Model |
+-- | 2026-12-03 | Demonstrate hidden-status native operation progress. | The demo exercises the shared per-session option instead of implying copied bytes. | | openrouter/openai/gpt-6-luna-pro |
 if Salamander.command_handler == "viewDemo" then
     local path = tostring(Salamander.invocation.path or "")
     local file, open_error = io.open(path, "rb")
@@ -67,11 +69,18 @@ if Salamander.command_handler == "run" then
         "Salamatrix Lua Demo",
         2500)
 
-    local progress = Salamander.ui.progress(
-        "Salamatrix Lua Progress Demo", 5)
+    local progress = Salamander.ui.operation_progress(
+        "Salamatrix Lua Progress Demo", false)
     local succeeded, failure = pcall(function()
         for step = 1, 5 do
-            progress.update(step, {text = "Step " .. step .. " of 5"})
+            while progress.is_paused() do
+                local resume_at = os.clock() + 0.05
+                while os.clock() < resume_at do end
+            end
+            if progress.is_cancelled() then break end
+            progress.update("demo-file.dat", {
+                file_done=step, file_total=5, total_done=step, total_size=5,
+                operation="Scanning"})
 
             -- Standard Lua has no sleep function. Keep the short demo progress
             -- visible without starting an external process.

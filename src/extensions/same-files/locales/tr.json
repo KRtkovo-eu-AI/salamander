@@ -1,0 +1,78 @@
+{
+  "name": "Aynı dosyalar",
+  "description": "Aynı içeriğe sahip dosyaları bulur ve fazla kopyaları silebilir.",
+  "commands": {
+    "SameFiles.open": "Aynı dosyaları aç"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Yinelenen dosyalar",
+      "columns": {
+        "size": {
+          "name": "Boyut",
+          "description": "Bir kopyanın uzunluğu"
+        },
+        "copies": {
+          "name": "Kopyalar",
+          "description": "Aynı içeriğe sahip dosya sayısı"
+        },
+        "path": {
+          "name": "Yol",
+          "description": "Dosyayı içeren klasör"
+        },
+        "hash": {
+          "name": "Karma",
+          "description": "Dosya içeriğinin SHA-256 değeri"
+        }
+      },
+      "actions": {
+        "scanFolder": "Klasörleri seç...",
+        "scanOther": "Diğer paneli tara",
+        "stopScan": "Aramayı durdur",
+        "eraseResults": "Sonuçları temizle",
+        "showLocation": "Gezginde göster",
+        "preview": "Önizleme",
+        "deleteDuplicates": "Sil"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Taranacak klasörü seçin",
+    "alreadyRunning": "Bir arama zaten çalışıyor.",
+    "notAFolder": "Diğer panel diskte bir klasör göstermiyor.",
+    "noScan": "Aynı içeriğe sahip dosyaların aranacağı klasörleri seçin.",
+    "noDuplicates": "Yinelenen dosya bulunamadı.",
+    "listing": "Dosyalar listeleniyor: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Arama tamamlandı. {0} yinelenen dosya bulundu.",
+    "scanCancelled": "Arama iptal edildi.",
+    "scanFailed": "Arama durdu: {0}",
+    "confirmDelete": "{0} fazla kopya silinsin mi?\n{1}",
+    "nothingToDelete": "Silinecek fazla kopyaları seçin.",
+    "keptLastCopy": "Her dosyadan en az bir kopya saklandı.",
+    "deleteDone": "Silme tamamlandı. {0} dosya silindi.",
+    "deleteIncomplete": "Bazı dosyalar silinemedi.",
+    "errorTitle": "Aynı dosyalar",
+    "showFailed": "Dosya Gezginde gösterilemedi. {0}",
+    "previewFailed": "Dosya açılamadı. {0}",
+    "busy": "Arama bitene kadar bekleyin.",
+    "notRunning": "Çalışan bir arama yok.",
+    "groupGone": "Bu grup artık yinelenen dosya kümesi değil.",
+    "moreItems": "{0} öğe gösteriliyor. {1} öğe daha listede yok.",
+    "searchTitle": "Yinelenen dosyalar aranıyor",
+    "listingOperation": "Dosyalar listeleniyor",
+    "hashOperation": "SHA-256 ve SHA-512 hesaplanıyor",
+    "matchingOperation": "Özetler karşılaştırılıyor",
+    "folderHint": "İçinde yinelenen dosyaları aramak için bir klasör seçin. İki klasörün içeriğini karşılaştırmak için ikinci bir klasör de seçin.",
+    "firstFolder": "Klasör",
+    "secondFolder": "İkinci klasör",
+    "browse": "Gözat...",
+    "ok": "Tamam",
+    "cancel": "İptal",
+    "needFolder": "Diskte bir klasör seçin.",
+    "sameFolder": "İki klasör aynı.",
+    "protectedRead": "Korunan dosyalar okunuyor",
+    "protectedSkipped": "Korunan dosyalar atlandı.",
+    "lockedFiles": "Bazı dosyalar kullanımda: {0}"
+  }
+}

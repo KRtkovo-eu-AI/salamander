@@ -2,6 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-03 | Preserve per-call progress status visibility. | Extensions can hide transfer-only text without changing existing callers. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-03 | Forward the file-operation progress dialog. | Extensions call the same appended host methods the SDK publishes. | | Grok 4.7 |
+// | 2026-12-03 | Forward protected reads and file-lock queries. | Extensions call the same appended host methods the SDK publishes. | | Grok 4.7 |
 // | 2026-12-03 | Forward incremental file-system refresh. | Same-path updates stay behind the service bit and the existing vtable prefix. | | Grok 4.7 |
 // | 2026-12-02 | Share the Last Command label with another menu. | Extensions mirrors the Plugins item, including its shortcut. | | Grok 4.7 |
 // | 2026-12-02 | Append icon lookup and explicit-path file operations. | Keep the plug-in vtable prefix and share the native host implementation. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -2507,6 +2510,28 @@ public:
                                    CSalamanderPathOperationResult* result);
     virtual void WINAPI CreateDirectoryPath(const wchar_t* path,
                                             CSalamanderPathOperationResult* result);
+    virtual int WINAPI QueryFileLockingProcesses(const wchar_t* path,
+                                                 CSalamanderLockingProcess* items,
+                                                 int capacity);
+    virtual DWORD WINAPI BeginElevatedRead(const wchar_t* const* roots, int rootCount,
+                                           HWND owner);
+    virtual void WINAPI EndElevatedRead();
+    virtual DWORD WINAPI ListDirectoryPage(const wchar_t* path, int offset, int limit,
+                                           WIN32_FIND_DATAW* items, int* returned,
+                                           int* total);
+    virtual DWORD WINAPI HashFileSha256(const wchar_t* path, BYTE hash[32],
+                                        ULONGLONG* size, BOOL* usedElevation);
+    virtual void* WINAPI OpenOperationProgress(const char* title);
+    virtual BOOL WINAPI UpdateOperationProgress(void* session, const char* operation,
+                                                const char* source, const char* preposition,
+                                                const char* target,
+                                                unsigned __int64 fileDone, unsigned __int64 fileTotal,
+                                                unsigned __int64 totalDone, unsigned __int64 totalSize);
+    virtual BOOL WINAPI OperationProgressPaused(void* session);
+    virtual BOOL WINAPI OperationProgressCancelled(void* session);
+    virtual void WINAPI CloseOperationProgress(void* session);
+    virtual void* WINAPI OpenOperationProgressEx(const char* title, BOOL showStatus);
+    virtual BOOL WINAPI UpdateOperationProgressStatus(void* session, const char* status);
 };
 
 //

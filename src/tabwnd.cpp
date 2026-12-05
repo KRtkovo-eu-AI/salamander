@@ -2,6 +2,14 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Treat the full custom-height tab strip as a client hit area. | Forward clicks below native tab-item bounds to custom tab interaction. | | openai/gpt-6-luna-pro |
+// | 2026-12-05 | Handle custom-height tab clicks across the full button row. | The native tab hit region can be shorter than the custom-painted item. | | openai/gpt-6-luna-pro |
+// | 2026-12-05 | Draw custom-height tabs at the resized control height. | Avoid native vertical-padding quirks and center captions within the visible buttons. | | openai/gpt-6-luna-pro |
+// | 2026-12-05 | Fill custom-height tab buttons and center their captions. | Keep native items aligned with the resized strip instead of leaving a gap above the directory line. | | openai/gpt-6-luna-pro |
+// | 2026-12-05 | Make custom tab heights map monotonically to item and strip sizes. | Avoid feedback from native tab rectangles causing height plateaus and reversals. | | openai/gpt-6-luna-pro |
+// | 2026-12-05 | Set tab-button padding and bar height from the custom dp value. | Scale the whole row per monitor while leaving the native height as the default. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-05 | Reserve enough width for the primary-tab hand icon. | Keep short path captions readable instead of squeezing them into the former flag-sized slot. | | openai/gpt-6-luna-pro |
+// | 2026-12-03 | Render the primary panel tab with the Salamander hand SVG. | Reuse the light/dark artwork and reserve space for its caption. | | openai/gpt-6-luna-pro |
 // | 2026-11-04 | Always scroll the selected tab into view when it is clipped. | Startup cleared the one-shot pending flag while the first tab was still visible, so a later active overflow tab stayed hidden. | | Composer |
 // | 2026-11-04 | Fix first-launch "+" selection and startup overflow scroll-to-active tab. | Clean default config left the new-tab button selected, and initial overflow positioning cleared its pending flag before the selected tab was actually visible. | | Composer |
 
@@ -17,6 +25,7 @@
 #include "fileswnd.h"
 #include "consts.h"
 #include "darkmode.h"
+#include "svg.h"
 
 #ifndef TCM_SETINSERTMARK
 #define TCM_SETINSERTMARK (TCM_FIRST + 44)
@@ -60,6 +69,7 @@ namespace
 {
     constexpr LPARAM kNewTabButtonParam = static_cast<LPARAM>(-1);
     constexpr wchar_t kTabWidthPaddingChar = L'\x2007';
+    const wchar_t kPrimaryTabIconTextPlaceholder[] = L"\u2003 ";
     const wchar_t kNewTabButtonText[] = L"+";
     const wchar_t kEllipsisText[] = L"...";
 
@@ -294,6 +304,11 @@ CTabWindow::CTabWindow(CMainWindow* mainWindow, CPanelSide side)
     HDPIFont = NULL;
     HDPIFontBold = NULL;
     DPIFontHeight = 0;
+    CustomHeightHoverIndex = -1;
+    HPrimaryTabIcon = NULL;
+    PrimaryTabIconSize = 0;
+    PrimaryTabIconDarkMode = false;
+    PrimaryTabIconCacheValid = false;
 }
 
 CTabWindow::~CTabWindow()
@@ -306,6 +321,8 @@ CTabWindow::~CTabWindow()
         HANDLES(DeleteObject(HDPIFontBold));
     if (HTabTipFont != NULL)
         HANDLES(DeleteObject(HTabTipFont));
+    if (HPrimaryTabIcon != NULL)
+        HANDLES(DeleteObject(HPrimaryTabIcon));
 }
 
 void CTabWindow::RequestEnsureSelectedTabVisible()
@@ -367,6 +384,21 @@ void CTabWindow::DestroyWindow()
 int CTabWindow::GetNeededHeight() const
 {
     CALL_STACK_MESSAGE_NONE
+    if (Configuration.TabButtonCustomHeight > 0)
+        return GetConfiguredHeight();
+
+    int fontHeight = DPIFontHeight > 0 ? DPIFontHeight : EnvFontCharHeight;
+    int verticalPadding = fontHeight / 8;
+    if (verticalPadding < 2)
+        verticalPadding = 2;
+    return fontHeight + 2 * verticalPadding;
+}
+
+int CTabWindow::GetConfiguredHeight() const
+{
+    if (Configuration.TabButtonCustomHeight > 0)
+        return WinLibDPIFromLogical(HWindow, Configuration.TabButtonCustomHeight);
+
     int fontHeight = DPIFontHeight > 0 ? DPIFontHeight : EnvFontCharHeight;
     int verticalPadding = fontHeight / 8;
     if (verticalPadding < 2)
@@ -412,8 +444,31 @@ void CTabWindow::RefreshDPIResources()
     HDPIFont = font;
     HDPIFontBold = bold;
     DPIFontHeight = tm.tmHeight;
+    RefreshPrimaryTabIcon();
     RefreshLayout();
     InvalidateRect(HWindow, NULL, TRUE);
+}
+
+void CTabWindow::RefreshPrimaryTabIcon()
+{
+    int iconSize = DPIFontHeight > 0 ? DPIFontHeight : EnvFontCharHeight;
+    if (iconSize <= 0)
+        iconSize = 16;
+    bool useDarkMode = Configuration.UseWindowsDarkMode != FALSE;
+    if (PrimaryTabIconCacheValid && PrimaryTabIconSize == iconSize &&
+        PrimaryTabIconDarkMode == useDarkMode)
+        return;
+
+    if (HPrimaryTabIcon != NULL)
+    {
+        HANDLES(DeleteObject(HPrimaryTabIcon));
+        HPrimaryTabIcon = NULL;
+    }
+
+    PrimaryTabIconSize = iconSize;
+    PrimaryTabIconDarkMode = useDarkMode;
+    PrimaryTabIconCacheValid = true;
+    RenderSVGIconBitmap("Salamander_hand", iconSize, TRUE, &HPrimaryTabIcon);
 }
 
 int CTabWindow::AddTab(int index, const wchar_t* text, LPARAM data)
@@ -442,6 +497,8 @@ int CTabWindow::AddTab(int index, const wchar_t* text, LPARAM data)
     if (result < 0)
         return result;
     InsertTabColorSlot(colorIndex, count);
+    if (CustomHeightHoverIndex >= insertIndex)
+        CustomHeightHoverIndex++;
     EnsureNewTabButton();
     SetTabText(insertIndex, text);
     return result;
@@ -462,6 +519,10 @@ void CTabWindow::RemoveTab(int index)
         if (removed)
         {
             RemoveTabColorSlot(index);
+            if (CustomHeightHoverIndex == index)
+                CustomHeightHoverIndex = -1;
+            else if (CustomHeightHoverIndex > index)
+                CustomHeightHoverIndex--;
             if (CloseButtonHoverIndex == index)
                 CloseButtonHoverIndex = -1;
             else if (CloseButtonHoverIndex > index)
@@ -481,6 +542,7 @@ void CTabWindow::RemoveAllTabs()
             SendMessage(HWindow, TCM_DELETEALLITEMS, 0, 0);
         }
         TabColors.clear();
+        CustomHeightHoverIndex = -1;
         CloseButtonHoverIndex = -1;
         EnsureNewTabButton();
     }
@@ -492,12 +554,20 @@ void CTabWindow::SetTabText(int index, const wchar_t* text)
     if (HWindow == NULL || index < 0 || index >= GetTabCount())
         return;
     std::wstring desired = (text != NULL) ? text : L"";
+    if (index == 0)
+        desired.insert(0, kPrimaryTabIconTextPlaceholder);
 
+    int primaryTabExtraPaddingCount = 0;
+    int primaryTabExtraPaddingWidth = 0;
     auto setItemText = [&](const std::wstring& value) {
+        std::wstring paddedValue = value;
+        if (primaryTabExtraPaddingCount > 0)
+            paddedValue.append(primaryTabExtraPaddingCount, kTabWidthPaddingChar);
+
         TCITEMW item;
         ZeroMemory(&item, sizeof(item));
         item.mask = TCIF_TEXT;
-        item.pszText = const_cast<LPWSTR>(value.c_str());
+        item.pszText = const_cast<LPWSTR>(paddedValue.c_str());
         SendMessageW(HWindow, TCM_SETITEMW, index, (LPARAM)&item);
     };
 
@@ -505,13 +575,12 @@ void CTabWindow::SetTabText(int index, const wchar_t* text)
     int maxWidthPx = DipToPixels(Configuration.TabButtonMaxWidth);
 
     std::wstring finalText = desired;
-    setItemText(finalText);
 
     int closeBtnExtraPx = 0;
     if (ShouldShowCloseButton(index, TabCtrl_GetCurSel(HWindow)))
     {
         RECT tabRect;
-        if (TabCtrl_GetItemRect(HWindow, index, &tabRect))
+        if (GetTabItemDisplayRect(index, tabRect))
         {
             RECT closeRect = GetTabCloseButtonRect(tabRect);
             closeBtnExtraPx = (closeRect.right - closeRect.left) + 6;
@@ -521,6 +590,7 @@ void CTabWindow::SetTabText(int index, const wchar_t* text)
     HDC hdc = GetDC(HWindow);
     if (hdc == NULL)
     {
+        setItemText(finalText);
         EnsureSelectedTabVisible();
         return;
     }
@@ -530,6 +600,29 @@ void CTabWindow::SetTabText(int index, const wchar_t* text)
                       (HDPIFont != NULL ? HDPIFont : EnvFont);
     if (fontToUse != NULL)
         oldFont = (HFONT)SelectObject(hdc, fontToUse);
+
+    if (index == 0 && HPrimaryTabIcon != NULL && PrimaryTabIconSize > 0)
+    {
+        SIZE iconPlaceholderSize = {0, 0};
+        SIZE paddingSize = {0, 0};
+        if (GetTextExtentPoint32W(hdc, kPrimaryTabIconTextPlaceholder, 1, &iconPlaceholderSize) &&
+            GetTextExtentPoint32W(hdc, &kTabWidthPaddingChar, 1, &paddingSize) && paddingSize.cx > 0)
+        {
+            int extraTextWidth = DipToPixels(4);
+            int iconWidthDeficit = PrimaryTabIconSize - iconPlaceholderSize.cx;
+            if (iconWidthDeficit > extraTextWidth)
+                extraTextWidth = iconWidthDeficit;
+            if (extraTextWidth > 0)
+            {
+                primaryTabExtraPaddingCount = (extraTextWidth + paddingSize.cx - 1) / paddingSize.cx;
+                primaryTabExtraPaddingWidth = primaryTabExtraPaddingCount * paddingSize.cx;
+                if (maxWidthPx > 0)
+                    maxWidthPx += primaryTabExtraPaddingWidth;
+            }
+        }
+    }
+
+    setItemText(finalText);
 
     int desiredWidth = 0;
     if (!desired.empty())
@@ -868,10 +961,63 @@ int CTabWindow::HitTest(POINT pt) const
     CALL_STACK_MESSAGE_NONE
     if (HWindow == NULL)
         return -1;
-    TCHITTESTINFO info;
-    ZeroMemory(&info, sizeof(info));
-    info.pt = pt;
-    return (int)SendMessage(HWindow, TCM_HITTEST, 0, (LPARAM)&info);
+
+    if (Configuration.TabButtonCustomHeight <= 0)
+    {
+        TCHITTESTINFO info;
+        ZeroMemory(&info, sizeof(info));
+        info.pt = pt;
+        return (int)SendMessage(HWindow, TCM_HITTEST, 0, (LPARAM)&info);
+    }
+
+    RECT clientRect;
+    if (!GetClientRect(HWindow, &clientRect) ||
+        pt.x < clientRect.left || pt.x >= clientRect.right ||
+        pt.y < clientRect.top || pt.y >= clientRect.bottom)
+        return -1;
+
+    HWND upDown = FindWindowEx(HWindow, NULL, UPDOWN_CLASS, NULL);
+    if (upDown != NULL && IsWindowVisible(upDown))
+    {
+        RECT upDownRect;
+        POINT screenPt = pt;
+        ClientToScreen(HWindow, &screenPt);
+        if (GetWindowRect(upDown, &upDownRect) && PtInRect(&upDownRect, screenPt))
+            return -1;
+    }
+
+    for (int index = 0; index < GetDisplayedTabCount(); ++index)
+    {
+        RECT itemRect;
+        if (TabCtrl_GetItemRect(HWindow, index, &itemRect) &&
+            pt.x >= itemRect.left && pt.x < itemRect.right)
+        {
+            return index;
+        }
+    }
+
+    return -1;
+}
+
+bool CTabWindow::GetTabItemDisplayRect(int index, RECT& rect) const
+{
+    if (HWindow == NULL || index < 0 || index >= GetDisplayedTabCount() ||
+        !TabCtrl_GetItemRect(HWindow, index, &rect))
+    {
+        return false;
+    }
+
+    if (Configuration.TabButtonCustomHeight > 0)
+    {
+        RECT clientRect;
+        if (GetClientRect(HWindow, &clientRect))
+        {
+            rect.top = clientRect.top;
+            rect.bottom = clientRect.bottom;
+        }
+    }
+
+    return true;
 }
 
 BOOL CTabWindow::HandleNotify(LPNMHDR nmhdr, LRESULT& result)
@@ -1123,7 +1269,11 @@ void CTabWindow::ShowTabToolTip(int tabIndex)
     int h = sz.cy + MulDiv(4, (int)dpi, USER_DEFAULT_SCREEN_DPI);
 
     RECT tabRect;
-    SendMessage(HWindow, TCM_GETITEMRECT, tabIndex, (LPARAM)&tabRect);
+    if (!GetTabItemDisplayRect(tabIndex, tabRect))
+    {
+        HideTabToolTip();
+        return;
+    }
     POINT pt = { tabRect.left, tabRect.bottom };
     ClientToScreen(HWindow, &pt);
 
@@ -1508,7 +1658,7 @@ void CTabWindow::UpdateInsertMarkRect()
     if (HWindow != NULL && DragInsertMarkItem >= 0)
     {
         RECT itemRect;
-        if (TabCtrl_GetItemRect(HWindow, DragInsertMarkItem, &itemRect))
+        if (GetTabItemDisplayRect(DragInsertMarkItem, itemRect))
         {
             RECT indicatorRect = itemRect;
 
@@ -1911,6 +2061,12 @@ void CTabWindow::MoveTabInternal(int from, int to)
     }
 
     MoveTabColor(from, insertIndex);
+    if (CustomHeightHoverIndex == from)
+        CustomHeightHoverIndex = insertIndex;
+    else if (from < insertIndex && CustomHeightHoverIndex > from && CustomHeightHoverIndex <= insertIndex)
+        CustomHeightHoverIndex--;
+    else if (from > insertIndex && CustomHeightHoverIndex >= insertIndex && CustomHeightHoverIndex < from)
+        CustomHeightHoverIndex++;
 
     if (MainWindow != NULL)
         MainWindow->OnPanelTabReordered(Side, from, insertIndex);
@@ -2024,7 +2180,7 @@ void CTabWindow::InvalidateTab(int index)
     if (index < 0)
         return;
     RECT rect;
-    if (TabCtrl_GetItemRect(HWindow, index, &rect))
+    if (GetTabItemDisplayRect(index, rect))
     {
         if (TabCtrl_GetCurSel(HWindow) == index)
             ExpandSelectedTabRect(rect);
@@ -2146,10 +2302,16 @@ bool CTabWindow::TryResolveTabColor(int index, COLORREF& color) const
     return false;
 }
 
-RECT CTabWindow::GetTabCloseButtonRect(const RECT& tabRect)
+RECT CTabWindow::GetTabCloseButtonRect(const RECT& tabRect) const
 {
     int tabHeight = tabRect.bottom - tabRect.top;
     int btnSize = tabHeight - 4;
+    if (Configuration.TabButtonCustomHeight > 0)
+    {
+        int fontHeight = DPIFontHeight > 0 ? DPIFontHeight : EnvFontCharHeight;
+        if (btnSize > fontHeight)
+            btnSize = fontHeight;
+    }
     if (btnSize < 8)
         btnSize = 8;
     int margin = 3;
@@ -2262,7 +2424,7 @@ bool CTabWindow::PaintBuffered(HDC targetDC, const RECT& updateRect, bool paintT
     return true;
 }
 
-void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect) const
+void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect)
 {
     if (hdc == NULL)
         return;
@@ -2272,6 +2434,8 @@ void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect) const
     int total = GetDisplayedTabCount();
     if (total <= 0)
         return;
+
+    RefreshPrimaryTabIcon();
 
     int selected = TabCtrl_GetCurSel(HWindow);
     int focus = TabCtrl_GetCurFocus(HWindow);
@@ -2291,7 +2455,7 @@ void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect) const
     for (int i = 0; i < total; ++i)
     {
         RECT itemRect;
-        if (!TabCtrl_GetItemRect(HWindow, i, &itemRect))
+        if (!GetTabItemDisplayRect(i, itemRect))
             continue;
 
         if (clipRect != NULL)
@@ -2314,6 +2478,7 @@ void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect) const
             textBuffer[0] = L'\0';
 
         bool isNewTab = IsNewTabButtonIndex(i);
+        bool isPrimaryTab = !isNewTab && i == 0;
 
         COLORREF baseColor = defaultBaseColor;
         bool hasCustomColor = false;
@@ -2321,7 +2486,8 @@ void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect) const
             hasCustomColor = true;
 
         bool isSelected = (i == selected);
-        bool isHot = (item.dwState & TCIS_HIGHLIGHTED) != 0;
+        bool isHot = (item.dwState & TCIS_HIGHLIGHTED) != 0 ||
+                     (Configuration.TabButtonCustomHeight > 0 && i == CustomHeightHoverIndex);
         bool hasFocus = (focus == i) && (focusWnd == HWindow);
 
         std::wstring drawTextBuffer;
@@ -2329,10 +2495,18 @@ void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect) const
         if (!isNewTab)
         {
             drawTextBuffer = textBuffer;
+            const size_t placeholderLength = _countof(kPrimaryTabIconTextPlaceholder) - 1;
+            if (isPrimaryTab &&
+                drawTextBuffer.compare(0, placeholderLength, kPrimaryTabIconTextPlaceholder) == 0)
+            {
+                drawTextBuffer.erase(0, HPrimaryTabIcon != NULL ? 1 : placeholderLength);
+            }
             TrimTabWidthPadding(drawTextBuffer);
             drawText = drawTextBuffer.c_str();
         }
-        DrawColoredTab(hdc, itemRect, drawText, baseColor, isSelected, isHot, hasFocus, hasCustomColor, i, selected);
+        DrawColoredTab(hdc, itemRect, drawText, baseColor, isSelected, isHot, hasFocus, hasCustomColor,
+                       i, selected, isPrimaryTab ? HPrimaryTabIcon : NULL,
+                       isPrimaryTab ? PrimaryTabIconSize : 0);
     }
 
     // Draw separator lines between tabs (not after the last tab or the new-tab button).
@@ -2354,7 +2528,7 @@ void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect) const
         for (int i = 0; i < total - 1; ++i)
         {
             RECT itemRect;
-            if (!TabCtrl_GetItemRect(HWindow, i, &itemRect))
+            if (!GetTabItemDisplayRect(i, itemRect))
                 continue;
             if (IsNewTabButtonIndex(i))
                 continue;
@@ -2369,7 +2543,8 @@ void CTabWindow::PaintCustomTabs(HDC hdc, const RECT* clipRect) const
 
 void CTabWindow::DrawColoredTab(HDC hdc, const RECT& itemRect, const wchar_t* text, COLORREF baseColor,
                                 bool selected, bool hot, bool hasFocus, bool hasCustomColor,
-                                int tabIndex, int selectedIndex) const
+                                int tabIndex, int selectedIndex, HBITMAP leadingIcon,
+                                int leadingIconSize) const
 {
     if (hdc == NULL)
         return;
@@ -2422,7 +2597,7 @@ void CTabWindow::DrawColoredTab(HDC hdc, const RECT& itemRect, const wchar_t* te
         DeleteObject(brush);
     }
 
-    RECT textRect = fillRect;
+    RECT textRect = Configuration.TabButtonCustomHeight > 0 ? rect : fillRect;
     InflateRect(&textRect, -4, 0);
     if (textRect.right <= textRect.left)
     {
@@ -2431,24 +2606,35 @@ void CTabWindow::DrawColoredTab(HDC hdc, const RECT& itemRect, const wchar_t* te
     }
 
     int fontHeight = DPIFontHeight > 0 ? DPIFontHeight : EnvFontCharHeight;
-    int topPadding = fontHeight / 12;
-    if (topPadding < 1)
-        topPadding = 1;
-    int verticalLift = fontHeight / 6;
-    if (verticalLift < 2)
-        verticalLift = 2;
-    ++verticalLift;
-    if (selected && Configuration.TabActiveBorder)
+    if (Configuration.TabButtonCustomHeight > 0)
     {
-        int activeBorderTextLift = fontHeight / 8;
-        if (activeBorderTextLift < 2)
-            activeBorderTextLift = 2;
-        verticalLift += activeBorderTextLift;
+        int verticalInset = fontHeight / 12;
+        if (verticalInset < 1)
+            verticalInset = 1;
+        textRect.top += verticalInset;
+        textRect.bottom -= verticalInset;
     }
-    int bottomPadding = topPadding + verticalLift;
+    else
+    {
+        int topPadding = fontHeight / 12;
+        if (topPadding < 1)
+            topPadding = 1;
+        int verticalLift = fontHeight / 6;
+        if (verticalLift < 2)
+            verticalLift = 2;
+        ++verticalLift;
+        if (selected && Configuration.TabActiveBorder)
+        {
+            int activeBorderTextLift = fontHeight / 8;
+            if (activeBorderTextLift < 2)
+                activeBorderTextLift = 2;
+            verticalLift += activeBorderTextLift;
+        }
+        int bottomPadding = topPadding + verticalLift;
 
-    textRect.top += topPadding;
-    textRect.bottom -= bottomPadding;
+        textRect.top += topPadding;
+        textRect.bottom -= bottomPadding;
+    }
     if (textRect.bottom <= textRect.top)
     {
         textRect.top = fillRect.top;
@@ -2464,6 +2650,31 @@ void CTabWindow::DrawColoredTab(HDC hdc, const RECT& itemRect, const wchar_t* te
         textRect.right -= closeBtnWidth;
         if (textRect.right < textRect.left)
             textRect.right = textRect.left;
+    }
+
+    if (leadingIcon != NULL && leadingIconSize > 0)
+    {
+        int availableWidth = textRect.right - textRect.left;
+        int availableHeight = textRect.bottom - textRect.top;
+        int iconSize = min(leadingIconSize, min(availableWidth, availableHeight));
+        if (iconSize > 0)
+        {
+            HDC iconDC = HANDLES(CreateCompatibleDC(hdc));
+            if (iconDC != NULL)
+            {
+                HGDIOBJ oldBitmap = SelectObject(iconDC, leadingIcon);
+                if (oldBitmap != NULL && oldBitmap != HGDI_ERROR)
+                {
+                    BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+                    int iconY = textRect.top + (availableHeight - iconSize) / 2;
+                    if (AlphaBlend(hdc, textRect.left, iconY, iconSize, iconSize,
+                                   iconDC, 0, 0, leadingIconSize, leadingIconSize, blend))
+                        textRect.left += iconSize;
+                    SelectObject(iconDC, oldBitmap);
+                }
+                HANDLES(DeleteDC(iconDC));
+            }
+        }
     }
 
     HFONT oldFont = NULL;
@@ -2679,6 +2890,18 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         return 0;
     }
 
+    case WM_NCHITTEST:
+        if (Configuration.TabButtonCustomHeight > 0 && HWindow != NULL)
+        {
+            POINT screenPt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            POINT clientPt = screenPt;
+            ScreenToClient(HWindow, &clientPt);
+            RECT clientRect;
+            if (GetClientRect(HWindow, &clientRect) && PtInRect(&clientRect, clientPt))
+                return HTCLIENT;
+        }
+        break;
+
     case WM_RBUTTONDOWN:
     {
         if (MainWindow != NULL)
@@ -2696,10 +2919,11 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         pt.x = pts.x;
         pt.y = pts.y;
         int hit = HitTest(pt);
+        bool customHeightHit = Configuration.TabButtonCustomHeight > 0 && hit >= 0;
         if (hit >= 0 && !IsNewTabButtonIndex(hit))
         {
             RECT itemRect;
-            if (TabCtrl_GetItemRect(HWindow, hit, &itemRect))
+            if (GetTabItemDisplayRect(hit, itemRect))
             {
                 RECT closeRect = GetTabCloseButtonRect(itemRect);
                 if (PtInRect(&closeRect, pt) && ShouldShowCloseButton(hit, TabCtrl_GetCurSel(HWindow)))
@@ -2711,6 +2935,8 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
                         if (panel != NULL && !panel->IsTabLocked())
                             MainWindow->ClosePanelTab(panel);
                     }
+                    if (customHeightHit)
+                        return 0;
                     break;
                 }
             }
@@ -2722,6 +2948,54 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
             StartDragTracking(hit, pt);
         else
             CancelDragTracking();
+
+        if (customHeightHit)
+        {
+            // The native tab control only selects within its own item rects.
+            // Custom-height tabs use our full-row hit test and selection path.
+            if (IsNewTabButtonIndex(hit))
+            {
+                LastClickedIndex = -1;
+                LastClickWasSelected = false;
+                if (MainWindow != NULL)
+                    MainWindow->CommandNewTab(Side, TRUE);
+                return 0;
+            }
+
+            if (!LastClickWasSelected)
+            {
+                {
+                    CSelChangeGuard guard(SuppressSelectionNotifications);
+                    TabCtrl_SetCurSel(HWindow, hit);
+                }
+                EnsureSelection();
+                if (MainWindow != NULL)
+                    MainWindow->OnPanelTabSelected(Side, hit);
+                InvalidateRect(HWindow, NULL, FALSE);
+            }
+            return 0;
+        }
+        break;
+    }
+
+    case WM_RBUTTONUP:
+    {
+        if (Configuration.TabButtonCustomHeight > 0 && MainWindow != NULL)
+        {
+            POINTS pts = MAKEPOINTS(lParam);
+            POINT pt = { pts.x, pts.y };
+            POINT screen = pt;
+            ClientToScreen(HWindow, &screen);
+            if (MainWindow->ShouldSuppressPanelTabMouseWheelContextMenu(screen))
+                return 0;
+
+            int hit = HitTest(pt);
+            if (hit >= 0 && !IsNewTabButtonIndex(hit))
+                MainWindow->OnPanelTabContextMenu(Side, hit, screen);
+            else
+                MainWindow->OnPanelTabNewTabAreaContextMenu(Side, screen);
+            return 0;
+        }
         break;
     }
 
@@ -2783,6 +3057,12 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
             MainWindow->CommandDuplicateTab(Side, hit);
             return 0;
         }
+        if (Configuration.TabButtonCustomHeight > 0 && IsNewTabButtonIndex(hit))
+        {
+            if (MainWindow != NULL)
+                MainWindow->CommandNewTab(Side, TRUE);
+            return 0;
+        }
         break;
     }
 
@@ -2798,9 +3078,16 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         }
         POINTS pts = MAKEPOINTS(lParam);
         POINT pt = { pts.x, pts.y };
-        TCHITTESTINFO hti;
-        hti.pt = pt;
-        int hitIndex = (int)SendMessage(HWindow, TCM_HITTEST, 0, (LPARAM)&hti);
+        int hitIndex = HitTest(pt);
+        if (Configuration.TabButtonCustomHeight > 0 && CustomHeightHoverIndex != hitIndex)
+        {
+            int oldHover = CustomHeightHoverIndex;
+            CustomHeightHoverIndex = hitIndex;
+            if (oldHover >= 0)
+                InvalidateTab(oldHover);
+            if (hitIndex >= 0)
+                InvalidateTab(hitIndex);
+        }
         if (hitIndex >= 0 && !IsNewTabButtonIndex(hitIndex))
         {
             if (TabTipHoverIndex != hitIndex)
@@ -2825,7 +3112,7 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
             ShouldShowCloseButton(hitIndex, TabCtrl_GetCurSel(HWindow)))
         {
             RECT itemRect;
-            if (TabCtrl_GetItemRect(HWindow, hitIndex, &itemRect))
+            if (GetTabItemDisplayRect(hitIndex, itemRect))
             {
                 RECT closeRect = GetTabCloseButtonRect(itemRect);
                 if (PtInRect(&closeRect, pt))
@@ -2912,6 +3199,12 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         TabTipHoverIndex = -1;
         KillTimer(HWindow, kTabTipTimerId);
         HideTabToolTip();
+        if (CustomHeightHoverIndex >= 0)
+        {
+            int oldHover = CustomHeightHoverIndex;
+            CustomHeightHoverIndex = -1;
+            InvalidateTab(oldHover);
+        }
         if (CloseButtonHoverIndex >= 0)
         {
             int oldHover = CloseButtonHoverIndex;

@@ -1,0 +1,78 @@
+{
+  "name": "Gleiche Dateien",
+  "description": "Findet Dateien mit gleichem Inhalt und kann überzählige Kopien löschen.",
+  "commands": {
+    "SameFiles.open": "Gleiche Dateien öffnen"
+  },
+  "fileSystems": {
+    "duplicates": {
+      "name": "Doppelte Dateien",
+      "columns": {
+        "size": {
+          "name": "Größe",
+          "description": "Länge einer Kopie"
+        },
+        "copies": {
+          "name": "Kopien",
+          "description": "Anzahl der Dateien mit gleichem Inhalt"
+        },
+        "path": {
+          "name": "Pfad",
+          "description": "Ordner, der die Datei enthält"
+        },
+        "hash": {
+          "name": "Hash",
+          "description": "SHA-256 des Dateiinhalts"
+        }
+      },
+      "actions": {
+        "scanFolder": "Ordner auswählen...",
+        "scanOther": "Anderen Bereich durchsuchen",
+        "stopScan": "Suche anhalten",
+        "eraseResults": "Ergebnisse löschen",
+        "showLocation": "Im Explorer anzeigen",
+        "preview": "Vorschau",
+        "deleteDuplicates": "Löschen"
+      }
+    }
+  },
+  "strings": {
+    "chooseFolder": "Ordner für die Suche auswählen",
+    "alreadyRunning": "Eine Suche läuft bereits.",
+    "notAFolder": "Das andere Fenster zeigt keinen Ordner auf dem Datenträger.",
+    "noScan": "Wählen Sie die Ordner, in denen nach Dateien mit gleichem Inhalt gesucht werden soll.",
+    "noDuplicates": "Es wurden keine doppelten Dateien gefunden.",
+    "listing": "Dateien werden aufgelistet: {0}",
+    "comparing": "{0}/{1}",
+    "scanComplete": "Suche abgeschlossen. {0} doppelte Dateien gefunden.",
+    "scanCancelled": "Die Suche wurde abgebrochen.",
+    "scanFailed": "Die Suche wurde beendet: {0}",
+    "confirmDelete": "{0} überzählige Kopien löschen?\n{1}",
+    "nothingToDelete": "Wählen Sie die überzähligen Kopien zum Löschen aus.",
+    "keptLastCopy": "Von jeder Datei wurde mindestens eine Kopie behalten.",
+    "deleteDone": "Löschen abgeschlossen. {0} Dateien gelöscht.",
+    "deleteIncomplete": "Einige Dateien konnten nicht gelöscht werden.",
+    "errorTitle": "Gleiche Dateien",
+    "showFailed": "Die Datei konnte im Explorer nicht angezeigt werden. {0}",
+    "previewFailed": "Die Datei konnte nicht geöffnet werden. {0}",
+    "busy": "Warten Sie, bis die Suche beendet ist.",
+    "notRunning": "Es läuft keine Suche.",
+    "groupGone": "Diese Gruppe ist keine Gruppe doppelter Dateien mehr.",
+    "moreItems": "{0} Einträge werden angezeigt. {1} weitere stehen nicht in der Liste.",
+    "searchTitle": "Doppelte Dateien werden gesucht",
+    "listingOperation": "Dateien werden aufgelistet",
+    "hashOperation": "SHA-256 und SHA-512 werden berechnet",
+    "matchingOperation": "Hashes werden verglichen",
+    "folderHint": "Wählen Sie einen Ordner, um darin Dubletten zu suchen. Wählen Sie einen zweiten Ordner, um beide Ordner zu vergleichen.",
+    "firstFolder": "Ordner",
+    "secondFolder": "Zweiter Ordner",
+    "browse": "Durchsuchen...",
+    "ok": "OK",
+    "cancel": "Abbrechen",
+    "needFolder": "Wählen Sie einen Ordner auf dem Datenträger.",
+    "sameFolder": "Die beiden Ordner sind identisch.",
+    "protectedRead": "Geschützte Dateien werden gelesen",
+    "protectedSkipped": "Geschützte Dateien wurden ausgelassen.",
+    "lockedFiles": "Einige Dateien werden verwendet: {0}"
+  }
+}

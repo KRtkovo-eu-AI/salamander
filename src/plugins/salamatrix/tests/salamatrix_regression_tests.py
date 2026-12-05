@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-04 | Stop active one-shot workers and hashes during shutdown. | A long extension action kept Salamander waiting for the package execution to finish. | | OpenAI GPT-6 Luna Pro |
+# | 2026-12-04 | Run synchronous provider callbacks dispatched through SendMessage. | InSendMessage() rejects the synchronous bridge before its callback runs. | | OpenAI GPT-6 Luna Pro |
+# | 2026-12-04 | Require a private, non-reentrant provider main-thread dispatch. | The shared WM_APP+421 id crashed Same Files hashing. | | openai/gpt-6-luna-pro |
+# | 2026-12-03 | Require safe Salamatrix FS plugin-data teardown. | A released panel plugin-data object must not be dereferenced after refresh. | | openai/gpt-6-luna-pro |
+# | 2026-12-03 | Require reusable checksum sessions across runtime facades. | Same Files must keep one native hasher warm for every same-size candidate. | | openai/gpt-6-luna-pro |
+# | 2026-12-03 | Require checksum facade parity and worker-thread host dispatch. | All runtime providers must expose identical hash options through the non-blocking service. | | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-03 | Require per-call operation-progress defaults across runtimes. | Generated scripts and demos must hide transfer-only text only when requested. | | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-03 | Require PNG icons to flow from SMX lookup into filesystem rows. | Extensions need a supported transport-safe item icon field. | | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-03 | Require protected-read methods on every runtime worker. | Same Files and the other languages share one file-access contract. | | Grok 4.7 |
 # | 2026-12-03 | Require an empty adapter list to survive a function return. | PowerShell unrolled it to null and adding a panel row threw. | | Grok 4.7 |
 # | 2026-12-03 | Require the panel list to stay on the TCP/IP registry. | Interface and WMI queries left the panel loading with no rows. | | Grok 4.7 |
 # | 2026-12-03 | Require adapter lists that Windows PowerShell can enumerate. | New-Object List[object] threw before any subnet reached the panel. | | Grok 4.7 |
@@ -85,6 +94,20 @@ def cpp_function(text: str, signature: str) -> str:
     # Top-level definitions close at column zero; nested scopes are indented.
     start = text.index(signature)
     return text[start:text.index("\n}", start) + 2]
+
+
+def cpp_scope(text: str, signature: str) -> str:
+    start = text.index(signature)
+    opening = text.index("{", start)
+    depth = 0
+    for index in range(opening, len(text)):
+        if text[index] == "{":
+            depth += 1
+        elif text[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start:index + 1]
+    raise AssertionError(f"unterminated C++ scope: {signature}")
 
 
 def main() -> int:
@@ -1003,6 +1026,9 @@ def main() -> int:
             r'extensionManifest.*?schema.*?schemaVersionAlias.*?capabilityValues.*?generatedPackage',
             "AI extension slice does not describe manifest packaging and capabilities")
     require(ai_contract,
+            r'fileSystemActionFields.*?refreshAfterAction.*?fileSystemActionRefreshAfterSemantics',
+            "AI extension slice does not describe the queued-action refresh contract")
+    require(ai_contract,
             r'statictext.*?toolbarheader.*?styleFlags.*?buttonMask',
             "AI UI contract omits framework-native controls or extended options")
     require(bundled, r'this\.selectedItems does not exist',
@@ -1655,8 +1681,29 @@ def main() -> int:
     require(javascript_worker,
             r'kind\s*===\s*"filepicker".*?payload\.filter.*?payload\.save',
             "JavaScript file-picker control drops filter or save options")
+    operation_progress_facades = (
+        (javascript_worker,
+         r'constructor\(title = "Salamatrix", showStatus = true\).*?'
+         r'showStatus: this\.showStatus.*?'
+         r'operationProgress: async \(title = "Salamatrix", showStatus = true\)'),
+        (python_worker,
+         r'def operation_progress\(self, title: str = "Salamatrix",.*?'
+         r'show_status: bool = True\).*?showStatus=bool\(show_status\)'),
+        (powershell_worker,
+         r'param\(\[string\]\$Title = \'Salamatrix\', '
+         r'\[bool\]\$ShowStatus = \$true\).*?showStatus = \$ShowStatus'),
+        (php_worker,
+         r'function operationProgress\(\$title = \'Salamatrix\', '
+         r'\$showStatus = true\).*?\'showStatus\' => \(bool\)\$showStatus'),
+        (lua_worker,
+         r'function ui\.operation_progress\(title, show_status\).*?'
+         r'showStatus = show_status ~= false'),
+    )
+    for worker_source, pattern in operation_progress_facades:
+        require(worker_source, pattern,
+                "operation-progress showStatus default is not in parity across all runtimes")
     require(lua_demo,
-            r'Salamander\.ui\.notify.*?Salamander\.ui\.progress.*?progress\.update.*?progress\.is_cancelled.*?progress\.close.*?Salamander\.storage\.set\("lastRun",\s*"Lua"\)',
+            r'Salamander\.ui\.notify.*?Salamander\.ui\.operation_progress.*?progress\.update.*?progress\.is_cancelled.*?progress\.close.*?Salamander\.storage\.set\("lastRun",\s*"Lua"\)',
             "Lua demo does not exercise the shared notify/progress/storage flow")
     if "ui.dialogs" not in lua_demo_manifest.get("capabilities", []):
         raise AssertionError(
@@ -1714,6 +1761,13 @@ def main() -> int:
         "PHP": "1.4.2",
         "Lua": "1.4.2",
     }
+    demo_progress_calls = {
+        "Node": r'Salamander\.ui\.operationProgress\([\s\S]*?false',
+        "Python": r'Salamander\.ui\.operation_progress\([\s\S]*?show_status=False',
+        "PowerShell": r'Salamander\.ui\.OperationProgress\([\s\S]*?\$false\)',
+        "PHP": r'Salamander->ui->operationProgress\([\s\S]*?, false\)',
+        "Lua": r'Salamander\.ui\.operation_progress\([\s\S]*?, false\)',
+    }
     viewer_patterns = set()
     for runtime_name, (demo_manifest, demo_source) in demo_roles.items():
         viewers = demo_manifest.get("viewers", [])
@@ -1726,6 +1780,11 @@ def main() -> int:
                 file_systems[0].get("listHandler") != "listDemoMachines"):
             raise AssertionError(
                 f"{runtime_name} demo does not declare named schema-2 Viewer/FS roles")
+        if "ui.dialogs" not in demo_manifest.get("capabilities", []):
+            raise AssertionError(
+                f"{runtime_name} demo manifest lacks the native UI capability")
+        require(demo_source, demo_progress_calls[runtime_name],
+                f"{runtime_name} demo does not exercise showStatus=false")
         viewer_patterns.update(viewers[0].get("patterns", []))
         for handler in ("viewDemo", "listDemoMachines",
                         "inspectDemoMachine", "toggleDemoMachine"):
@@ -1874,6 +1933,75 @@ def main() -> int:
         "extension removal leaves deleted packages reachable from Packages")
     require(packages, r"InvokeOnMainThread\(\s*HostDispatchOnMainThread",
             "extension host calls are not marshaled to Salamander's UI thread")
+    host_dispatch = cpp_function(
+        packages, "BOOL WINAPI PackageManager::HostDispatch(")
+    require(
+        host_dispatch,
+        r'backgroundStorageAccess\s*=\s*StartsWith\(method,\s*"salamander\.storage\."\).*?'
+        r'if \(CurrentMainThreadDispatch == NULL.*?!backgroundFileSystemItem.*?'
+        r'!backgroundChecksumHash.*?!backgroundStorageAccess',
+        "thread-safe Salamatrix storage RPCs must not block on the UI thread during scans")
+    require(
+        host_dispatch,
+        r'interactiveModalCall\s*=.*?'
+        r'method == "salamander\.ui\.operationProgress\.create".*?'
+        r'method == "salamander\.ui\.operationProgress\.close".*?'
+        r'InvokeOnMainThread\(\s*HostDispatchOnMainThread',
+        "operation-progress creation and teardown must stay on Salamander's UI thread")
+    require(
+        host_dispatch,
+        r'!backgroundStorageAccess.*?'
+        r'const char\* requiredCapability = RuntimeCapabilityForMethod\(method\);.*?'
+        r'ManifestAllowsCapability\(package->Manifest, requiredCapability\)',
+        "direct storage dispatch must retain the manifest capability check")
+    storage_service = read("src/plugins/salamatrix/salamatrix_storage.h")
+    storage_implementation = storage_service[
+        storage_service.index("class StorageService"):
+    ]
+    for signature in (
+        "virtual StorageValueType WINAPI GetValueType(",
+        "virtual BOOL WINAPI GetString(",
+        "virtual BOOL WINAPI GetInteger(",
+        "virtual BOOL WINAPI GetBoolean(",
+        "virtual BOOL WINAPI SetString(",
+        "virtual BOOL WINAPI SetInteger(",
+        "virtual BOOL WINAPI SetBoolean(",
+        "virtual BOOL WINAPI DeleteValue(",
+        "virtual BOOL WINAPI ClearExtension(",
+        "virtual int WINAPI GetKeyCount(",
+        "virtual BOOL WINAPI GetKeyAt(",
+    ):
+        require(cpp_scope(storage_implementation, signature),
+                r"ScopedLock lock\(&Lock\)",
+                f"background storage RPC is not synchronized: {signature}")
+    require(
+        general_contract,
+        r"#define WM_USER_SALAMANDER_MAIN_THREAD \(WM_APP \+ 434\)",
+        "provider main-thread dispatch still shares an internal main-window message id")
+    consts_contract = read("src/consts.h")
+    require(
+        consts_contract,
+        r"#define WM_USER_SALAMANDER_MAIN_THREAD \(WM_APP \+ 434\)",
+        "main-window constants do not reserve the provider dispatch message")
+    require_absent(
+        consts_contract,
+        r"#define WM_USER_EXPLORER_SORT_DONE WM_APP \+ 434\b",
+        "Explorer sort completion still collides with provider dispatch")
+    mainwnd_impl = read("src/mainwnd3.cpp")
+    main_thread_dispatch = re.search(
+        r"case WM_USER_SALAMANDER_MAIN_THREAD:(.*?)case WM_CREATE:",
+        mainwnd_impl,
+        re.DOTALL)
+    if main_thread_dispatch is None:
+        raise AssertionError("provider main-thread dispatch handler is missing")
+    require(
+        main_thread_dispatch.group(1),
+        r"return call->Callback\(call->Context\) \? 1 : 0;",
+        "provider main-thread dispatch does not invoke its synchronous callback")
+    require_absent(
+        main_thread_dispatch.group(1),
+        r"InSendMessage\(\)",
+        "synchronous provider dispatch is rejected before its callback")
     require(packages, r"InteractiveParentWindow\(CSalamanderGeneralAbstract\* general\).*?"
             r"GetForegroundWindow\(\).*?GetWindowThreadProcessId",
             "extension UI does not select the active same-process window as its owner")
@@ -3189,6 +3317,20 @@ def main() -> int:
         r"SalamatrixExtractFileIcon",
         "Salamatrix FS items do not resolve native file icons")
     require(
+        packages,
+        r"SalamatrixCreatePngIcon.*?CreateIconFromResourceEx",
+        "Salamatrix FS items do not decode transport-safe PNG icons")
+    require(
+        packages,
+        r'FindStringMember\(itemJson, "iconPng", &item\.IconPng\).*?'
+        r'item\.IconPng\.size\(\) > 131068',
+        "Salamatrix FS parser does not accept bounded iconPng values")
+    require(
+        packages,
+        r"UpdateFileSystemItem\(.*?destination->Item\.IconPng.*?"
+        r"destination->Item = incoming->Item",
+        "Salamatrix FS refresh does not replace and invalidate changed PNG icons")
+    require(
         manifest + packages,
         r"defaultFileIcon.*?DefaultFileIcon.*?"
         r"SalamatrixExtractFileIcon\(DefaultFileIcon",
@@ -3312,6 +3454,41 @@ def main() -> int:
         packages,
         r"LifetimeState|LifetimeRegistry|CallbackGuard|RefreshWorkerContext",
         "Salamatrix FS still uses unsafe callback-entry registry/refcount lifetime guards")
+    salamatrix_plugin = read("src/plugins/salamatrix/salamatrix.cpp")
+    salamatrix_header = read("src/plugins/salamatrix/salamatrix.h")
+    require(
+        salamatrix_header,
+        r"ReleasePluginDataInterface\(CPluginDataInterfaceAbstract\* pluginData\);",
+        "Salamatrix plugin interface must release FS plugin-data objects")
+    require(
+        salamatrix_plugin,
+        r"CPluginInterface::ReleasePluginDataInterface\(.*?"
+        r"ReleaseSalamatrixFileSystemPluginData\(pluginData\);",
+        "Salamatrix FS plugin-data object is leaked and later reused after release")
+    require(
+        packages,
+        r"IsValidSalamatrixFileSystemItemData\(.*?"
+        r"ReleasePluginData\(CFileData& file, BOOL isDir\).*?"
+        r"IsValidSalamatrixFileSystemItemData.*?"
+        r"delete reinterpret_cast<SalamatrixFileSystemItemData\*>\(file\.PluginData\).*?"
+        r"file\.PluginData = 0;",
+        "Salamatrix FS row release must reject invalid plugin-data and clear the row pointer")
+    require(
+        packages,
+        r"ContextMenu\(.*?"
+        r"IsValidSalamatrixFileSystemItemData\(.*?"
+        r"data = reinterpret_cast<SalamatrixFileSystemItemData\*>\(file->PluginData\)",
+        "Salamatrix FS context menu must reject stale row plugin-data before dereference")
+    require(
+        packages,
+        r"GetInfoLineContent\(.*?"
+        r"IsValidSalamatrixFileSystemItemData\(",
+        "Salamatrix FS information line must reject stale row plugin-data")
+    require(
+        packages,
+        r"SalamatrixFileSystemColumnText\(.*?"
+        r"IsValidSalamatrixFileSystemItemData\(data\)",
+        "Salamatrix FS custom columns must reject stale row plugin-data")
     require(
         packages,
         r"RefreshInBackground.*?if \(InterlockedCompareExchange\(&ShuttingDown, 0, 0\) == 0\).*?PostPanelRefresh\(\).*?InterlockedCompareExchange\(\s*&RefreshThreadRunning",
@@ -4001,13 +4178,36 @@ def main() -> int:
             "Concrete SDK path methods do not follow the abstract order")
     packages = read("src/plugins/salamatrix/salamatrix_packages.cpp")
     require(packages, r"salamander\.icons\.lookup", "Host does not dispatch icon lookup")
+    require(packages,
+            r'BOOL showStatus = TRUE;.*?FindBoolMember\(.*?"showStatus".*?'
+            r'OpenOperationProgressEx\(',
+            "Operation progress must default to visible status and honor per-call overrides")
+    require(read("src/worker.cpp"),
+            r'OpenExternalOperationProgress\(const char\* title,\s*'
+            r'BOOL showStatus\).*?script->ShowStatus = showStatus',
+            "External progress status must be configured per session")
+    require(read("src/salamatrix_file_access.cpp"),
+            r'OpenOperationProgress\(const char\* title\).*?'
+            r'OpenOperationProgressEx\(title, TRUE\).*?'
+            r'OpenOperationProgressEx\(.*?OpenExternalOperationProgress\(title, showStatus\)',
+            "Existing operation-progress callers must retain the visible-status default")
+    require(read("src/dialogs.cpp"),
+            r'Script->ShowStatus \|\| Script->ExternalProgress != NULL.*?'
+            r'IDB_PAUSERESUME',
+            "Hiding transfer text must retain pause/resume for external sessions")
     require(packages, r"salamander\.fileOperations\.copyPaths",
             "Host does not dispatch explicit path copy")
     require(packages, r'return "icons"', "Icon calls do not require the icons capability")
     require(read("src/plugins/salamatrix/salamatrix_ai.h"), r'"icons"',
             "The assistant contract does not know the icons capability")
+    require(ai_contract,
+            r'operationProgress.*?showStatus=true.*?false hides transfer-only status text',
+            "The assistant contract does not describe operation-progress status visibility")
     require(read("doc/salamatrix-automation-api.md"), r"copyPaths",
             "The automation API does not document copyPaths")
+    require(read("doc/salamatrix-automation-api.md"),
+            r'operationProgress.*?showStatus.*?defaults to `true`',
+            "The automation API does not document operation-progress status defaults")
     require(read("src/pathops.cpp"), r"137, 80, 78, 71",
             "Icon PNG output does not start with the PNG signature")
     require(read("src/fileswn1.cpp"), r"GetFileIcon\(",
@@ -4043,6 +4243,136 @@ def main() -> int:
         require(worker, pattern, relative + " is missing explicit path copy")
         require(worker, r"salamander\.icons\.lookup",
                 relative + " is missing icon lookup")
+    protected_read = {
+        "src/plugins/javascriptruntime/runtime/salamatrix_worker.mjs":
+            r"beginElevatedRead",
+        "src/plugins/pythonruntime/runtime/salamatrix_worker.py":
+            r"begin_elevated_read",
+        "src/plugins/powershellruntime/runtime/salamatrix_worker.ps1":
+            r"BeginElevatedRead",
+        "src/plugins/phpruntime/runtime/salamatrix_worker.php":
+            r"beginElevatedRead",
+        "src/plugins/luaruntime/runtime/salamatrix_worker.lua":
+            r"begin_elevated_read",
+    }
+    for relative, pattern in protected_read.items():
+        worker = read(relative)
+        require(worker, r"salamander\.files\.beginElevatedRead",
+                relative + " does not open a protected read")
+        require(worker, r"salamander\.files\.hash",
+                relative + " does not hash through the host")
+        require(worker, r"salamander\.files\.locks",
+                relative + " does not query file locks")
+        require(worker, pattern, relative + " is missing the protected-read method")
+
+    checksum_workers = {
+        "src/plugins/javascriptruntime/runtime/salamatrix_worker.mjs":
+            (r"hashFile", "const checksum = {", "const icons = {"),
+        "src/plugins/pythonruntime/runtime/salamatrix_worker.py":
+            (r"hash_file", "class _Checksum:", "class _Icons:"),
+        "src/plugins/powershellruntime/runtime/salamatrix_worker.ps1":
+            (r"HashFile", "$checksum = [pscustomobject]@{}", "$application ="),
+        "src/plugins/phpruntime/runtime/salamatrix_worker.php":
+            (r"hashFile", "class SalamatrixChecksum {", "class SalamatrixIcons {"),
+        "src/plugins/luaruntime/runtime/salamatrix_worker.lua":
+            (r"hash_file", "local checksum = {}", "local icons = {}"),
+    }
+    checksum_options = ("operation", "status", "target", "totalDone", "totalSize", "cancelPath", "cancelStorageKey")
+    checksum_session_methods = ("createHasher", "hashFileWithSession", "destroyHasher")
+    for relative, (method, start_marker, end_marker) in checksum_workers.items():
+        worker = read(relative)
+        start = worker.index(start_marker)
+        end = worker.index(end_marker, start + len(start_marker))
+        facade = worker[start:end]
+        require(facade, r"salamander\.checksum\.algorithms",
+                relative + " is missing checksum algorithm discovery")
+        require(facade, r"salamander\.checksum\.hashFile",
+                relative + " is missing the checksum host method")
+        require(facade, method, relative + " is missing its public checksum facade")
+        for option in checksum_options:
+            require(facade, option,
+                    relative + " does not forward checksum option " + option)
+        for session_method in checksum_session_methods:
+            require(facade, session_method,
+                    relative + " does not expose reusable checksum session method " + session_method)
+
+    packages = read("src/plugins/salamatrix/salamatrix_packages.cpp")
+    manifest_cpp = read("src/plugins/salamatrix/salamatrix_manifest.cpp")
+    require(
+        manifest_cpp,
+        r"ReadString\(actionValue, \"cancelStorageKey\", false, action\.CancelStorageKey.*?"
+        r"IsIdentifier\(action\.CancelStorageKey\)",
+        "file-system cancel keys must be parsed and validated in the manifest")
+    file_system_action = cpp_function(
+        packages, "BOOL PackageManager::ExecuteFileSystemAction(")
+    require(
+        file_system_action,
+        r"!action\.CancelStorageKey\.empty\(\).*?ManifestAllowsCapability\(.*?"
+        r"\"storage\".*?Storage->SetBoolean\(",
+        "manifest cancellation actions must signal storage without starting another runtime")
+    execute_command = cpp_function(packages, "BOOL PackageManager::ExecuteCommand(")
+    require(
+        execute_command,
+        r"InterlockedCompareExchange\(&ShuttingDown,\s*FALSE,\s*FALSE\).*?"
+        r"InterlockedCompareExchange\(&package->Stopping,\s*FALSE,\s*FALSE\).*?"
+        r"session->Stop\(\)",
+        "an active one-shot extension command must stop during package shutdown")
+    require(
+        execute_command,
+        r'backgroundFileSystemListing\s*=\s*_stricmp\(commandId,\s*"salamatrix\.fileSystem\.list"\).*?'
+        r'if \(!backgroundFileSystemListing\)\s*\{\s*'
+        r'package->Operations = operations;\s*ReleaseProgress\(package\);\s*\}.*?'
+        r'const bool zipProgressOpen = !backgroundFileSystemListing.*?'
+        r'const bool operationOpen = !backgroundFileSystemListing.*?'
+        r'if \(!backgroundFileSystemListing\)\s*\{\s*'
+        r'ReleaseProgress\(package\);\s*package->Operations = NULL;\s*\}',
+        "background file-system refresh must not close or overwrite a concurrent action's progress context")
+    require(
+        packages,
+        r"BOOL ChecksumProgressCancelled\(.*?PackageStopping.*?"
+        r"InterlockedCompareExchange\(context->PackageStopping.*?"
+        r"ChecksumProgressStorageFlag\(context, context->CancelStorageKey\)",
+        "checksum callbacks must observe shutdown and storage cancellation")
+    require(
+        packages,
+        r"hasStorageCapability = ManifestAllowsCapability\(\s*package->Manifest,\s*\"storage\"\s*\).*?"
+        r"cancelStorageKey.*?ConfigureChecksumProgress\(",
+        "checksum cancellation storage must respect the extension storage capability")
+    require(packages,
+            r"backgroundChecksumHash\s*=\s*method == \"salamander\.checksum\.hashFile\"\s*\|\|\s*method == \"salamander\.checksum\.hashFileWithSession\"",
+            "checksum requests are still marshalled synchronously through the UI thread")
+    require(packages,
+            r"if \(StartsWith\(method, \"salamander\.checksum\.\"\)\)\s*return \"files\.read\"",
+            "checksum methods do not require the files.read capability")
+    require(
+        packages,
+        r"ChecksumPluginService checksumService;\s*"
+        r"if \(useChecksum && !checksumService\.Open\(\)\).*?"
+        r"checksumService\.HashFileWithSession\(",
+        "checksum session hashing calls an unopened provider and crashes at RIP=0")
+    require(
+        packages,
+        r"ChecksumPluginService checksumService;\s*"
+        r"if \(useChecksum && !checksumService\.Open\(\)\).*?"
+        r"checksumService\.HashFile\(",
+        "one-shot checksum hashing calls an unopened provider and crashes at RIP=0")
+    dispatch_count = len(re.findall(
+        r'if \(method == "salamander\.checksum\.(?:hashFile|createHasher|destroyHasher)" \|\|',
+        packages))
+    if dispatch_count != 1:
+        raise AssertionError("checksum hash dispatch must have exactly one implementation")
+    checksum_plugin = read("src/plugins/checksum/checksum.cpp")
+    require(checksum_plugin, r"SalamanderChecksumHashFileV1",
+            "Checksum does not export the shared hash service entry point")
+    require(checksum_plugin, r"SalamanderChecksumCreateHasherV1",
+            "Checksum does not export the reusable hasher constructor")
+    require(checksum_plugin, r"SalamanderChecksumHashFileV2",
+            "Checksum does not export session-based hashing")
+    require(checksum_plugin, r"SalamanderChecksumDestroyHasherV1",
+            "Checksum does not export reusable hasher cleanup")
+    require(checksum_plugin,
+            r"finalSize\.QuadPart != fileSize\.QuadPart",
+            "Checksum can report a digest for a file that changed size during hashing")
 
     require(
         read("src/refsclone.cpp") + read("src/worker.cpp"),
