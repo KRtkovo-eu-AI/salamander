@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-05 | Restore group positions from saved tab order. | Migrate older interleaved members without losing the active tab. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Save the last displayed group member by GUID. | Restore permanent stacks without reading legacy expand state or process-local tab IDs. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Translate tab indices during configuration restore. | Keep cleanup and selection aligned with the grouped display projection. | | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Persist the custom panel tab-button height. | Preserve the user’s DPI-independent tab height across restarts. | | openrouter/openai/gpt-6-luna-pro |
@@ -4654,6 +4655,9 @@ void CMainWindow::LoadPanelConfig(char* panelPath, CPanelSide side, HKEY hSalama
         if (panel != NULL)
         {
             LoadPanelSettingsFromKey(panel, actKey, panelPath, panelPath != NULL ? MAX_PATH : 0);
+            NormalizePanelTabGroupOrder(side);
+            RebuildPanelTabGroups(side);
+            RebuildPanelTabs(side);
             UpdatePanelTabColor(panel);
             // Clean/default configs have no TabCount value. The tab control may
             // still have CurSel on the trailing "+" button from creation; force
@@ -4835,8 +4839,9 @@ void CMainWindow::LoadPanelConfig(char* panelPath, CPanelSide side, HKEY hSalama
         activePanel = localTabs[0];
 
     CTabWindow* tabWnd = GetPanelTabWindow(side);
-    // Rebuild the group-projected strip now that every tab's group id is loaded,
-    // then activate the saved panel (SwitchPanelTab translates to a display sel).
+    // Keep the saved active panel by identity while migrating older layouts.
+    // The numbered tab settings already persist the mixed tab/group order.
+    NormalizePanelTabGroupOrder(side);
     RebuildPanelTabGroups(side);
     RebuildPanelTabs(side);
     if (activePanel != NULL)

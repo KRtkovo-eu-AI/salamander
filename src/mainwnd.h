@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-05 | Model tab groups as movable spans in the strip order. | Preserve mixed tab and group positions on both sides. | | openrouter/openai/gpt-6.2-sol-pro |
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-05 | Represent tab groups as permanent stacks. | Give each group one button with member actions and explicit drop targets. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Preserve collapsed groups when activating their last tab. | Let the group chip activate its recent member without expanding the strip. | | openrouter/openai/gpt-6-luna-pro |
@@ -70,6 +71,7 @@ class CMenuNew;
 class CToolTip;
 class CAnimate;
 class CTabWindow;
+struct STabStripDropTarget;
 
 struct CDetachedTabInfo
 {
@@ -433,9 +435,9 @@ public:
         *RightPanel;
     TIndirectArray<CFilesWindow> LeftPanelTabs;
     TIndirectArray<CFilesWindow> RightPanelTabs;
-    // Stackable tabs (tab groups): an ordered list of groups per side. Group 0
-    // is the implicit, non-removable default group that always holds the locked
-    // index-0 tab. Each other group has one chip in the strip.
+    // Group metadata is side-local. Members of each non-default group form
+    // one contiguous range in the tab array, shown as one button in that order.
+    // The locked index-0 tab is always standalone (zero group id).
     struct SPanelTabGroup
     {
         GUID Id = GUID{};
@@ -446,11 +448,13 @@ public:
     };
     std::vector<SPanelTabGroup> LeftTabGroups;
     std::vector<SPanelTabGroup> RightTabGroups;
-    // Stackable-tabs display projection: maps a tab-control display index to the
-    // index in LeftPanelTabs/RightPanelTabs (chips map to -1). Rebuilt by
-    // RebuildPanelTabs; empty when the strip is not group-projected.
-    std::vector<int> LeftTabDisplayMap;
-    std::vector<int> RightTabDisplayMap;
+    struct SPanelTabDisplayItem
+    {
+        int ModelIndex; // -1 for a group button
+        GUID GroupId;   // zero for a standalone tab
+    };
+    std::vector<SPanelTabDisplayItem> LeftTabDisplayMap;
+    std::vector<SPanelTabDisplayItem> RightTabDisplayMap;
     struct SClosedPanelTab
     {
         int InsertIndex;
@@ -647,14 +651,8 @@ protected:
 
     bool PanelTabCrossDragActive;
     CPanelSide PanelTabCrossDragSourceSide;
-    int PanelTabCrossDragSourceIndex;
-    bool PanelTabCrossDragHasTarget;
-    int PanelTabCrossDragDisplayedInsertIndex;
-    int PanelTabCrossDragDisplayedMarkItem;
-    DWORD PanelTabCrossDragDisplayedMarkFlags;
+    int PanelTabCrossDragSourceIndex; // -1 when dragging a whole group
     int PanelTabCrossDragStoredInsertIndex;
-    int PanelTabCrossDragStoredMarkItem;
-    DWORD PanelTabCrossDragStoredMarkFlags;
     UINT PendingPanelTabContextCommand;
     ULONGLONG PendingPanelTabContextTabId;
     CPanelSide PendingPanelTabContextSide;
@@ -718,8 +716,10 @@ public:
     void OnPanelTabContextMenu(CPanelSide side, int index, const POINT& screenPt);
     void OnPanelTabNewTabAreaContextMenu(CPanelSide side, const POINT& screenPt);
     void OnPanelTabDragStarted(CPanelSide side, int index);
-    bool OnPanelTabDragUpdated(CPanelSide side, int index, POINT screenPt);
+    bool IsPanelTabDragActive() const { return PanelTabCrossDragActive; }
+    void OnPanelTabDragUpdated(CPanelSide side, int index, POINT screenPt);
     bool TryCompletePanelTabDrag(CPanelSide side, int index, POINT screenPt);
+    bool TryCompletePanelTabGroupDrag(CPanelSide side, const GUID& groupId, POINT screenPt);
     void CancelPanelTabDrag();
     void GetDetachedTabWindowRect(const POINT* dropPoint, CFilesWindow* sourcePanel, RECT* windowRect) const;
     void ShowPanelTabDetachPreview(POINT screenPt);
@@ -785,7 +785,7 @@ public:
     const SPanelTabGroup* GetPanelTabGroupForPanel(CPanelSide side, CFilesWindow* panel) const;
     void EnsurePanelTabGroups(CPanelSide side);
     void RebuildPanelTabGroups(CPanelSide side);
-    GUID CreatePanelTabGroup(CPanelSide side, const GUID& sourceTabGroup);
+    GUID CreatePanelTabGroup(CPanelSide side);
     void AssignPanelTabToGroup(CPanelSide side, CFilesWindow* panel, const GUID& group);
     void RemovePanelTabFromGroup(CPanelSide side, CFilesWindow* panel);
     void CommandCreateTabGroup(CPanelSide side, int index);
@@ -795,9 +795,8 @@ public:
     void OnPanelTabGroupChipClicked(CPanelSide side, int chipIndex);
     void OnPanelTabGroupChipContextMenu(CPanelSide side, int chipIndex, const POINT& screenPt);
     void OnPanelTabGroupChipArrowClicked(CPanelSide side, int chipIndex, const RECT& chipRect);
-    const SPanelTabGroup* GetPanelTabGroupByChipIndex(CPanelSide side, int chipIndex) const;
+    GUID GetPanelTabGroupIdAt(CPanelSide side, int displayIndex) const;
     int GetPanelTabGroupChipDisplayIndex(CPanelSide side, const GUID& group) const;
-    std::vector<int>& GetPanelTabDisplayMap(CPanelSide side);
     int GetPanelTabModelIndex(CPanelSide side, int displayIndex) const;
     int GetPanelTabDisplayIndex(CPanelSide side, int modelIndex) const;
     // compares directories in the left and right panels
@@ -1145,6 +1144,10 @@ private:
 
     TIndirectArray<CFilesWindow>& GetPanelTabs(CPanelSide side);
     CTabWindow* GetPanelTabWindow(CPanelSide side) const;
+    const SPanelTabGroup* GetPanelTabGroupByChipIndex(CPanelSide side, int chipIndex) const;
+    bool GetPanelTabGroupRange(CPanelSide side, const GUID& group, int& first, int& end) const;
+    int GetPanelTabInsertionIndex(CPanelSide side, int index, const GUID& group) const;
+    void NormalizePanelTabGroupOrder(CPanelSide side);
     CFilesWindow* GetPanelTabGroupRepresentedMember(CPanelSide side, const SPanelTabGroup& group,
                                                     int* memberCount = NULL) const;
     std::wstring BuildPanelTabGroupChipText(CPanelSide side, const SPanelTabGroup& group) const;
@@ -1152,11 +1155,15 @@ private:
     void UpdatePanelTabVisibility(CPanelSide side);
     void ReloadPanelToolBars(CPanelSide side, HWND exceptToolBar = NULL);
     void RebuildPanelTabs(CPanelSide side);
-    bool ResolvePanelTabGroupDropPosition(CPanelSide side, int markItem,
-                                          DWORD markFlags, int& modelInsertIndex,
-                                          GUID& group);
-    bool MovePanelTabToModelPosition(CPanelSide side, int sourceIndex, int finalIndex, const GUID& targetGroup);
-    bool MovePanelTabOnStrip(CPanelSide side, int sourceIndex, POINT screenPt);
+    bool ResolvePanelTabGroupDropPosition(CPanelSide side, const STabStripDropTarget& target,
+                                          int& modelInsertIndex, GUID& group) const;
+    bool ResolvePanelTabStripDrop(POINT screenPt, bool allowGroupJoin, CPanelSide& side,
+                                  int& insertIndex, GUID& group) const;
+    bool IsPointInPanelTabDragWindow(POINT screenPt) const;
+    bool MovePanelTabToModelPosition(CPanelSide side, int sourceIndex, int insertIndex, const GUID& targetGroup);
+    int TransferPanelTabRange(CPanelSide side, int first, int count, int targetInsertIndex,
+                              GUID destinationGroup, const SPanelTabGroup* copyGroup,
+                              CFilesWindow* activatePanel);
     static BOOL PanelTabGroupMenuItemDragCallback(void* callbackContext, DWORD itemID,
                                                   DWORD targetItemID, UINT phase,
                                                   BOOL afterTarget, POINT screenPt);

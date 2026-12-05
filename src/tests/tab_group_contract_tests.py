@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-05 | Cover mixed strip order, whole-group transfers and distinct drop targets. | Guard against appending chips, splitting groups, or joining a group from its insertion slot. | | openrouter/openai/gpt-6.2-sol-pro |
 # | 2026-12-05 | Guard permanently stacked tabs and editable, draggable menu rows. | Catch regressions in group projection, remembered member identity, and explicit drop targets. | | openrouter/openai/gpt-6.2-sol-pro |
 # | 2026-12-05 | Verify group-chip clicks activate the recent member. | Prevent a chip click from expanding the group's tabs into the strip. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-05 | Guard private group-menu drag dispatch. | Keep the menu callback on CMainWindow without exposing tab-window internals. | | openrouter/openai/gpt-6-luna-pro |
@@ -43,10 +44,14 @@ class TabGroupContracts(unittest.TestCase):
         self.assertIn("GetTabGroupId", fileswnd)
         self.assertIn("SetTabGroupId", fileswnd)
 
-    def test_only_standalone_tabs_and_group_buttons_are_projected(self):
+    def test_standalone_tabs_and_group_buttons_share_model_order(self):
         rebuild = body("mainwnd3.cpp", "void CMainWindow::RebuildPanelTabs(")
-        self.assertRegex(rebuild, r"if \(!IsEqualGUID\(tabs\[i\]->GetTabGroupId\(\), GUID\{\}\)\)\s+continue;")
-        self.assertIn("addTab(-1, BuildPanelTabGroupChipText(side, group), CTabWindow::GroupChipParam)", rebuild)
+        self.assertRegex(rebuild, r"for \(int i = 0; i < tabs.Count;\)\s*\{")
+        self.assertRegex(rebuild, r"(?s)if \(group != NULL\).*?display.push_back\(\{-1, group->Id\}\);"
+                                  r".*?while \(i < tabs.Count && IsEqualGUID\(tabs\[i\]->GetTabGroupId\(\), group->Id\)\);"
+                                  r"\s*\}\s*else\s*\{.*?display.push_back\(\{i, GUID\{\}\}\);")
+        lookup = body("mainwnd3.cpp", "const CMainWindow::SPanelTabGroup* CMainWindow::GetPanelTabGroupByChipIndex(")
+        self.assertIn("FindPanelTabGroup(side, GetPanelTabGroupIdAt(side, chipIndex))", lookup)
         self.assertIn("GetPanelTabGroupChipDisplayIndex(side, current->GetTabGroupId())", rebuild)
         self.assertNotIn("bool Collapsed", source("mainwnd.h"))
         self.assertNotIn("CM_TABGROUP_TOGGLE", source("resource.rh2"))
@@ -80,7 +85,10 @@ class TabGroupContracts(unittest.TestCase):
 
         wndproc = body("tabwnd.cpp", "LRESULT CTabWindow::WindowProc(")
         self.assertIn("OnPanelTabGroupChipArrowClicked(Side, pressedIndex, chipRect)", wndproc)
-        self.assertIn("OnPanelTabGroupChipClicked(Side, hit)", wndproc)
+        self.assertIn("StartDragTracking(hit, pt)", wndproc)
+        finish = body("tabwnd.cpp", "void CTabWindow::FinishDragTracking(")
+        self.assertIn("IsEqualGUID(MainWindow->GetPanelTabGroupIdAt(Side, hit), sourceGroupId)", finish)
+        self.assertIn("OnPanelTabGroupChipClicked(Side, hit)", finish)
 
         arrow = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabGroupChipArrowClicked(")
         self.assertIn("MENU_TRACK_VERTICAL", arrow)
@@ -147,33 +155,50 @@ class TabGroupContracts(unittest.TestCase):
         self.assertIn("sourceModelIndex > 0", callback)
         self.assertIn("!sourcePanel->IsTabLocked()", callback)
         self.assertIn("IsEqualGUID(targetPanel->GetTabGroupId(), context->GroupId)", callback)
-        self.assertRegex(callback, r"MovePanelTabToModelPosition\(context->Side, sourceModelIndex,\s+finalIndex, context->GroupId\)")
+        self.assertRegex(callback, r"MovePanelTabToModelPosition\(context->Side, sourceModelIndex,\s+insertion, context->GroupId\)")
         self.assertIn("TryCompletePanelTabDrag(context->Side, sourceModelIndex, screenPt)", callback)
 
-    def test_strip_drop_resolves_exact_chip_or_standalone_target(self):
-        hit = body("tabwnd.cpp", "bool CTabWindow::ComputeExternalDropTarget(")
+    def test_only_group_body_hit_joins_a_group(self):
+        hit = body("tabwnd.cpp", "STabStripDropTarget CTabWindow::ComputeExternalDropTarget(")
         self.assertIn("PtInRect(&itemRect, pt)", hit)
-        self.assertIn("markItem = hit;", hit)
-        self.assertIn("!IsChipIndex(index)", hit)  # blank strip and + resolve to a standalone slot
+        self.assertIn("allowGroupJoin && IsChipIndex(hit)", hit)
+        self.assertIn("GetTabHitDropPlacement(hit, itemRect, pt.x, canJoin", hit)
+        gap = hit[hit.index("int lastVisible") :]
+        self.assertNotIn("IsChipIndex", gap)  # gaps and + can insert beside a group
+        self.assertIn("STabStripDropTarget{lastVisible, Placement::After}", gap)
 
         resolve = body("mainwnd3.cpp", "bool CMainWindow::ResolvePanelTabGroupDropPosition(")
-        self.assertLess(resolve.index("group = GUID{}"), resolve.index("GetPanelTabModelIndex(side, markItem)"))
-        self.assertIn("GetPanelTabGroupByChipIndex(side, markItem)", resolve)
-        self.assertIn("group = targetGroup->Id", resolve)
+        self.assertLess(resolve.index("group = GUID{}"), resolve.index("GetPanelTabModelIndex("))
+        self.assertRegex(resolve, r"if \(target.Position == Placement::IntoGroup\)\s+group = targetGroup;")
+        self.assertIn("modelInsertIndex = target.Position == Placement::Before ? first : end;", resolve)
 
-        same_strip = body("mainwnd3.cpp", "bool CMainWindow::MovePanelTabOnStrip(")
-        self.assertIn("ResolvePanelTabGroupDropPosition(side, markItem", same_strip)
-        self.assertIn("MovePanelTabToModelPosition(side, sourceIndex, max(1, finalIndex), targetGroup)", same_strip)
-        move = body("mainwnd3.cpp", "bool CMainWindow::MovePanelTabToModelPosition(")
-        self.assertLess(move.index("AssignPanelTabToGroup(side, panel, targetGroup)"), move.index("Plugins.Event"))
+        paint = body("tabwnd.cpp", "void CTabWindow::PaintDragIndicator(")
+        self.assertRegex(paint, r"(?s)if \(DragInsertMark.Position == .*?::IntoGroup\).*?FrameRect\(hdc")
+
+    def test_group_drag_uses_a_whole_range_and_never_joins_another_group(self):
+        move = body("mainwnd3.cpp", "bool CMainWindow::TryCompletePanelTabGroupDrag(")
+        self.assertIn("ResolvePanelTabStripDrop(screenPt, false, targetSide, insertIndex", move)
+        self.assertIn("RotatePanelTabRange(tabs.GetData(), first, end, insertIndex)", move)
+        self.assertIn("GetPanelTabGroupRepresentedMember(side, *group)", move)
+        self.assertIn("TransferPanelTabRange(side, first, end - first, insertIndex, destinationId, group, representative)", move)
+        self.assertNotIn("DetachPanelTab(", move)
 
     def test_drag_release_does_not_lose_target_on_capture_change(self):
         finish = body("tabwnd.cpp", "void CTabWindow::FinishDragTracking(")
         self.assertLess(finish.index("DragTracking = false"), finish.index("ReleaseCapture()"))
         self.assertIn("panel->GetPanelTabId() == sourceTabId", finish)
         self.assertIn("TryCompletePanelTabDrag(Side, sourceModelIndex", finish)
+        self.assertIn("TryCompletePanelTabGroupDrag(Side, sourceGroupId", finish)
         popup = body("menu2.cpp", "void CMenuPopup::EndItemDrag(")
         self.assertLess(popup.index("ItemDragTracking = FALSE"), popup.index("ReleaseCapture()"))
+
+    def test_drag_scroll_reaches_overflowed_slots_without_grabbing_capture(self):
+        scroll = body("tabwnd.cpp", "void CTabWindow::ScrollDragOverflow(")
+        self.assertIn("WM_HSCROLL, MAKEWPARAM(SB_THUMBPOSITION", scroll)
+        self.assertNotIn("WM_LBUTTONDOWN", scroll)
+        self.assertNotIn("SetCapture(", scroll)
+        clear = body("tabwnd.cpp", "void CTabWindow::ClearExternalDragFeedback(")
+        self.assertIn("StopDragScroll()", clear)
 
     def test_group_persistence_round_trips(self):
         save = body("mainwnd2.cpp", "static void SavePanelSettingsToKey(")
@@ -188,12 +213,16 @@ class TabGroupContracts(unittest.TestCase):
         self.assertIn("PANEL_TABGROUPS_REG", save_cfg)
         self.assertIn("PANEL_TABGROUPNAMEW_REG", save_cfg)
         self.assertIn("SetValue(groupKey, PANEL_TABGROUPACTIVE_REG, REG_BINARY", save_cfg)
+        self.assertIn("SavePanelSettingsToKey(tabs[i], tabKey, TRUE)", save_cfg)
 
         load_cfg = body("mainwnd2.cpp", "void CMainWindow::LoadPanelConfig(")
         self.assertIn("GetValue(groupKey, PANEL_TABGROUPACTIVE_REG, REG_BINARY", load_cfg)
         self.assertIn("LoadPanelTabHistoryId(panel, tabKey)", load_cfg)
         # Groups load before the per-tab loop so tab group ids resolve.
         self.assertLess(load_cfg.index("PANEL_TABGROUPS_REG"), load_cfg.index("PANEL_TABCOUNT_REG"))
+        # Legacy interleaving is coalesced without interpreting the saved active index twice.
+        self.assertLess(load_cfg.index("activePanel = localTabs[activeIndex]"),
+                        load_cfg.rindex("NormalizePanelTabGroupOrder(side)"))
         switch = body("mainwnd3.cpp", "void CMainWindow::SwitchPanelTab(")
         self.assertIn("group->ActiveTabId = panel->GetHistoryTabId()", switch)
 
@@ -211,9 +240,9 @@ class TabGroupContracts(unittest.TestCase):
 
     def test_groups_coexist_with_project_workspace(self):
         # Group assignment must not clear project-workspace fields.
-        assign = body("mainwnd3.cpp", "void CMainWindow::AssignPanelTabToGroup(")
-        self.assertNotIn("ClearProjectWorkspace", assign)
-        self.assertIn("SetTabGroupId", assign)
+        move = body("mainwnd3.cpp", "bool CMainWindow::MovePanelTabToModelPosition(")
+        self.assertNotIn("ClearProjectWorkspace", move)
+        self.assertIn("SetTabGroupId", move)
 
         # Duplicate/reopen still copy the project workspace (unchanged contract).
         dup = body("mainwnd3.cpp", "CFilesWindow* CMainWindow::CreateDuplicatePanelTab(")
@@ -232,16 +261,20 @@ class TabGroupContracts(unittest.TestCase):
 
     def test_cross_side_drop_assigns_the_destination_group_before_rebuild(self):
         complete = body("mainwnd3.cpp", "bool CMainWindow::TryCompletePanelTabDrag(")
-        self.assertIn("MovePanelTabOnStrip(side, index, screenPt)", complete)
-        self.assertIn("ResolvePanelTabGroupDropPosition(targetSide, markItem", complete)
-        self.assertIn("CommandMoveTabToOtherSide(side, index, requestedIndex, &dropGroup)", complete)
+        self.assertIn("ResolvePanelTabStripDrop(screenPt, true, targetSide, insertIndex, dropGroup)", complete)
+        self.assertIn("MovePanelTabToModelPosition(side, index, insertIndex, dropGroup)", complete)
+        self.assertIn("CommandMoveTabToOtherSide(side, index, insertIndex, &dropGroup)", complete)
         cross = body("mainwnd3.cpp", "int CMainWindow::CommandMoveTabToOtherSide(CPanelSide side, int index,")
         self.assertIn("dropGroup != NULL ? *dropGroup : panel->GetTabGroupId()", cross)
-        self.assertLess(cross.index("panel->SetTabGroupId(destinationGroup)"), cross.index("RebuildPanelTabs(targetSide)"))
+        transfer = body("mainwnd3.cpp", "int CMainWindow::TransferPanelTabRange(")
+        insert = transfer.index("targetTabs.Insert(insertIndex, fromTabs.GetData() + first, count)")
+        detach = transfer.index("fromTabs.Detach(first, count)")
+        self.assertLess(insert, detach)
+        self.assertLess(detach, transfer.index("panel->SetTabGroupId(destinationGroup)"))
+        self.assertLess(transfer.index("panel->SetTabGroupId(destinationGroup)"),
+                        transfer.index("RebuildPanelTabs(targetSide)"))
 
-    def test_chip_is_never_a_drag_source_or_tooltip_target(self):
-        reorderable = body("tabwnd.cpp", "bool CTabWindow::IsReorderableIndex(")
-        self.assertIn("IsChipIndex(index)", reorderable)
+    def test_chip_does_not_get_a_member_tooltip_or_close_button(self):
         tooltip = body("tabwnd.cpp", "void CTabWindow::ShowTabToolTip(")
         self.assertIn("IsChipIndex(tabIndex)", tooltip)
         resolve = body("tabwnd.cpp", "bool CTabWindow::TryResolveTabColor(")
