@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Transfer the custom tab-button height setting. | Apply the configured bar height immediately and keep empty values at the native default. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-04 | Enable tooltip thumbnails only with panel tooltips. | Keep the child preference unavailable while its parent feature is off. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Transfer the panel tooltip thumbnail preference. | Keep the Appearance checkbox connected to configuration state. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Allocate the Change Drive order header without throwing. | A failed header allocation stays on the existing low-memory path. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
@@ -10777,6 +10778,7 @@ void CCfgPageTabs::Transfer(CTransferInfo& ti)
 
     int oldMinWidth = Configuration.TabButtonMinWidth;
     int oldMaxWidth = Configuration.TabButtonMaxWidth;
+    int oldCustomHeight = Configuration.TabButtonCustomHeight;
     int oldActiveBorder = Configuration.TabActiveBorder;
     COLORREF oldActiveBorderColor = Configuration.TabActiveBorderColor;
     int oldCloseButtonActive = Configuration.TabCloseButtonActive;
@@ -10784,6 +10786,7 @@ void CCfgPageTabs::Transfer(CTransferInfo& ti)
 
     ti.EditLine(IDC_TABS_MINWIDTH, Configuration.TabButtonMinWidth);
     ti.EditLine(IDC_TABS_MAXWIDTH, Configuration.TabButtonMaxWidth);
+    ti.EditLine(IDC_TABS_HEIGHT, Configuration.TabButtonCustomHeight);
     ti.CheckBox(IDC_TABS_ACTIVEBORDER, Configuration.TabActiveBorder);
     ti.CheckBox(IDC_TABS_CLOSEBUTTONACTIVE, Configuration.TabCloseButtonActive);
     ti.CheckBox(IDC_TABS_CLOSEBUTTONALL, Configuration.TabCloseButtonAll);
@@ -10824,6 +10827,7 @@ void CCfgPageTabs::Transfer(CTransferInfo& ti)
 
         SendDlgItemMessage(HWindow, IDC_TABS_MINWIDTH, EM_LIMITTEXT, 4, 0);
         SendDlgItemMessage(HWindow, IDC_TABS_MAXWIDTH, EM_LIMITTEXT, 4, 0);
+        SendDlgItemMessage(HWindow, IDC_TABS_HEIGHT, EM_LIMITTEXT, 4, 0);
     }
     else
     {
@@ -10840,6 +10844,8 @@ void CCfgPageTabs::Transfer(CTransferInfo& ti)
             Configuration.TabButtonMinWidth = 0;
         if (Configuration.TabButtonMaxWidth < 0)
             Configuration.TabButtonMaxWidth = 0;
+        if (Configuration.TabButtonCustomHeight < 0)
+            Configuration.TabButtonCustomHeight = 0;
         if (Configuration.TabButtonMinWidth > 0 && Configuration.TabButtonMaxWidth > 0 &&
             Configuration.TabButtonMinWidth > Configuration.TabButtonMaxWidth)
             Configuration.TabButtonMinWidth = Configuration.TabButtonMaxWidth;
@@ -10853,14 +10859,15 @@ void CCfgPageTabs::Transfer(CTransferInfo& ti)
         Configuration.TabCaptionAlignment = newAlignment;
         bool minChanged = (Configuration.TabButtonMinWidth != oldMinWidth);
         bool maxChanged = (Configuration.TabButtonMaxWidth != oldMaxWidth);
+        bool customHeightChanged = (Configuration.TabButtonCustomHeight != oldCustomHeight);
         bool activeBorderChanged = (Configuration.TabActiveBorder != oldActiveBorder);
         bool activeBorderColorChanged = (Configuration.TabActiveBorderColor != oldActiveBorderColor);
         bool closeActiveChanged = (Configuration.TabCloseButtonActive != oldCloseButtonActive);
         bool closeAllChanged = (Configuration.TabCloseButtonAll != oldCloseButtonAll);
         if ((modeChanged || minChanged || maxChanged || activeBorderChanged || activeBorderColorChanged ||
-             alignmentChanged || closeActiveChanged || closeAllChanged) &&
+             alignmentChanged || closeActiveChanged || closeAllChanged || customHeightChanged) &&
             MainWindow != NULL)
-            MainWindow->RefreshPanelTabLayout();
+            MainWindow->RefreshPanelTabLayout(customHeightChanged);
     }
 }
 

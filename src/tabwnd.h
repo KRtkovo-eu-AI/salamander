@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Paint and hit-test custom-height tab items using the full row. | Keep visuals and interaction aligned without changing native item metrics. | | openai/gpt-6-luna-pro |
+// | 2026-12-05 | Add tab-item height updates alongside DPI resources. | Keep custom button sizing synchronized with the tab bar and monitor DPI. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Cache the primary tab's hand icon by size and appearance. | Keep SVG rendering correct when DPI or theme changes. | | openai/gpt-6-luna-pro |
 // | 2026-11-04 | Always scroll the selected tab into view when it is clipped. | Startup cleared the one-shot pending flag while the first tab was still visible, so a later active overflow tab stayed hidden. | | Composer |
 // | 2026-11-04 | Fix first-launch "+" selection and startup overflow scroll-to-active tab. | Clean default config left the new-tab button selected, and initial overflow positioning cleared its pending flag before the selected tab was actually visible. | | Composer |
@@ -63,6 +65,8 @@ private:
     bool IsSelectedTabInView() const;
     bool GetSelectedTabVisibleRect(RECT& visibleRect) const;
     void EnsureNewTabButton();
+    int GetConfiguredHeight() const;
+    bool GetTabItemDisplayRect(int index, RECT& rect) const;
     int GetDisplayedTabCount() const;
     int GetNewTabButtonIndex() const;
     BOOL IsNewTabButtonIndex(int index) const;
@@ -146,12 +150,13 @@ private:
     HFONT HDPIFont;
     HFONT HDPIFontBold;
     int DPIFontHeight;
+    int CustomHeightHoverIndex;
     HBITMAP HPrimaryTabIcon;
     int PrimaryTabIconSize;
     bool PrimaryTabIconDarkMode;
     bool PrimaryTabIconCacheValid;
 
-    static RECT GetTabCloseButtonRect(const RECT& tabRect);
+    RECT GetTabCloseButtonRect(const RECT& tabRect) const;
     bool ShouldShowCloseButton(int tabIndex, int selectedIndex) const;
 
 };

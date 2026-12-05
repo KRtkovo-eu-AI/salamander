@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-05 | Persist the custom panel tab-button height. | Preserve the user’s DPI-independent tab height across restarts. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Persist panel tooltip thumbnails with the active configuration. | Keep the optional preview preference across restarts and configuration switches. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Persist the Change Drive block order. | Plugin items, Hot Paths, and WSL keep the arrangement chosen in Configuration. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Persist the interrupted-operation option. | An existing configuration keeps recovery off until the user enables it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -1401,6 +1402,7 @@ const char* CONFIG_TABCAPTIONMODE_REG = "Tab caption mode";
 const char* CONFIG_TABCAPTIONALIGNMENT_REG = "Tab caption alignment";
 const char* CONFIG_TABMINWIDTH_REG = "Tab min width";
 const char* CONFIG_TABMAXWIDTH_REG = "Tab max width";
+const char* CONFIG_TABCUSTOMHEIGHT_REG = "Tab custom height";
 const char* CONFIG_TABACTIVEBORDER_REG = "Tab active border";
 const char* CONFIG_TABACTIVEBORDERCOLOR_REG = "Tab active border color";
 const char* CONFIG_TABCLOSEBUTTONACTIVE_REG = "Tab close button active";
@@ -3851,8 +3853,12 @@ void CMainWindow::SaveConfig(HWND parent, BOOL showConfigFileSaveError)
                 DWORD tabMaxWidth = (Configuration.TabButtonMaxWidth > 0)
                                           ? (DWORD)Configuration.TabButtonMaxWidth
                                           : 0;
+                DWORD tabCustomHeight = (Configuration.TabButtonCustomHeight > 0)
+                                            ? (DWORD)Configuration.TabButtonCustomHeight
+                                            : 0;
                 SetValue(actKey, CONFIG_TABMINWIDTH_REG, REG_DWORD, &tabMinWidth, sizeof(DWORD));
                 SetValue(actKey, CONFIG_TABMAXWIDTH_REG, REG_DWORD, &tabMaxWidth, sizeof(DWORD));
+                SetValue(actKey, CONFIG_TABCUSTOMHEIGHT_REG, REG_DWORD, &tabCustomHeight, sizeof(DWORD));
                 SetValue(actKey, CONFIG_TABACTIVEBORDER_REG, REG_DWORD,
                          &Configuration.TabActiveBorder, sizeof(DWORD));
                 DWORD tabActiveBorderColor = (DWORD)Configuration.TabActiveBorderColor;
@@ -6153,6 +6159,16 @@ BOOL CMainWindow::LoadConfig(BOOL importingOldConfig, const CCommandLineParams* 
                 Configuration.TabButtonMinWidth = 0;
             if (Configuration.TabButtonMaxWidth < 0)
                 Configuration.TabButtonMaxWidth = 0;
+            DWORD storedTabCustomHeight = 0;
+            if (GetValue(actKey, CONFIG_TABCUSTOMHEIGHT_REG, REG_DWORD,
+                         &storedTabCustomHeight, sizeof(DWORD)))
+            {
+                Configuration.TabButtonCustomHeight = (int)storedTabCustomHeight;
+            }
+            else
+                Configuration.TabButtonCustomHeight = 0;
+            if (Configuration.TabButtonCustomHeight < 0)
+                Configuration.TabButtonCustomHeight = 0;
             if (Configuration.TabButtonMinWidth > 0 && Configuration.TabButtonMaxWidth > 0 &&
                 Configuration.TabButtonMinWidth > Configuration.TabButtonMaxWidth)
                 Configuration.TabButtonMinWidth = Configuration.TabButtonMaxWidth;
