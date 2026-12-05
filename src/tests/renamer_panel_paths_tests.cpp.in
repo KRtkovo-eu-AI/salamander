@@ -1,5 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Samandarin Contributors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Exercise the production Unicode rename casing. | Cover changes in UTF-8 length and target capacity. | https://github.com/KRtkovo-eu-AI/salamander/issues/926 | GPT-6 |
 // Production SDK service, Renamer intake, source constructors and Rename are
 // inserted verbatim. Only panel storage and the name-pattern result are mocked.
 // No application UI or filesystem operation is performed.
@@ -238,12 +241,17 @@ static BOOL GetManualEditLineUtf8(HWND,int,char* out,int capacity){const char* n
 #undef IsWindowUnicode
 #undef SendMessage
 struct FakePattern {
+    const char* Name = "renamed.png";
     int Execute(char* output,int capacity,CExecuteNewNameParam*) {
-        const char* name="renamed.png";const int len=(int)strlen(name);
+        const char* name=Name;const int len=(int)strlen(name);
         if(capacity<=len)return -1;memcpy(output,name,len+1);return len;
     }
 };
+#if @@UNICODE_CASE@@
+@@CASE_IMPL@@
+#else
 static void ChangeCase(CChangeCase,char*,const char*,const char*,const char*) {}
+#endif
 struct CRenamer {
     char* Root; int RootLen; CRenameSpec Spec=rsFileName;
     CChangeCase FileCase=ccDontChange,ExtCase=ccDontChange;
@@ -363,6 +371,57 @@ static void ConstructorAndCapacityTests() {
     dialog.RenamerOptions.Spec=rsFullPath;result=Manual(dialog,&file,out.data(),(int)out.size(),part);Check(result==10&&std::string(out.data())=="manual.png","manual full-path mode does not prepend a parent");
 #endif
 }
+static void UnicodeCaseTests() {
+#if @@UNICODE_CASE@@
+    Reset();
+    const auto* data = Window.GetPanel(PANEL_SOURCE)->Add(
+        L"sample.txt", L"C:\\left-root\\日本語\\sample.txt", true);
+    const auto source = Utf8(L"C:\\left-root\\日本語\\sample.txt");
+    CSourceFile file(data, source.c_str(), FALSE);
+    char root[] = "C:\\left-root";
+    CRenamer renamer(root, (int)strlen(root));
+    renamer.FileCase = ccUpper;
+    char out[256] = {};
+    char* part = nullptr;
+
+    const auto name = Utf8(L"příliš-žluťoučký-日本語\U0001f600.txt");
+    const auto upper = Utf8(L"PŘÍLIŠ-ŽLUŤOUČKÝ-日本語\U0001f600.txt");
+    renamer.NewName.Name = name.c_str();
+    int written = Rename(renamer, &file, out, (int)sizeof(out), &part);
+    Check(written == (int)upper.size() && part && part == out + source.rfind('\\') + 1 &&
+              std::string(part) == upper && std::string(out, part) == source.substr(0, source.rfind('\\') + 1),
+          "upper case maps Czech names, preserves Japanese and emoji, and keeps the original parent and extension");
+
+    const auto growing = Utf8(L"ɐ.Čes");
+    const auto changed = Utf8(L"Ɐ.čes");
+    renamer.NewName.Name = growing.c_str();
+    renamer.ExtCase = ccLower;
+    std::vector<char> guard(changed.size() + 2, '!');
+    written = Rename(renamer, &file, guard.data(), (int)changed.size() + 1, nullptr);
+    Check(written == (int)changed.size() && std::string(guard.data()) == changed && guard.back() == '!',
+          "growing Unicode mapping preserves the extension boundary and fits an exact target buffer");
+    std::fill(guard.begin(), guard.end(), '!');
+    written = Rename(renamer, &file, guard.data(), (int)changed.size(), nullptr);
+    Check(written < 0 && guard[changed.size()] == '!' && guard.back() == '!',
+          "growing Unicode name fails without writing past target capacity");
+
+    const auto mixed = Utf8(L"\U00010428\U00010401-ČESKÝ\U0001f600.txt");
+    const auto mixedExpected = Utf8(L"\U00010400\U00010429-Český\U0001f600.txt");
+    renamer.NewName.Name = mixed.c_str();
+    renamer.FileCase = ccMixed;
+    renamer.ExtCase = ccDontChange;
+    written = Rename(renamer, &file, out, (int)sizeof(out), nullptr);
+    Check(written == (int)mixedExpected.size() && std::string(out) == mixedExpected,
+          "mixed case handles supplementary letters, word breaks and emoji");
+
+    const auto shrinking = Utf8(L"K.txt");
+    renamer.NewName.Name = shrinking.c_str();
+    renamer.FileCase = ccLower;
+    written = Rename(renamer, &file, out, (int)sizeof(out), nullptr);
+    Check(written == 5 && std::string(out) == "k.txt",
+          "lower case returns the shorter UTF-8 byte count and terminates the name");
+#endif
+}
 static int Sign(int value){return (value>0)-(value<0);}
 static void ComparisonTests(){
 #if @@NEW_API@@
@@ -374,4 +433,4 @@ static void ComparisonTests(){
     Check(deterministic,"malformed-byte comparison is repeatable and antisymmetric");
 #endif
 }
-int main(){MainThreadID=GetCurrentThreadId();TestWindow=CreateWindowExW(0,L"STATIC",L"",0,0,0,0,0,HWND_MESSAGE,nullptr,GetModuleHandleW(nullptr),nullptr);SelectionTests();LongPathTests();FallbackAndFailureTests();ConstructorAndCapacityTests();ComparisonTests();printf("Renamer panel paths: %d checks, %d failures; no filesystem mutation or UI.\n",Checks,Failures);return Failures?1:0;}
+int main(){MainThreadID=GetCurrentThreadId();TestWindow=CreateWindowExW(0,L"STATIC",L"",0,0,0,0,0,HWND_MESSAGE,nullptr,GetModuleHandleW(nullptr),nullptr);SelectionTests();LongPathTests();FallbackAndFailureTests();ConstructorAndCapacityTests();UnicodeCaseTests();ComparisonTests();printf("Renamer panel paths: %d checks, %d failures; no filesystem mutation or UI.\n",Checks,Failures);return Failures?1:0;}

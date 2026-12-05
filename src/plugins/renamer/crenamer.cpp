@@ -1,5 +1,8 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-04 | Map file names and replacements using Unicode casing. | Preserve non-ASCII names and handle changes in encoded length. | https://github.com/KRtkovo-eu-AI/salamander/issues/926 | GPT-6 |
 
 #include "precomp.h"
 
@@ -373,25 +376,27 @@ int CRenamer::Rename(CSourceFile* file, int counter, char* newName, int capacity
 
     if (FileCase != ccDontChange || ExtCase != ccDontChange)
     {
-        char* filePart = newName + l - 1;
-        char* ext = NULL;
-        while (filePart >= newName && *filePart != '\\')
-        {
-            if (ext == NULL && *filePart == '.')
-                ext = filePart; // ".cvspass" is an extension in Windows
-            filePart--;
-        }
-        filePart++;
-        if (file->IsDir || ext == NULL)
-            ext = newName + l; // extensions are searched only for files
+        const std::string original(newName, l);
+        const size_t lastSlash = original.find_last_of('\\');
+        const size_t fileStart = lastSlash == std::string::npos ? 0 : lastSlash + 1;
+        size_t extension = file->IsDir ? std::string::npos : original.find_last_of('.');
+        if (extension == std::string::npos || extension < fileStart)
+            extension = original.size();
 
-        if (FileCase != ccDontChange)
-        {
-            char* s = IncludePath ? newName : filePart;
-            ChangeCase(FileCase, s, s, s, ext);
-        }
-        if (ExtCase != ccDontChange)
-            ChangeCase(ExtCase, ext, ext, ext, newName + l);
+        const int start = IncludePath ? 0 : (int)fileStart;
+        const char* input = original.c_str();
+        const int available = capacity - pathLen - 1; // Reserve space for the terminator.
+        const int nameLength = ChangeCase(FileCase, newName + start, available - start,
+                                          input + start, input + start, (int)extension - start);
+        if (nameLength < 0)
+            return -1;
+        const int extStart = start + nameLength;
+        const int extLength = ChangeCase(ExtCase, newName + extStart, available - extStart,
+                                         input + extension, input + extension, l - (int)extension);
+        if (extLength < 0)
+            return -1;
+        l = extStart + extLength;
+        newName[l] = 0;
     }
 
     return l;
@@ -438,13 +443,10 @@ BOOL SafeCopy(char* dest, int max, int& pos, const char* source, int count,
               CChangeCase changeCase)
 {
     CALL_STACK_MESSAGE_NONE
-    if (count + pos > max)
+    const int written = ChangeCase(changeCase, dest + pos, max - pos, source, source, count);
+    if (written < 0)
         return FALSE;
-    if (changeCase == ccDontChange)
-        memcpy(dest + pos, source, count);
-    else
-        ChangeCase(changeCase, dest + pos, source, source, source + count);
-    pos += count;
+    pos += written;
     return TRUE;
 }
 
@@ -645,7 +647,7 @@ BOOL CRenamer::SafeSubst(char* dest, int max, int& pos)
                         }
                     }
                 }
-                if (i < RegExp->SubExpCount &&
+                if (i < RegExp->SubExpCount && RegExp->Startp[i] != NULL &&
                     !SafeCopy(dest, max, pos, RegExp->Startp[i],
                               (int)(RegExp->Endp[i] - RegExp->Startp[i]), changeCase))
                     return FALSE;
@@ -693,76 +695,148 @@ int CRenamer::RESubst(const char* source, int len, char* dest, int max)
 
 // ****************************************************************************
 
-void ChangeCase(CChangeCase change, char* dst, const char* src,
-                const char* start, const char* end)
+static std::wstring DecodeCaseText(const char* text, int length)
 {
-    CALL_STACK_MESSAGE_NONE
-    switch (change)
+    UINT codePage = CP_UTF8;
+    DWORD flags = MB_ERR_INVALID_CHARS;
+    int count = MultiByteToWideChar(codePage, flags, text, length, NULL, 0);
+    if (count == 0 && GetACP() != CP_UTF8)
     {
-    case ccLower:
-        while (start < end)
-            *dst++ = LowerCase[*start++];
-        return;
-
-    case ccUpper:
-        while (start < end)
-            *dst++ = UpperCase[*start++];
-        return;
-
-    case ccMixed:
-    {
-        char prev = start > src ? start[-1] : ' ';
-        while (start < end)
-        {
-            //if (IsCType(prev, C1_SPACE | C1_PUNCT))
-            if (!IsAlnum(prev))
-            {
-                prev = *start;
-                *dst++ = UpperCase[*start++];
-            }
-            else
-            {
-                prev = *start;
-                *dst++ = LowerCase[*start++];
-            }
-        }
-        return;
+        codePage = CP_ACP;
+        flags = 0;
+        count = MultiByteToWideChar(codePage, flags, text, length, NULL, 0);
     }
+    if (count == 0)
+        return {};
 
-    case ccStripDia:
+    std::wstring wide(count, L'\0');
+    if (MultiByteToWideChar(codePage, flags, text, length, wide.data(), count) != count)
+        return {};
+    return wide;
+}
+
+static bool AppendMappedCase(std::wstring& result, const wchar_t* text, int length, DWORD flags)
+{
+    flags |= LCMAP_LINGUISTIC_CASING;
+    const int count = LCMapStringEx(LOCALE_NAME_INVARIANT, flags, text, length, NULL, 0, NULL, NULL, 0);
+    if (count == 0)
+        return false;
+
+    const size_t offset = result.size();
+    result.resize(offset + count);
+    return LCMapStringEx(LOCALE_NAME_INVARIANT, flags, text, length, result.data() + offset, count, NULL, NULL, 0) == count;
+}
+
+static bool IsCaseWordCharacter(const wchar_t* text, int length)
+{
+    if (length < 1 || length > 2)
+        return false;
+    WORD types[2] = {};
+    if (GetStringTypeW(CT_CTYPE1, text, length, types) &&
+        ((types[0] | types[length - 1]) & (C1_ALPHA | C1_DIGIT)) != 0)
+        return true;
+
+    // GetStringTypeW classifies surrogate units separately. Detect cased
+    // supplementary letters by comparing the mapping of the whole pair.
+    if (length == 2 && IS_SURROGATE_PAIR(text[0], text[1]))
     {
-        int l = MultiByteToWideChar(CP_ACP, MB_COMPOSITE, start, (int)(end - start), NULL, 0);
-        if (l >= 0)
+        wchar_t upper[8];
+        wchar_t lower[8];
+        const int hi = LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_UPPERCASE | LCMAP_LINGUISTIC_CASING,
+                                     text, length, upper, ARRAYSIZE(upper), NULL, NULL, 0);
+        const int lo = LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE | LCMAP_LINGUISTIC_CASING,
+                                     text, length, lower, ARRAYSIZE(lower), NULL, NULL, 0);
+        return hi > 0 && lo > 0 && (hi != lo || wmemcmp(upper, lower, hi) != 0);
+    }
+    return false;
+}
+
+static bool AppendMixedCase(std::wstring& result, const std::wstring& wide, bool inWord)
+{
+    for (size_t i = 0; i < wide.size();)
+    {
+        const wchar_t* ch = wide.data() + i;
+        const int length = IS_HIGH_SURROGATE(*ch) && i + 1 < wide.size() && IS_LOW_SURROGATE(ch[1]) ? 2 : 1;
+        if (IsCaseWordCharacter(ch, length))
         {
-            LPWSTR wstr = (LPWSTR)malloc(l * sizeof(WCHAR));
-            if (wstr)
-            {
-                LPWSTR s, d;
-                // Convert to composite form
-                MultiByteToWideChar(CP_ACP, MB_COMPOSITE, start, (int)(end - start), wstr, l);
-                s = d = wstr;
-                // Remove combining diacritics marks
-                int i;
-                for (i = 0; i < l; i++)
-                {
-                    if (!((*s >= 0x300) && (*s <= 0x36f)))
-                        *d++ = *s;
-                    s++;
-                }
-                // Convert back to MBCS, check for orther composite characters
-                WideCharToMultiByte(CP_ACP, WC_COMPOSITECHECK, wstr, (int)(d - wstr), dst, (int)(end - start), NULL, NULL);
-                free(wstr);
-            }
-            else
-            { // Out of memory???
-                memcpy(dst, start, end - start);
-            }
+            if (!AppendMappedCase(result, ch, length, inWord ? LCMAP_LOWERCASE : LCMAP_UPPERCASE))
+                return false;
+            inWord = true;
         }
         else
-        { // Empty string? Or what's wrong??
-            memcpy(dst, start, end - start);
+        {
+            result.append(ch, length);
+            WORD types[2] = {};
+            // A decomposed accent does not start a new word.
+            if (!GetStringTypeW(CT_CTYPE3, ch, length, types) || !(types[0] & C3_NONSPACING))
+                inWord = false;
         }
-        return;
+        i += length;
     }
+    return true;
+}
+
+int ChangeCase(CChangeCase change, char* dest, int capacity, const char* source,
+               const char* start, int length)
+{
+    CALL_STACK_MESSAGE_NONE
+    if (length < 0 || capacity < 0)
+        return -1;
+    if (length == 0)
+        return 0;
+    if (change == ccDontChange)
+    {
+        if (length > capacity)
+            return -1;
+        memcpy(dest, start, length);
+        return length;
     }
+
+    const std::wstring wide = DecodeCaseText(start, length);
+    if (wide.empty())
+        return -1;
+
+    std::wstring mapped;
+    if (change == ccMixed)
+    {
+        bool inWord = false;
+        if (start > source)
+        {
+            const char* previous = start - 1;
+            while (previous > source && ((unsigned char)*previous & 0xC0) == 0x80)
+                --previous;
+            const std::wstring context = DecodeCaseText(previous, (int)(start - previous));
+            if (!context.empty())
+                inWord = IsCaseWordCharacter(context.data(), (int)context.size());
+        }
+        if (!AppendMixedCase(mapped, wide, inWord))
+            return -1;
+    }
+    else if (change == ccStripDia)
+    {
+        const int lengthW = (int)wide.size();
+        const int count = FoldStringW(MAP_COMPOSITE, wide.data(), lengthW, NULL, 0);
+        if (count == 0)
+            return -1;
+        mapped.resize(count);
+        if (FoldStringW(MAP_COMPOSITE, wide.data(), lengthW, mapped.data(), count) != count)
+            return -1;
+        size_t pos = 0;
+        for (const wchar_t ch : mapped)
+        {
+            if (ch < 0x300 || ch > 0x36F)
+                mapped[pos++] = ch;
+        }
+        mapped.resize(pos);
+    }
+    else if (!AppendMappedCase(mapped, wide.data(), (int)wide.size(),
+                              change == ccLower ? LCMAP_LOWERCASE : LCMAP_UPPERCASE))
+        return -1;
+
+    const std::string encoded = RenamerPaths::ToUtf8(mapped.c_str());
+    const int written = (int)encoded.size();
+    if ((encoded.empty() && !mapped.empty()) || written > capacity)
+        return -1;
+    memcpy(dest, encoded.data(), written);
+    return written;
 }
