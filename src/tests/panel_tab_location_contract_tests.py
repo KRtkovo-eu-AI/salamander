@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# | 2026-12-05 | Guard the group new-tab path snapshot and initialization order. | Keep long source locations intact before creating and activating the member. | | openrouter/openai/gpt-6.2-sol-pro |
+# | 2026-12-05 | Track the grouped new-tab overload. | Preserve the existing tab-location creation contract when a target group is supplied. | | openai/gpt-6-luna-pro |
 """Regression guards for panel-tab location ownership and restoration."""
 
 from pathlib import Path
@@ -50,12 +52,12 @@ def main() -> int:
                       "panel->ChangeDir(targetPath)",
                       "SwitchPanelTab(panel);")
 
-        new_tab = body(MAINWND3, r"void CMainWindow::CommandNewTab\(CPanelSide side, bool addAtEnd\)")
+        new_tab = body(MAINWND3, r"void CMainWindow::CommandNewTab\(CPanelSide side, bool addAtEnd, const GUID\* targetGroup\)")
         require_order(new_tab,
-                      "CFilesWindow* previous =",
-                      "char targetPath[2 * MAX_PATH];",
+                      "GetPanelTabGroupRepresentedMember(side, *requestedGroup)",
+                      "previous->GetGeneralPath(targetPath.Data(), targetPath.Capacity(), TRUE)",
                       "CFilesWindow* panel = AddPanelTab",
-                      "panel->ChangeDir(targetPath);",
+                      "panel->ChangeDir(targetPath.Data());",
                       "SwitchPanelTab(panel);")
 
         duplicate_tab = body(MAINWND3, r"CFilesWindow\* CMainWindow::CreateDuplicatePanelTab\(")

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-05 | Remove the temporary group drop state. | Apply a strip drop directly to the tab model. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Rebuild grouped projections when detaching or reattaching a tab. | Keep model and display strips aligned across both transitions. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Initialize the group-aware drop state. | A drag starts with no resolved target group. | | openai/gpt-6-luna-pro |
 // | 2026-11-28 | Enable Go to Root for the stored project root. | Let project tabs return to their workspace root from any descendant or archive. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Disable entry content actions for the protected listing. | Keep metadata and navigation available. | | GPT-6.1 Sol (Codex) |
@@ -385,8 +387,6 @@ CMainWindow::CMainWindow()
     PanelTabCrossDragStoredInsertIndex = -1;
     PanelTabCrossDragStoredMarkItem = -1;
     PanelTabCrossDragStoredMarkFlags = 0;
-    PanelTabDropGroup = GUID{};
-    PanelTabDropGroupValid = false;
     PendingPanelTabContextCommand = 0;
     PendingPanelTabContextTabId = 0;
     PendingPanelTabContextSide = cpsLeft;
@@ -3844,13 +3844,12 @@ BOOL CMainWindow::DetachPanelTab(CFilesWindow* panel, const POINT* dropPoint, BO
 
     CancelPanelsUI();
     TIndirectArray<CFilesWindow>& tabs = GetPanelTabs(side);
-    CTabWindow* tabWnd = GetPanelTabWindow(side);
     BOOL wasSideActive = (side == cpsLeft ? LeftPanel : RightPanel) == panel;
     BOOL wasGloballyActive = GetActivePanel() == panel;
 
-    if (tabWnd != NULL && tabWnd->HWindow != NULL)
-        tabWnd->RemoveTab(index);
     tabs.Detach(index);
+    RebuildPanelTabGroups(side);
+    RebuildPanelTabs(side);
 
     CFilesWindow* replacement = NULL;
     if (tabs.Count > 0)
@@ -3962,6 +3961,12 @@ BOOL CMainWindow::ReattachDetachedTab(CFilesWindow* panel, CPanelSide targetSide
         }
         return FALSE;
     }
+
+    // Detached panels retain their group id, while an empty source-side group
+    // may have been discarded at detach time. Recreate or restore its metadata
+    // before rebuilding the target strip.
+    RebuildPanelTabGroups(targetSide);
+    RebuildPanelTabs(targetSide);
 
     SendMessage(panel->HWindow, WM_DPICHANGED_AFTERPARENT, 0, 0);
     EnsurePanelRefreshAndRequest(panel, false, true);
