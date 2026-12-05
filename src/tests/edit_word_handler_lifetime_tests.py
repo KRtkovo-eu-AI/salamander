@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-05 | Link the common-controls edit subclass. | Compile the Unicode teardown handler in the native fixture. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 # | 2026-12-05 | Test destruction during word key handling. | Detect writes after the edit subclass has been released. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 """Exercise the word key handler with an edit destroyed by a synchronous message."""
 import argparse
@@ -44,7 +45,7 @@ def main():
             flags = ["/MDd", "/D_DEBUG", "/Od"] if configuration == "Debug" else ["/MD", "/DNDEBUG", "/O2"]
             print("Edit word handler lifetime:", configuration, flush=True)
             result = run([compiler, "/nologo", "/std:c++17", "/EHsc", "/utf-8", "/W4", "/WX",
-                          *flags, str(source), "/Fe:" + str(exe), "user32.lib"],
+                          *flags, str(source), "/Fe:" + str(exe), "user32.lib", "comctl32.lib"],
                          cwd=directory, env=env, timeout=35)
             if result.returncode:
                 return result.returncode

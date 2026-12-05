@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Keep Unicode edit handlers in the common-controls subclass chain. | F7 must receive WM_NCDESTROY after WM_DESTROY. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-12-05 | Avoid updating a destroyed edit subclass. | Editing messages can synchronously close the control. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-12-05 | Keep the active selection end after copying. | Clipboard copy does not change the edit selection. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-12-05 | Preserve the direction of keyboard word selection. | The native edit control moves its caret to the upper selection bound. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
@@ -311,35 +312,25 @@ static BOOL HandleEditWordKey(HWND hwnd, WPARAM wParam, LPARAM lParam, EditWordS
     return TRUE;
 }
 
-LRESULT CALLBACK
-BSHandlerSubclassProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+static BOOL HandleEditWordMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam, EditWordSubclass* subclass)
 {
-    EditWordSubclass* subclass = (EditWordSubclass*)GetProp(hwnd, BACKSPACE_SUBCLASSPROC);
-    if (subclass == NULL)
-    {
-        TRACE_E("BSHandlerSubclassProc: subclass == NULL");
-        return 0;
-    }
-
-    const WNDPROC oldWndProc = subclass->OldWndProc;
     switch (message)
     {
     case WM_CHAR:
         if (wParam == 127) // discard the "Ctrl+Backspace" character
-            return 0;
+            return TRUE;
         if (wParam != 3) // Ctrl+C leaves the selection as it is
             subclass->PreviousSelection = {-1, -1};
         break;
 
     case WM_KEYDOWN:
         if (HandleEditWordKey(hwnd, wParam, lParam, subclass))
-            return 0;
+            return TRUE;
         if (wParam == VK_LEFT || wParam == VK_RIGHT || wParam == VK_UP || wParam == VK_DOWN ||
             wParam == VK_HOME || wParam == VK_END || wParam == VK_PRIOR || wParam == VK_NEXT ||
             wParam == VK_BACK || wParam == VK_DELETE)
             subclass->PreviousSelection = {-1, -1};
         break;
-
 
     case EM_SETSEL:
     case EM_REPLACESEL:
@@ -354,33 +345,63 @@ BSHandlerSubclassProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
     case WM_KILLFOCUS:
         subclass->PreviousSelection = {-1, -1};
         break;
-
-    case WM_DESTROY:
-        if (IsWindowUnicode(hwnd))
-            SetWindowLongPtrW(hwnd, GWLP_WNDPROC, (LONG_PTR)oldWndProc);
-        else
-            SetWindowLongPtrA(hwnd, GWLP_WNDPROC, (LONG_PTR)oldWndProc);
-        RemoveProp(hwnd, BACKSPACE_SUBCLASSPROC);
-        HeapFree(GetProcessHeap(), 0, subclass);
-        break;
     }
-    if (IsWindowUnicode(hwnd))
-        return CallWindowProcW(oldWndProc, hwnd, message, wParam, lParam);
+    return FALSE;
+}
+
+static void ReleaseEditWordSubclass(HWND hwnd, EditWordSubclass* subclass)
+{
+    RemoveProp(hwnd, BACKSPACE_SUBCLASSPROC);
+    HeapFree(GetProcessHeap(), 0, subclass);
+}
+
+static LRESULT CALLBACK EditWordSubclassProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam,
+                                            UINT_PTR subclassId, DWORD_PTR context)
+{
+    EditWordSubclass* subclass = reinterpret_cast<EditWordSubclass*>(context);
+    if (message == WM_NCDESTROY)
+    {
+        RemoveWindowSubclass(hwnd, EditWordSubclassProc, subclassId);
+        ReleaseEditWordSubclass(hwnd, subclass);
+    }
+    else if (HandleEditWordMessage(hwnd, message, wParam, lParam, subclass))
+        return 0;
+    return DefSubclassProc(hwnd, message, wParam, lParam);
+}
+
+// The common-controls subclass helper would make an ANSI edit report itself
+// as Unicode. Keep the ANSI procedure for existing ANSI command-line and SDK edits.
+static LRESULT CALLBACK EditWordAnsiSubclassProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    EditWordSubclass* subclass = (EditWordSubclass*)GetProp(hwnd, BACKSPACE_SUBCLASSPROC);
+    if (subclass == NULL)
+    {
+        TRACE_E("EditWordAnsiSubclassProc: subclass == NULL");
+        return 0;
+    }
+
+    const WNDPROC oldWndProc = subclass->OldWndProc;
+    if (message == WM_DESTROY)
+    {
+        SetWindowLongPtrA(hwnd, GWLP_WNDPROC, (LONG_PTR)oldWndProc);
+        ReleaseEditWordSubclass(hwnd, subclass);
+    }
+    else if (HandleEditWordMessage(hwnd, message, wParam, lParam, subclass))
+        return 0;
     return CallWindowProcA(oldWndProc, hwnd, message, wParam, lParam);
 }
 
-// we don't use WinLib's subclass so we don't step on its toes
-// (some windows we need to attach may already be or will be under WinLib)
-BOOL AttachBackspaceHandler(HWND hwndEdit)
+static BOOL AttachBackspaceHandler(HWND hwndEdit)
 {
     if (GetProp(hwndEdit, BACKSPACE_SUBCLASSPROC) != NULL)
         return TRUE;
 
+    const BOOL unicode = IsWindowUnicode(hwndEdit);
     EditWordSubclass* subclass = (EditWordSubclass*)HeapAlloc(GetProcessHeap(), 0, sizeof(EditWordSubclass));
     if (subclass == NULL)
         return FALSE;
 
-    subclass->OldWndProc = (WNDPROC)GetWindowLongPtr(hwndEdit, GWLP_WNDPROC);
+    subclass->OldWndProc = unicode ? NULL : (WNDPROC)GetWindowLongPtrA(hwndEdit, GWLP_WNDPROC);
     subclass->PreviousSelection = {-1, -1};
     if (!SetProp(hwndEdit, BACKSPACE_SUBCLASSPROC, (HANDLE)subclass))
     {
@@ -388,11 +409,16 @@ BOOL AttachBackspaceHandler(HWND hwndEdit)
         return FALSE;
     }
 
-    if (IsWindowUnicode(hwndEdit))
-        SetWindowLongPtrW(hwndEdit, GWLP_WNDPROC, (LONG_PTR)BSHandlerSubclassProc);
-    else
-        SetWindowLongPtrA(hwndEdit, GWLP_WNDPROC, (LONG_PTR)BSHandlerSubclassProc);
-    return TRUE;
+    if (unicode)
+    {
+        if (SetWindowSubclass(hwndEdit, EditWordSubclassProc, 1, reinterpret_cast<DWORD_PTR>(subclass)))
+            return TRUE;
+    }
+    else if (SetWindowLongPtrA(hwndEdit, GWLP_WNDPROC, (LONG_PTR)EditWordAnsiSubclassProc) != 0)
+        return TRUE;
+
+    ReleaseEditWordSubclass(hwndEdit, subclass);
+    return FALSE;
 }
 
 BOOL InstallWordBreakProc(HWND hWindow)

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Keep dialog key forwarding in the common-controls subclass chain. | Preserve cleanup order with the F7 edit menu. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-11-28 | Preflight original-tab history destinations against project workspace roots. | Confirm leaving before executing history routes that can enter plugin filesystems. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-26 | Use the active code page for the original-tab action. | Match the menu renderer in both UTF-8 and legacy ANSI processes. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
@@ -28,6 +30,7 @@
 #include "common/widepath.h"
 #include "branch_view.h"
 #include "common/winlibdpi.h"
+#include "darkmode.h"
 #include "svg.h"
 
 #include "regwork.h"
@@ -4667,63 +4670,56 @@ void InvokeDirectoryMenuCommand(DWORD cmd, HWND hDialog, int editID, int editBuf
 // CKeyForwarder
 //
 
-class CKeyForwarder : public CWindow
+struct KeyForwarderState
 {
-protected:
-    BOOL SkipCharacter; // prevents a beep for keys we process
-    HWND HDialog;       // dialog that will receive WM_USER_KEYDOWN
-    int CtrlID;         // identifier forwarded via WM_USER_KEYDOWN
-
-public:
-    CKeyForwarder(HWND hDialog, int ctrlID, CObjectOrigin origin = ooAllocated);
-
-protected:
-    virtual LRESULT WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam);
+    HWND Dialog;
+    BOOL SkipCharacter;
 };
 
-CKeyForwarder::CKeyForwarder(HWND hDialog, int ctrlID, CObjectOrigin origin)
-    : CWindow(origin)
+static LRESULT CALLBACK KeyForwarderSubclassProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam,
+                                                UINT_PTR subclassId, DWORD_PTR context)
 {
-    SkipCharacter = FALSE;
-    HDialog = hDialog;
-    CtrlID = ctrlID;
-}
-
-LRESULT
-CKeyForwarder::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
-{
-    CALL_STACK_MESSAGE4("CKeyForwarder::WindowProc(0x%X, 0x%IX, 0x%IX)", uMsg, wParam, lParam);
-    switch (uMsg)
+    KeyForwarderState* state = reinterpret_cast<KeyForwarderState*>(context);
+    switch (message)
     {
     case WM_CHAR:
-    {
-        if (SkipCharacter)
+        if (state->SkipCharacter)
         {
-            SkipCharacter = FALSE;
+            state->SkipCharacter = FALSE;
             return 0;
         }
         break;
-    }
 
     case WM_SYSKEYDOWN:
     case WM_KEYDOWN:
     {
-        SkipCharacter = TRUE; // suppress the beep
-        BOOL ret = (BOOL)SendMessage(HDialog, WM_USER_KEYDOWN, MAKELPARAM(CtrlID, 0), wParam);
-        if (ret)
+        state->SkipCharacter = TRUE;
+        if (SendMessage(state->Dialog, WM_USER_KEYDOWN, MAKELPARAM(subclassId, 0), wParam))
             return 0;
-        SkipCharacter = FALSE;
+        DWORD_PTR currentContext = 0;
+        if (!GetWindowSubclass(hwnd, KeyForwarderSubclassProc, subclassId, &currentContext) ||
+            currentContext != context)
+            return 0; // the dialog can close while handling the forwarded key
+        state->SkipCharacter = FALSE;
         break;
     }
 
     case WM_SYSKEYUP:
     case WM_KEYUP:
-    {
-        SkipCharacter = FALSE; // reset just in case
+        state->SkipCharacter = FALSE;
+        break;
+
+    case WM_DPICHANGED:
+        if (WinLibDPIApplySuggestedRect(hwnd, message, lParam))
+            return 0;
+        break;
+
+    case WM_NCDESTROY:
+        RemoveWindowSubclass(hwnd, KeyForwarderSubclassProc, subclassId);
+        HeapFree(GetProcessHeap(), 0, state);
         break;
     }
-    }
-    return CWindow::WindowProc(uMsg, wParam, lParam);
+    return DefSubclassProc(hwnd, message, wParam, lParam);
 }
 
 BOOL CreateKeyForwarder(HWND hDialog, int ctrlID)
@@ -4742,14 +4738,22 @@ BOOL CreateKeyForwarder(HWND hDialog, int ctrlID)
         }
     }
 
-    CKeyForwarder* edit = new CKeyForwarder(hDialog, ctrlID);
-    if (edit != NULL)
-    {
-#ifndef _UNICODE
-        edit->SetUnicodeWindow(IsWindowUnicode(hWindow));
-#endif // _UNICODE
-        edit->AttachToWindow(hWindow);
+    const UINT_PTR subclassId = (UINT_PTR)ctrlID;
+    DWORD_PTR context = 0;
+    if (GetWindowSubclass(hWindow, KeyForwarderSubclassProc, subclassId, &context))
         return TRUE;
+
+    KeyForwarderState* state = (KeyForwarderState*)HeapAlloc(GetProcessHeap(), 0, sizeof(KeyForwarderState));
+    if (state == NULL)
+        return FALSE;
+
+    state->Dialog = hDialog;
+    state->SkipCharacter = FALSE;
+    if (!SetWindowSubclass(hWindow, KeyForwarderSubclassProc, subclassId, reinterpret_cast<DWORD_PTR>(state)))
+    {
+        HeapFree(GetProcessHeap(), 0, state);
+        return FALSE;
     }
-    return FALSE;
+    DarkModeApplyWindow(hWindow);
+    return TRUE;
 }

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Samandarin Contributors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Verify text selection and close an F7-style modal dialog. | The word handler must preserve final cleanup for the context-menu subclass. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-11-29 | Verify F7 picker separators. | Check the structure through both menu entry points. | | GPT-6.2-sol |
 // | 2026-11-29 | Verify all 24 grouped F7 variables. | Cover calendar transitions, panel data and occupied target numbers. | | GPT-6.2-sol |
 // | 2026-11-29 | Exercise the direct F7 variable popup. | Verify the button and context menu share all variable commands. | | GPT-6.2-sol |
@@ -20,6 +22,7 @@
 #include <vector>
 #include <cstring>
 #include <cwchar>
+#include "edit_word_break.h"
 
 // Only deterministic 8.3/error cases replace APIs; ordinary path cases below
 // call real Windows I/O. No volume settings or real DOS aliases are modified.
@@ -148,7 +151,151 @@ public:
     }
 };
 
+#define TRACE_E(message) ((void)0)
+#define CALL_STACK_MESSAGE2(...) ((void)0)
+#define CALL_STACK_MESSAGE5(...) ((void)0)
+#define StrICmp _stricmp
+#pragma warning(push)
+#pragma warning(disable : 4100) // The isolated build omits the host's compiler settings.
+@@WORD_HANDLER@@
+
+static void DarkModeApplyWindow(HWND) {}
+static BOOL WinLibDPIApplySuggestedRect(HWND, UINT, LPARAM) { return FALSE; }
+@@DIALOG_KEYS@@
+#pragma warning(pop)
+#undef StrICmp
+#undef CALL_STACK_MESSAGE5
+#undef CALL_STACK_MESSAGE2
+#undef TRACE_E
+
+constexpr int MkdirNameControlId = 101;
+static int MkdirSelectAllCount;
+static HWND ClosingMkdirEdit;
+static int MkdirSubclassRemovals;
+
+static BOOL RecordMkdirSubclassRemoval(HWND edit, SUBCLASSPROC proc, UINT_PTR id)
+{
+    const BOOL removed = RemoveWindowSubclass(edit, proc, id);
+    if (edit == ClosingMkdirEdit && removed)
+        ++MkdirSubclassRemovals;
+    return removed;
+}
+
 @@F7_MENU@@
+
+static void TestClosingEditSelection(HWND edit)
+{
+    BYTE previous[256];
+    if (!GetKeyboardState(previous))
+    {
+        Check(false, "save test thread keyboard state");
+        return;
+    }
+
+    BYTE keys[256]{};
+    keys[VK_CONTROL] = 0x80;
+    Check(SetKeyboardState(keys) != FALSE, "set Ctrl on the test thread");
+    SendMessageW(edit, EM_SETSEL, 15, 15);
+    SendMessageW(edit, WM_KEYDOWN, VK_LEFT, 1);
+    keys[VK_SHIFT] = 0x80;
+    Check(SetKeyboardState(keys) != FALSE, "set Ctrl+Shift on the test thread");
+    for (int step = 0; step < 5; ++step)
+        SendMessageW(edit, WM_KEYDOWN, VK_LEFT, 1);
+    Check(SetKeyboardState(previous) != FALSE, "restore test thread keyboard state");
+
+    DWORD start = 0, end = 0;
+    SendMessageW(edit, EM_GETSEL, reinterpret_cast<WPARAM>(&start), reinterpret_cast<LPARAM>(&end));
+    Check(start == 3 && end == 12, "repeated word selection through the F7 edit subclass chain");
+    TestMenuToken = L"<DATE>";
+    SendMessageW(edit, WM_CONTEXTMENU, reinterpret_cast<WPARAM>(edit), -1);
+    wchar_t text[64]{};
+    GetWindowTextW(edit, text, _countof(text));
+    Check(std::wstring_view(text) == L"aaa<DATE>ddd", "F7 token replaces the keyboard selection before close");
+
+    SetWindowTextW(edit, L"aaa bbb ccc ddd");
+    SendMessageW(edit, EM_SETSEL, 15, 15);
+    keys[VK_SHIFT] = 0x80;
+    Check(SetKeyboardState(keys) != FALSE, "set Ctrl+Shift before selecting the whole range");
+    for (int step = 0; step < 7; ++step)
+        SendMessageW(edit, WM_KEYDOWN, VK_LEFT, 1);
+    SendMessageW(edit, EM_GETSEL, reinterpret_cast<WPARAM>(&start), reinterpret_cast<LPARAM>(&end));
+    Check(start == 0 && end == 15, "select the whole name backwards before dialog Select All");
+    keys[VK_SHIFT] = 0;
+    Check(SetKeyboardState(keys) != FALSE, "set Ctrl before forwarding a dialog shortcut");
+    SendMessageW(edit, WM_KEYDOWN, 'A', 1);
+    Check(MkdirSelectAllCount == 1, "Ctrl+A reaches the production dialog Select All handler");
+    keys[VK_SHIFT] = 0x80;
+    Check(SetKeyboardState(keys) != FALSE, "set Ctrl+Shift after dialog Select All");
+    SendMessageW(edit, WM_KEYDOWN, VK_LEFT, 1);
+    Check(SetKeyboardState(previous) != FALSE, "restore keyboard state after dialog shortcuts");
+    SendMessageW(edit, EM_GETSEL, reinterpret_cast<WPARAM>(&start), reinterpret_cast<LPARAM>(&end));
+    Check(start == 0 && end == 12, "dialog Select All reanchors backward selection");
+}
+
+static INT_PTR CALLBACK TestMkdirCloseProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    if (message == WM_COMMAND && (LOWORD(wParam) == IDOK || LOWORD(wParam) == IDCANCEL))
+    {
+        Check(EndDialog(dialog, LOWORD(wParam)) != FALSE, "close the test dialog through EndDialog");
+        return TRUE;
+    }
+    if (message == WM_USER_KEYDOWN && LOWORD(wParam) == MkdirNameControlId)
+    {
+        const BOOL processed = OnKeyDownHandleSelectAll(static_cast<DWORD>(lParam), dialog, MkdirNameControlId) != FALSE;
+        if (processed)
+            ++MkdirSelectAllCount;
+        SetWindowLongPtrW(dialog, DWLP_MSGRESULT, processed);
+        return processed;
+    }
+    if (message != WM_INITDIALOG)
+        return FALSE;
+
+    const HWND combo = CreateWindowExW(0, L"ComboBox", L"", WS_CHILD | WS_VISIBLE | CBS_DROPDOWN | CBS_AUTOHSCROLL,
+                                      0, 0, 250, 100, dialog, reinterpret_cast<HMENU>(static_cast<INT_PTR>(MkdirNameControlId)),
+                                      GetModuleHandleW(nullptr), nullptr);
+    const HWND edit = combo != nullptr ? GetWindow(combo, GW_CHILD) : nullptr;
+    Check(edit != nullptr, "create the native F7-style editable combo box");
+    if (edit != nullptr)
+    {
+        const bool installed = InstallWordBreakProc(combo) != FALSE &&
+                               CreateKeyForwarder(dialog, MkdirNameControlId) != FALSE &&
+                               SetWindowSubclass(edit, MkdirEditSubclass, 1, reinterpret_cast<DWORD_PTR>(dialog)) != FALSE;
+        Check(installed, "install the production word, dialog shortcut, and F7 context-menu handlers");
+        if (installed)
+        {
+            ClosingMkdirEdit = edit;
+            SetWindowTextW(edit, L"aaa bbb ccc ddd");
+            TestClosingEditSelection(edit);
+        }
+    }
+
+    // End the modal dialog during initialization, before Windows can show it.
+    SendMessageW(dialog, WM_COMMAND, static_cast<WPARAM>(lParam), 0);
+    return TRUE;
+}
+
+static void TestMkdirDialogClose()
+{
+    alignas(DWORD) struct
+    {
+        DLGTEMPLATE Dialog;
+        WORD Menu, WindowClass, Title;
+    } layout{};
+    layout.Dialog.style = WS_POPUP | WS_CAPTION | DS_MODALFRAME;
+    layout.Dialog.cx = 200;
+    layout.Dialog.cy = 80;
+    for (int command : {IDOK, IDCANCEL})
+    {
+        ClosingMkdirEdit = nullptr;
+        MkdirSubclassRemovals = 0;
+        MkdirSelectAllCount = 0;
+        const INT_PTR result = DialogBoxIndirectParamW(GetModuleHandleW(nullptr), &layout.Dialog, nullptr,
+                                                        TestMkdirCloseProc, command);
+        Check(result == command, "F7-style modal dialog returns the requested close result");
+        Check(ClosingMkdirEdit != nullptr && !IsWindow(ClosingMkdirEdit), "closing the dialog destroys its inner edit");
+        Check(MkdirSubclassRemovals == 1, "production F7 subclass receives WM_NCDESTROY and removes itself exactly once");
+    }
+}
 
 static void TestTemplatePreview()
 {
@@ -282,6 +429,7 @@ int wmain()
     TestTemplates();
     TestTemplatePreview();
     TestTemplateMenu();
+    TestMkdirDialogClose();
     DWORD capacity = GetCurrentDirectoryW(0, NULL);
     std::vector<wchar_t> current(capacity);
     if (!GetCurrentDirectoryW(capacity, current.data())) return 2;
