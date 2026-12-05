@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Avoid updating a destroyed edit subclass. | Editing messages can synchronously close the control. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-12-05 | Keep the active selection end after copying. | Clipboard copy does not change the edit selection. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-12-05 | Preserve the direction of keyboard word selection. | The native edit control moves its caret to the upper selection bound. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-11-04 | Stop Ctrl+arrow on both sides of spaces too. | Spaces were still skipped while punctuation already stopped before and after. | | Composer |
@@ -239,7 +240,13 @@ static void ReplaceEditSelection(HWND hwnd, int start, int end)
     }
 }
 
-static BOOL HandleEditWordKey(HWND hwnd, WPARAM wParam, LPARAM lParam, EditWordSelection& previous)
+struct EditWordSubclass
+{
+    WNDPROC OldWndProc;
+    EditWordSelection PreviousSelection;
+};
+
+static BOOL HandleEditWordKey(HWND hwnd, WPARAM wParam, LPARAM lParam, EditWordSubclass* subclass)
 {
     BOOL controlPressed;
     BOOL altPressed;
@@ -265,6 +272,7 @@ static BOOL HandleEditWordKey(HWND hwnd, WPARAM wParam, LPARAM lParam, EditWordS
     if (deleting && (GetWindowLong(hwnd, GWL_STYLE) & ES_READONLY) != 0)
         return TRUE;
 
+    const EditWordSelection previous = subclass->PreviousSelection;
     forward = wParam == VK_RIGHT || wParam == VK_DELETE;
     if (!LoadEditWordText(hwnd, &text))
         return FALSE;
@@ -277,7 +285,6 @@ static BOOL HandleEditWordKey(HWND hwnd, WPARAM wParam, LPARAM lParam, EditWordS
     {
         EditWordSelection range = EditWordDeleteRange(text.Wide, text.WideLength, anchorWide, caretWide, forward);
         ReplaceEditSelection(hwnd, WideIndexToEdit(&text, range.Anchor), WideIndexToEdit(&text, range.Caret));
-        previous = {-1, -1};
         FreeEditWordText(&text);
         return TRUE;
     }
@@ -297,16 +304,12 @@ static BOOL HandleEditWordKey(HWND hwnd, WPARAM wParam, LPARAM lParam, EditWordS
     }
     const EditWordSelection moved = {WideIndexToEdit(&text, anchorWide), WideIndexToEdit(&text, caretWide)};
     SetEditCaret(hwnd, moved.Anchor, moved.Caret);
-    previous = moved;
+    // The edit may have been destroyed by a subclass during EM_SETSEL.
+    if (GetProp(hwnd, BACKSPACE_SUBCLASSPROC) == (HANDLE)subclass)
+        subclass->PreviousSelection = moved;
     FreeEditWordText(&text);
     return TRUE;
 }
-
-struct EditWordSubclass
-{
-    WNDPROC OldWndProc;
-    EditWordSelection PreviousSelection;
-};
 
 LRESULT CALLBACK
 BSHandlerSubclassProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
@@ -329,7 +332,7 @@ BSHandlerSubclassProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
         break;
 
     case WM_KEYDOWN:
-        if (HandleEditWordKey(hwnd, wParam, lParam, subclass->PreviousSelection))
+        if (HandleEditWordKey(hwnd, wParam, lParam, subclass))
             return 0;
         if (wParam == VK_LEFT || wParam == VK_RIGHT || wParam == VK_UP || wParam == VK_DOWN ||
             wParam == VK_HOME || wParam == VK_END || wParam == VK_PRIOR || wParam == VK_NEXT ||
