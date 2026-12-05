@@ -1,6 +1,7 @@
 ﻿// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Locate the native caret at the end of text. | The edit control does not return character coordinates past the last character. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-12-05 | Resolve the active end of a word selection. | Keep keyboard extensions anchored across repeated presses. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-11-04 | Stop on both sides of space runs. | Spaces were still skipped while punctuation already stopped before and after. | | Composer |
 // | 2026-11-04 | Add word boundaries for edit controls. | Ctrl+arrow must stop around punctuation and symbols. | | Grok 4.7 |
@@ -48,36 +49,28 @@ inline int EditDistance(int left, int right)
 inline int EditIndexNearCaret(HWND hwnd, int selStart, int selEnd)
 {
     POINT caret;
-    int candidates[2];
-    int best;
-    int bestDistance;
-    int i;
-
-    if (selStart == selEnd)
-        return selStart;
-    if (!GetCaretPos(&caret))
+    if (selStart == selEnd || !GetCaretPos(&caret))
         return selEnd;
 
-    candidates[0] = selStart;
-    candidates[1] = selEnd;
-    best = selEnd;
-    bestDistance = INT_MAX;
-    for (i = 0; i < 2; i++)
+    const LRESULT startPos = SendMessage(hwnd, EM_POSFROMCHAR, selStart, 0);
+    const LRESULT endPos = SendMessage(hwnd, EM_POSFROMCHAR, selEnd, 0);
+    if (startPos != -1 && endPos != -1)
     {
-        LRESULT packed;
-        int distance;
-
-        packed = SendMessage(hwnd, EM_POSFROMCHAR, candidates[i], 0);
-        if (packed == -1)
-            continue;
-        distance = EditDistance((short)LOWORD(packed), caret.x) + EditDistance((short)HIWORD(packed), caret.y);
-        if (distance < bestDistance)
-        {
-            bestDistance = distance;
-            best = candidates[i];
-        }
+        const int startDistance = EditDistance((short)LOWORD(startPos), caret.x) + EditDistance((short)HIWORD(startPos), caret.y);
+        const int endDistance = EditDistance((short)LOWORD(endPos), caret.x) + EditDistance((short)HIWORD(endPos), caret.y);
+        return startDistance <= endDistance ? selStart : selEnd;
     }
-    return best;
+
+    // EM_POSFROMCHAR cannot locate the insertion point after the last
+    // character, but hit testing the visible caret still returns its index.
+    const LRESULT hit = SendMessage(hwnd, EM_CHARFROMPOS, 0, MAKELPARAM(caret.x, caret.y));
+    if (hit != -1 && selEnd <= USHRT_MAX)
+    {
+        const int index = LOWORD(hit);
+        return EditDistance(index, selStart) <= EditDistance(index, selEnd) ? selStart : selEnd;
+    }
+
+    return endPos == -1 && startPos != -1 ? selStart : selEnd;
 }
 
 inline void SetEditCaret(HWND hwnd, int anchor, int caret)

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Keep the active selection end after copying. | Clipboard copy does not change the edit selection. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-12-05 | Preserve the direction of keyboard word selection. | The native edit control moves its caret to the upper selection bound. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-11-04 | Stop Ctrl+arrow on both sides of spaces too. | Spaces were still skipped while punctuation already stopped before and after. | | Composer |
 // | 2026-11-04 | Stop Ctrl+arrow on punctuation and symbol runs. | Word movement skipped characters such as '-' and ':'. | | Grok 4.7 |
@@ -323,16 +324,19 @@ BSHandlerSubclassProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
     case WM_CHAR:
         if (wParam == 127) // discard the "Ctrl+Backspace" character
             return 0;
-        subclass->PreviousSelection = {-1, -1};
+        if (wParam != 3) // Ctrl+C leaves the selection as it is
+            subclass->PreviousSelection = {-1, -1};
         break;
 
     case WM_KEYDOWN:
         if (HandleEditWordKey(hwnd, wParam, lParam, subclass->PreviousSelection))
             return 0;
-        // Releasing and pressing the modifiers again must keep the selection.
-        if (wParam != VK_SHIFT && wParam != VK_CONTROL && wParam != VK_MENU)
+        if (wParam == VK_LEFT || wParam == VK_RIGHT || wParam == VK_UP || wParam == VK_DOWN ||
+            wParam == VK_HOME || wParam == VK_END || wParam == VK_PRIOR || wParam == VK_NEXT ||
+            wParam == VK_BACK || wParam == VK_DELETE)
             subclass->PreviousSelection = {-1, -1};
         break;
+
 
     case EM_SETSEL:
     case EM_REPLACESEL:

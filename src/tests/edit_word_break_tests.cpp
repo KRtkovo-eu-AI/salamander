@@ -1,6 +1,7 @@
 ﻿// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Test selection ending at the last character. | Native Shift+End must leave the active end available to Ctrl+Shift+Left. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-12-05 | Test repeated backward word selection. | Verify that a native edit keeps the original keyboard selection anchor. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 // | 2026-11-04 | Expect stops on both sides of spaces. | Spaces must match punctuation: stop before and after the run. | | Composer |
 // | 2026-11-04 | Cover edit word-boundary movement. | Ctrl+arrow must stop around punctuation and symbols. | | Grok 4.7 |
@@ -356,6 +357,14 @@ void TestLiveWordSelection(HWND edit)
     SetEditCaret(edit, 4, 4);
     selected = GetEditWordSelection(edit, previous);
     Check(selected.Anchor == 4 && selected.Caret == 4, "a different native range supersedes the remembered direction");
+
+    // A native selection from Shift+End reaches an insertion point that
+    // EM_POSFROMCHAR cannot return. Its right end must still be active.
+    SetEditCaret(edit, 0, length);
+    selected = GetEditWordSelection(edit, {-1, -1});
+    Check(selected.Anchor == 0 && selected.Caret == length, "find the native caret after the last character");
+    const EditWordSelection fromEnd = MoveEditWordCaret(text, length, selected.Anchor, selected.Caret, TRUE, FALSE);
+    Check(fromEnd.Anchor == 0 && fromEnd.Caret == 12, "Ctrl+Shift+Left shrinks a native selection from the end");
 }
 
 void TestLiveEditControl()
