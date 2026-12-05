@@ -8,6 +8,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$securityModule = Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1'
+Import-Module -Name $securityModule -ErrorAction Stop
+
 $repositoryRoot = (Resolve-Path -LiteralPath $RepositoryRoot).Path
 $destinationRoot = [IO.Path]::GetFullPath($DestinationRoot)
 $innoScript = Join-Path $repositoryRoot 'doc\runbook-setup\inno_setup_salamander_x64.iss'
