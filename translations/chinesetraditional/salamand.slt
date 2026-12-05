@@ -4052,7 +4052,10 @@ SLGINCOMPLETE,""
 15138,1,"Close Group Tabs"
 15139,1,"Rename Tab Group"
 15140,1,"Enter a name for the tab group:"
-15141,1,"New tab in this group"
+15141,1,"在此群組中新增分頁"
+15142,1,"前往專案根目錄"
+15143,1,"鎖定群組內的分頁"
+15144,1,"解除鎖定群組內的分頁"
 14303,1,"擴充功能 (執行階段無法使用)"
 
 [STRINGTABLE 173]

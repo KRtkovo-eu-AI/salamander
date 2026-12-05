@@ -4052,7 +4052,10 @@ SLGINCOMPLETE,""
 15138,1,"Close Group Tabs"
 15139,1,"Rename Tab Group"
 15140,1,"Enter a name for the tab group:"
-15141,1,"New tab in this group"
+15141,1,"Filă nouă în acest grup"
+15142,1,"Mergi la rădăcina proiectului"
+15143,1,"Blochează filele din grup"
+15144,1,"Deblochează filele din grup"
 14303,1,"Extensie (runtime indisponibil)"
 
 [STRINGTABLE 173]

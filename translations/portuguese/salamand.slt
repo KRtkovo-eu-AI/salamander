@@ -4052,7 +4052,10 @@ SLGINCOMPLETE,""
 15138,1,"Close Group Tabs"
 15139,1,"Rename Tab Group"
 15140,1,"Enter a name for the tab group:"
-15141,1,"New tab in this group"
+15141,1,"Novo separador neste grupo"
+15142,1,"Ir para a pasta raiz do projeto"
+15143,1,"Bloquear os separadores do grupo"
+15144,1,"Desbloquear os separadores do grupo"
 14303,1,"Extensão (indisponível em tempo de execução)"
 
 [STRINGTABLE 173]

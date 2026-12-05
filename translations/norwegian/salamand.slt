@@ -4052,7 +4052,10 @@ SLGINCOMPLETE,""
 15138,1,"Close Group Tabs"
 15139,1,"Rename Tab Group"
 15140,1,"Enter a name for the tab group:"
-15141,1,"New tab in this group"
+15141,1,"Ny fane i denne gruppen"
+15142,1,"Gå til prosjektets rotmappe"
+15143,1,"Lås fanene i gruppen"
+15144,1,"Lås opp fanene i gruppen"
 14303,1,"Utvidelse (kjøretid mangler)"
 
 [STRINGTABLE 173]

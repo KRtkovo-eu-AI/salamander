@@ -4052,7 +4052,10 @@ SLGINCOMPLETE,""
 15138,1,"Close Group Tabs"
 15139,1,"Rename Tab Group"
 15140,1,"Enter a name for the tab group:"
-15141,1,"New tab in this group"
+15141,1,"Új lap ebben a csoportban"
+15142,1,"Ugrás a projekt gyökérmappájába"
+15143,1,"Csoport lapjainak zárolása"
+15144,1,"Csoport lapjai zárolásának feloldása"
 14303,1,"Bővítmény (futókörnyezet nem elérhető)"
 
 [STRINGTABLE 173]

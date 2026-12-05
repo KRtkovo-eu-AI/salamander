@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-05 | Keep locked groups selectable but block dragging their members as a unit. | Respect tab locks on both strips. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Drag group buttons, scroll over overflow arrows, and distinguish join/insertion feedback. | Reach any position in either strip while dropping into a group only over the button body. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Mark group buttons with a stack icon and recognize exact drop hits. | Distinguish groups in the strip and drop onto the intended group or standalone slot. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Clarify group-chip activation. | A chip opens its remembered member without expanding the strip. | | openrouter/openai/gpt-6-luna-pro |
@@ -1568,6 +1569,11 @@ void CTabWindow::UpdateDragTracking(const POINT& pt)
 
         if (dx < thresholdX && dy < thresholdY)
             return;
+        if (!IsEqualGUID(DragSourceGroupId, GUID{}) && !MainWindow->CanMovePanelTabGroup(Side, DragSourceGroupId))
+        {
+            CancelDragTracking();
+            return;
+        }
         Dragging = true;
         MainWindow->OnPanelTabDragStarted(Side, DragSourceModelIndex);
     }

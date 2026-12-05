@@ -4052,7 +4052,10 @@ SLGINCOMPLETE,""
 15138,1,"Close Group Tabs"
 15139,1,"Rename Tab Group"
 15140,1,"Enter a name for the tab group:"
-15141,1,"New tab in this group"
+15141,1,"Nieuw tabblad in deze groep"
+15142,1,"Ga naar de hoofdmap van het project"
+15143,1,"Tabbladen in groep vergrendelen"
+15144,1,"Tabbladen in groep ontgrendelen"
 14303,1,"Extensie (runtime niet beschikbaar)"
 
 [STRINGTABLE 173]
