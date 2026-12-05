@@ -1,7 +1,14 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// | Date | Change | Reason | Ticket | Model |
+// | --- | --- | --- | --- | --- |
+// | 2026-12-04 | Store sized UTF-8 file header names | Keep the complete Unicode archive entry path | https://github.com/KRtkovo-eu-AI/salamander/issues/929 | GPT-6 |
 
 #pragma once
+
+#include <string>
 
 #include "unrardll.h"
 
@@ -46,7 +53,7 @@
 
 struct CFileHeader
 {
-    char FileName[260];
+    std::string FileName;
     CQuadWord Size;
     CQuadWord CompSize;
     FILETIME Time;
@@ -188,7 +195,7 @@ public:
 
     BOOL OpenArchive();
     BOOL ReadHeader(CFileHeader* header);
-    BOOL ProcessFile(int operation, char* fileName);
+    BOOL ProcessFile(int operation, const char* fileName);
     int ChangeVolProc(char* arcName, int mode);
     BOOL SafeSeek(CQuadWord position);
     int ProcessDataProc(unsigned char* addr, int size);

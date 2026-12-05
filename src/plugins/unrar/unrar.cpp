@@ -1,8 +1,12 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// | Date | Change | Reason | Ticket | Model |
+// | --- | --- | --- | --- | --- |
+// | 2026-12-04 | Preserve UTF-8 entry paths in listing and extraction | Avoid truncation at the ANSI path limit | https://github.com/KRtkovo-eu-AI/salamander/issues/929 | GPT-6 |
 
 #include "precomp.h"
-#include <string>
 #include "arcprobe.h"
 
 // ****************************************************************************
@@ -322,33 +326,30 @@ BOOL CPluginInterfaceForArchiver::ListArchive(CSalamanderForOperationsAbstract* 
     {
         CFileHeader header;
         CFileData fileData = {0};
-        LPTSTR slash;
-        LPCTSTR path;
-        LPTSTR name;
 
-        while ((ret = ReadHeader(&header)) != 0 && *header.FileName)
+        while ((ret = ReadHeader(&header)) != 0 && !header.FileName.empty())
         {
             if (header.Flags & RHDF_SPLITBEFORE)
                 NotWholeArchListed = TRUE;
-            path = header.FileName;
-            name = header.FileName;
-            slash = _tcsrchr(header.FileName, '\\');
-            if (slash)
+            const size_t slash = header.FileName.find_last_of('\\');
+            const size_t nameOffset = slash == std::string::npos ? 0 : slash + 1;
+            const size_t nameLen = header.FileName.size() - nameOffset;
+            // CFileData::NameLen stores a 9-bit byte count.
+            if (nameLen > 511)
             {
-                *slash = 0;
-                name = slash + 1;
+                ret = Error(IDS_TOOLONGNAME);
+                break;
             }
-            else
-                path = "";
-            fileData.NameLen = lstrlen(name);
-            fileData.Name = (LPTSTR)SalamanderGeneral->Alloc((fileData.NameLen + 1) * sizeof(TCHAR));
+            const std::string path = header.FileName.substr(0, slash == std::string::npos ? 0 : slash);
+            fileData.NameLen = static_cast<unsigned>(nameLen);
+            fileData.Name = (LPTSTR)SalamanderGeneral->Alloc(static_cast<int>(nameLen) + 1);
             if (!fileData.Name)
             {
                 SalamanderGeneral->ShowMessageBox(LoadStr(IDS_LOWMEM), LoadStr(IDS_PLUGINNAME), MSGBOX_ERROR);
                 ret = FALSE;
                 break;
             }
-            lstrcpy(fileData.Name, name);
+            memcpy(fileData.Name, header.FileName.c_str() + nameOffset, nameLen + 1);
             fileData.Ext = _tcsrchr(fileData.Name, '.');
             if (fileData.Ext)
                 fileData.Ext++; // ".cvspass" is considered an extension on Windows
@@ -372,13 +373,13 @@ BOOL CPluginInterfaceForArchiver::ListArchive(CSalamanderForOperationsAbstract* 
                 if (!sortByExtDirsAsFiles)
                     fileData.Ext = fileData.Name + fileData.NameLen; // directories have no extensions
                 fileData.IsLink = 0;
-                if (!dir->AddDir(path, fileData, NULL))
+                if (!dir->AddDir(path.c_str(), fileData, NULL))
                     ret = FALSE;
             }
             else
             {
                 fileData.IsLink = SalamanderGeneral->IsFileLink(fileData.Ext);
-                if (!dir->AddFile(path, fileData, NULL))
+                if (!dir->AddFile(path.c_str(), fileData, NULL))
                     ret = FALSE;
             }
             if (!ret)
@@ -388,10 +389,7 @@ BOOL CPluginInterfaceForArchiver::ListArchive(CSalamanderForOperationsAbstract* 
                 SalamanderGeneral->ShowMessageBox(LoadStr(IDS_LIST), LoadStr(IDS_PLUGINNAME), MSGBOX_ERROR);
                 break;
             }
-            if (slash)
-                *slash = '\\';
-            //if (!ProcessFile(OP_SKIP, "", header.FileName)) */
-            if (!ProcessFile(RAR_SKIP, header.FileName))
+            if (!ProcessFile(RAR_SKIP, header.FileName.c_str()))
             {
                 if (Abort)
                     ret = FALSE;
@@ -505,7 +503,7 @@ BOOL CPluginInterfaceForArchiver::UnpackArchive(CSalamanderForOperationsAbstract
             BOOL match;
             CQuadWord currentProgress = CQuadWord(0, 0);
             Salamander->ProgressDialogAddText(LoadStr(IDS_EXTRACTFILES), FALSE);
-            while (files.Count && (ret = ReadHeader(&header)) != 0 && *header.FileName)
+            while (files.Count && (ret = ReadHeader(&header)) != 0 && !header.FileName.empty())
             {
                 op = RAR_SKIP;
                 match = FALSE;
@@ -515,7 +513,7 @@ BOOL CPluginInterfaceForArchiver::UnpackArchive(CSalamanderForOperationsAbstract
           if (PluginData->Silent & SF_ENCRYPTED) goto UA_NEXT;
           if (!(PluginData->Silent & SF_ALLENRYPT))
           {
-            switch (PasswordDialog(SalamanderGeneral->GetMsgBoxParent(), header.FileName, PluginData->Password, PD_NOSKIP))
+            switch (PasswordDialog(SalamanderGeneral->GetMsgBoxParent(), header.FileName.c_str(), PluginData->Password, PD_NOSKIP))
             {
               case IDALL: PluginData->Silent |= SF_ALLENRYPT;
               case IDOK:  break;
@@ -530,7 +528,7 @@ BOOL CPluginInterfaceForArchiver::UnpackArchive(CSalamanderForOperationsAbstract
                 {
                     if (!(header.Flags & RHDF_DIRECTORY) &&
                         (CompareString(LOCALE_USER_DEFAULT, NORM_IGNORECASE,
-                                       header.FileName, -1, files[i]->FileName, -1) == CSTR_EQUAL) &&
+                                       header.FileName.c_str(), -1, files[i]->FileName, -1) == CSTR_EQUAL) &&
                         (files[i]->ItemNumber == count))
                     {
                         match = TRUE;
@@ -548,15 +546,15 @@ BOOL CPluginInterfaceForArchiver::UnpackArchive(CSalamanderForOperationsAbstract
                 }
 
                 //UA_NEXT:
-                ret = ProcessFile(op, header.FileName);
+                ret = ProcessFile(op, header.FileName.c_str());
                 if (op == RAR_TEST)
                 {
                     SetFileTime(TargetFile, NULL, NULL, &header.Time);
                     CloseHandle(TargetFile);
                     if (!ret)
-                        DeleteFile(TargetName);
+                        DeleteFileW(RarPathToWide(TargetName).c_str());
                     else
-                        SetFileAttributes(TargetName, header.Attr);
+                        SetFileAttributesW(RarPathToWide(TargetName).c_str(), header.Attr);
                 }
                 if (Abort)
                 {
@@ -625,9 +623,7 @@ BOOL CPluginInterfaceForArchiver::UnpackOneFile(CSalamanderForOperationsAbstract
     //  FirstFile = TRUE;
     AllocateWholeFile = TRUE;
     TestAllocateWholeFile = TRUE;
-    TCHAR justName[MAX_PATH];
-    lstrcpy(justName, nameInArchive);
-    SalamanderGeneral->SalPathStripPath(justName);
+    std::string justName = SalamanderGeneral->SalPathFindFileName(nameInArchive);
     PluginData = (CPluginDataInterface*)pluginDataPar;
 
     // extract files
@@ -664,7 +660,7 @@ BOOL CPluginInterfaceForArchiver::UnpackOneFile(CSalamanderForOperationsAbstract
         int op, count = 0;
         BOOL match = FALSE;
         CRARFileData* rarFileData = (CRARFileData*)fileData->PluginData;
-        while (ReadHeader(&header) && *header.FileName)
+        while (ReadHeader(&header) && !header.FileName.empty())
         {
             TargetFile = INVALID_HANDLE_VALUE;
             op = RAR_SKIP;
@@ -673,7 +669,7 @@ BOOL CPluginInterfaceForArchiver::UnpackOneFile(CSalamanderForOperationsAbstract
         if (PluginData->Silent & SF_ENCRYPTED) goto UOF_NEXT;
         if (!(PluginData->Silent & SF_ALLENRYPT))
         {
-          switch (PasswordDialog(SalamanderGeneral->GetMsgBoxParent(), header.FileName, PluginData->Password, PD_NOSKIP))
+          switch (PasswordDialog(SalamanderGeneral->GetMsgBoxParent(), header.FileName.c_str(), PluginData->Password, PD_NOSKIP))
           {
             case IDALL: PluginData->Silent |= SF_ALLENRYPT;
             case IDOK:  break;
@@ -685,18 +681,18 @@ BOOL CPluginInterfaceForArchiver::UnpackOneFile(CSalamanderForOperationsAbstract
       }*/
             if (!(header.Flags & RHDF_DIRECTORY) &&
                 (CompareString(LOCALE_USER_DEFAULT, NORM_IGNORECASE,
-                               nameInArchive, -1, header.FileName, -1) == CSTR_EQUAL) &&
+                               nameInArchive, -1, header.FileName.c_str(), -1) == CSTR_EQUAL) &&
                 (!rarFileData || (count == rarFileData->ItemNumber)))
             {
                 match = TRUE;
                 if (header.Flags & RHDF_SPLITBEFORE)
                 {
-                    ContinuedFileDialog(SalamanderGeneral->GetMsgBoxParent(), header.FileName);
+                    ContinuedFileDialog(SalamanderGeneral->GetMsgBoxParent(), header.FileName.c_str());
                     goto UOF_NEXT;
                 }
-                strncpy_s(TargetName, targetDir, _TRUNCATE);
-                DestroyIllegalChars(justName);
-                if (!SalamanderGeneral->SalPathAppend(TargetName, justName, MAX_PATH))
+                DestroyIllegalChars(justName.data());
+                if (strcpy_s(TargetName, targetDir) != 0 ||
+                    !SalamanderGeneral->SalPathAppend(TargetName, justName.c_str(), _countof(TargetName)))
                 {
                     TargetName[0] = 0;
                     Error(IDS_TOOLONGNAME);
@@ -706,7 +702,7 @@ BOOL CPluginInterfaceForArchiver::UnpackOneFile(CSalamanderForOperationsAbstract
                 {
                     if (!(PluginData->Silent & SF_ALLENRYPT))
                     {
-                        switch (PasswordDialog(SalamanderGeneral->GetMsgBoxParent(), header.FileName, PluginData->Password, PD_NOSKIP | PD_NOSKIPALL))
+                        switch (PasswordDialog(SalamanderGeneral->GetMsgBoxParent(), header.FileName.c_str(), PluginData->Password, PD_NOSKIP | PD_NOSKIPALL))
                         {
                         case IDALL:
                             PluginData->Silent |= SF_ALLENRYPT;
@@ -735,18 +731,18 @@ BOOL CPluginInterfaceForArchiver::UnpackOneFile(CSalamanderForOperationsAbstract
 
         UOF_NEXT:
             int r;
-            r = ProcessFile(op, header.FileName);
+            r = ProcessFile(op, header.FileName.c_str());
             if (op == RAR_TEST)
             {
                 SetFileTime(TargetFile, NULL, NULL, &header.Time);
                 CloseHandle(TargetFile);
                 if (r)
                 {
-                    SetFileAttributes(TargetName, header.Attr);
+                    SetFileAttributesW(RarPathToWide(TargetName).c_str(), header.Attr);
                     ret = TRUE;
                 }
                 else
-                    DeleteFile(TargetName);
+                    DeleteFileW(RarPathToWide(TargetName).c_str());
             }
             if (match || !r)
                 break;
@@ -831,7 +827,7 @@ BOOL CPluginInterfaceForArchiver::UnpackWholeArchive(CSalamanderForOperationsAbs
         CFileHeader header;
         CQuadWord currentProgress = CQuadWord(0, 0);
         Salamander->ProgressDialogAddText(LoadStr(IDS_EXTRACTFILES), FALSE);
-        while ((ret = ReadHeader(&header)) != 0 && *header.FileName)
+        while ((ret = ReadHeader(&header)) != 0 && !header.FileName.empty())
         {
             if (!(header.Flags & RHDF_SPLITBEFORE))
             {
@@ -848,7 +844,7 @@ BOOL CPluginInterfaceForArchiver::UnpackWholeArchive(CSalamanderForOperationsAbs
         if (PluginData->Silent & SF_ENCRYPTED) goto UWA_NEXT;
         if (!(PluginData->Silent & SF_ALLENRYPT))
         {
-          switch (PasswordDialog(SalamanderGeneral->GetMsgBoxParent(), header.FileName, PluginData->Password, PD_NOSKIP))
+          switch (PasswordDialog(SalamanderGeneral->GetMsgBoxParent(), header.FileName.c_str(), PluginData->Password, PD_NOSKIP))
           {
             case IDALL: PluginData->Silent |= SF_ALLENRYPT;
             case IDOK:  break;
@@ -859,7 +855,7 @@ BOOL CPluginInterfaceForArchiver::UnpackWholeArchive(CSalamanderForOperationsAbs
         RARSetPassword(ArcHandle, PluginData->Password);
       }*/
 
-            const char* name = SalamanderGeneral->SalPathFindFileName(header.FileName);
+            const char* name = SalamanderGeneral->SalPathFindFileName(header.FileName.c_str());
             BOOL nameHasExt = _tcsrchr(name, '.') != NULL; // ".cvspass" is considered an extension on Windows
 
             int i;
@@ -879,22 +875,22 @@ BOOL CPluginInterfaceForArchiver::UnpackWholeArchive(CSalamanderForOperationsAbs
                         if (!(header.Flags & RHDF_DIRECTORY))
                             op = RAR_TEST;
                         else
-                            SetFileAttributes(TargetName, header.Attr);
+                            SetFileAttributesW(RarPathToWide(TargetName).c_str(), header.Attr);
                     }
                     break;
                 }
             }
 
             //UWA_NEXT:
-            ret = ProcessFile(op, header.FileName);
+            ret = ProcessFile(op, header.FileName.c_str());
             if (op == RAR_TEST)
             {
                 SetFileTime(TargetFile, NULL, NULL, &header.Time);
                 CloseHandle(TargetFile);
                 if (!ret)
-                    DeleteFile(TargetName);
+                    DeleteFileW(RarPathToWide(TargetName).c_str());
                 else
-                    SetFileAttributes(TargetName, header.Attr);
+                    SetFileAttributesW(RarPathToWide(TargetName).c_str(), header.Attr);
             }
             if (Abort)
             {
@@ -1100,18 +1096,31 @@ BOOL CPluginInterfaceForArchiver::ReadHeader(CFileHeader* header)
     {
     case 0:
     {
-        // Not every char representable in ANSI page can be reprsented in OEM page used by RAR files
-        // e.g. the Ellipsis character 0x2026
-        if (headerData.FileNameW[0])
+        const wchar_t* name = headerData.FileNameW;
+        int nameLen = static_cast<int>(wcsnlen(name, _countof(headerData.FileNameW)));
+        std::wstring legacyName;
+        if (nameLen == 0)
         {
-            WideCharToMultiByte(CP_ACP, WC_COMPOSITECHECK, headerData.FileNameW, -1, header->FileName,
-                                sizeof(header->FileName), NULL, NULL);
+            const size_t skipSlash = headerData.FileName[0] == '\\' ? 1 : 0;
+            const char* oemName = headerData.FileName + skipSlash;
+            const int oemLen = static_cast<int>(strnlen(oemName, sizeof(headerData.FileName) - skipSlash));
+            nameLen = MultiByteToWideChar(CP_OEMCP, 0, oemName, oemLen, NULL, 0);
+            if (nameLen == 0)
+                return Error(IDS_BADDATA);
+            legacyName.resize(nameLen);
+            if (MultiByteToWideChar(CP_OEMCP, 0, oemName, oemLen, legacyName.data(), nameLen) != nameLen)
+                return Error(IDS_BADDATA);
+            name = legacyName.c_str();
         }
-        else
-        {
-            lstrcpy(header->FileName, headerData.FileName + (headerData.FileName[0] == '\\' ? 1 : 0));
-            OemToChar(header->FileName, header->FileName);
-        }
+
+        const int nameBytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, name, nameLen,
+                                                  NULL, 0, NULL, NULL);
+        if (nameBytes == 0)
+            return Error(IDS_BADDATA);
+        header->FileName.resize(nameBytes);
+        if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, name, nameLen,
+                                header->FileName.data(), nameBytes, NULL, NULL) != nameBytes)
+            return Error(IDS_BADDATA);
         header->Size = CQuadWord(headerData.UnpSize, headerData.UnpSizeHigh);
         header->CompSize = CQuadWord(headerData.PackSize, headerData.PackSizeHigh);
         FILETIME ft;
@@ -1153,7 +1162,7 @@ BOOL CPluginInterfaceForArchiver::ReadHeader(CFileHeader* header)
     }
 
     case ERAR_END_ARCHIVE:
-        header->FileName[0] = 0;
+        header->FileName.clear();
         break;
 
     case ERAR_BAD_DATA:
@@ -1176,7 +1185,7 @@ BOOL CPluginInterfaceForArchiver::ReadHeader(CFileHeader* header)
     return TRUE;
 }
 
-BOOL CPluginInterfaceForArchiver::ProcessFile(int operation, char* fileName)
+BOOL CPluginInterfaceForArchiver::ProcessFile(int operation, const char* fileName)
 {
     DEBUG_SLOW_CALL_STACK_MESSAGE2("CPluginInterfaceForArchiver::ProcessFile(%d, )", operation);
     int err = 0;
@@ -1495,27 +1504,21 @@ BOOL CPluginInterfaceForArchiver::MakeFilesList(TIndirectArray2<CRARExtractInfo>
     LPCTSTR nextName;
     BOOL isDir;
     CQuadWord size;
-    TCHAR dir[MAX_PATH];
-    LPTSTR addDir;
-    int dirLen;
+    TCHAR dir[SAL_MAX_PATH];
     const CFileData* pFileData;
     int errorOccured;
 
-    lstrcpy(dir, targetDir);
-    addDir = dir + lstrlen(dir);
-    if (*(addDir - 1) != '\\')
-    {
-        *addDir++ = '\\';
-        *addDir = 0;
-    }
-    dirLen = lstrlen(dir);
+    if (strcpy_s(dir, targetDir) != 0 || !SalamanderGeneral->SalPathAddBackslash(dir, _countof(dir)))
+        return Error(IDS_TOOLONGNAME);
+    const size_t dirLen = strlen(dir);
+    char* addDir = dir + dirLen;
 
     ProgressTotal = CQuadWord(0, 0);
     while ((nextName = next(SalamanderGeneral->GetMsgBoxParent(), 1, &isDir, &size, &pFileData, nextParam, &errorOccured)) != NULL)
     {
         if (isDir)
         {
-            if (dirLen + lstrlen(nextName) + 1 >= MAX_PATH)
+            if (dirLen + strlen(nextName) >= _countof(dir))
             {
                 if (PluginData->Silent & SF_LONGNAMES)
                     continue;
@@ -1537,7 +1540,7 @@ BOOL CPluginInterfaceForArchiver::MakeFilesList(TIndirectArray2<CRARExtractInfo>
                                                    &PluginData->Silent, TRUE, &skip, NULL, 0, NULL, NULL) == INVALID_HANDLE_VALUE &&
                 !skip)
                 return FALSE;
-            SetFileAttributes(dir, pFileData->Attr);
+            SetFileAttributesW(RarPathToWide(dir).c_str(), pFileData->Attr);
         }
         else
         {
@@ -1567,15 +1570,12 @@ BOOL CPluginInterfaceForArchiver::DoThisFile(CFileHeader* header, const char* ar
 {
     CALL_STACK_MESSAGE3("CPluginInterfaceForArchiver::DoThisFile(, %s, %s)", arcName,
                         targetDir);
-    char message[MAX_PATH + 32];
-
-    lstrcpy(message, LoadStr(IDS_EXTRACTING));
-    lstrcat(message, header->FileName);
-    Salamander->ProgressDialogAddText(message, TRUE);
+    const std::string message = std::string(LoadStr(IDS_EXTRACTING)) + header->FileName;
+    Salamander->ProgressDialogAddText(message.c_str(), TRUE);
     if (header->Flags & RHDF_SPLITBEFORE)
     {
-        TRACE_I("Skipping file continued from previuous volume: " << header->FileName);
-        if (!(Config.Options & (OP_SKIPCONTINUED | OP_SKITHISFILE)) && ContinuedFileDialog(SalamanderGeneral->GetMsgBoxParent(), header->FileName) != IDOK)
+        TRACE_I("Skipping file continued from previuous volume: " << header->FileName.c_str());
+        if (!(Config.Options & (OP_SKIPCONTINUED | OP_SKITHISFILE)) && ContinuedFileDialog(SalamanderGeneral->GetMsgBoxParent(), header->FileName.c_str()) != IDOK)
             Abort = TRUE;
         return FALSE;
     }
@@ -1585,7 +1585,7 @@ BOOL CPluginInterfaceForArchiver::DoThisFile(CFileHeader* header, const char* ar
             return FALSE;
         if (!(PluginData->Silent & SF_ALLENRYPT))
         {
-            switch (PasswordDialog(SalamanderGeneral->GetMsgBoxParent(), header->FileName, PluginData->Password, 0))
+            switch (PasswordDialog(SalamanderGeneral->GetMsgBoxParent(), header->FileName.c_str(), PluginData->Password, 0))
             {
             case IDALL:
                 PluginData->Silent |= SF_ALLENRYPT;
@@ -1602,13 +1602,13 @@ BOOL CPluginInterfaceForArchiver::DoThisFile(CFileHeader* header, const char* ar
         }
         RARSetPassword(ArcHandle, PluginData->Password);
     }
-    strncpy_s(TargetName, targetDir, _TRUNCATE);
-    if (!SalamanderGeneral->SalPathAppend(TargetName, header->FileName + RootLen, MAX_PATH))
+    if (strcpy_s(TargetName, targetDir) != 0 ||
+        !SalamanderGeneral->SalPathAppend(TargetName, header->FileName.c_str() + RootLen, _countof(TargetName)))
     {
         TargetName[0] = 0;
         if (PluginData->Silent & SF_LONGNAMES)
             return FALSE;
-        switch (SalamanderGeneral->DialogError(SalamanderGeneral->GetMsgBoxParent(), BUTTONS_SKIPCANCEL, header->FileName, LoadStr(IDS_TOOLONGNAME), NULL))
+        switch (SalamanderGeneral->DialogError(SalamanderGeneral->GetMsgBoxParent(), BUTTONS_SKIPCANCEL, header->FileName.c_str(), LoadStr(IDS_TOOLONGNAME), NULL))
         {
         case DIALOG_SKIPALL:
             PluginData->Silent |= SF_LONGNAMES;
@@ -1620,9 +1620,10 @@ BOOL CPluginInterfaceForArchiver::DoThisFile(CFileHeader* header, const char* ar
             return FALSE;
         }
     }
-    char nameInArc[MAX_PATH + MAX_PATH];
-    lstrcpy(nameInArc, arcName);
-    SalamanderGeneral->SalPathAppend(nameInArc, header->FileName, MAX_PATH + MAX_PATH);
+    const char* entryName = header->FileName.c_str();
+    if (*entryName == '\\')
+        ++entryName;
+    const std::string nameInArc = std::string(arcName) + '\\' + entryName;
     char buf[100];
     GetInfo(buf, &header->Time, header->Size);
     DestroyIllegalChars(TargetName + 2);
@@ -1634,7 +1635,7 @@ BOOL CPluginInterfaceForArchiver::DoThisFile(CFileHeader* header, const char* ar
         q += CQuadWord(0, 0x80000000);
     TargetFile = SalamanderSafeFile->SafeFileCreate(TargetName, GENERIC_WRITE, FILE_SHARE_READ,
                                                     header->Attr & ~FILE_ATTRIBUTE_READONLY | FILE_FLAG_SEQUENTIAL_SCAN, (header->Flags & RHDF_DIRECTORY) != 0,
-                                                    SalamanderGeneral->GetMsgBoxParent(), nameInArc, buf, &PluginData->Silent, TRUE, &skip, NULL, 0,
+                                                    SalamanderGeneral->GetMsgBoxParent(), nameInArc.c_str(), buf, &PluginData->Silent, TRUE, &skip, NULL, 0,
                                                     allocate ? &q : NULL, NULL);
     if (skip)
     {
@@ -1751,14 +1752,14 @@ BOOL CPluginInterfaceForArchiver::UnpackWholeArchiveCalculateProgress(TIndirectA
         {
             CFileHeader header;
             CFileData fileData = {0};
-            while ((ret = ReadHeader(&header)) != 0 && *header.FileName)
+            while ((ret = ReadHeader(&header)) != 0 && !header.FileName.empty())
             {
                 if (header.Flags & RHDF_SPLITBEFORE)
                 {
                     NotWholeArchListed = TRUE;
                     break;
                 }
-                const char* name = SalamanderGeneral->SalPathFindFileName(header.FileName);
+                const char* name = SalamanderGeneral->SalPathFindFileName(header.FileName.c_str());
                 BOOL nameHasExt = _tcsrchr(name, '.') != NULL; // ".cvspass" is considered an extension on Windows
                 int i;
                 for (i = 0; i < masks.Count; i++)
@@ -1769,7 +1770,7 @@ BOOL CPluginInterfaceForArchiver::UnpackWholeArchiveCalculateProgress(TIndirectA
                         break;
                     }
                 }
-                if (!ProcessFile(RAR_SKIP, header.FileName))
+                if (!ProcessFile(RAR_SKIP, header.FileName.c_str()))
                 {
                     if (Abort)
                         ret = FALSE;
