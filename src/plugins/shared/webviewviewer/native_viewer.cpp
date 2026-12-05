@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Store WebView viewer settings and data inside the active profile. | Prevent direct HKCU preferences and browser state from crossing named profiles. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-11-28 | Navigate local PDFs with a file URL. | WebView2's virtual-host folder mapping fails to open the reported PDF. | https://github.com/KRtkovo-eu-AI/salamander/issues/884 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Track document Find open/close messages for Escape. | Keep the first Escape on the Find bar and close the viewer only after it is closed. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Fix return statements in shared Find-message handling. | Handle open and close actions in the void message dispatcher. | | openrouter/openai/gpt-6-luna-pro |
@@ -216,8 +217,35 @@ CreateWebView2EnvironmentFn GetCreateWebView2Environment()
 constexpr const wchar_t* kViewerSettingsKey = L"Software\\Open Samandarin\\ViewerFrame";
 constexpr const wchar_t* kLegacyViewerSettingsKey = L"Software\\Open Salamander\\ViewerFrame";
 
+bool HasProfileScopedStorage()
+{
+    SetLastError(ERROR_SUCCESS);
+    DWORD required = GetEnvironmentVariableW(L"OPEN_SAMANDARIN_PROFILE_DIR", nullptr, 0);
+    return required != 0 || GetLastError() != ERROR_ENVVAR_NOT_FOUND;
+}
+
+std::wstring ProfileViewerSettingsFile()
+{
+    DWORD required = GetEnvironmentVariableW(L"OPEN_SAMANDARIN_PROFILE_DIR", nullptr, 0);
+    if (required == 0)
+        return L"";
+    std::vector<wchar_t> profileDirectory(required);
+    DWORD copied = GetEnvironmentVariableW(L"OPEN_SAMANDARIN_PROFILE_DIR", &profileDirectory[0], required);
+    if (copied == 0 || copied >= required)
+        return L"";
+    std::wstring path(&profileDirectory[0], copied);
+    if (!path.empty() && path.back() != L'\\')
+        path.push_back(L'\\');
+    path += L"viewer-frame.ini";
+    if (path.size() >= MAX_PATH && path.rfind(L"\\\\?\\", 0) != 0)
+        path = path.rfind(L"\\\\", 0) == 0 ? L"\\\\?\\UNC\\" + path.substr(2) : L"\\\\?\\" + path;
+    return path;
+}
+
 void EnsureViewerSettingsKey()
 {
+    if (HasProfileScopedStorage())
+        return;
     HKEY current = nullptr;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, kViewerSettingsKey, 0, KEY_READ, &current) == ERROR_SUCCESS)
     {
@@ -242,6 +270,27 @@ void EnsureViewerSettingsKey()
 
 std::wstring ViewerUserDataFolder()
 {
+    SetLastError(ERROR_SUCCESS);
+    DWORD profileChars = GetEnvironmentVariableW(L"OPEN_SAMANDARIN_PROFILE_DIR", nullptr, 0);
+    if (profileChars != 0 || GetLastError() != ERROR_ENVVAR_NOT_FOUND)
+    {
+        if (profileChars == 0)
+            return L"";
+        std::vector<wchar_t> profileDirectory(profileChars);
+        DWORD copied = GetEnvironmentVariableW(L"OPEN_SAMANDARIN_PROFILE_DIR", &profileDirectory[0], profileChars);
+        if (copied != 0 && copied < profileChars)
+        {
+            std::wstring folder(&profileDirectory[0], copied);
+            if (!folder.empty() && folder.back() != L'\\')
+                folder.push_back(L'\\');
+            folder += L"WebView2";
+            if (folder.size() >= MAX_PATH && folder.rfind(L"\\\\?\\", 0) != 0)
+                folder = folder.rfind(L"\\\\", 0) == 0 ? L"\\\\?\\UNC\\" + folder.substr(2) : L"\\\\?\\" + folder;
+            return folder;
+        }
+        return L"";
+    }
+
     PWSTR appData = nullptr;
     if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &appData)))
         return L"";
@@ -260,6 +309,20 @@ std::wstring ViewerUserDataFolder()
 
 DWORD ReadViewerSetting(const wchar_t* name, DWORD fallback)
 {
+    const std::wstring profileFile = ProfileViewerSettingsFile();
+    if (HasProfileScopedStorage())
+    {
+        if (profileFile.empty())
+            return fallback;
+        wchar_t valueText[32];
+        DWORD read = GetPrivateProfileStringW(L"ViewerFrame", name, L"", valueText,
+                                              static_cast<DWORD>(_countof(valueText)), profileFile.c_str());
+        if (read == 0)
+            return fallback;
+        wchar_t* end = nullptr;
+        unsigned long value = wcstoul(valueText, &end, 10);
+        return end != valueText && *end == 0 ? static_cast<DWORD>(value) : fallback;
+    }
     EnsureViewerSettingsKey();
     DWORD value = fallback;
     DWORD size = sizeof(value);
@@ -271,6 +334,16 @@ DWORD ReadViewerSetting(const wchar_t* name, DWORD fallback)
 
 void WriteViewerSetting(const wchar_t* name, DWORD value)
 {
+    const std::wstring profileFile = ProfileViewerSettingsFile();
+    if (HasProfileScopedStorage())
+    {
+        if (profileFile.empty())
+            return;
+        wchar_t valueText[32];
+        _snwprintf_s(valueText, _TRUNCATE, L"%lu", value);
+        WritePrivateProfileStringW(L"ViewerFrame", name, valueText, profileFile.c_str());
+        return;
+    }
     EnsureViewerSettingsKey();
     HKEY key = nullptr;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, kViewerSettingsKey, 0, nullptr, 0, KEY_SET_VALUE,
@@ -283,6 +356,21 @@ void WriteViewerSetting(const wchar_t* name, DWORD value)
 
 std::wstring ReadViewerSettingString(const wchar_t* name)
 {
+    const std::wstring profileFile = ProfileViewerSettingsFile();
+    if (HasProfileScopedStorage())
+    {
+        if (profileFile.empty())
+            return {};
+        std::vector<wchar_t> value(512);
+        for (;;)
+        {
+            DWORD read = GetPrivateProfileStringW(L"ViewerFrame", name, L"", &value[0],
+                                                  static_cast<DWORD>(value.size()), profileFile.c_str());
+            if (read < value.size() - 1 || value.size() >= 32768)
+                return std::wstring(&value[0], read);
+            value.resize(value.size() * 2);
+        }
+    }
     EnsureViewerSettingsKey();
     DWORD size = 0;
     if (name == nullptr ||
@@ -303,6 +391,9 @@ std::wstring ReadViewerSettingString(const wchar_t* name)
 
 bool WriteViewerSettingString(const wchar_t* name, const std::wstring& value)
 {
+    const std::wstring profileFile = ProfileViewerSettingsFile();
+    if (HasProfileScopedStorage())
+        return !profileFile.empty() && WritePrivateProfileStringW(L"ViewerFrame", name, value.c_str(), profileFile.c_str()) != FALSE;
     EnsureViewerSettingsKey();
     HKEY key = nullptr;
     if (name == nullptr ||

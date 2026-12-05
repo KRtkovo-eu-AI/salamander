@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Hide named-profile instances from the legacy activation list. | Prevent older clients from routing panel paths to another isolated configuration. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 
 #pragma once
 
@@ -145,6 +148,7 @@ public:
     // v seznamu procesu dohleda nas a nastavi 'ProcessState' a 'HMainWindow'; vraci TRUE v pripade uspechu, jinak FALSE
     // pokud je 'timeouted' ruzny od NULL, nastavi zda k neuspechu vedl timeout pri cekani na sdilenou pamet
     BOOL SetProcessState(DWORD processState, HWND hMainWindow, BOOL* timeouted = NULL);
+    BOOL RemoveCurrentProcessFromLegacyList();
 
 protected:
     // projde seznam procesu a vytridi neexistujici polozky

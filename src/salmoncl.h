@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Carry the active profile through crash-recovery restarts. | A restart requested in the crash reporter must reopen the profile that crashed. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 
 #pragma once
 
@@ -30,7 +33,7 @@
 #else
 #define SALMON_SHARED_MEMORY_VERSION_PLATFORM 0x00000000
 #endif
-#define SALMON_SHARED_MEMORY_VERSION (SALMON_SHARED_MEMORY_VERSION_PLATFORM | 5)
+#define SALMON_SHARED_MEMORY_VERSION (SALMON_SHARED_MEMORY_VERSION_PLATFORM | 6)
 
 #pragma pack(push)
 #pragma pack(4)
@@ -52,6 +55,7 @@ struct CSalmonSharedMemory
     BOOL UseWindowsDarkMode; // set by Salamander; TRUE when the host is currently rendering dark UI
     COLORREF DarkModeText;   // set by Salamander; current readable dark-mode text color for Salmon dialogs
     COLORREF DarkModeBk;     // set by Salamander; current dark-mode background color for Salmon dialogs
+    wchar_t ProfileId[40];   // set by Salamander; selected profile ID for a crash-recovery restart
 
     // pass EXCEPTION_POINTERS piece by piece; set before setting the Fire event
     EXCEPTION_RECORD ExceptionRecord;
@@ -64,6 +68,7 @@ struct CSalmonSharedMemory
 
 BOOL SalmonInit();
 void SalmonSetSLG(const char* slgName); // sets the language in salmon
+void SalmonSetProfileId(const wchar_t* profileId);
 void SalmonCheckBugs();
 
 // stores the exception info in shared memory and asks Salmon to create a minidump; then waits for it to finish

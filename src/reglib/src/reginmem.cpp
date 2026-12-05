@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Serialize memory registries to caller-owned handles. | Support atomic profile writes through wide Win32 paths without changing the registry ABI. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 
 #include "precomp.h"
 
@@ -117,6 +120,7 @@ namespace RegLib
 
         virtual void WINAPI Release();
         virtual BOOL WINAPI Dump(LPCTSTR fileName, LPCTSTR clearKeyName);
+        BOOL DumpToHandle(HANDLE hFile, LPCTSTR clearKeyName);
 
     private:
         CRootKey RootKey;
@@ -686,34 +690,43 @@ namespace RegLib
 
         if (INVALID_HANDLE_VALUE != hFile)
         {
-            TCHAR s[10 * REG_MAX_KEY_NAME_LEN];
-            DWORD size, nBytesWritten;
-#ifdef _UNICODE
-            static LPCWSTR hdr = L"\xFEFFWindows Registry Editor Version 5.00\r\n";
-#else
-            static LPCSTR hdr = "REGEDIT4\r\n";
-#endif
-
-            size = (DWORD)(_tcslen(hdr) * sizeof(TCHAR));
-            BOOL ret = WriteFile(hFile, hdr, size, &nBytesWritten, NULL) && (size == nBytesWritten);
-            if (clearKeyName != NULL && ret)
-            {
-                _sntprintf(s, SizeOf(s), _T("\r\n[-%s]\r\n"), clearKeyName);
-                s[SizeOf(s) - 1] = 0;
-                size = (DWORD)(_tcslen(s) * sizeof(TCHAR));
-                ret = WriteFile(hFile, s, size, &nBytesWritten, NULL) && (size == nBytesWritten);
-            }
-            if (ret)
-            {
-                s[0] = '\r';
-                s[1] = '\n';
-                s[2] = '[';
-                ret &= RootKey.Dump(hFile, s, s + 3, SizeOf(s) - 3);
-            }
+            BOOL ret = DumpToHandle(hFile, clearKeyName);
             CloseHandle(hFile);
             return ret;
         }
         return FALSE;
+    }
+
+    BOOL CMemoryRegistry::DumpToHandle(HANDLE hFile, LPCTSTR clearKeyName)
+    {
+        if (hFile == NULL || hFile == INVALID_HANDLE_VALUE)
+            return FALSE;
+
+        TCHAR s[10 * REG_MAX_KEY_NAME_LEN];
+        DWORD size, nBytesWritten;
+#ifdef _UNICODE
+        static LPCWSTR hdr = L"\xFEFFWindows Registry Editor Version 5.00\r\n";
+#else
+        static LPCSTR hdr = "REGEDIT4\r\n";
+#endif
+
+        size = (DWORD)(_tcslen(hdr) * sizeof(TCHAR));
+        BOOL ret = WriteFile(hFile, hdr, size, &nBytesWritten, NULL) && (size == nBytesWritten);
+        if (clearKeyName != NULL && ret)
+        {
+            _sntprintf(s, SizeOf(s), _T("\r\n[-%s]\r\n"), clearKeyName);
+            s[SizeOf(s) - 1] = 0;
+            size = (DWORD)(_tcslen(s) * sizeof(TCHAR));
+            ret = WriteFile(hFile, s, size, &nBytesWritten, NULL) && (size == nBytesWritten);
+        }
+        if (ret)
+        {
+            s[0] = '\r';
+            s[1] = '\n';
+            s[2] = '[';
+            ret &= RootKey.Dump(hFile, s, s + 3, SizeOf(s) - 3);
+        }
+        return ret;
     }
 
     BOOL CMemoryRegistry::ClearKey(HKEY key)
@@ -1137,4 +1150,11 @@ BOOL StrEndsWith(LPCTSTR txt, LPCTSTR pattern, size_t patternLen)
 CSalamanderRegistryExAbstract* REG_MemRegistryFactory()
 {
     return new RegLib::CMemoryRegistry();
+}
+
+BOOL REG_MemRegistryDumpToHandle(CSalamanderRegistryExAbstract* registry, HANDLE file, LPCTSTR clearKeyName)
+{
+    if (registry == NULL)
+        return FALSE;
+    return static_cast<RegLib::CMemoryRegistry*>(registry)->DumpToHandle(file, clearKeyName);
 }

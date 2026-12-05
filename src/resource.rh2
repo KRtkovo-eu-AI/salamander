@@ -1,3 +1,5 @@
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Reserve the named-profile manager command identifier. | Expose profile management from the Options menu. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-02 | Reserve the Extensions menu identifier. | The menu bar can build that popup separately from Plugins. | | Grok 4.7 |
 // | 2026-11-28 | Reserve project-workspace tab commands. | Expose setting the root, toggling its navigation restriction, and clearing the workspace. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Remove the standalone ZIP recovery command ID. | Keep only existing ZIP commands. | | GPT-6.1 Sol (Codex) |
@@ -258,6 +260,7 @@
 #define CM_TOGGLEHIDDENFILES   853
 #define CM_TOGGLEEXTENSION     854
 
+// | 2026-12-05 | Reserve the named-profile manager command. | Expose profile management separately from configuration import/export. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 #define CM_EXPORTCONFIG        855
 
 #define CM_TASKLIST            856
@@ -311,6 +314,7 @@
 
 #define CM_IMPORTCONFIG        934
 #define CM_DETACHPANELS        935
+#define CM_MANAGEPROFILES      936
 
 #define CM_NEWTAB              1100
 #define CM_CLOSETAB            1101

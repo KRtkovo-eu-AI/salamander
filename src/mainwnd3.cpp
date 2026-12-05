@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Receive profile-scoped activation requests. | Route panel arguments only to the matching named-profile window. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Reflow panel windows after tab-bar height changes. | Keep tabs, tree headers and panels aligned with the configured height. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Replace the primary-tab flag glyph with the Salamander hand icon. | Use the existing artwork in both appearance schemes. | | openai/gpt-6-luna-pro |
 // | 2026-12-02 | Move the Backspace menu shortcut and add Extensions. | Go To follows the Keyboard setting, and Extensions mirrors the Salamatrix Change Drive menu. | | Grok 4.7 |
@@ -4889,6 +4890,11 @@ CMainWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
     // pointer step, so keep them on this small, allocation-free path.
     switch (uMsg)
     {
+    case WM_COPYDATA:
+        if (ReceiveProfileActivation(HWindow, reinterpret_cast<HWND>(wParam),
+                                     reinterpret_cast<const COPYDATASTRUCT*>(lParam)))
+            return TRUE;
+        return CWindow::WindowProc(uMsg, wParam, lParam);
 #ifdef SAM_UAC_THIN_COPY_TEST
     case thinMainForegroundHandoffMessage:
         return ThinMainForegroundHandoff(HWindow, reinterpret_cast<HWND>(wParam), static_cast<ULONG_PTR>(lParam));
@@ -7452,6 +7458,13 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
 
         case CM_IMPORTCONFIG:
         {
+            if (ProfileCatalog.IsActiveProfileSelected() && !ProfileCatalog.IsActiveProfileLegacy())
+            {
+                SalMessageBox(HWindow, LoadStr(IDS_PROFILE_LEGACY_IMPORT_ONLY), LoadStr(IDS_INFOTITLE),
+                              MB_OK | MB_ICONINFORMATION);
+                return 0;
+            }
+
             // Open Manage Configurations dialog
             CManageConfigsDialog dlg(HWindow);
             dlg.DeleteConfigurations = NULL; // no deletion from running app
@@ -7667,6 +7680,49 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
                 {
                     SalMessageBox(HWindow, LoadStr(IDS_MCD_RESTARTMSG),
                                   LoadStr(IDS_INFOTITLE), MB_OK | MB_ICONINFORMATION);
+                }
+            }
+            return 0;
+        }
+
+        case CM_MANAGEPROFILES:
+        {
+            CProfilesDialog dlg(HWindow, FALSE);
+            if (dlg.Execute() == IDOK && !IsEqualGUID(dlg.SelectedProfileId, ProfileCatalog.GetActiveProfileId()))
+            {
+                wchar_t profileId[40];
+                if (StringFromGUID2(dlg.SelectedProfileId, profileId, (int)SizeOf(profileId)) != 0)
+                {
+                    std::vector<wchar_t> executable(512);
+                    DWORD length = 0;
+                    for (;;)
+                    {
+                        length = GetModuleFileNameW(NULL, &executable[0], (DWORD)executable.size());
+                        if (length == 0 || length < executable.size() - 1)
+                            break;
+                        if (executable.size() >= 32768)
+                        {
+                            length = 0;
+                            break;
+                        }
+                        executable.resize(executable.size() * 2);
+                    }
+                    if (length != 0)
+                    {
+                        std::wstring parameters = L"-profile-id ";
+                        parameters += profileId;
+                        SHELLEXECUTEINFOW execute;
+                        ZeroMemory(&execute, sizeof(execute));
+                        execute.cbSize = sizeof(execute);
+                        execute.fMask = SEE_MASK_FLAG_NO_UI;
+                        execute.hwnd = HWindow;
+                        execute.lpFile = &executable[0];
+                        execute.lpParameters = parameters.c_str();
+                        execute.nShow = SW_SHOWNORMAL;
+                        if (!ShellExecuteExW(&execute))
+                            SalMessageBox(HWindow, LoadStr(IDS_PROFILE_LOCKED), LoadStr(IDS_ERRORTITLE),
+                                          MB_OK | MB_ICONEXCLAMATION);
+                    }
                 }
             }
             return 0;
