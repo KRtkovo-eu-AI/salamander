@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-05 | Track group-button drags, explicit drop placements and overflow scrolling. | Keep group joins distinct from insertion beside a button, including on long strips. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Share strip hit testing across drag sources. | Resolve drag targets before editing the tab model. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Add a dedicated group-chip arrow button. | Open the group tab menu without toggling its collapsed state. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Support stackable-tab group chips in the tab strip. | Render collapsible group headers and route chip clicks. | | openai/gpt-6-luna-pro |
@@ -20,6 +21,13 @@
 
 class CMainWindow;
 enum CPanelSide;
+
+struct STabStripDropTarget
+{
+    enum class Placement { Before, After, IntoGroup };
+    int Index = -1;
+    Placement Position = Placement::Before;
+};
 
 class CTabWindow : public CWindow
 {
@@ -47,9 +55,9 @@ public:
     void ClearTabColor(int index);
 
     bool IsPointOverStrip(POINT screenPt) const;
-    bool ComputeExternalDropTarget(POINT screenPt, int& targetIndex, int& markItem, DWORD& markFlags) const;
-    void ShowExternalDropIndicator(int markItem, DWORD markFlags);
-    void HideExternalDropIndicator();
+    STabStripDropTarget ComputeExternalDropTarget(POINT screenPt, bool allowGroupJoin) const;
+    void UpdateExternalDragFeedback(const STabStripDropTarget& target, POINT screenPt);
+    void ClearExternalDragFeedback();
 
     CPanelSide GetSide() const { return Side; }
 
@@ -60,9 +68,6 @@ public:
 
     // Sentinel lParam identifying a group chip item (never a real panel ptr).
     static constexpr LPARAM GroupChipParam = (LPARAM)-2;
-    // Stackable-tab group chips: a chip is a tab item whose lParam is
-    // GroupChipParam. Chips are resolved to a group by their display order
-    // (the Nth chip item corresponds to the Nth non-default group).
     bool IsChipIndex(int index) const;
     // Translate a tab-control display hit index to a model tab index, or -1 for
     // chips / the new-tab button / out-of-range.
@@ -90,10 +95,13 @@ private:
     void UpdateDragTracking(const POINT& pt);
     void FinishDragTracking(const POINT& pt);
     void CancelDragTracking();
-    void SetInsertMark(int item, DWORD flags);
+    void SetInsertMark(const STabStripDropTarget& target);
     void ClearInsertMark();
     void UpdateInsertMarkRect();
     void PaintDragIndicator(HDC hdc) const;
+    HWND FindDragOverflowButton(POINT screenPt, int& direction) const;
+    void ScrollDragOverflow();
+    void StopDragScroll();
     void InvalidateTab(int index);
     void ExpandSelectedTabRect(RECT& rect) const;
     bool HandleMouseWheel(WPARAM wParam);
@@ -133,10 +141,11 @@ private:
     POINT DragStartPoint;
     int DragSourceModelIndex;
     ULONGLONG DragSourceTabId;
-    int DragInsertMarkItem;
-    DWORD DragInsertMarkFlags;
+    GUID DragSourceGroupId = {};
+    STabStripDropTarget DragInsertMark;
     RECT DragIndicatorRect;
     bool DragIndicatorVisible;
+    bool DragScrollTimerActive = false;
 
     int LastClickedIndex;
     bool LastClickWasSelected;

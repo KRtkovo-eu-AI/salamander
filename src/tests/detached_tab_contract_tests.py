@@ -1,5 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Open Salamander Authors
+# SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
+# | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-05 | Guard detachment after resolving live strip targets. | A prior insertion slot must not override a drop outside the application. | | openrouter/openai/gpt-6.2-sol-pro |
 
 from pathlib import Path
 
@@ -305,8 +308,8 @@ def main() -> None:
     require(mainwnd3, "case WM_USER_PANELTAB_CONTEXTCOMMAND:",
             "tab context command deferred beyond NM_RCLICK")
     require_before(mainwnd3,
-                   "if (!insideSalamander && index > 0 && panel != NULL && !panel->IsTabLocked())",
-                   "bool hadStoredTarget = usesCrossDragState",
+                   "if (!IsPointInPanelTabDragWindow(screenPt))\n        return DetachPanelTab(panel, &screenPt)",
+                   "usesCrossDragState ? PanelTabCrossDragStoredInsertIndex : -1",
                    "current outside drop overrides a previously visited opposite tab bar")
 
     detached_guard_start = mainwnd3.find("if (IsDetachedTabActive())")

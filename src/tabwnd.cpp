@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-05 | Drag group buttons, scroll over overflow arrows, and distinguish join/insertion feedback. | Reach any position in either strip while dropping into a group only over the button body. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Mark group buttons with a stack icon and recognize exact drop hits. | Distinguish groups in the strip and drop onto the intended group or standalone slot. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Clarify group-chip activation. | A chip opens its remembered member without expanding the strip. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Draw and handle the group-chip arrow sub-button. | Open group members without toggling the chip, including custom-height tabs. | | openai/gpt-6-luna-pro |
@@ -31,29 +32,8 @@
 #include "darkmode.h"
 #include "svg.h"
 
-#ifndef TCM_SETINSERTMARK
-#define TCM_SETINSERTMARK (TCM_FIRST + 44)
-#endif
-
 #ifndef TCM_SETCURFOCUS
 #define TCM_SETCURFOCUS (TCM_FIRST + 48)
-#endif
-
-#ifndef TCINSERTMARK
-typedef struct tagTCINSERTMARK
-{
-    UINT cbSize;
-    DWORD dwFlags;
-    int iItem;
-} TCINSERTMARK, *PTCINSERTMARK;
-#endif
-
-#ifndef TCIMF_BEFORE
-#define TCIMF_BEFORE 0x0000
-#endif
-
-#ifndef TCIMF_AFTER
-#define TCIMF_AFTER 0x0001
 #endif
 
 #ifndef TCIS_BUTTONPRESSED
@@ -78,6 +58,19 @@ namespace
     const wchar_t kEllipsisText[] = L"...";
     constexpr int kGroupIconSizeDip = 14;
     constexpr int kGroupIconGapDip = 4;
+    constexpr int kGroupDropEdgeDip = 6;
+
+    STabStripDropTarget::Placement GetTabHitDropPlacement(int index, const RECT& rect, int x, bool allowJoin, int edgeWidth)
+    {
+        using Placement = STabStripDropTarget::Placement;
+        if (index == 0)
+            return Placement::After; // the primary tab stays first
+        const int width = rect.right - rect.left;
+        const int edge = min(edgeWidth, width / 4);
+        if (allowJoin && x >= rect.left + edge && x < rect.right - edge)
+            return Placement::IntoGroup;
+        return x < rect.left + width / 2 ? Placement::Before : Placement::After;
+    }
 
     COLORREF BlendColor(COLORREF from, COLORREF to, int weight)
     {
@@ -268,9 +261,11 @@ static char g_TabTipText[MAX_PATH] = "";
 static bool g_TabTipClassRegistered = false;
 static const UINT_PTR kTabTipTimerId = 1001;
 static const UINT_PTR kEnsureVisibleTimerId = 1002;
+static const UINT_PTR kDragScrollTimerId = 1003;
 static const int kTabTipDelayMs = 500;
 static const int kEnsureVisibleTimerDelayMs = 50;
 static const int kEnsureVisibleTimerMaxRetries = 20;
+static const int kDragScrollDelayMs = 180;
 static const UINT WM_USER_ENSURE_SELECTED_TAB_VISIBLE = WM_APP + 321;
 
 
@@ -329,8 +324,6 @@ CTabWindow::CTabWindow(CMainWindow* mainWindow, CPanelSide side)
     DragStartPoint.y = 0;
     DragSourceModelIndex = -1;
     DragSourceTabId = 0;
-    DragInsertMarkItem = -1;
-    DragInsertMarkFlags = 0;
     SetRectEmpty(&DragIndicatorRect);
     DragIndicatorVisible = false;
     LastClickedIndex = -1;
@@ -414,6 +407,7 @@ void CTabWindow::DestroyWindow()
     CALL_STACK_MESSAGE_NONE
     KillTimer(HWindow, kTabTipTimerId);
     KillTimer(HWindow, kEnsureVisibleTimerId);
+    StopDragScroll();
     HideTabToolTip();
     if (HTabTipWnd != NULL)
     {
@@ -895,6 +889,11 @@ bool CTabWindow::EnsureSelectedTabVisible()
 
     if (IsSelectedTabInView())
         return true;
+
+    // Ensuring selection can scroll the active tab back into view or grab
+    // capture by simulating an arrow click. Neither is wanted during a drag.
+    if (DragTracking || (MainWindow != NULL && MainWindow->IsPanelTabDragActive()))
+        return false;
 
     HWND upDown = FindWindowEx(HWindow, NULL, UPDOWN_CLASS, NULL);
     if (upDown == NULL || !IsWindowVisible(upDown) || !IsWindowEnabled(upDown))
@@ -1498,7 +1497,7 @@ bool CTabWindow::IsReorderableIndex(int index) const
     if (IsNewTabButtonIndex(index))
         return false;
     if (IsChipIndex(index))
-        return false; // group chips are drop targets, never drag sources
+        return false; // group buttons use their own press and drag path
     if (GetTabCount() <= 1)
         return false;
     TCITEMW item;
@@ -1519,14 +1518,17 @@ bool CTabWindow::IsReorderableIndex(int index) const
 void CTabWindow::StartDragTracking(int index, const POINT& pt)
 {
     CALL_STACK_MESSAGE_NONE
-    const int modelIndex = GetModelHitIndex(index);
-    CFilesWindow* panel = MainWindow != NULL ? MainWindow->GetPanelTabAt(Side, modelIndex) : NULL;
-    if (panel == NULL || HWindow == NULL)
+    if (MainWindow == NULL || HWindow == NULL)
+        return;
+    const GUID groupId = MainWindow->GetPanelTabGroupIdAt(Side, index);
+    const int modelIndex = GetModelHitIndex(index); // -1 for a group button
+    CFilesWindow* panel = MainWindow->GetPanelTabAt(Side, modelIndex);
+    if (panel == NULL && IsEqualGUID(groupId, GUID{}))
         return;
 
     // Capture the press so the first move still reaches the strip even if the
     // pointer has already left it when the drag threshold is crossed.
-    const ULONGLONG tabId = panel->GetPanelTabId();
+    const ULONGLONG tabId = panel != NULL ? panel->GetPanelTabId() : 0;
     SetCapture(HWindow);
     if (GetCapture() != HWindow)
         return;
@@ -1534,6 +1536,7 @@ void CTabWindow::StartDragTracking(int index, const POINT& pt)
     Dragging = false;
     DragSourceModelIndex = modelIndex;
     DragSourceTabId = tabId;
+    DragSourceGroupId = groupId;
     DragStartPoint = pt;
     ClearInsertMark();
 }
@@ -1568,13 +1571,7 @@ void CTabWindow::UpdateDragTracking(const POINT& pt)
         Dragging = true;
         MainWindow->OnPanelTabDragStarted(Side, DragSourceModelIndex);
     }
-    int targetIndex, markItem;
-    DWORD markFlags;
-    if (!MainWindow->OnPanelTabDragUpdated(Side, DragSourceModelIndex, screenPt) &&
-        IsPointOverStrip(screenPt) && ComputeExternalDropTarget(screenPt, targetIndex, markItem, markFlags))
-        SetInsertMark(markItem, markFlags);
-    else
-        ClearInsertMark();
+    MainWindow->OnPanelTabDragUpdated(Side, DragSourceModelIndex, screenPt);
 }
 
 void CTabWindow::FinishDragTracking(const POINT& pt)
@@ -1586,26 +1583,39 @@ void CTabWindow::FinishDragTracking(const POINT& pt)
     const bool wasDragging = Dragging;
     const int sourceModelIndex = DragSourceModelIndex;
     const ULONGLONG sourceTabId = DragSourceTabId;
+    const GUID sourceGroupId = DragSourceGroupId;
     // Releasing capture sends WM_CAPTURECHANGED synchronously. Stop tracking
     // first so the notification cannot cancel the pending drop.
     DragTracking = false;
     Dragging = false;
     DragSourceModelIndex = -1;
     DragSourceTabId = 0;
+    DragSourceGroupId = GUID{};
     if (HWindow != NULL && GetCapture() == HWindow)
         ReleaseCapture();
     ClearInsertMark();
 
-    if (wasDragging && MainWindow != NULL)
+    if (MainWindow == NULL || HWindow == NULL)
+        return;
+    if (wasDragging)
     {
-        CFilesWindow* panel = MainWindow->GetPanelTabAt(Side, sourceModelIndex);
-        if (panel != NULL && panel->GetPanelTabId() == sourceTabId && HWindow != NULL)
+        POINT screenPt = pt;
+        ClientToScreen(HWindow, &screenPt);
+        if (!IsEqualGUID(sourceGroupId, GUID{}))
+            MainWindow->TryCompletePanelTabGroupDrag(Side, sourceGroupId, screenPt);
+        else
         {
-            POINT screenPt = pt;
-            ClientToScreen(HWindow, &screenPt);
-            MainWindow->TryCompletePanelTabDrag(Side, sourceModelIndex, screenPt);
+            CFilesWindow* panel = MainWindow->GetPanelTabAt(Side, sourceModelIndex);
+            if (panel != NULL && panel->GetPanelTabId() == sourceTabId)
+                MainWindow->TryCompletePanelTabDrag(Side, sourceModelIndex, screenPt);
         }
         MainWindow->CancelPanelTabDrag();
+    }
+    else if (!IsEqualGUID(sourceGroupId, GUID{}))
+    {
+        const int hit = HitTest(pt);
+        if (IsEqualGUID(MainWindow->GetPanelTabGroupIdAt(Side, hit), sourceGroupId))
+            MainWindow->OnPanelTabGroupChipClicked(Side, hit);
     }
 }
 
@@ -1620,6 +1630,7 @@ void CTabWindow::CancelDragTracking()
     Dragging = false;
     DragSourceModelIndex = -1;
     DragSourceTabId = 0;
+    DragSourceGroupId = GUID{};
     if (HWindow != NULL && GetCapture() == HWindow)
         ReleaseCapture();
     ClearInsertMark();
@@ -1628,52 +1639,16 @@ void CTabWindow::CancelDragTracking()
         MainWindow->CancelPanelTabDrag();
 }
 
-void CTabWindow::SetInsertMark(int item, DWORD flags)
+void CTabWindow::SetInsertMark(const STabStripDropTarget& target)
 {
     CALL_STACK_MESSAGE_NONE
-    if (DragInsertMarkItem == item && DragInsertMarkFlags == flags)
-    {
-        UpdateInsertMarkRect();
-        return;
-    }
-
-    DragInsertMarkItem = item;
-    DragInsertMarkFlags = flags;
-
-    if (HWindow != NULL)
-    {
-        TCINSERTMARK mark;
-        mark.cbSize = sizeof(mark);
-        mark.dwFlags = flags;
-        mark.iItem = item;
-        SendMessage(HWindow, TCM_SETINSERTMARK, 0, (LPARAM)&mark);
-    }
-
+    DragInsertMark = target;
     UpdateInsertMarkRect();
 }
 
 void CTabWindow::ClearInsertMark()
 {
-    CALL_STACK_MESSAGE_NONE
-    if (DragInsertMarkItem == -1 && DragInsertMarkFlags == 0)
-    {
-        UpdateInsertMarkRect();
-        return;
-    }
-
-    DragInsertMarkItem = -1;
-    DragInsertMarkFlags = 0;
-
-    if (HWindow != NULL)
-    {
-        TCINSERTMARK mark;
-        mark.cbSize = sizeof(mark);
-        mark.dwFlags = 0;
-        mark.iItem = -1;
-        SendMessage(HWindow, TCM_SETINSERTMARK, 0, (LPARAM)&mark);
-    }
-
-    UpdateInsertMarkRect();
+    SetInsertMark({});
 }
 
 void CTabWindow::UpdateInsertMarkRect()
@@ -1685,42 +1660,27 @@ void CTabWindow::UpdateInsertMarkRect()
     DragIndicatorVisible = false;
     SetRectEmpty(&DragIndicatorRect);
 
-    if (HWindow != NULL && DragInsertMarkItem >= 0)
+    if (HWindow != NULL && DragInsertMark.Index >= 0)
     {
         RECT itemRect;
-        if (GetTabItemDisplayRect(DragInsertMarkItem, itemRect))
+        if (GetTabItemDisplayRect(DragInsertMark.Index, itemRect))
         {
             RECT indicatorRect = itemRect;
-
-            int verticalOversize = (DPIFontHeight > 0 ? DPIFontHeight : EnvFontCharHeight) / 3;
-            if (verticalOversize < 4)
-                verticalOversize = 4;
-            indicatorRect.top -= verticalOversize;
-            indicatorRect.bottom += verticalOversize;
-
-            int indicatorWidth = (DPIFontHeight > 0 ? DPIFontHeight : EnvFontCharHeight) / 4;
-            if (indicatorWidth < 4)
-                indicatorWidth = 4;
-            if (indicatorWidth > 12)
-                indicatorWidth = 12;
-            if (DarkModeShouldUseDarkColors())
-                indicatorWidth = indicatorWidth * 3 / 2;
-
-            int center = (DragInsertMarkFlags == TCIMF_AFTER) ? itemRect.right : itemRect.left;
-            indicatorRect.left = center - indicatorWidth / 2;
-            indicatorRect.right = indicatorRect.left + indicatorWidth;
-
-            int expandLimit = indicatorWidth;
-            if (indicatorRect.left < itemRect.left - expandLimit)
-                indicatorRect.left = itemRect.left - expandLimit;
-            if (indicatorRect.right > itemRect.right + expandLimit)
-                indicatorRect.right = itemRect.right + expandLimit;
-
-            if (indicatorRect.left < 0)
-                indicatorRect.left = 0;
-            if (indicatorRect.right <= indicatorRect.left)
-                indicatorRect.right = indicatorRect.left + indicatorWidth;
-
+            if (DragInsertMark.Position != STabStripDropTarget::Placement::IntoGroup)
+            {
+                const int fontHeight = DPIFontHeight > 0 ? DPIFontHeight : EnvFontCharHeight;
+                const int verticalOversize = max(4, fontHeight / 3);
+                indicatorRect.top -= verticalOversize;
+                indicatorRect.bottom += verticalOversize;
+                int width = min(12, max(4, fontHeight / 4));
+                if (DarkModeShouldUseDarkColors())
+                    width = width * 3 / 2;
+                const int center = DragInsertMark.Position == STabStripDropTarget::Placement::After
+                                       ? itemRect.right
+                                       : itemRect.left;
+                indicatorRect.left = max(0, center - width / 2);
+                indicatorRect.right = indicatorRect.left + width;
+            }
             DragIndicatorRect = indicatorRect;
             DragIndicatorVisible = true;
         }
@@ -1755,6 +1715,17 @@ void CTabWindow::PaintDragIndicator(HDC hdc) const
 
     const bool useDark = DarkModeShouldUseDarkColors();
     COLORREF baseColor = GetSysColor(COLOR_HIGHLIGHT);
+    if (DragInsertMark.Position == STabStripDropTarget::Placement::IntoGroup)
+    {
+        HBRUSH brush = (HBRUSH)GetStockObject(DC_BRUSH);
+        COLORREF oldColor = SetDCBrushColor(hdc, IsColorDark(baseColor) ? RGB(255, 255, 255) : RGB(0, 0, 0));
+        FrameRect(hdc, &rect, brush);
+        InflateRect(&rect, -1, -1);
+        SetDCBrushColor(hdc, baseColor);
+        FrameRect(hdc, &rect, brush);
+        SetDCBrushColor(hdc, oldColor);
+        return;
+    }
     COLORREF fillColor = LightenColor(baseColor, useDark ? 80 : 96);
     COLORREF borderColor = DarkenColor(baseColor, useDark ? 64 : 64);
 
@@ -1810,82 +1781,114 @@ bool CTabWindow::IsPointOverStrip(POINT screenPt) const
     return hit == HWindow || IsChild(HWindow, hit);
 }
 
-bool CTabWindow::ComputeExternalDropTarget(POINT screenPt, int& targetIndex, int& markItem, DWORD& markFlags) const
+STabStripDropTarget CTabWindow::ComputeExternalDropTarget(POINT screenPt, bool allowGroupJoin) const
 {
     CALL_STACK_MESSAGE_NONE
-    targetIndex = -1;
-    markItem = -1;
-    markFlags = 0;
-
-    if (HWindow == NULL || !IsWindowVisible(HWindow))
-        return false;
+    // Never treat the overflow arrows or an overlapping window as a chip hit.
+    if (HWindow == NULL || !IsWindowVisible(HWindow) || WindowFromPoint(screenPt) != HWindow)
+        return {};
 
     POINT pt = screenPt;
     ScreenToClient(HWindow, &pt);
+    RECT visible;
+    if (!GetSelectedTabVisibleRect(visible) || !PtInRect(&visible, pt))
+        return {};
 
-    RECT clientRect;
-    if (!GetClientRect(HWindow, &clientRect))
-        return false;
-
-    int fontHeight = DPIFontHeight > 0 ? DPIFontHeight : EnvFontCharHeight;
-    int verticalMargin = fontHeight / 2;
-    if (verticalMargin < 6)
-        verticalMargin = 6;
-    int horizontalMargin = fontHeight;
-    if (horizontalMargin < 12)
-        horizontalMargin = 12;
-    InflateRect(&clientRect, horizontalMargin, verticalMargin);
-
-    if (pt.x < clientRect.left || pt.x > clientRect.right || pt.y < clientRect.top || pt.y > clientRect.bottom)
-        return false;
-
-    int tabCount = GetTabCount();
-    if (tabCount <= 0)
-        return false;
-
-    // An actual item hit wins over neighbouring insertion slots. In
-    // particular, a chip is only a group drop target within its own rectangle.
+    using Placement = STabStripDropTarget::Placement;
+    const int tabCount = GetTabCount();
     RECT itemRect;
     const int hit = HitTest(pt);
     if (hit >= 0 && hit < tabCount && GetTabItemDisplayRect(hit, itemRect) && PtInRect(&itemRect, pt))
     {
-        const bool after = hit == 0 || pt.x >= (itemRect.left + itemRect.right) / 2;
-        targetIndex = hit + (after ? 1 : 0);
-        markItem = hit;
-        markFlags = after ? TCIMF_AFTER : TCIMF_BEFORE;
-        return true;
+        const bool canJoin = allowGroupJoin && IsChipIndex(hit);
+        return {hit, GetTabHitDropPlacement(hit, itemRect, pt.x, canJoin, DipToPixels(kGroupDropEdgeDip))};
     }
 
-    // Empty space (including the + button) allows extracting a member as a
-    // standalone tab even when the primary tab is the only standalone one.
-    int lastStandalone = 0;
-    for (int index = 1; index < tabCount && !IsChipIndex(index); ++index)
+    // Gaps and the + button are insertion slots. Include all visible items,
+    // even when the last real button is a group.
+    int lastVisible = -1;
+    for (int index = 0; index < tabCount; ++index)
     {
-        if (GetTabItemDisplayRect(index, itemRect) && pt.x < (itemRect.left + itemRect.right) / 2)
-        {
-            targetIndex = index;
-            markItem = index;
-            markFlags = TCIMF_BEFORE;
-            return true;
-        }
-        lastStandalone = index;
+        if (!GetTabItemDisplayRect(index, itemRect) || itemRect.right <= visible.left || itemRect.left >= visible.right)
+            continue;
+        if (pt.x < itemRect.left + (itemRect.right - itemRect.left) / 2)
+            return {index, index == 0 ? Placement::After : Placement::Before};
+        lastVisible = index;
     }
-    targetIndex = lastStandalone + 1;
-    markItem = lastStandalone;
-    markFlags = TCIMF_AFTER;
-    return true;
+    return lastVisible >= 0 ? STabStripDropTarget{lastVisible, Placement::After} : STabStripDropTarget{};
 }
 
-void CTabWindow::ShowExternalDropIndicator(int markItem, DWORD markFlags)
+void CTabWindow::UpdateExternalDragFeedback(const STabStripDropTarget& target, POINT screenPt)
 {
     CALL_STACK_MESSAGE_NONE
-    SetInsertMark(markItem, markFlags);
+    SetInsertMark(target);
+    int direction;
+    if (target.Index < 0 && FindDragOverflowButton(screenPt, direction) != NULL)
+    {
+        if (!DragScrollTimerActive)
+            DragScrollTimerActive = SetTimer(HWindow, kDragScrollTimerId, kDragScrollDelayMs, NULL) != 0;
+    }
+    else
+        StopDragScroll();
 }
 
-void CTabWindow::HideExternalDropIndicator()
+void CTabWindow::ClearExternalDragFeedback()
 {
     CALL_STACK_MESSAGE_NONE
+    StopDragScroll();
     ClearInsertMark();
+}
+
+HWND CTabWindow::FindDragOverflowButton(POINT screenPt, int& direction) const
+{
+    if (HWindow == NULL)
+        return NULL;
+    HWND upDown = FindWindowEx(HWindow, NULL, UPDOWN_CLASS, NULL);
+    RECT rect;
+    if (upDown == NULL || !IsWindowVisible(upDown) || !IsWindowEnabled(upDown) ||
+        WindowFromPoint(screenPt) != upDown || !GetWindowRect(upDown, &rect))
+        return NULL;
+    direction = screenPt.x < rect.left + (rect.right - rect.left) / 2 ? -1 : 1;
+    return upDown;
+}
+
+void CTabWindow::ScrollDragOverflow()
+{
+    POINT screenPt;
+    int direction = 0;
+    HWND upDown = DragScrollTimerActive && GetCursorPos(&screenPt) ? FindDragOverflowButton(screenPt, direction) : NULL;
+    if (upDown == NULL)
+    {
+        StopDragScroll();
+        return;
+    }
+
+    int first = 0, last = 0;
+    SendMessage(upDown, UDM_GETRANGE32, (WPARAM)&first, (LPARAM)&last);
+    const int current = (int)SendMessage(upDown, UDM_GETPOS32, 0, 0);
+    if ((direction < 0 && current <= first) || (direction > 0 && current >= last))
+    {
+        StopDragScroll();
+        return;
+    }
+
+    // Send the horizontal arrow's scroll notification without simulating a
+    // button press, which would steal capture from the actual drag source.
+    const int next = current + direction;
+    SendMessage(upDown, UDM_SETPOS32, 0, next);
+    SendMessage(HWindow, WM_HSCROLL, MAKEWPARAM(SB_THUMBPOSITION, next), (LPARAM)upDown);
+    UpdateOverflowButtonColors();
+    InvalidateRect(HWindow, NULL, FALSE);
+}
+
+void CTabWindow::StopDragScroll()
+{
+    if (DragScrollTimerActive)
+    {
+        DragScrollTimerActive = false;
+        if (HWindow != NULL)
+            KillTimer(HWindow, kDragScrollTimerId);
+    }
 }
 
 void CTabWindow::SetTabColor(int index, COLORREF color)
@@ -2866,9 +2869,7 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
             }
             LastClickedIndex = -1;
             LastClickWasSelected = false;
-            CancelDragTracking();
-            if (MainWindow != NULL)
-                MainWindow->OnPanelTabGroupChipClicked(Side, hit);
+            StartDragTracking(hit, pt);
             return 0;
         }
         if (hit >= 0 && !IsNewTabButtonIndex(hit))
@@ -3009,6 +3010,8 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         pt.x = pts.x;
         pt.y = pts.y;
         int hit = HitTest(pt);
+        if (hit >= 0 && IsChipIndex(hit))
+            return WindowProc(WM_LBUTTONDOWN, wParam, lParam);
         if (hit >= 0 && !IsNewTabButtonIndex(hit) && !IsChipIndex(hit) && MainWindow != NULL)
         {
             int modelHit = GetModelHitIndex(hit);
@@ -3203,6 +3206,11 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         break;
 
     case WM_TIMER:
+        if (wParam == kDragScrollTimerId)
+        {
+            ScrollDragOverflow();
+            return 0;
+        }
         if (wParam == kEnsureVisibleTimerId)
         {
             KillTimer(HWindow, kEnsureVisibleTimerId);
