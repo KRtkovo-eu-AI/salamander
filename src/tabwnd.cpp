@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-05 | Mark group buttons with a stack icon and recognize exact drop hits. | Distinguish groups in the strip and drop onto the intended group or standalone slot. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Clarify group-chip activation. | A chip opens its remembered member without expanding the strip. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-05 | Draw and handle the group-chip arrow sub-button. | Open group members without toggling the chip, including custom-height tabs. | | openai/gpt-6-luna-pro |
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-05 | Treat the full custom-height tab strip as a client hit area. | Forward clicks below native tab-item bounds to custom tab interaction. | | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Handle custom-height tab clicks across the full button row. | The native tab hit region can be shorter than the custom-painted item. | | openai/gpt-6-luna-pro |
@@ -73,6 +76,8 @@ namespace
     const wchar_t kPrimaryTabIconTextPlaceholder[] = L"\u2003 ";
     const wchar_t kNewTabButtonText[] = L"+";
     const wchar_t kEllipsisText[] = L"...";
+    constexpr int kGroupIconSizeDip = 14;
+    constexpr int kGroupIconGapDip = 4;
 
     COLORREF BlendColor(COLORREF from, COLORREF to, int weight)
     {
@@ -218,6 +223,45 @@ namespace
         return best;
     }
 
+    std::wstring EllipsizeGroupLabel(const std::wstring& text, HDC hdc, int maxWidth)
+    {
+        // The final parenthesized count must survive truncation of the name/title.
+        const size_t suffix = text.rfind(L" (");
+        if (suffix == std::wstring::npos)
+            return EllipsizeTextToWidth(text, hdc, maxWidth);
+        const std::wstring count = text.substr(suffix);
+        SIZE countSize = {};
+        if (!GetTextExtentPoint32W(hdc, count.c_str(), (int)count.size(), &countSize))
+            return EllipsizeTextToWidth(text, hdc, maxWidth);
+        SIZE ellipsisSize = {};
+        GetTextExtentPoint32W(hdc, kEllipsisText, _countof(kEllipsisText) - 1, &ellipsisSize);
+        if (countSize.cx + ellipsisSize.cx > maxWidth)
+            return count.substr(1);
+        return EllipsizeTextToWidth(text.substr(0, suffix), hdc, maxWidth - countSize.cx) + count;
+    }
+
+    void DrawTabGroupIcon(HDC hdc, int x, int y, int size, COLORREF color)
+    {
+        const int offset = max(2, size / 4);
+        HPEN pen = CreatePen(PS_SOLID, 1, color);
+        if (pen == NULL)
+            return;
+        HGDIOBJ oldPen = SelectObject(hdc, pen);
+        if (oldPen != NULL && oldPen != HGDI_ERROR)
+        {
+            // The back tab is visible above and to the right of the front tab.
+            const POINT back[] = {{x + offset, y + offset - 1}, {x + offset, y},
+                                  {x + size - 1, y}, {x + size - 1, y + size - offset - 1},
+                                  {x + size - offset - 1, y + size - offset - 1}};
+            const POINT front[] = {{x, y + offset}, {x + size - offset - 1, y + offset},
+                                   {x + size - offset - 1, y + size - 1}, {x, y + size - 1},
+                                   {x, y + offset}};
+            Polyline(hdc, back, _countof(back));
+            Polyline(hdc, front, _countof(front));
+            SelectObject(hdc, oldPen);
+        }
+        DeleteObject(pen);
+    }
 }
 
 static char g_TabTipText[MAX_PATH] = "";
@@ -283,9 +327,8 @@ CTabWindow::CTabWindow(CMainWindow* mainWindow, CPanelSide side)
     Dragging = false;
     DragStartPoint.x = 0;
     DragStartPoint.y = 0;
-    DragSourceIndex = -1;
-    DragHasExternalTarget = false;
-    DragCurrentTarget = -1;
+    DragSourceModelIndex = -1;
+    DragSourceTabId = 0;
     DragInsertMarkItem = -1;
     DragInsertMarkFlags = 0;
     SetRectEmpty(&DragIndicatorRect);
@@ -302,6 +345,9 @@ CTabWindow::CTabWindow(CMainWindow* mainWindow, CPanelSide side)
     TabTipHoverIndex = -1;
     TabTipTracking = false;
     CloseButtonHoverIndex = -1;
+    GroupArrowHoverIndex = -1;
+    GroupArrowPressedIndex = -1;
+    GroupArrowPressedInside = false;
     HDPIFont = NULL;
     HDPIFontBold = NULL;
     DPIFontHeight = 0;
@@ -500,6 +546,10 @@ int CTabWindow::AddTab(int index, const wchar_t* text, LPARAM data)
     InsertTabColorSlot(colorIndex, count);
     if (CustomHeightHoverIndex >= insertIndex)
         CustomHeightHoverIndex++;
+    if (GroupArrowHoverIndex >= insertIndex)
+        GroupArrowHoverIndex++;
+    if (GroupArrowPressedIndex >= insertIndex)
+        GroupArrowPressedIndex++;
     EnsureNewTabButton();
     SetTabText(insertIndex, text);
     return result;
@@ -528,6 +578,17 @@ void CTabWindow::RemoveTab(int index)
                 CloseButtonHoverIndex = -1;
             else if (CloseButtonHoverIndex > index)
                 CloseButtonHoverIndex--;
+            if (GroupArrowHoverIndex == index)
+                GroupArrowHoverIndex = -1;
+            else if (GroupArrowHoverIndex > index)
+                GroupArrowHoverIndex--;
+            if (GroupArrowPressedIndex == index)
+            {
+                GroupArrowPressedIndex = -1;
+                GroupArrowPressedInside = false;
+            }
+            else if (GroupArrowPressedIndex > index)
+                GroupArrowPressedIndex--;
         }
         EnsureNewTabButton();
     }
@@ -545,6 +606,9 @@ void CTabWindow::RemoveAllTabs()
         TabColors.clear();
         CustomHeightHoverIndex = -1;
         CloseButtonHoverIndex = -1;
+        GroupArrowHoverIndex = -1;
+        GroupArrowPressedIndex = -1;
+        GroupArrowPressedInside = false;
         EnsureNewTabButton();
     }
 }
@@ -587,6 +651,10 @@ void CTabWindow::SetTabText(int index, const wchar_t* text)
             closeBtnExtraPx = (closeRect.right - closeRect.left) + 6;
         }
     }
+    const bool isChip = IsChipIndex(index);
+    const int groupExtraPx = isChip ? max(14, DipToPixels(18)) + DipToPixels(6) +
+                                         DipToPixels(kGroupIconSizeDip) + DipToPixels(kGroupIconGapDip)
+                                   : 0;
 
     HDC hdc = GetDC(HWindow);
     if (hdc == NULL)
@@ -644,14 +712,14 @@ void CTabWindow::SetTabText(int index, const wchar_t* text)
     }
     int currentWidth = rect.right - rect.left;
 
-    if (maxWidthPx > 0 && currentWidth > maxWidthPx && !desired.empty())
+    if (maxWidthPx > 0 && currentWidth + groupExtraPx > maxWidthPx && !desired.empty())
     {
         int extraWidth = currentWidth - desiredWidth;
-        int allowedTextWidth = maxWidthPx - extraWidth - closeBtnExtraPx;
-        if (allowedTextWidth <= 0)
-            finalText.assign(kEllipsisText, kEllipsisText + _countof(kEllipsisText) - 1);
-        else if (desiredWidth > allowedTextWidth)
-            finalText = EllipsizeTextToWidth(desired, hdc, allowedTextWidth);
+        int allowedTextWidth = maxWidthPx - extraWidth - closeBtnExtraPx - groupExtraPx;
+        auto ellipsize = [&](int width) {
+            return isChip ? EllipsizeGroupLabel(desired, hdc, width) : EllipsizeTextToWidth(desired, hdc, width);
+        };
+        finalText = ellipsize(allowedTextWidth);
 
         for (int attempt = 0; attempt < 3; ++attempt)
         {
@@ -659,21 +727,20 @@ void CTabWindow::SetTabText(int index, const wchar_t* text)
             if (!TabCtrl_GetItemRect(HWindow, index, &rect))
                 break;
             currentWidth = rect.right - rect.left;
-            if (currentWidth <= maxWidthPx)
+            if (currentWidth + groupExtraPx <= maxWidthPx)
                 break;
 
-            allowedTextWidth -= (currentWidth - maxWidthPx);
-            if (allowedTextWidth <= 0)
-                finalText.assign(kEllipsisText, kEllipsisText + _countof(kEllipsisText) - 1);
-            else
-                finalText = EllipsizeTextToWidth(desired, hdc, allowedTextWidth);
+            allowedTextWidth -= currentWidth + groupExtraPx - maxWidthPx;
+            finalText = ellipsize(allowedTextWidth);
         }
     }
 
-    if (minWidthPx > 0 || closeBtnExtraPx > 0)
+    if (minWidthPx > 0 || closeBtnExtraPx > 0 || isChip)
     {
         int targetWidth = minWidthPx;
-        if (closeBtnExtraPx > 0)
+        if (isChip)
+            targetWidth = max(minWidthPx, currentWidth + groupExtraPx);
+        else if (closeBtnExtraPx > 0)
         {
             if (targetWidth <= 0)
                 targetWidth = currentWidth + closeBtnExtraPx;
@@ -1076,8 +1143,8 @@ BOOL CTabWindow::HandleNotify(LPNMHDR nmhdr, LRESULT& result)
         }
         if (IsChipIndex(sel))
         {
-            // A chip click toggles its group's collapsed state; it is never a
-            // selectable tab. Restore the previously selected real tab.
+            // A chip click activates its group's remembered member. The chip is
+            // a display projection, not a model tab; normalize selection after routing.
             if (MainWindow != NULL)
                 MainWindow->OnPanelTabGroupChipClicked(Side, sel);
             EnsureSelection();
@@ -1452,23 +1519,33 @@ bool CTabWindow::IsReorderableIndex(int index) const
 void CTabWindow::StartDragTracking(int index, const POINT& pt)
 {
     CALL_STACK_MESSAGE_NONE
+    const int modelIndex = GetModelHitIndex(index);
+    CFilesWindow* panel = MainWindow != NULL ? MainWindow->GetPanelTabAt(Side, modelIndex) : NULL;
+    if (panel == NULL || HWindow == NULL)
+        return;
+
+    // Capture the press so the first move still reaches the strip even if the
+    // pointer has already left it when the drag threshold is crossed.
+    const ULONGLONG tabId = panel->GetPanelTabId();
+    SetCapture(HWindow);
+    if (GetCapture() != HWindow)
+        return;
     DragTracking = true;
     Dragging = false;
-    DragSourceIndex = index;
+    DragSourceModelIndex = modelIndex;
+    DragSourceTabId = tabId;
     DragStartPoint = pt;
-    DragHasExternalTarget = false;
-    DragCurrentTarget = -1;
     ClearInsertMark();
 }
 
 void CTabWindow::UpdateDragTracking(const POINT& pt)
 {
     CALL_STACK_MESSAGE_NONE
-    if (!DragTracking)
+    if (!DragTracking || HWindow == NULL || MainWindow == NULL)
         return;
 
-    bool externalTarget = false;
-    bool mainWindowUpdated = false;
+    POINT screenPt = pt;
+    ClientToScreen(HWindow, &screenPt);
 
     if (!Dragging)
     {
@@ -1486,111 +1563,50 @@ void CTabWindow::UpdateDragTracking(const POINT& pt)
         if (thresholdY <= 0)
             thresholdY = 4;
 
-        if (dx >= thresholdX || dy >= thresholdY)
-        {
-            Dragging = true;
-            if (HWindow != NULL && GetCapture() != HWindow)
-                SetCapture(HWindow);
-            if (MainWindow != NULL && DragSourceIndex >= 0)
-            {
-                POINT screenPt = pt;
-                if (HWindow != NULL)
-                    ClientToScreen(HWindow, &screenPt);
-                MainWindow->OnPanelTabDragStarted(Side, DragSourceIndex);
-                externalTarget = MainWindow->OnPanelTabDragUpdated(Side, DragSourceIndex, screenPt);
-                mainWindowUpdated = true;
-            }
-        }
+        if (dx < thresholdX && dy < thresholdY)
+            return;
+        Dragging = true;
+        MainWindow->OnPanelTabDragStarted(Side, DragSourceModelIndex);
     }
-    else if (MainWindow != NULL && DragSourceIndex >= 0)
-    {
-        POINT screenPt = pt;
-        if (HWindow != NULL)
-            ClientToScreen(HWindow, &screenPt);
-        externalTarget = MainWindow->OnPanelTabDragUpdated(Side, DragSourceIndex, screenPt);
-        mainWindowUpdated = true;
-    }
-
-    if (!Dragging)
-    {
-        DragHasExternalTarget = false;
-        return;
-    }
-
-    bool newExternalTarget = mainWindowUpdated && externalTarget;
-    DragHasExternalTarget = newExternalTarget;
-
-    if (DragHasExternalTarget)
-    {
-        DragCurrentTarget = -1;
+    int targetIndex, markItem;
+    DWORD markFlags;
+    if (!MainWindow->OnPanelTabDragUpdated(Side, DragSourceModelIndex, screenPt) &&
+        IsPointOverStrip(screenPt) && ComputeExternalDropTarget(screenPt, targetIndex, markItem, markFlags))
+        SetInsertMark(markItem, markFlags);
+    else
         ClearInsertMark();
-        return;
-    }
-
-    UpdateDragIndicator(pt);
 }
 
-void CTabWindow::FinishDragTracking(const POINT& pt, bool canceled)
+void CTabWindow::FinishDragTracking(const POINT& pt)
 {
     CALL_STACK_MESSAGE_NONE
     if (!DragTracking)
         return;
 
-    bool wasDragging = Dragging;
-    int sourceIndex = DragSourceIndex;
-    if (sourceIndex < 0)
-        wasDragging = false;
-
-    if (HWindow != NULL && GetCapture() == HWindow)
-        ReleaseCapture();
-
-    int lastTarget = DragCurrentTarget;
-    ClearInsertMark();
-    DragCurrentTarget = -1;
-
+    const bool wasDragging = Dragging;
+    const int sourceModelIndex = DragSourceModelIndex;
+    const ULONGLONG sourceTabId = DragSourceTabId;
+    // Releasing capture sends WM_CAPTURECHANGED synchronously. Stop tracking
+    // first so the notification cannot cancel the pending drop.
     DragTracking = false;
     Dragging = false;
-    DragSourceIndex = -1;
-    DragHasExternalTarget = false;
+    DragSourceModelIndex = -1;
+    DragSourceTabId = 0;
+    if (HWindow != NULL && GetCapture() == HWindow)
+        ReleaseCapture();
+    ClearInsertMark();
 
-    bool movedToOtherSide = false;
-    if (MainWindow != NULL)
+    if (wasDragging && MainWindow != NULL)
     {
-        if (!canceled && wasDragging && sourceIndex >= 0)
+        CFilesWindow* panel = MainWindow->GetPanelTabAt(Side, sourceModelIndex);
+        if (panel != NULL && panel->GetPanelTabId() == sourceTabId && HWindow != NULL)
         {
             POINT screenPt = pt;
-            if (HWindow != NULL)
-                ClientToScreen(HWindow, &screenPt);
-            movedToOtherSide = MainWindow->TryCompletePanelTabDrag(Side, sourceIndex, screenPt);
+            ClientToScreen(HWindow, &screenPt);
+            MainWindow->TryCompletePanelTabDrag(Side, sourceModelIndex, screenPt);
         }
         MainWindow->CancelPanelTabDrag();
     }
-
-    if (movedToOtherSide || canceled || !wasDragging)
-        return;
-
-    int targetIndex = ComputeDragTargetIndex(pt, sourceIndex);
-    if (targetIndex < 0)
-        targetIndex = lastTarget;
-    if (targetIndex < 0 || targetIndex == sourceIndex)
-        return;
-
-    // Group-aware drop: resolve the group under the drop point so the reorder
-    // handler can move the tab into that group (chip or member).
-    if (MainWindow != NULL)
-    {
-        POINT screenPt = pt;
-        if (HWindow != NULL)
-            ClientToScreen(HWindow, &screenPt);
-        GUID dropGroup = GUID{};
-        if (MainWindow->ResolvePanelTabDropGroupAtPoint(Side, screenPt, dropGroup) &&
-            !IsEqualGUID(dropGroup, GUID{}))
-            MainWindow->SetPanelTabDropGroup(dropGroup);
-        else
-            MainWindow->ClearPanelTabDropGroup();
-    }
-
-    MoveTabInternal(sourceIndex, targetIndex);
 }
 
 void CTabWindow::CancelDragTracking()
@@ -1599,51 +1615,17 @@ void CTabWindow::CancelDragTracking()
     if (!DragTracking)
         return;
 
-    if (HWindow != NULL && GetCapture() == HWindow)
-        ReleaseCapture();
-
-    ClearInsertMark();
-    DragCurrentTarget = -1;
-
+    const bool wasDragging = Dragging;
     DragTracking = false;
     Dragging = false;
-    DragSourceIndex = -1;
-    DragHasExternalTarget = false;
+    DragSourceModelIndex = -1;
+    DragSourceTabId = 0;
+    if (HWindow != NULL && GetCapture() == HWindow)
+        ReleaseCapture();
+    ClearInsertMark();
 
-    if (MainWindow != NULL)
+    if (wasDragging && MainWindow != NULL)
         MainWindow->CancelPanelTabDrag();
-}
-
-void CTabWindow::UpdateDragIndicator(const POINT& pt)
-{
-    CALL_STACK_MESSAGE_NONE
-    if (!Dragging || HWindow == NULL)
-    {
-        ClearInsertMark();
-        DragCurrentTarget = -1;
-        return;
-    }
-
-    if (DragHasExternalTarget)
-    {
-        ClearInsertMark();
-        DragCurrentTarget = -1;
-        return;
-    }
-
-    int targetIndex = -1;
-    int markItem = -1;
-    DWORD markFlags = 0;
-    if (ComputeDragTargetInfo(pt, DragSourceIndex, targetIndex, markItem, markFlags))
-    {
-        DragCurrentTarget = targetIndex;
-        SetInsertMark(markItem, markFlags);
-    }
-    else
-    {
-        DragCurrentTarget = -1;
-        ClearInsertMark();
-    }
 }
 
 void CTabWindow::SetInsertMark(int item, DWORD flags)
@@ -1820,143 +1802,12 @@ void CTabWindow::PaintDragIndicator(HDC hdc) const
     }
 }
 
-bool CTabWindow::ComputeDragTargetInfo(POINT pt, int fromIndex, int& targetIndex, int& markItem, DWORD& markFlags) const
+bool CTabWindow::IsPointOverStrip(POINT screenPt) const
 {
-    CALL_STACK_MESSAGE_NONE
-    targetIndex = -1;
-    markItem = -1;
-    markFlags = 0;
-
-    if (HWindow == NULL)
+    if (HWindow == NULL || !IsWindowVisible(HWindow))
         return false;
-
-    int newTabIndex = GetNewTabButtonIndex();
-    if (newTabIndex <= 1)
-        return false;
-
-    if (fromIndex <= 0 || fromIndex >= newTabIndex)
-        return false;
-
-    int hit = HitTest(pt);
-    if (hit >= 0)
-    {
-        if (hit <= 0)
-            hit = 1;
-        if (hit >= newTabIndex)
-            hit = newTabIndex - 1;
-        if (IsNewTabButtonIndex(hit))
-            hit = newTabIndex - 1;
-
-        if (hit == fromIndex)
-        {
-            RECT fromRect;
-            if (TabCtrl_GetItemRect(HWindow, fromIndex, &fromRect))
-            {
-                int center = (fromRect.left + fromRect.right) / 2;
-                if (pt.x < center && fromIndex > 1)
-                    hit = fromIndex - 1;
-                else if (pt.x > center && fromIndex < newTabIndex - 1)
-                    hit = fromIndex + 1;
-            }
-        }
-
-        if (hit != fromIndex)
-        {
-            if (hit < fromIndex)
-            {
-                if (hit < 1)
-                    hit = 1;
-                if (hit >= newTabIndex)
-                    hit = newTabIndex - 1;
-                targetIndex = hit;
-                if (targetIndex < 1)
-                    targetIndex = 1;
-                if (targetIndex == fromIndex)
-                    return false;
-
-                markItem = targetIndex;
-                markFlags = TCIMF_BEFORE;
-            }
-            else
-            {
-                if (hit >= newTabIndex)
-                    hit = newTabIndex - 1;
-                if (hit <= fromIndex)
-                    return false;
-
-                targetIndex = hit;
-                markItem = hit;
-                markFlags = TCIMF_AFTER;
-            }
-
-            if (targetIndex >= 1 && targetIndex < newTabIndex && targetIndex != fromIndex)
-                return true;
-        }
-    }
-
-    RECT previousRect;
-    if (!TabCtrl_GetItemRect(HWindow, 0, &previousRect))
-        return false;
-
-    int slotIndex = newTabIndex;
-    for (int index = 1; index <= newTabIndex; ++index)
-    {
-        RECT currentRect;
-        if (!TabCtrl_GetItemRect(HWindow, index, &currentRect))
-            continue;
-
-        int boundary = (previousRect.right + currentRect.left) / 2;
-        if (pt.x < boundary)
-        {
-            slotIndex = index;
-            break;
-        }
-
-        previousRect = currentRect;
-    }
-
-    if (slotIndex <= 0)
-        slotIndex = 1;
-    if (slotIndex > newTabIndex)
-        slotIndex = newTabIndex;
-
-    int finalIndex = slotIndex;
-    if (finalIndex > fromIndex)
-        finalIndex--;
-
-    if (finalIndex <= 0 || finalIndex >= newTabIndex || finalIndex == fromIndex)
-        return false;
-
-    targetIndex = finalIndex;
-
-    if (targetIndex < fromIndex)
-    {
-        markItem = targetIndex;
-        markFlags = TCIMF_BEFORE;
-    }
-    else
-    {
-        markItem = targetIndex;
-        markFlags = TCIMF_AFTER;
-        if (markItem >= newTabIndex)
-            markItem = newTabIndex - 1;
-        if (markItem < 1)
-            markItem = 1;
-    }
-
-    return true;
-}
-
-int CTabWindow::ComputeDragTargetIndex(POINT pt, int fromIndex) const
-{
-    CALL_STACK_MESSAGE_NONE
-    int targetIndex = -1;
-    int markItem = -1;
-    DWORD markFlags = 0;
-    if (!ComputeDragTargetInfo(pt, fromIndex, targetIndex, markItem, markFlags))
-        return -1;
-
-    return targetIndex;
+    HWND hit = WindowFromPoint(screenPt);
+    return hit == HWindow || IsChild(HWindow, hit);
 }
 
 bool CTabWindow::ComputeExternalDropTarget(POINT screenPt, int& targetIndex, int& markItem, DWORD& markFlags) const
@@ -1966,7 +1817,7 @@ bool CTabWindow::ComputeExternalDropTarget(POINT screenPt, int& targetIndex, int
     markItem = -1;
     markFlags = 0;
 
-    if (HWindow == NULL)
+    if (HWindow == NULL || !IsWindowVisible(HWindow))
         return false;
 
     POINT pt = screenPt;
@@ -1992,49 +1843,36 @@ bool CTabWindow::ComputeExternalDropTarget(POINT screenPt, int& targetIndex, int
     if (tabCount <= 0)
         return false;
 
-    RECT previousRect;
-    if (!TabCtrl_GetItemRect(HWindow, 0, &previousRect))
-        return false;
-
-    int slotIndex = tabCount;
-    for (int index = 1; index < tabCount; ++index)
+    // An actual item hit wins over neighbouring insertion slots. In
+    // particular, a chip is only a group drop target within its own rectangle.
+    RECT itemRect;
+    const int hit = HitTest(pt);
+    if (hit >= 0 && hit < tabCount && GetTabItemDisplayRect(hit, itemRect) && PtInRect(&itemRect, pt))
     {
-        RECT currentRect;
-        if (!TabCtrl_GetItemRect(HWindow, index, &currentRect))
-            continue;
+        const bool after = hit == 0 || pt.x >= (itemRect.left + itemRect.right) / 2;
+        targetIndex = hit + (after ? 1 : 0);
+        markItem = hit;
+        markFlags = after ? TCIMF_AFTER : TCIMF_BEFORE;
+        return true;
+    }
 
-        int boundary = (previousRect.right + currentRect.left) / 2;
-        if (pt.x < boundary)
+    // Empty space (including the + button) allows extracting a member as a
+    // standalone tab even when the primary tab is the only standalone one.
+    int lastStandalone = 0;
+    for (int index = 1; index < tabCount && !IsChipIndex(index); ++index)
+    {
+        if (GetTabItemDisplayRect(index, itemRect) && pt.x < (itemRect.left + itemRect.right) / 2)
         {
-            slotIndex = index;
-            break;
+            targetIndex = index;
+            markItem = index;
+            markFlags = TCIMF_BEFORE;
+            return true;
         }
-
-        previousRect = currentRect;
+        lastStandalone = index;
     }
-
-    if (slotIndex < 1)
-        slotIndex = 1;
-    if (slotIndex > tabCount)
-        slotIndex = tabCount;
-
-    targetIndex = slotIndex;
-
-    if (slotIndex >= tabCount)
-    {
-        markItem = tabCount - 1;
-        if (markItem < 0)
-            markItem = 0;
-        markFlags = TCIMF_AFTER;
-    }
-    else
-    {
-        markItem = slotIndex;
-        if (markItem < 1)
-            markItem = 1;
-        markFlags = TCIMF_BEFORE;
-    }
-
+    targetIndex = lastStandalone + 1;
+    markItem = lastStandalone;
+    markFlags = TCIMF_AFTER;
     return true;
 }
 
@@ -2048,76 +1886,6 @@ void CTabWindow::HideExternalDropIndicator()
 {
     CALL_STACK_MESSAGE_NONE
     ClearInsertMark();
-}
-
-void CTabWindow::MoveTab(int from, int to)
-{
-    CALL_STACK_MESSAGE_NONE
-    if (from == to)
-        return;
-    MoveTabInternal(from, to);
-}
-
-void CTabWindow::MoveTabInternal(int from, int to)
-{
-    CALL_STACK_MESSAGE_NONE
-    if (HWindow == NULL)
-        return;
-
-    int newTabIndex = GetNewTabButtonIndex();
-    if (newTabIndex <= 0)
-        return;
-
-    if (from <= 0 || from >= newTabIndex)
-        return;
-    if (to <= 0 || to >= newTabIndex)
-        return;
-    if (from == to)
-        return;
-
-    wchar_t textBuffer[512];
-    textBuffer[0] = L'\0';
-
-    TCITEMW item;
-    ZeroMemory(&item, sizeof(item));
-    item.mask = TCIF_TEXT | TCIF_PARAM | TCIF_IMAGE | TCIF_STATE;
-    item.pszText = textBuffer;
-    item.cchTextMax = _countof(textBuffer);
-    item.dwStateMask = 0xFFFFFFFF;
-
-    if (!SendMessageW(HWindow, TCM_GETITEMW, from, (LPARAM)&item))
-        return;
-
-    CFilesWindow* panel = reinterpret_cast<CFilesWindow*>(item.lParam);
-    if (panel != NULL && panel->IsTabLocked())
-        return;
-
-    std::wstring text(textBuffer);
-    item.pszText = text.empty() ? const_cast<LPWSTR>(L"") : &text[0];
-    item.cchTextMax = (int)text.length() + 1;
-    item.dwStateMask = 0xFFFFFFFF;
-    item.mask = TCIF_TEXT | TCIF_PARAM | TCIF_IMAGE | TCIF_STATE;
-
-    int insertIndex = to;
-
-    {
-        CSelChangeGuard guard(SuppressSelectionNotifications);
-
-        SendMessage(HWindow, TCM_DELETEITEM, from, 0);
-        SendMessageW(HWindow, TCM_INSERTITEMW, insertIndex, (LPARAM)&item);
-        TabCtrl_SetCurSel(HWindow, insertIndex);
-    }
-
-    MoveTabColor(from, insertIndex);
-    if (CustomHeightHoverIndex == from)
-        CustomHeightHoverIndex = insertIndex;
-    else if (from < insertIndex && CustomHeightHoverIndex > from && CustomHeightHoverIndex <= insertIndex)
-        CustomHeightHoverIndex--;
-    else if (from > insertIndex && CustomHeightHoverIndex >= insertIndex && CustomHeightHoverIndex < from)
-        CustomHeightHoverIndex++;
-
-    if (MainWindow != NULL)
-        MainWindow->OnPanelTabReordered(Side, from, insertIndex);
 }
 
 void CTabWindow::SetTabColor(int index, COLORREF color)
@@ -2282,22 +2050,6 @@ void CTabWindow::RemoveTabColorSlot(int index)
     TabColors.erase(TabColors.begin() + index);
 }
 
-void CTabWindow::MoveTabColor(int from, int to)
-{
-    EnsureTabColorCapacity();
-    if (from < 0 || from >= (int)TabColors.size())
-        return;
-    if (to < 0)
-        to = 0;
-    if (to > (int)TabColors.size())
-        to = (int)TabColors.size();
-    STabColor entry = TabColors[from];
-    TabColors.erase(TabColors.begin() + from);
-    if (to > (int)TabColors.size())
-        to = (int)TabColors.size();
-    TabColors.insert(TabColors.begin() + to, entry);
-}
-
 CTabWindow::STabColor* CTabWindow::GetTabColor(int index)
 {
     if (index < 0)
@@ -2381,6 +2133,33 @@ RECT CTabWindow::GetTabCloseButtonRect(const RECT& tabRect) const
     closeRect.top = tabRect.top + (tabHeight - btnSize) / 2 - 1;
     closeRect.bottom = closeRect.top + btnSize;
     return closeRect;
+}
+
+RECT CTabWindow::GetTabGroupArrowRect(const RECT& tabRect) const
+{
+    int tabWidth = tabRect.right - tabRect.left;
+    int buttonWidth = DipToPixels(18);
+    if (buttonWidth < 14)
+        buttonWidth = 14;
+    int maxWidth = tabWidth - 4;
+    if (buttonWidth > maxWidth)
+        buttonWidth = maxWidth;
+    if (buttonWidth < 1)
+        buttonWidth = 1;
+
+    int tabHeight = tabRect.bottom - tabRect.top;
+    int verticalInset = tabHeight > 8 ? 2 : 0;
+    RECT buttonRect;
+    buttonRect.left = tabRect.right - buttonWidth;
+    buttonRect.right = tabRect.right;
+    buttonRect.top = tabRect.top + verticalInset;
+    buttonRect.bottom = tabRect.bottom - verticalInset;
+    if (buttonRect.bottom <= buttonRect.top)
+    {
+        buttonRect.top = tabRect.top;
+        buttonRect.bottom = tabRect.bottom;
+    }
+    return buttonRect;
 }
 
 bool CTabWindow::ShouldShowCloseButton(int tabIndex, int selectedIndex) const
@@ -2711,6 +2490,16 @@ void CTabWindow::DrawColoredTab(HDC hdc, const RECT& itemRect, const wchar_t* te
         textRect.bottom = fillRect.bottom;
     }
 
+    bool showGroupArrow = IsChipIndex(tabIndex);
+    RECT groupArrowRect = {0, 0, 0, 0};
+    if (showGroupArrow)
+    {
+        groupArrowRect = GetTabGroupArrowRect(itemRect);
+        textRect.right = groupArrowRect.left - DipToPixels(3);
+        if (textRect.right < textRect.left)
+            textRect.right = textRect.left;
+    }
+
     bool showCloseBtn = ShouldShowCloseButton(tabIndex, selectedIndex);
     RECT closeBtnRect = {0, 0, 0, 0};
     if (showCloseBtn)
@@ -2778,6 +2567,72 @@ void CTabWindow::DrawColoredTab(HDC hdc, const RECT& itemRect, const wchar_t* te
     else
         textColor = IsColorDark(fillColor) ? RGB(255, 255, 255) : RGB(0, 0, 0);
     COLORREF oldTextColor = SetTextColor(hdc, textColor);
+
+    if (showGroupArrow)
+    {
+        const int iconSize = min(DipToPixels(kGroupIconSizeDip),
+                                 min(textRect.right - textRect.left, textRect.bottom - textRect.top));
+        if (iconSize >= 7)
+        {
+            const int iconY = textRect.top + (textRect.bottom - textRect.top - iconSize) / 2;
+            DrawTabGroupIcon(hdc, textRect.left, iconY, iconSize, textColor);
+            textRect.left = min(textRect.right, textRect.left + iconSize + DipToPixels(kGroupIconGapDip));
+        }
+
+        const bool arrowPressed = GroupArrowPressedIndex == tabIndex && GroupArrowPressedInside;
+        const bool arrowHot = GroupArrowHoverIndex == tabIndex;
+        if (arrowPressed || arrowHot)
+        {
+            COLORREF buttonColor = useDark ? RGB(0x48, 0x48, 0x48) : RGB(0xE4, 0xE4, 0xE4);
+            if (arrowPressed)
+                buttonColor = useDark ? RGB(0x34, 0x34, 0x34) : RGB(0xD2, 0xD2, 0xD2);
+            HBRUSH buttonBrush = CreateSolidBrush(buttonColor);
+            if (buttonBrush != NULL)
+            {
+                FillRect(hdc, &groupArrowRect, buttonBrush);
+                DeleteObject(buttonBrush);
+            }
+        }
+
+        COLORREF dividerColor = useDark ? RGB(0x65, 0x65, 0x65) : RGB(0xC0, 0xC0, 0xC0);
+        HPEN dividerPen = CreatePen(PS_SOLID, 1, dividerColor);
+        if (dividerPen != NULL)
+        {
+            HPEN oldPen = (HPEN)SelectObject(hdc, dividerPen);
+            int dividerX = groupArrowRect.left;
+            MoveToEx(hdc, dividerX, groupArrowRect.top + 2, NULL);
+            LineTo(hdc, dividerX, groupArrowRect.bottom - 2);
+            if (oldPen != NULL)
+                SelectObject(hdc, oldPen);
+            DeleteObject(dividerPen);
+        }
+
+        COLORREF arrowColor = (arrowHot || arrowPressed) ? textColor :
+                              (useDark ? RGB(0xB0, 0xB0, 0xB0) : RGB(0x70, 0x70, 0x70));
+        int centerX = (groupArrowRect.left + groupArrowRect.right) / 2;
+        int centerY = (groupArrowRect.top + groupArrowRect.bottom) / 2;
+        int halfHeight = min(4, max(2, (groupArrowRect.bottom - groupArrowRect.top) / 5));
+        int inset = max(4, (groupArrowRect.right - groupArrowRect.left) / 3);
+        POINT arrow[3];
+        arrow[0].x = centerX - inset / 2;
+        arrow[0].y = centerY - halfHeight;
+        arrow[1].x = centerX + inset;
+        arrow[1].y = centerY;
+        arrow[2].x = centerX - inset / 2;
+        arrow[2].y = centerY + halfHeight;
+        HBRUSH arrowBrush = CreateSolidBrush(arrowColor);
+        if (arrowBrush != NULL)
+        {
+            HGDIOBJ oldBrush = SelectObject(hdc, arrowBrush);
+            HGDIOBJ oldPen = SelectObject(hdc, GetStockObject(NULL_PEN));
+            Polygon(hdc, arrow, ARRAYSIZE(arrow));
+            if (oldPen != NULL)
+                SelectObject(hdc, oldPen);
+            if (oldBrush != NULL)
+                SelectObject(hdc, oldBrush);
+            DeleteObject(arrowBrush);
+        }
+    }
 
     const wchar_t* drawText = (text != NULL) ? text : L"";
     UINT format = DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX;
@@ -2990,6 +2845,32 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         pt.y = pts.y;
         int hit = HitTest(pt);
         bool customHeightHit = Configuration.TabButtonCustomHeight > 0 && hit >= 0;
+        if (hit >= 0 && IsChipIndex(hit))
+        {
+            RECT itemRect;
+            if (GetTabItemDisplayRect(hit, itemRect))
+            {
+                RECT arrowRect = GetTabGroupArrowRect(itemRect);
+                if (PtInRect(&arrowRect, pt))
+                {
+                    LastClickedIndex = -1;
+                    LastClickWasSelected = false;
+                    CancelDragTracking();
+                    GroupArrowPressedIndex = hit;
+                    GroupArrowPressedInside = true;
+                    GroupArrowHoverIndex = hit;
+                    InvalidateTab(hit);
+                    SetCapture(HWindow);
+                    return 0;
+                }
+            }
+            LastClickedIndex = -1;
+            LastClickWasSelected = false;
+            CancelDragTracking();
+            if (MainWindow != NULL)
+                MainWindow->OnPanelTabGroupChipClicked(Side, hit);
+            return 0;
+        }
         if (hit >= 0 && !IsNewTabButtonIndex(hit))
         {
             RECT itemRect;
@@ -3015,15 +2896,17 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         LastClickedIndex = hit;
         LastClickWasSelected =
             (hit >= 0 && !IsNewTabButtonIndex(hit) && TabCtrl_GetCurSel(HWindow) == hit);
-        if (IsReorderableIndex(hit))
+        const bool reorderable = IsReorderableIndex(hit);
+        if (reorderable)
             StartDragTracking(hit, pt);
         else
             CancelDragTracking();
 
-        if (customHeightHit)
+        if (customHeightHit || reorderable)
         {
-            // The native tab control only selects within its own item rects.
-            // Custom-height tabs use our full-row hit test and selection path.
+            // Use the full-row selection path for custom heights and for drag
+            // sources: native TCN_SELCHANGE would cancel the pending drag
+            // when the mouse goes down on an inactive tab.
             if (IsNewTabButtonIndex(hit))
             {
                 LastClickedIndex = -1;
@@ -3061,7 +2944,9 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
                 return 0;
 
             int hit = HitTest(pt);
-            if (hit >= 0 && !IsNewTabButtonIndex(hit))
+            if (hit >= 0 && !IsNewTabButtonIndex(hit) && IsChipIndex(hit))
+                MainWindow->OnPanelTabGroupChipContextMenu(Side, hit, screen);
+            else if (hit >= 0 && !IsNewTabButtonIndex(hit))
                 MainWindow->OnPanelTabContextMenu(Side, hit, screen);
             else
                 MainWindow->OnPanelTabNewTabAreaContextMenu(Side, screen);
@@ -3162,6 +3047,36 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
             if (hitIndex >= 0)
                 InvalidateTab(hitIndex);
         }
+        int newGroupArrowHover = -1;
+        if (hitIndex >= 0 && IsChipIndex(hitIndex))
+        {
+            RECT itemRect;
+            if (GetTabItemDisplayRect(hitIndex, itemRect))
+            {
+                RECT arrowRect = GetTabGroupArrowRect(itemRect);
+                if (PtInRect(&arrowRect, pt))
+                    newGroupArrowHover = hitIndex;
+            }
+        }
+        if (GroupArrowHoverIndex != newGroupArrowHover)
+        {
+            int oldHover = GroupArrowHoverIndex;
+            GroupArrowHoverIndex = newGroupArrowHover;
+            if (oldHover >= 0)
+                InvalidateTab(oldHover);
+            if (newGroupArrowHover >= 0)
+                InvalidateTab(newGroupArrowHover);
+        }
+        if (GroupArrowPressedIndex >= 0)
+        {
+            bool pressedInside = (newGroupArrowHover == GroupArrowPressedIndex);
+            if (GroupArrowPressedInside != pressedInside)
+            {
+                GroupArrowPressedInside = pressedInside;
+                InvalidateTab(GroupArrowPressedIndex);
+            }
+            return 0;
+        }
         if (hitIndex >= 0 && !IsNewTabButtonIndex(hitIndex))
         {
             if (TabTipHoverIndex != hitIndex)
@@ -3219,26 +3134,71 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         POINT pt;
         pt.x = pts.x;
         pt.y = pts.y;
-        bool wasDragging = Dragging;
+        if (GroupArrowPressedIndex >= 0)
+        {
+            int pressedIndex = GroupArrowPressedIndex;
+            int hit = HitTest(pt);
+            RECT chipRect;
+            bool activate = hit == pressedIndex && IsChipIndex(hit) && GetTabItemDisplayRect(hit, chipRect);
+            if (activate)
+            {
+                RECT arrowRect = GetTabGroupArrowRect(chipRect);
+                activate = PtInRect(&arrowRect, pt);
+            }
+            GroupArrowPressedIndex = -1;
+            GroupArrowPressedInside = false;
+            GroupArrowHoverIndex = activate ? pressedIndex : -1;
+            InvalidateTab(pressedIndex);
+            LastClickedIndex = -1;
+            LastClickWasSelected = false;
+            if (GetCapture() == HWindow)
+                ReleaseCapture();
+            if (activate && MainWindow != NULL)
+            {
+                MapWindowPoints(HWindow, NULL, reinterpret_cast<POINT*>(&chipRect), 2);
+                MainWindow->OnPanelTabGroupChipArrowClicked(Side, pressedIndex, chipRect);
+            }
+            return 0;
+        }
+        const bool wasTracking = DragTracking;
+        const bool wasDragging = Dragging;
         int clickedIndex = LastClickedIndex;
         bool clickedSelected = LastClickWasSelected;
-        FinishDragTracking(pt, false);
+        FinishDragTracking(pt);
         LastClickedIndex = -1;
         LastClickWasSelected = false;
-        if (!wasDragging && clickedIndex >= 0 && clickedSelected && MainWindow != NULL &&
+        if (wasDragging)
+            return 0;
+        if (clickedIndex >= 0 && clickedSelected && MainWindow != NULL &&
             !IsNewTabButtonIndex(clickedIndex))
         {
             MainWindow->OnPanelTabSelected(Side, clickedIndex);
         }
+        if (wasTracking)
+            return 0;
         break;
     }
 
     case WM_CAPTURECHANGED:
+        if (GroupArrowPressedIndex >= 0)
+        {
+            int oldPressed = GroupArrowPressedIndex;
+            GroupArrowPressedIndex = -1;
+            GroupArrowPressedInside = false;
+            InvalidateTab(oldPressed);
+        }
         if ((HWND)lParam != HWindow)
             CancelDragTracking();
         break;
 
     case WM_CANCELMODE:
+        if (GroupArrowPressedIndex >= 0)
+        {
+            int oldPressed = GroupArrowPressedIndex;
+            GroupArrowPressedIndex = -1;
+            GroupArrowPressedInside = false;
+            InvalidateTab(oldPressed);
+        }
         CancelDragTracking();
         break;
 
@@ -3284,6 +3244,18 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
             int oldHover = CloseButtonHoverIndex;
             CloseButtonHoverIndex = -1;
             InvalidateTab(oldHover);
+        }
+        if (GroupArrowHoverIndex >= 0)
+        {
+            int oldHover = GroupArrowHoverIndex;
+            GroupArrowHoverIndex = -1;
+            if (GroupArrowPressedIndex == oldHover)
+            {
+                GroupArrowPressedInside = false;
+                InvalidateTab(oldHover);
+            }
+            else
+                InvalidateTab(oldHover);
         }
         break;
     }

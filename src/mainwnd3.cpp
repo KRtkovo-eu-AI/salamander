@@ -2,6 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Keep tabs stacked behind one live group button with editable member rows. | Show the recent member in the strip and reuse normal per-tab actions from the arrow menu. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Activate the recent group member from its chip. | Keep group members collapsed in the strip when the chip is clicked. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-05 | Run group-menu drag handling through CMainWindow members. | Resolve private tab-window access errors without exposing internals. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-05 | Add group-menu tab dragging and projected drop handling. | Keep model indices, group membership, and visible insertion positions aligned. | | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Reflow panel windows after tab-bar height changes. | Keep tabs, tree headers and panels aligned with the configured height. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Replace the primary-tab flag glyph with the Salamander hand icon. | Use the existing artwork in both appearance schemes. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Add stackable tabs (tab groups) with collapsible chips. | Group related panel tabs and coexist with project-workspace tabs. | | openai/gpt-6-luna-pro |
@@ -329,10 +333,9 @@ BOOL CMainWindow::CreatePanelTab(CPanelSide side, const char* path, int insertIn
         TIndirectArray<CFilesWindow>& tabs = GetPanelTabs(side);
         if (index >= 0)
         {
-            CTabWindow* tabWnd = GetPanelTabWindow(side);
-            if (tabWnd != NULL && tabWnd->HWindow != NULL)
-                tabWnd->RemoveTab(index);
-            tabs.Delete(index);
+            tabs.Detach(index);
+            RebuildPanelTabGroups(side);
+            RebuildPanelTabs(side);
         }
         delete panel;
         if (previous != NULL)
@@ -405,14 +408,11 @@ BOOL CMainWindow::ReorderPanelTab(ULONGLONG tabId, int newIndex)
             CFilesWindow* panel = GetPanelTabAt(side, index);
             if (panel == NULL || panel->GetPanelTabId() != tabId)
                 continue;
-            if (panel->IsTabLocked() || newIndex <= 0 || newIndex >= count || newIndex == index)
+            if (newIndex <= 0 || newIndex >= count || newIndex == index)
                 return FALSE;
-            CTabWindow* tabWnd = GetPanelTabWindow(side);
-            if (tabWnd != NULL && tabWnd->HWindow != NULL)
-                tabWnd->MoveTab(index, newIndex);
-            else
-                OnPanelTabReordered(side, index, newIndex);
-            return GetPanelTabAt(side, newIndex) == panel;
+            CFilesWindow* targetPanel = GetPanelTabAt(side, newIndex);
+            return targetPanel != NULL &&
+                   MovePanelTabToModelPosition(side, index, newIndex, targetPanel->GetTabGroupId());
         }
     }
     return FALSE;
@@ -572,7 +572,8 @@ void CMainWindow::SwitchPanelTab(CFilesWindow* panel, bool postRefreshMessage)
         return;
 
     CPanelSide side = panel->GetPanelSide();
-    if (GetPanelTabIndex(side, panel) < 0)
+    const int index = GetPanelTabIndex(side, panel);
+    if (index < 0)
         return;
 
     CFilesWindow* previousPanel = (side == cpsLeft) ? LeftPanel : RightPanel;
@@ -581,6 +582,10 @@ void CMainWindow::SwitchPanelTab(CFilesWindow* panel, bool postRefreshMessage)
         LeftPanel = panel;
     else
         RightPanel = panel;
+
+    SPanelTabGroup* group = FindPanelTabGroup(side, panel->GetTabGroupId());
+    if (group != NULL)
+        group->ActiveTabId = panel->GetHistoryTabId();
 
     panel->SetPanelSide(side);
     if (DetachedPanels && side == cpsRight && HRightDetachedWindow != NULL && panel->HWindow != NULL &&
@@ -607,18 +612,10 @@ void CMainWindow::SwitchPanelTab(CFilesWindow* panel, bool postRefreshMessage)
     CTabWindow* tabWnd = GetPanelTabWindow(side);
     if (tabWnd != NULL && tabWnd->HWindow != NULL)
     {
-        int index = GetPanelTabIndex(side, panel);
-        int displayIndex = GetPanelTabDisplayIndex(side, index);
-        if (index >= 0 && displayIndex >= 0 && tabWnd->GetCurSel() != displayIndex)
+        const int displayIndex = group != NULL ? GetPanelTabGroupChipDisplayIndex(side, panel->GetTabGroupId())
+                                               : GetPanelTabDisplayIndex(side, index);
+        if (displayIndex >= 0 && tabWnd->GetCurSel() != displayIndex)
             tabWnd->SetCurSel(displayIndex);
-    }
-
-    // Remember the active member on the owning group (for collapse restore).
-    if (!IsEqualGUID(panel->GetTabGroupId(), GUID{}))
-    {
-        SPanelTabGroup* group = FindPanelTabGroup(side, panel->GetTabGroupId());
-        if (group != NULL)
-            group->ActiveTabId = panel->GetPanelTabId();
     }
 
     UpdatePanelTabTitle(panel);
@@ -707,7 +704,6 @@ void CMainWindow::ClosePanelTab(CFilesWindow* panel, bool storeForReopen)
     RememberWorkingDirectoryTabSource(panel);
 
     TIndirectArray<CFilesWindow>& tabs = GetPanelTabs(side);
-    CTabWindow* tabWnd = GetPanelTabWindow(side);
 
     BOOL isActive = (side == cpsLeft ? LeftPanel : RightPanel) == panel;
 
@@ -715,6 +711,7 @@ void CMainWindow::ClosePanelTab(CFilesWindow* panel, bool storeForReopen)
     // The strip is group-projected, so rebuild it from the model instead of
     // removing a single display item (which would desync chip/member indices).
     RebuildPanelTabGroups(side);
+    RebuildPanelTabs(side);
 
     HWND panelWindow = panel->HWindow;
     bool destroyWindow = panelWindow != NULL;
@@ -748,7 +745,6 @@ void CMainWindow::ClosePanelTab(CFilesWindow* panel, bool storeForReopen)
         SwitchPanelTab(newPanel);
     }
 
-    RebuildPanelTabs(side);
     UpdatePanelTabVisibility(side);
     if (Created)
         LayoutWindows();
@@ -992,11 +988,6 @@ CFilesWindow* CMainWindow::GetPanelTabAt(CPanelSide side, int index) const
 // Stackable tabs (tab groups)
 // ---------------------------------------------------------------------------
 
-namespace
-{
-    // Chip items use CTabWindow::GroupChipParam as their lParam sentinel.
-}
-
 std::vector<CMainWindow::SPanelTabGroup>& CMainWindow::GetPanelTabGroups(CPanelSide side)
 {
     return (side == cpsLeft) ? LeftTabGroups : RightTabGroups;
@@ -1060,7 +1051,6 @@ void CMainWindow::EnsurePanelTabGroups(CPanelSide side)
         SPanelTabGroup def;
         def.Id = GUID{};
         def.Name = L"";
-        def.Collapsed = false;
         groups.push_back(def);
     }
 }
@@ -1114,7 +1104,6 @@ GUID CMainWindow::CreatePanelTabGroup(CPanelSide side, const GUID& sourceTabGrou
     EnsurePanelTabGroups(side);
     SPanelTabGroup group;
     CoCreateGuid(&group.Id);
-    group.Collapsed = false;
     (void)sourceTabGroup;
     GetPanelTabGroups(side).push_back(group);
     return group.Id;
@@ -1122,54 +1111,69 @@ GUID CMainWindow::CreatePanelTabGroup(CPanelSide side, const GUID& sourceTabGrou
 
 void CMainWindow::AssignPanelTabToGroup(CPanelSide side, CFilesWindow* panel, const GUID& group)
 {
-    if (panel == NULL)
+    if (GetPanelTabIndex(side, panel) <= 0)
         return;
-    EnsurePanelTabGroups(side);
-    if (!IsEqualGUID(group, GUID{}) && FindPanelTabGroup(side, group) == NULL)
+    const GUID groupId = group;
+    SPanelTabGroup* targetGroup = FindPanelTabGroup(side, groupId);
+    if (!IsEqualGUID(groupId, GUID{}) && targetGroup == NULL)
         return;
-    panel->SetTabGroupId(group);
+    panel->SetTabGroupId(groupId);
+    if (targetGroup != NULL && panel == (side == cpsLeft ? LeftPanel : RightPanel))
+        targetGroup->ActiveTabId = panel->GetHistoryTabId();
+    RebuildPanelTabGroups(side);
     RebuildPanelTabs(side);
-    UpdatePanelTabTitle(panel);
 }
 
 void CMainWindow::RemovePanelTabFromGroup(CPanelSide side, CFilesWindow* panel)
 {
-    if (panel == NULL)
-        return;
-    panel->SetTabGroupId(GUID{});
-    RebuildPanelTabGroups(side);
-    RebuildPanelTabs(side);
-    UpdatePanelTabTitle(panel);
+    AssignPanelTabToGroup(side, panel, GUID{});
 }
 
-bool CMainWindow::IsPanelTabGroupChip(LPARAM data) const
+CFilesWindow* CMainWindow::GetPanelTabGroupRepresentedMember(CPanelSide side, const SPanelTabGroup& group,
+                                                            int* memberCount) const
 {
-    return data == CTabWindow::GroupChipParam;
+    CFilesWindow* current = (side == cpsLeft) ? LeftPanel : RightPanel;
+    CFilesWindow* first = NULL;
+    CFilesWindow* remembered = NULL;
+    CFilesWindow* visible = NULL;
+    int count = 0;
+    const int tabCount = GetPanelTabCount(side);
+    for (int i = 0; i < tabCount; ++i)
+    {
+        CFilesWindow* panel = GetPanelTabAt(side, i);
+        if (panel == NULL || !IsEqualGUID(panel->GetTabGroupId(), group.Id))
+            continue;
+        ++count;
+        if (first == NULL)
+            first = panel;
+        if (panel == current)
+            visible = panel;
+        else if (!IsEqualGUID(group.ActiveTabId, GUID{}) && IsEqualGUID(panel->GetHistoryTabId(), group.ActiveTabId))
+            remembered = panel;
+    }
+    if (memberCount != NULL)
+        *memberCount = count;
+    return visible != NULL ? visible : (remembered != NULL ? remembered : first);
 }
 
-GUID CMainWindow::GetPanelTabGroupChipId(LPARAM data) const
+std::wstring CMainWindow::BuildPanelTabGroupChipText(CPanelSide side, const SPanelTabGroup& group) const
 {
-    // Chips carry the sentinel lParam; the owning group id is recovered from the
-    // CTabWindow's per-index chip map by the caller (which knows the side).
-    return GUID{};
-}
-
-std::wstring CMainWindow::BuildPanelTabGroupChipText(CPanelSide side, const GUID& group) const
-{
-    const SPanelTabGroup* g = FindPanelTabGroup(side, group);
-    if (g == NULL)
-        return std::wstring();
     int memberCount = 0;
-    TIndirectArray<CFilesWindow>& tabs = const_cast<CMainWindow*>(this)->GetPanelTabs(side);
-    for (int i = 0; i < tabs.Count; ++i)
-        if (IsEqualGUID(tabs[i]->GetTabGroupId(), group))
-            ++memberCount;
-    std::wstring text = g->Collapsed ? L"\u25B8 " : L"\u25BE "; // ▸ collapsed / ▾ expanded
-    if (!g->Name.empty())
-        text += g->Name;
-    else
-        text += L"(" + std::to_wstring(memberCount) + L")";
-    text += L" (" + std::to_wstring(memberCount) + L")";
+    CFilesWindow* member = GetPanelTabGroupRepresentedMember(side, group, &memberCount);
+    std::wstring text = group.Name;
+    if (member != NULL)
+    {
+        std::wstring title = BuildTabName(member);
+        if (!title.empty())
+        {
+            if (!text.empty())
+                text += L' ';
+            text += title;
+        }
+    }
+    if (!text.empty())
+        text += L' ';
+    text += L"(" + std::to_wstring(memberCount) + L")";
     return text;
 }
 
@@ -1195,73 +1199,6 @@ int CMainWindow::GetPanelTabDisplayIndex(CPanelSide side, int modelIndex) const
     return -1;
 }
 
-const CMainWindow::SPanelTabGroup* CMainWindow::GetPanelTabGroupForDisplayItem(CPanelSide side, int displayIndex) const
-{
-    CTabWindow* tabWnd = GetPanelTabWindow(side);
-    if (tabWnd == NULL || displayIndex < 0 || tabWnd->IsChipIndex(displayIndex))
-        return NULL;
-    int modelIndex = GetPanelTabModelIndex(side, displayIndex);
-    if (modelIndex < 0)
-        return NULL;
-    CFilesWindow* panel = GetPanelTabAt(side, modelIndex);
-    if (panel == NULL)
-        return NULL;
-    return GetPanelTabGroupForPanel(side, panel);
-}
-
-bool CMainWindow::ResolvePanelTabDropGroup(CPanelSide side, int displayIndex, GUID& group) const
-{
-    group = GUID{};
-    CTabWindow* tabWnd = GetPanelTabWindow(side);
-    if (tabWnd == NULL || displayIndex < 0)
-        return false;
-
-    // Dropping directly on a chip assigns the tab to that chip's group.
-    if (tabWnd->IsChipIndex(displayIndex))
-    {
-        const SPanelTabGroup* chipGroup = GetPanelTabGroupByChipIndex(side, displayIndex);
-        if (chipGroup == NULL)
-            return false;
-        group = chipGroup->Id;
-        return true;
-    }
-
-    // Dropping on/near a member tab assigns the tab to that member's group.
-    const SPanelTabGroup* memberGroup = GetPanelTabGroupForDisplayItem(side, displayIndex);
-    if (memberGroup != NULL)
-    {
-        group = memberGroup->Id;
-        return true;
-    }
-
-    return false;
-}
-
-int CMainWindow::GetPanelTabGroupMemberCount(CPanelSide side, const GUID& group) const
-{
-    int count = 0;
-    TIndirectArray<CFilesWindow>& tabs = const_cast<CMainWindow*>(this)->GetPanelTabs(side);
-    for (int i = 0; i < tabs.Count; ++i)
-        if (IsEqualGUID(tabs[i]->GetTabGroupId(), group))
-            ++count;
-    return count;
-}
-
-bool CMainWindow::ResolvePanelTabDropGroupAtPoint(CPanelSide side, POINT screenPt, GUID& group) const
-{
-    group = GUID{};
-    CTabWindow* tabWnd = GetPanelTabWindow(side);
-    if (tabWnd == NULL || tabWnd->HWindow == NULL)
-        return false;
-    POINT clientPt = screenPt;
-    if (!ScreenToClient(tabWnd->HWindow, &clientPt))
-        return false;
-    int displayIndex = tabWnd->HitTest(clientPt);
-    if (displayIndex < 0)
-        return false;
-    return ResolvePanelTabDropGroup(side, displayIndex, group);
-}
-
 std::wstring CMainWindow::GetPanelTabDisplayText(CFilesWindow* panel) const
 {
     if (panel == NULL)
@@ -1283,10 +1220,10 @@ std::wstring CMainWindow::GetPanelTabDisplayText(CFilesWindow* panel) const
 const CMainWindow::SPanelTabGroup* CMainWindow::GetPanelTabGroupByChipIndex(CPanelSide side, int chipIndex) const
 {
     // chipIndex is the display index within the tab control. Chips appear in the
-    // same order as the non-default groups, interleaved with their member tabs.
+    // same order as the non-default groups, after all standalone tabs.
     // Count chip items up to and including chipIndex to get the group ordinal.
     CTabWindow* tabWnd = GetPanelTabWindow(side);
-    if (tabWnd == NULL || chipIndex < 0)
+    if (tabWnd == NULL || chipIndex < 0 || !tabWnd->IsChipIndex(chipIndex))
         return NULL;
     int ordinal = -1;
     for (int i = 0; i <= chipIndex; ++i)
@@ -1302,12 +1239,33 @@ const CMainWindow::SPanelTabGroup* CMainWindow::GetPanelTabGroupByChipIndex(CPan
     return &groups[groupIndex];
 }
 
+int CMainWindow::GetPanelTabGroupChipDisplayIndex(CPanelSide side, const GUID& group) const
+{
+    CTabWindow* tabWnd = GetPanelTabWindow(side);
+    if (tabWnd == NULL || tabWnd->HWindow == NULL)
+        return -1;
+    const std::vector<SPanelTabGroup>& groups = GetPanelTabGroups(side);
+    const int count = tabWnd->GetTabCount();
+    int groupIndex = 1;
+    for (int displayIndex = 0; displayIndex < count && groupIndex < (int)groups.size(); ++displayIndex)
+    {
+        if (!tabWnd->IsChipIndex(displayIndex))
+            continue;
+        if (IsEqualGUID(groups[groupIndex++].Id, group))
+            return displayIndex;
+    }
+    return -1;
+}
+
 void CMainWindow::OnPanelTabGroupChipClicked(CPanelSide side, int chipIndex)
 {
     const SPanelTabGroup* group = GetPanelTabGroupByChipIndex(side, chipIndex);
     if (group == NULL)
         return;
-    CommandToggleTabGroupCollapsed(side, group->Id);
+
+    CFilesWindow* targetPanel = GetPanelTabGroupRepresentedMember(side, *group);
+    if (targetPanel != NULL)
+        SwitchPanelTab(targetPanel, false);
 }
 
 void CMainWindow::OnPanelTabGroupChipContextMenu(CPanelSide side, int chipIndex, const POINT& screenPt)
@@ -1315,6 +1273,7 @@ void CMainWindow::OnPanelTabGroupChipContextMenu(CPanelSide side, int chipIndex,
     const SPanelTabGroup* group = GetPanelTabGroupByChipIndex(side, chipIndex);
     if (group == NULL)
         return;
+    const GUID groupId = group->Id;
 
     CMenuPopup popup;
     popup.SetStyle(MENU_POPUP_UPDATESTATES);
@@ -1332,7 +1291,6 @@ void CMainWindow::OnPanelTabGroupChipContextMenu(CPanelSide side, int chipIndex,
         popup.InsertItem(-1, TRUE, &mii);
     };
 
-    appendMenuItem(CM_TABGROUP_TOGGLE, group->Collapsed ? IDS_MENU_TABGROUP_EXPAND : IDS_MENU_TABGROUP_COLLAPSE, TRUE);
     appendMenuItem(CM_TABGROUP_RENAME, IDS_MENU_TABGROUP_RENAME, TRUE);
     appendMenuItem(CM_TABGROUP_SETCOLOR, IDS_MENU_TABGROUP_SETCOLOR, TRUE);
     appendMenuItem(CM_TABGROUP_CLOSE, IDS_MENU_TABGROUP_CLOSE, TRUE);
@@ -1342,12 +1300,8 @@ void CMainWindow::OnPanelTabGroupChipContextMenu(CPanelSide side, int chipIndex,
     if (command == 0)
         return;
 
-    GUID groupId = group->Id;
     switch (command)
     {
-    case CM_TABGROUP_TOGGLE:
-        CommandToggleTabGroupCollapsed(side, groupId);
-        break;
     case CM_TABGROUP_RENAME:
         CommandRenameTabGroup(side, groupId);
         break;
@@ -1358,6 +1312,347 @@ void CMainWindow::OnPanelTabGroupChipContextMenu(CPanelSide side, int chipIndex,
         CommandCloseTabGroup(side, groupId);
         break;
     }
+}
+
+namespace
+{
+    struct SPanelTabGroupMenuDragContext
+    {
+        CMainWindow* MainWindow;
+        CPanelSide Side;
+        GUID GroupId;
+        const std::vector<ULONGLONG>* MemberIds;
+        CMenuPopup* Popup;
+    };
+
+    constexpr UINT kPanelTabGroupMenuMemberCommandBase = 0xE000;
+    constexpr UINT kPanelTabGroupMenuContextCommandBase = 0xF000;
+    constexpr UINT kPanelTabGroupMenuMaxMembers =
+        kPanelTabGroupMenuContextCommandBase - kPanelTabGroupMenuMemberCommandBase;
+
+    std::string BuildPanelTabMenuLabel(const std::wstring& title)
+    {
+        std::wstring label;
+        label.reserve(title.size());
+        for (wchar_t ch : title)
+        {
+            if (ch == L'&')
+                label += L'&'; // literal ampersand, not a menu accelerator
+            if (ch == L'\t' || ch == L'\r' || ch == L'\n')
+                ch = L' ';
+            label += ch;
+        }
+        return SalWideToMultiBytePath(label.c_str(), CP_UTF8);
+    }
+
+    bool IsPanelTabGroupMenuMemberCommand(const SPanelTabGroupMenuDragContext* context, DWORD command)
+    {
+        return context != NULL && context->MemberIds != NULL &&
+               command >= kPanelTabGroupMenuMemberCommandBase &&
+               command < kPanelTabGroupMenuMemberCommandBase + context->MemberIds->size();
+    }
+
+    CFilesWindow* FindPanelTabByStableId(CMainWindow* mainWindow, CPanelSide side,
+                                         ULONGLONG tabId, int* modelIndex = NULL)
+    {
+        if (modelIndex != NULL)
+            *modelIndex = -1;
+        if (mainWindow == NULL || tabId == 0)
+            return NULL;
+        for (int i = 0; i < mainWindow->GetPanelTabCount(side); ++i)
+        {
+            CFilesWindow* panel = mainWindow->GetPanelTabAt(side, i);
+            if (panel != NULL && panel->GetPanelTabId() == tabId)
+            {
+                if (modelIndex != NULL)
+                    *modelIndex = i;
+                return panel;
+            }
+        }
+        return NULL;
+    }
+
+    bool IsPointerInPanelTabGroupMenu(const SPanelTabGroupMenuDragContext* context, POINT screenPt)
+    {
+        if (context == NULL || context->Popup == NULL || context->Popup->HWindow == NULL)
+            return false;
+        RECT popupRect;
+        return GetWindowRect(context->Popup->HWindow, &popupRect) && PtInRect(&popupRect, screenPt);
+    }
+}
+
+bool CMainWindow::ResolvePanelTabGroupDropPosition(CPanelSide side, int markItem,
+                                                   DWORD markFlags, int& modelInsertIndex,
+                                                   GUID& group)
+{
+    modelInsertIndex = -1;
+    group = GUID{};
+    CTabWindow* tabWnd = GetPanelTabWindow(side);
+    if (tabWnd == NULL || markItem < 0 || markItem >= tabWnd->GetTabCount())
+        return false;
+
+    int targetModelIndex = GetPanelTabModelIndex(side, markItem);
+    if (targetModelIndex >= 0)
+    {
+        modelInsertIndex = targetModelIndex + ((markFlags & TCIMF_AFTER) ? 1 : 0);
+        return true;
+    }
+
+    if (!tabWnd->IsChipIndex(markItem))
+        return false;
+    const SPanelTabGroup* targetGroup = GetPanelTabGroupByChipIndex(side, markItem);
+    if (targetGroup == NULL)
+        return false;
+    group = targetGroup->Id;
+    int tabCount = GetPanelTabCount(side);
+    int firstMember = tabCount;
+    int lastMember = -1;
+    for (int i = 0; i < tabCount; ++i)
+    {
+        CFilesWindow* panel = GetPanelTabAt(side, i);
+        if (panel != NULL && IsEqualGUID(panel->GetTabGroupId(), group))
+        {
+            if (firstMember == tabCount)
+                firstMember = i;
+            lastMember = i;
+        }
+    }
+    if (lastMember < 0)
+        return false;
+    modelInsertIndex = (markFlags & TCIMF_AFTER) ? lastMember + 1 : firstMember;
+    return true;
+}
+
+bool CMainWindow::MovePanelTabToModelPosition(CPanelSide side, int sourceIndex, int finalIndex,
+                                             const GUID& targetGroup)
+{
+    if (!Configuration.UsePanelTabs || sourceIndex <= 0 || finalIndex <= 0)
+        return false;
+    TIndirectArray<CFilesWindow>& tabs = GetPanelTabs(side);
+    if (sourceIndex >= tabs.Count || finalIndex >= tabs.Count)
+        return false;
+    CFilesWindow* panel = tabs[sourceIndex];
+    if (panel == NULL || panel->IsTabLocked() ||
+        (!IsEqualGUID(targetGroup, GUID{}) && FindPanelTabGroup(side, targetGroup) == NULL))
+        return false;
+
+    const bool changedGroup = !IsEqualGUID(panel->GetTabGroupId(), targetGroup);
+    if (finalIndex == sourceIndex && !changedGroup)
+        return true;
+
+    // Reorder the owning array in place. Membership and order are both final
+    // before rebuilding the projection or notifying plug-ins.
+    CFilesWindow** items = tabs.GetData();
+    if (sourceIndex < finalIndex)
+        std::rotate(items + sourceIndex, items + sourceIndex + 1, items + finalIndex + 1);
+    else if (sourceIndex > finalIndex)
+        std::rotate(items + finalIndex, items + sourceIndex, items + sourceIndex + 1);
+    if (changedGroup)
+        AssignPanelTabToGroup(side, panel, targetGroup);
+    else
+        RebuildPanelTabs(side);
+    Plugins.Event(PLUGINEVENT_TABCHANGED, side == cpsRight ? PANEL_RIGHT : PANEL_LEFT);
+    return true;
+}
+
+bool CMainWindow::MovePanelTabOnStrip(CPanelSide side, int sourceIndex, POINT screenPt)
+{
+    CTabWindow* tabWnd = GetPanelTabWindow(side);
+    if (tabWnd == NULL || tabWnd->HWindow == NULL)
+        return false;
+
+    int displayInsertIndex = -1;
+    int markItem = -1;
+    DWORD markFlags = 0;
+    if (!tabWnd->ComputeExternalDropTarget(screenPt, displayInsertIndex, markItem, markFlags))
+        return false;
+
+    int modelInsertIndex = -1;
+    GUID targetGroup = GUID{};
+    if (!ResolvePanelTabGroupDropPosition(side, markItem, markFlags,
+                                          modelInsertIndex, targetGroup))
+        return false;
+
+    const int finalIndex = modelInsertIndex - (sourceIndex < modelInsertIndex ? 1 : 0);
+    return MovePanelTabToModelPosition(side, sourceIndex, max(1, finalIndex), targetGroup);
+}
+
+BOOL CMainWindow::PanelTabGroupMenuItemDragCallback(void* callbackContext, DWORD itemID,
+                                                    DWORD targetItemID, UINT phase,
+                                                    BOOL afterTarget, POINT screenPt)
+{
+    SPanelTabGroupMenuDragContext* context =
+        static_cast<SPanelTabGroupMenuDragContext*>(callbackContext);
+    if (context == NULL || context->MainWindow == NULL || context->MemberIds == NULL)
+        return FALSE;
+    CMainWindow* mainWindow = context->MainWindow;
+    if (!IsPanelTabGroupMenuMemberCommand(context, itemID))
+        return FALSE;
+    ULONGLONG tabId = (*context->MemberIds)[itemID - kPanelTabGroupMenuMemberCommandBase];
+    int sourceModelIndex = -1;
+    CFilesWindow* sourcePanel = FindPanelTabByStableId(mainWindow, context->Side,
+                                                        tabId, &sourceModelIndex);
+    const bool canDrag = sourceModelIndex > 0 && sourcePanel != NULL && !sourcePanel->IsTabLocked() &&
+                         IsEqualGUID(sourcePanel->GetTabGroupId(), context->GroupId);
+
+    if (phase == MENU_POPUP_ITEM_DRAG_QUERY)
+        return canDrag;
+
+    if (phase == MENU_POPUP_ITEM_DRAG_START)
+    {
+        if (!canDrag)
+            return FALSE;
+        mainWindow->OnPanelTabDragStarted(context->Side, sourceModelIndex);
+        return TRUE;
+    }
+
+    CTabWindow* sourceTabWnd = mainWindow->GetPanelTabWindow(context->Side);
+    if (phase == MENU_POPUP_ITEM_DRAG_CANCEL)
+    {
+        if (sourceTabWnd != NULL)
+            sourceTabWnd->HideExternalDropIndicator();
+        mainWindow->CancelPanelTabDrag();
+        return TRUE;
+    }
+
+    const bool inMenu = IsPointerInPanelTabGroupMenu(context, screenPt);
+    int targetModelIndex = -1;
+    bool memberDrop = false;
+    if (canDrag && inMenu && IsPanelTabGroupMenuMemberCommand(context, targetItemID))
+    {
+        const ULONGLONG targetTabId = (*context->MemberIds)[targetItemID - kPanelTabGroupMenuMemberCommandBase];
+        CFilesWindow* targetPanel = FindPanelTabByStableId(mainWindow, context->Side, targetTabId, &targetModelIndex);
+        memberDrop = targetModelIndex > 0 && targetPanel != NULL &&
+                     IsEqualGUID(targetPanel->GetTabGroupId(), context->GroupId);
+    }
+
+    if (phase == MENU_POPUP_ITEM_DRAG_UPDATE)
+    {
+        if (inMenu || !canDrag)
+        {
+            mainWindow->ClearPanelTabDragTargetIndicator();
+            mainWindow->HidePanelTabDetachPreview();
+        }
+        else
+            mainWindow->OnPanelTabDragUpdated(context->Side, sourceModelIndex, screenPt);
+
+        int targetIndex = -1;
+        int markItem = -1;
+        DWORD markFlags = 0;
+        if (!inMenu && canDrag && sourceTabWnd != NULL && sourceTabWnd->IsPointOverStrip(screenPt) &&
+            sourceTabWnd->ComputeExternalDropTarget(screenPt, targetIndex, markItem, markFlags))
+            sourceTabWnd->ShowExternalDropIndicator(markItem, markFlags);
+        else if (sourceTabWnd != NULL)
+            sourceTabWnd->HideExternalDropIndicator();
+        // The popup only paints a reorder marker over a live member of this group.
+        return memberDrop;
+    }
+
+    if (phase == MENU_POPUP_ITEM_DRAG_DROP)
+    {
+        if (sourceTabWnd != NULL)
+            sourceTabWnd->HideExternalDropIndicator();
+        bool completed = false;
+        if (memberDrop)
+        {
+            const int insertion = targetModelIndex + (afterTarget ? 1 : 0);
+            const int finalIndex = insertion - (sourceModelIndex < insertion ? 1 : 0);
+            completed = mainWindow->MovePanelTabToModelPosition(context->Side, sourceModelIndex,
+                                                               finalIndex, context->GroupId);
+        }
+        else if (canDrag && !inMenu)
+            completed = mainWindow->TryCompletePanelTabDrag(context->Side, sourceModelIndex, screenPt);
+
+        mainWindow->CancelPanelTabDrag();
+        return completed;
+    }
+
+    return FALSE;
+}
+
+void CMainWindow::OnPanelTabGroupChipArrowClicked(CPanelSide side, int chipIndex,
+                                                 const RECT& chipRect)
+{
+    const SPanelTabGroup* group = GetPanelTabGroupByChipIndex(side, chipIndex);
+    if (group == NULL)
+        return;
+
+    const GUID groupId = group->Id;
+    CFilesWindow* represented = GetPanelTabGroupRepresentedMember(side, *group);
+    std::vector<ULONGLONG> memberIds;
+    POINT contextPoint = {chipRect.left, chipRect.bottom};
+    CMenuPopup popup;
+    SPanelTabGroupMenuDragContext dragContext = {this, side, groupId, &memberIds, &popup};
+    popup.SetItemDragCallback(CMainWindow::PanelTabGroupMenuItemDragCallback, &dragContext);
+    popup.UseSecondaryActionsForContextMenu(contextPoint);
+    popup.SetStyle(MENU_POPUP_UPDATESTATES);
+    popup.SetSelectedItemIndex(0);
+
+    TIndirectArray<CFilesWindow>& tabs = GetPanelTabs(side);
+    for (int i = 0; i < tabs.Count && memberIds.size() < kPanelTabGroupMenuMaxMembers; ++i)
+    {
+        CFilesWindow* panel = tabs[i];
+        if (panel == NULL || !IsEqualGUID(panel->GetTabGroupId(), groupId))
+            continue;
+
+        const UINT row = (UINT)memberIds.size();
+        const std::string label = BuildPanelTabMenuLabel(GetPanelTabDisplayText(panel));
+        MENU_ITEM_INFO mii = {};
+        mii.Mask = MENU_MASK_TYPE | MENU_MASK_ID | MENU_MASK_STRING | MENU_MASK_STATE;
+        mii.Type = MENU_TYPE_STRING;
+        mii.ID = kPanelTabGroupMenuMemberCommandBase + row;
+        mii.String = const_cast<char*>(label.c_str());
+        mii.State = panel == represented ? MENU_STATE_DEFAULT : 0;
+        if (!popup.InsertItem(-1, TRUE, &mii))
+            continue;
+
+        memberIds.push_back(panel->GetPanelTabId());
+        if (panel == represented)
+            popup.SetSelectedItemIndex(row);
+        if (panel->HasCustomTabColor())
+            popup.SetItemColorSwatch(row, panel->GetCustomTabColor());
+        popup.SetSecondaryAction(mii.ID, kPanelTabGroupMenuContextCommandBase + row,
+                                 LoadStr(IDS_TBTT_CONTEXTMENU));
+    }
+
+    if (!memberIds.empty())
+    {
+        MENU_ITEM_INFO separator = {};
+        separator.Mask = MENU_MASK_TYPE;
+        separator.Type = MENU_TYPE_SEPARATOR;
+        popup.InsertItem(-1, TRUE, &separator);
+    }
+
+    MENU_ITEM_INFO newTab = {};
+    newTab.Mask = MENU_MASK_TYPE | MENU_MASK_ID | MENU_MASK_STRING | MENU_MASK_STATE;
+    newTab.Type = MENU_TYPE_STRING;
+    newTab.ID = CM_TABGROUP_NEWTAB;
+    newTab.String = LoadStr(IDS_MENU_TABGROUP_NEWTAB);
+    popup.InsertItem(-1, TRUE, &newTab);
+
+    // Keep the group button and its neighbours available as drop targets.
+    DWORD command = popup.Track(MENU_TRACK_RETURNCMD | MENU_TRACK_SELECT | MENU_TRACK_HIDEACCEL | MENU_TRACK_VERTICAL,
+                                chipRect.left, chipRect.bottom, HWindow, &chipRect);
+    if (command == CM_TABGROUP_NEWTAB)
+    {
+        CommandNewTab(side, false, &groupId);
+        return;
+    }
+    const bool contextAction = command >= kPanelTabGroupMenuContextCommandBase;
+    if (contextAction)
+        command -= kPanelTabGroupMenuContextCommandBase - kPanelTabGroupMenuMemberCommandBase;
+    if (!IsPanelTabGroupMenuMemberCommand(&dragContext, command))
+        return;
+
+    const ULONGLONG panelId = memberIds[command - kPanelTabGroupMenuMemberCommandBase];
+    CFilesWindow* panel = FindPanelTabByStableId(this, side, panelId);
+    if (panel == NULL || !IsEqualGUID(panel->GetTabGroupId(), groupId))
+        return;
+
+    if (contextAction)
+        ShowPanelTabContextMenu(side, panelId, contextPoint);
+    else
+        SwitchPanelTab(panel, false);
 }
 
 CFilesWindow* CMainWindow::FindPanelTabByHistoryId(const GUID& tabId) const
@@ -1459,11 +1754,25 @@ void CMainWindow::UpdatePanelTabTitle(CFilesWindow* panel)
     CTabWindow* tabWnd = GetPanelTabWindow(side);
     if (tabWnd == NULL || tabWnd->HWindow == NULL)
         return;
-    int index = GetPanelTabIndex(side, panel);
-    if (index < 0)
+    int modelIndex = GetPanelTabIndex(side, panel);
+    int displayIndex = GetPanelTabDisplayIndex(side, modelIndex);
+    if (modelIndex < 0)
         return;
-    std::wstring text = GetPanelTabDisplayText(panel);
-    tabWnd->SetTabText(index, text.c_str());
+    if (displayIndex >= 0)
+    {
+        std::wstring text = GetPanelTabDisplayText(panel);
+        tabWnd->SetTabText(displayIndex, text.c_str());
+    }
+    else
+    {
+        const SPanelTabGroup* group = FindPanelTabGroup(side, panel->GetTabGroupId());
+        if (group != NULL && GetPanelTabGroupRepresentedMember(side, *group) == panel)
+        {
+            const int chipIndex = GetPanelTabGroupChipDisplayIndex(side, group->Id);
+            if (chipIndex >= 0)
+                tabWnd->SetTabText(chipIndex, BuildPanelTabGroupChipText(side, *group).c_str());
+        }
+    }
 }
 
 void CMainWindow::RefreshPanelTabLayout(bool resizePanelWindows)
@@ -1522,14 +1831,15 @@ void CMainWindow::UpdatePanelTabColor(CFilesWindow* panel)
     if (tabWnd == NULL || tabWnd->HWindow == NULL)
         return;
 
-    int index = GetPanelTabIndex(side, panel);
-    if (index < 0)
+    int modelIndex = GetPanelTabIndex(side, panel);
+    int displayIndex = GetPanelTabDisplayIndex(side, modelIndex);
+    if (modelIndex < 0 || displayIndex < 0)
         return;
 
     if (panel->HasCustomTabColor())
-        tabWnd->SetTabColor(index, panel->GetCustomTabColor());
+        tabWnd->SetTabColor(displayIndex, panel->GetCustomTabColor());
     else
-        tabWnd->ClearTabColor(index);
+        tabWnd->ClearTabColor(displayIndex);
 }
 
 void CMainWindow::ReloadPanelToolBars(CPanelSide side, HWND exceptToolBar)
@@ -1609,8 +1919,7 @@ void CMainWindow::RebuildPanelTabs(CPanelSide side)
     const std::vector<SPanelTabGroup>& groups = GetPanelTabGroups(side);
 
     // Build the display projection: default-group tabs first (preserving the
-    // locked index-0 tab at the front), then for each non-default group a chip
-    // followed by its member tabs (members hidden while the group is collapsed).
+    // locked index-0 tab at the front), then one chip per non-default group.
     // displayModelIndex maps each added tab item back to its index in `tabs`
     // (chips map to -1). It is stored as the side's display map so index
     // translation stays consistent for click/drag/close handling.
@@ -1627,7 +1936,7 @@ void CMainWindow::RebuildPanelTabs(CPanelSide side)
     {
         if (!IsEqualGUID(tabs[i]->GetTabGroupId(), GUID{}))
             continue;
-        addTab(i, BuildTabDisplayText(tabs[i], i), (LPARAM)tabs[i]);
+        addTab(i, GetPanelTabDisplayText(tabs[i]), (LPARAM)tabs[i]);
         UpdatePanelTabColor(tabs[i]);
     }
 
@@ -1635,20 +1944,9 @@ void CMainWindow::RebuildPanelTabs(CPanelSide side)
     for (int g = 1; g < (int)groups.size(); ++g)
     {
         const SPanelTabGroup& group = groups[g];
-        std::wstring chipText = BuildPanelTabGroupChipText(side, group.Id);
-        addTab(-1, chipText, CTabWindow::GroupChipParam);
+        addTab(-1, BuildPanelTabGroupChipText(side, group), CTabWindow::GroupChipParam);
         if (group.HasColor)
             tabWnd->SetTabColor((int)displayModelIndex.size() - 1, group.Color);
-
-        if (group.Collapsed)
-            continue;
-        for (int i = 0; i < tabs.Count; ++i)
-        {
-            if (!IsEqualGUID(tabs[i]->GetTabGroupId(), group.Id))
-                continue;
-            addTab(i, BuildTabDisplayText(tabs[i], i), (LPARAM)tabs[i]);
-            UpdatePanelTabColor(tabs[i]);
-        }
     }
 
     // Select the active panel's tab (find its display position).
@@ -1659,6 +1957,9 @@ void CMainWindow::RebuildPanelTabs(CPanelSide side)
         int modelIndex = GetPanelTabIndex(side, current);
         for (int d = 0; d < (int)displayModelIndex.size(); ++d)
             if (displayModelIndex[d] == modelIndex) { sel = d; break; }
+        // A grouped tab is selected through its chip.
+        if (sel < 0 && modelIndex >= 0 && !IsEqualGUID(current->GetTabGroupId(), GUID{}))
+            sel = GetPanelTabGroupChipDisplayIndex(side, current->GetTabGroupId());
     }
     if (sel < 0)
     {
@@ -1700,10 +2001,19 @@ void CMainWindow::OnPanelTabSelected(CPanelSide side, int index)
 
 void CMainWindow::OnPanelTabContextMenu(CPanelSide side, int index, const POINT& screenPt)
 {
+    CFilesWindow* panel = GetPanelTabAt(side, GetPanelTabModelIndex(side, index));
+    if (panel != NULL)
+        ShowPanelTabContextMenu(side, panel->GetPanelTabId(), screenPt);
+}
+
+void CMainWindow::ShowPanelTabContextMenu(CPanelSide side, ULONGLONG tabId, const POINT& screenPt)
+{
     if (!Configuration.UsePanelTabs)
         return;
-    // Translate the tab-control display index to a model index.
-    index = GetPanelTabModelIndex(side, index);
+    int index = -1;
+    CFilesWindow* targetPanel = FindPanelTabByStableId(this, side, tabId, &index);
+    if (targetPanel == NULL)
+        return;
     TIndirectArray<CFilesWindow>& tabs = GetPanelTabs(side);
     UINT newCmd, closeCmd, closeAllCmd, closeExceptThisCmd, nextCmd, prevCmd;
     UINT colorCmd, clearCmd;
@@ -1817,7 +2127,6 @@ void CMainWindow::OnPanelTabContextMenu(CPanelSide side, int index, const POINT&
 
     appendMenuItem(newCmd, newText, IDX_TB_TABSNEW, TRUE);
 
-    CFilesWindow* targetPanel = (index >= 0 && index < tabs.Count) ? tabs[index] : NULL;
     BOOL canClose = (index > 0 && targetPanel != NULL && !targetPanel->IsTabLocked() && !targetPanel->FilesActionInProgress);
     appendMenuItem(closeCmd, closeText, IDX_TB_TABSCLOSE, canClose);
 
@@ -1869,6 +2178,7 @@ void CMainWindow::OnPanelTabContextMenu(CPanelSide side, int index, const POINT&
         }
     }
 
+    std::vector<GUID> addToGroups;
     // Stackable-tab group actions (coexist with project-workspace tabs).
     if (targetPanel != NULL && index > 0 && !targetPanel->IsTabLocked())
     {
@@ -1876,7 +2186,7 @@ void CMainWindow::OnPanelTabContextMenu(CPanelSide side, int index, const POINT&
         appendMenuItem(CM_TABGROUP_CREATE, IDS_MENU_TABGROUP_CREATE, -1, TRUE);
         const std::vector<SPanelTabGroup>& groups = GetPanelTabGroups(side);
         const SPanelTabGroup* currentGroup = GetPanelTabGroupForPanel(side, targetPanel);
-        for (int g = 1; g < (int)groups.size(); ++g)
+        for (int g = 1; g < (int)groups.size() && addToGroups.size() < 63; ++g)
         {
             if (currentGroup != NULL && IsEqualGUID(currentGroup->Id, groups[g].Id))
                 continue;
@@ -1884,15 +2194,15 @@ void CMainWindow::OnPanelTabContextMenu(CPanelSide side, int index, const POINT&
             ZeroMemory(&mii, sizeof(mii));
             mii.Mask = MENU_MASK_TYPE | MENU_MASK_ID | MENU_MASK_STRING | MENU_MASK_STATE;
             mii.Type = MENU_TYPE_STRING;
-            // Encode the target group index in a synthetic command id range.
-            mii.ID = (UINT)(CM_TABGROUP_ADD_TO_BASE + g);
+            mii.ID = CM_TABGROUP_ADD_TO_BASE + 1 + (UINT)addToGroups.size();
             std::wstring label = groups[g].Name.empty()
                 ? L"(" + std::to_wstring(g) + L")"
                 : groups[g].Name;
-            std::string utf8 = SalWideToMultiBytePath(label.c_str(), CP_UTF8);
+            std::string utf8 = BuildPanelTabMenuLabel(label);
             mii.String = const_cast<char*>(utf8.c_str());
             mii.State = 0;
-            popup.InsertItem(-1, TRUE, &mii);
+            if (popup.InsertItem(-1, TRUE, &mii))
+                addToGroups.push_back(groups[g].Id);
         }
         if (currentGroup != NULL && !IsEqualGUID(currentGroup->Id, GUID{}))
             appendMenuItem(CM_TABGROUP_REMOVE, IDS_MENU_TABGROUP_REMOVE, -1, TRUE);
@@ -1927,6 +2237,12 @@ void CMainWindow::OnPanelTabContextMenu(CPanelSide side, int index, const POINT&
     if (command == 0)
         return;
 
+    // Either popup can dispatch messages while tracking. Resolve the chosen tab
+    // again instead of using a panel pointer or index captured before Track.
+    targetPanel = FindPanelTabByStableId(this, side, tabId, &index);
+    if (targetPanel == NULL)
+        return;
+
     if (targetPanel != NULL && command == CM_TAB_SET_PROJECT_WORKSPACE)
     {
         CommandSetPanelProjectWorkspace(targetPanel);
@@ -1953,13 +2269,10 @@ void CMainWindow::OnPanelTabContextMenu(CPanelSide side, int index, const POINT&
         RemovePanelTabFromGroup(side, targetPanel);
         return;
     }
-    if (targetPanel != NULL && command >= CM_TABGROUP_ADD_TO_BASE &&
-        command < CM_TABGROUP_ADD_TO_BASE + 64)
+    if (command > CM_TABGROUP_ADD_TO_BASE &&
+        command <= CM_TABGROUP_ADD_TO_BASE + addToGroups.size())
     {
-        int groupIndex = (int)(command - CM_TABGROUP_ADD_TO_BASE);
-        const std::vector<SPanelTabGroup>& groups = GetPanelTabGroups(side);
-        if (groupIndex >= 0 && groupIndex < (int)groups.size())
-            AssignPanelTabToGroup(side, targetPanel, groups[groupIndex].Id);
+        AssignPanelTabToGroup(side, targetPanel, addToGroups[command - CM_TABGROUP_ADD_TO_BASE - 1]);
         return;
     }
 
@@ -2208,56 +2521,6 @@ void CMainWindow::OnPanelTabNewTabAreaContextMenu(CPanelSide side, const POINT& 
     }
 }
 
-void CMainWindow::OnPanelTabReordered(CPanelSide side, int from, int to)
-{
-    CALL_STACK_MESSAGE4("CMainWindow::OnPanelTabReordered(%d, %d, %d)", side, from, to);
-    // Capture and reset the group-aware drop state up front so every early
-    // return path leaves it clean.
-    GUID dropGroup = GUID{};
-    bool hasDropGroup = PanelTabDropGroupValid && !IsEqualGUID(PanelTabDropGroup, GUID{});
-    if (hasDropGroup)
-        dropGroup = PanelTabDropGroup;
-    PanelTabDropGroupValid = false;
-    PanelTabDropGroup = GUID{};
-
-    if (!Configuration.UsePanelTabs)
-        return;
-
-    TIndirectArray<CFilesWindow>& tabs = GetPanelTabs(side);
-    // Translate display indices (from the projected strip) to model indices.
-    from = GetPanelTabModelIndex(side, from);
-    to = GetPanelTabModelIndex(side, to);
-    if (from < 0 || from >= tabs.Count)
-        return;
-    if (to < 0)
-        to = tabs.Count;
-    if (to > tabs.Count)
-        to = tabs.Count;
-    if (from == to)
-        return;
-    if (from == 0 || to == 0)
-        return;
-
-    CFilesWindow* panel = tabs[from];
-    if (panel == NULL)
-        return;
-    if (panel->IsTabLocked())
-        return;
-
-    // Group-aware drop: if the drop resolved to a group (chip or member), move
-    // the tab into that group instead of only reordering within the model.
-    tabs.Detach(from);
-    if (to > tabs.Count)
-        to = tabs.Count;
-    tabs.Insert(to, panel);
-    if (hasDropGroup)
-        panel->SetTabGroupId(dropGroup);
-    RebuildPanelTabGroups(side);
-    RebuildPanelTabs(side);
-    UpdatePanelTabTitle(panel);
-    Plugins.Event(PLUGINEVENT_TABCHANGED, side == cpsRight ? PANEL_RIGHT : PANEL_LEFT);
-}
-
 void CMainWindow::OnPanelTabDragStarted(CPanelSide side, int index)
 {
     if (!Configuration.UsePanelTabs)
@@ -2281,6 +2544,14 @@ bool CMainWindow::OnPanelTabDragUpdated(CPanelSide side, int index, POINT screen
         return false;
     if (side != PanelTabCrossDragSourceSide || index != PanelTabCrossDragSourceIndex)
         return false;
+
+    CTabWindow* sourceTabWnd = GetPanelTabWindow(side);
+    if (sourceTabWnd != NULL && sourceTabWnd->IsPointOverStrip(screenPt))
+    {
+        HidePanelTabDetachPreview();
+        ClearPanelTabDragTargetIndicator();
+        return false;
+    }
 
     CPanelSide targetSide = (side == cpsLeft) ? cpsRight : cpsLeft;
     CTabWindow* targetTabWnd = GetPanelTabWindow(targetSide);
@@ -2352,6 +2623,10 @@ bool CMainWindow::TryCompletePanelTabDrag(CPanelSide side, int index, POINT scre
 
     HidePanelTabDetachPreview();
 
+    CTabWindow* sourceTabWnd = GetPanelTabWindow(side);
+    if (sourceTabWnd != NULL && sourceTabWnd->IsPointOverStrip(screenPt))
+        return MovePanelTabOnStrip(side, index, screenPt);
+
     CPanelSide targetSide = (side == cpsLeft) ? cpsRight : cpsLeft;
     CTabWindow* targetTabWnd = GetPanelTabWindow(targetSide);
     if (targetTabWnd == NULL || targetTabWnd->HWindow == NULL)
@@ -2362,22 +2637,11 @@ bool CMainWindow::TryCompletePanelTabDrag(CPanelSide side, int index, POINT scre
                               index == PanelTabCrossDragSourceIndex;
 
     bool pointerOnTargetSide = false;
-    if (usesCrossDragState && PanelTabCrossDragHasTarget)
-        pointerOnTargetSide = true;
-
-    if (!pointerOnTargetSide)
+    RECT targetRect;
+    if (GetWindowRect(targetTabWnd->HWindow, &targetRect))
     {
-        RECT targetRect;
-        if (GetWindowRect(targetTabWnd->HWindow, &targetRect))
-        {
-            RECT expanded = targetRect;
-            int verticalInflate = EnvFontCharHeight;
-            if (verticalInflate < 12)
-                verticalInflate = 12;
-            InflateRect(&expanded, EnvFontCharHeight * 2, verticalInflate);
-            if (PtInRect(&expanded, screenPt))
-                pointerOnTargetSide = true;
-        }
+        InflateRect(&targetRect, EnvFontCharHeight * 2, max(12, EnvFontCharHeight));
+        pointerOnTargetSide = PtInRect(&targetRect, screenPt) != FALSE;
     }
 
     if (!pointerOnTargetSide && HWindow != NULL)
@@ -2413,162 +2677,36 @@ bool CMainWindow::TryCompletePanelTabDrag(CPanelSide side, int index, POINT scre
         return DetachPanelTab(panel, &screenPt) != FALSE;
 
     bool hadStoredTarget = usesCrossDragState && (PanelTabCrossDragStoredInsertIndex >= 0);
-    bool shouldMoveToOtherSide = pointerOnTargetSide || (usesCrossDragState && PanelTabCrossDragHasTarget) || hadStoredTarget;
-    if (!shouldMoveToOtherSide)
-        return false;
-
     int targetIndex = -1;
     int markItem = -1;
     DWORD markFlags = 0;
-    bool hasTarget = false;
-
-    if (usesCrossDragState && PanelTabCrossDragHasTarget && PanelTabCrossDragDisplayedInsertIndex >= 0)
+    if (!targetTabWnd->ComputeExternalDropTarget(screenPt, targetIndex, markItem, markFlags))
     {
-        targetIndex = PanelTabCrossDragDisplayedInsertIndex;
-        markItem = PanelTabCrossDragDisplayedMarkItem;
-        markFlags = PanelTabCrossDragDisplayedMarkFlags;
-        hasTarget = true;
-    }
-
-    if (!hasTarget && hadStoredTarget)
-    {
-        targetIndex = PanelTabCrossDragStoredInsertIndex;
-        markItem = PanelTabCrossDragStoredMarkItem;
-        markFlags = PanelTabCrossDragStoredMarkFlags;
-        hasTarget = (targetIndex >= 0);
-    }
-
-    if (!hasTarget)
-    {
-        hasTarget = targetTabWnd->ComputeExternalDropTarget(screenPt, targetIndex, markItem, markFlags);
-        if (hasTarget && usesCrossDragState)
+        if (!pointerOnTargetSide)
+            return false;
+        // A drop into the opposite panel may reuse a standalone insertion
+        // slot, but joining a group requires releasing over that group's chip.
+        if (hadStoredTarget && GetPanelTabModelIndex(targetSide, PanelTabCrossDragStoredMarkItem) >= 0)
         {
-            PanelTabCrossDragStoredInsertIndex = targetIndex;
-            PanelTabCrossDragStoredMarkItem = markItem;
-            PanelTabCrossDragStoredMarkFlags = markFlags;
-        }
-    }
-
-    if (!hasTarget && pointerOnTargetSide)
-    {
-        targetIndex = GetPanelTabs(targetSide).Count;
-        markItem = -1;
-        markFlags = 0;
-        hasTarget = true;
-    }
-
-    if (!hasTarget)
-        return false;
-
-    PanelTabCrossDragStoredInsertIndex = targetIndex;
-    PanelTabCrossDragStoredMarkItem = markItem;
-    PanelTabCrossDragStoredMarkFlags = markFlags;
-
-    if (markItem < 0)
-    {
-        int tabCount = targetTabWnd->GetTabCount();
-        if (tabCount <= 0)
-        {
-            markItem = 0;
-            markFlags = TCIMF_AFTER;
-        }
-        else if (targetIndex >= tabCount)
-        {
-            markItem = tabCount - 1;
-            markFlags = TCIMF_AFTER;
-        }
-        else
-        {
-            markItem = (targetIndex > 0) ? targetIndex : 1;
-            markFlags = TCIMF_BEFORE;
+            markItem = PanelTabCrossDragStoredMarkItem;
+            markFlags = PanelTabCrossDragStoredMarkFlags;
         }
     }
 
     if (panel == NULL)
         return false;
 
-    int targetCountBefore = GetPanelTabs(targetSide).Count;
-    auto normalizeInsertIndex = [](int candidate, int count) -> int {
-        int clamped = candidate;
-        if (clamped > count)
-            clamped = count;
-        if (clamped < 0)
-            clamped = 0;
-        if (count > 0 && clamped < 1)
-            clamped = 1;
-        return clamped;
-    };
-
-    int requestedIndex = normalizeInsertIndex(targetIndex, targetCountBefore);
-
-    DWORD finalMarkFlags = markFlags;
-    int finalMarkItem = markItem;
-
-    // Group-aware cross-side drop: resolve the target group from the drop item
-    // (chip or member) so the moved tab joins that group on the target side.
+    TIndirectArray<CFilesWindow>& targetTabs = GetPanelTabs(targetSide);
+    int requestedIndex = -1;
     GUID dropGroup = GUID{};
-    bool hasDropGroup = ResolvePanelTabDropGroup(targetSide, markItem, dropGroup) &&
-                        !IsEqualGUID(dropGroup, GUID{});
+    if (!ResolvePanelTabGroupDropPosition(targetSide, markItem, markFlags, requestedIndex, dropGroup))
+    {
+        requestedIndex = targetTabs.Count;
+        dropGroup = GUID{};
+    }
 
     ClearPanelTabDragTargetIndicator();
-
-    int insertedIndex = CommandMoveTabToOtherSide(side, panel, requestedIndex);
-    if (insertedIndex < 0)
-        return false;
-
-    if (hasDropGroup && panel != NULL)
-    {
-        panel->SetTabGroupId(dropGroup);
-        RebuildPanelTabGroups(targetSide);
-        UpdatePanelTabTitle(panel);
-    }
-
-    if (requestedIndex >= 0 && !hasDropGroup)
-    {
-        CPanelSide finalSide = targetSide;
-        int desiredIndex = requestedIndex;
-        TIndirectArray<CFilesWindow>& targetTabs = GetPanelTabs(finalSide);
-        if (finalMarkFlags == TCIMF_AFTER)
-        {
-            if (finalMarkItem >= 0 && finalMarkItem < targetTabs.Count - 1)
-                desiredIndex = finalMarkItem + 1;
-            else
-                desiredIndex = targetTabs.Count - 1;
-        }
-        else if (finalMarkFlags == TCIMF_BEFORE)
-        {
-            if (finalMarkItem >= 0 && finalMarkItem < targetTabs.Count)
-                desiredIndex = finalMarkItem;
-        }
-        if (desiredIndex >= targetTabs.Count)
-            desiredIndex = targetTabs.Count - 1;
-        if (desiredIndex < 0)
-            desiredIndex = 0;
-        if (targetTabs.Count > 1 && desiredIndex < 1)
-            desiredIndex = 1;
-
-        // desiredIndex is a model index; translate to a display index for MoveTab.
-        int currentIndex = GetPanelTabIndex(finalSide, panel);
-        int currentDisplay = GetPanelTabDisplayIndex(finalSide, currentIndex);
-        int desiredDisplay = GetPanelTabDisplayIndex(finalSide, desiredIndex);
-        if (currentIndex >= 0 && currentDisplay >= 0 && desiredDisplay >= 0 &&
-            currentDisplay != desiredDisplay)
-        {
-            CTabWindow* finalTabWnd = GetPanelTabWindow(finalSide);
-            if (finalTabWnd != NULL && finalTabWnd->HWindow != NULL)
-                finalTabWnd->MoveTab(currentDisplay, desiredDisplay);
-            else
-                OnPanelTabReordered(finalSide, currentDisplay, desiredDisplay);
-        }
-    }
-    else if (hasDropGroup)
-    {
-        // The tab was assigned to a group; rebuild the projected strip so it
-        // appears in the correct group section.
-        RebuildPanelTabs(targetSide);
-    }
-
-    return true;
+    return CommandMoveTabToOtherSide(side, index, requestedIndex, &dropGroup) >= 0;
 }
 
 void CMainWindow::CancelPanelTabDrag()
@@ -2586,8 +2724,6 @@ void CMainWindow::CancelPanelTabDrag()
     PanelTabCrossDragStoredInsertIndex = -1;
     PanelTabCrossDragStoredMarkItem = -1;
     PanelTabCrossDragStoredMarkFlags = 0;
-    PanelTabDropGroup = GUID{};
-    PanelTabDropGroupValid = false;
 }
 
 void CMainWindow::ClearPanelTabDragTargetIndicator()
@@ -2609,57 +2745,84 @@ void CMainWindow::ClearPanelTabDragTargetIndicator()
     PanelTabCrossDragStoredMarkFlags = 0;
 }
 
-void CMainWindow::CommandNewTab(CPanelSide side, bool addAtEnd)
+void CMainWindow::CommandNewTab(CPanelSide side, bool addAtEnd, const GUID* targetGroup)
 {
     if (!Configuration.UsePanelTabs)
         return;
-    int insertIndex;
-    if (addAtEnd)
+    SPanelTabGroup* requestedGroup = NULL;
+    GUID requestedGroupId = GUID{};
+    if (targetGroup != NULL)
     {
-        insertIndex = GetPanelTabCount(side);
+        requestedGroup = FindPanelTabGroup(side, *targetGroup);
+        if (requestedGroup == NULL || IsEqualGUID(requestedGroup->Id, GUID{}))
+            return;
+        requestedGroupId = requestedGroup->Id;
+    }
+
+    TIndirectArray<CFilesWindow>& tabs = GetPanelTabs(side);
+    int insertIndex;
+    CFilesWindow* previous = (side == cpsLeft) ? LeftPanel : RightPanel;
+    if (requestedGroup != NULL)
+    {
+        // Create after the group's last member in model order, using the group's
+        // remembered active member as the source location when available.
+        insertIndex = 1;
+        CFilesWindow* groupSource = GetPanelTabGroupRepresentedMember(side, *requestedGroup);
+        for (int i = 0; i < tabs.Count; ++i)
+        {
+            if (!IsEqualGUID(tabs[i]->GetTabGroupId(), requestedGroupId))
+                continue;
+            insertIndex = i + 1;
+        }
+        if (groupSource != NULL)
+            previous = groupSource;
+    }
+    else if (addAtEnd)
+    {
+        insertIndex = tabs.Count;
     }
     else
     {
         insertIndex = GetPanelTabIndex(side, side == cpsLeft ? LeftPanel : RightPanel);
         if (insertIndex < 0)
-            insertIndex = GetPanelTabCount(side);
+            insertIndex = tabs.Count;
         else
             insertIndex++;
     }
 
-    CFilesWindow* previous = (side == cpsLeft) ? LeftPanel : RightPanel;
+    int templateIndex = previous != NULL ? previous->GetViewTemplateIndex() : -1;
 
     // Do not retain a pointer into the source panel across Create().  Window
     // creation may synchronously dispatch messages which change panel state.
-    char targetPath[2 * MAX_PATH];
-    targetPath[0] = 0;
+    CPathBuffer targetPath;
     if (previous != NULL)
     {
-        if (!previous->GetGeneralPath(targetPath, _countof(targetPath), TRUE))
+        if (!previous->GetGeneralPath(targetPath.Data(), targetPath.Capacity(), TRUE))
         {
             const char* previousPath = previous->GetPath();
             if (previousPath != NULL)
-                lstrcpyn(targetPath, previousPath, _countof(targetPath));
+                lstrcpyn(targetPath.Data(), previousPath, targetPath.Capacity());
         }
     }
 
     CFilesWindow* panel = AddPanelTab(side, insertIndex);
     if (panel == NULL)
         return;
+    if (requestedGroup != NULL)
+    {
+        panel->SetTabGroupId(requestedGroupId);
+        RebuildPanelTabs(side);
+    }
 
     DWORD style = WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
     if (!panel->Create(CWINDOW_CLASSNAME2, "", style, 0, 0, 0, 0, HWindow, NULL, HInstance, panel))
     {
         TRACE_E("AddPanelTab: Create failed");
         int idx = GetPanelTabIndex(side, panel);
-        TIndirectArray<CFilesWindow>& tabs = GetPanelTabs(side);
         if (idx >= 0)
-        {
-            CTabWindow* tabWnd = GetPanelTabWindow(side);
-            if (tabWnd != NULL && tabWnd->HWindow != NULL)
-                tabWnd->RemoveTab(idx);
-            tabs.Delete(idx);
-        }
+            tabs.Detach(idx);
+        RebuildPanelTabGroups(side);
+        RebuildPanelTabs(side);
         delete panel;
         if (previous != NULL)
             SwitchPanelTab(previous);
@@ -2670,13 +2833,12 @@ void CMainWindow::CommandNewTab(CPanelSide side, bool addAtEnd)
 
     if (previous != NULL && previous != panel)
     {
-        int templateIndex = previous->GetViewTemplateIndex();
         if (panel->IsViewTemplateValid(templateIndex))
             panel->SelectViewTemplate(templateIndex, TRUE, FALSE);
     }
 
-    if (targetPath[0] != 0)
-        panel->ChangeDir(targetPath);
+    if (targetPath.Data()[0] != 0)
+        panel->ChangeDir(targetPath.Data());
 
     UpdatePanelTabTitle(panel);
     SwitchPanelTab(panel);
@@ -3110,43 +3272,6 @@ void CMainWindow::CommandSetTabGroupColor(CPanelSide side, const GUID& group)
     }
 }
 
-void CMainWindow::CommandToggleTabGroupCollapsed(CPanelSide side, const GUID& group)
-{
-    SPanelTabGroup* g = FindPanelTabGroup(side, group);
-    if (g == NULL)
-        return;
-    g->Collapsed = !g->Collapsed;
-
-    // If the active tab belongs to the group being collapsed, switch to the
-    // group's remembered active tab (or the first member) so the visible panel
-    // always matches a visible tab.
-    CFilesWindow* active = (side == cpsLeft) ? LeftPanel : RightPanel;
-    if (g->Collapsed && active != NULL && IsEqualGUID(active->GetTabGroupId(), group))
-    {
-        CFilesWindow* target = NULL;
-        TIndirectArray<CFilesWindow>& tabs = GetPanelTabs(side);
-        for (int i = 0; i < tabs.Count; ++i)
-        {
-            if (tabs[i]->GetPanelTabId() == g->ActiveTabId && IsEqualGUID(tabs[i]->GetTabGroupId(), group))
-            {
-                target = tabs[i];
-                break;
-            }
-        }
-        if (target == NULL)
-        {
-            for (int i = 0; i < tabs.Count; ++i)
-                if (IsEqualGUID(tabs[i]->GetTabGroupId(), group)) { target = tabs[i]; break; }
-        }
-        if (target != NULL)
-            SwitchPanelTab(target);
-    }
-
-    RebuildPanelTabs(side);
-    if (Created)
-        LayoutWindows();
-}
-
 void CMainWindow::CommandCloseTabGroup(CPanelSide side, const GUID& group)
 {
     if (IsEqualGUID(group, GUID{}))
@@ -3204,12 +3329,9 @@ CFilesWindow* CMainWindow::CreateDuplicatePanelTab(CPanelSide targetSide, CFiles
         TRACE_E("Unable to create panel window while duplicating tab");
         int idx = GetPanelTabIndex(targetSide, newPanel);
         if (idx >= 0)
-        {
-            CTabWindow* tabWnd = GetPanelTabWindow(targetSide);
-            if (tabWnd != NULL && tabWnd->HWindow != NULL)
-                tabWnd->RemoveTab(idx);
-            targetTabs.Delete(idx);
-        }
+            targetTabs.Detach(idx);
+        RebuildPanelTabGroups(targetSide);
+        RebuildPanelTabs(targetSide);
         delete newPanel;
         if (previousTarget != NULL)
             SwitchPanelTab(previousTarget);
@@ -3377,12 +3499,9 @@ bool CMainWindow::CommandReopenClosedTab(CPanelSide side)
     {
         int idx = GetPanelTabIndex(side, panel);
         if (idx >= 0)
-        {
-            CTabWindow* tabWnd = GetPanelTabWindow(side);
-            if (tabWnd != NULL && tabWnd->HWindow != NULL)
-                tabWnd->RemoveTab(idx);
-            tabs.Delete(idx);
-        }
+            tabs.Detach(idx);
+        RebuildPanelTabGroups(side);
+        RebuildPanelTabs(side);
         delete panel;
         if (previous != NULL)
             SwitchPanelTab(previous);
@@ -3476,7 +3595,8 @@ bool CMainWindow::CommandReopenClosedTab(CPanelSide side)
     return true;
 }
 
-int CMainWindow::CommandMoveTabToOtherSide(CPanelSide side, int index, int targetInsertIndex)
+int CMainWindow::CommandMoveTabToOtherSide(CPanelSide side, int index, int targetInsertIndex,
+                                           const GUID* dropGroup)
 {
     if (!Configuration.UsePanelTabs)
         return -1;
@@ -3501,43 +3621,51 @@ int CMainWindow::CommandMoveTabToOtherSide(CPanelSide side, int index, int targe
 
     CPanelSide targetSide = (side == cpsLeft) ? cpsRight : cpsLeft;
     TIndirectArray<CFilesWindow>& targetTabs = GetPanelTabs(targetSide);
-
-    CTabWindow* fromTabWnd = GetPanelTabWindow(side);
-    CTabWindow* toTabWnd = GetPanelTabWindow(targetSide);
+    const GUID destinationGroup = dropGroup != NULL ? *dropGroup : panel->GetTabGroupId();
+    if (dropGroup != NULL && !IsEqualGUID(destinationGroup, GUID{}) &&
+        FindPanelTabGroup(targetSide, destinationGroup) == NULL)
+        return -1;
 
     bool wasActive = ((side == cpsLeft ? LeftPanel : RightPanel) == panel);
 
-    if (fromTabWnd != NULL && fromTabWnd->HWindow != NULL)
-        fromTabWnd->RemoveTab(index);
+    // Prepare all destination storage before changing either model. Insert on
+    // the destination first, while the source still owns the tab, so an
+    // allocation failure cannot lose the panel or leave a half-move behind.
+    if (!targetTabs.Reserve(targetTabs.Count + 1))
+        return -1;
 
-    fromTabs.Detach(index);
-
-    if (wasActive)
+    // Groups are side-local display models. Preserve the group metadata with
+    // the moved tab when the destination side does not already have that id.
+    SPanelTabGroup movedGroup;
+    bool hasMovedGroup = false;
+    bool insertedGroupMetadata = false;
+    if (dropGroup == NULL && !IsEqualGUID(destinationGroup, GUID{}))
     {
-        if (fromTabs.Count > 0)
+        const SPanelTabGroup* sourceGroup = FindPanelTabGroup(side, destinationGroup);
+        if (sourceGroup != NULL)
         {
-            int newIndex = index;
-            if (newIndex >= fromTabs.Count)
-                newIndex = fromTabs.Count - 1;
-            CFilesWindow* newPanel = fromTabs[newIndex];
-            if (newPanel != NULL)
-                // The moved tab is activated on the target side below.  Finish
-                // loading the newly exposed source tab before that activation;
-                // an asynchronous refresh would otherwise see a passive panel
-                // and defer its listing until the user clicks it.
-                SwitchPanelTab(newPanel, false);
+            movedGroup = *sourceGroup;
+            hasMovedGroup = true;
+        }
+        if (FindPanelTabGroup(targetSide, destinationGroup) == NULL && hasMovedGroup)
+        {
+            std::vector<SPanelTabGroup>& destinationGroups = GetPanelTabGroups(targetSide);
+            try
+            {
+                destinationGroups.reserve(destinationGroups.size() + 1);
+                movedGroup.ActiveTabId = panel->GetHistoryTabId();
+                destinationGroups.push_back(movedGroup);
+                insertedGroupMetadata = true;
+            }
+            catch (...)
+            {
+                return -1;
+            }
         }
     }
-    else if (fromTabWnd != NULL && fromTabWnd->HWindow != NULL)
-    {
-        int sel = fromTabWnd->GetCurSel();
-        if (sel > index)
-            fromTabWnd->SetCurSel(sel - 1);
-    }
 
-    UpdatePanelTabVisibility(side);
-
-    int insertIndex = targetTabs.Count;
+    const int targetCountBefore = targetTabs.Count;
+    int insertIndex = targetCountBefore;
     if (targetInsertIndex >= 0)
     {
         insertIndex = targetInsertIndex;
@@ -3549,28 +3677,46 @@ int CMainWindow::CommandMoveTabToOtherSide(CPanelSide side, int index, int targe
             insertIndex = 1;
     }
     targetTabs.Insert(insertIndex, panel);
-    panel->SetPanelSide(targetSide);
-
-    if (toTabWnd != NULL && toTabWnd->HWindow != NULL)
+    if (targetTabs.Count != targetCountBefore + 1 || targetTabs[insertIndex] != panel)
     {
-        if (toTabWnd->AddTab(insertIndex, L"", (LPARAM)panel) < 0)
+        if (insertedGroupMetadata)
         {
-            targetTabs.Detach(insertIndex);
-            panel->SetPanelSide(side);
-            if (fromTabWnd != NULL && fromTabWnd->HWindow != NULL)
+            std::vector<SPanelTabGroup>& destinationGroups = GetPanelTabGroups(targetSide);
+            for (size_t i = 1; i < destinationGroups.size(); ++i)
             {
-                fromTabWnd->AddTab(index, L"", (LPARAM)panel);
-                fromTabWnd->SetCurSel(index);
+                if (IsEqualGUID(destinationGroups[i].Id, movedGroup.Id))
+                {
+                    destinationGroups.erase(destinationGroups.begin() + i);
+                    break;
+                }
             }
-            fromTabs.Insert(index, panel);
-            UpdatePanelTabVisibility(side);
-            UpdatePanelTabColor(panel);
-            UpdatePanelTabTitle(panel);
-            if (wasActive)
-                SwitchPanelTab(panel);
-            return -1;
         }
+        return -1;
     }
+
+    fromTabs.Detach(index);
+    panel->SetPanelSide(targetSide);
+    panel->SetTabGroupId(destinationGroup);
+
+    // Rebuild the source projection before selecting its replacement. This
+    // keeps display indices aligned after the model array changes.
+    RebuildPanelTabGroups(side);
+    RebuildPanelTabs(side);
+    if (wasActive && fromTabs.Count > 0)
+    {
+        int newIndex = index;
+        if (newIndex >= fromTabs.Count)
+            newIndex = fromTabs.Count - 1;
+        CFilesWindow* newPanel = fromTabs[newIndex];
+        if (newPanel != NULL)
+            // Load the newly exposed source tab before target activation; an
+            // asynchronous refresh could otherwise be deferred as passive.
+            SwitchPanelTab(newPanel, false);
+    }
+    UpdatePanelTabVisibility(side);
+
+    RebuildPanelTabGroups(targetSide);
+    RebuildPanelTabs(targetSide);
 
     UpdatePanelTabColor(panel);
     UpdatePanelTabTitle(panel);

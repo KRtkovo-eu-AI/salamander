@@ -1,6 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-05 | Guard permanently stacked tabs and editable, draggable menu rows. | Catch regressions in group projection, remembered member identity, and explicit drop targets. | | openrouter/openai/gpt-6.2-sol-pro |
+# | 2026-12-05 | Verify group-chip clicks activate the recent member. | Prevent a chip click from expanding the group's tabs into the strip. | | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-05 | Guard private group-menu drag dispatch. | Keep the menu callback on CMainWindow without exposing tab-window internals. | | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-05 | Cover group-chip arrows and popup dragging. | Guard the submenu path, reorder, extraction, and model/display translation. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Guard stackable-tab group projection, persistence, and coexistence. | Catch regressions in group chips, index translation, and project-workspace compatibility. | | openai/gpt-6-luna-pro |
 """Source contracts for stackable tabs (tab groups)."""
 
@@ -39,25 +43,137 @@ class TabGroupContracts(unittest.TestCase):
         self.assertIn("GetTabGroupId", fileswnd)
         self.assertIn("SetTabGroupId", fileswnd)
 
-    def test_rebuild_projects_groups_and_translates_selection(self):
+    def test_only_standalone_tabs_and_group_buttons_are_projected(self):
         rebuild = body("mainwnd3.cpp", "void CMainWindow::RebuildPanelTabs(")
-        self.assertIn("EnsurePanelTabGroups(side)", rebuild)
-        self.assertIn("GroupChipParam", rebuild)
-        self.assertIn("displayModelIndex", rebuild)
-        self.assertIn(".Collapsed", rebuild)
+        self.assertRegex(rebuild, r"if \(!IsEqualGUID\(tabs\[i\]->GetTabGroupId\(\), GUID\{\}\)\)\s+continue;")
+        self.assertIn("addTab(-1, BuildPanelTabGroupChipText(side, group), CTabWindow::GroupChipParam)", rebuild)
+        self.assertIn("GetPanelTabGroupChipDisplayIndex(side, current->GetTabGroupId())", rebuild)
+        self.assertNotIn("bool Collapsed", source("mainwnd.h"))
+        self.assertNotIn("CM_TABGROUP_TOGGLE", source("resource.rh2"))
+        self.assertNotIn("PANEL_TABGROUPCOLLAPSED_REG", source("mainwnd2.cpp"))
 
         switch = body("mainwnd3.cpp", "void CMainWindow::SwitchPanelTab(")
+        self.assertIn("GetPanelTabGroupChipDisplayIndex(side, panel->GetTabGroupId())", switch)
         self.assertIn("GetPanelTabDisplayIndex(side, index)", switch)
         self.assertIn("SetCurSel(displayIndex)", switch)
+        self.assertNotIn("RebuildPanelTabs", switch)
 
-    def test_chip_click_routing_is_not_a_tab_selection(self):
-        tabwnd = source("tabwnd.cpp")
-        self.assertIn("IsChipIndex(sel)", tabwnd)
-        self.assertIn("OnPanelTabGroupChipClicked(Side, sel)", tabwnd)
-        self.assertIn("OnPanelTabGroupChipContextMenu(Side, hit, screen)", tabwnd)
+    def test_group_button_activates_and_names_the_same_recent_member(self):
+        chip_click = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabGroupChipClicked(")
+        self.assertIn("GetPanelTabGroupRepresentedMember(side, *group)", chip_click)
+        self.assertIn("SwitchPanelTab(targetPanel, false)", chip_click)
 
-        mainwnd = source("mainwnd3.cpp")
-        self.assertIn("GetPanelTabModelIndex(side, index)", mainwnd)
+        representative = body("mainwnd3.cpp", "CFilesWindow* CMainWindow::GetPanelTabGroupRepresentedMember(")
+        self.assertIn("IsEqualGUID(panel->GetHistoryTabId(), group.ActiveTabId)", representative)
+        title = body("mainwnd3.cpp", "std::wstring CMainWindow::BuildPanelTabGroupChipText(")
+        self.assertIn("GetPanelTabGroupRepresentedMember(side, group, &memberCount)", title)
+        self.assertIn("group.Name", title)
+        self.assertIn("BuildTabName(member)", title)
+        self.assertIn('L"(" + std::to_wstring(memberCount) + L")"', title)
+        update_title = body("mainwnd3.cpp", "void CMainWindow::UpdatePanelTabTitle(")
+        self.assertIn("SetTabText(chipIndex, BuildPanelTabGroupChipText(side, *group)", update_title)
+
+    def test_group_button_draws_an_icon_and_has_a_separate_menu_arrow(self):
+        draw = body("tabwnd.cpp", "void CTabWindow::DrawColoredTab(")
+        self.assertIn("DrawTabGroupIcon", draw)
+        self.assertIn("GetTabGroupArrowRect", draw)
+
+        wndproc = body("tabwnd.cpp", "LRESULT CTabWindow::WindowProc(")
+        self.assertIn("OnPanelTabGroupChipArrowClicked(Side, pressedIndex, chipRect)", wndproc)
+        self.assertIn("OnPanelTabGroupChipClicked(Side, hit)", wndproc)
+
+        arrow = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabGroupChipArrowClicked(")
+        self.assertIn("MENU_TRACK_VERTICAL", arrow)
+        self.assertIn("chipRect.left, chipRect.bottom, HWindow, &chipRect", arrow)
+        self.assertIn("CommandNewTab(side, false, &groupId)", arrow)
+
+    def test_member_menu_reflects_live_tab_state_and_reuses_tab_actions(self):
+        arrow = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabGroupChipArrowClicked(")
+        self.assertIn("BuildPanelTabMenuLabel(GetPanelTabDisplayText(panel))", arrow)
+        self.assertIn("panel == represented ? MENU_STATE_DEFAULT", arrow)
+        self.assertIn("SetItemColorSwatch(row, panel->GetCustomTabColor())", arrow)
+        self.assertIn("item->ColorSwatch", body("menu3.cpp", "void CMenuPopup::DrawItem("))
+        self.assertIn("SetSecondaryAction(mii.ID, kPanelTabGroupMenuContextCommandBase + row", arrow)
+        self.assertNotIn("MENU_TRACK_RIGHTBUTTON", arrow)
+        self.assertLess(arrow.index("popup.Track("), arrow.index("ShowPanelTabContextMenu(side, panelId, contextPoint)"))
+        self.assertIn("SwitchPanelTab(panel, false)", arrow)
+
+        context = body("mainwnd3.cpp", "void CMainWindow::ShowPanelTabContextMenu(")
+        standard = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabContextMenu(")
+        self.assertIn("ShowPanelTabContextMenu(side, panel->GetPanelTabId(), screenPt)", standard)
+        self.assertGreater(context.rindex("FindPanelTabByStableId(this, side, tabId, &index)"),
+                           context.index("popup.Track("))
+        for action in ("CommandSetPanelTabPrefix", "CommandSetPanelTabColor", "CommandLockTab",
+                       "CommandUnlockTab", "CommandCloseTab", "RemovePanelTabFromGroup"):
+            self.assertIn(f"{action}(", context)
+
+    def test_member_actions_accept_mouse_and_keyboard_context_requests(self):
+        arrow = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabGroupChipArrowClicked(")
+        self.assertIn("UseSecondaryActionsForContextMenu(contextPoint)", arrow)
+        dispatch = body("menu2.cpp", "void CMenuPopup::DoDispatchMessage(")
+        self.assertIn("VK_APPS || (shiftPressed && msg->wParam == VK_F10)", dispatch)
+        self.assertIn("FinishSecondaryAction(popup->SelectedItemIndex, NULL", dispatch)
+        self.assertIn("FinishSecondaryAction(index, &msg->pt", dispatch)
+        self.assertIn("WM_USER_CONTEXTMENU", dispatch)  # ordinary popups still notify their owner
+
+    def test_popup_drag_is_host_only_and_supports_reorder_and_extraction(self):
+        menu_header = source("menu.h")
+        sdk = source("plugins/shared/spl_gui.h")
+        for method in ("SetItemDragCallback", "SetItemColorSwatch", "UseSecondaryActionsForContextMenu"):
+            self.assertRegex(menu_header, rf"(?m)^\s*(?:void|BOOL) {method}\(")
+            self.assertNotIn(method, sdk)
+
+        mainwnd_header = source("mainwnd.h")
+        main_window_class = mainwnd_header[mainwnd_header.index("class CMainWindow :"):]
+        private_helpers = main_window_class[main_window_class.index("private:"):]
+        self.assertIn("CTabWindow* GetPanelTabWindow", private_helpers)
+        self.assertIn("void RebuildPanelTabs", private_helpers)
+        self.assertIn("bool ResolvePanelTabGroupDropPosition", private_helpers)
+        self.assertIn("static BOOL PanelTabGroupMenuItemDragCallback", private_helpers)
+
+        dispatch = body("menu2.cpp", "void CMenuPopup::DoDispatchMessage(")
+        for phase in (
+            "MENU_POPUP_ITEM_DRAG_QUERY",
+            "MENU_POPUP_ITEM_DRAG_START",
+            "MENU_POPUP_ITEM_DRAG_UPDATE",
+            "MENU_POPUP_ITEM_DRAG_DROP",
+            "MENU_POPUP_ITEM_DRAG_CANCEL",
+        ):
+            self.assertIn(phase, dispatch)
+
+        arrow = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabGroupChipArrowClicked(")
+        self.assertIn("SetItemDragCallback", arrow)
+        callback = body("mainwnd3.cpp", "BOOL CMainWindow::PanelTabGroupMenuItemDragCallback(")
+        self.assertIn("sourceModelIndex > 0", callback)
+        self.assertIn("!sourcePanel->IsTabLocked()", callback)
+        self.assertIn("IsEqualGUID(targetPanel->GetTabGroupId(), context->GroupId)", callback)
+        self.assertRegex(callback, r"MovePanelTabToModelPosition\(context->Side, sourceModelIndex,\s+finalIndex, context->GroupId\)")
+        self.assertIn("TryCompletePanelTabDrag(context->Side, sourceModelIndex, screenPt)", callback)
+
+    def test_strip_drop_resolves_exact_chip_or_standalone_target(self):
+        hit = body("tabwnd.cpp", "bool CTabWindow::ComputeExternalDropTarget(")
+        self.assertIn("PtInRect(&itemRect, pt)", hit)
+        self.assertIn("markItem = hit;", hit)
+        self.assertIn("!IsChipIndex(index)", hit)  # blank strip and + resolve to a standalone slot
+
+        resolve = body("mainwnd3.cpp", "bool CMainWindow::ResolvePanelTabGroupDropPosition(")
+        self.assertLess(resolve.index("group = GUID{}"), resolve.index("GetPanelTabModelIndex(side, markItem)"))
+        self.assertIn("GetPanelTabGroupByChipIndex(side, markItem)", resolve)
+        self.assertIn("group = targetGroup->Id", resolve)
+
+        same_strip = body("mainwnd3.cpp", "bool CMainWindow::MovePanelTabOnStrip(")
+        self.assertIn("ResolvePanelTabGroupDropPosition(side, markItem", same_strip)
+        self.assertIn("MovePanelTabToModelPosition(side, sourceIndex, max(1, finalIndex), targetGroup)", same_strip)
+        move = body("mainwnd3.cpp", "bool CMainWindow::MovePanelTabToModelPosition(")
+        self.assertLess(move.index("AssignPanelTabToGroup(side, panel, targetGroup)"), move.index("Plugins.Event"))
+
+    def test_drag_release_does_not_lose_target_on_capture_change(self):
+        finish = body("tabwnd.cpp", "void CTabWindow::FinishDragTracking(")
+        self.assertLess(finish.index("DragTracking = false"), finish.index("ReleaseCapture()"))
+        self.assertIn("panel->GetPanelTabId() == sourceTabId", finish)
+        self.assertIn("TryCompletePanelTabDrag(Side, sourceModelIndex", finish)
+        popup = body("menu2.cpp", "void CMenuPopup::EndItemDrag(")
+        self.assertLess(popup.index("ItemDragTracking = FALSE"), popup.index("ReleaseCapture()"))
 
     def test_group_persistence_round_trips(self):
         save = body("mainwnd2.cpp", "static void SavePanelSettingsToKey(")
@@ -71,11 +187,15 @@ class TabGroupContracts(unittest.TestCase):
         save_cfg = body("mainwnd2.cpp", "void CMainWindow::SavePanelConfig(")
         self.assertIn("PANEL_TABGROUPS_REG", save_cfg)
         self.assertIn("PANEL_TABGROUPNAMEW_REG", save_cfg)
+        self.assertIn("SetValue(groupKey, PANEL_TABGROUPACTIVE_REG, REG_BINARY", save_cfg)
 
         load_cfg = body("mainwnd2.cpp", "void CMainWindow::LoadPanelConfig(")
-        self.assertIn("PANEL_TABGROUPS_REG", load_cfg)
+        self.assertIn("GetValue(groupKey, PANEL_TABGROUPACTIVE_REG, REG_BINARY", load_cfg)
+        self.assertIn("LoadPanelTabHistoryId(panel, tabKey)", load_cfg)
         # Groups load before the per-tab loop so tab group ids resolve.
         self.assertLess(load_cfg.index("PANEL_TABGROUPS_REG"), load_cfg.index("PANEL_TABCOUNT_REG"))
+        switch = body("mainwnd3.cpp", "void CMainWindow::SwitchPanelTab(")
+        self.assertIn("group->ActiveTabId = panel->GetHistoryTabId()", switch)
 
     def test_group_commands_and_context_menu_exist(self):
         mainwnd = source("mainwnd3.cpp")
@@ -83,7 +203,6 @@ class TabGroupContracts(unittest.TestCase):
             "CommandCreateTabGroup",
             "CommandRenameTabGroup",
             "CommandSetTabGroupColor",
-            "CommandToggleTabGroupCollapsed",
             "CommandCloseTabGroup",
         ):
             self.assertIn(cmd, mainwnd)
@@ -101,31 +220,26 @@ class TabGroupContracts(unittest.TestCase):
         self.assertIn("SetProjectWorkspace(sourcePanel->GetProjectWorkspaceRoot().c_str()", dup)
 
     def test_group_strings_are_localized_in_every_language(self):
-        for slt in (ROOT.parent.parent / "translations").glob("*/salamand.slt"):
-            text = slt.read_text(encoding="latin-1")
-            for sid in (15130, 15136, 15140):
-                self.assertRegex(
-                    text,
-                    rf"(?m)^{sid},1,\"",
-                    msg=f"{slt} missing string {sid}",
-                )
+        catalogs = sorted((ROOT.parent / "translations").glob("*/salamand.slt"))
+        self.assertTrue(catalogs, "No language catalogs found")
+        for slt in catalogs:
+            text = slt.read_text(encoding="utf-8-sig")
+            with self.subTest(catalog=slt.parent.name):
+                self.assertTrue(text.startswith("[EXPORTINFO]"))
+                for sid in (15130, 15131, 15132, 15136, 15137, 15138, 15139, 15140, 15141):
+                    self.assertRegex(text, rf'(?m)^{sid},1,"[^\n]+"$')
+                self.assertNotRegex(text, r"(?m)^1513[345],")
 
-    def test_group_aware_drag_drop_resolves_target_group(self):
-        mainwnd = source("mainwnd3.cpp")
-        self.assertIn("ResolvePanelTabDropGroupAtPoint", mainwnd)
-        self.assertIn("ResolvePanelTabDropGroup(targetSide, markItem, dropGroup)", mainwnd)
-        self.assertIn("panel->SetTabGroupId(dropGroup)", mainwnd)
-        # Intra-bar reorder consumes the resolved drop group.
-        reorder = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabReordered(")
-        self.assertIn("PanelTabDropGroupValid", reorder)
-        self.assertIn("SetTabGroupId(dropGroup)", reorder)
-        # Cross-side completion translates the final move to display indices.
+    def test_cross_side_drop_assigns_the_destination_group_before_rebuild(self):
         complete = body("mainwnd3.cpp", "bool CMainWindow::TryCompletePanelTabDrag(")
-        self.assertIn("GetPanelTabDisplayIndex(finalSide, currentIndex)", complete)
-        self.assertIn("hasDropGroup", complete)
+        self.assertIn("MovePanelTabOnStrip(side, index, screenPt)", complete)
+        self.assertIn("ResolvePanelTabGroupDropPosition(targetSide, markItem", complete)
+        self.assertIn("CommandMoveTabToOtherSide(side, index, requestedIndex, &dropGroup)", complete)
+        cross = body("mainwnd3.cpp", "int CMainWindow::CommandMoveTabToOtherSide(CPanelSide side, int index,")
+        self.assertIn("dropGroup != NULL ? *dropGroup : panel->GetTabGroupId()", cross)
+        self.assertLess(cross.index("panel->SetTabGroupId(destinationGroup)"), cross.index("RebuildPanelTabs(targetSide)"))
 
     def test_chip_is_never_a_drag_source_or_tooltip_target(self):
-        tabwnd = source("tabwnd.cpp")
         reorderable = body("tabwnd.cpp", "bool CTabWindow::IsReorderableIndex(")
         self.assertIn("IsChipIndex(index)", reorderable)
         tooltip = body("tabwnd.cpp", "void CTabWindow::ShowTabToolTip(")

@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Add host-only context actions, color swatches and insertion feedback. | Show, manage and reorder tabs inside a group menu. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Add host-only popup item drag hooks. | Support group-tab reordering and extraction without changing the plug-in vtable. | | openai/gpt-6-luna-pro |
 // | 2026-11-27 | Add private click-through behavior to popup rows. | Preserve the original command for a Change Drive row that also owns a submenu. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-26 | Add optional internal popup secondary actions. | Reuse menu rows for an alternate command without extending the plug-in API. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 
@@ -22,6 +24,18 @@ extern const char* WC_POPUPMENU;
 class CMenuSharedResources;
 class CMenuPopup;
 class CMenuBar;
+
+enum CMenuPopupItemDragPhase
+{
+    MENU_POPUP_ITEM_DRAG_QUERY = 1,
+    MENU_POPUP_ITEM_DRAG_START,
+    MENU_POPUP_ITEM_DRAG_UPDATE,
+    MENU_POPUP_ITEM_DRAG_DROP,
+    MENU_POPUP_ITEM_DRAG_CANCEL
+};
+
+typedef BOOL (*CMenuPopupItemDragCallback)(void* context, DWORD itemID, DWORD targetItemID,
+                                           UINT phase, BOOL afterTarget, POINT screenPoint);
 class CBitmap;
 
 /*
@@ -160,6 +174,7 @@ protected:
     char* String;
     std::string SecondaryActionText;
     DWORD SecondaryActionID = 0;
+    COLORREF ColorSwatch = CLR_NONE;
     int ImageIndex;
     HICON HIcon;
     HICON HOverlay;
@@ -282,10 +297,19 @@ protected:
     void* RightTextToolTipContext;
     int RightTextToolTipIndex;
     bool SecondaryActionsEnabled = false;
+    POINT* SecondaryActionContextPoint = NULL;
     bool TextClipped = false;
     int TrackDepth;       // Track/TrackInternal frames still using this object
     BOOL DestroyPending;  // DestroyMenuPopup arrived while a track frame was active
     BOOL OwnerDetached;   // parent item was destroyed and must not delete this object
+    CMenuPopupItemDragCallback ItemDragCallback;
+    void* ItemDragContext;
+    BOOL ItemDragTracking;
+    BOOL ItemDragging;
+    DWORD ItemDragID;
+    POINT ItemDragStartPoint;
+    int ItemDragMarkIndex = -1;
+    BOOL ItemDragMarkAfter = FALSE;
 
 public:
     //
@@ -294,6 +318,9 @@ public:
 
     CMenuPopup(DWORD id = 0);
     ~CMenuPopup();
+    // Host-only opt-in; no plug-in-facing virtual method is added.
+    // UPDATE returns TRUE for a row that accepts a before/after insertion mark.
+    void SetItemDragCallback(CMenuPopupItemDragCallback callback, void* context);
     // Internal opt-in only; no plug-in SDK/vtable change. The callback fills a
     // TOOLTIP_TEXT_MAX UTF-8 buffer and is scoped to the next Track invocation.
     void SetRightTextToolTip(void (*callback)(void*, DWORD, char*), void* context);
@@ -301,6 +328,10 @@ public:
     void EnableSecondaryActions() { SecondaryActionsEnabled = true; }
     // Assign before tracking or in modify mode. The right column uses the copied label.
     BOOL SetSecondaryAction(DWORD itemID, DWORD actionID, const char* label);
+    // The next Track also uses secondary actions for right-click, Apps and Shift+F10.
+    // The caller-owned point receives the screen position of the invocation.
+    void UseSecondaryActionsForContextMenu(POINT& point) { SecondaryActionContextPoint = &point; }
+    BOOL SetItemColorSwatch(int index, COLORREF color);
     BOOL LoadFromTemplate2(HINSTANCE hInstance, const MENU_TEMPLATE_ITEM* menuTemplate, DWORD* enablersOffset, HIMAGELIST hImageList, HIMAGELIST hHotImageList, int* addedRows);
 
     //
@@ -450,6 +481,9 @@ protected:
     void ClearRightTextToolTip();
     void ClearRightTextToolTips();
     DWORD GetSecondaryActionID(int index);
+    void FinishSecondaryAction(int index, const POINT* screenPoint, BOOL* leaveMenu, DWORD* retValue);
+    void SetItemDragMark(int index, BOOL afterTarget);
+    void EndItemDrag(UINT phase, DWORD targetItemID, BOOL afterTarget, POINT screenPoint);
     void FinishCommand(DWORD command, BOOL* leaveMenu, DWORD* retValue);
 
     BOOL FindNextItemIndex(int fromIndex, BOOL topToDown, int* index);

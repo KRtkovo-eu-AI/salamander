@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-05 | Save the last displayed group member by GUID. | Restore permanent stacks without reading legacy expand state or process-local tab IDs. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Translate tab indices during configuration restore. | Keep cleanup and selection aligned with the grouped display projection. | | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Persist the custom panel tab-button height. | Preserve the user’s DPI-independent tab height across restarts. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Persist panel tooltip thumbnails with the active configuration. | Keep the optional preview preference across restarts and configuration switches. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Persist the stackable-tab group table and per-tab group id. | Restore collapsible tab groups across restarts, backward compatible. | | openai/gpt-6-luna-pro |
@@ -1239,8 +1241,7 @@ const char* PANEL_TABGROUPCOUNT_REG = "Group Count";
 const char* PANEL_TABGROUPNAME_REG = "Group Name";
 const char* PANEL_TABGROUPNAMEW_REG = "Group Name UTF-16";
 const char* PANEL_TABGROUPCOLOR_REG = "Group Color";
-const char* PANEL_TABGROUPCOLLAPSED_REG = "Group Collapsed";
-const char* PANEL_TABGROUPACTIVE_REG = "Group Active Tab";
+const char* PANEL_TABGROUPACTIVE_REG = "Group Active Tab GUID";
 const char* DETACHED_TAB_PRESENT_REG = "Present";
 const char* DETACHED_TAB_SIDE_REG = "Original Side";
 const char* DETACHED_TAB_INDEX_REG = "Original Index";
@@ -3224,9 +3225,7 @@ void CMainWindow::SavePanelConfig(CPanelSide side, HKEY hSalamander, const char*
                 }
                 else
                     DeleteValue(groupKey, PANEL_TABGROUPCOLOR_REG);
-                DWORD collapsed = groups[g].Collapsed ? 1 : 0;
-                SetValue(groupKey, PANEL_TABGROUPCOLLAPSED_REG, REG_DWORD, &collapsed, sizeof(DWORD));
-                ULONGLONG activeId = groups[g].ActiveTabId;
+                const GUID& activeId = groups[g].ActiveTabId;
                 SetValue(groupKey, PANEL_TABGROUPACTIVE_REG, REG_BINARY, &activeId, sizeof(activeId));
                 CloseKey(groupKey);
             }
@@ -4633,12 +4632,12 @@ void CMainWindow::LoadPanelConfig(char* panelPath, CPanelSide side, HKEY hSalama
                             loaded.Color = colorValue;
                             loaded.HasColor = true;
                         }
-                        DWORD collapsed = 0;
-                        GetValue(groupKey, PANEL_TABGROUPCOLLAPSED_REG, REG_DWORD, &collapsed, sizeof(DWORD));
-                        loaded.Collapsed = collapsed != 0;
-                        ULONGLONG activeId = 0;
-                        GetValue(groupKey, PANEL_TABGROUPACTIVE_REG, REG_BINARY, &activeId, sizeof(activeId));
-                        loaded.ActiveTabId = activeId;
+                        GUID activeId = {};
+                        DWORD activeSize = 0;
+                        if (GetSize(groupKey, PANEL_TABGROUPACTIVE_REG, REG_BINARY, activeSize) &&
+                            activeSize == sizeof(activeId) &&
+                            GetValue(groupKey, PANEL_TABGROUPACTIVE_REG, REG_BINARY, &activeId, activeSize))
+                            loaded.ActiveTabId = activeId;
                         groups.push_back(loaded);
                     }
                     CloseKey(groupKey);
@@ -4660,9 +4659,10 @@ void CMainWindow::LoadPanelConfig(char* panelPath, CPanelSide side, HKEY hSalama
             // still have CurSel on the trailing "+" button from creation; force
             // the real first tab selected so "+" keeps working.
             CTabWindow* tabWnd = GetPanelTabWindow(side);
-            int index = GetPanelTabIndex(side, panel);
-            if (tabWnd != NULL && tabWnd->HWindow != NULL && index >= 0)
-                tabWnd->SetCurSel(index);
+            int modelIndex = GetPanelTabIndex(side, panel);
+            int displayIndex = GetPanelTabDisplayIndex(side, modelIndex);
+            if (tabWnd != NULL && tabWnd->HWindow != NULL && displayIndex >= 0)
+                tabWnd->SetCurSel(displayIndex);
         }
         CloseKey(actKey);
         return;
@@ -4691,12 +4691,8 @@ void CMainWindow::LoadPanelConfig(char* panelPath, CPanelSide side, HKEY hSalama
                 TRACE_E("Unable to create panel window while loading configuration");
                 int idx = GetPanelTabIndex(side, panel);
                 if (idx >= 0)
-                {
-                    CTabWindow* tabWnd = GetPanelTabWindow(side);
-                    if (tabWnd != NULL && tabWnd->HWindow != NULL)
-                        tabWnd->RemoveTab(idx);
-                    tabs.Delete(idx);
-                }
+                    tabs.Detach(idx);
+                RebuildPanelTabs(side);
                 delete panel;
             }
         }
@@ -4728,12 +4724,8 @@ void CMainWindow::LoadPanelConfig(char* panelPath, CPanelSide side, HKEY hSalama
             int idx = GetPanelTabIndex(side, panel);
             TIndirectArray<CFilesWindow>& localTabs = GetPanelTabs(side);
             if (idx >= 0)
-            {
-                CTabWindow* tabWnd = GetPanelTabWindow(side);
-                if (tabWnd != NULL && tabWnd->HWindow != NULL)
-                    tabWnd->RemoveTab(idx);
-                localTabs.Delete(idx);
-            }
+                localTabs.Detach(idx);
+            RebuildPanelTabs(side);
             delete panel;
             if (previous != NULL)
                 SwitchPanelTab(previous);
@@ -4917,12 +4909,8 @@ void CMainWindow::LoadDetachedTabConfig(HKEY hSalamander)
         {
             int index = GetPanelTabIndex(side, panel);
             if (index >= 0)
-            {
-                CTabWindow* tabWnd = GetPanelTabWindow(side);
-                if (tabWnd != NULL && tabWnd->HWindow != NULL)
-                    tabWnd->RemoveTab(index);
-                GetPanelTabs(side).Delete(index);
-            }
+                GetPanelTabs(side).Detach(index);
+            RebuildPanelTabs(side);
             delete panel;
             if (previous != NULL)
                 SwitchPanelTab(previous);

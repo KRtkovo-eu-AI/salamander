@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Draw optional per-row color swatches. | Keep actual tab colors visible in light and dark group menus. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-11-26 | Paint optional actions on the highlighted menu row. | Reserve the right column without repeating the label and keep it reachable on narrow displays. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 
 #include "precomp.h"
@@ -983,7 +984,17 @@ void CMenuPopup::DrawItem(HDC hDC, CMenuItem* item, int yOffset, BOOL selected)
     {
         if (item->Type & MENU_TYPE_STRING)
         {
-            DrawCheckMark(hDC, item, yOffset, selected);
+            if (item->ColorSwatch != CLR_NONE)
+            {
+                const int size = max(3, SharedRes->TextItemHeight * 2 / 3);
+                const int x = (SharedRes->TextItemHeight + 1 - size) / 2;
+                const int y = yOffset + (item->Height - size) / 2;
+                PatBltWithColor(hDC, x, y, size, size,
+                                selected ? SharedRes->SelectedTextColor : SharedRes->NormalTextColor);
+                PatBltWithColor(hDC, x + 1, y + 1, size - 2, size - 2, item->ColorSwatch);
+            }
+            else
+                DrawCheckMark(hDC, item, yOffset, selected);
 
             RECT textR;
             textR.top = yOffset;
