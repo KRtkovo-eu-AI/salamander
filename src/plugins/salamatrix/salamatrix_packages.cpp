@@ -6754,8 +6754,14 @@ BOOL WINAPI PackageManager::HostDispatch(
     const BOOL backgroundChecksumHash =
         method == "salamander.checksum.hashFile" ||
         method == "salamander.checksum.hashFileWithSession";
+    // StorageService protects its own state with a critical section. Keep
+    // scan-control and result-storage RPCs on the runtime worker instead of
+    // synchronously bouncing each poll through Salamander's UI message loop.
+    const BOOL backgroundStorageAccess =
+        StartsWith(method, "salamander.storage.");
     if (CurrentMainThreadDispatch == NULL && owner->General != NULL &&
-        !backgroundFileSystemItem && !backgroundChecksumHash)
+        !backgroundFileSystemItem && !backgroundChecksumHash &&
+        !backgroundStorageAccess)
     {
         MainThreadDispatch call = {
             context, type, requestId, payloadJson,

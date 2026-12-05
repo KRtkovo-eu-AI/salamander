@@ -160,7 +160,9 @@ def main():
                 "PowerShell scan progress must update, cancel, pause, and close through Salamatrix")
     release_root = ROOT / "build" / "salamander" / "Release_x64"
     for source_path, release_path in (
+        (EXTENSION / "extension.json", release_root / "extensions" / "same-files" / "extension.json"),
         (EXTENSION / "main.ps1", release_root / "extensions" / "same-files" / "main.ps1"),
+        (EXTENSION / "scan.ps1", release_root / "extensions" / "same-files" / "scan.ps1"),
         (ROOT / "src" / "plugins" / "automation" / "runtime" / "salamatrix_worker.ps1",
          release_root / "plugins" / "automation" / "runtime" / "salamatrix_worker.ps1"),
     ):

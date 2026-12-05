@@ -96,6 +96,20 @@ def cpp_function(text: str, signature: str) -> str:
     return text[start:text.index("\n}", start) + 2]
 
 
+def cpp_scope(text: str, signature: str) -> str:
+    start = text.index(signature)
+    opening = text.index("{", start)
+    depth = 0
+    for index in range(opening, len(text)):
+        if text[index] == "{":
+            depth += 1
+        elif text[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start:index + 1]
+    raise AssertionError(f"unterminated C++ scope: {signature}")
+
+
 def main() -> int:
     dialogs = read("src/dialogs5.cpp")
     dialog_resources = read("src/lang/lang.rc")
@@ -1916,6 +1930,47 @@ def main() -> int:
         "extension removal leaves deleted packages reachable from Packages")
     require(packages, r"InvokeOnMainThread\(\s*HostDispatchOnMainThread",
             "extension host calls are not marshaled to Salamander's UI thread")
+    host_dispatch = cpp_function(
+        packages, "BOOL WINAPI PackageManager::HostDispatch(")
+    require(
+        host_dispatch,
+        r'backgroundStorageAccess\s*=\s*StartsWith\(method,\s*"salamander\.storage\."\).*?'
+        r'if \(CurrentMainThreadDispatch == NULL.*?!backgroundFileSystemItem.*?'
+        r'!backgroundChecksumHash.*?!backgroundStorageAccess',
+        "thread-safe Salamatrix storage RPCs must not block on the UI thread during scans")
+    require(
+        host_dispatch,
+        r'interactiveModalCall\s*=.*?'
+        r'method == "salamander\.ui\.operationProgress\.create".*?'
+        r'method == "salamander\.ui\.operationProgress\.close".*?'
+        r'InvokeOnMainThread\(\s*HostDispatchOnMainThread',
+        "operation-progress creation and teardown must stay on Salamander's UI thread")
+    require(
+        host_dispatch,
+        r'!backgroundStorageAccess.*?'
+        r'const char\* requiredCapability = RuntimeCapabilityForMethod\(method\);.*?'
+        r'ManifestAllowsCapability\(package->Manifest, requiredCapability\)',
+        "direct storage dispatch must retain the manifest capability check")
+    storage_service = read("src/plugins/salamatrix/salamatrix_storage.h")
+    storage_implementation = storage_service[
+        storage_service.index("class StorageService"):
+    ]
+    for signature in (
+        "virtual StorageValueType WINAPI GetValueType(",
+        "virtual BOOL WINAPI GetString(",
+        "virtual BOOL WINAPI GetInteger(",
+        "virtual BOOL WINAPI GetBoolean(",
+        "virtual BOOL WINAPI SetString(",
+        "virtual BOOL WINAPI SetInteger(",
+        "virtual BOOL WINAPI SetBoolean(",
+        "virtual BOOL WINAPI DeleteValue(",
+        "virtual BOOL WINAPI ClearExtension(",
+        "virtual int WINAPI GetKeyCount(",
+        "virtual BOOL WINAPI GetKeyAt(",
+    ):
+        require(cpp_scope(storage_implementation, signature),
+                r"ScopedLock lock\(&Lock\)",
+                f"background storage RPC is not synchronized: {signature}")
     require(
         general_contract,
         r"#define WM_USER_SALAMANDER_MAIN_THREAD \(WM_APP \+ 434\)",
