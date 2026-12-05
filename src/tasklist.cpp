@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Remove named-profile owners from the legacy task list. | Keep legacy activation unaware of profile-specific windows. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 
 #include "precomp.h"
 
@@ -509,6 +512,32 @@ BOOL CTaskList::SetProcessState(DWORD processState, HWND hMainWindow, BOOL* time
         }
     }
     return FALSE;
+}
+
+BOOL CTaskList::RemoveCurrentProcessFromLegacyList()
+{
+    if (!OK)
+        return TRUE; // without the legacy mapping, this process cannot be discovered there
+    DWORD waitResult = WaitForSingleObject(FMOMutex, TASKLIST_TODO_TIMEOUT);
+    if (waitResult == WAIT_FAILED || waitResult == WAIT_TIMEOUT)
+        return FALSE;
+
+    DWORD pid = GetCurrentProcessId();
+    BOOL removed = FALSE;
+    for (DWORD i = 0; i < ProcessList->ItemsCount; ++i)
+    {
+        if (ProcessList->Items[i].PID == pid)
+        {
+            memmove(ProcessList->Items + i, ProcessList->Items + i + 1,
+                    (ProcessList->ItemsCount - i - 1) * sizeof(CProcessListItem));
+            --ProcessList->ItemsCount;
+            ++ProcessList->ItemsStateUID;
+            removed = TRUE;
+            break;
+        }
+    }
+    ReleaseMutex(FMOMutex);
+    return removed;
 }
 
 int CTaskList::GetItems(CProcessListItem* items, DWORD* itemsStateUID, BOOL* timeouted)

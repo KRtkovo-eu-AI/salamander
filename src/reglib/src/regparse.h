@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Expose handle-based memory-registry serialization. | Allow profile files to use Unicode and long paths without changing the registry ABI. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 
 #pragma once
 
@@ -62,6 +65,7 @@ public: // Methods added by Jan Patera
 
 CSalamanderRegistryExAbstract* REG_SysRegistryFactory();
 CSalamanderRegistryExAbstract* REG_MemRegistryFactory();
+BOOL REG_MemRegistryDumpToHandle(CSalamanderRegistryExAbstract* registry, HANDLE file, LPCTSTR clearKeyName);
 
 eRPE_ERROR Parse(LPTSTR buf, CSalamanderRegistryExAbstract* pRegistry, BOOL doNotDeleteHiddenKeysAndValues);
 eRPE_ERROR CopyBranch(LPCTSTR branch, CSalamanderRegistryExAbstract* pInRegistry, CSalamanderRegistryExAbstract* pOutRegistry);

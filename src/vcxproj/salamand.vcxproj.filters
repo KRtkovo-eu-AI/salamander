@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-05 | Show named profile catalog in the project filters. | Keep profile selection and activation support discoverable in Visual Studio. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 | 2026-12-03 | Show protected-read helpers in the project filters. | Keep the extension file-access source next to the host operations. | | Grok 4.7 |
 | 2026-12-02 | Show ReFS block cloning and the operation journal in the project filters. | Keep the copy and recovery sources next to the worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/860 https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 | 2026-12-02 | Show WSL navigation and explicit-path file operations in the project filters. | Keep the new host sources discoverable beside the drive list and icon code. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -56,6 +57,9 @@
       <Filter>cpp</Filter>
     </ClCompile>
     <ClCompile Include="..\codetbl_utils.cpp">
+      <Filter>cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\profilecatalog.cpp">
       <Filter>cpp</Filter>
     </ClCompile>
     <ClCompile Include="..\configstorage.cpp">

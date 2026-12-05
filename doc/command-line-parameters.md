@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-05 | Document named-profile selection and direct launch. | Expose profile links without changing existing import and panel switches. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
 -->
 # Command-line parameters
@@ -33,17 +34,20 @@ salamand.exe -l "C:\\Source Code" -r "%USERPROFILE%\\Downloads" -p 2
 
 | Parameter | Argument | Description |
 | --- | --- | --- |
-| `-c <file>` | Required configuration-file name or path | Uses the specified configuration file instead of the default `config.reg`. A relative name is looked up beside `salamand.exe`, then in the user's Roaming AppData directory. |
+| `-c <file>` | Required configuration-file name or path | Uses the specified configuration file instead of the default `config.reg` through the legacy import path. A relative name is looked up beside `salamand.exe`, then in the user's Roaming AppData directory. It cannot be combined with `-profile` or `-profile-id`. |
 | `-i <index>` | Required icon index | Forces the main-window icon to the specified zero-based index. Valid indices range from `0` up to the number of built-in main-window icons minus one. |
 | `-t <text>` | Required title prefix | Forces the main-window title prefix. |
-| `-o` | None | Forces single-instance behaviour: if another compatible Salamander instance is running, the new invocation activates it instead of opening another instance. |
+| `-o` | None | Forces legacy single-instance behaviour: if another compatible Salamander instance is running, the new invocation activates it instead of opening another instance. Named profiles always permit one writer and route repeat starts only to the same profile. |
+| `-profile <name>` | Required profile name | Starts the profile with this display name. Matching is case-insensitive; the name must match an existing profile. This option cannot be combined with `-c` or `-welcome`. |
+| `-profile-id <guid>` | Required profile ID | Starts the existing profile with this stable ID. Use this form for shortcuts so renaming the profile does not break them. This option cannot be combined with `-c` or `-welcome`. |
 | `-language <name>` or `/language <name>` | Required language name | Selects `<name>.slg` from the `lang` directory. The name must not contain a path separator, colon, or dot. |
 
 ### Welcome dialog and installer integration
 
 | Parameter | Argument | Description |
 | --- | --- | --- |
-| `-welcome` | None | Forces the configuration Welcome dialog to open during startup, even when Salamander already has a usable configuration. The installer uses this after installation. |
+| `-welcome` | None | Opens the profile picker during startup, even when a usable default profile exists. It can be combined with neither `-profile` nor `-profile-id`. The installer uses this after installation. |
+| `-language-hint <name>` | Required language name | Internal installer parameter used to localize the initial profile picker. A selected profile's saved language takes precedence. |
 | `-run_notepad <file>` | Required file path | Requests opening `<file>` in Notepad after Salamander has started. This is an internal installer/SFX integration parameter. |
 
 Unrecognised parameters, missing required arguments, and slash-prefixed forms

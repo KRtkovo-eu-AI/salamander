@@ -1,10 +1,15 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Add isolated named profile catalog and wide-path storage. | Keep each profile's portable configuration separate from the installation-wide bootstrap. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 
 #pragma once
 
 #include "consts.h"
 #include "reglib\src\regparse.h"
+#include <string>
+#include <vector>
 
 enum CConfigurationStorageType
 {
@@ -18,13 +23,18 @@ protected:
     CConfigurationStorageType StorageType;
     CSalamanderRegistryExAbstract* Registry;
     char FilePath[SAL_MAX_PATH];
+    std::wstring WideFilePath;
+    BOOL UsesWideFilePath;
+    BOOL SaveOnRelease;
     TDirectArray<HKEY> ActiveRegistryKeys;
     BOOL DoNotDeleteHiddenKeysAndValues;
 
     CSalamanderRegistryExAbstract* CreateRegistry(CConfigurationStorageType type);
     BOOL BuildRootKeyName(char* keyName, int keyNameSize);
     BOOL LoadRegFile(CSalamanderRegistryExAbstract* registry);
+    BOOL LoadRegFileWide(CSalamanderRegistryExAbstract* registry);
     BOOL SaveRegFile(BOOL showError = TRUE);
+    BOOL SaveRegFileWide(BOOL showError = TRUE);
     void ShowRegFileLoadError(const char* fileName, eRPE_ERROR err);
     void ShowRegFileSaveError(HWND parent);
     void DeleteStoredRegistryConfiguration(CSalamanderRegistryExAbstract* registry, const char* keyName);
@@ -34,12 +44,14 @@ public:
     ~CConfigurationStorage();
 
     BOOL Initialize(CConfigurationStorageType type, const char* filePath);
+    BOOL InitializeWideFile(const wchar_t* filePath);
     CSalamanderRegistryExAbstract* GetRegistry();
     CConfigurationStorageType GetStorageType() const;
     BOOL SwitchStorageType(CConfigurationStorageType newType, BOOL migrateCurrentData, const char* filePath = NULL);
     BOOL Load();
     BOOL Save(BOOL showError = TRUE);
     BOOL Flush(BOOL showError = TRUE);
+    void DiscardUnsavedChanges();
     void Release();
 
     BOOL GetPortableConfigFilePath(char* filePath, int filePathSize);
@@ -48,6 +60,8 @@ public:
     BOOL SaveStorageTypeBootstrap(CConfigurationStorageType type, const char* regFilePath = NULL);
     BOOL CanSaveStorageTypeBootstrap();
     BOOL GetRegFilePath(char* filePath, int filePathSize) const;
+    BOOL GetRegFilePathWide(std::wstring& filePath) const;
+    BOOL ExportCurrentConfigurationToWideFile(const wchar_t* filePath, const char* sourceRoot);
     BOOL CanWriteRegFile() const;
     BOOL SetRegFilePath(const char* filePath);
     BOOL OpenConfigurationRootKey(HKEY& key, BOOL createKey);
@@ -66,3 +80,92 @@ public:
 };
 
 extern CConfigurationStorage ConfigurationStorage;
+
+struct CNamedProfile
+{
+    GUID Id;
+    std::wstring Name;
+    BOOL IsLegacy;
+    BOOL IsUninitialized;
+
+    CNamedProfile() : IsLegacy(FALSE), IsUninitialized(FALSE) { ZeroMemory(&Id, sizeof(Id)); }
+};
+
+struct CProfileStartupOptions
+{
+    BOOL HasProfile;
+    BOOL UsesId;
+    BOOL ShowWelcome;
+    BOOL HasLegacyImport;
+    GUID RequestedId;
+    std::wstring RequestedName;
+
+    CProfileStartupOptions() : HasProfile(FALSE), UsesId(FALSE), ShowWelcome(FALSE), HasLegacyImport(FALSE)
+    {
+        ZeroMemory(&RequestedId, sizeof(RequestedId));
+    }
+};
+
+class CProfileCatalog
+{
+protected:
+    std::vector<CNamedProfile> Profiles;
+    std::wstring RootPath;
+    std::wstring CatalogPath;
+    GUID DefaultProfileId;
+    GUID ActiveProfileId;
+    BOOL AskAtStartup;
+    BOOL Portable;
+    BOOL Loaded;
+    HANDLE ActiveProfileLock;
+
+    BOOL ResolveRootPath();
+    BOOL LoadCatalog();
+    BOOL SaveCatalog();
+    BOOL AcquireCatalogLock(HANDLE& lockFile) const;
+    int FindIndexById(const GUID& id) const;
+    BOOL IsValidProfileName(const wchar_t* name) const;
+
+public:
+    CProfileCatalog();
+    ~CProfileCatalog();
+
+    BOOL Initialize();
+    BOOL EnsureLegacyDefault(BOOL legacyConfigurationExists);
+    BOOL ParseStartupOptions(CProfileStartupOptions& options) const;
+    BOOL ResolveStartupProfile(const CProfileStartupOptions& options, BOOL& needsSelection);
+    BOOL FindProfileByName(const wchar_t* name, GUID& id) const;
+    BOOL FindProfileById(const GUID& id, const CNamedProfile*& profile) const;
+    BOOL GetProfileFilePath(const GUID& id, std::wstring& filePath) const;
+    BOOL GetProfileDirectoryPath(const GUID& id, std::wstring& directoryPath) const;
+    BOOL GetActiveProfileFilePath(std::wstring& filePath) const;
+    BOOL GetActiveProfileName(std::wstring& name) const;
+    BOOL GetCatalogIdentity(unsigned __int64& identity) const;
+    BOOL GetAppUserModelId(std::wstring& appUserModelId) const;
+    const CNamedProfile* GetProfileAt(size_t index) const;
+    size_t GetProfileCount() const;
+    const GUID& GetDefaultProfileId() const;
+    const GUID& GetActiveProfileId() const;
+    BOOL IsActiveProfileLegacy() const;
+    BOOL IsActiveProfileUninitialized() const;
+    BOOL IsActiveProfileSelected() const;
+    BOOL IsAskAtStartup() const;
+    BOOL IsPortable() const;
+    BOOL SetActiveProfile(const GUID& id);
+    BOOL SetDefaultProfile(const GUID& id);
+    BOOL SetAskAtStartup(BOOL ask);
+    BOOL CreateProfile(const wchar_t* name, BOOL copyCurrentConfiguration, const char* sourceRoot,
+                       const GUID* startupSourceProfileId = NULL);
+    BOOL RenameProfile(const GUID& id, const wchar_t* name);
+    BOOL DeleteProfile(const GUID& id);
+    BOOL AcquireActiveProfileLock(DWORD& error);
+    BOOL MarkActiveProfileInitialized();
+    void ReleaseActiveProfileLock();
+    BOOL TryActivateRunningProfile(const struct CCommandLineParams* params, DWORD* error = NULL) const;
+    BOOL IsCurrentProfileId(const GUID& id) const;
+    BOOL ValidateProfileName(const wchar_t* name) const { return IsValidProfileName(name); }
+};
+
+extern CProfileCatalog ProfileCatalog;
+BOOL ParseProfileStartupOptions(CProfileStartupOptions& options);
+BOOL ReceiveProfileActivation(HWND targetWindow, HWND senderWindow, const COPYDATASTRUCT* copyData);

@@ -7,6 +7,8 @@
 // | 2026-12-07 | Preserve the Project Workspace root in portable profiles. | Keep the workspace navigation boundary after restart. | | GPT-6 (Codex) |
 // | 2026-12-07 | Preserve Unicode tab prefixes and group names in portable profiles. | Avoid narrow string truncation and read legacy labels. | | GPT-6 (Codex) |
 // | 2026-12-06 | Show missing-runtime notices after startup reveal. | Give startup notices a visible owner and keep them from holding up the first frame. | https://github.com/KRtkovo-eu-AI/salamander/issues/943 | GPT-6 |
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Migrate older configuration roots inside each profile. | Keep profile-local settings through configuration format upgrades without touching legacy storage. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Restore member locations within their own workspace. | Reuse the native workspace boundary and root recovery when creating or reopening a tab. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Restore group positions from saved tab order. | Migrate older interleaved members without losing the active tab. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Save the last displayed group member by GUID. | Restore permanent stacks without reading legacy expand state or process-local tab IDs. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -839,6 +841,51 @@ BOOL MCDApplyConfigurationSelection(HWND parent, const CManageConfigsDialog& dlg
     }
     targetReg->Release();
     return ret;
+}
+
+BOOL MCDMigrateProfileConfiguration(CSalamanderRegistryExAbstract* profileRegistry,
+                                    BOOL* hasConfiguration, BOOL* migrated)
+{
+    if (profileRegistry == NULL || hasConfiguration == NULL || migrated == NULL)
+        return FALSE;
+    *hasConfiguration = FALSE;
+    *migrated = FALSE;
+
+    HKEY rootKey;
+    if (profileRegistry->OpenKey(HKEY_CURRENT_USER, SalamanderConfigurationRoots[0], rootKey))
+    {
+        HKEY configKey;
+        *hasConfiguration = profileRegistry->OpenKey(rootKey, SALAMANDER_CONFIG_REG, configKey);
+        if (*hasConfiguration)
+            profileRegistry->CloseKey(configKey);
+        profileRegistry->CloseKey(rootKey);
+        if (*hasConfiguration)
+            return TRUE;
+    }
+
+    for (int rootIndex = 1; rootIndex < SALCFG_ROOTS_COUNT; ++rootIndex)
+    {
+        const char* sourceSubkey = SalamanderConfigurationRoots[rootIndex];
+        if (!profileRegistry->OpenKey(HKEY_CURRENT_USER, sourceSubkey, rootKey))
+            continue;
+        HKEY configKey;
+        BOOL sourceHasConfiguration = profileRegistry->OpenKey(rootKey, SALAMANDER_CONFIG_REG, configKey);
+        if (sourceHasConfiguration)
+            profileRegistry->CloseKey(configKey);
+        profileRegistry->CloseKey(rootKey);
+        if (!sourceHasConfiguration)
+            continue;
+
+        if (!MCDCopyRegistryBranchToTarget(profileRegistry, sourceSubkey, profileRegistry,
+                                           SalamanderConfigurationRoots[0], TRUE))
+            return FALSE;
+        if (MCDShouldMigrateSamandarin01To06Scheme(sourceSubkey, NULL))
+            MCDNormalizeSamandarin01To06ColorScheme(profileRegistry, SalamanderConfigurationRoots[0]);
+        *hasConfiguration = TRUE;
+        *migrated = TRUE;
+        return TRUE;
+    }
+    return TRUE;
 }
 
 //

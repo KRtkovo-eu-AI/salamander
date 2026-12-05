@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Show the active profile in all main and detached titles. | Make parallel profile windows distinguishable without replacing title prefixes. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-07 | Preserve tab group ownership during detachment and reattachment. | Return detached tabs to their named and colored groups. | | GPT-6 (Codex) |
 // | 2026-12-05 | Initialize shared tab and group drag state. | Keep a standalone insertion slot separate from live group joins. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Remove the temporary group drop state. | Apply a strip drop directly to the tab model. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -8,7 +10,6 @@
 // | 2026-12-03 | Initialize the group-aware drop state. | A drag starts with no resolved target group. | | openai/gpt-6-luna-pro |
 // | 2026-11-28 | Enable Go to Root for the stored project root. | Let project tabs return to their workspace root from any descendant or archive. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Disable entry content actions for the protected listing. | Keep metadata and navigation available. | | GPT-6.1 Sol (Codex) |
-// | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-26 | Clear working directory history from closed-tab snapshots. | Prevent Undo Close Tab from restoring cleared paths and source names. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-15 | Explain protected ZIP command availability. | Keep unsupported archive actions outside the approved path. | #731 | GPT-6 |
 // | 2026-11-12 | Observe F5 panel readiness in test builds. | Coordinate the isolated real-worker acceptance test without changing commands. | #731 | GPT-6 |
@@ -48,6 +49,7 @@ void ReleaseDPIAwareWindowIcons(HWND hWindow);
 #include "execute.h"
 #include "jumplist.h"
 #include "darkmode.h"
+#include "configstorage.h"
 #include "titlebar_builder.h"
 #include "common/widepath.h"
 #include "common/winlibdpi.h"
@@ -5429,6 +5431,14 @@ void CMainWindow::SetWindowTitle(const char* text)
     if (text == NULL)
     {
         std::wstring suffix = MultiByteToWindowTitleWide(SALAMANDER_TEXT_VERSION);
+        std::wstring profileName;
+        if (ProfileCatalog.IsActiveProfileSelected() &&
+            ProfileCatalog.GetActiveProfileName(profileName))
+        {
+            suffix += L" [";
+            suffix += profileName;
+            suffix += L"]";
+        }
 
         if (RunningAsAdmin)
         {
@@ -5484,6 +5494,14 @@ void CMainWindow::SetWindowTitle(const char* text)
     {
         wideText = MultiByteToWindowTitleWide(text);
         explicitDetachedText = wideText;
+        std::wstring profileName;
+        if (ProfileCatalog.IsActiveProfileSelected() &&
+            ProfileCatalog.GetActiveProfileName(profileName))
+        {
+            std::wstring profileSuffix = L" [" + profileName + L"]";
+            wideText += profileSuffix;
+            explicitDetachedText += profileSuffix;
+        }
         if (DetachedPanels)
         {
             wideText += L" - ";

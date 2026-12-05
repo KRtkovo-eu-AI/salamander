@@ -1,5 +1,6 @@
-﻿// | Date | Summary | Reason | Ticket | Model |
+// | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-07 | Add the tab-group close confirmation prompt. | Explain the bulk close and which tabs will stay open. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-05 | Add localized named-profile controls and messages. | Keep profile creation, deletion, startup choice and failures translatable. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Label group lock and project-root actions. | Make workspace navigation and bulk tab locks discoverable from context menus. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Drop obsolete group expand/collapse captions. | The strip displays groups as permanent stacks. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Name the group-menu new-tab action. | Clearly create the tab inside the selected group. | | openai/gpt-6-luna-pro |
@@ -117,6 +118,26 @@
 
 STRINGTABLE
 {
+  IDS_PROFILE_CAPTION, "Configuration Profiles"
+  IDS_PROFILE_NEWNAME_TITLE, "Create Profile"
+  IDS_PROFILE_NEWNAME_PROMPT, "Enter the profile name:"
+  IDS_PROFILE_RENAME_TITLE, "Rename Profile"
+  IDS_PROFILE_RENAME_PROMPT, "Enter the new profile name:"
+  IDS_PROFILE_NAME_INVALID, "Enter a profile name without leading or trailing spaces or control characters."
+  IDS_PROFILE_NAME_EXISTS, "A profile with this name already exists."
+  IDS_PROFILE_DELETE_CONFIRM, "Delete the selected profile and its configuration files?"
+  IDS_PROFILE_CANNOT_DELETE, "The default or currently active profile cannot be deleted. Choose another default profile first."
+  IDS_PROFILE_LOCKED, "The profile is already open, or its configuration folder is unavailable."
+  IDS_PROFILE_SETDEFAULT_ERROR, "The default profile could not be saved."
+  IDS_PROFILE_DEFAULT_TAG, " (default)"
+  IDS_PROFILE_CREATE_ERROR, "The profile could not be created or saved. Check that its storage location is writable."
+  IDS_PROFILE_LANGUAGE_ERROR, "The selected profile's language could not be loaded. The startup language will be used instead."
+  IDS_MENU_OPT_MANAGEPROFILES, "Manage Profiles..."
+  IDS_PROFILE_CATALOG_ERROR, "The profile catalog could not be read or saved. Existing configuration files were left unchanged."
+  IDS_PROFILE_UNKNOWN, "The requested profile does not exist. Use the profile manager to choose another profile."
+  IDS_PROFILE_CONFIG_LOAD_ERROR, "The selected profile configuration could not be loaded. The original file was left unchanged."
+  IDS_PROFILE_LEGACY_IMPORT_ONLY, "Legacy configuration import is not available while a named profile is active. Start the legacy configuration from the Profiles manager to use it."
+
  // main menu
  IDS_MENU_LEFT,              "&Left"
  IDS_MENU_LEFT_CHANGEDRIVE,  "&Change Drive\tAlt+F1"

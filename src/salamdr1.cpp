@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Resolve named profiles before loading configuration and startup language. | Keep each launch bound to its selected profile before reading user state. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-02 | Drop the operation journal whenever the configuration is new. | A clean configuration whose registry key opens must not inherit an older journal. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Drop a leftover operation journal on a new configuration. | The first start with default settings does not offer recovery for an older profile. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-11-12 | Allow manual thin F5 pilot to use the existing test profile. | Run the protected-installation prototype without the automated private-hive fixture. | #731 | GPT-6 |
@@ -206,6 +207,143 @@ static BOOL LoadLanguageFromPortableConfig(const char* configKey, DWORD& langCha
 
     HANDLES(CloseHandle(file));
     return loaded;
+}
+
+static BOOL LoadLanguageFromWideProfile(const char* configKey, DWORD& langChanged, const std::wstring& profilePath)
+{
+    if (profilePath.empty())
+        return FALSE;
+    std::wstring fileName = profilePath;
+    if (fileName.size() >= MAX_PATH && fileName.compare(0, 4, L"\\\\?\\") != 0)
+    {
+        if (fileName.compare(0, 2, L"\\\\") == 0)
+            fileName = L"\\\\?\\UNC\\" + fileName.substr(2);
+        else
+            fileName = L"\\\\?\\" + fileName;
+    }
+    DWORD attributes = GetFileAttributesW(fileName.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES ||
+        (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0)
+        return FALSE;
+    HANDLE file = HANDLES_Q(CreateFileW(fileName.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
+                                        OPEN_EXISTING, 0, 0));
+    if (file == INVALID_HANDLE_VALUE)
+        return FALSE;
+
+    BOOL loaded = FALSE;
+    LARGE_INTEGER size;
+    size.QuadPart = 0;
+    if (GetFileSizeEx(file, &size) && size.QuadPart > 0 && size.HighPart == 0 && size.LowPart <= 0x7fffffff)
+    {
+        LPTSTR buf = (LPTSTR)malloc((size_t)size.LowPart + sizeof(WCHAR));
+        if (buf != NULL)
+        {
+            DWORD bytesRead = 0;
+            if (ReadFile(file, buf, size.LowPart, &bytesRead, NULL) && bytesRead == size.LowPart)
+            {
+                *(WCHAR*)((LPBYTE)buf + bytesRead) = 0;
+                if (ConvertIfNeeded(&buf, bytesRead) != 0)
+                {
+                    CSalamanderRegistryExAbstract* memReg = REG_MemRegistryFactory();
+                    if (memReg != NULL)
+                    {
+                        LPTSTR parseBuf = _tcsdup(buf);
+                        if (parseBuf != NULL)
+                        {
+                            if (Parse(parseBuf, memReg, TRUE) == RPE_OK)
+                                loaded = LoadLanguageFromRegistry(memReg, configKey, langChanged);
+                            free(parseBuf);
+                        }
+                        memReg->Release();
+                    }
+                }
+            }
+            free(buf);
+        }
+    }
+    HANDLES(CloseHandle(file));
+    return loaded;
+}
+
+static BOOL LoadStartupSettingsFromWideProfile(const char* configKey, const std::wstring& profilePath,
+                                              BOOL& showSplashLoaded, BOOL& useDarkLoaded)
+{
+    showSplashLoaded = FALSE;
+    useDarkLoaded = FALSE;
+    if (profilePath.empty())
+        return FALSE;
+    std::wstring fileName = profilePath;
+    if (fileName.size() >= MAX_PATH && fileName.compare(0, 4, L"\\\\?\\") != 0)
+    {
+        if (fileName.compare(0, 2, L"\\\\") == 0)
+            fileName = L"\\\\?\\UNC\\" + fileName.substr(2);
+        else
+            fileName = L"\\\\?\\" + fileName;
+    }
+    DWORD attributes = GetFileAttributesW(fileName.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES ||
+        (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0)
+        return FALSE;
+    HANDLE file = HANDLES_Q(CreateFileW(fileName.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
+                                        OPEN_EXISTING, 0, 0));
+    if (file == INVALID_HANDLE_VALUE)
+        return FALSE;
+
+    CSalamanderRegistryExAbstract* memReg = NULL;
+    BOOL parsed = FALSE;
+    LARGE_INTEGER size;
+    size.QuadPart = 0;
+    if (GetFileSizeEx(file, &size) && size.QuadPart > 0 && size.HighPart == 0 && size.LowPart <= 0x7fffffff)
+    {
+        LPTSTR buf = (LPTSTR)malloc((size_t)size.LowPart + sizeof(WCHAR));
+        if (buf != NULL)
+        {
+            DWORD bytesRead = 0;
+            if (ReadFile(file, buf, size.LowPart, &bytesRead, NULL) && bytesRead == size.LowPart)
+            {
+                *(WCHAR*)((LPBYTE)buf + bytesRead) = 0;
+                if (ConvertIfNeeded(&buf, bytesRead) != 0)
+                {
+                    memReg = REG_MemRegistryFactory();
+                    if (memReg != NULL)
+                        parsed = Parse(buf, memReg, TRUE) == RPE_OK;
+                }
+            }
+            free(buf);
+        }
+    }
+    HANDLES(CloseHandle(file));
+    if (!parsed || memReg == NULL)
+    {
+        if (memReg != NULL)
+            memReg->Release();
+        return FALSE;
+    }
+
+    HKEY rootKey = NULL, configKeyHandle = NULL;
+    if (memReg->OpenKey(HKEY_CURRENT_USER, configKey, rootKey))
+    {
+        if (memReg->OpenKey(rootKey, SALAMANDER_CONFIG_REG, configKeyHandle))
+        {
+            DWORD value = 0;
+            if (memReg->GetValue(configKeyHandle, CONFIG_SHOWSPLASHSCREEN_REG, REG_DWORD,
+                                 &value, sizeof(value)))
+            {
+                Configuration.ShowSplashScreen = value;
+                showSplashLoaded = TRUE;
+            }
+            if (memReg->GetValue(configKeyHandle, "UseWindowsDarkMode", REG_DWORD,
+                                 &value, sizeof(value)))
+            {
+                Configuration.UseWindowsDarkMode = value != 0;
+                useDarkLoaded = TRUE;
+            }
+            memReg->CloseKey(configKeyHandle);
+        }
+        memReg->CloseKey(rootKey);
+    }
+    memReg->Release();
+    return TRUE;
 }
 
 // zpristupnime si puvodni vstupni bod aplikace
@@ -4504,9 +4642,11 @@ void GetCommandLineParamExpandEnvVars(const char* argv, char* target, DWORD targ
 
 // pokud jsou parametry OK, vraci TRUE, jinak vraci FALSE
 
-BOOL GetCommandLineLanguageOverride(LPSTR cmdLine, char* slgName, int slgNameSize)
+BOOL GetCommandLineLanguageOverride(LPSTR cmdLine, char* slgName, int slgNameSize, BOOL* languageIsHint)
 {
     slgName[0] = 0;
+    if (languageIsHint != NULL)
+        *languageIsHint = FALSE;
 
     char buf[4096];
     char* argv[20];
@@ -4516,7 +4656,8 @@ BOOL GetCommandLineLanguageOverride(LPSTR cmdLine, char* slgName, int slgNameSiz
 
     for (int i = 0; i < p; i++)
     {
-        if (StrICmp(argv[i], "-language") == 0 || StrICmp(argv[i], "/language") == 0)
+        if (StrICmp(argv[i], "-language") == 0 || StrICmp(argv[i], "/language") == 0 ||
+            StrICmp(argv[i], "-language-hint") == 0)
         {
             if (i + 1 >= p)
                 return FALSE;
@@ -4534,7 +4675,20 @@ BOOL GetCommandLineLanguageOverride(LPSTR cmdLine, char* slgName, int slgNameSiz
 
             strcpy(slgName, requestedLanguage);
             strcat(slgName, ".slg");
+            if (languageIsHint != NULL)
+                *languageIsHint = StrICmp(argv[i], "-language-hint") == 0;
             return TRUE;
+        }
+
+        if (StrICmp(argv[i], "-profile") == 0 || StrICmp(argv[i], "-profile-id") == 0 ||
+            StrICmp(argv[i], "-l") == 0 || StrICmp(argv[i], "-r") == 0 ||
+            StrICmp(argv[i], "-a") == 0 || StrICmp(argv[i], "-aj") == 0 ||
+            StrICmp(argv[i], "-c") == 0 || StrICmp(argv[i], "-i") == 0 ||
+            StrICmp(argv[i], "-t") == 0 || StrICmp(argv[i], "-p") == 0 ||
+            StrICmp(argv[i], "-run_notepad") == 0)
+        {
+            if (i + 1 < p)
+                ++i;
         }
     }
 
@@ -4635,6 +4789,16 @@ BOOL ParseCommandLineParameters(LPSTR cmdLine, CCommandLineParams* cmdLineParams
                 }
             }
 
+            if (StrICmp(argv[i], "-profile") == 0 || StrICmp(argv[i], "-profile-id") == 0)
+            {
+                if (i + 1 < p)
+                {
+                    i++;
+                    continue;
+                }
+                return FALSE;
+            }
+
             if (StrICmp(argv[i], "-i") == 0) // icon index
             {
                 if (i + 1 < p)
@@ -4708,7 +4872,8 @@ BOOL ParseCommandLineParameters(LPSTR cmdLine, CCommandLineParams* cmdLineParams
                 continue;
             }
 
-            if (StrICmp(argv[i], "-language") == 0 || StrICmp(argv[i], "/language") == 0)
+            if (StrICmp(argv[i], "-language") == 0 || StrICmp(argv[i], "/language") == 0 ||
+                StrICmp(argv[i], "-language-hint") == 0)
             {
                 if (i + 1 < p)
                 {
@@ -4726,6 +4891,18 @@ BOOL ParseCommandLineParameters(LPSTR cmdLine, CCommandLineParams* cmdLineParams
 int WinMainBody(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPSTR cmdLine, int cmdShow)
 {
     int myExitCode = 1;
+    CProfileStartupOptions profileStartupOptions;
+    BOOL profileNeedsSelection = FALSE;
+    BOOL profilePickerShown = FALSE;
+    BOOL profileCatalogInitialized = FALSE;
+    BOOL activeNamedProfile = FALSE;
+    BOOL activeProfileSplashLoaded = FALSE;
+    BOOL activeProfileDarkModeLoaded = FALSE;
+    BOOL profileStartupOptionsParsed = FALSE;
+    std::wstring activeProfilePath;
+    BOOL commandLineLanguageIsHint = FALSE;
+    CCommandLineParams cmdLineParams;
+    const char* legacyProfileCopySourceRoot = SalamanderConfigurationRoots[0];
 
     //--- nechci zadne kriticke chyby jako "no disk in drive A:"
     SetErrorMode(SetErrorMode(0) | SEM_FAILCRITICALERRORS);
@@ -4951,7 +5128,11 @@ int WinMainBody(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPSTR cmdLine,
     BOOL autoImportConfig = FALSE;
     char autoImportConfigFromKey[200];
     autoImportConfigFromKey[0] = 0;
-    if (!GetUpgradeInfo(&autoImportConfig, autoImportConfigFromKey, 200)) // user si preje exit softu
+    profileStartupOptionsParsed = ProfileCatalog.ParseStartupOptions(profileStartupOptions);
+    profileCatalogInitialized = ProfileCatalog.Initialize();
+    if (profileStartupOptionsParsed && profileCatalogInitialized && !profileStartupOptions.HasProfile &&
+        (profileStartupOptions.HasLegacyImport || ProfileCatalog.GetProfileCount() == 0) &&
+        !GetUpgradeInfo(&autoImportConfig, autoImportConfigFromKey, 200)) // legacy start keeps its upgrade flow
     {
         myExitCode = 0;
     EXIT_1a:
@@ -4959,12 +5140,141 @@ int WinMainBody(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPSTR cmdLine,
         goto EXIT_1;
     }
     const char* configKey = autoImportConfig ? autoImportConfigFromKey : SalamanderConfigurationRoots[0];
+    if (autoImportConfig)
+        legacyProfileCopySourceRoot = autoImportConfigFromKey;
+
+    if (!profileStartupOptionsParsed)
+    {
+        SalMessageBox(NULL, LoadStr(IDS_INVALIDCMDLINE), SALAMANDER_TEXT_VERSION, MB_OK | MB_ICONERROR);
+        goto EXIT_1a;
+    }
+    if (!profileCatalogInitialized)
+    {
+        SalMessageBox(NULL, LoadStr(IDS_PROFILE_CATALOG_ERROR), LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONERROR);
+        goto EXIT_1a;
+    }
+    else
+    {
+        if (profileStartupOptions.HasProfile)
+        {
+            autoImportConfig = FALSE;
+            configKey = SalamanderConfigurationRoots[0];
+        }
+
+        BOOL legacyConfigurationExists = autoImportConfig || profileStartupOptions.HasLegacyImport;
+        if (!autoImportConfig)
+        {
+            LoadSaveToRegistryMutex.Enter();
+            HKEY legacyRoot;
+            if (OpenKey(HKEY_CURRENT_USER, configKey, legacyRoot))
+            {
+                HKEY legacyConfig;
+                if (OpenKey(legacyRoot, SALAMANDER_CONFIG_REG, legacyConfig))
+                {
+                    legacyConfigurationExists = TRUE;
+                    CloseKey(legacyConfig);
+                }
+                CloseKey(legacyRoot);
+            }
+            LoadSaveToRegistryMutex.Leave();
+
+            for (int legacyIndex = 0; legacyIndex < SALCFG_ROOTS_COUNT && !legacyConfigurationExists; ++legacyIndex)
+            {
+                HKEY previousRoot;
+                if (OpenKey(HKEY_CURRENT_USER, SalamanderConfigurationRoots[legacyIndex], previousRoot))
+                {
+                    HKEY previousConfig;
+                    legacyConfigurationExists = OpenKey(previousRoot, SALAMANDER_CONFIG_REG, previousConfig);
+                    if (legacyConfigurationExists)
+                    {
+                        CloseKey(previousConfig);
+                        legacyProfileCopySourceRoot = SalamanderConfigurationRoots[legacyIndex];
+                    }
+                    CloseKey(previousRoot);
+                }
+            }
+
+            CConfigurationStorageType legacyStorageType = cstRegistry;
+            char legacyFilePath[SAL_MAX_PATH];
+            legacyFilePath[0] = 0;
+            if (ConfigurationStorage.LoadStorageTypeBootstrap(legacyStorageType, legacyFilePath,
+                                                               SizeOf(legacyFilePath)) &&
+                legacyStorageType == cstRegFile && legacyFilePath[0] != 0 &&
+                GetFileAttributes(legacyFilePath) != INVALID_FILE_ATTRIBUTES)
+                legacyConfigurationExists = TRUE;
+            if (!legacyConfigurationExists)
+            {
+                char adjacentConfig[SAL_MAX_PATH];
+                if (ConfigurationStorage.GetPortableConfigFilePath(adjacentConfig, SizeOf(adjacentConfig)) &&
+                    GetFileAttributes(adjacentConfig) != INVALID_FILE_ATTRIBUTES)
+                    legacyConfigurationExists = TRUE;
+            }
+            if (!legacyConfigurationExists)
+            {
+                static char knownLegacyPaths[20][SAL_MAX_PATH];
+                int knownLegacyCount = 0;
+                ConfigurationStorage.LoadKnownFileStoragePaths(knownLegacyPaths, &knownLegacyCount,
+                                                               (int)SizeOf(knownLegacyPaths));
+                for (int i = 0; i < knownLegacyCount && !legacyConfigurationExists; ++i)
+                    legacyConfigurationExists = GetFileAttributes(knownLegacyPaths[i]) != INVALID_FILE_ATTRIBUTES;
+            }
+        }
+        BOOL legacyDefaultReady = ProfileCatalog.EnsureLegacyDefault(legacyConfigurationExists);
+        BOOL startupProfileResolved = legacyDefaultReady;
+        if (startupProfileResolved && !profileStartupOptions.HasLegacyImport)
+            startupProfileResolved = ProfileCatalog.ResolveStartupProfile(profileStartupOptions, profileNeedsSelection);
+        else if (profileStartupOptions.HasLegacyImport)
+            profileNeedsSelection = FALSE; // -c stays on the legacy configuration-import path
+        if (!startupProfileResolved)
+        {
+            if (profileStartupOptions.HasProfile)
+            {
+                SalMessageBox(NULL, LoadStr(legacyDefaultReady ? IDS_PROFILE_UNKNOWN : IDS_PROFILE_CATALOG_ERROR),
+                              LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONERROR);
+                goto EXIT_1a;
+            }
+            TRACE_E("Unable to resolve the default profile; continuing with the existing configuration path.");
+        }
+        else
+        {
+            activeNamedProfile = ProfileCatalog.IsActiveProfileSelected() && !ProfileCatalog.IsActiveProfileLegacy();
+            if (activeNamedProfile)
+            {
+                autoImportConfig = FALSE;
+                configKey = SalamanderConfigurationRoots[0];
+            }
+            if (activeNamedProfile && !profileNeedsSelection)
+                ProfileCatalog.GetActiveProfileFilePath(activeProfilePath);
+        }
+    }
 
     char commandLineSLGName[MAX_PATH];
-    if (!GetCommandLineLanguageOverride(cmdLine, commandLineSLGName, MAX_PATH))
+    if (!GetCommandLineLanguageOverride(cmdLine, commandLineSLGName, MAX_PATH, &commandLineLanguageIsHint))
     {
         MessageBox(NULL, "Invalid language command line parameter.", SALAMANDER_TEXT_VERSION, MB_OK | MB_ICONERROR);
         goto EXIT_1a;
+    }
+    if (!ParseCommandLineParameters(cmdLine, &cmdLineParams))
+    {
+        SalMessageBox(NULL, LoadStr(IDS_INVALIDCMDLINE), SALAMANDER_TEXT_VERSION, MB_OK | MB_ICONERROR);
+        goto EXIT_1a;
+    }
+    if (activeNamedProfile && !profileNeedsSelection)
+    {
+        DWORD lockError = ERROR_SUCCESS;
+        if (!ProfileCatalog.AcquireActiveProfileLock(lockError))
+        {
+            if ((lockError == ERROR_SHARING_VIOLATION || lockError == ERROR_LOCK_VIOLATION) &&
+                ProfileCatalog.TryActivateRunningProfile(&cmdLineParams))
+            {
+                myExitCode = 0;
+                goto EXIT_1a;
+            }
+            SalMessageBox(NULL, LoadStr(IDS_PROFILE_LOCKED), LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
+            goto EXIT_1a;
+        }
+        LoadStartupSettingsFromWideProfile(configKey, activeProfilePath,
+                                           activeProfileSplashLoaded, activeProfileDarkModeLoaded);
     }
 
     // zkusime z aktualni konfigurace vytahnout klic urcujici jazyk
@@ -4973,14 +5283,26 @@ int WinMainBody(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPSTR cmdLine,
     CConfigurationStorageType languageStorageType = cstRegistry;
     static char languageRegFilePath[SAL_MAX_PATH];
     languageRegFilePath[0] = 0;
-    if (!autoImportConfig &&
+    if (profileNeedsSelection)
+    {
+        // The picker is localized for the system/installer language, not whichever
+        // profile happens to be the default.
+        Configuration.SLGName[0] = 0;
+        Configuration.UseAsAltSLGInOtherPlugins = FALSE;
+        Configuration.AltPluginSLGName[0] = 0;
+    }
+    else if (activeNamedProfile)
+    {
+        languageLoadedFromPortableConfig = LoadLanguageFromWideProfile(configKey, langChanged, activeProfilePath);
+    }
+    else if (!autoImportConfig &&
         ConfigurationStorage.LoadStorageTypeBootstrap(languageStorageType, languageRegFilePath, SizeOf(languageRegFilePath)) &&
         languageStorageType == cstRegFile)
     {
         languageLoadedFromPortableConfig = LoadLanguageFromPortableConfig(configKey, langChanged, languageRegFilePath);
     }
 
-    if (!languageLoadedFromPortableConfig)
+    if (!languageLoadedFromPortableConfig && !activeNamedProfile && !profileNeedsSelection)
     {
         LoadSaveToRegistryMutex.Enter();
         CSalamanderRegistryExAbstract* sysReg = REG_SysRegistryFactory();
@@ -4994,7 +5316,9 @@ int WinMainBody(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPSTR cmdLine,
 
     char initialLanguageBootstrapPath[MAX_PATH];
     initialLanguageBootstrapPath[0] = 0;
-    if (commandLineSLGName[0] != 0)
+    const BOOL selectedProfileLanguageTakesPrecedence = commandLineLanguageIsHint &&
+        ProfileCatalog.IsActiveProfileSelected() && !profileNeedsSelection;
+    if (commandLineSLGName[0] != 0 && !selectedProfileLanguageTakesPrecedence)
     {
         lstrcpyn(Configuration.SLGName, commandLineSLGName, MAX_PATH);
         Configuration.UseAsAltSLGInOtherPlugins = FALSE;
@@ -5044,7 +5368,7 @@ FIND_NEW_SLG_FILE:
         Configuration.AltPluginSLGName[0] = 0;
 
         char prevVerSLGName[MAX_PATH];
-        if (!autoImportConfig &&                            // pri UPGRADE toto nema smysl (jazyk se cte o par radek vyse, tahle rutina by ho jen precetla znovu)
+        if (!autoImportConfig && !profileNeedsSelection &&   // pri vyberu profilu se jazyk nesmi prevzit z jine konfigurace
             FindLanguageFromPrevVerOfSal(prevVerSLGName) && // importneme jazyk z predchozi verze, je dost pravdepodobne, ze ho user opet chce pouzit (jde o import stare konfigurace Salama)
             slgDialog.SLGNameExists(prevVerSLGName))
         {
@@ -5149,19 +5473,186 @@ FIND_NEW_SLG_FILE:
     // nastavime lokalizovane hlasky do modulu ALLOCHAN (zajistuje pri nedostatku pameti hlaseni uzivateli + Retry button + kdyz vse selze tak i Cancel pro terminate softu)
     SetAllocHandlerMessage(LoadStr(IDS_ALLOCHANDLER_MSG), SALAMANDER_TEXT_VERSION,
                            LoadStr(IDS_ALLOCHANDLER_WRNIGNORE), LoadStr(IDS_ALLOCHANDLER_WRNABORT));
+    goto PROFILE_SELECTION;
 
-    CCommandLineParams cmdLineParams;
-    if (!ParseCommandLineParameters(cmdLine, &cmdLineParams))
+EXIT_2:
+    ConfigurationStorage.Release();
+    if (HLanguage != NULL && !SalLanguageModuleIsHost(HInstance, HLanguage))
+        HANDLES(FreeLibrary(HLanguage));
+    HLanguage = NULL;
+    goto EXIT_1a;
+
+PROFILE_SELECTION:
+    if (profileCatalogInitialized && profileNeedsSelection)
     {
-        SalMessageBox(NULL, LoadStr(IDS_INVALIDCMDLINE), SALAMANDER_TEXT_VERSION, MB_OK | MB_ICONERROR);
+        if (!activeNamedProfile)
+            SALAMANDER_ROOT_REG = legacyProfileCopySourceRoot;
+        INITCOMMONCONTROLSEX profileControls;
+        profileControls.dwSize = sizeof(profileControls);
+        profileControls.dwICC = ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES;
+        if (!InitCommonControlsEx(&profileControls))
+        {
+            TRACE_E("InitCommonControlsEx failed before the profile picker.");
+            goto EXIT_2;
+        }
+        DarkModeDetectAndEnableSystemDarkMode();
+        CProfilesDialog profileDialog(NULL, TRUE);
+        if (profileDialog.Execute() != IDOK)
+            goto EXIT_2;
+        profilePickerShown = TRUE;
+        profileNeedsSelection = FALSE;
+        ForceWelcomeDialog = FALSE; // the compact profile Welcome has handled the explicit request
 
-    EXIT_2:
-        ConfigurationStorage.Release();
-        if (HLanguage != NULL && !SalLanguageModuleIsHost(HInstance, HLanguage))
-            HANDLES(FreeLibrary(HLanguage));
-        HLanguage = NULL;
-        goto EXIT_1a;
+        activeNamedProfile = !ProfileCatalog.IsActiveProfileLegacy();
+        if (activeNamedProfile)
+        {
+            autoImportConfig = FALSE;
+            configKey = SalamanderConfigurationRoots[0];
+        }
+        activeProfilePath.clear();
+        activeProfileSplashLoaded = FALSE;
+        activeProfileDarkModeLoaded = FALSE;
+        if (activeNamedProfile && !ProfileCatalog.GetActiveProfileFilePath(activeProfilePath))
+        {
+            SalMessageBox(NULL, LoadStr(IDS_PROFILE_LOCKED), LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONERROR);
+            goto EXIT_2;
+        }
+        if (activeNamedProfile)
+        {
+            DWORD lockError = ERROR_SUCCESS;
+            if (!ProfileCatalog.AcquireActiveProfileLock(lockError))
+            {
+                if ((lockError == ERROR_SHARING_VIOLATION || lockError == ERROR_LOCK_VIOLATION) &&
+                    ProfileCatalog.TryActivateRunningProfile(&cmdLineParams))
+                {
+                    myExitCode = 0;
+                    goto EXIT_2;
+                }
+                SalMessageBox(NULL, LoadStr(IDS_PROFILE_LOCKED), LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
+                goto EXIT_2;
+            }
+            LoadStartupSettingsFromWideProfile(configKey, activeProfilePath,
+                                               activeProfileSplashLoaded, activeProfileDarkModeLoaded);
+        }
+
+        // Read language only after the user chooses a profile.  With no stored
+        // language, retain the system/installer language used by the picker.
+        if (commandLineSLGName[0] == 0 || commandLineLanguageIsHint)
+        {
+            char startupLanguage[MAX_PATH];
+            lstrcpyn(startupLanguage, Configuration.LoadedSLGName, SizeOf(startupLanguage));
+            DWORD selectedLanguageChanged = FALSE;
+            BOOL selectedLanguageLoaded = FALSE;
+            if (activeNamedProfile)
+                selectedLanguageLoaded = LoadLanguageFromWideProfile(configKey, selectedLanguageChanged, activeProfilePath);
+            else
+            {
+                CConfigurationStorageType selectedStorageType = cstRegistry;
+                char selectedRegFilePath[SAL_MAX_PATH];
+                selectedRegFilePath[0] = 0;
+                if (ConfigurationStorage.LoadStorageTypeBootstrap(selectedStorageType, selectedRegFilePath,
+                                                                    SizeOf(selectedRegFilePath)) &&
+                    selectedStorageType == cstRegFile)
+                    selectedLanguageLoaded = LoadLanguageFromPortableConfig(configKey, selectedLanguageChanged,
+                                                                             selectedRegFilePath);
+                else
+                {
+                    LoadSaveToRegistryMutex.Enter();
+                    CSalamanderRegistryExAbstract* sysReg = REG_SysRegistryFactory();
+                    if (sysReg != NULL)
+                    {
+                        selectedLanguageLoaded = LoadLanguageFromRegistry(sysReg, configKey, selectedLanguageChanged);
+                        sysReg->Release();
+                    }
+                    LoadSaveToRegistryMutex.Leave();
+                }
+            }
+
+            if (!selectedLanguageLoaded)
+            {
+                lstrcpyn(Configuration.SLGName, startupLanguage, SizeOf(Configuration.SLGName));
+                Configuration.UseAsAltSLGInOtherPlugins = FALSE;
+                Configuration.AltPluginSLGName[0] = 0;
+            }
+            else if (_stricmp(startupLanguage, Configuration.SLGName) != 0)
+            {
+                BOOL newLanguageOwned = FALSE;
+                HINSTANCE newLanguage = SalLoadLanguageForModule(HInstance, SAL_LANGPACK_MODULE_SALAMAND,
+                                                                   Configuration.SLGName, &newLanguageOwned);
+                LANGID newLanguageID = 0;
+                char newLanguageIncomplete[256];
+                newLanguageIncomplete[0] = 0;
+                BOOL newLanguageValid = FALSE;
+                if (newLanguage != NULL)
+                {
+                    if (SalIsEnglishLanguageName(Configuration.SLGName) &&
+                        SalLanguageModuleIsHost(HInstance, newLanguage))
+                    {
+                        newLanguageID = MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US);
+                        newLanguageValid = TRUE;
+                    }
+                    else
+                        newLanguageValid = IsSLGFileValid(HInstance, newLanguage, newLanguageID, newLanguageIncomplete);
+                }
+                if (newLanguageValid)
+                {
+                    if (HLanguage != NULL && languageOwned && !SalLanguageModuleIsHost(HInstance, HLanguage))
+                        HANDLES(FreeLibrary(HLanguage));
+                    HLanguage = newLanguage;
+                    languageOwned = newLanguageOwned;
+                    LanguageID = newLanguageID;
+                    lstrcpyn(IsSLGIncomplete, newLanguageIncomplete, SizeOf(IsSLGIncomplete));
+                    lstrcpyn(Configuration.LoadedSLGName, Configuration.SLGName, SizeOf(Configuration.LoadedSLGName));
+                    SalmonSetSLG(Configuration.SLGName);
+                    langChanged = TRUE;
+                    newSLGFile = TRUE;
+                    if (languageOwned)
+                        HANDLES_ADD(__htLibrary, __hoLoadLibrary, HLanguage);
+                }
+                else
+                {
+                    if (newLanguage != NULL && newLanguageOwned && !SalLanguageModuleIsHost(HInstance, newLanguage))
+                        HANDLES(FreeLibrary(newLanguage));
+                    lstrcpyn(Configuration.SLGName, startupLanguage, SizeOf(Configuration.SLGName));
+                    SalMessageBox(NULL, LoadStr(IDS_PROFILE_LANGUAGE_ERROR), LoadStr(IDS_ERRORTITLE),
+                                  MB_OK | MB_ICONEXCLAMATION);
+                }
+            }
+            langChanged |= selectedLanguageChanged;
+            SetAllocHandlerMessage(LoadStr(IDS_ALLOCHANDLER_MSG), SALAMANDER_TEXT_VERSION,
+                                   LoadStr(IDS_ALLOCHANDLER_WRNIGNORE), LoadStr(IDS_ALLOCHANDLER_WRNABORT));
+        }
     }
+
+    if (activeNamedProfile)
+    {
+        if (!TaskList.RemoveCurrentProcessFromLegacyList())
+        {
+            SalMessageBox(NULL, LoadStr(IDS_PROFILE_LOCKED), LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONERROR);
+            goto EXIT_2;
+        }
+        std::wstring profileDirectory;
+        if (!ProfileCatalog.GetProfileDirectoryPath(ProfileCatalog.GetActiveProfileId(), profileDirectory) ||
+            !SetEnvironmentVariableW(L"OPEN_SAMANDARIN_PROFILE_DIR", profileDirectory.c_str()))
+        {
+            SalMessageBox(NULL, LoadStr(IDS_PROFILE_LOCKED), LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONERROR);
+            goto EXIT_2;
+        }
+    }
+    else
+        SetEnvironmentVariableW(L"OPEN_SAMANDARIN_PROFILE_DIR", NULL);
+    if (ProfileCatalog.IsActiveProfileSelected())
+    {
+        wchar_t profileId[40];
+        if (StringFromGUID2(ProfileCatalog.GetActiveProfileId(), profileId, (int)SizeOf(profileId)) != 0)
+            SalmonSetProfileId(profileId);
+        else
+            SalmonSetProfileId(NULL);
+    }
+    else
+        SalmonSetProfileId(NULL);
+    if (ProfileCatalog.IsActiveProfileSelected() && Windows7AndLater)
+        SetCurrentProfileAppUserModelID();
 
     if (RunningInCompatibilityMode())
     {
@@ -5191,27 +5682,33 @@ FIND_NEW_SLG_FILE:
 
     // pokud konfigurace neexistuje nebo bude nasledne pri importu ze souboru zmenena, ma uzivatel
     // smulu a splash screen se bude ridit implicitni nebo starou hodnotou
-    LoadSaveToRegistryMutex.Enter();
-    HKEY hSalamander;
-    if (OpenKey(HKEY_CURRENT_USER, configKey, hSalamander))
+    if (!activeNamedProfile)
     {
-        HKEY actKey;
-        if (OpenKey(hSalamander, SALAMANDER_CONFIG_REG, actKey))
+        LoadSaveToRegistryMutex.Enter();
+        HKEY hSalamander;
+        if (OpenKey(HKEY_CURRENT_USER, configKey, hSalamander))
         {
-            GetValue(actKey, CONFIG_SHOWSPLASHSCREEN_REG, REG_DWORD,
-                     &Configuration.ShowSplashScreen, sizeof(DWORD));
-            CloseKey(actKey);
+            HKEY actKey;
+            if (OpenKey(hSalamander, SALAMANDER_CONFIG_REG, actKey))
+            {
+                GetValue(actKey, CONFIG_SHOWSPLASHSCREEN_REG, REG_DWORD,
+                         &Configuration.ShowSplashScreen, sizeof(DWORD));
+                CloseKey(actKey);
+            }
+            CloseKey(hSalamander);
         }
-        CloseKey(hSalamander);
+        LoadSaveToRegistryMutex.Leave();
     }
-    LoadSaveToRegistryMutex.Leave();
 
     // Load storage type bootstrap early (before splash screen) so we know UseWindowsDarkMode
     CConfigurationStorageType storageType = cstRegistry;
     static char storageRegFilePath[SAL_MAX_PATH];
     storageRegFilePath[0] = 0;
-    BOOL storageTypeBootstrapWritable = ConfigurationStorage.CanSaveStorageTypeBootstrap();
-    BOOL storageTypeFromBootstrap = ConfigurationStorage.LoadStorageTypeBootstrap(storageType, storageRegFilePath, SizeOf(storageRegFilePath));
+    BOOL storageTypeBootstrapWritable = activeNamedProfile ? TRUE : ConfigurationStorage.CanSaveStorageTypeBootstrap();
+    BOOL storageTypeFromBootstrap = activeNamedProfile ? FALSE :
+        ConfigurationStorage.LoadStorageTypeBootstrap(storageType, storageRegFilePath, SizeOf(storageRegFilePath));
+    if (activeNamedProfile)
+        storageType = cstRegFile;
     BOOL restrictedFileStorageImported = !storageTypeBootstrapWritable && !storageTypeFromBootstrap &&
                                          WasRestrictedFileStorageImported();
     Configuration.StorageType = storageType;
@@ -5220,7 +5717,11 @@ FIND_NEW_SLG_FILE:
     // If the bootstrap value is missing, follow the current system dark-mode
     // preference so the splash screen does not always fall back to light mode.
     BOOL useDarkFromConfig;
-    if (ConfigurationStorage.LoadUseWindowsDarkMode(useDarkFromConfig))
+    if (activeNamedProfile && activeProfileDarkModeLoaded)
+    {
+        // The selected profile's stored startup setting was read from its own .reg file.
+    }
+    else if (!activeNamedProfile && ConfigurationStorage.LoadUseWindowsDarkMode(useDarkFromConfig))
         Configuration.UseWindowsDarkMode = useDarkFromConfig;
     else
     {
@@ -5231,16 +5732,42 @@ FIND_NEW_SLG_FILE:
     // Compute forceWelcomeDialog early so we can skip the splash screen on first run
     static char portableConfigPath[SAL_MAX_PATH];
     portableConfigPath[0] = 0;
-    if (storageType == cstRegFile && storageRegFilePath[0] != 0)
+    BOOL portableConfigExists = FALSE;
+    if (activeNamedProfile)
+    {
+        std::wstring profileFilePath = activeProfilePath;
+        if (profileFilePath.size() >= MAX_PATH && profileFilePath.compare(0, 4, L"\\\\?\\") != 0)
+        {
+            if (profileFilePath.compare(0, 2, L"\\\\") == 0)
+                profileFilePath = L"\\\\?\\UNC\\" + profileFilePath.substr(2);
+            else
+                profileFilePath = L"\\\\?\\" + profileFilePath;
+        }
+        portableConfigExists = GetFileAttributesW(profileFilePath.c_str()) != INVALID_FILE_ATTRIBUTES;
+        if (portableConfigExists)
+        {
+            HANDLE profileConfig = CreateFileW(profileFilePath.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
+                                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+            if (profileConfig != INVALID_HANDLE_VALUE)
+            {
+                LARGE_INTEGER profileConfigSize;
+                if (GetFileSizeEx(profileConfig, &profileConfigSize) && profileConfigSize.QuadPart == 0)
+                    portableConfigExists = !ProfileCatalog.IsActiveProfileUninitialized();
+                CloseHandle(profileConfig);
+            }
+        }
+    }
+    else if (storageType == cstRegFile && storageRegFilePath[0] != 0)
         strncpy_s(portableConfigPath, storageRegFilePath, _TRUNCATE);
-    else
+    else if (!activeNamedProfile)
         ConfigurationStorage.GetPortableConfigFilePath(portableConfigPath, SizeOf(portableConfigPath));
-    BOOL portableConfigExists = !restrictedFileStorageImported && portableConfigPath[0] != 0 &&
-                                GetFileAttributes(portableConfigPath) != INVALID_FILE_ATTRIBUTES;
+    else
+        portableConfigExists = !restrictedFileStorageImported && portableConfigPath[0] != 0 &&
+                               GetFileAttributes(portableConfigPath) != INVALID_FILE_ATTRIBUTES;
 
     BOOL currentRegistryConfigExistsAtStartup = FALSE;
     HKEY hStartupRootKey;
-    if (OpenKey(HKEY_CURRENT_USER, SalamanderConfigurationRoots[0], hStartupRootKey))
+    if (!activeNamedProfile && OpenKey(HKEY_CURRENT_USER, SalamanderConfigurationRoots[0], hStartupRootKey))
     {
         HKEY hStartupCfgKey;
         if (OpenKey(hStartupRootKey, SALAMANDER_CONFIG_REG, hStartupCfgKey))
@@ -5252,7 +5779,9 @@ FIND_NEW_SLG_FILE:
     }
 
     BOOL bootstrapStorageUsable = FALSE;
-    if (storageTypeFromBootstrap)
+    if (activeNamedProfile)
+        bootstrapStorageUsable = portableConfigExists;
+    else if (storageTypeFromBootstrap)
     {
         if (storageType == cstRegFile)
             bootstrapStorageUsable = portableConfigExists;
@@ -5260,11 +5789,12 @@ FIND_NEW_SLG_FILE:
             bootstrapStorageUsable = currentRegistryConfigExistsAtStartup;
     }
 
-    BOOL forceWelcomeDialog = ForceWelcomeDialog || (!autoImportConfig && (!storageTypeFromBootstrap || !bootstrapStorageUsable) &&
-                                                     !portableConfigExists && !currentRegistryConfigExistsAtStartup);
+    BOOL forceWelcomeDialog = !activeNamedProfile &&
+        (ForceWelcomeDialog || (!autoImportConfig && (!storageTypeFromBootstrap || !bootstrapStorageUsable) &&
+                                !portableConfigExists && !currentRegistryConfigExistsAtStartup));
 
     // Don't show splash screen during Welcome dialog (first run / no usable config)
-    if (Configuration.ShowSplashScreen && !forceWelcomeDialog)
+    if (Configuration.ShowSplashScreen && !forceWelcomeDialog && !profilePickerShown)
         SplashScreenOpen();
 
     // okno pro import konfigurace obsahuje listview s checkboxama, musime inicializovat COMMON CONTROLS
@@ -5306,7 +5836,8 @@ FIND_NEW_SLG_FILE:
     // pokud soubor existuje, bude importovan do registry; v portable file rezimu
     // je config.reg aktivni storage backend, ne legacy auto-import do HKCU
     BOOL importCfgFromFileWasSkipped = FALSE;
-    if ((!storageTypeFromBootstrap || storageType != cstRegFile) && !restrictedFileStorageImported && !portableConfigExists)
+    if (!activeNamedProfile && (!storageTypeFromBootstrap || storageType != cstRegFile) &&
+        !restrictedFileStorageImported && !portableConfigExists)
     {
         ImportConfiguration(NULL, ConfigurationName, ConfigurationNameIgnoreIfNotExists, autoImportConfig,
                             &importCfgFromFileWasSkipped);
@@ -5332,7 +5863,9 @@ FIND_NEW_SLG_FILE:
 
     // ukazatel do pole 'SalamanderConfigurationRoots' na konfiguraci, ktera ma byt
     // nactena (NULL -> zadna; pouziji se default hodnoty)
-    if (autoImportConfig)
+    if (activeNamedProfile)
+        SALAMANDER_ROOT_REG = SalamanderConfigurationRoots[0];
+    else if (autoImportConfig)
         SALAMANDER_ROOT_REG = autoImportConfigFromKey; // pri UPGRADE nema hledani konfigurace smysl
     else if (storageTypeFromBootstrap && bootstrapStorageUsable && !ForceWelcomeDialog)
         // configstorage.ini is the authoritative storage selection with existing configuration.  Do not open
@@ -5358,19 +5891,21 @@ FIND_NEW_SLG_FILE:
 
     // pokud jeste neexistuje novy klic konfigurace, vytvorime ho pred pripadnym smazanim
     // starych klicu
-    BOOL currentCfgDoesNotExist = autoImportConfig || SALAMANDER_ROOT_REG == NULL ||
-                                  _stricmp(SALAMANDER_ROOT_REG, SalamanderConfigurationRoots[0]) != 0;
+    BOOL currentCfgDoesNotExist = activeNamedProfile ? !portableConfigExists :
+        (autoImportConfig || SALAMANDER_ROOT_REG == NULL ||
+         _stricmp(SALAMANDER_ROOT_REG, SalamanderConfigurationRoots[0]) != 0);
     BOOL saveNewConfig = currentCfgDoesNotExist;
 
     BOOL registryConfigExists = FALSE;
     HKEY existingRegistryConfigKey;
-    if (!currentCfgDoesNotExist && OpenKey(HKEY_CURRENT_USER, SalamanderConfigurationRoots[0], existingRegistryConfigKey))
+    if (!activeNamedProfile && !currentCfgDoesNotExist &&
+        OpenKey(HKEY_CURRENT_USER, SalamanderConfigurationRoots[0], existingRegistryConfigKey))
     {
         registryConfigExists = TRUE;
         CloseKey(existingRegistryConfigKey);
     }
     BOOL migrateRegistryToFile = FALSE;
-    if (Configuration.StorageType == cstRegFile && currentCfgDoesNotExist)
+    if (!activeNamedProfile && Configuration.StorageType == cstRegFile && currentCfgDoesNotExist)
     {
         // If the Welcome/Manage Configurations dialog has just materialized the selected
         // source into the requested file-storage path, load that file directly.  Falling
@@ -5395,25 +5930,49 @@ FIND_NEW_SLG_FILE:
     // by the new CManageConfigsDialog in FindLatestConfiguration(). The Welcome dialog
     // now handles all configuration selection, storage type choice, and deletion.
 
-    if ((storageType == cstRegFile || migrateRegistryToFile) && storageRegFilePath[0] == 0)
+    if (!activeNamedProfile && (storageType == cstRegFile || migrateRegistryToFile) && storageRegFilePath[0] == 0)
     {
         CConfigurationStorageType bootstrapStorageType = storageType;
         ConfigurationStorage.LoadStorageTypeBootstrap(bootstrapStorageType, storageRegFilePath, SizeOf(storageRegFilePath));
     }
 
-    if (!ConfigurationStorage.Initialize(storageType, storageType == cstRegFile ? storageRegFilePath : NULL))
+    BOOL configurationInitialized = activeNamedProfile
+        ? ConfigurationStorage.InitializeWideFile(activeProfilePath.c_str())
+        : ConfigurationStorage.Initialize(storageType, storageType == cstRegFile ? storageRegFilePath : NULL);
+    if (!configurationInitialized)
     {
         SplashScreenCloseIfExist();
         goto EXIT_2;
     }
+    if (activeNamedProfile && portableConfigExists)
+    {
+        BOOL hasProfileConfiguration = FALSE;
+        BOOL profileConfigurationMigrated = FALSE;
+        if (!MCDMigrateProfileConfiguration(ConfigurationStorage.GetRegistry(),
+                                            &hasProfileConfiguration, &profileConfigurationMigrated) ||
+            !hasProfileConfiguration)
+        {
+            SalMessageBox(NULL, LoadStr(IDS_PROFILE_CONFIG_LOAD_ERROR), LoadStr(IDS_ERRORLOADCONFIG),
+                          MB_OK | MB_ICONEXCLAMATION);
+            ConfigurationStorage.DiscardUnsavedChanges();
+            ConfigurationStorage.Release();
+            SplashScreenCloseIfExist();
+            goto EXIT_2;
+        }
+        if (profileConfigurationMigrated)
+        {
+            currentCfgDoesNotExist = FALSE;
+            saveNewConfig = TRUE;
+        }
+    }
     Configuration.StorageType = storageType;
-    if (migrateRegistryToFile)
+    if (!activeNamedProfile && migrateRegistryToFile)
         Configuration.StorageType = cstRegFile;
 
     InitializeShellib(); // OLE je treba inicializovat pred otevrenim HTML helpu - CSalamanderEvaluation
 
     // pokud uzivatel nechce vic instanci, pouze aktivujeme predchozi
-    if (!currentCfgDoesNotExist &&
+    if (!activeNamedProfile && !currentCfgDoesNotExist &&
         CheckOnlyOneInstance(&cmdLineParams))
     {
         SplashScreenCloseIfExist();
@@ -5660,6 +6219,14 @@ FIND_NEW_SLG_FILE:
                 BOOL applyDefaultDarkScheme = DarkModeShouldUseDarkColors() && !autoImportConfig &&
                                               currentCfgDoesNotExist;
                 const BOOL configLoaded = MainWindow->LoadConfig(currentCfgDoesNotExist, !importCfgFromFileWasSkipped ? &cmdLineParams : NULL);
+                if (activeNamedProfile && !currentCfgDoesNotExist && !configLoaded)
+                {
+                    ConfigurationStorage.DiscardUnsavedChanges();
+                    Configuration.AutoSave = FALSE;
+                    saveNewConfig = FALSE;
+                    SalMessageBox(MainWindow->HWindow, LoadStr(IDS_PROFILE_CONFIG_LOAD_ERROR),
+                                  LoadStr(IDS_ERRORLOADCONFIG), MB_OK | MB_ICONEXCLAMATION);
+                }
                 // The journal lives in APPDATA, not in the configuration key. A new
                 // configuration can still open that key, so drop the file whenever
                 // this start is using default settings.

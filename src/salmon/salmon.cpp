@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Restart the crashed profile from the recovery dialog. | Avoid reopening a different default profile after a profile-specific crash. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-11-12 | Isolate the acceptance-test reporter before its CRT. | Keep the spawned reporter in the same private test hive. | #731 | GPT-6 |
 // | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
 
@@ -21,6 +22,8 @@ extern "C" int UacThinSalmonTestEntry()
 #include <Shlobj.h>
 #include <Shellapi.h>
 #include <Sddl.h>
+#include <string>
+#include <vector>
 
 HINSTANCE HLanguage = NULL;
 CSalmonSharedMemory* SalmonSharedMemory = NULL;
@@ -358,26 +361,57 @@ HINSTANCE LoadSLG(const char* slgName)
 
 BOOL RestartSalamander(HWND hParent)
 {
-    char path[MAX_PATH];
-    GetModuleFileName(NULL, path, MAX_PATH);
-    *(strrchr(path, '\\')) = '\0'; // strip \salamand.exe
-    char* p = strrchr(path, '\\'); // strip \plugins
-    if (p != NULL)
+    try
     {
-        *p = 0;
-        char initDir[MAX_PATH];
-        strcpy(initDir, path);
-        strcat(path, "\\salamand.exe");
-        SHELLEXECUTEINFO se;
-        memset(&se, 0, sizeof(SHELLEXECUTEINFO));
-        se.cbSize = sizeof(SHELLEXECUTEINFO);
+        std::vector<wchar_t> pathBuffer(512);
+        DWORD length = 0;
+        for (;;)
+        {
+            length = GetModuleFileNameW(NULL, &pathBuffer[0], (DWORD)pathBuffer.size());
+            if (length == 0)
+                return FALSE;
+            if (length < pathBuffer.size() - 1)
+                break;
+            if (pathBuffer.size() >= 32768)
+                return FALSE;
+            pathBuffer.resize(pathBuffer.size() * 2);
+        }
+
+        std::wstring initDir(&pathBuffer[0], length);
+        size_t slash = initDir.find_last_of(L"\\/");
+        if (slash == std::wstring::npos)
+            return FALSE;
+        initDir.resize(slash); // strip \salmon.exe
+        slash = initDir.find_last_of(L"\\/");
+        if (slash == std::wstring::npos)
+            return FALSE;
+        initDir.resize(slash); // strip \utils
+        std::wstring path = initDir + L"\\salamand.exe";
+        std::wstring parameters;
+        if (SalmonSharedMemory != NULL && SalmonSharedMemory->ProfileId[0] != 0)
+        {
+            GUID profileId;
+            wchar_t normalizedProfileId[40];
+            if (SUCCEEDED(CLSIDFromString(SalmonSharedMemory->ProfileId, &profileId)) &&
+                StringFromGUID2(profileId, normalizedProfileId,
+                                (int)(sizeof(normalizedProfileId) / sizeof(normalizedProfileId[0]))) != 0)
+                parameters = std::wstring(L"-profile-id ") + normalizedProfileId;
+        }
+
+        SHELLEXECUTEINFOW se;
+        memset(&se, 0, sizeof(se));
+        se.cbSize = sizeof(se);
         se.nShow = SW_SHOWNORMAL;
         se.hwnd = hParent;
-        se.lpDirectory = initDir;
-        se.lpFile = path;
-        return ShellExecuteEx(&se);
+        se.lpDirectory = initDir.c_str();
+        se.lpFile = path.c_str();
+        se.lpParameters = parameters.empty() ? NULL : parameters.c_str();
+        return ShellExecuteExW(&se);
     }
-    return FALSE;
+    catch (...)
+    {
+        return FALSE;
+    }
 }
 
 //------------------------------------------------------------------------------------------------
