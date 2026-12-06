@@ -178,7 +178,7 @@
     "uePe": "UE / PE",
     "n7z7ZipArchives": "7Z (7-Zip-arkiver)",
     "n7z7ZipArchives922Beta": "7Z (7-Zip-arkiver) 9.22 beta",
-    "n7z7ZipArchives2602UpdatedEngine": "7Z (7-Zip-arkiver) 26.02: oppdatert motor med støtte for flere formater",
+    "n7z7ZipArchives2602UpdatedEngine": "7Z (7-Zip-arkiver) 26.x: oppdatert motor med støtte for flere formater",
     "imaFatDiskImages": "IMA (FAT-diskbilder)",
     "createSelfExtractArchives": "Opprett selvutpakkende arkiver",
     "automaticSearchForExternalArchivers": "Automatisk søk etter eksterne pakkeprogrammer",

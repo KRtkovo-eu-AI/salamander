@@ -178,7 +178,7 @@
     "uePe": "UE / PE",
     "n7z7ZipArchives": "7Z（7-Zip 压缩包）",
     "n7z7ZipArchives922Beta": "7Z（7-Zip 压缩包）9.22 Beta",
-    "n7z7ZipArchives2602UpdatedEngine": "7Z（7-Zip 压缩包）26.02：更新引擎并增加格式支持",
+    "n7z7ZipArchives2602UpdatedEngine": "7Z（7-Zip 压缩包）26.x：更新引擎并增加格式支持",
     "imaFatDiskImages": "IMA（FAT 磁盘映像）",
     "createSelfExtractArchives": "创建自解压压缩包",
     "automaticSearchForExternalArchivers": "自动搜索外部压缩程序",

@@ -178,7 +178,7 @@
     "uePe": "UE / PE",
     "n7z7ZipArchives": "7Z (7-Zip 아카이브)",
     "n7z7ZipArchives922Beta": "7Z (7-Zip 아카이브) 9.22 Beta",
-    "n7z7ZipArchives2602UpdatedEngine": "7Z (7-Zip 아카이브) 26.02: 추가 형식을 지원하도록 엔진 업데이트",
+    "n7z7ZipArchives2602UpdatedEngine": "7Z (7-Zip 아카이브) 26.x: 추가 형식을 지원하도록 엔진 업데이트",
     "imaFatDiskImages": "IMA (FAT 디스크 이미지)",
     "createSelfExtractArchives": "자동 압축 풀기 아카이브 만들기",
     "automaticSearchForExternalArchivers": "외부 압축 프로그램 자동 검색",

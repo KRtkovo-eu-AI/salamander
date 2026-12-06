@@ -178,7 +178,7 @@
     "uePe": "UE / PE",
     "n7z7ZipArchives": "7Z (arsip 7-Zip)",
     "n7z7ZipArchives922Beta": "7Z (arsip 7-Zip) 9.22 beta",
-    "n7z7ZipArchives2602UpdatedEngine": "7Z (arsip 7-Zip) 26.02: mesin yang diperbarui dengan dukungan format tambahan",
+    "n7z7ZipArchives2602UpdatedEngine": "7Z (arsip 7-Zip) 26.x: mesin yang diperbarui dengan dukungan format tambahan",
     "imaFatDiskImages": "IMA (citra disk FAT)",
     "createSelfExtractArchives": "Buat arsip ekstrak mandiri",
     "automaticSearchForExternalArchivers": "Pencarian otomatis pengarsip eksternal",

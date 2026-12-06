@@ -178,7 +178,7 @@
     "uePe": "UE / PE",
     "n7z7ZipArchives": "7Z (archivi 7-Zip)",
     "n7z7ZipArchives922Beta": "7Z (archivi 7-Zip) 9.22 beta",
-    "n7z7ZipArchives2602UpdatedEngine": "7Z (archivi 7-Zip) 26.02: motore aggiornato con supporto di formati aggiuntivi",
+    "n7z7ZipArchives2602UpdatedEngine": "7Z (archivi 7-Zip) 26.x: motore aggiornato con supporto di formati aggiuntivi",
     "imaFatDiskImages": "IMA (immagini disco FAT)",
     "createSelfExtractArchives": "Creare archivi autoestraenti",
     "automaticSearchForExternalArchivers": "Ricerca automatica di programmi di archiviazione esterni",

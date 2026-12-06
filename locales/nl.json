@@ -178,7 +178,7 @@
     "uePe": "UE / PE",
     "n7z7ZipArchives": "7Z (7-Zip-archieven)",
     "n7z7ZipArchives922Beta": "7Z (7-Zip-archieven) 9.22 Beta",
-    "n7z7ZipArchives2602UpdatedEngine": "7Z (7-Zip-archieven) 26.02: bijgewerkte engine met ondersteuning voor extra indelingen",
+    "n7z7ZipArchives2602UpdatedEngine": "7Z (7-Zip-archieven) 26.x: bijgewerkte engine met ondersteuning voor extra indelingen",
     "imaFatDiskImages": "IMA (FAT-schijfkopieën)",
     "createSelfExtractArchives": "Zelfuitpakkende archieven maken",
     "automaticSearchForExternalArchivers": "Automatisch zoeken naar externe archiveerprogramma's",
