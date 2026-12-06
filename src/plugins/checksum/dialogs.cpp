@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Clamp restored checksum dialog sizes to their template minimum. | Stored pixel sizes can overlap bottom controls at higher DPI. | | GPT-6 |
 
 #include "precomp.h"
 #include "checksum.h"
@@ -1140,7 +1143,8 @@ INT_PTR CCalculateDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         SendMessage(HWindow, WM_SETICON, ICON_BIG, (LPARAM)LoadIcon(DLLInstance, MAKEINTRESOURCE(IDI_FILE4)));
         InitList(columns, Config.CalcDlgWidths + 2, SizeOf(columns), HashInfo);
         InitLayout(id, SizeOf(id), 3);
-        SetWindowPos(HWindow, NULL, 0, 0, Config.CalcDlgWidths[0], Config.CalcDlgWidths[1], SWP_NOZORDER | SWP_NOMOVE);
+        SetWindowPos(HWindow, NULL, 0, 0, max(Config.CalcDlgWidths[0], minX), max(Config.CalcDlgWidths[1], minY),
+                     SWP_NOZORDER | SWP_NOMOVE);
         SalamanderGeneral->MultiMonCenterWindow(HWindow, hParent, TRUE);
 
         EnableButtons(FALSE);
@@ -1782,7 +1786,8 @@ INT_PTR CVerifyDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         SendMessage(HWindow, WM_SETICON, ICON_BIG, (LPARAM)LoadIcon(DLLInstance, MAKEINTRESOURCE(IDI_CHECKMARK)));
         InitList(columns, Config.VerDlgWidths + 2, SizeOf(columns));
         InitLayout(id, SizeOf(id), 2);
-        SetWindowPos(HWindow, NULL, 0, 0, Config.VerDlgWidths[0], Config.VerDlgWidths[1], SWP_NOZORDER | SWP_NOMOVE);
+        SetWindowPos(HWindow, NULL, 0, 0, max(Config.VerDlgWidths[0], minX), max(Config.VerDlgWidths[1], minY),
+                     SWP_NOZORDER | SWP_NOMOVE);
         SalamanderGeneral->MultiMonCenterWindow(HWindow, hParent, TRUE);
         SendMessage(GetDlgItem(HWindow, IDC_PROGRESS), PBM_SETRANGE, 0, MAKELPARAM(0, 1024));
         ShowWindow(GetDlgItem(HWindow, IDC_LABEL_RESULT), SW_HIDE);
