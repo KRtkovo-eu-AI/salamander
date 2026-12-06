@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Defer the first-run updater dialog until idle. | Show the settings after the startup window reveal. | | GPT-6 |
 // | 2026-12-01 | Keep the menu check's informational result while settings checks refresh inline. | Route each Check now entry point through its intended result behavior. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Keep the native updater worker joined during forced release. | Do not unmap the plugin while its cancellation path is still running. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Route plugin commands through the native updater. | Remove the managed bridge while retaining existing settings and host exports. | | openrouter/openai/gpt-6-luna-pro |
@@ -178,6 +179,11 @@ BOOL SynchronizeLoadOnStartFlagFromSettings();
 BOOL HasShownConfigurationDialog();
 BOOL ShowConfigurationDialogOnce(HWND parent);
 
+namespace
+{
+constexpr int kShowInitialConfiguration = 3; // Internal command posted to the host's idle queue.
+}
+
 BOOL WINAPI CPluginInterfaceForMenuExt::ExecuteMenuItem(CSalamanderForOperationsAbstract* salamander,
                                                         HWND parent, int id, DWORD eventMask)
 {
@@ -186,6 +192,11 @@ BOOL WINAPI CPluginInterfaceForMenuExt::ExecuteMenuItem(CSalamanderForOperations
 
     switch (id)
     {
+    case kShowInitialConfiguration:
+        if (parent != NULL && IsWindowVisible(parent) && !IsIconic(parent) && !HasShownConfigurationDialog())
+            ShowConfigurationDialogOnce(parent);
+        break;
+
     case MENUCMD_CHECKNOW:
         if (!SamandarinNative::NativeUpdater_CheckNow(parent, TRUE))
         {
@@ -360,10 +371,10 @@ void WINAPI CPluginInterface::Event(int event, DWORD /*param*/)
     }
     else if (event == PLUGINEVENT_STARTUPCOMPLETE)
     {
-        if (!HasShownConfigurationDialog())
-        {
-            ShowConfigurationDialogOnce(SalamanderGeneral != NULL ? SalamanderGeneral->GetMainWindowHWND() : NULL);
-        }
+        // Startup still owns the splash and may be pumping messages in a modal dialog.
+        // The idle queue runs only after the main loop processes the posted reveal.
+        if (SalamanderGeneral != NULL && !HasShownConfigurationDialog())
+            SalamanderGeneral->PostMenuExtCommand(kShowInitialConfiguration, TRUE);
     }
 }
 

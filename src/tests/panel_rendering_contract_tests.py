@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-06 | Check startup updater dialog deferral. | Keep first-run settings out of the hidden plug-in loading phase. | | GPT-6 |
 # | 2026-12-02 | Expect the WSL row inside Additional items. | The Change Drive page grew for the subsystem checkbox and the order list. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 # | 2026-12-02 | Require a disabled icon-overlay list to ignore hover. | The dimmed list was still lighting the row under the pointer. | | Grok 4.7 |
 # | 2026-12-02 | Require Tree View icons from GetFileIcon. | DPI refresh must not copy the process-wide shell image list. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -805,6 +806,24 @@ def main() -> int:
     temp_cleanup = salamdr1.find("DiskCache.ClearTEMPIfNeeded(MainWindow->HWindow")
     final_reveal = salamdr1.find("MainWindow->RevealStartupWindow();")
     message_loop = salamdr1.find('CALL_STACK_MESSAGE1("WinMainBody::message_loop")')
+    updater_startup = samandarin[
+        samandarin.index("void WINAPI CPluginInterface::Event("):
+        samandarin.index("CPluginInterfaceForMenuExtAbstract* WINAPI CPluginInterface::GetInterfaceForMenuExt(")
+    ]
+    first_run = samandarin[
+        samandarin.index("case kShowInitialConfiguration:"):
+        samandarin.index("case MENUCMD_CHECKNOW:")
+    ] if "case kShowInitialConfiguration:" in samandarin else ""
+    if (
+        "PostMenuExtCommand(kShowInitialConfiguration, TRUE)" not in updater_startup
+        or "ShowConfigurationDialogOnce(" in updater_startup
+        or "IsWindowVisible(parent)" not in first_run
+        or "!IsIconic(parent)" not in first_run
+        or "!HasShownConfigurationDialog()" not in first_run
+        or "ShowConfigurationDialogOnce(parent);" not in first_run
+    ):
+        print("the updater must open first-run settings from the idle queue with a usable owner")
+        return 1
     if (
         plugin_startup < error_safe_start + error_uncloak
         or temp_cleanup < plugin_startup
