@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Release decoded image files before rename. | Let a confirmed collision replace the existing file without deleting it first. | | GPT-6 |
 // | 2026-12-04 | Include cacheable RAW opens when watching for slow prefetch. | Detect contention while browsing WIC RAW images. | | gpt-6.2-sol |
 // | 2026-11-21 | Offer to disable prefetch after a faster quiet open. | Detect contention during navigation on slower local drives. | | gpt-6.2-sol |
 // | 2026-11-21 | Look past unreadable candidates in each prefetch direction. | Keep damaged files from using up the configured lookahead. | | gpt-6.2-sol |
@@ -3764,179 +3765,155 @@ void GetInfo(LPTSTR buffer, HANDLE file)
     _stprintf(buffer, _T("%s, %s, %s"), number, date, time);
 }
 
-void MakeValidFileName(TCHAR* path)
+static std::wstring ResolveRenameMask(const std::wstring& oldName, const std::wstring& input)
 {
-    // trim spaces at the beginning and spaces/dots at the end of the name; Explorer does it this way
-    // and users pushed for the same behaviour, see https://forum.altap.cz/viewtopic.php?f=16&t=5891
-    // and https://forum.altap.cz/viewtopic.php?f=2&t=4210
-    TCHAR* n = path;
-    while (*n != 0 && *n <= ' ')
-        n++;
-    if (n > path)
-        memmove(path, n, (_tcslen(n) + 1) * sizeof(TCHAR));
-    n = path + _tcslen(path);
-    while (n > path && (*(n - 1) <= ' ' || *(n - 1) == '.'))
-        n--;
-    *n = 0;
+    if (input.find_first_of(L"*?") == std::wstring::npos)
+        return input;
+
+    // Keep Salamander's rename-mask rules. Reject an expansion that split a UTF-8 character.
+    const std::string source = PluginWideToMultiBytePath(oldName.c_str(), CP_UTF8);
+    const std::string mask = PluginWideToMultiBytePath(input.c_str(), CP_UTF8);
+    std::vector<char> expanded(source.size() + mask.size() + 1);
+    SalamanderGeneral->MaskName(expanded.data(), static_cast<int>(expanded.size()), source.c_str(), mask.c_str());
+    const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, expanded.data(), -1, NULL, 0);
+    if (length <= 1)
+        return {};
+    std::wstring result(length, L'\0');
+    MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, expanded.data(), -1, result.data(), length);
+    result.pop_back();
+    return result;
 }
 
-BOOL CRendererWindow::RenameFileInternal(LPCTSTR oldPath, LPCTSTR oldName, TCHAR (&newName)[MAX_PATH], BOOL* tryAgain)
+static DWORD ReplaceRenameTarget(const wchar_t* source, const std::wstring& target)
 {
-    BOOL renamed = FALSE;
+    if (MoveFileExW(source, target.c_str(), MOVEFILE_REPLACE_EXISTING))
+        return ERROR_SUCCESS;
+
+    const DWORD error = GetLastError();
+    const DWORD attributes = GetFileAttributesW(target.c_str());
+    if (error != ERROR_ACCESS_DENIED || attributes == INVALID_FILE_ATTRIBUTES ||
+        (attributes & FILE_ATTRIBUTE_READONLY) == 0)
+        return error;
+
+    // Preserve support for confirmed read-only replacements without touching the old
+    // target's attributes. These FileRenameInfoEx flags are defined in MS-FSCC.
+    constexpr DWORD replaceExisting = 0x00000001;
+    constexpr DWORD ignoreReadOnly = 0x00000040;
+    // The SDK hides FileRenameInfoEx at the project's minimum Windows version.
+    constexpr auto renameInfoEx = static_cast<FILE_INFO_BY_HANDLE_CLASS>(22);
+    const DWORD nameBytes = static_cast<DWORD>(target.size() * sizeof(wchar_t));
+    const DWORD length = FIELD_OFFSET(FILE_RENAME_INFO, FileName) + nameBytes + sizeof(wchar_t);
+    std::vector<BYTE> buffer(length);
+    auto* info = reinterpret_cast<FILE_RENAME_INFO*>(buffer.data());
+    info->Flags = replaceExisting | ignoreReadOnly;
+    info->FileNameLength = nameBytes;
+    memcpy(info->FileName, target.c_str(), nameBytes + sizeof(wchar_t));
+
+    HANDLE file = CreateFileW(source, DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                              NULL, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (file == INVALID_HANDLE_VALUE)
+        return GetLastError();
+    const DWORD result = SetFileInformationByHandle(file, renameInfoEx, info, length)
+                             ? ERROR_SUCCESS : GetLastError();
+    CloseHandle(file);
+    return result;
+}
+
+BOOL CRendererWindow::RenameFileInternal(const std::wstring& sourcePath, size_t nameOffset,
+                                         const std::wstring& input, BOOL* tryAgain)
+{
     *tryAgain = TRUE;
-    LPCTSTR s = newName;
-    while (*s != 0 && *s != '\\' && *s != '/' && *s != ':' &&
-           *s >= 32 && *s != '<' && *s != '>' && *s != '|' && *s != '"')
-        s++;
-    if (newName[0] != 0 && *s == 0)
+    std::wstring targetName = ResolveRenameMask(sourcePath.substr(nameOffset), input);
+    // Match the native rename dialog's trimming of leading spaces and trailing spaces and dots.
+    const size_t first = targetName.find_first_not_of(L' ');
+    const size_t last = targetName.find_last_not_of(L" .");
+    if (first == std::wstring::npos || last == std::wstring::npos ||
+        WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, targetName.c_str(), -1, NULL, 0, NULL, NULL) == 0 ||
+        std::any_of(targetName.begin(), targetName.end(), [](wchar_t ch)
+        {
+            return ch < 32 || wcschr(L"\\/:<>|\"*?", ch) != NULL;
+        }))
     {
-        TCHAR myOldName[MAX_PATH];
-        _tcscpy(myOldName, oldName);
-        TCHAR finalName[2 * MAX_PATH];
-        SalamanderGeneral->MaskName(finalName, 2 * MAX_PATH, myOldName, newName);
+        SalamanderGeneral->SalMessageBox(HWindow, SalamanderGeneral->GetErrorText(ERROR_INVALID_NAME),
+                                         LoadStr(IDS_ERRORRENAMINGFILE), MB_OK | MB_ICONEXCLAMATION);
+        return FALSE;
+    }
+    targetName = targetName.substr(first, last - first + 1);
+    const std::wstring directory = sourcePath.substr(0, nameOffset);
+    const std::wstring targetPath = directory + targetName;
+    if (targetPath == sourcePath)
+        return TRUE;
 
-        // strip unwanted characters from the beginning and end of the name
-        MakeValidFileName(finalName);
-        // trim to MAX_PATH before copying to newName; the code a few lines below reports the error
-        if (_tcslen(finalName) >= MAX_PATH)
-            finalName[MAX_PATH - 1] = 0;
-        // update 'newName' with the new file name
-        _tcscpy(newName, finalName);
+    const std::wstring sourceFile = PluginPathAddExtendedPrefixW(sourcePath.c_str());
+    std::wstring targetFile = PluginPathAddExtendedPrefixW(targetPath.c_str());
+    if (targetFile.size() >= SAL_MAX_PATH)
+    {
+        SalamanderGeneral->SalMessageBox(HWindow, LoadStr(IDS_TOOLONGNAME), LoadStr(IDS_ERRORRENAMINGFILE),
+                                         MB_OK | MB_ICONEXCLAMATION);
+        return FALSE;
+    }
 
-        int l = (int)_tcslen(oldPath);
-        TCHAR tgtPath[MAX_PATH];
-        memcpy(tgtPath, oldPath, l * sizeof(TCHAR));
-        if (oldPath[l - 1] != '\\')
-            tgtPath[l++] = '\\';
-        if (_tcslen(finalName) + l < MAX_PATH)
+    const std::string targetUtf8 = PluginWideToMultiBytePath(targetPath.c_str(), CP_UTF8);
+    const auto freePath = [](char* path) { SalamanderGeneral->Free(path); };
+    std::unique_ptr<char, decltype(freePath)> renamedPath(SalamanderGeneral->DupStr(targetUtf8.c_str()), freePath);
+    if (!renamedPath)
+        return FALSE;
+
+    PictView::Wic::Backend::ReleaseDecodedFile(PVHandle);
+    BOOL moved = MoveFileExW(sourceFile.c_str(), targetFile.c_str(), 0);
+    DWORD error = moved ? ERROR_SUCCESS : GetLastError();
+    if ((error == ERROR_ALREADY_EXISTS || error == ERROR_FILE_EXISTS) &&
+        CompareStringOrdinal(sourcePath.c_str(), -1, targetPath.c_str(), -1, TRUE) != CSTR_EQUAL)
+    {
+        // Open only for metadata. Directories cannot be opened with these flags.
+        const DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+        HANDLE source = CreateFileW(sourceFile.c_str(), FILE_READ_ATTRIBUTES, share, NULL,
+                                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        HANDLE target = CreateFileW(targetFile.c_str(), FILE_READ_ATTRIBUTES, share, NULL,
+                                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (source != INVALID_HANDLE_VALUE && target != INVALID_HANDLE_VALUE)
         {
-            _tcscpy(tgtPath + l, finalName);
-            TCHAR path[MAX_PATH];
-            _tcscpy(path, oldPath);
-            LPTSTR end = path + l;
-            if (*(end - 1) != '\\')
-                *--end = '\\';
-            _tcscpy(path + l, oldName);
+            TCHAR sourceInfo[101], targetInfo[101];
+            GetInfo(sourceInfo, source);
+            GetInfo(targetInfo, target);
+            CloseHandle(source);
+            CloseHandle(target);
 
-            BOOL ret = FALSE;
-
-            // try renaming first using the long name and if that fails
-            // fall back to the DOS name (handles files/directories reachable only via Unicode or DOS names)
-            DWORD err = 0;
-            BOOL moveRet = SalamanderGeneral->SalMoveFile(path, tgtPath, &err);
-            if (!moveRet)
+            COverwriteDlg dlg(HWindow, targetPath.c_str(), targetInfo, sourcePath.c_str(), sourceInfo);
+            const INT_PTR answer = dlg.Execute();
+            if (answer != IDYES)
             {
-                //err = GetLastError();
-                /*
-        if ((err == ERROR_FILE_NOT_FOUND || err == ERROR_INVALID_NAME) &&
-            f->DosName != NULL)
-        {
-          strcpy(path + l, f->DosName);
-          moveRet = SalMoveFile(path, tgtPath);
-          if (!moveRet) err = GetLastError();
-          strcpy(path + l, f->Name);
-        }
-        */
+                *tryAgain = answer == IDNO;
+                return FALSE;
             }
 
-            // report the change on the path (renamed file)
-            TCHAR changedPath[MAX_PATH];
-            lstrcpyn(changedPath, path, MAX_PATH);
-            SalamanderGeneral->CutDirectory(changedPath);
-            SalamanderGeneral->PostChangeOnPathNotification(changedPath, FALSE);
-
-            if (moveRet)
-            {
-                renamed = TRUE;
-                ret = TRUE;
-            }
-            else
-            {
-                if ((err == ERROR_ALREADY_EXISTS ||
-                     err == ERROR_FILE_EXISTS) &&
-                    SalamanderGeneral->StrICmp(path, tgtPath) != 0) // overwrite the file?
-                {
-                    DWORD inAttr = SalamanderGeneral->SalGetFileAttributes(path);
-                    DWORD outAttr = SalamanderGeneral->SalGetFileAttributes(tgtPath);
-
-                    if ((inAttr & FILE_ATTRIBUTE_DIRECTORY) == 0 &&
-                        (outAttr & FILE_ATTRIBUTE_DIRECTORY) == 0)
-                    { // only if both files are present
-                        HANDLE in = CreateFile(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
-                                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
-                                               NULL);
-                        HANDLE out = CreateFile(tgtPath, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
-                                                OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
-                                                NULL);
-                        if (in != INVALID_HANDLE_VALUE && out != INVALID_HANDLE_VALUE)
-                        {
-                            TCHAR iAttr[101], oAttr[101];
-                            GetInfo(iAttr, in);
-                            GetInfo(oAttr, out);
-                            CloseHandle(in);
-                            CloseHandle(out);
-
-                            COverwriteDlg dlg(HWindow, tgtPath, oAttr, path, iAttr);
-                            int res = (int)dlg.Execute();
-
-                            switch (res)
-                            {
-                            case IDCANCEL:
-                                ret = TRUE;
-                            case IDNO:
-                                err = ERROR_SUCCESS;
-                                break;
-
-                            case IDYES:
-                            {
-                                SalamanderGeneral->ClearReadOnlyAttr(tgtPath); // to allow it to be deleted ...
-                                if (!DeleteFile(tgtPath) || !SalamanderGeneral->SalMoveFile(path, tgtPath, &err))
-                                {
-                                    //err = GetLastError();
-                                }
-                                else
-                                {
-                                    renamed = TRUE;
-                                    err = ERROR_SUCCESS;
-                                    ret = TRUE;
-                                }
-                                // report the change on the path (renamed file)
-                                SalamanderGeneral->PostChangeOnPathNotification(changedPath, FALSE);
-                                break;
-                            }
-                            }
-                        }
-                        else
-                        {
-                            if (in == INVALID_HANDLE_VALUE)
-                                TRACE_E("Failed to open file " << path);
-                            else
-                                CloseHandle(in);
-                            if (out == INVALID_HANDLE_VALUE)
-                                TRACE_E("Failed to open file " << tgtPath);
-                            else
-                                CloseHandle(out);
-                        }
-                    }
-                }
-
-                if (err != ERROR_SUCCESS)
-                    SalamanderGeneral->SalMessageBox(HWindow, SalamanderGeneral->GetErrorText(err),
-                                                     LoadStr(IDS_ERRORRENAMINGFILE),
-                                                     MB_OK | MB_ICONEXCLAMATION);
-            }
-            *tryAgain = !ret;
+            // Replace in a single rename so a failed move cannot delete the destination.
+            error = ReplaceRenameTarget(sourceFile.c_str(), targetFile);
+            moved = error == ERROR_SUCCESS;
         }
         else
-            SalamanderGeneral->SalMessageBox(HWindow, LoadStr(IDS_TOOLONGNAME),
-                                             LoadStr(IDS_ERRORRENAMINGFILE),
-                                             MB_OK | MB_ICONEXCLAMATION);
+        {
+            if (source != INVALID_HANDLE_VALUE)
+                CloseHandle(source);
+            if (target != INVALID_HANDLE_VALUE)
+                CloseHandle(target);
+        }
     }
-    else
-        SalamanderGeneral->SalMessageBox(HWindow, SalamanderGeneral->GetErrorText(ERROR_INVALID_NAME),
-                                         LoadStr(IDS_ERRORRENAMINGFILE),
-                                         MB_OK | MB_ICONEXCLAMATION);
-    return renamed;
+
+    if (!moved)
+    {
+        SalamanderGeneral->SalMessageBox(HWindow, SalamanderGeneral->GetErrorText(error),
+                                         LoadStr(IDS_ERRORRENAMINGFILE), MB_OK | MB_ICONEXCLAMATION);
+        return FALSE;
+    }
+
+    SalamanderGeneral->Free(FileName);
+    FileName = renamedPath.release();
+    PictView::Wic::Backend::SetRenamedPath(PVHandle, std::move(targetFile));
+    ResetPrefetch();
+    SetTitle();
+    SalamanderGeneral->PostChangeOnPathNotification(PluginWideToMultiBytePath(directory.c_str(), CP_UTF8).c_str(), FALSE);
+    return TRUE;
 }
 
 void CRendererWindow::OnCopyTo()
@@ -4304,9 +4281,11 @@ LRESULT CRendererWindow::OnCommand(WPARAM wParam, LPARAM lParam, BOOL* closingVi
     {
         if (!Viewer->Enablers[vweFileOpened2])
             return 0;
-        LPCTSTR s = _tcsrchr(FileName, '\\');
-        if (s == NULL)
+        const std::wstring sourcePath = PictViewTitleText(FileName, TRUE);
+        const size_t separator = sourcePath.rfind(L'\\');
+        if (separator == std::wstring::npos)
             return 0;
+        const size_t nameOffset = separator + 1;
 
         if (HiddenCursor) // to make the mouse cursor visible in the dialog
         {
@@ -4319,49 +4298,13 @@ LRESULT CRendererWindow::OnCommand(WPARAM wParam, LPARAM lParam, BOOL* closingVi
         BOOL oldCanHideCursor = CanHideCursor;
         CanHideCursor = FALSE;
 
-        TCHAR oldPath[MAX_PATH];
-        TCHAR oldName[MAX_PATH];
-        memcpy(oldPath, FileName, (s - FileName) * sizeof(TCHAR));
-        oldPath[s - FileName] = 0;
-        _tcscpy(oldName, s + 1);
-
-        TCHAR newName[MAX_PATH];
-        _tcscpy(newName, s + 1);
-        CRenameDialog dlg(HWindow, newName, MAX_PATH);
-        while (1)
+        const std::wstring sourceName = sourcePath.substr(nameOffset);
+        std::wstring newName = sourceName;
+        CRenameDialog dlg(HWindow, sourceName, newName);
+        while (dlg.Execute() == IDOK)
         {
-            if (dlg.Execute() == IDOK)
-            {
-                BOOL tryAgain;
-                BOOL renamed = RenameFileInternal(oldPath, oldName, newName, &tryAgain);
-                /*  // Petr: I commented out this heavy refresh because it is obsolete - refresh happens even in Salamander's inactive main window
-          int sourcePanel;
-
-          if (SalamanderGeneral->IsFileEnumSourcePanel(EnumFilesSourceUID, &sourcePanel))
-            SalamanderGeneral->PostMenuExtCommand(sourcePanel == PANEL_LEFT ? CMD_INTERNAL_REFRESHLPANEL : CMD_INTERNAL_REFRESHRPANEL, TRUE);  // trigger a refresh even in the inactive panel to keep Next/Previous file navigation from the source working correctly
-*/
-                if (renamed)
-                {
-                    if (FileName != NULL)
-                    {
-                        SalamanderGeneral->Free(FileName);
-                        FileName = NULL;
-                    }
-
-                    TCHAR newFileName[MAX_PATH];
-                    int l = (int)_tcslen(oldPath);
-                    memcpy(newFileName, oldPath, l * sizeof(TCHAR));
-                    if (oldPath[l - 1] != '\\')
-                        newFileName[l++] = '\\';
-                    _tcscpy(newFileName + l, newName);
-                    FileName = SalamanderGeneral->DupStr(newFileName);
-                    SetTitle();
-                    break;
-                }
-                else if (!tryAgain)
-                    break;
-            }
-            else
+            BOOL tryAgain;
+            if (RenameFileInternal(sourcePath, nameOffset, newName, &tryAgain) || !tryAgain)
                 break;
         }
         CanHideCursor = oldCanHideCursor;
