@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Lay out updater notices in dialog units. | Fixed pixel rectangles clipped the message and overlapped its icon at 200% DPI. | | GPT-6 |
 // | 2026-12-02 | Resolve selected update rows through their ListView item data. | Keep detail fields bound to the exact name rendered in the selected row. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Owner-draw updater links with a guaranteed blue theme color. | Dark-mode static control painting ignored the link color set through WM_CTLCOLORSTATIC. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Restore standard image-list icons and static themed-link painting. | Keep updater icons visible and render detail links through WM_CTLCOLORSTATIC. | | openrouter/openai/gpt-6-luna-pro |
@@ -305,6 +306,15 @@ void ScaleFixedDialogForDpi(HWND dialog, UINT* currentDpi, WPARAM wParam, LPARAM
     *currentDpi = newDpi;
 }
 
+void SetDialogItemRect(HWND dialog, int control, int x, int y, int width, int height)
+{
+    RECT rect = {x, y, x + width, y + height};
+    if (!MapDialogRect(dialog, &rect)) return;
+    SetWindowPos(GetDlgItem(dialog, control), nullptr, rect.left, rect.top,
+                 rect.right - rect.left, rect.bottom - rect.top,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
 INT_PTR CALLBACK MessageDialogProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
 {
     auto* parameters = reinterpret_cast<MessageDialogParameters*>(GetWindowLongPtrW(dialog, GWLP_USERDATA));
@@ -321,25 +331,18 @@ INT_PTR CALLBACK MessageDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
         if (parameters->Icon != nullptr)
         {
             SendDlgItemMessageW(dialog, IDC_MESSAGE_ICON, STM_SETICON, reinterpret_cast<WPARAM>(parameters->Icon), 0);
-            SetWindowPos(GetDlgItem(dialog, IDC_MESSAGE_TEXT), nullptr, 40, 10, 250, 58,
-                         SWP_NOZORDER | SWP_NOACTIVATE);
         }
         else
         {
             ShowWindow(GetDlgItem(dialog, IDC_MESSAGE_ICON), SW_HIDE);
-            SetWindowPos(GetDlgItem(dialog, IDC_MESSAGE_TEXT), nullptr, 10, 10, 280, 58,
-                         SWP_NOZORDER | SWP_NOACTIVATE);
+            SetDialogItemRect(dialog, IDC_MESSAGE_TEXT, 10, 10, 280, 58);
         }
         if (!parameters->Confirm)
-        {
-            RECT client = {};
-            GetClientRect(dialog, &client);
-            SetWindowPos(GetDlgItem(dialog, IDOK), nullptr, (client.right - 50) / 2, 78, 50, 14,
-                         SWP_NOZORDER | SWP_NOACTIVATE);
-        }
+            SetDialogItemRect(dialog, IDOK, 100, 78, 100, 14);
         CenterDialog(dialog, parameters->Owner);
         ApplyDarkMode(dialog);
-        return TRUE;
+        SetFocus(GetDlgItem(dialog, IDOK));
+        return FALSE;
     }
     if (message == WM_DPICHANGED && parameters != nullptr)
     {
@@ -383,7 +386,15 @@ int ShowNativeMessage(HWND owner, const std::wstring& caption, const std::wstrin
     MessageDialogParameters parameters;
     parameters.Owner = owner;
     parameters.Caption = caption;
-    parameters.Text = text;
+    // The multiline Win32 edit control expects CRLF line breaks.
+    wchar_t previous = L'\0';
+    for (wchar_t character : text)
+    {
+        if (character == L'\n' && previous != L'\r')
+            parameters.Text += L'\r';
+        parameters.Text += character;
+        previous = character;
+    }
     parameters.Affirmative = String(affirmativeId);
     parameters.Negative = String(negativeId);
     parameters.Confirm = confirm;
@@ -635,15 +646,6 @@ int ScaleLogical(HWND window, int value)
     const int dpi = dc != nullptr ? GetDeviceCaps(dc, LOGPIXELSX) : 96;
     if (dc != nullptr) ReleaseDC(window, dc);
     return MulDiv(value, dpi > 0 ? dpi : 96, 96);
-}
-
-void SetDialogItemRect(HWND dialog, int control, int x, int y, int width, int height)
-{
-    RECT rect = {x, y, x + width, y + height};
-    if (!MapDialogRect(dialog, &rect)) return;
-    SetWindowPos(GetDlgItem(dialog, control), nullptr, rect.left, rect.top,
-                 rect.right - rect.left, rect.bottom - rect.top,
-                 SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 void LayoutUpdatesDialog(HWND dialog)

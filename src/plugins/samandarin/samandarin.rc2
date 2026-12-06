@@ -1,4 +1,5 @@
 ﻿// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Widen updater notice buttons and let its text scroll. | Keep complete action labels and update lists readable at high DPI. | | GPT-6 |
 // | 2026-12-02 | Owner-draw update detail links using the link palette. | Keep the link color independent from dark-mode static-label text colors. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Match the original resizable update dialog and bundle its fallback icon. | Restore the prior window layout, action row, and default list imagery. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Add localized native updater dialog templates. | Replace managed forms with native Win32 dialogs. | | openrouter/openai/gpt-6-luna-pro |
@@ -35,9 +36,9 @@ CAPTION ""
 FONT 8, "MS Shell Dlg"
 BEGIN
     CONTROL         "", IDC_MESSAGE_ICON, "STATIC", SS_ICON | WS_CHILD | WS_VISIBLE, 10, 13, 20, 20
-    LTEXT           "", IDC_MESSAGE_TEXT, 10, 10, 280, 58
-    DEFPUSHBUTTON   "", IDOK, 185, 78, 50, 14
-    PUSHBUTTON      "", IDCANCEL, 240, 78, 50, 14
+    CONTROL         "", IDC_MESSAGE_TEXT, "EDIT", ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP, 40, 10, 250, 58
+    DEFPUSHBUTTON   "", IDOK, 85, 78, 100, 14
+    PUSHBUTTON      "", IDCANCEL, 190, 78, 100, 14
 END
 
 IDD_SAMANDARIN_CONFIG DIALOGEX 0, 0, 330, 178
