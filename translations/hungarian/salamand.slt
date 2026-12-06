@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\hungarian\salamand\salamand.atp"
 TEXTVERSION,"5.0 (x64)"
-VERSION,"5,0,0,197"
+VERSION,"5,0,0,198"
 
 [TRANSLATION]
 LANGID,1038
@@ -207,7 +207,7 @@ SLGINCOMPLETE,""
 2,270,57,50,14,1,"Mégse"
 
 [DIALOG 191]
-255,289,1,"Mappák összehasonlítása"
+273,289,1,"Mappák összehasonlítása"
 1150,9,6,172,8,1,"Minden fájl ki lesz jelölve mindkét panelen."
 1151,9,15,186,8,1,"A létező fájlok nem lesznek kijelölve."
 1152,9,31,122,8,1,"Azonos nevű fájlok összehasonlítása"
@@ -265,7 +265,7 @@ SLGINCOMPLETE,""
 9,153,43,50,14,1,"Súgó"
 
 [DIALOG 205]
-255,257,1,""
+269,257,1,""
 209,10,9,207,8,1,""
 210,10,19,208,131,1,""
 362,223,18,23,14,1,""
@@ -870,6 +870,7 @@ SLGINCOMPLETE,""
 616,1,63,169,12,1,"&Maximalizáló/visszaállító gomb a Mappa sorban"
 617,1,75,156,12,1,"Az aktív panel &Tree View megjelenítése"
 618,1,87,156,12,1,"Panelelemek &eszköztippjei"
+645,161,87,133,12,1,"&Bélyegképek a tippekben"
 1151,1,105,295,86,1," UI-betűtípusok a Samandarinhez és a bővítményekhez "
 628,7,117,88,14,1,"A &UI betűtípusa"
 629,100,117,188,14,1,""
@@ -939,6 +940,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 641]
@@ -957,6 +960,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 660]
@@ -1206,6 +1211,7 @@ SLGINCOMPLETE,""
 1096,103,202,55,12,1,"&Képek"
 1097,197,202,50,12,1,"&Videók"
 610,9,215,192,12,1,"&Másik panelé (csak a Meghajtó menü módosításában)"
+14529,9,228,270,12,1,"Windows-alrendszer &Linuxhoz"
 1104,1,250,294,12,1,"&Sorrend a meghajtó menüjében:"
 1107,1,264,294,40,1,""
 1155,1,306,91,8,1,"Hogy tudom módosítani a "
@@ -1902,7 +1908,7 @@ SLGINCOMPLETE,""
 2,434,300,80,14,1,"Mégse"
 
 [DIALOG 8201]
-255,302,1,""
+269,302,1,""
 209,10,9,235,8,1,""
 6261,10,19,235,44,1,""
 1817,10,82,65,8,1,"&Átviteli mód:"
@@ -3551,11 +3557,6 @@ SLGINCOMPLETE,""
 13245,1,"Az összes &jobb oldali fül bezárása, kivéve ezt és az alapértelmezettet"
 13246,1,"F&ül megkettőzése"
 13247,1,"F&ül megkettőzése"
-15120,1,"Beállítás projekt-munkaterületként"
-15121,1,"Projekt gyökérmappájának beállítása itt"
-15122,1,"Navigáció korlátozása a projekt gyökérmappájára"
-15123,1,"Projekt navigációs korlátozásának feloldása"
-15124,1,"Projekt-munkaterület törlése"
 
 [STRINGTABLE 124]
 13248,1,"Bezárt &Fül újbóli megnyitása"
@@ -4043,8 +4044,6 @@ SLGINCOMPLETE,""
 14300,1,"Könyvtár"
 14301,1,"Zárt lap"
 14302,1,"Ez a lap le van zárva, hogy ne lehessen módosítani a rajta megjelenő tartalmat. Ki szeretné nyitni a lapot, és megnyitni a kért helyet?"
-15125,1,"Projekt-munkaterület"
-15126,1,"Elhagyja a projekt gyökérmappáját és feloldja a navigációs korlátozást?"
 14303,1,"Bővítmény (futókörnyezet nem elérhető)"
 
 [STRINGTABLE 173]
@@ -4498,7 +4497,7 @@ SLGINCOMPLETE,""
 14721,1,"A hozzáférés megtagadva. Másolja ezt a fájlt rendszergazdaként? Ez a mód nem támogatja az alternatív adatfolyamokat tartalmazó fájlokat."
 14722,1,"A hozzáférés rendszergazdai jogosultsággal is megtagadva. Az elem jogosultságai korlátozhatják a hozzáférést; a nem elérhető elemek nem szerepelnek az eredményben."
 14723,1,"A hozzáférés rendszergazdai jogosultsággal is megtagadva. A mappa jogosultságai korlátozhatják a hozzáférést."
-14724,1,"A mappanév ismeretlen vagy hiányos változót tartalmaz. Ellenőrizze a leírást, és tegye az egyes változókat < és > közé."
+14724,1,"A mappanév ismeretlen vagy hiányos változót tartalmaz. Ellenőrizze a helyesírást, és tegye a változókat < és > közé."
 14725,1,"Egy változó értéke nem olvasható, vagy olyan karaktereket tartalmaz, amelyek mappanévben nem használhatók."
 14726,1,"&Változó beszúrása"
 14727,1,"&Visszavonás\tCtrl+Z"
@@ -4562,13 +4561,23 @@ SLGINCOMPLETE,""
 15003,1,"%s szabad (frissítve: %s)"
 15004,1,"%s szabad (gyorsítótárból, frissítve: %s)"
 15005,1,"%s szabad (elavult, frissítve: %s)"
-
-[STRINGTABLE 204]
 15006,1,"Befejezetlen fájlművelet"
 15007,1,"Egy fájlművelet megszakadt.\n\nFüggőben: %d\nEllenőrzött másolatok, amelyek forrása még megvan: %d\nSikertelen: %d\n\nAz Igen befejezi a megszakított másolásokat és áthelyezéseket, és eltávolítja az ellenőrzött másolatok forrásait. Egy másik meglévő fájl a helyén marad. Az Elvet elfelejti ezt a bejegyzést, és minden fájlt változatlanul hagy. A Mégse a következő indításkor kérdez újra."
+
+[STRINGTABLE 204]
 15008,1,"A cél nem egyezik a forrással. A forrásfájl megmaradt."
 15009,1,"Az áthelyezés nem fejeződött be"
 15010,1,"&Elvet"
 15011,1,"Windows-alrendszer &Linuxhoz"
 15012,1,"A Windows-alrendszer Linuxhoz nem található."
 15013,1,"&Sorrend a meghajtó menüjében:"
+
+[STRINGTABLE 205]
+15120,1,"Beállítás projekt-munkaterületként"
+15121,1,"Projekt gyökérmappájának beállítása itt"
+15122,1,"Navigáció korlátozása a projekt gyökérmappájára"
+15123,1,"Projekt navigációs korlátozásának feloldása"
+15124,1,"Projekt-munkaterület törlése"
+15125,1,"Projekt-munkaterület"
+15126,1,"Elhagyja a projekt gyökérmappáját és feloldja a navigációs korlátozást?"
+

@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\spanish\salamand\salamand.atp"
 TEXTVERSION,"5.0 (x64)"
-VERSION,"5,0,0,197"
+VERSION,"5,0,0,198"
 
 [TRANSLATION]
 LANGID,3082
@@ -207,7 +207,7 @@ SLGINCOMPLETE,""
 2,270,57,50,14,1,"Cancelar"
 
 [DIALOG 191]
-255,289,1,"Comparar directorios"
+273,289,1,"Comparar directorios"
 1150,9,6,234,8,1,"Al principio los nombres no estarán seleccionados en ambos paneles."
 1151,9,15,211,8,1,"Serán seleccionados los ficheros que existan sólo en un panel."
 1152,9,31,161,8,1,"Comparar ficheros con el mismo nombre según"
@@ -265,7 +265,7 @@ SLGINCOMPLETE,""
 9,153,43,50,14,1,"Ayuda"
 
 [DIALOG 205]
-255,257,1,""
+269,257,1,""
 209,10,9,207,8,1,""
 210,10,19,208,131,1,""
 362,223,18,23,14,1,""
@@ -870,6 +870,7 @@ SLGINCOMPLETE,""
 616,1,63,188,12,1,"Ver botón &maximizar/restaurar en línea de directorio"
 617,1,75,156,12,1,"Mostrar panel activo y &Tree View"
 618,1,87,156,12,1,"Mostrar &herramientas de panel"
+645,161,87,133,12,1,"Ver &miniaturas en pistas"
 1151,1,105,295,86,1," Fuentes de IU para Salamander y complementos "
 628,7,117,88,14,1,"Fuente de &IU"
 629,100,117,188,14,1,""
@@ -939,6 +940,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 641]
@@ -957,6 +960,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 660]
@@ -1206,6 +1211,7 @@ SLGINCOMPLETE,""
 1096,103,202,55,12,1,"&Imágenes"
 1097,197,202,50,12,1,"&Vídeos"
 610,9,215,178,12,1,"Como &Otro panel (sólo en menú Cambiar unidad)"
+14529,9,228,270,12,1,"Windows Subsystem for &Linux"
 1104,1,250,294,12,1,"&Orden en el menú Cambiar unidad:"
 1107,1,264,294,40,1,""
 1155,1,306,98,8,1,"Cómo cambiar visibilidad de "
@@ -1902,7 +1908,7 @@ SLGINCOMPLETE,""
 2,434,300,80,14,1,"Cancelar"
 
 [DIALOG 8201]
-255,302,1,""
+269,302,1,""
 209,10,9,235,8,1,""
 6261,10,19,235,44,1,""
 1817,10,82,80,8,1,"&Modo de transferencia:"
@@ -3551,11 +3557,6 @@ SLGINCOMPLETE,""
 13245,1,"Cerrar todas las pestañas del &lado derecho excepto esta y la predeterminada"
 13246,1,"D&uplicar pestaña"
 13247,1,"D&uplicar pestaña"
-15120,1,"Establecer como espacio de trabajo del proyecto"
-15121,1,"Establecer aquí la raíz del proyecto"
-15122,1,"Restringir la navegación a la raíz del proyecto"
-15123,1,"Quitar la restricción de navegación del proyecto"
-15124,1,"Borrar espacio de trabajo del proyecto"
 
 [STRINGTABLE 124]
 13248,1,"Volver a abrir la &pestaña cerrada"
@@ -4043,8 +4044,6 @@ SLGINCOMPLETE,""
 14300,1,"Directorio"
 14301,1,"Pestaña bloqueada"
 14302,1,"Esta pestaña está bloqueada para evitar cambiar el contenido que se muestra. ¿Quieres desbloquear la pestaña y abrir la ubicación solicitada?"
-15125,1,"Espacio de trabajo del proyecto"
-15126,1,"¿Quieres salir de la raíz del proyecto y quitar la restricción de navegación?"
 14303,1,"Extensión (tiempo no disponible)"
 
 [STRINGTABLE 173]
@@ -4498,7 +4497,7 @@ SLGINCOMPLETE,""
 14721,1,"Acceso denegado. ¿Copiar este archivo como administrador? Este modo no admite archivos con flujos de datos alternativos."
 14722,1,"El acceso se ha denegado incluso con derechos de administrador. Los permisos del elemento pueden restringir el acceso; los elementos inaccesibles se excluyen del resultado."
 14723,1,"El acceso se ha denegado incluso con derechos de administrador. Los permisos de la carpeta pueden restringir el acceso."
-14724,1,"El nombre de la carpeta contiene una variable desconocida o incompleta. Compruebe la escritura y encierre cada variable entre < y >."
+14724,1,"Nombre del directorio con variable desconocida o incompleta. Revise la ortografía y ponga cada variable entre < y >."
 14725,1,"No se pudo leer una variable o contiene caracteres que no se pueden usar en un nombre de carpeta."
 14726,1,"&Insertar variable"
 14727,1,"&Deshacer\tCtrl+Z"
@@ -4562,13 +4561,23 @@ SLGINCOMPLETE,""
 15003,1,"%s libres (actualizado %s)"
 15004,1,"%s libres (en caché, actualizado %s)"
 15005,1,"%s libres (obsoleto, actualizado %s)"
-
-[STRINGTABLE 204]
 15006,1,"Operación de archivos incompleta"
 15007,1,"Una operación de archivos se interrumpió.\n\nPendientes: %d\nCopias comprobadas cuya fuente sigue presente: %d\nFallidas: %d\n\nSí termina las copias y movimientos interrumpidos y quita los orígenes de las copias comprobadas. Otro archivo existente se deja en su sitio. Descartar olvida este registro y deja todos los archivos sin cambios. Cancelar pregunta de nuevo en el próximo inicio."
+
+[STRINGTABLE 204]
 15008,1,"El destino no coincide con el origen. El archivo de origen se conservó."
 15009,1,"El traslado no se completó"
 15010,1,"&Descartar"
 15011,1,"Subsistema de Windows para &Linux"
 15012,1,"No se encontró el Subsistema de Windows para Linux."
 15013,1,"&Orden en el menú Cambiar unidad:"
+
+[STRINGTABLE 205]
+15120,1,"Establecer como espacio de trabajo del proyecto"
+15121,1,"Establecer aquí la raíz del proyecto"
+15122,1,"Restringir la navegación a la raíz del proyecto"
+15123,1,"Quitar la restricción de navegación del proyecto"
+15124,1,"Borrar espacio de trabajo del proyecto"
+15125,1,"Espacio de trabajo del proyecto"
+15126,1,"¿Quieres salir de la raíz del proyecto y quitar la restricción de navegación?"
+

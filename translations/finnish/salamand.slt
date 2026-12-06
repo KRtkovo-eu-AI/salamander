@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\finnish\salamand\salamand.atp"
 TEXTVERSION,"5.0 (x64)"
-VERSION,"5,0,0,197"
+VERSION,"5,0,0,198"
 
 [TRANSLATION]
 LANGID,1035
@@ -870,6 +870,7 @@ SLGINCOMPLETE,""
 616,1,63,169,12,1,"Näytä &maksimointi/palautus hakemistorivillä"
 617,1,75,156,12,1,"Näytä aktiivinen &puunäkymä"
 618,1,87,156,12,1,"Paneelin &työkaluvihjeet"
+645,161,87,133,12,1,"Näytä &pikkukuvat vihjeissä"
 1151,1,105,295,86,1," Salamanderin ja lisäosien UI-fontit "
 628,7,117,88,14,1,"&UIfontti"
 629,100,117,188,14,1,""
@@ -939,6 +940,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 641]
@@ -957,6 +960,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 660]
@@ -1206,6 +1211,7 @@ SLGINCOMPLETE,""
 1096,103,202,55,12,1,"&Kuvat"
 1097,197,202,50,12,1,"&Videot"
 610,9,215,161,12,1,"Kuten &Toinen paneeli (vain Vaihda asemaa)"
+14529,9,228,270,12,1,"Windows Subsystem for &Linux"
 1104,1,250,294,12,1,"&Järjestys Vaihda asema -valikossa:"
 1107,1,264,294,40,1,""
 1155,1,306,100,8,1,"Miten muutetaan näkyvyyttä "
@@ -3551,11 +3557,6 @@ SLGINCOMPLETE,""
 13245,1,"Sulje &oikeat välilehdet paitsi tämä ja oletus"
 13246,1,"Kopioi &välilehti"
 13247,1,"Kopioi &välilehti"
-15120,1,"Aseta projektin työtilaksi"
-15121,1,"Aseta projektin juurikansio tähän"
-15122,1,"Rajoita siirtyminen projektin juurikansioon"
-15123,1,"Poista projektin siirtymisrajoitus"
-15124,1,"Tyhjennä projektin työtila"
 
 [STRINGTABLE 124]
 13248,1,"Avaa uudelleen suljettu &välilehti"
@@ -4043,8 +4044,6 @@ SLGINCOMPLETE,""
 14300,1,"Hakemisto"
 14301,1,"Lukittu välilehti"
 14302,1,"Tämä välilehti on lukittu, jotta sen näyttämä sisältö ei muutu. Haluatko poistaa lukituksen ja avata pyydetyn sijainnin?"
-15125,1,"Projektin työtila"
-15126,1,"Poistu projektin juurikansiosta ja poista siirtymisrajoitus?"
 14303,1,"Laajennus (ajoaika ei käytössä)"
 
 [STRINGTABLE 173]
@@ -4498,7 +4497,7 @@ SLGINCOMPLETE,""
 14721,1,"Pääsy evättiin. Kopioidaanko tiedosto järjestelmänvalvojana? Vaihtoehtoiset tietovirrat eivät ole tuettuja tässä tilassa."
 14722,1,"Pääsy evättiin myös järjestelmänvalvojana. Kohteen oikeudet voivat estää pääsyn; saavuttamattomat kohteet jäävät tuloksen ulkopuolelle."
 14723,1,"Pääsy evättiin myös järjestelmänvalvojana. Kansion oikeudet voivat estää pääsyn."
-14724,1,"Kansion nimessä on tuntematon tai keskeneräinen muuttuja. Tarkista kirjoitusasu ja sulje jokainen muuttuja merkkien < ja > väliin."
+14724,1,"Hakemistonimessä on tuntematon tai puutteellinen muuttuja. Tarkista kirjoitusasu ja sulje muuttujat merkeillä < ja >."
 14725,1,"Muuttujan arvoa ei voitu lukea, tai se sisältää merkkejä, joita kansion nimessä ei voi käyttää."
 14726,1,"&Lisää muuttuja"
 14727,1,"&Kumoa\tCtrl+Z"
@@ -4562,13 +4561,23 @@ SLGINCOMPLETE,""
 15003,1,"%s vapaa (päiv. %s)"
 15004,1,"%s vapaa (välim., päiv. %s)"
 15005,1,"%s vapaa (vanha, päiv. %s)"
-
-[STRINGTABLE 204]
 15006,1,"Keskeneräinen tiedostotoiminto"
 15007,1,"Tiedostotoiminto keskeytyi.\n\nOdottaa: %d\nTarkistetut kopiot, joiden lähde on yhä olemassa: %d\nEpäonnistui: %d\n\nKyllä viimeistelee keskeytyneet kopioinnit ja siirrot ja poistaa tarkistettujen kopioiden lähteet. Muu olemassa oleva tiedosto jätetään paikalleen. Hylkää unohtaa tämän merkinnän ja jättää kaikki tiedostot ennalleen. Peruuta kysyy uudelleen seuraavalla käynnistyksellä."
+
+[STRINGTABLE 204]
 15008,1,"Kohde ei vastaa lähdettä. Lähdetiedosto säilytettiin."
 15009,1,"Siirto ei valmistunut"
 15010,1,"&Hylkää"
 15011,1,"Windowsin alijärjestelmä &Linuxille"
 15012,1,"Windowsin alijärjestelmää Linuxille ei löytynyt."
 15013,1,"&Järjestys Vaihda asema -valikossa:"
+
+[STRINGTABLE 205]
+15120,1,"Aseta projektin työtilaksi"
+15121,1,"Aseta projektin juurikansio tähän"
+15122,1,"Rajoita siirtyminen projektin juurikansioon"
+15123,1,"Poista projektin siirtymisrajoitus"
+15124,1,"Tyhjennä projektin työtila"
+15125,1,"Projektin työtila"
+15126,1,"Poistu projektin juurikansiosta ja poista siirtymisrajoitus?"
+

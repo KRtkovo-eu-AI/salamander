@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\catalan\salamand\salamand.atp"
 TEXTVERSION,"5.0 (x64)"
-VERSION,"5,0,0,197"
+VERSION,"5,0,0,198"
 
 [TRANSLATION]
 LANGID,1027
@@ -870,6 +870,7 @@ SLGINCOMPLETE,""
 616,1,63,169,12,1,"Mostra &botó maximitzar/restaurar a Directori"
 617,1,75,156,12,1,"Mostra &vista d'arbre activa"
 618,1,87,156,12,1,"Mostra &consells al panell"
+645,161,87,133,12,1,"Mostra &miniatures a consell"
 1151,1,105,295,86,1," Tipus UI per a Salamander i plugins "
 628,7,117,88,14,1,"Font &UI"
 629,100,117,188,14,1,""
@@ -939,6 +940,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 641]
@@ -957,6 +960,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 660]
@@ -1206,6 +1211,7 @@ SLGINCOMPLETE,""
 1096,103,202,55,12,1,"&Imatges"
 1097,197,202,50,12,1,"&Vídeos"
 610,9,215,161,12,1,"Com a &altre panell (només al menú Canvia)"
+14529,9,228,290,12,1,"Subsistema de Windows per a &Linux"
 1104,1,250,294,12,1,"&Ordre al menú Canvia la unitat:"
 1107,1,264,294,40,1,""
 1155,1,306,91,8,1,"Com canviar visibilitat de "
@@ -3551,11 +3557,6 @@ SLGINCOMPLETE,""
 13245,1,"Tanca &dretes excepte aquesta i per defecte"
 13246,1,"D&uplica fitxa"
 13247,1,"D&uplica fitxa"
-15120,1,"Estableix com a espai de treball del projecte"
-15121,1,"Estableix aquí l'arrel del projecte"
-15122,1,"Limita la navegació a l'arrel del projecte"
-15123,1,"Suprimeix la restricció de navegació del projecte"
-15124,1,"Neteja l'espai de treball del projecte"
 
 [STRINGTABLE 124]
 13248,1,"Reobre la &tancada"
@@ -4043,8 +4044,6 @@ SLGINCOMPLETE,""
 14300,1,"Directori"
 14301,1,"Pestanya bloquejada"
 14302,1,"Aquesta pestanya està bloquejada per evitar que canviï el contingut que mostra. Voleu desbloquejar-la i obrir la ubicació demanada?"
-15125,1,"Espai de treball del projecte"
-15126,1,"Voleu sortir de l'arrel del projecte i suprimir la restricció de navegació?"
 14303,1,"Extensió (runtime no disponible)"
 
 [STRINGTABLE 173]
@@ -4498,7 +4497,7 @@ SLGINCOMPLETE,""
 14721,1,"Accés denegat. Copiar el fitxer com a administrador? Fitxers amb fluxos de dades alternatius no s'admeten en aquest mode."
 14722,1,"Accés denegat fins i tot com a administrador. Els permisos de l'element poden limitar l'accés; els inaccessibles s'exclouen del resultat."
 14723,1,"Accés denegat fins i tot com a administrador. Els permisos de la carpeta poden limitar l'accés."
-14724,1,"El nom de la carpeta conté una variable desconeguda o incompleta. Comproveu l'ortografia i tanqueu cada variable entre < i >."
+14724,1,"El nom de directori conté una variable desconeguda o incompleta. Comprova l'ortografia i posa cada variable entre < i >."
 14725,1,"No s'ha pogut llegir una variable o conté caràcters que no es poden usar en un nom de carpeta."
 14726,1,"&Insereix una variable"
 14727,1,"&Desfés\tCtrl+Z"
@@ -4562,13 +4561,23 @@ SLGINCOMPLETE,""
 15003,1,"%s lliure (act. %s)"
 15004,1,"%s lliure (cache, act. %s)"
 15005,1,"%s lliure (obsolet, %s)"
-
-[STRINGTABLE 204]
 15006,1,"Operació de fitxers incompleta"
 15007,1,"Una operació de fitxers s'ha interromput.\n\nPendents: %d\nCòpies verificades l'origen de les quals encara existeix: %d\nFallides: %d\n\nSí acaba les còpies i els moviments interromputs i treu els orígens de les còpies verificades. Un altre fitxer existent es deixa al seu lloc. Descarta oblida aquest registre i deixa tots els fitxers sense canvis. Cancel·la torna a preguntar a la propera arrencada."
+
+[STRINGTABLE 204]
 15008,1,"La destinació no coincideix amb l'origen. El fitxer d'origen s'ha conservat."
 15009,1,"El trasllat no s'ha completat"
 15010,1,"&Descarta"
 15011,1,"Subsistema de Windows per a &Linux"
 15012,1,"No s'ha trobat el Subsistema de Windows per a Linux."
 15013,1,"&Ordre al menú Canvia la unitat:"
+
+[STRINGTABLE 205]
+15120,1,"Estableix com a espai de treball del projecte"
+15121,1,"Estableix aquí l'arrel del projecte"
+15122,1,"Limita la navegació a l'arrel del projecte"
+15123,1,"Suprimeix la restricció de navegació del projecte"
+15124,1,"Neteja l'espai de treball del projecte"
+15125,1,"Espai de treball del projecte"
+15126,1,"Voleu sortir de l'arrel del projecte i suprimir la restricció de navegació?"
+

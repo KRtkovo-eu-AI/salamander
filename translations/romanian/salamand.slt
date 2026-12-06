@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\romanian\salamand\salamand.atp"
 TEXTVERSION,"5.0 (x64)"
-VERSION,"5,0,0,197"
+VERSION,"5,0,0,198"
 
 [TRANSLATION]
 LANGID,1048
@@ -207,7 +207,7 @@ SLGINCOMPLETE,""
 2,270,57,50,14,1,"Anuleaza"
 
 [DIALOG 191]
-255,289,1,"Compara Directoarele"
+273,289,1,"Compara Directoarele"
 1150,9,6,208,8,1,"La inceput toate numele vor fi deselectate in ambele panouri."
 1151,9,15,186,8,1,"Fisierele care exista in doar un panou vor fi selectate."
 1152,9,31,136,8,1,"Compara fisierele cu acelasi nume dupa"
@@ -265,7 +265,7 @@ SLGINCOMPLETE,""
 9,153,43,50,14,1,"Help"
 
 [DIALOG 205]
-255,257,1,""
+269,257,1,""
 209,10,9,207,8,1,""
 210,10,19,208,131,1,""
 362,223,18,23,14,1,""
@@ -870,6 +870,7 @@ SLGINCOMPLETE,""
 616,1,63,196,12,1,"Arata butonul de &maximizeaza/refacere in linia Director"
 617,1,75,156,12,1,"Afișează panoul activ &Vizualizare arbore"
 618,1,87,165,12,1,"Afi&seaza explicatii pentru elementele panoului"
+645,161,87,133,12,1,"Arată &miniaturi în sfaturi"
 1151,1,105,295,86,1," Fonturi UI pentru Salamander și pluginuri "
 628,7,117,88,14,1,"Font &UI"
 629,100,117,188,14,1,""
@@ -939,6 +940,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 641]
@@ -957,6 +960,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 660]
@@ -1206,6 +1211,7 @@ SLGINCOMPLETE,""
 1096,103,202,55,12,1,"&Imagini"
 1097,197,202,50,12,1,"&Videoclipuri"
 610,9,215,186,12,1,"Ca &in Celalalt Panou (doar in meniul Schimba Drive)"
+14529,9,228,270,12,1,"Subs. Windows pentru &Linux"
 1104,1,250,294,12,1,"&Ordinea în meniul Schimbă unitatea:"
 1107,1,264,294,40,1,""
 1155,1,306,96,8,1,"Cum sa schimbi vizibilitatea "
@@ -1902,7 +1908,7 @@ SLGINCOMPLETE,""
 2,434,300,80,14,1,"Anulează"
 
 [DIALOG 8201]
-255,302,1,""
+269,302,1,""
 209,10,9,235,8,1,""
 6261,10,19,235,44,1,""
 1817,10,82,65,8,1,"&Mod transfer:"
@@ -3551,11 +3557,6 @@ SLGINCOMPLETE,""
 13245,1,"Închide toate filele din &partea dreaptă, cu excepția acesteia și a celei implicite"
 13246,1,"D&uplică tabul"
 13247,1,"D&uplică tabul"
-15120,1,"Setează ca spațiu de lucru al proiectului"
-15121,1,"Setează aici rădăcina proiectului"
-15122,1,"Limitează navigarea la rădăcina proiectului"
-15123,1,"Elimină restricția de navigare a proiectului"
-15124,1,"Șterge spațiul de lucru al proiectului"
 
 [STRINGTABLE 124]
 13248,1,"Redeschide tabul &închis"
@@ -4043,8 +4044,6 @@ SLGINCOMPLETE,""
 14300,1,"Director"
 14301,1,"Tab blocat"
 14302,1,"Acest tab este blocat pentru a preveni schimbarea conținutului afișat. Doriți să deblocați tabul și să deschideți locația solicitată?"
-15125,1,"Spațiu de lucru al proiectului"
-15126,1,"Părăsiți rădăcina proiectului și eliminați restricția de navigare?"
 14303,1,"Extensie (runtime indisponibil)"
 
 [STRINGTABLE 173]
@@ -4498,7 +4497,7 @@ SLGINCOMPLETE,""
 14721,1,"Acces refuzat. Copiați acest fișier ca administrator? Fișierele cu fluxuri de date alternative nu sunt acceptate în acest mod."
 14722,1,"Accesul a fost refuzat și cu drepturi de administrator. Permisiunile elementului pot restricționa accesul; elementele inaccesibile sunt excluse din rezultat."
 14723,1,"Accesul a fost refuzat și cu drepturi de administrator. Permisiunile folderului pot restricționa accesul."
-14724,1,"Numele folderului conține o variabilă necunoscută sau incompletă. Verificați scrierea și încadrați fiecare variabilă între < și >."
+14724,1,"Numele directorului conține o variabilă necunoscută/incompletă. Verificați scrisul și folosiți < > pentru variabile."
 14725,1,"O variabilă nu a putut fi citită sau conține caractere care nu pot fi folosite într-un nume de folder."
 14726,1,"&Inserare variabilă"
 14727,1,"&Anulare\tCtrl+Z"
@@ -4562,13 +4561,23 @@ SLGINCOMPLETE,""
 15003,1,"%s liber (actualizat %s)"
 15004,1,"%s liber (în cache, actualizat %s)"
 15005,1,"%s liber (neactualizat, actualizat %s)"
-
-[STRINGTABLE 204]
 15006,1,"Operațiune de fișiere neterminată"
 15007,1,"O operațiune de fișiere a fost întreruptă.\n\nÎn așteptare: %d\nCopii verificate a căror sursă încă există: %d\nEșuate: %d\n\nDa termină copierile și mutările întrerupte și elimină sursele copiilor verificate. Un alt fișier existent rămâne pe loc. Uită această înregistrare și lasă toate fișierele neschimbate. Anulare întreabă din nou la următoarea pornire."
+
+[STRINGTABLE 204]
 15008,1,"Destinația nu corespunde sursei. Fișierul sursă a fost păstrat."
 15009,1,"Mutarea nu a fost finalizată"
 15010,1,"&Uită"
 15011,1,"Subsistemul Windows pentru &Linux"
 15012,1,"Subsistemul Windows pentru Linux nu a fost găsit."
 15013,1,"&Ordinea în meniul Schimbă unitatea:"
+
+[STRINGTABLE 205]
+15120,1,"Setează ca spațiu de lucru al proiectului"
+15121,1,"Setează aici rădăcina proiectului"
+15122,1,"Limitează navigarea la rădăcina proiectului"
+15123,1,"Elimină restricția de navigare a proiectului"
+15124,1,"Șterge spațiul de lucru al proiectului"
+15125,1,"Spațiu de lucru al proiectului"
+15126,1,"Părăsiți rădăcina proiectului și eliminați restricția de navigare?"
+

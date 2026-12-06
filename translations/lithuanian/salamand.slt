@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\lithuanian\salamand\salamand.atp"
 TEXTVERSION,"5.0 (x64)"
-VERSION,"5,0,0,197"
+VERSION,"5,0,0,198"
 
 [TRANSLATION]
 LANGID,1063
@@ -870,6 +870,7 @@ SLGINCOMPLETE,""
 616,1,63,169,12,1,"&Didinimo/atkūrimo mygtukas katalogo eilutėje"
 617,1,75,156,12,1,"Aktyviosios &medžio vaizdas"
 618,1,87,156,12,1,"Rodyti plokštės &patarimus"
+645,161,87,133,12,1,"Rodyti &miniatiūras patarime"
 1151,1,105,295,86,1," Salamander ir papildinių UI šriftai "
 628,7,117,88,14,1,"&UI šriftas"
 629,100,117,188,14,1,""
@@ -939,6 +940,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 641]
@@ -957,6 +960,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 660]
@@ -1206,6 +1211,7 @@ SLGINCOMPLETE,""
 1096,103,202,55,12,1,"&Paveikslėliai"
 1097,197,202,56,12,1,"&Vaizdo įrašai"
 610,9,215,161,12,1,"Kaip &kitas skydelis (tik keičiant diską)"
+14529,9,228,270,12,1,"Windows posistemė &Linux"
 1104,1,250,294,12,1,"&Tvarka meniu Keisti diską:"
 1107,1,264,294,40,1,""
 1155,1,306,91,8,1,"Kaip pakeisti matomumą "
@@ -3551,11 +3557,6 @@ SLGINCOMPLETE,""
 13245,1,"Uždaryti visus &dešinės pusės skirtukus, išskyrus šį ir numatytąjį"
 13246,1,"D&ubliuoti skirtuką"
 13247,1,"D&ubliuoti skirtuką"
-15120,1,"Nustatyti kaip projekto darbo sritį"
-15121,1,"Nustatyti projekto šakninį katalogą čia"
-15122,1,"Apriboti naršymą projekto šakniniu katalogu"
-15123,1,"Pašalinti projekto naršymo apribojimą"
-15124,1,"Išvalyti projekto darbo sritį"
 
 [STRINGTABLE 124]
 13248,1,"Atidaryti uždarytą &skirtuką"
@@ -4043,8 +4044,6 @@ SLGINCOMPLETE,""
 14300,1,"Katalogas"
 14301,1,"Užrakintas skirtukas"
 14302,1,"Šis skirtukas užrakintas, kad nebūtų pakeistas rodomas turinys. Ar norite atrakinti skirtuką ir atidaryti prašomą vietą?"
-15125,1,"Projekto darbo sritis"
-15126,1,"Išeiti iš projekto šakninio katalogo ir pašalinti naršymo apribojimą?"
 14303,1,"Plėtinys (vykdymo aplinka nepasiekiama)"
 
 [STRINGTABLE 173]
@@ -4498,7 +4497,7 @@ SLGINCOMPLETE,""
 14721,1,"Prieiga uždrausta. Kopijuoti failą kaip administratorius? Failai su pakaitiniais duomenų srautais režime nepalaikomi."
 14722,1,"Prieiga uždrausta net su administratoriaus teisėmis. Elemento leidimai gali riboti prieigą; nepasiekiami elementai pašalinami iš rezultato."
 14723,1,"Prieiga uždrausta net su administratoriaus teisėmis. Aplanko leidimai gali riboti prieigą."
-14724,1,"Aplanko pavadinime yra nežinomas arba nebaigtas kintamasis. Patikrinkite užrašą ir kiekvieną kintamąjį įdėkite tarp < ir >."
+14724,1,"Katalogo pavadinime yra nežinomas ar nepilnas kintamasis. Patikrinkite rašybą ir kiekvieną kintamąjį įtraukite į < ir >."
 14725,1,"Kintamojo reikšmės nepavyko perskaityti arba joje yra simbolių, kurių negalima naudoti aplanko pavadinime."
 14726,1,"&Įterpti kintamąjį"
 14727,1,"&Atšaukti\tCtrl+Z"
@@ -4562,13 +4561,23 @@ SLGINCOMPLETE,""
 15003,1,"%s laisva (atn. %s)"
 15004,1,"%s laisva (kešėta, atn. %s)"
 15005,1,"%s laisva (pasen., atn. %s)"
-
-[STRINGTABLE 204]
 15006,1,"Nebaigta failų operacija"
 15007,1,"Failų operacija buvo nutraukta.\n\nLaukia: %d\nPatikrintos kopijos, kurių šaltinis dar yra: %d\nNepavyko: %d\n\nTaip užbaigia nutrauktus kopijavimus ir perkėlimus ir pašalina patikrintų kopijų šaltinius. Kitas esamas failas lieka vietoje. Atmesti pamiršta šį įrašą ir palieka visus failus nepakeistus. Atšaukti paklaus dar kartą kito paleidimo metu."
+
+[STRINGTABLE 204]
 15008,1,"Paskirties vieta neatitinka šaltinio. Šaltinio failas išsaugotas."
 15009,1,"Perkėlimas nebaigtas"
 15010,1,"&Atmesti"
 15011,1,"„Windows“ posistemė, skirta &Linux"
 15012,1,"„Windows“ posistemė, skirta Linux, nerasta."
 15013,1,"&Tvarka meniu Keisti diską:"
+
+[STRINGTABLE 205]
+15120,1,"Nustatyti kaip projekto darbo sritį"
+15121,1,"Nustatyti projekto šakninį katalogą čia"
+15122,1,"Apriboti naršymą projekto šakniniu katalogu"
+15123,1,"Pašalinti projekto naršymo apribojimą"
+15124,1,"Išvalyti projekto darbo sritį"
+15125,1,"Projekto darbo sritis"
+15126,1,"Išeiti iš projekto šakninio katalogo ir pašalinti naršymo apribojimą?"
+

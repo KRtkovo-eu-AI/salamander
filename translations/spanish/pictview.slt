@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\spanish\pictview\pictview.atp"
-TEXTVERSION,"2.28 (x64)"
-VERSION,"2,28,0,197"
+TEXTVERSION,"2.29 (x64)"
+VERSION,"2,29,0,198"
 
 [TRANSLATION]
 LANGID,3082
@@ -53,7 +53,7 @@ COMMENT,"spanish (automatic AI translation)"
 [DIALOG 2044]
 268,150,1,"Rendimiento"
 2042,7,7,251,12,1,"&Precargar imágenes en ambas direcciones"
-2043,7,25,261,22,1,"JPEG, PNG y TIFF locales de una página en modo Ajustar entero o Pantalla completa."
+2043,7,25,251,22,1,"JPEG, PNG y TIFF locales de una página en modo Ajustar entero o Pantalla completa."
 2045,7,51,251,9,1,"&Tope memoria"
 2046,7,63,251,18,1,""
 2047,7,86,251,29,1,"Nivel %u de 5: %u MiB. Máx. por dirección: %u.\r\nTotal aprox.: %u en 12 MP, %u en 24 MP o %u en 48 MP."

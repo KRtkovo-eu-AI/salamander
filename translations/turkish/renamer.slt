@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\turkish\renamer\renamer.atp"
-TEXTVERSION,"1.17 (x64)"
-VERSION,"1,17,0,197"
+TEXTVERSION,"1.18 (x64)"
+VERSION,"1,18,0,198"
 
 [TRANSLATION]
 LANGID,1055
@@ -280,7 +280,7 @@ COMMENT,"turkish (automatic AI translation)"
 1127,1,"Yığın taşması"
 1128,1,"Derlenmiş ifade gerekli."
 1129,1,"Yeni iş parçacığı başlatılamıyor."
-1130,1,"<Değiştir deseni hata: %s>"
+1130,1,"<Değiştir kalıp hatası: %s>"
 1131,1,"Kapanış parantezi veya harf biçimi belirtimi ('lower', 'upper', 'mixed' veya 'stripdia') bekleniyor."
 1132,1,"Kapanış parantezi bekleniyor."
 1133,1,"Kapanış parantezi veya ':' karakterinden sonra harf biçimi belirtimi ('lower', 'upper', 'mixed' veya 'stripdia') bekleniyor."

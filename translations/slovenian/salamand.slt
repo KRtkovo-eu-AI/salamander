@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\slovenian\salamand\salamand.atp"
 TEXTVERSION,"5.0 (x64)"
-VERSION,"5,0,0,197"
+VERSION,"5,0,0,198"
 
 [TRANSLATION]
 LANGID,1060
@@ -870,6 +870,7 @@ SLGINCOMPLETE,""
 616,1,63,169,12,1,"Prikaži gumb &maksimiraj/obnovi v vrstici mape"
 617,1,75,156,12,1,"Prikaži &drevesni pogled"
 618,1,87,156,12,1,"Prikaži &namige elementov"
+645,161,87,133,12,1,"Prikaži &sličice v namigih"
 1151,1,105,295,86,1," Pisave UI za Salamander in vtičnike "
 628,7,117,88,14,1,"&UI pisava"
 629,100,117,188,14,1,""
@@ -939,6 +940,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 641]
@@ -957,6 +960,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 660]
@@ -1206,6 +1211,7 @@ SLGINCOMPLETE,""
 1096,103,202,55,12,1,"&Slike"
 1097,197,202,50,12,1,"&Videi"
 610,9,215,161,12,1,"Kot &druga plošča (samo v meniju pogonov)"
+14529,9,228,270,12,1,"Podsistem Windows za &Linux"
 1104,1,250,294,12,1,"&Vrstni red v meniju pogonov:"
 1107,1,264,294,40,1,""
 1155,1,306,91,8,1,"Kako spremeniti vidljivost "
@@ -3551,11 +3557,6 @@ SLGINCOMPLETE,""
 13245,1,"Zapri vse &desne zavihke razen tega in privzetega"
 13246,1,"Dvojni &zavihek"
 13247,1,"Dvojni &zavihek"
-15120,1,"Nastavi kot projektni delovni prostor"
-15121,1,"Tukaj nastavi korensko mapo projekta"
-15122,1,"Omeji krmarjenje na korensko mapo projekta"
-15123,1,"Odstrani omejitev krmarjenja projekta"
-15124,1,"Počisti projektni delovni prostor"
 
 [STRINGTABLE 124]
 13248,1,"Ponovno &zavihek"
@@ -4043,8 +4044,6 @@ SLGINCOMPLETE,""
 14300,1,"Imenik"
 14301,1,"Zakl. zav."
 14302,1,"Ta zavihek je zaklenjen, da se prepreči spreminjanje vsebine v njem. Ali želite zavihek odkleniti in odpreti zahtevano lokacijo?"
-15125,1,"Projektni delovni prostor"
-15126,1,"Zapustiti korensko mapo projekta in odstraniti omejitev krmarjenja?"
 14303,1,"Dodatek (runtime ni na voljo)"
 
 [STRINGTABLE 173]
@@ -4498,7 +4497,7 @@ SLGINCOMPLETE,""
 14721,1,"Dostop zavrnjen. Kopirati datoteko kot skrbnik? Datoteke z nadomestnimi podatkovnimi tokovi niso podprte v tem načinu."
 14722,1,"Dostop je bil zavrnjen tudi s skrbniškimi pravicami. Dovoljenja elementa lahko omejujejo dostop; nedostopni so izključeni iz rezultata."
 14723,1,"Dostop je bil zavrnjen tudi s skrbniškimi pravicami. Dovoljenja mape lahko omejujejo dostop."
-14724,1,"Ime mape vsebuje neznano ali nepopolno spremenljivko. Preverite zapis in vsako spremenljivko postavite med < in >."
+14724,1,"Ime imenika vsebuje neznano ali nepopolno spremenljivko. Preverite črkovanje in vsako spremenljivko zaprite v < in >."
 14725,1,"Vrednosti spremenljivke ni mogoče prebrati ali pa vsebuje znake, ki jih ni mogoče uporabiti v imenu mape."
 14726,1,"&Vstavi spremenljivko"
 14727,1,"&Razveljavi\tCtrl+Z"
@@ -4562,13 +4561,23 @@ SLGINCOMPLETE,""
 15003,1,"%s prosto, posod. %s"
 15004,1,"%s prosto (shranjeno, %s)"
 15005,1,"%s prosto (zastarelo, %s)"
-
-[STRINGTABLE 204]
 15006,1,"Nedokončana datotečna operacija"
 15007,1,"Datotečna operacija je bila prekinjena.\n\nV čakanju: %d\nPreverjene kopije, katerih vir še obstaja: %d\nNeuspešno: %d\n\nDa dokonča prekinjena kopiranja in premike ter odstrani vire preverjenih kopij. Druga obstoječa datoteka ostane na mestu. Zavrzi pozabi ta zapis in pusti vse datoteke nespremenjene. Prekliči vpraša znova ob naslednjem zagonu."
+
+[STRINGTABLE 204]
 15008,1,"Cilj ne ustreza viru. Izvorna datoteka je ostala."
 15009,1,"Premik ni bil dokončan"
 15010,1,"&Zavrzi"
 15011,1,"Podsistem Windows za &Linux"
 15012,1,"Podsistem Windows za Linux ni bil najden."
 15013,1,"&Vrstni red v meniju pogonov:"
+
+[STRINGTABLE 205]
+15120,1,"Nastavi kot projektni delovni prostor"
+15121,1,"Tukaj nastavi korensko mapo projekta"
+15122,1,"Omeji krmarjenje na korensko mapo projekta"
+15123,1,"Odstrani omejitev krmarjenja projekta"
+15124,1,"Počisti projektni delovni prostor"
+15125,1,"Projektni delovni prostor"
+15126,1,"Zapustiti korensko mapo projekta in odstraniti omejitev krmarjenja?"
+

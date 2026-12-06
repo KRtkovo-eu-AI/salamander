@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\czech\salamand\salamand.atp"
 TEXTVERSION,"5.0 (x64)"
-VERSION,"5,0,0,197"
+VERSION,"5,0,0,198"
 
 [TRANSLATION]
 LANGID,1029
@@ -207,7 +207,7 @@ SLGINCOMPLETE,""
 2,270,57,50,14,1,"Storno"
 
 [DIALOG 191]
-255,289,1,"Porovnat adresáře"
+273,289,1,"Porovnat adresáře"
 1150,9,6,174,8,1,"Nejdříve zrušit výběr všech názvů v obou panelech."
 1151,9,15,186,8,1,"Vybrat soubory existující pouze v jednom z panelů."
 1152,9,31,147,8,1,"Porovnat soubory se stejným názvem podle"
@@ -265,7 +265,7 @@ SLGINCOMPLETE,""
 9,153,43,50,14,1,"Nápověda"
 
 [DIALOG 205]
-255,257,1,""
+269,257,1,""
 209,10,9,207,8,1,""
 210,10,19,208,131,1,""
 362,223,18,23,14,1,""
@@ -870,6 +870,7 @@ SLGINCOMPLETE,""
 616,1,63,204,12,1,"Zobra&zit tlačítko maximalizovat/obnovit v panelu adresáře"
 617,1,75,156,12,1,"Zobrazit aktivní panel &Stromové zobrazení"
 618,1,87,156,12,1,"Zobrazit &popisky položek panelu"
+645,161,87,138,12,1,"Ukázat &miniatury v popiskách"
 1151,1,105,295,86,1," Písma UI pro Salamander a pluginy "
 628,7,117,88,14,1,"Písmo &UI"
 629,100,117,188,14,1,""
@@ -939,6 +940,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 641]
@@ -957,6 +960,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 660]
@@ -1206,6 +1211,7 @@ SLGINCOMPLETE,""
 1096,103,202,55,12,1,"&Obrázky"
 1097,197,202,50,12,1,"&Videa"
 610,9,215,180,12,1,"&Jako druhý panel (jen v nabídce Změnit jednotku)"
+14529,9,228,270,12,1,"Subsystém Windows pro &Linux"
 1104,1,250,294,12,1,"&Pořadí v nabídce Změnit jednotku:"
 1107,1,264,294,40,1,""
 1155,1,306,101,8,1,"Jak změnit zobrazení položek "
@@ -1902,7 +1908,7 @@ SLGINCOMPLETE,""
 2,434,300,80,14,1,"Zrušit"
 
 [DIALOG 8201]
-255,302,1,""
+269,302,1,""
 209,10,9,235,8,1,""
 6261,10,19,235,44,1,""
 1817,10,82,65,8,1,"&Režim přenosu:"
@@ -3551,11 +3557,6 @@ SLGINCOMPLETE,""
 13245,1,"Zavřít všechny &karty na pravé straně kromě této a výchozí"
 13246,1,"D&uplikovat kartu"
 13247,1,"D&uplikovat kartu"
-15120,1,"Nastavit jako pracovní prostor projektu"
-15121,1,"Nastavit kořen projektu sem"
-15122,1,"Omezit navigaci na kořen projektu"
-15123,1,"Zrušit omezení navigace projektu"
-15124,1,"Odebrat pracovní prostor projektu"
 
 [STRINGTABLE 124]
 13248,1,"Znovu otevřít zavřenou &kartu"
@@ -4043,8 +4044,6 @@ SLGINCOMPLETE,""
 14300,1,"Adresář"
 14301,1,"Uzamčená karta"
 14302,1,"Tato karta je uzamčena, aby se zabránilo změně obsahu zobrazeného na ní. Chcete kartu odemknout a otevřít požadované umístění?"
-15125,1,"Pracovní prostor projektu"
-15126,1,"Opustit kořen projektu a zrušit omezení navigace?"
 14303,1,"Rozšíření (runtime není k dispozici)"
 
 [STRINGTABLE 173]
@@ -4498,7 +4497,7 @@ SLGINCOMPLETE,""
 14721,1,"Přístup byl odepřen. Zkopírovat tento soubor jako správce? Soubory s alternativními datovými proudy nejsou v tomto režimu podporovány."
 14722,1,"Přístup byl odepřen i s oprávněním správce. Oprávnění této položky mohou přístup omezovat; nepřístupné položky nejsou zahrnuty do výsledku."
 14723,1,"Přístup byl odepřen i s oprávněním správce. Oprávnění této složky mohou přístup omezovat."
-14724,1,"Název adresáře obsahuje neznámou nebo neúplnou proměnnou. Zkontrolujte zápis a uzavřete každou proměnnou mezi < a >."
+14724,1,"Název adresáře obsahuje neznámou nebo neúplnou proměnnou. Zkontrolujte pravopis a každou proměnnou uzavřete do < a >."
 14725,1,"Hodnotu proměnné nelze načíst nebo obsahuje znaky, které v názvu adresáře nelze použít."
 14726,1,"&Vložit proměnnou"
 14727,1,"&Zpět\tCtrl+Z"
@@ -4562,13 +4561,23 @@ SLGINCOMPLETE,""
 15003,1,"%s volného místa (aktualizováno %s)"
 15004,1,"%s volného místa (v mezipaměti, aktualizováno %s)"
 15005,1,"%s volného místa (zastaralé, aktualizováno %s)"
-
-[STRINGTABLE 204]
 15006,1,"Nedokončená souborová operace"
 15007,1,"Souborová operace byla přerušena.\n\nČeká: %d\nOvěřené kopie, jejichž zdroj stále existuje: %d\nSelhalo: %d\n\nAno dokončí přerušené kopírování a přesuny a odebere zdroje ověřených kopií. Jiný existující soubor zůstane na místě. Zahodit zapomene tento záznam a ponechá všechny soubory beze změny. Storno se zeptá znovu při příštím spuštění."
+
+[STRINGTABLE 204]
 15008,1,"Cíl neodpovídá zdroji. Zdrojový soubor zůstal zachován."
 15009,1,"Přesun nebyl dokončen"
 15010,1,"&Zahodit"
 15011,1,"Podsystém Windows pro &Linux"
 15012,1,"Podsystém Windows pro Linux nebyl nalezen."
 15013,1,"&Pořadí v nabídce Změnit jednotku:"
+
+[STRINGTABLE 205]
+15120,1,"Nastavit jako pracovní prostor projektu"
+15121,1,"Nastavit kořen projektu sem"
+15122,1,"Omezit navigaci na kořen projektu"
+15123,1,"Zrušit omezení navigace projektu"
+15124,1,"Odebrat pracovní prostor projektu"
+15125,1,"Pracovní prostor projektu"
+15126,1,"Opustit kořen projektu a zrušit omezení navigace?"
+

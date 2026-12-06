@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\norwegian\salamand\salamand.atp"
 TEXTVERSION,"5.0 (x64)"
-VERSION,"5,0,0,197"
+VERSION,"5,0,0,198"
 
 [TRANSLATION]
 LANGID,1044
@@ -870,6 +870,7 @@ SLGINCOMPLETE,""
 616,1,63,169,12,1,"Vis &maksimer/gjenopprett-knapp i kataloglinjen"
 617,1,75,156,12,1,"Vis aktivt panel &trevisning"
 618,1,87,156,12,1,"Vis &verktøytips i panel"
+645,161,87,133,12,1,"Vis &miniatyrer i tips"
 1151,1,105,295,86,1," UI-fonter for Salamander og plug-ins "
 628,7,117,88,14,1,"&UI-font"
 629,100,117,188,14,1,""
@@ -939,6 +940,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 641]
@@ -957,6 +960,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 660]
@@ -1206,6 +1211,7 @@ SLGINCOMPLETE,""
 1096,103,202,55,12,1,"&Bilder"
 1097,197,202,50,12,1,"&Videoer"
 610,9,215,163,12,1,"Som &annet panel (kun i Endre stasjon-meny)"
+14529,9,228,270,12,1,"Windows-subsystem for &Linux"
 1104,1,250,294,12,1,"&Rekkefølge i menyen Endre stasjon:"
 1107,1,264,294,40,1,""
 1155,1,306,104,8,1,"Hvordan endre synligheten til "
@@ -3551,11 +3557,6 @@ SLGINCOMPLETE,""
 13245,1,"Lukk alle &høyre faner utenom denne og standard"
 13246,1,"D&upliser fane"
 13247,1,"D&upliser fane"
-15120,1,"Angi som prosjektarbeidsområde"
-15121,1,"Angi prosjektroten her"
-15122,1,"Begrens navigering til prosjektroten"
-15123,1,"Fjern prosjektets navigeringsbegrensning"
-15124,1,"Tøm prosjektarbeidsområdet"
 
 [STRINGTABLE 124]
 13248,1,"Åpne lukket &fane"
@@ -4043,8 +4044,6 @@ SLGINCOMPLETE,""
 14300,1,"Katalog"
 14301,1,"Låst fane"
 14302,1,"Denne fanen er låst for å hindre endring av innholdet som vises i den. Vil du låse opp fanen og åpne ønsket plassering?"
-15125,1,"Prosjektarbeidsområde"
-15126,1,"Vil du forlate prosjektroten og fjerne navigeringsbegrensningen?"
 14303,1,"Utvidelse (kjøretid mangler)"
 
 [STRINGTABLE 173]
@@ -4498,7 +4497,7 @@ SLGINCOMPLETE,""
 14721,1,"Tilgang ble avvist. Kopier filen som administrator? Filer med alternative datastrømmer støttes ikke i denne modusen."
 14722,1,"Tilgang ble avvist selv som administrator. Elementets tillatelser kan begrense tilgangen; utilgjengelige elementer er utelatt fra resultatet."
 14723,1,"Tilgang ble avvist selv som administrator. Mappens tillatelser kan begrense tilgangen."
-14724,1,"Mappenavnet inneholder en ukjent eller ufullstendig variabel. Kontroller stavemåten og sett hver variabel mellom < og >."
+14724,1,"Katalognavnet inneholder en ukjent eller ufullstendig variabel. Sjekk stavefeilen og omslutt hver variabel i < og >."
 14725,1,"En variabel kunne ikke leses, eller den inneholder tegn som ikke kan brukes i et mappenavn."
 14726,1,"&Sett inn variabel"
 14727,1,"&Angre\tCtrl+Z"
@@ -4562,13 +4561,23 @@ SLGINCOMPLETE,""
 15003,1,"%s ledig (oppd. %s)"
 15004,1,"%s ledig (bufret, oppd. %s)"
 15005,1,"%s ledig (gammel, oppd. %s)"
-
-[STRINGTABLE 204]
 15006,1,"Ufullstendig filoperasjon"
 15007,1,"En filoperasjon ble avbrutt.\n\nVenter: %d\nKontrollerte kopier der kilden fortsatt finnes: %d\nMislyktes: %d\n\nJa fullfører avbrutte kopieringer og flyttinger og fjerner kildene til kontrollerte kopier. En annen eksisterende fil blir liggende. Forkast glemmer denne posten og lar alle filer være uendret. Avbryt spør igjen ved neste start."
+
+[STRINGTABLE 204]
 15008,1,"Målet samsvarer ikke med kilden. Kildefilen ble beholdt."
 15009,1,"Flyttingen ble ikke fullført"
 15010,1,"&Forkast"
 15011,1,"Windows-delsystem for &Linux"
 15012,1,"Finner ikke Windows-delsystem for Linux."
 15013,1,"&Rekkefølge i menyen Endre stasjon:"
+
+[STRINGTABLE 205]
+15120,1,"Angi som prosjektarbeidsområde"
+15121,1,"Angi prosjektroten her"
+15122,1,"Begrens navigering til prosjektroten"
+15123,1,"Fjern prosjektets navigeringsbegrensning"
+15124,1,"Tøm prosjektarbeidsområdet"
+15125,1,"Prosjektarbeidsområde"
+15126,1,"Vil du forlate prosjektroten og fjerne navigeringsbegrensningen?"
+
