@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Track copies created when scaling plug-in icons. | Debug handle monitoring reported the resized icons as unknown during cleanup. | | GPT-6 |
 
 #include "precomp.h"
 
@@ -1531,8 +1534,8 @@ HIMAGELIST CIconList::GetImageList(int requiredImageSize)
         {
             HICON icon = GetIcon(i, TRUE);
             HICON sizedIcon = icon != NULL ?
-                                  (HICON)CopyImage(icon, IMAGE_ICON,
-                                                   requiredImageSize, requiredImageSize, 0) :
+                                  (HICON)HANDLES_Q(CopyImage(icon, IMAGE_ICON,
+                                                             requiredImageSize, requiredImageSize, 0)) :
                                   NULL;
             ImageList_AddIcon(hIL, sizedIcon != NULL ? sizedIcon : icon);
             if (sizedIcon != NULL)

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Separate the rename source from the destination. | Keep the original name while the user corrects a failed rename. | | GPT-6 |
 // | 2026-11-21 | Declare the slow prefetch prompt. | Let the viewer ask before changing the user's preference. | | gpt-6.2-sol |
 // | 2026-11-21 | Handle the five-position Performance slider. | Update storage estimates as the user chooses a budget. | | gpt-6.2-sol |
 // | 2026-11-21 | Declare the Performance settings page. | Expose viewer prefetch as an opt-in option. | | gpt-6.2-sol |
@@ -315,12 +316,12 @@ protected:
 class CRenameDialog : public CCommonDialog
 {
 protected:
-    LPTSTR Path;
-    int PathBufSize;
+    const std::wstring& SourceName;
+    std::wstring& Name;
     BOOL bFirstShow;
 
 public:
-    CRenameDialog(HWND hParent, LPTSTR path, int pathBufSize);
+    CRenameDialog(HWND parent, const std::wstring& source, std::wstring& name);
 
     virtual void Transfer(CTransferInfo& ti);
 
@@ -336,16 +337,16 @@ protected:
 class COverwriteDlg : public CCommonDialog
 {
 public:
-    COverwriteDlg(HWND parent, LPCTSTR sourceName, LPCTSTR sourceAttr,
-                  LPCTSTR targetName, LPCTSTR targetAttr);
+    COverwriteDlg(HWND parent, LPCWSTR sourceName, LPCTSTR sourceAttr,
+                  LPCWSTR targetName, LPCTSTR targetAttr);
 
 protected:
     virtual INT_PTR DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam);
 
-    LPCTSTR SourceName,
-        SourceAttr,
-        TargetName,
-        TargetAttr;
+    LPCWSTR SourceName;
+    LPCTSTR SourceAttr;
+    LPCWSTR TargetName;
+    LPCTSTR TargetAttr;
 };
 
 //****************************************************************************

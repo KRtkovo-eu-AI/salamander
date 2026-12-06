@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Size configuration list columns to the available width. | Fixed pixel columns clipped values and headers while leaving unused space at high DPI. | | GPT-6 |
 // | 2026-11-26 | Open the Localization issue form and show langpack.dll paths. | Get More Languages still opened the Altap forum, and the list named removed .slg files. | https://github.com/KRtkovo-eu-AI/salamander/issues/857 | Grok 4.7 |
 // | 2026-11-15 | Explain UAC integration boundaries. | Document scope, lifetime and native workflow decisions. | #731 | GPT-6 |
 // | 2026-11-08 | Estimate occupied space only from a complete set of logical file sizes. | Keep estimates correct for empty files and arbitrary cluster sizes. | | GPT-6.1 Sol (Codex) |
@@ -1816,37 +1817,34 @@ void CManageConfigsDialog::InitConfigsList()
     lvc.mask = LVCF_TEXT | LVCF_FMT | LVCF_WIDTH;
     lvc.fmt = LVCFMT_LEFT;
 
-    char col[256];
+    static const struct
+    {
+        int Title;
+        int WidthPercent;
+    } columns[] = {
+        {IDS_MCD_LASTUPDATE, 10},
+        {IDS_MCD_CONFIGNAME, 31},
+        {IDS_MCD_VERSION, 17},
+        {IDS_MCD_LANG, 10},
+        {IDS_MCD_STORAGE, 9},
+        {IDS_MCD_LOCATION, 0}, // Use the remaining space for the path.
+    };
 
-    lvc.cx = 75;
-    strncpy_s(col, LoadStr(IDS_MCD_LASTUPDATE), _TRUNCATE);
-    lvc.pszText = col;
-    ListView_InsertColumn(hList, 0, &lvc);
-
-    lvc.cx = 280;
-    strncpy_s(col, LoadStr(IDS_MCD_CONFIGNAME), _TRUNCATE);
-    lvc.pszText = col;
-    ListView_InsertColumn(hList, 1, &lvc);
-
-    lvc.cx = 120;
-    strncpy_s(col, LoadStr(IDS_MCD_VERSION), _TRUNCATE);
-    lvc.pszText = col;
-    ListView_InsertColumn(hList, 2, &lvc);
-
-    lvc.cx = 70;
-    strncpy_s(col, LoadStr(IDS_MCD_LANG), _TRUNCATE);
-    lvc.pszText = col;
-    ListView_InsertColumn(hList, 3, &lvc);
-
-    lvc.cx = 65;
-    strncpy_s(col, LoadStr(IDS_MCD_STORAGE), _TRUNCATE);
-    lvc.pszText = col;
-    ListView_InsertColumn(hList, 4, &lvc);
-
-    lvc.cx = 450;
-    strncpy_s(col, LoadStr(IDS_MCD_LOCATION), _TRUNCATE);
-    lvc.pszText = col;
-    ListView_InsertColumn(hList, 5, &lvc);
+    RECT listClient;
+    GetClientRect(hList, &listClient);
+    const int availableWidth = listClient.right;
+    const int headerPadding = MulDiv(22, GetDPIForWindow(hList), USER_DEFAULT_SCREEN_DPI);
+    int remainingWidth = availableWidth;
+    for (int i = 0; i < SizeOf(columns); ++i)
+    {
+        lvc.pszText = LoadStr(columns[i].Title);
+        const int headerWidth = ListView_GetStringWidth(hList, lvc.pszText) + headerPadding;
+        const int desiredWidth = i + 1 == SizeOf(columns) ? remainingWidth :
+                                                         MulDiv(availableWidth, columns[i].WidthPercent, 100);
+        lvc.cx = max(desiredWidth, headerWidth);
+        ListView_InsertColumn(hList, i, &lvc);
+        remainingWidth -= lvc.cx;
+    }
 }
 
 void CManageConfigsDialog::PopulateConfigsList()

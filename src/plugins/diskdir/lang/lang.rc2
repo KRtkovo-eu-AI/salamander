@@ -1,5 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Use a read-only edit for the catalog path. | Allow inspection of the full destination at any display scale. | | GPT-6 |
 
 #ifdef APSTUDIO_INVOKED
 #error this file is not editable by Microsoft Visual C++
@@ -39,7 +42,7 @@ CAPTION "Create DiskDir Catalog"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
     LTEXT           "Catalog:",IDC_DD_CATALOG_LABEL,8,9,29,8
-    LTEXT           "",IDC_DD_ARCHIVE,42,9,228,8,SS_LEFTNOWORDWRAP | SS_NOPREFIX
+    EDITTEXT        IDC_DD_ARCHIVE,42,7,228,13,ES_AUTOHSCROLL | ES_READONLY
     CONTROL         "",IDC_DD_SEPARATOR_TOP,"Static",SS_ETCHEDHORZ | WS_GROUP,8,23,262,1
     CONTROL         "Also pack path names",IDC_DD_PACK_PATHS,"Button",BS_AUTOCHECKBOX | WS_GROUP | WS_TABSTOP,16,32,100,12
     CONTROL         "Recursively pack subdirectories",IDC_DD_RECURSE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,16,48,126,12

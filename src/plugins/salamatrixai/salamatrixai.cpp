@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Refresh borrowed Salamatrix services before using them. | Clear cached interfaces when the Framework unloads and register providers with the replacement. | | GPT-6 |
 // | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
 
 #include "precomp.h"
@@ -69,8 +70,7 @@ static void RememberChoice(
 
 static bool IsCurrentService(const char* serviceId, DWORD minimumVersion, const void* expected)
 {
-    if (g_released || SalamanderGeneral == NULL || serviceId == NULL ||
-        !IsInterfaceModuleLoaded(expected))
+    if (g_released || SalamanderGeneral == NULL || serviceId == NULL || expected == NULL)
         return false;
 
     CSalamanderServiceQuery query;
@@ -605,22 +605,47 @@ static void* Query(const char* id, DWORD version)
     return SalamanderGeneral->QueryService(&query, &result) ? result.Interface : NULL;
 }
 
+class CAssistantServiceLease
+{
+public:
+    explicit CAssistantServiceLease(Salamatrix::AI::IAssistantService* service)
+        : Service(service != NULL && SalamanderGeneral != NULL &&
+                      SalamanderGeneral->AcquireService(SALAMATRIX_SERVICE_AI, service, this)
+                      ? service : NULL)
+    {
+    }
+
+    ~CAssistantServiceLease()
+    {
+        if (Service != NULL)
+            SalamanderGeneral->ReleaseService(SALAMATRIX_SERVICE_AI, Service, this);
+    }
+
+    CAssistantServiceLease(const CAssistantServiceLease&) = delete;
+    CAssistantServiceLease& operator=(const CAssistantServiceLease&) = delete;
+
+    Salamatrix::AI::IAssistantService* Get() const { return Service; }
+
+private:
+    Salamatrix::AI::IAssistantService* Service;
+};
+
 static void EnsureServices()
 {
     if (g_released) return;
-    if (g_ai == NULL)
-        g_ai = static_cast<Salamatrix::AI::IAssistantService*>(Query(SALAMATRIX_SERVICE_AI, SALAMATRIX_AI_VERSION_1_0));
-    if (g_ui == NULL)
-        g_ui = static_cast<Salamatrix::UI::IUIService*>(Query(SALAMATRIX_SERVICE_UI, SALAMATRIX_UI_VERSION_1_0));
-    if (g_runtime == NULL)
-        g_runtime = static_cast<Salamatrix::Runtime::IRuntimeService*>(Query(SALAMATRIX_SERVICE_RUNTIME, SALAMATRIX_RUNTIME_VERSION_1_0));
-    if (g_runner == NULL)
-        g_runner = static_cast<Salamatrix::Automation::IScriptRunner*>(Query(
-            SALAMATRIX_SERVICE_SCRIPT_RUNNER,
-            SALAMATRIX_SCRIPT_RUNNER_VERSION_1_0));
-    if (g_sides == NULL)
-        g_sides = static_cast<Salamatrix::Sides::ISidesService*>(Query(
-            SALAMATRIX_SERVICE_SIDES, SALAMATRIX_SIDES_VERSION_1_0));
+
+    // The Framework can unload while this plug-in stays active. The registry,
+    // rather than the last non-null pointer, determines which services exist.
+    g_ai = static_cast<Salamatrix::AI::IAssistantService*>(Query(SALAMATRIX_SERVICE_AI, SALAMATRIX_AI_VERSION_1_0));
+    g_ui = static_cast<Salamatrix::UI::IUIService*>(Query(SALAMATRIX_SERVICE_UI, SALAMATRIX_UI_VERSION_1_0));
+    g_runtime = static_cast<Salamatrix::Runtime::IRuntimeService*>(Query(SALAMATRIX_SERVICE_RUNTIME, SALAMATRIX_RUNTIME_VERSION_1_0));
+    g_runner = static_cast<Salamatrix::Automation::IScriptRunner*>(Query(
+        SALAMATRIX_SERVICE_SCRIPT_RUNNER, SALAMATRIX_SCRIPT_RUNNER_VERSION_1_0));
+    g_sides = static_cast<Salamatrix::Sides::ISidesService*>(Query(
+        SALAMATRIX_SERVICE_SIDES, SALAMATRIX_SIDES_VERSION_1_0));
+
+    CAssistantServiceLease lease(g_ai);
+    g_ai = lease.Get();
     if (g_ai != NULL)
     {
         // Register descriptors even when their backend is currently
@@ -1943,14 +1968,19 @@ BOOL WINAPI CPluginInterface::Release(HWND parent, BOOL force)
         g_chat = NULL;
     if (!g_released && IsCurrentService(SALAMATRIX_SERVICE_AI, SALAMATRIX_AI_VERSION_1_0, g_ai))
     {
-        g_ai->UnregisterProvider(&g_httpProvider);
-        g_ai->UnregisterProvider(&g_provider);
+        CAssistantServiceLease lease(g_ai);
+        if (auto* service = lease.Get())
+        {
+            service->UnregisterProvider(&g_httpProvider);
+            service->UnregisterProvider(&g_provider);
+        }
     }
     g_released = true;
     g_ai = NULL;
     g_ui = NULL;
     g_runtime = NULL;
     g_runner = NULL;
+    g_sides = NULL;
     return TRUE;
 }
 void WINAPI CPluginInterface::LoadConfiguration(HWND parent, HKEY regKey, CSalamanderRegistryAbstract* registry)

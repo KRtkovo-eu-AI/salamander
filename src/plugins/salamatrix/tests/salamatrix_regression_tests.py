@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-06 | Verify AI service lookup and leasing on host events. | Detect stale Framework interfaces after unloading or reloading the provider. | | GPT-6 |
 # | 2026-12-04 | Stop active one-shot workers and hashes during shutdown. | A long extension action kept Salamander waiting for the package execution to finish. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Run synchronous provider callbacks dispatched through SendMessage. | InSendMessage() rejects the synchronous bridge before its callback runs. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Require a private, non-reentrant provider main-thread dispatch. | The shared WM_APP+421 id crashed Same Files hashing. | | openai/gpt-6-luna-pro |
@@ -950,6 +951,20 @@ def main() -> int:
     require(ai, r"CPluginInterface::Connect.*?CreateIconList\(\).*?ReplaceIcon\(0.*?SetIconListForGUI.*?SetPluginIcon\(0\).*?SetPluginMenuAndToolbarIcon\(0\)", "AI plugin does not register sal_r.ico in the Plugin Manager icon list")
     require(ai, r"GetMenuItemState\(int id,\s*DWORD eventMask\).*?return .*?CmdOpenAssistant.*MENU_ITEM_STATE_ENABLED",
             "AI menu command is not always exposed as enabled")
+    ensure_ai_services = re.search(r"static void EnsureServices\(\).*?\n\}", ai, re.DOTALL)
+    if ensure_ai_services is None:
+        raise AssertionError("AI service refresh is missing")
+    for pointer, service in (
+        ("g_ai", "AI"), ("g_ui", "UI"), ("g_runtime", "RUNTIME"),
+        ("g_runner", "SCRIPT_RUNNER"), ("g_sides", "SIDES"),
+    ):
+        require(ensure_ai_services.group(0), rf"{pointer}\s*=.*?Query\(\s*SALAMATRIX_SERVICE_{service}\b",
+                f"AI must refresh {pointer} from the live service registry")
+        require_absent(ensure_ai_services.group(0), rf"if\s*\(\s*{pointer}\s*==\s*(NULL|nullptr)\s*\)",
+                       f"AI must drop {pointer} when its Framework service disappears")
+    require(ensure_ai_services.group(0),
+            r"CAssistantServiceLease lease\(g_ai\);.*?g_ai = lease\.Get\(\);.*?RegisterProvider",
+            "AI may register providers through an unleased service")
     require(ai, r"IsCurrentService\(SALAMATRIX_SERVICE_AI.*?g_ai\).*?UnregisterProvider",
             "AI Release lacks current-service pointer validation")
     require(ai, r"IsInterfaceModuleLoaded.*?VirtualQuery.*?"

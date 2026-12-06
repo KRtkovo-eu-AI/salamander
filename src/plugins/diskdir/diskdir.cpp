@@ -1,5 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Show the end of the catalog path at confirmation. | Keep the output name visible when the path is wider than the dialog. | | GPT-6 |
 
 #include "precomp.h"
 
@@ -104,15 +107,21 @@ static INT_PTR CALLBACK DiskDirPackDialogProc(HWND window, UINT message,
     {
         data = reinterpret_cast<CDiskDirPackDialogData*>(lParam);
         SetWindowLongPtr(window, DWLP_USER, reinterpret_cast<LONG_PTR>(data));
-        std::wstring wideFileName = DiskDirUtf8ToWide(DiskDirTextToUtf8(data->FileName));
-        SetDlgItemTextW(window, IDC_DD_ARCHIVE, wideFileName.c_str());
+        const std::wstring wideFileName = DiskDirUtf8ToWide(DiskDirTextToUtf8(data->FileName));
+        HWND archive = GetDlgItem(window, IDC_DD_ARCHIVE);
+        SetWindowTextW(archive, wideFileName.c_str());
+        // Start at the filename. The read-only edit keeps the full path available for scrolling and copying.
+        const WPARAM end = wideFileName.size();
+        SendMessageW(archive, EM_SETSEL, end, end);
+        SendMessageW(archive, EM_SCROLLCARET, 0, 0);
         CheckDlgButton(window, IDC_DD_PACK_PATHS,
                        data->PackPaths ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(window, IDC_DD_RECURSE,
                        data->Recurse ? BST_CHECKED : BST_UNCHECKED);
         ApplyDiskDirDarkMode(window);
         SalamanderGeneral->MultiMonCenterWindow(window, GetParent(window), TRUE);
-        return TRUE;
+        SetFocus(GetDlgItem(window, IDC_DD_PACK_PATHS));
+        return FALSE;
     }
 
     case WM_THEMECHANGED:
@@ -498,9 +507,9 @@ BOOL WINAPI CDiskDirArchiver::PackToArchive(CSalamanderForOperationsAbstract*,
     CDiskDirPackDialogData options = {fileName, PackPathNames,
                                       PackSubdirectories};
     HWND parent = SalamanderGeneral->GetMsgBoxParent();
-    if (DialogBoxParam(HLanguage, MAKEINTRESOURCE(IDD_DISKDIR_PACK), parent,
-                       DiskDirPackDialogProc,
-                       reinterpret_cast<LPARAM>(&options)) != IDOK)
+    if (DialogBoxParamW(HLanguage, MAKEINTRESOURCEW(IDD_DISKDIR_PACK), parent,
+                        DiskDirPackDialogProc,
+                        reinterpret_cast<LPARAM>(&options)) != IDOK)
         return FALSE;
     PackPathNames = options.PackPaths;
     PackSubdirectories = options.Recurse;
