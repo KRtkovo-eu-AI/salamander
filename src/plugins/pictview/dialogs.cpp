@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Keep the original filename in the Rename File prompt. | Separate the UTF-16 source label and the editable destination. | | GPT-6 |
 // | 2026-12-03 | Route camera RAW files to the file-based EXIF reader. | Read metadata that is separate from preview images. | | GPT-6 (Codex) |
 // | 2026-12-03 | Read Canon CR3 EXIF from the original file. | Show camera metadata stored outside the JPEG preview. | | GPT-6 (Codex) |
 // | 2026-11-21 | Use the standard warning dialog and expose its preference. | Allow dismissing or restoring prefetch warnings. | | gpt-6.2-sol |
@@ -1505,18 +1506,29 @@ CCaptureDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 // CRenameDialog
 //
 
-CRenameDialog::CRenameDialog(HWND hParent, LPTSTR path, int pathBufSize)
-    : CCommonDialog(HLanguage, IDD_RENAMEDIALOG, hParent)
+CRenameDialog::CRenameDialog(HWND parent, const std::wstring& source, std::wstring& name)
+    : CCommonDialog(HLanguage, IDD_RENAMEDIALOG, parent), SourceName(source), Name(name), bFirstShow(TRUE)
 {
-    Path = path;
-    PathBufSize = pathBufSize;
-    bFirstShow = TRUE;
 }
 
 void CRenameDialog::Transfer(CTransferInfo& ti)
 {
     CALL_STACK_MESSAGE1("CRenameDialog::Transfer()");
-    ti.EditLine(IDE_PATH, Path, PathBufSize);
+    HWND edit;
+    if (!ti.GetControl(edit, IDE_PATH))
+        return;
+
+    if (ti.Type == ttDataToWindow)
+    {
+        SendMessageW(edit, EM_SETLIMITTEXT, SAL_MAX_PATH - 1, 0);
+        SetWindowTextW(edit, Name.c_str());
+        SendMessageW(edit, EM_SETSEL, 0, -1);
+    }
+    else
+    {
+        Name.resize(static_cast<size_t>(GetWindowTextLengthW(edit)) + 1);
+        Name.resize(GetWindowTextW(edit, Name.data(), static_cast<int>(Name.size())));
+    }
 }
 
 INT_PTR
@@ -1526,21 +1538,27 @@ CRenameDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
     {
     case WM_INITDIALOG:
     {
-        SalamanderGUI->SetSubjectTruncatedText(GetDlgItem(HWindow, IDS_SUBJECT), LoadStr(IDS_RENAME_TO),
-                                               Path, FALSE, FALSE);
+        const std::wstring format = PluginMultiByteToWidePath(LoadStr(IDS_RENAME_TO));
+        const int length = _scwprintf(format.c_str(), SourceName.c_str());
+        if (length >= 0)
+        {
+            std::wstring subject(static_cast<size_t>(length) + 1, L'\0');
+            swprintf_s(subject.data(), subject.size(), format.c_str(), SourceName.c_str());
+            SetDlgItemTextW(HWindow, IDS_SUBJECT, subject.c_str());
+        }
         break;
     }
 
     case WM_SHOWWINDOW:
         if (bFirstShow)
         {
-            // Select only base filename part, if configured
+            // Like Explorer, select the basename unless the only dot is at the start.
             if (!G.bSelectWhole)
             {
-                LPCTSTR ext = _tcsrchr(Path, '.');
-                if (ext == Path)
-                    ext = NULL; // ".cvspass" is extension in Windows, but Explorer selects whole name in such cases, so we do the same
-                SendDlgItemMessage(HWindow, IDE_PATH, EM_SETSEL, 0, _tcsclen(Path) - (ext ? _tcsclen(ext) : 0));
+                size_t extension = Name.rfind(L'.');
+                if (extension == 0 || extension == std::wstring::npos)
+                    extension = Name.size();
+                SendDlgItemMessageW(HWindow, IDE_PATH, EM_SETSEL, 0, extension);
             }
             bFirstShow = FALSE;
         }
@@ -1554,8 +1572,8 @@ CRenameDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 // COverwriteDlg
 //
 
-COverwriteDlg::COverwriteDlg(HWND parent, LPCTSTR sourceName, LPCTSTR sourceAttr,
-                             LPCTSTR targetName, LPCTSTR targetAttr) : CCommonDialog(HLanguage, IDD_OVERWRITE, parent)
+COverwriteDlg::COverwriteDlg(HWND parent, LPCWSTR sourceName, LPCTSTR sourceAttr,
+                             LPCWSTR targetName, LPCTSTR targetAttr) : CCommonDialog(HLanguage, IDD_OVERWRITE, parent)
 {
     SourceName = sourceName;
     SourceAttr = sourceAttr;
@@ -1571,8 +1589,8 @@ COverwriteDlg::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
     {
     case WM_INITDIALOG:
     {
-        SetWindowText(GetDlgItem(HWindow, IDS_SOURCENAME), SourceName);
-        SetWindowText(GetDlgItem(HWindow, IDS_TARGETNAME), TargetName);
+        SetDlgItemTextW(HWindow, IDS_SOURCENAME, SourceName);
+        SetDlgItemTextW(HWindow, IDS_TARGETNAME, TargetName);
 
         SetWindowText(GetDlgItem(HWindow, IDS_SOURCEATTR), SourceAttr);
         SetWindowText(GetDlgItem(HWindow, IDS_TARGETATTR), TargetAttr);

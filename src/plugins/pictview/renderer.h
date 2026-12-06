@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Keep PictView rename paths in UTF-16. | Pass the complete source path and separate destination name. | | GPT-6 |
 // | 2026-11-21 | Track prefetch contention per viewer. | Compare uncached opens before offering to disable prefetch. | | gpt-6.2-sol |
 // | 2026-11-21 | Watch the next usable prefetch candidate. | Preserve priority retry after a damaged file. | | gpt-6.2-sol |
 // | 2026-11-21 | Transfer the departed image to cache ownership before admission. | Measure the compacted handle and free it on a rejected admission. | | gpt-6.2-sol |
@@ -231,7 +232,7 @@ protected:
     void OnDelete(BOOL toRecycle);
     void OnCopyTo();
 
-    BOOL RenameFileInternal(LPCTSTR oldPath, LPCTSTR oldName, TCHAR (&newName)[MAX_PATH], BOOL* tryAgain);
+    BOOL RenameFileInternal(const std::wstring& sourcePath, size_t nameOffset, const std::wstring& input, BOOL* tryAgain);
 
     void FreeComment(void);
     void DuplicateComment(void);

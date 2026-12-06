@@ -1,6 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2026 Samandarin Contributors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Test safe replacement of a decoded WIC bitmap. | Exercise source sharing, destination preservation, and Unicode paths. | | GPT-6 |
 // | 2026-12-03 | Check RAW container identification. | Distinguish camera and DNG decoders from ordinary bitmap decoders. | | GPT-6 |
 #define NOMINMAX
 #include <windows.h>
@@ -9,6 +11,7 @@
 #include <wrl/client.h>
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 #include <limits>
@@ -23,7 +26,28 @@
 @@CONTAINER@@
 @@DNG_SIZE@@
 struct GuidMapping {};
-struct ImageHandle { int EncodeCalls=0; int Error=PVC_OK; size_t Bytes=150001; };
+using Microsoft::WRL::ComPtr;
+struct FrameData
+{
+    ComPtr<IWICBitmapFrameDecode> frame;
+    ComPtr<IWICFormatConverter> converter;
+    ComPtr<IWICBitmapSource> colorConvertedSource;
+    double detachedDpiX = 0, detachedDpiY = 0;
+    std::vector<BYTE> pixels;
+    bool decoded = false;
+};
+struct ImageHandle
+{
+    std::vector<FrameData> frames;
+    int EncodeCalls = 0;
+    int Error = PVC_OK;
+    size_t Bytes = 150001;
+};
+static ImageHandle* FromHandle(LPPVHandle handle) { return reinterpret_cast<ImageHandle*>(handle); }
+struct Backend { static void ReleaseDecodedFile(LPPVHandle handle); };
+@@DETACH_FRAME@@
+@@RELEASE_DECODED@@
+@@REPLACE_TARGET@@
 // Encoder dependency only: real encoder integration is additionally exercised
 // through the actual plugin and GUI. Stream/callback adapter below is actual code.
 static PVCODE SaveFrame(ImageHandle& image,int,const wchar_t*,const GuidMapping&,LPPVSaveImageInfo,IStream* output=nullptr){
@@ -39,8 +63,129 @@ struct Output { std::vector<BYTE> Bytes; int Writes=0,Seeks=0; bool BadSeek=fals
 static DWORD WINAPI Write(void* raw,void* data,DWORD count){auto& o=*static_cast<Output*>(raw);++o.Writes;o.Bytes.insert(o.Bytes.end(),static_cast<BYTE*>(data),static_cast<BYTE*>(data)+count);return o.ShortWrite?count-1:count;}
 static DWORD WINAPI Seek(void* raw,LONG position,int origin){auto& o=*static_cast<Output*>(raw);++o.Seeks;Check(position==0&&origin==FILE_BEGIN,"output is rewound using declared contract");return o.BadSeek?static_cast<DWORD>(-1):0;}
 static BOOL WINAPI Progress(int value,void* raw){auto& o=*static_cast<Output*>(raw);Check(value>=o.LastProgress&&value>=0&&value<=100,"progress remains monotonic and bounded");o.LastProgress=value;return o.CancelAt>=0&&value>=o.CancelAt;}
+static bool WriteBitmap(const std::wstring& path, BYTE blue)
+{
+    const BYTE bitmap[] = {
+        'B', 'M', 58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0,
+        40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0,
+        0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, blue, 0, 0, 0
+    };
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+        return false;
+    DWORD written = 0;
+    const bool success = WriteFile(file, bitmap, sizeof(bitmap), &written, nullptr) && written == sizeof(bitmap);
+    CloseHandle(file);
+    return success;
+}
+
+static int ReadBitmapBlue(const std::wstring& path)
+{
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                              nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+        return -1;
+    BYTE bitmap[58];
+    DWORD read = 0;
+    const bool success = ReadFile(file, bitmap, sizeof(bitmap), &read, nullptr) && read == sizeof(bitmap);
+    CloseHandle(file);
+    return success ? bitmap[54] : -1;
+}
+
+static void CheckDecodedRename(const std::wstring& source, const std::wstring& target, bool readOnly)
+{
+    constexpr DWORD shareAll = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+    if (!WriteBitmap(source, 128) || !WriteBitmap(target, 64))
+    {
+        Check(false, "write the disposable rename fixtures");
+        return;
+    }
+    ComPtr<IWICImagingFactory> factory;
+    ComPtr<IWICBitmapDecoder> decoder;
+    ImageHandle image;
+    image.frames.resize(1);
+    auto& frame = image.frames.front();
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) ||
+        FAILED(factory->CreateDecoderFromFilename(source.c_str(), nullptr, GENERIC_READ,
+                                                  WICDecodeMetadataCacheOnDemand, &decoder)) ||
+        FAILED(decoder->GetFrame(0, &frame.frame)))
+    {
+        Check(false, "open a real WIC bitmap frame");
+        return;
+    }
+    decoder.Reset();
+    frame.pixels.resize(4);
+    Check(SUCCEEDED(frame.frame->CopyPixels(nullptr, 4, 4, frame.pixels.data())), "decode the fixture");
+    const auto handle = reinterpret_cast<LPPVHandle>(&image);
+    Backend::ReleaseDecodedFile(handle);
+    Check(frame.frame != nullptr, "a frame that may need decoding keeps its stream");
+    frame.decoded = true;
+
+    HANDLE file = CreateFileW(source.c_str(), DELETE, shareAll, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    Check(file == INVALID_HANDLE_VALUE && GetLastError() == ERROR_SHARING_VIOLATION, "WIC locks the original image");
+    if (file != INVALID_HANDLE_VALUE)
+        CloseHandle(file);
+    Backend::ReleaseDecodedFile(handle);
+    Check(!frame.frame && frame.pixels[0] == 128, "release the stream and retain the decoded raster");
+
+    file = CreateFileW(source.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                       OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    Check(file != INVALID_HANDLE_VALUE, "acquire a simulated external sharing lock");
+    if (file != INVALID_HANDLE_VALUE)
+    {
+        Check(ReplaceRenameTarget(source.c_str(), target) == ERROR_SHARING_VIOLATION &&
+              ReadBitmapBlue(target) == 64 && ReadBitmapBlue(source) == 128,
+              "failed replacement leaves both originals in place");
+        CloseHandle(file);
+    }
+    if (readOnly)
+        Check(SetFileAttributesW(target.c_str(), FILE_ATTRIBUTE_READONLY) != FALSE, "set a read-only destination");
+    const DWORD error = ReplaceRenameTarget(source.c_str(), target);
+    if (error != ERROR_SUCCESS)
+        printf("Replacement error %lu for a %zu-unit path\n", error, target.size());
+    Check(error == ERROR_SUCCESS && GetFileAttributesW(source.c_str()) == INVALID_FILE_ATTRIBUTES &&
+          ReadBitmapBlue(target) == 128, "replace the destination with the decoded source");
+    if (readOnly && GetFileAttributesW(target.c_str()) != INVALID_FILE_ATTRIBUTES)
+        SetFileAttributesW(target.c_str(), FILE_ATTRIBUTE_NORMAL);
+}
+
+static void TestDecodedRename()
+{
+    const DWORD length = GetCurrentDirectoryW(0, nullptr);
+    std::wstring cwd(length, L'\0');
+    cwd.resize(GetCurrentDirectoryW(length, cwd.data()));
+    const auto asciiSource = cwd + L"\\source.bmp";
+    const auto asciiTarget = cwd + L"\\target.bmp";
+    CheckDecodedRename(asciiSource, asciiTarget, false);
+    DeleteFileW(asciiSource.c_str());
+    DeleteFileW(asciiTarget.c_str());
+
+    const std::wstring unicodeName(85, L'\u6771');
+    const std::wstring unicodeDirectory = cwd + L"\\\u03a9";
+    Check(CreateDirectoryW(unicodeDirectory.c_str(), nullptr) != FALSE, "create a Unicode fixture directory");
+    const auto utf8Long = unicodeDirectory + L"\\" + unicodeName + L".bmp";
+    const auto unicodeTarget = unicodeDirectory + L"\\\u017elu\u0165.bmp";
+    CheckDecodedRename(utf8Long, unicodeTarget, false);
+    DeleteFileW(utf8Long.c_str());
+    DeleteFileW(unicodeTarget.c_str());
+
+    const std::wstring nested = unicodeDirectory + L"\\" + std::wstring(150, L'\u0148');
+    const auto longDirectory = AddExtendedPrefixIfNeeded(nested);
+    Check(CreateDirectoryW(longDirectory.c_str(), nullptr) != FALSE, "create a long fixture directory");
+    const auto longSource = AddExtendedPrefixIfNeeded(nested + L"\\" + unicodeName + L".bmp");
+    const auto longTarget = AddExtendedPrefixIfNeeded(nested + L"\\" + unicodeName + L"-target.bmp");
+    Check(longSource.rfind(L"\\\\?\\", 0) == 0, "exercise an extended Unicode path");
+    CheckDecodedRename(longSource, longTarget, true);
+    DeleteFileW(longSource.c_str());
+    DeleteFileW(longTarget.c_str());
+    RemoveDirectoryW(longDirectory.c_str());
+    RemoveDirectoryW(unicodeDirectory.c_str());
+}
+
 int main(){
  CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
+ TestDecodedRename();
  Check(MapFormatToPvFormat(GUID_ContainerFormatRaw) == PVF_RAW, "camera RAW format");
  Check(MapFormatToPvFormat(GUID_ContainerFormatAdng) == PVF_RAW, "DNG format");
  Check(MapFormatToPvFormat(GUID_ContainerFormatTiff) == PVF_TIFF, "TIFF format");

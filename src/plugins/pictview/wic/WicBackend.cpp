@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Detach fully decoded frames from their file streams. | Let rename release the viewer's own WIC sharing lock. | | GPT-6 |
 // | 2026-12-04 | Prepare single-frame RAW images with their normal WIC decoder. | Reuse the full displayed raster and preserve RAW metadata. | | gpt-6.2-sol |
 // | 2026-12-03 | Identify RAW frames and select larger DNG images for viewing. | Expose readable camera metadata and avoid displaying a reduced DNG preview. | | GPT-6 (Codex) |
 // | 2026-11-21 | Drop the duplicate opaque bitmap when caching. | Leave more space for preparing the next image. | | gpt-6.2-sol |
@@ -6974,16 +6975,38 @@ Backend::PreparedImage Backend::DecodeForPrefetch(const std::wstring& path, PVIm
     return image;
 }
 
-static void DetachPreparedImage(ImageHandle& handle)
+static void DetachDecodedFrame(FrameData& frame)
 {
     // Retain the DPI needed for info and save operations. Release decoder
     // interfaces and their file streams on the thread that used them.
-    auto& frame = handle.frames[0];
     if (frame.frame)
         frame.frame->GetResolution(&frame.detachedDpiX, &frame.detachedDpiY);
     frame.converter.Reset();
     frame.colorConvertedSource.Reset();
     frame.frame.Reset();
+}
+
+void Backend::ReleaseDecodedFile(LPPVHandle image)
+{
+    auto* handle = FromHandle(image);
+    if (!handle || !std::all_of(handle->frames.begin(), handle->frames.end(),
+                                [](const FrameData& frame) { return frame.decoded; }))
+        return;
+
+    for (auto& frame : handle->frames)
+        DetachDecodedFrame(frame);
+}
+
+void Backend::SetRenamedPath(LPPVHandle image, std::wstring path)
+{
+    if (auto* handle = FromHandle(image))
+        handle->fileName = std::move(path);
+}
+
+static void DetachPreparedImage(ImageHandle& handle)
+{
+    auto& frame = handle.frames[0];
+    DetachDecodedFrame(frame);
     handle.backend = nullptr;
     // Opaque frames draw from the pixel buffer, never from this full-size
     // duplicate. Legacy handle consumers can recreate it on demand.

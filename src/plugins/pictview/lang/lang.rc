@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Visibly shorten names in the rename and overwrite prompts. | Keep long name labels within their dialog controls. | | GPT-6 |
 // | 2026-12-04 | List WIC RAW images in the Performance scope. | Reflect the added prefetch format. | | gpt-6.2-sol |
 // | 2026-11-21 | Add the warning preference to Performance. | Let users restore the slow prefetch prompt. | | gpt-6.2-sol |
 // | 2026-11-21 | Add the prefetch memory slider and per-level estimates. | Explain the tradeoff between memory and nearby images. | | gpt-6.2-sol |
@@ -303,7 +304,7 @@ STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_VISIBLE | WS_CAPT
 CAPTION "Rename File"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    CONTROL         "",IDS_SUBJECT,"Static",SS_LEFTNOWORDWRAP | SS_NOPREFIX | WS_GROUP,10,9,207,8
+    CONTROL         "",IDS_SUBJECT,"Static",SS_ENDELLIPSIS | SS_NOPREFIX | WS_GROUP,10,9,207,8
     EDITTEXT        IDE_PATH,10,19,208,12,ES_AUTOHSCROLL
     DEFPUSHBUTTON   "OK",IDOK,59,43,50,14,WS_GROUP
     PUSHBUTTON      "Cancel",IDCANCEL,118,43,50,14
@@ -315,10 +316,10 @@ CAPTION "Confirm File Overwrite"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
     RTEXT           "Overwrite file:",IDC_STATIC_1,4,14,50,8
-    LTEXT           "",IDS_SOURCENAME,58,14,286,8,SS_NOPREFIX | NOT WS_GROUP
+    LTEXT           "",IDS_SOURCENAME,58,14,286,8,SS_PATHELLIPSIS | SS_NOPREFIX | NOT WS_GROUP
     LTEXT           "",IDS_SOURCEATTR,58,24,286,8,SS_NOPREFIX | NOT WS_GROUP
     RTEXT           "With file:",IDC_STATIC_2,4,37,50,8,NOT WS_GROUP
-    LTEXT           "",IDS_TARGETNAME,58,37,286,8,SS_NOPREFIX | NOT WS_GROUP
+    LTEXT           "",IDS_TARGETNAME,58,37,286,8,SS_PATHELLIPSIS | SS_NOPREFIX | NOT WS_GROUP
     LTEXT           "",IDS_TARGETATTR,58,47,286,8,SS_NOPREFIX | NOT WS_GROUP
     DEFPUSHBUTTON   "&Yes",IDYES,91,66,50,14,WS_GROUP
     PUSHBUTTON      "&No",IDNO,150,66,50,14
