@@ -1,5 +1,8 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Track native configuration root handles. | Use the same handle tracker for opening and closing registry keys. | https://github.com/KRtkovo-eu-AI/salamander/issues/942 | GPT-6 |
 
 #include "precomp.h"
 #include "configstorage.h"
@@ -232,6 +235,18 @@ BOOL CConfigurationStorage::OpenConfigurationRootKey(HKEY& key, BOOL createKey)
     CSalamanderRegistryExAbstract* registry = GetRegistry();
     if (registry != NULL)
     {
+        // CloseKeyAux closes native keys through the debug handle tracker.
+        if (StorageType == cstRegistry)
+        {
+            if (createKey)
+            {
+                char keyClass[] = "";
+                return HANDLES_Q(RegCreateKeyEx(HKEY_CURRENT_USER, SALAMANDER_ROOT_REG, 0, keyClass,
+                                                REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, NULL, &key, NULL)) == ERROR_SUCCESS;
+            }
+            return HANDLES_Q(RegOpenKeyEx(HKEY_CURRENT_USER, SALAMANDER_ROOT_REG, 0, KEY_ALL_ACCESS, &key)) == ERROR_SUCCESS;
+        }
+
         if (createKey)
         {
             if (registry->CreateKey(HKEY_CURRENT_USER, SALAMANDER_ROOT_REG, key))
