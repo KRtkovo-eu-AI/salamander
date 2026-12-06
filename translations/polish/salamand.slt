@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\polish\salamand\salamand.atp"
 TEXTVERSION,"5.0 (x64)"
-VERSION,"5,0,0,197"
+VERSION,"5,0,0,198"
 
 [TRANSLATION]
 LANGID,1045
@@ -207,7 +207,7 @@ SLGINCOMPLETE,""
 2,270,57,50,14,1,"Anuluj"
 
 [DIALOG 191]
-255,289,1,"Porównaj katalogi"
+273,289,1,"Porównaj katalogi"
 1150,9,6,216,8,1,"Najpierw wszystkie nazwy zostaną odznaczone w obu panelach."
 1151,9,15,198,8,1,"Zostaną zaznaczone pliki istniejące tylko w jednym panelu."
 1152,9,31,140,8,1,"Porównaj pliki o tej samej nazwie według"
@@ -265,7 +265,7 @@ SLGINCOMPLETE,""
 9,153,43,50,14,1,"Pomoc"
 
 [DIALOG 205]
-255,257,1,""
+269,257,1,""
 209,10,9,207,8,1,""
 210,10,19,208,131,1,""
 362,223,18,23,14,1,""
@@ -870,6 +870,7 @@ SLGINCOMPLETE,""
 616,1,63,213,12,1,"Pokazuj przycisk &maksymalizuj/przywróć w wierszu katalogu"
 617,1,75,156,12,1,"Pokazuj aktywny panel &drzewa"
 618,1,87,159,12,1,"Pokazuj &etykiety narzędzi elementów panelu"
+645,161,87,133,12,1,"&Miniatury w podpowiedziach"
 1151,1,105,295,86,1," Czcionki interfejsu dla Salamandera i wtyczek "
 628,7,117,88,14,1,"Czcionka &UI"
 629,100,117,188,14,1,""
@@ -939,6 +940,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 641]
@@ -957,6 +960,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 660]
@@ -1206,6 +1211,7 @@ SLGINCOMPLETE,""
 1096,103,202,55,12,1,"&Obrazy"
 1097,197,202,50,12,1,"&Wideo"
 610,9,215,161,12,1,"Jak &drugi panel (tylko w menu Zmień dysk)"
+14529,9,228,270,12,1,"Podsystem Windows &Linux"
 1104,1,250,294,12,1,"&Kolejność w menu Zmień dysk:"
 1107,1,264,294,40,1,""
 1155,1,306,91,8,1,"Jak zmienić widoczność "
@@ -1902,7 +1908,7 @@ SLGINCOMPLETE,""
 2,434,300,80,14,1,"Anuluj"
 
 [DIALOG 8201]
-255,302,1,""
+269,302,1,""
 209,10,9,235,8,1,""
 6261,10,19,235,44,1,""
 1817,10,82,65,8,1,"&Tryb transferu:"
@@ -3551,11 +3557,6 @@ SLGINCOMPLETE,""
 13245,1,"Zamknij wszystkie &prawe karty poza tą i domyślną"
 13246,1,"D&uplikuj"
 13247,1,"D&uplikuj"
-15120,1,"Ustaw jako obszar roboczy projektu"
-15121,1,"Ustaw tutaj katalog główny projektu"
-15122,1,"Ogranicz nawigację do katalogu głównego projektu"
-15123,1,"Usuń ograniczenie nawigacji projektu"
-15124,1,"Wyczyść obszar roboczy projektu"
 
 [STRINGTABLE 124]
 13248,1,"Przywróć &kartę"
@@ -4043,8 +4044,6 @@ SLGINCOMPLETE,""
 14300,1,"Katalog"
 14301,1,"Zablokowana karta"
 14302,1,"Ta karta jest zablokowana, aby zapobiec zmianie jej zawartości. Czy odblokować ją i otworzyć żądane położenie?"
-15125,1,"Obszar roboczy projektu"
-15126,1,"Opuścić katalog główny projektu i usunąć ograniczenie nawigacji?"
 14303,1,"Rozszerzenie (brak środowiska)"
 
 [STRINGTABLE 173]
@@ -4498,7 +4497,7 @@ SLGINCOMPLETE,""
 14721,1,"Odmowa dostępu. Czy skopiować ten plik jako administrator? Pliki z alternatywnymi strumieniami danych nie są obsługiwane w tym trybie."
 14722,1,"Odmówiono dostępu nawet z uprawnieniami administratora. Uprawnienia elementu mogą ograniczać dostęp; niedostępne elementy nie są uwzględniane w wyniku."
 14723,1,"Odmówiono dostępu nawet z uprawnieniami administratora. Uprawnienia folderu mogą ograniczać dostęp."
-14724,1,"Nazwa katalogu zawiera nieznaną lub niepełną zmienną. Sprawdź zapis i zamknij każdą zmienną między < a >."
+14724,1,"Nazwa katalogu zawiera nieznaną lub niepełną zmienną. Sprawdź pisownię i zamknij każdą zmienną w < i >."
 14725,1,"Nie można odczytać wartości zmiennej albo zawiera znaki, których nie można użyć w nazwie katalogu."
 14726,1,"&Wstaw zmienną"
 14727,1,"&Cofnij\tCtrl+Z"
@@ -4562,13 +4561,23 @@ SLGINCOMPLETE,""
 15003,1,"%s wolne (akt. %s)"
 15004,1,"%s wolne (bufor, akt. %s)"
 15005,1,"%s wolne (stare, akt. %s)"
-
-[STRINGTABLE 204]
 15006,1,"Niedokończona operacja na plikach"
 15007,1,"Operacja na plikach została przerwana.\n\nOczekujące: %d\nSprawdzone kopie, których źródło nadal istnieje: %d\nNieudane: %d\n\nTak dokańcza przerwane kopiowanie i przenoszenie oraz usuwa źródła sprawdzonych kopii. Inny istniejący plik pozostaje na miejscu. Porzuć zapomina ten zapis i pozostawia wszystkie pliki bez zmian. Anuluj zapyta ponownie przy następnym uruchomieniu."
+
+[STRINGTABLE 204]
 15008,1,"Miejsce docelowe nie odpowiada źródłu. Plik źródłowy został zachowany."
 15009,1,"Przenoszenie nie zostało zakończone"
 15010,1,"&Porzuć"
 15011,1,"Podsystem Windows dla systemu &Linux"
 15012,1,"Nie znaleziono podsystemu Windows dla systemu Linux."
 15013,1,"&Kolejność w menu Zmień dysk:"
+
+[STRINGTABLE 205]
+15120,1,"Ustaw jako obszar roboczy projektu"
+15121,1,"Ustaw tutaj katalog główny projektu"
+15122,1,"Ogranicz nawigację do katalogu głównego projektu"
+15123,1,"Usuń ograniczenie nawigacji projektu"
+15124,1,"Wyczyść obszar roboczy projektu"
+15125,1,"Obszar roboczy projektu"
+15126,1,"Opuścić katalog główny projektu i usunąć ograniczenie nawigacji?"
+

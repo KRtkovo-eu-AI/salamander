@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\dutch\pictview\pictview.atp"
-TEXTVERSION,"2.28 (x64)"
-VERSION,"2,28,0,197"
+TEXTVERSION,"2.29 (x64)"
+VERSION,"2,29,0,198"
 
 [TRANSLATION]
 LANGID,1043
@@ -54,7 +54,7 @@ COMMENT,"dutch (automatic AI translation)"
 268,150,1,"Prestaties"
 2042,7,7,251,12,1,"&Voorladen afbeeldingen in 2 richtingen"
 2043,7,25,251,22,1,"Voor lokale JPEG, PNG en TIFF (één pagina) in Passend- of Volledig schermmodus."
-2045,7,51,261,9,1,"&Geheugenbudget"
+2045,7,51,251,9,1,"&Geheugenbudget"
 2046,7,63,251,18,1,""
 2047,7,86,251,29,1,"Niveau %u van 5: %u MiB. Max per richting: %u.\r\nCa. totaal: %u bij 12 MP, %u bij 24 MP of %u bij 48 MP."
 2048,7,115,251,19,1,"Schatting gaat uit van ondoorzichtige afbeeldingen; het getoonde beeld is apart."

@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\dutch\salamand\salamand.atp"
 TEXTVERSION,"5.0 (x64)"
-VERSION,"5,0,0,197"
+VERSION,"5,0,0,198"
 
 [TRANSLATION]
 LANGID,1043
@@ -207,7 +207,7 @@ SLGINCOMPLETE,""
 2,270,57,50,14,1,"Annuleren"
 
 [DIALOG 191]
-255,289,1,"Mappen Vergelijken"
+273,289,1,"Mappen Vergelijken"
 1150,9,6,226,8,1,"Allereerst worden alle naam selecties opgeheven in beide panelen."
 1151,9,15,232,8,1,"Bestanden die maar in een paneel voorkomen worden geselecteerd."
 1152,9,31,124,8,1,"Vergelijk gelijknamige bestanden via"
@@ -265,7 +265,7 @@ SLGINCOMPLETE,""
 9,153,43,50,14,1,"Hulp"
 
 [DIALOG 205]
-255,257,1,""
+269,257,1,""
 209,10,9,207,8,1,""
 210,10,19,208,131,1,""
 362,223,18,23,14,1,""
@@ -870,6 +870,7 @@ SLGINCOMPLETE,""
 616,1,63,169,12,1,"&maximize/restore knop in kopregel"
 617,1,75,156,12,1,"Actief paneel &Tree-weergave tonen"
 618,1,87,156,12,1,"Toon paneel-item &tooltips"
+645,161,87,133,12,1,"Toon &miniaturen in tooltips"
 1151,1,105,295,86,1," UI-lettertypen voor Salamander en plug-ins "
 628,7,117,88,14,1,"&UI-lettertype"
 629,100,117,188,14,1,""
@@ -939,6 +940,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 641]
@@ -957,6 +960,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 660]
@@ -1206,6 +1211,7 @@ SLGINCOMPLETE,""
 1096,103,202,55,12,1,"&Afbeeldingen"
 1097,197,202,50,12,1,"&Video's"
 610,9,215,182,12,1,"Zoals &Ander Paneel (alleen in Wissel Station Menu)"
+14529,9,228,270,12,1,"Windows Subsystem for &Linux"
 1104,1,250,294,12,1,"&Volgorde in het menu Station wijzigen:"
 1107,1,264,294,40,1,""
 1155,1,306,100,8,1,"Hoe kan ik de weergave van "
@@ -1902,7 +1908,7 @@ SLGINCOMPLETE,""
 2,434,300,80,14,1,"Annuleren"
 
 [DIALOG 8201]
-255,302,1,""
+269,302,1,""
 209,10,9,235,8,1,""
 6261,10,19,235,44,1,""
 1817,10,82,68,8,1,"&Overdrachtsmodus:"
@@ -3551,11 +3557,6 @@ SLGINCOMPLETE,""
 13245,1,"Alle tabbladen aan &rechterzijde sluiten behalve deze en standaard"
 13246,1,"D&upliceren van tab"
 13247,1,"D&upliceren van tab"
-15120,1,"Instellen als projectwerkruimte"
-15121,1,"Projecthoofdmap hier instellen"
-15122,1,"Navigatie beperken tot de projecthoofdmap"
-15123,1,"Navigatiebeperking van project verwijderen"
-15124,1,"Projectwerkruimte wissen"
 
 [STRINGTABLE 124]
 13248,1,"Gesloten &tab opnieuw openen"
@@ -4043,8 +4044,6 @@ SLGINCOMPLETE,""
 14300,1,"Map"
 14301,1,"Vast tabblad"
 14302,1,"Dit tabblad is vergrendeld om te voorkomen dat de inhoud in het tabblad wordt gewijzigd. Wilt u het tabblad ontgrendelen en de aangevraagde locatie openen?"
-15125,1,"Projectwerkruimte"
-15126,1,"De projecthoofdmap verlaten en de navigatiebeperking verwijderen?"
 14303,1,"Extensie (runtime niet beschikbaar)"
 
 [STRINGTABLE 173]
@@ -4498,7 +4497,7 @@ SLGINCOMPLETE,""
 14721,1,"Toegang geweigerd. Dit bestand als beheerder kopiëren? Bestanden met alternatieve gegevensstromen worden in deze modus niet ondersteund."
 14722,1,"Ook met administratorrechten is de toegang geweigerd. De machtigingen kunnen de toegang beperken; ontoegankelijke items zijn niet in het resultaat opgenomen."
 14723,1,"Ook met administratorrechten is de toegang geweigerd. De machtigingen van de map kunnen de toegang beperken."
-14724,1,"De mapnaam bevat een onbekende of onvolledige variabele. Controleer de schrijfwijze en zet elke variabele tussen < en >."
+14724,1,"De mapnaam bevat een onbekende of onvolledige variabele. Controleer de spelling en plaats elke variabele tussen < en >."
 14725,1,"Een variabele kon niet worden gelezen of bevat tekens die niet in een mapnaam mogen."
 14726,1,"&Variabele invoegen"
 14727,1,"&Ongedaan maken\tCtrl+Z"
@@ -4562,13 +4561,23 @@ SLGINCOMPLETE,""
 15003,1,"%s vrij (bijgewerkt %s)"
 15004,1,"%s vrij (in cache, bijgewerkt %s)"
 15005,1,"%s vrij (verouderd, bijgewerkt %s)"
-
-[STRINGTABLE 204]
 15006,1,"Onvoltooide bestandsbewerking"
 15007,1,"Een bestandsbewerking is onderbroken.\n\nIn behandeling: %d\nGecontroleerde kopieën waarvan de bron nog aanwezig is: %d\nMislukt: %d\n\nJa voltooit onderbroken kopieën en verplaatsingen en verwijdert de bronnen van gecontroleerde kopieën. Een ander bestaand bestand blijft staan. Weggooien vergeet deze registratie en laat alle bestanden ongewijzigd. Annuleren vraagt opnieuw bij de volgende start."
+
+[STRINGTABLE 204]
 15008,1,"De bestemming komt niet overeen met de bron. Het bronbestand is behouden."
 15009,1,"Verplaatsen is niet voltooid"
 15010,1,"&Weggooien"
 15011,1,"Windows-subsysteem voor &Linux"
 15012,1,"Windows-subsysteem voor Linux is niet gevonden."
 15013,1,"&Volgorde in het menu Station wijzigen:"
+
+[STRINGTABLE 205]
+15120,1,"Instellen als projectwerkruimte"
+15121,1,"Projecthoofdmap hier instellen"
+15122,1,"Navigatie beperken tot de projecthoofdmap"
+15123,1,"Navigatiebeperking van project verwijderen"
+15124,1,"Projectwerkruimte wissen"
+15125,1,"Projectwerkruimte"
+15126,1,"De projecthoofdmap verlaten en de navigatiebeperking verwijderen?"
+

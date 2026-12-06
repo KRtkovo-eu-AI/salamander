@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\french\salamand\salamand.atp"
 TEXTVERSION,"5.0 (x64)"
-VERSION,"5,0,0,197"
+VERSION,"5,0,0,198"
 
 [TRANSLATION]
 LANGID,1036
@@ -207,7 +207,7 @@ SLGINCOMPLETE,""
 2,270,57,50,14,1,"Annuler"
 
 [DIALOG 191]
-255,289,1,"Comparaison de répertoires"
+273,289,1,"Comparaison de répertoires"
 1150,9,6,248,8,1,"Tous les noms vont d'abord être désélectionnés dans les deux panneaux."
 1151,9,15,258,8,1,"Seuls les fichiers existant dans un seul des panneaux vont être sélectionnés."
 1152,9,31,155,8,1,"Comparer des fichiers avec le même nom par"
@@ -265,7 +265,7 @@ SLGINCOMPLETE,""
 9,153,43,50,14,1,"Aide"
 
 [DIALOG 205]
-255,257,1,""
+269,257,1,""
 209,10,9,207,8,1,""
 210,10,19,208,131,1,""
 362,223,18,23,14,1,""
@@ -870,6 +870,7 @@ SLGINCOMPLETE,""
 616,1,63,244,12,1,"Afficher le bouton &Déployer/Restaurer dans le bandeau de répertoire"
 617,1,75,156,12,1,"Afficher le panneau actif &Vue arborescente"
 618,1,87,176,12,1,"Afficher les info-bulles des &éléments du panneau"
+645,161,87,133,12,1,"&Miniatures des info-bulles"
 1151,1,105,295,86,1," Polices de l'interface pour Salamander et les plug-ins "
 628,7,117,88,14,1,"Police de l'&UI"
 629,100,117,188,14,1,""
@@ -939,6 +940,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 641]
@@ -957,6 +960,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 660]
@@ -1206,6 +1211,7 @@ SLGINCOMPLETE,""
 1096,103,202,55,12,1,"&Images"
 1097,197,202,50,12,1,"&Vidéos"
 610,9,215,175,12,1,"&Comme dans l'autre panneau (menu seulement)"
+14529,9,228,290,12,1,"Sous-système Windows pour &Linux"
 1104,1,250,294,12,1,"&Ordre dans le menu Changer de lecteur :"
 1107,1,264,294,40,1,""
 1155,1,306,114,8,1,"Comment modifier la visibilité du "
@@ -1902,7 +1908,7 @@ SLGINCOMPLETE,""
 2,434,300,80,14,1,"Annuler"
 
 [DIALOG 8201]
-255,302,1,""
+269,302,1,""
 209,10,9,235,8,1,""
 6261,10,19,235,44,1,""
 1817,10,82,68,8,1,"&Mode de transfert :"
@@ -3551,11 +3557,6 @@ SLGINCOMPLETE,""
 13245,1,"Fermer tous les onglets &à droite sauf celui-ci et l’onglet par défaut"
 13246,1,"D&upliquer l’onglet"
 13247,1,"D&upliquer l’onglet"
-15120,1,"Définir comme espace de travail du projet"
-15121,1,"Définir la racine du projet ici"
-15122,1,"Limiter la navigation à la racine du projet"
-15123,1,"Supprimer la restriction de navigation du projet"
-15124,1,"Effacer l’espace de travail du projet"
 
 [STRINGTABLE 124]
 13248,1,"Rouvrir l’onglet &fermé"
@@ -4043,8 +4044,6 @@ SLGINCOMPLETE,""
 14300,1,"Répertoire"
 14301,1,"Onglet verrouillé"
 14302,1,"Cet onglet est verrouillé afin d'éviter de modifier le contenu qui y est affiché. Voulez-vous déverrouiller l'onglet et ouvrir l'emplacement demandé ?"
-15125,1,"Espace de travail du projet"
-15126,1,"Quitter la racine du projet et supprimer la restriction de navigation ?"
 14303,1,"Extension (exécution indisponible)"
 
 [STRINGTABLE 173]
@@ -4498,7 +4497,7 @@ SLGINCOMPLETE,""
 14721,1,"Accès refusé. Copier ce fichier en tant qu’administrateur ? Les fichiers avec des flux de données alternatifs ne sont pas pris en charge dans ce mode."
 14722,1,"L’accès a été refusé même avec les droits d’administrateur. Les autorisations de cet élément peuvent restreindre l’accès ; les éléments inaccessibles sont exclus du résultat."
 14723,1,"L’accès a été refusé même avec les droits d’administrateur. Les autorisations de ce dossier peuvent restreindre l’accès."
-14724,1,"Le nom du dossier contient une variable inconnue ou incomplète. Vérifiez l'orthographe et placez chaque variable entre < et >."
+14724,1,"Le nom du répertoire contient une variable inconnue ou incomplète. Vérifiez l’orthographe et entourez-les de < et >."
 14725,1,"Une variable n'a pas pu être lue ou contient des caractères interdits dans un nom de dossier."
 14726,1,"&Insérer une variable"
 14727,1,"&Annuler\tCtrl+Z"
@@ -4562,13 +4561,23 @@ SLGINCOMPLETE,""
 15003,1,"%s libres (mis à jour %s)"
 15004,1,"%s libres (en cache, mis à jour %s)"
 15005,1,"%s libres (périmés, mis à jour %s)"
-
-[STRINGTABLE 204]
 15006,1,"Opération de fichiers inachevée"
 15007,1,"Une opération de fichiers a été interrompue.\n\nEn attente : %d\nCopies vérifiées dont la source est encore présente : %d\nÉchecs : %d\n\nOui termine les copies et déplacements interrompus et retire les sources des copies vérifiées. Un autre fichier existant est laissé en place. Oublier efface cet enregistrement et laisse tous les fichiers inchangés. Annuler redemande au prochain démarrage."
+
+[STRINGTABLE 204]
 15008,1,"La destination ne correspond pas à la source. Le fichier source a été conservé."
 15009,1,"Le déplacement n'a pas été terminé"
 15010,1,"&Oublier"
 15011,1,"Sous-système Windows pour &Linux"
 15012,1,"Le sous-système Windows pour Linux est introuvable."
 15013,1,"&Ordre dans le menu Changer de lecteur :"
+
+[STRINGTABLE 205]
+15120,1,"Définir comme espace de travail du projet"
+15121,1,"Définir la racine du projet ici"
+15122,1,"Limiter la navigation à la racine du projet"
+15123,1,"Supprimer la restriction de navigation du projet"
+15124,1,"Effacer l’espace de travail du projet"
+15125,1,"Espace de travail du projet"
+15126,1,"Quitter la racine du projet et supprimer la restriction de navigation ?"
+

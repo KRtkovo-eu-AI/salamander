@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\italian\salamand\salamand.atp"
 TEXTVERSION,"5.0 (x64)"
-VERSION,"5,0,0,197"
+VERSION,"5,0,0,198"
 
 [TRANSLATION]
 LANGID,1040
@@ -207,7 +207,7 @@ SLGINCOMPLETE,""
 2,270,57,50,14,1,"Annulla"
 
 [DIALOG 191]
-255,289,1,"Confronta cartelle"
+273,289,1,"Confronta cartelle"
 1150,9,6,219,8,1,"All'inizio tutti i nomi verranno deselezionati in entrambi i pannelli."
 1151,9,15,197,8,1,"I file presenti solo in uno dei pannelli verranno selezionati."
 1152,9,31,131,8,1,"Confronta i file con lo stesso nome per"
@@ -265,7 +265,7 @@ SLGINCOMPLETE,""
 9,153,43,50,14,1,"Guida"
 
 [DIALOG 205]
-255,257,1,""
+269,257,1,""
 209,10,9,207,8,1,""
 210,10,19,208,131,1,""
 362,223,18,23,14,1,""
@@ -870,6 +870,7 @@ SLGINCOMPLETE,""
 616,1,63,199,12,1,"Mostra pulsante &massimizza/ripristina nella riga Cartella"
 617,1,75,156,12,1,"Mostra pannello attivo e &Vista ad albero"
 618,1,87,156,12,1,"Mostra elementi pannello e &suggerimenti"
+645,161,87,138,12,1,"Mostra &miniature nei tooltip"
 1151,1,105,295,86,1,"Caratteri UI per Salamander e plug-in"
 628,7,117,88,14,1,"&Carattere UI"
 629,100,117,188,14,1,""
@@ -939,6 +940,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 641]
@@ -957,6 +960,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 660]
@@ -1206,6 +1211,7 @@ SLGINCOMPLETE,""
 1096,103,202,55,12,1,"&Immagini"
 1097,197,202,50,12,1,"&Video"
 610,9,215,181,12,1,"Come &Pannello Altri (solo nel menu Modifica unità)"
+14529,9,228,270,12,1,"Windows Subsystem per &Linux"
 1104,1,250,294,12,1,"&Ordine nel menu Cambia unità:"
 1107,1,264,294,40,1,""
 1155,1,306,105,8,1,"Come modificare la visibilita di "
@@ -1902,7 +1908,7 @@ SLGINCOMPLETE,""
 2,434,300,80,14,1,"Annulla"
 
 [DIALOG 8201]
-255,302,1,""
+269,302,1,""
 209,10,9,235,8,1,""
 6261,10,19,235,44,1,""
 1817,10,82,80,8,1,"&Modalità trasferimento:"
@@ -3551,11 +3557,6 @@ SLGINCOMPLETE,""
 13245,1,"Chiudi tutte le schede a &destra tranne questa e quella predefinita"
 13246,1,"D&uplica scheda"
 13247,1,"D&uplica scheda"
-15120,1,"Imposta come area di lavoro del progetto"
-15121,1,"Imposta qui la radice del progetto"
-15122,1,"Limita la navigazione alla radice del progetto"
-15123,1,"Rimuovi la limitazione di navigazione del progetto"
-15124,1,"Cancella area di lavoro del progetto"
 
 [STRINGTABLE 124]
 13248,1,"Riapri scheda chiusa &..."
@@ -4043,8 +4044,6 @@ SLGINCOMPLETE,""
 14300,1,"Cartella"
 14301,1,"Scheda bloccata"
 14302,1,"Questa scheda è bloccata per impedire la modifica del contenuto visualizzato. Vuoi sbloccare la scheda e aprire la posizione richiesta?"
-15125,1,"Area di lavoro del progetto"
-15126,1,"Uscire dalla radice del progetto e rimuovere la limitazione di navigazione?"
 14303,1,"Estensione (runtime non disponibile)"
 
 [STRINGTABLE 173]
@@ -4498,7 +4497,7 @@ SLGINCOMPLETE,""
 14721,1,"Accesso negato. Copiare questo file come amministratore? In questa modalità non sono supportati i file con flussi di dati alternativi."
 14722,1,"Accesso negato anche con i diritti di amministratore. Le autorizzazioni dell’elemento potrebbero limitare l’accesso; gli elementi inaccessibili sono esclusi dal risultato."
 14723,1,"Accesso negato anche con i diritti di amministratore. Le autorizzazioni della cartella potrebbero limitare l’accesso."
-14724,1,"Il nome della cartella contiene una variabile sconosciuta o incompleta. Controllare l'ortografia e racchiudere ogni variabile tra < e >."
+14724,1,"La directory contiene una variabile sconosciuta o incompleta. Controlla l'ortografia e metti ogni variabile tra < e >."
 14725,1,"Non è stato possibile leggere una variabile oppure contiene caratteri non ammessi in un nome di cartella."
 14726,1,"&Inserisci variabile"
 14727,1,"&Annulla\tCtrl+Z"
@@ -4562,13 +4561,23 @@ SLGINCOMPLETE,""
 15003,1,"%s liberi (aggiornato %s)"
 15004,1,"%s liberi (in cache, aggiornato %s)"
 15005,1,"%s liberi (non aggiornato, aggiornato %s)"
-
-[STRINGTABLE 204]
 15006,1,"Operazione sui file incompleta"
 15007,1,"Un'operazione sui file è stata interrotta.\n\nIn sospeso: %d\nCopie verificate la cui origine è ancora presente: %d\nNon riuscite: %d\n\nSì completa le copie e gli spostamenti interrotti e rimuove le origini delle copie verificate. Un altro file esistente resta al suo posto. Scarta dimentica questa registrazione e lascia tutti i file invariati. Annulla chiede di nuovo all'avvio successivo."
+
+[STRINGTABLE 204]
 15008,1,"La destinazione non corrisponde all'origine. Il file di origine è stato conservato."
 15009,1,"Lo spostamento non è stato completato"
 15010,1,"&Scarta"
 15011,1,"Sottosistema Windows per &Linux"
 15012,1,"Sottosistema Windows per Linux non trovato."
 15013,1,"&Ordine nel menu Cambia unità:"
+
+[STRINGTABLE 205]
+15120,1,"Imposta come area di lavoro del progetto"
+15121,1,"Imposta qui la radice del progetto"
+15122,1,"Limita la navigazione alla radice del progetto"
+15123,1,"Rimuovi la limitazione di navigazione del progetto"
+15124,1,"Cancella area di lavoro del progetto"
+15125,1,"Area di lavoro del progetto"
+15126,1,"Uscire dalla radice del progetto e rimuovere la limitazione di navigazione?"
+

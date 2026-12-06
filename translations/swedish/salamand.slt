@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\swedish\salamand\salamand.atp"
 TEXTVERSION,"5.0 (x64)"
-VERSION,"5,0,0,197"
+VERSION,"5,0,0,198"
 
 [TRANSLATION]
 LANGID,1053
@@ -207,7 +207,7 @@ SLGINCOMPLETE,""
 2,270,57,50,14,1,"Avbryt"
 
 [DIALOG 191]
-255,289,1,"Jämför kataloger"
+273,289,1,"Jämför kataloger"
 1150,9,6,172,8,1,"Först avmarkeras alla namn i båda panelerna."
 1151,9,15,186,8,1,"Filer som endast finns i en panel markeras."
 1152,9,31,116,8,1,"Jämför liknamnade filer efter"
@@ -265,7 +265,7 @@ SLGINCOMPLETE,""
 9,153,43,50,14,1,"Hjälp"
 
 [DIALOG 205]
-255,257,1,""
+269,257,1,""
 209,10,9,207,8,1,""
 210,10,19,208,131,1,""
 362,223,18,23,14,1,""
@@ -870,6 +870,7 @@ SLGINCOMPLETE,""
 616,1,63,169,12,1,"Visa &maximera/återställ-knapp i katalograden"
 617,1,75,156,12,1,"Visa aktiv panels &trädvy"
 618,1,87,156,12,1,"Visa &verktygstips i panel"
+645,161,87,133,12,1,"Visa &miniatyrer i tips"
 1151,1,105,295,86,1," UI-fonter för Salamander och tillägg "
 628,7,117,88,14,1,"&UI-font"
 629,100,117,188,14,1,""
@@ -939,6 +940,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 641]
@@ -957,6 +960,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 660]
@@ -1206,6 +1211,7 @@ SLGINCOMPLETE,""
 1096,103,202,55,12,1,"&Bilder"
 1097,197,202,50,12,1,"&Videor"
 610,9,215,166,12,1,"Som &annan panel (endast i menyn Byt enhet)"
+14529,9,228,270,12,1,"Windows delsystem för &Linux"
 1104,1,250,294,12,1,"&Ordning i menyn Byt enhet:"
 1107,1,264,294,40,1,""
 1155,1,306,91,8,1,"Ändra synligheten för "
@@ -1902,7 +1908,7 @@ SLGINCOMPLETE,""
 2,434,300,80,14,1,"Avbryt"
 
 [DIALOG 8201]
-255,302,1,""
+269,302,1,""
 209,10,9,235,8,1,""
 6261,10,19,235,44,1,""
 1817,10,82,65,8,1,"&Överföring:"
@@ -3551,11 +3557,6 @@ SLGINCOMPLETE,""
 13245,1,"Stäng alla &högerflikar utom denna och standard"
 13246,1,"D&uplicera"
 13247,1,"D&uplicera"
-15120,1,"Ange som projektarbetsyta"
-15121,1,"Ange projektroten här"
-15122,1,"Begränsa navigeringen till projektroten"
-15123,1,"Ta bort projektets navigeringsbegränsning"
-15124,1,"Rensa projektarbetsytan"
 
 [STRINGTABLE 124]
 13248,1,"Återöppna &flik"
@@ -4043,8 +4044,6 @@ SLGINCOMPLETE,""
 14300,1,"Katalog"
 14301,1,"Låst flik"
 14302,1,"Fliken är låst för att förhindra ändring av innehållet som visas i den. Vill du låsa upp fliken och öppna den begärda platsen?"
-15125,1,"Projektarbetsyta"
-15126,1,"Vill du lämna projektroten och ta bort navigeringsbegränsningen?"
 14303,1,"Tillägg (körningsmiljö saknas)"
 
 [STRINGTABLE 173]
@@ -4498,7 +4497,7 @@ SLGINCOMPLETE,""
 14721,1,"Åtkomst nekades. Kopiera filen som administratör? Filer med alternativa dataströmmar stöds inte i detta läge."
 14722,1,"Åtkomst nekades även med administratörsrättigheter. Objektets behörigheter kan begränsa åtkomsten; otillgängliga objekt utesluts från resultatet."
 14723,1,"Åtkomst nekades även med administratörsrättigheter. Mappens behörigheter kan begränsa åtkomsten."
-14724,1,"Mappnamnet innehåller en okänd eller ofullständig variabel. Kontrollera stavningen och omslut varje variabel med < och >."
+14724,1,"Katalognamnet innehåller en okänd eller ofullständig variabel. Kontrollera stavningen; sätt varje variabel i < och >."
 14725,1,"En variabel kunde inte läsas eller innehåller tecken som inte får användas i ett mappnamn."
 14726,1,"&Infoga variabel"
 14727,1,"&Ångra\tCtrl+Z"
@@ -4562,13 +4561,23 @@ SLGINCOMPLETE,""
 15003,1,"%s ledigt (uppd. %s)"
 15004,1,"%s ledigt (cache, uppd. %s)"
 15005,1,"%s ledigt (inakt. uppd. %s)"
-
-[STRINGTABLE 204]
 15006,1,"Ofullständig filåtgärd"
 15007,1,"En filåtgärd avbröts.\n\nVäntar: %d\nKontrollerade kopior vars källa fortfarande finns: %d\nMisslyckades: %d\n\nJa slutför avbrutna kopieringar och flyttningar och tar bort källorna till kontrollerade kopior. En annan befintlig fil lämnas kvar. Glöm bort den här posten och lämna alla filer oförändrade. Avbryt frågar igen vid nästa start."
+
+[STRINGTABLE 204]
 15008,1,"Målet stämmer inte med källan. Källfilen behölls."
 15009,1,"Flytten slutfördes inte"
 15010,1,"&Glöm"
 15011,1,"Windows-undersystem för &Linux"
 15012,1,"Windows-undersystem för Linux hittades inte."
 15013,1,"&Ordning i menyn Byt enhet:"
+
+[STRINGTABLE 205]
+15120,1,"Ange som projektarbetsyta"
+15121,1,"Ange projektroten här"
+15122,1,"Begränsa navigeringen till projektroten"
+15123,1,"Ta bort projektets navigeringsbegränsning"
+15124,1,"Rensa projektarbetsytan"
+15125,1,"Projektarbetsyta"
+15126,1,"Vill du lämna projektroten och ta bort navigeringsbegränsningen?"
+

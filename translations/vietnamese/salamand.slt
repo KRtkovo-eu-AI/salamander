@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\vietnamese\salamand\salamand.atp"
 TEXTVERSION,"5.0 (x64)"
-VERSION,"5,0,0,197"
+VERSION,"5,0,0,198"
 
 [TRANSLATION]
 LANGID,1066
@@ -207,7 +207,7 @@ SLGINCOMPLETE,""
 2,270,57,50,14,1,"Hủy"
 
 [DIALOG 191]
-255,289,1,"So sánh thư mục"
+273,289,1,"So sánh thư mục"
 1150,9,6,208,8,1,"Ban đầu, tất cả tên trong cả hai bảng đều không được chọn."
 1151,9,15,186,8,1,"Các tệp chỉ có trong một bảng sẽ được chọn."
 1152,9,31,116,8,1,"So sánh các tệp trùng tên theo"
@@ -265,7 +265,7 @@ SLGINCOMPLETE,""
 9,153,43,50,14,1,"Trợ giúp"
 
 [DIALOG 205]
-255,257,1,""
+269,257,1,""
 209,10,9,207,8,1,""
 210,10,19,208,131,1,""
 362,223,18,23,14,1,""
@@ -870,6 +870,7 @@ SLGINCOMPLETE,""
 616,1,63,178,12,1,"Hiện nút &phóng to/khôi phục trên dòng Thư mục"
 617,1,75,162,12,1,"Hiện &cây thư mục của bảng đang hoạt động"
 618,1,87,156,12,1,"Hiện &chú giải công cụ cho mục trong bảng"
+645,161,87,133,12,1,"Hiện &ảnh thu nhỏ trên gợi ý"
 1151,1,105,295,86,1," Phông chữ giao diện cho Salamander và plugin "
 628,7,117,88,14,1,"Phông chữ &giao diện"
 629,100,117,188,14,1,""
@@ -939,6 +940,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 641]
@@ -957,6 +960,8 @@ SLGINCOMPLETE,""
 6345,6,170,50,8,1,""
 357,59,168,220,14,1,""
 356,284,168,12,14,1,""
+6348,6,188,80,14,1,""
+6349,89,188,80,14,1,""
 6346,216,188,64,14,1,""
 
 [DIALOG 660]
@@ -1206,6 +1211,7 @@ SLGINCOMPLETE,""
 1096,103,202,55,12,1,"&Ảnh"
 1097,197,202,50,12,1,"&Video"
 610,9,215,183,12,1,"Dưới dạng &bảng còn lại (chỉ trong menu Đổi ổ đĩa)"
+14529,9,228,270,12,1,"Phân hệ Windows cho &Linux"
 1104,1,250,294,12,1,"&Thứ tự trong menu Đổi ổ đĩa:"
 1107,1,264,294,40,1,""
 1155,1,306,126,8,1,"Cách thay đổi khả năng hiển thị của "
@@ -1902,7 +1908,7 @@ SLGINCOMPLETE,""
 2,434,300,80,14,1,"Hủy"
 
 [DIALOG 8201]
-255,302,1,""
+269,302,1,""
 209,10,9,235,8,1,""
 6261,10,19,235,44,1,""
 1817,10,82,65,8,1,"&Chế độ truyền:"
@@ -3551,11 +3557,6 @@ SLGINCOMPLETE,""
 13245,1,"Đóng mọi thẻ bên &phải trừ thẻ này và thẻ mặc định"
 13246,1,"&Nhân đôi thẻ"
 13247,1,"&Nhân đôi thẻ"
-15120,1,"Đặt làm không gian làm việc của dự án"
-15121,1,"Đặt thư mục gốc dự án tại đây"
-15122,1,"Giới hạn điều hướng trong thư mục gốc dự án"
-15123,1,"Bỏ giới hạn điều hướng của dự án"
-15124,1,"Xóa không gian làm việc của dự án"
 
 [STRINGTABLE 124]
 13248,1,"Mở lại &thẻ đã đóng"
@@ -4043,8 +4044,6 @@ SLGINCOMPLETE,""
 14300,1,"Thư mục"
 14301,1,"Thẻ đã khóa"
 14302,1,"Thẻ này đã bị khóa để tránh thay đổi nội dung đang hiển thị. Bạn có muốn mở khóa thẻ và mở vị trí được yêu cầu không?"
-15125,1,"Không gian làm việc của dự án"
-15126,1,"Rời khỏi thư mục gốc dự án và bỏ giới hạn điều hướng?"
 14303,1,"Phần mở rộng (không có runtime)"
 
 [STRINGTABLE 173]
@@ -4498,7 +4497,7 @@ SLGINCOMPLETE,""
 14721,1,"Truy cập bị từ chối. Sao chép tệp này với quyền quản trị viên? Chế độ này không hỗ trợ tệp có luồng dữ liệu thay thế."
 14722,1,"Truy cập vẫn bị từ chối ngay cả với quyền quản trị viên. Quyền của mục có thể hạn chế truy cập; các mục không thể truy cập bị loại khỏi kết quả."
 14723,1,"Truy cập vẫn bị từ chối ngay cả với quyền quản trị viên. Quyền của thư mục có thể hạn chế truy cập."
-14724,1,"Tên thư mục chứa biến chưa biết hoặc chưa hoàn chỉnh. Hãy kiểm tra cách viết và đặt mỗi biến giữa < và >."
+14724,1,"Tên thư mục chứa một biến không xác định hoặc không đầy đủ. Kiểm tra chính tả và đặt mỗi biến trong < và >."
 14725,1,"Không đọc được một biến hoặc biến chứa ký tự không dùng được trong tên thư mục."
 14726,1,"&Chèn biến"
 14727,1,"&Hoàn tác\tCtrl+Z"
@@ -4562,13 +4561,23 @@ SLGINCOMPLETE,""
 15003,1,"Còn trống %s (cập nhật lúc %s)"
 15004,1,"Còn trống %s (trong bộ nhớ đệm, cập nhật lúc %s)"
 15005,1,"Còn trống %s (chưa cập nhật, cập nhật lúc %s)"
-
-[STRINGTABLE 204]
 15006,1,"Thao tác tệp chưa hoàn tất"
 15007,1,"Một thao tác tệp đã bị gián đoạn.\n\nĐang chờ: %d\nBản sao đã kiểm tra và tệp nguồn vẫn còn: %d\nThất bại: %d\n\nCó hoàn tất các bản sao và lần di chuyển bị gián đoạn và xóa nguồn của các bản sao đã kiểm tra. Một tệp khác đang tồn tại được giữ nguyên. Bỏ quên bản ghi này và giữ mọi tệp không đổi. Hủy hỏi lại ở lần khởi động sau."
+
+[STRINGTABLE 204]
 15008,1,"Đích không khớp với nguồn. Tệp nguồn được giữ lại."
 15009,1,"Việc di chuyển chưa hoàn tất"
 15010,1,"&Bỏ"
 15011,1,"Hệ thống con Windows dành cho &Linux"
 15012,1,"Không tìm thấy Hệ thống con Windows dành cho Linux."
 15013,1,"&Thứ tự trong menu Đổi ổ đĩa:"
+
+[STRINGTABLE 205]
+15120,1,"Đặt làm không gian làm việc của dự án"
+15121,1,"Đặt thư mục gốc dự án tại đây"
+15122,1,"Giới hạn điều hướng trong thư mục gốc dự án"
+15123,1,"Bỏ giới hạn điều hướng của dự án"
+15124,1,"Xóa không gian làm việc của dự án"
+15125,1,"Không gian làm việc của dự án"
+15126,1,"Rời khỏi thư mục gốc dự án và bỏ giới hạn điều hướng?"
+
