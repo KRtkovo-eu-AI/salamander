@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-06 | Require the runtime notice to follow startup reveal. | Prevent the modal notice from pumping updater results while the main window is hidden. | https://github.com/KRtkovo-eu-AI/salamander/issues/943 | GPT-6 |
 # | 2026-12-02 | Expect the WSL row inside Additional items. | The Change Drive page grew for the subsystem checkbox and the order list. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 # | 2026-12-02 | Require a disabled icon-overlay list to ignore hover. | The dimmed list was still lighting the row under the pointer. | | Grok 4.7 |
 # | 2026-12-02 | Require Tree View icons from GetFileIcon. | DPI refresh must not copy the process-wide shell image list. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -869,6 +870,14 @@ def main() -> int:
     final_redraw = finish_body.group(0).find("RedrawWindow(HWindow")
     final_uncloak = finish_body.group(0).find("DarkModeSetWindowCloaked(HWindow, false)")
     splash_close = finish_body.group(0).find("SplashScreenCloseIfExist();")
+    runtime_notice = finish_body.group(0).find("SalamanderShowUnavailableExtensionRuntimes(")
+    if (
+        splash_close < 0
+        or runtime_notice <= splash_close
+        or "SalamanderShowUnavailableExtensionRuntimes(" in plugins2
+    ):
+        print("the missing-runtime notice must open only after the startup window is published")
+        return 1
     post_uncloak = finish_body.group(0)[final_uncloak:]
     if (
         final_refresh < 0
