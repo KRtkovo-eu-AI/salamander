@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-06 | Show missing-runtime notices after startup reveal. | Give startup notices a visible owner and keep them from holding up the first frame. | https://github.com/KRtkovo-eu-AI/salamander/issues/943 | GPT-6 |
 // | 2026-12-05 | Persist the custom panel tab-button height. | Preserve the user’s DPI-independent tab height across restarts. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Persist panel tooltip thumbnails with the active configuration. | Keep the optional preview preference across restarts and configuration switches. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Persist the Change Drive block order. | Plugin items, Hot Paths, and WSL keep the arrangement chosen in Configuration. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
@@ -7109,5 +7110,9 @@ void CMainWindow::FinishStartupWindowReveal()
     }
 
     SplashScreenCloseIfExist();
+    // The notice pumps messages, including automatic updater results.
+    // Open it only after publishing the main window.
+    SalamanderShowUnavailableExtensionRuntimes(
+        IsWindowVisible(HWindow) && !IsIconic(HWindow) ? HWindow : NULL, NULL);
     PostMessage(HWindow, WM_USER_OPERATIONRECOVERY, 0, 0);
 }

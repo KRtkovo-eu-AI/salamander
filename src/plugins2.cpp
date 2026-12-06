@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-06 | Move missing-runtime notices out of plugin loading. | The notice could hold open an updater dialog before the application window was visible. | https://github.com/KRtkovo-eu-AI/salamander/issues/943 | GPT-6 |
 // | 2026-12-02 | Share the Last Command label with another menu. | Extensions mirrors the Plugins item, including its shortcut. | | Grok 4.7 |
 // | 2026-11-28 | Restore native updater workers when global unload is aborted. | Preserve process-close preflight and allow retry after a plugin refuses shutdown. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-10 | Stop classifying Encrypt as unsupported on x64 by path. | Allow a working x64 Encrypt plug-in to reach normal DLL loading while retaining the WinSCP exception. | | GPT-6 (Codex) |
@@ -4296,9 +4297,6 @@ void CPlugins::HandleLoadOnStartFlag(HWND parent)
         DestroyWindow(startupProgress.HWindow);
         SetCursor(oldCursor);
     }
-    SalamanderShowUnavailableExtensionRuntimes(
-        parent != NULL ? parent : (MainWindow != NULL ? MainWindow->HWindow : NULL),
-        NULL);
 }
 
 void CPlugins::GetCmdAndUnloadMarkedPlugins(HWND parent, int* cmd, CPluginData** data)
