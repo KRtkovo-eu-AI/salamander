@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-07 | Fail scans when the checksum provider returns invalid results. | A provider failure must not look like a successful empty duplicate search. | | OpenAI GPT-6 Luna Pro |
+# | 2026-12-07 | Apply stored hash selections with a hidden SHA-256 recovery index. | Configurable scan digests must remain compatible with protected-file recovery. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Keep all scan state in Salamatrix storage. | Temp workspace files could disappear between async actions and left scan data outside the extension store. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-03 | Stream directory listing in bounded batches and throttle progress polling. | Large directories retained every entry and triggered per-file UI updates while totals were unknown. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Compare full-file SHA-256 and SHA-512 in one read pass. | Avoid edge sampling and repeated reads while rejecting same-size non-matches. | | openrouter/openai/gpt-6-luna-pro |
@@ -211,7 +213,9 @@ function Remove-RecoveryCatalog {
 }
 
 function Write-RecoveryFiles {
-    param($FirstSizes, $SecondSizes, $FirstHashes, $SecondHashes, $SizeByHash)
+    param(
+        $FirstSizes, $SecondSizes, $FirstHashes, $SecondHashes, $SizeByHash,
+        $HashByKey, $Sha256ByKey)
     Write-OmittedDocument
     if ((Test-ScanCancelled) -or
         ($script:DeniedDirectories.Count -eq 0 -and $script:DeniedFiles.Count -eq 0)) {
@@ -224,16 +228,18 @@ function Write-RecoveryFiles {
     foreach ($table in @($FirstHashes, $SecondHashes)) {
         if ($null -eq $table) { continue }
         foreach ($entry in $table.GetEnumerator()) {
-            $hash = [string]$entry.Key
+            $identity = [string]$entry.Key
+            $hash = [string]$HashByKey[$identity]
+            $sha256 = [string]$Sha256ByKey[$identity]
             $size = [int64]0
-            if ($null -ne $SizeByHash -and $SizeByHash.ContainsKey($hash)) {
-                $size = [int64]$SizeByHash[$hash]
+            if ($null -ne $SizeByHash -and $SizeByHash.ContainsKey($identity)) {
+                $size = [int64]$SizeByHash[$identity]
             }
             foreach ($path in $entry.Value) {
                 if (-not $hashed.Add([string]$path)) { continue }
                 $lines.Add(
                     '{"hash":' + ($hash | ConvertTo-Json -Compress) +
-                    ',"sha256":' + ((Get-PrimaryContentHash $hash) | ConvertTo-Json -Compress) +
+                    ',"sha256":' + ($sha256 | ConvertTo-Json -Compress) +
                     ',"size":' + $size.ToString([Globalization.CultureInfo]::InvariantCulture) +
                     ',"path":' + (([string]$path) | ConvertTo-Json -Compress) + '}')
             }
@@ -292,27 +298,112 @@ function Wait-IfScanPaused {
     }
 }
 
+function Get-ScanHashAlgorithms {
+    $default = @('SHA256', 'SHA512')
+    $stored = ''
+    try { $stored = [string]$script:Storage.Get('hash.algorithms', '') } catch {}
+    if ([string]::IsNullOrWhiteSpace($stored)) { return $default }
+
+    $requested = @($stored.Split(','))
+    if ($requested.Count -lt 1 -or $requested.Count -gt 2) { return $default }
+    $requestedNames = [System.Collections.Generic.HashSet[string]]::new(
+        [StringComparer]::OrdinalIgnoreCase)
+    $supported = @('CRC32', 'MD5', 'SHA1', 'SHA256', 'SHA512')
+    foreach ($name in $requested) {
+        $trimmed = ([string]$name).Trim()
+        if ([string]::IsNullOrWhiteSpace($trimmed) -or
+            -not $requestedNames.Add($trimmed) -or
+            $supported -notcontains $trimmed.ToUpperInvariant()) {
+            return $default
+        }
+    }
+    $selected = New-Object System.Collections.Generic.List[string]
+    foreach ($algorithm in $supported) {
+        if ($requestedNames.Contains($algorithm)) { $selected.Add($algorithm) }
+    }
+    if ($selected.Count -lt 1 -or $selected.Count -gt 2) { return $default }
+    return $selected.ToArray()
+}
+
+function Initialize-Crc32Type {
+    if ($null -ne ('SameFilesCrc32' -as [type])) { return }
+    $source = @'
+using System;
+using System.Globalization;
+
+public sealed class SameFilesCrc32
+{
+    private static readonly uint[] Table = CreateTable();
+    private uint value;
+
+    private static uint[] CreateTable()
+    {
+        uint[] table = new uint[256];
+        for (int index = 0; index < table.Length; ++index)
+        {
+            uint item = (uint)index;
+            for (int bit = 0; bit < 8; ++bit)
+                item = (item & 1) != 0 ? (item >> 1) ^ 0xEDB88320u : item >> 1;
+            table[index] = item;
+        }
+        return table;
+    }
+
+    public void Initialize() { value = 0xFFFFFFFFu; }
+
+    public void Append(byte[] buffer, int offset, int count)
+    {
+        int end = offset + count;
+        for (int index = offset; index < end; ++index)
+            value = (value >> 8) ^ Table[(value ^ buffer[index]) & 0xFF];
+    }
+
+    public string GetHashHex()
+    {
+        return (value ^ 0xFFFFFFFFu).ToString("X8", CultureInfo.InvariantCulture);
+    }
+}
+'@
+    Add-Type -TypeDefinition $source -Language CSharp -ErrorAction Stop
+}
+
 function Initialize-ContentHash {
-    if ($null -eq $script:Sha256Algorithm) {
-        $script:Sha256Algorithm = [Security.Cryptography.SHA256]::Create()
-    }
-    if ($null -eq $script:Sha512Algorithm) {
-        $script:Sha512Algorithm = [Security.Cryptography.SHA512]::Create()
-    }
     if ($null -eq $script:HashBuffer -or $script:HashBuffer.Length -lt 1048576) {
         $script:HashBuffer = New-Object byte[] 1048576
+    }
+    if ($null -eq $script:Hashers) { $script:Hashers = @{} }
+    foreach ($algorithm in $script:HashingAlgorithms) {
+        if ($algorithm -eq 'CRC32') {
+            Initialize-Crc32Type
+            if ($null -eq $script:Crc32Algorithm) {
+                $script:Crc32Algorithm = New-Object SameFilesCrc32
+            }
+            $script:Crc32Algorithm.Initialize()
+            continue
+        }
+        if (-not $script:Hashers.ContainsKey($algorithm)) {
+            $hasher = $null
+            switch ($algorithm) {
+                'MD5' { $hasher = [Security.Cryptography.MD5]::Create() }
+                'SHA1' { $hasher = [Security.Cryptography.SHA1]::Create() }
+                'SHA256' { $hasher = [Security.Cryptography.SHA256]::Create() }
+                'SHA512' { $hasher = [Security.Cryptography.SHA512]::Create() }
+            }
+            if ($null -eq $hasher) { throw ('Unsupported hash algorithm: ' + $algorithm) }
+            $script:Hashers[$algorithm] = $hasher
+        }
+        $script:Hashers[$algorithm].Initialize()
     }
 }
 
 function Close-ContentHash {
-    if ($null -ne $script:Sha256Algorithm) {
-        $script:Sha256Algorithm.Dispose()
-        $script:Sha256Algorithm = $null
+    if ($null -ne $script:Hashers) {
+        foreach ($hasher in $script:Hashers.Values) {
+            if ($null -ne $hasher) { $hasher.Dispose() }
+        }
+        $script:Hashers = $null
     }
-    if ($null -ne $script:Sha512Algorithm) {
-        $script:Sha512Algorithm.Dispose()
-        $script:Sha512Algorithm = $null
-    }
+    $script:Crc32Algorithm = $null
     $script:HashBuffer = $null
 }
 
@@ -592,7 +683,7 @@ function Write-DuplicateGroups {
             $paths.Add(($path | ConvertTo-Json -Compress))
         }
         $hashJson = $group.hash | ConvertTo-Json -Compress
-        $sha256Json = (Get-PrimaryContentHash ([string]$group.hash)) | ConvertTo-Json -Compress
+        $sha256Json = ([string]$group.sha256) | ConvertTo-Json -Compress
         $sizeText = ([int64]$group.size).ToString(
             [Globalization.CultureInfo]::InvariantCulture)
         $items.Add('{"hash":' + $hashJson + ',"sha256":' + $sha256Json + ',"size":' + $sizeText +
@@ -604,7 +695,7 @@ function Write-DuplicateGroups {
 }
 
 function Add-ResultGroup {
-    param([string]$Hash, [int64]$Size, $Paths)
+    param([string]$Hash, [string]$Sha256, [int64]$Size, $Paths)
     $sorted = New-Object System.Collections.Generic.List[string]
     foreach ($path in $Paths) {
         Wait-IfScanPaused
@@ -616,6 +707,7 @@ function Add-ResultGroup {
     $sorted.Sort([StringComparer]::OrdinalIgnoreCase)
     $script:Groups.Add(@{
         hash = [string]$Hash
+        sha256 = [string]$Sha256
         size = $Size
         paths = $sorted.ToArray()
     })
@@ -627,13 +719,6 @@ function ConvertTo-HashText {
     return ([BitConverter]::ToString($Hash)).Replace('-', '')
 }
 
-function Get-PrimaryContentHash {
-    param([string]$Hash)
-    $separator = $Hash.IndexOf(':')
-    if ($separator -gt 0) { return $Hash.Substring(0, $separator) }
-    return $Hash
-}
-
 function Get-ContentHashes {
     param([string]$Path, [int64]$Length)
     $script:CurrentPath = $Path
@@ -641,6 +726,7 @@ function Get-ContentHashes {
     $script:FileDone = [int64]0
 
     if ($null -ne $script:HashProvider) {
+        $script:HashProviderFailure = ''
         $provided = $null
         try {
             $provided = & $script:HashProvider $Path $Length `
@@ -648,6 +734,10 @@ function Get-ContentHashes {
                 ([string]$script:ScanRoot)
         } catch {
             $script:LastIoKind = Get-IoKind $_
+            if ($script:LastIoKind -eq 'other') {
+                $script:LastIoKind = 'provider_error'
+                $script:HashProviderFailure = [string]$_.Exception.Message
+            }
             return $null
         }
         $provider = [string](Get-ScanProperty $provided 'provider')
@@ -656,6 +746,12 @@ function Get-ContentHashes {
             try { $errorCode = [int](Get-ScanProperty $provided 'error') } catch { $errorCode = 0 }
             if ($errorCode -ne 0) {
                 $script:LastIoKind = Get-ScanIoKindFromCode $errorCode
+                if ($script:LastIoKind -eq 'other') {
+                    $script:LastIoKind = 'provider_error'
+                    $script:HashProviderFailure =
+                        'The checksum provider returned error code ' + $errorCode.ToString(
+                            [Globalization.CultureInfo]::InvariantCulture) + '.'
+                }
                 return $null
             }
             $actualLength = [int64]0
@@ -664,15 +760,44 @@ function Get-ContentHashes {
                 $script:LastIoKind = 'changed'
                 return $null
             }
+            $providedHashes = Get-ScanProperty $provided 'hashes'
             $sha256 = [string](Get-ScanProperty $provided 'sha256')
-            $sha512 = [string](Get-ScanProperty $provided 'sha512')
-            if ($sha256 -notmatch '^[0-9A-Fa-f]{64}$' -or
-                $sha512 -notmatch '^[0-9A-Fa-f]{128}$') {
-                $script:LastIoKind = 'other'
+            if ([string]::IsNullOrWhiteSpace($sha256)) {
+                $sha256 = [string](Get-ScanProperty $providedHashes 'SHA256')
+            }
+            if ($sha256 -notmatch '^[0-9A-Fa-f]{64}$') {
+                $script:LastIoKind = 'provider_error'
+                $script:HashProviderFailure = 'The checksum provider omitted a valid SHA-256 digest.'
                 return $null
             }
+            $selectedHashes = New-Object System.Collections.Generic.List[string]
+            foreach ($algorithm in $script:HashAlgorithms) {
+                $digest = [string](Get-ScanProperty $providedHashes $algorithm)
+                if ([string]::IsNullOrWhiteSpace($digest)) {
+                    $digest = [string](Get-ScanProperty $provided $algorithm.ToLowerInvariant())
+                }
+                $expectedLength = switch ($algorithm) {
+                    'CRC32' { 8 }
+                    'MD5' { 32 }
+                    'SHA1' { 40 }
+                    'SHA256' { 64 }
+                    'SHA512' { 128 }
+                    default { 0 }
+                }
+                if ($expectedLength -le 0 -or
+                    $digest -notmatch ('^[0-9A-Fa-f]{' + $expectedLength + '}$')) {
+                    $script:LastIoKind = 'provider_error'
+                    $script:HashProviderFailure = 'The checksum provider omitted a valid ' +
+                        $algorithm + ' digest.'
+                    return $null
+                }
+                $selectedHashes.Add($digest.ToUpperInvariant())
+            }
             $script:FileDone = [int64]$Length
-            return $sha256.ToUpperInvariant() + ':' + $sha512.ToUpperInvariant()
+            return [pscustomobject]@{
+                hash = [string]::Join(':', $selectedHashes.ToArray())
+                sha256 = $sha256.ToUpperInvariant()
+            }
         }
         if ([string](Get-ScanProperty $provided 'code') -eq 'permission_denied') {
             $script:LastIoKind = 'denied'
@@ -684,10 +809,6 @@ function Get-ContentHashes {
     }
 
     Initialize-ContentHash
-    $sha256 = $script:Sha256Algorithm
-    $sha512 = $script:Sha512Algorithm
-    $sha256.Initialize()
-    $sha512.Initialize()
     $stream = $null
     try {
         $stream = New-Object IO.FileStream(
@@ -710,8 +831,14 @@ function Get-ContentHashes {
             if ([int64]$want -gt $remaining) { $want = [int]$remaining }
             $read = $stream.Read($buffer, 0, $want)
             if ($read -le 0) { break }
-            [void]$sha256.TransformBlock($buffer, 0, $read, $buffer, 0)
-            [void]$sha512.TransformBlock($buffer, 0, $read, $buffer, 0)
+            foreach ($algorithm in $script:HashingAlgorithms) {
+                if ($algorithm -eq 'CRC32') {
+                    $script:Crc32Algorithm.Append($buffer, 0, $read)
+                } else {
+                    [void]$script:Hashers[$algorithm].TransformBlock(
+                        $buffer, 0, $read, $buffer, 0)
+                }
+            }
             $script:FileDone += [int64]$read
             $remaining -= [int64]$read
             Update-ScanProgress 'hashing' $false
@@ -720,10 +847,25 @@ function Get-ContentHashes {
             $script:LastIoKind = 'changed'
             return $null
         }
-        [void]$sha256.TransformFinalBlock($buffer, 0, 0)
-        [void]$sha512.TransformFinalBlock($buffer, 0, 0)
-        return (ConvertTo-HashText $sha256.Hash) + ':' +
-            (ConvertTo-HashText $sha512.Hash)
+        $finalBlock = New-Object byte[] 0
+        $digests = @{}
+        foreach ($algorithm in $script:HashingAlgorithms) {
+            if ($algorithm -eq 'CRC32') {
+                $digests[$algorithm] = [string]$script:Crc32Algorithm.GetHashHex()
+            } else {
+                $hasher = $script:Hashers[$algorithm]
+                [void]$hasher.TransformFinalBlock($finalBlock, 0, 0)
+                $digests[$algorithm] = ConvertTo-HashText $hasher.Hash
+            }
+        }
+        $selectedHashes = New-Object System.Collections.Generic.List[string]
+        foreach ($algorithm in $script:HashAlgorithms) {
+            $selectedHashes.Add([string]$digests[$algorithm])
+        }
+        return [pscustomobject]@{
+            hash = [string]::Join(':', $selectedHashes.ToArray())
+            sha256 = [string]$digests['SHA256']
+        }
     } catch {
         $script:LastIoKind = Get-IoKind $_
         return $null
@@ -962,10 +1104,17 @@ function Add-HashFailure {
     param([string]$Path)
     if ($script:LastIoKind -eq 'denied') { Add-OmittedPath $script:DeniedFiles $Path }
     elseif ($script:LastIoKind -eq 'locked') { Add-OmittedPath $script:LockedFiles $Path }
+    elseif ($script:LastIoKind -eq 'provider_error') {
+        $detail = [string]$script:HashProviderFailure
+        if ([string]::IsNullOrWhiteSpace($detail)) {
+            $detail = 'The checksum provider returned an invalid result.'
+        }
+        throw $detail
+    }
 }
 
 function Add-ContentHashes {
-    param($BySize, $OtherSizes, $ByHash, $SizeByHash)
+    param($BySize, $OtherSizes, $ByHash, $SizeByHash, $HashByKey, $Sha256ByKey)
     foreach ($bucket in $BySize.GetEnumerator()) {
         if (Test-ScanCancelled) { return }
         $paths = $bucket.Value
@@ -984,17 +1133,29 @@ function Add-ContentHashes {
             Wait-IfScanPaused
             if (Test-ScanCancelled) { return }
             $script:LastIoKind = ''
-            $hash = $null
-            try { $hash = Get-ContentHashes ([string]$path) $size }
-            catch { $script:LastIoKind = Get-IoKind $_; $hash = $null }
+            $hashResult = $null
+            try { $hashResult = Get-ContentHashes ([string]$path) $size }
+            catch { $script:LastIoKind = Get-IoKind $_; $hashResult = $null }
             if (Test-ScanCancelled) { return }
-            if ([string]::IsNullOrWhiteSpace($hash)) {
+            if ($null -eq $hashResult) {
                 Add-HashFailure ([string]$path)
                 Add-FinishedFile
                 continue
             }
-            Add-HashGroup $ByHash $hash ([string]$path)
-            if (-not $SizeByHash.ContainsKey($hash)) { $SizeByHash[$hash] = $size }
+            $hash = [string](Get-ScanProperty $hashResult 'hash')
+            $sha256 = [string](Get-ScanProperty $hashResult 'sha256')
+            if ([string]::IsNullOrWhiteSpace($hash) -or
+                $sha256 -notmatch '^[0-9A-Fa-f]{64}$') {
+                $script:LastIoKind = 'other'
+                Add-HashFailure ([string]$path)
+                Add-FinishedFile
+                continue
+            }
+            $identity = $hash + '|' + $sha256.ToUpperInvariant()
+            Add-HashGroup $ByHash $identity ([string]$path)
+            if (-not $SizeByHash.ContainsKey($identity)) { $SizeByHash[$identity] = $size }
+            $HashByKey[$identity] = $hash
+            $Sha256ByKey[$identity] = $sha256.ToUpperInvariant()
             Add-FinishedFile
         }
     }
@@ -1043,6 +1204,15 @@ function Invoke-DuplicateScan {
     $script:ScanRoot = if ($roots.Count -ge 2) {
         [string]$roots[0] + ' | ' + [string]$roots[1]
     } else { [string]$roots[0] }
+    $script:HashAlgorithms = Get-ScanHashAlgorithms
+    $hashingAlgorithms = New-Object System.Collections.Generic.List[string]
+    foreach ($algorithm in $script:HashAlgorithms) {
+        if (-not $hashingAlgorithms.Contains([string]$algorithm)) {
+            $hashingAlgorithms.Add([string]$algorithm)
+        }
+    }
+    if (-not $hashingAlgorithms.Contains('SHA256')) { $hashingAlgorithms.Add('SHA256') }
+    $script:HashingAlgorithms = $hashingAlgorithms.ToArray()
     $script:Listed = [int64]0
     $script:Scanned = [int64]0
     $script:Total = [int64]0
@@ -1071,7 +1241,7 @@ function Invoke-DuplicateScan {
         Add-TreeFiles ([string]$roots[1]) $secondSizes
     }
     if (Test-ScanCancelled) {
-        Write-RecoveryFiles $firstSizes $secondSizes $null $null @{}
+        Write-RecoveryFiles $firstSizes $secondSizes $null $null @{} @{} @{}
         Write-DuplicateGroups
         Write-ScanStatus 'cancelled' 'cancelled' $script:Listed $script:Listed ''
         return
@@ -1098,11 +1268,13 @@ function Invoke-DuplicateScan {
     if ($null -eq $script:HashProvider) { Initialize-ContentHash }
     $firstHashes = New-Object 'System.Collections.Generic.Dictionary[string,System.Collections.Generic.List[string]]'
     $sizeByHash = @{}
-    Add-ContentHashes $firstSizes $secondSizes $firstHashes $sizeByHash
+    $hashByKey = @{}
+    $sha256ByKey = @{}
+    Add-ContentHashes $firstSizes $secondSizes $firstHashes $sizeByHash $hashByKey $sha256ByKey
     $secondHashes = $null
     if ($null -ne $secondSizes -and -not (Test-ScanCancelled)) {
         $secondHashes = New-Object 'System.Collections.Generic.Dictionary[string,System.Collections.Generic.List[string]]'
-        Add-ContentHashes $secondSizes $firstSizes $secondHashes $sizeByHash
+        Add-ContentHashes $secondSizes $firstSizes $secondHashes $sizeByHash $hashByKey $sha256ByKey
     }
     if (-not (Test-ScanCancelled)) {
         $script:MatchingDone = [int64]0
@@ -1116,7 +1288,8 @@ function Invoke-DuplicateScan {
             if (Test-ScanCancelled) { break }
             if ($null -eq $secondHashes) {
                 if ($sameHash.Value.Count -ge 2) {
-                    [void](Add-ResultGroup ([string]$sameHash.Key) `
+                    [void](Add-ResultGroup ([string]$hashByKey[$sameHash.Key]) `
+                        ([string]$sha256ByKey[$sameHash.Key]) `
                         ([int64]$sizeByHash[$sameHash.Key]) $sameHash.Value)
                 }
             } elseif ($secondHashes.ContainsKey($sameHash.Key)) {
@@ -1135,7 +1308,8 @@ function Invoke-DuplicateScan {
                     if ($seen.Add([string]$path)) { $paths.Add([string]$path) }
                 }
                 if (Test-ScanCancelled) { break }
-                [void](Add-ResultGroup ([string]$sameHash.Key) `
+                [void](Add-ResultGroup ([string]$hashByKey[$sameHash.Key]) `
+                    ([string]$sha256ByKey[$sameHash.Key]) `
                     ([int64]$sizeByHash[$sameHash.Key]) $paths)
             }
             if (Test-ScanCancelled) { break }
@@ -1144,7 +1318,8 @@ function Invoke-DuplicateScan {
         }
     }
 
-    Write-RecoveryFiles $firstSizes $secondSizes $firstHashes $secondHashes $sizeByHash
+    Write-RecoveryFiles $firstSizes $secondSizes $firstHashes $secondHashes `
+        $sizeByHash $hashByKey $sha256ByKey
     Write-DuplicateGroups
     if (Test-ScanCancelled) {
         Write-ScanStatus 'cancelled' 'cancelled' $script:Scanned $script:Total ''
@@ -1188,8 +1363,11 @@ $script:ComparingProgressText = if ([string]::IsNullOrWhiteSpace($ComparingProgr
 } else { $ComparingProgressText }
 $script:MatchingDone = [int64]0
 $script:MatchingTotal = [int64]0
-$script:Sha256Algorithm = $null
-$script:Sha512Algorithm = $null
+$script:HashAlgorithms = @()
+$script:HashingAlgorithms = @()
+$script:Hashers = @{}
+$script:HashProviderFailure = ''
+$script:Crc32Algorithm = $null
 $script:HashBuffer = $null
 $script:FinderReady = $false
 $script:FinderNative = $false

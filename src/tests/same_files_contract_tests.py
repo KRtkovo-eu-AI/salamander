@@ -1,6 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-07 | Exercise reusable Checksum session file-path dispatch. | A skipped path parse made scans fail without reading content or finding duplicates. | | OpenAI GPT-6 Luna Pro |
+# | 2026-12-07 | Exercise native checkbox selection limits. | Configuration must keep OK and the remaining choices consistent with the 1-2 algorithm bound. | | OpenAI GPT-6 Luna Pro |
+# | 2026-12-07 | Cover configurable scan hashes and Plugin Manager configuration. | Selected digests must reach the scanner while recovery keeps its SHA-256 key. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-05 | Require scan refresh after the queued action returns. | The immediate refresh completed before final scan results were readable. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-05 | Cover Same Files auto-refresh, conditional cancellation, and reset. | Results should load without re-entering the FS, and panel actions must follow search state. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-05 | Match Release staging to the PowerShell runtime. | Same Files uses the PowerShell extension runtime, not the Automation plugin path. | | openrouter/openai/gpt-6-luna-pro |
@@ -25,6 +28,7 @@ import hashlib
 import json
 import subprocess
 import tempfile
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,6 +39,8 @@ STRINGS = (
     "ok", "cancel", "needFolder", "sameFolder",
     "protectedRead", "protectedSkipped", "lockedFiles",
     "listingOperation", "hashOperation", "matchingOperation",
+    "hashConfigHint", "hashEngine", "checksumEngine", "scriptEngine",
+    "hashConfigSaveFailed",
 )
 
 
@@ -103,6 +109,10 @@ def require_storage_only_scan(main_script, scan_script):
 def main():
     manifest = json.loads((EXTENSION / "extension.json").read_text(encoding="utf-8"))
     capabilities = manifest["capabilities"]
+    if manifest.get("configurationHandler") != "configureHashes":
+        fail("Plugin Manager must invoke the Same Files hash configuration handler")
+    if "ui.dialogs" not in capabilities:
+        fail("hash configuration must use the Salamatrix dialog capability")
     if "panels.read" not in capabilities:
         fail("Same Files cannot read the other panel without panels.read")
     file_system = manifest["fileSystems"][0]
@@ -134,6 +144,45 @@ def main():
     require(main_script, "function Get-OtherDiskFolder", "Scan other panel must resolve a disk folder")
     require(main_script, "StartsWith('note~')", "the prompt row must not open Explorer")
     require(main_script, "function Read-SearchFolders", "one dialog collects one or two folders")
+    require(main_script, "function Show-HashConfiguration",
+            "the Plugin Manager handler must show hash settings in Salamatrix UI")
+    require(main_script, "$Salamander.ui.Dialog(",
+            "hash settings must use a Salamatrix dialog")
+    configuration_dialog = function_source(main_script, "Show-HashConfiguration")
+    require(configuration_dialog,
+            "$dialog.SetCheckboxSelection($controlIds.ToArray(), 'ok', 1, 2)",
+            "the native dialog must enforce the minimum and maximum before it is shown")
+    require(configuration_dialog,
+            "if ($chosen.Count -lt 1 -or $chosen.Count -gt 2)",
+            "the handler must retain a defensive selection check before saving")
+    if "while ($true)" in configuration_dialog:
+        fail("the configuration dialog must not rely on a retry after invalid selection")
+    worker_script = (ROOT / "src" / "plugins" / "powershellruntime" / "runtime" /
+                     "salamatrix_worker.ps1").read_text(encoding="utf-8")
+    require(worker_script, "salamander.ui.dialog.checkboxSelection",
+            "the PowerShell dialog facade must expose native checkbox selection groups")
+    package_host = (ROOT / "src" / "plugins" / "salamatrix" /
+                    "salamatrix_packages.cpp").read_text(encoding="utf-8")
+    require(package_host, 'method == "salamander.ui.dialog.checkboxSelection"',
+            "the host must configure selection groups before opening the native dialog")
+    require(package_host, "RuntimeDialogApplyCheckboxSelections(binding)",
+            "native checkbox changes must update the group without a nested worker RPC")
+    require(package_host, "std::vector<int> ChecksumHasherAlgorithms;",
+            "the checksum session must retain its complete requested algorithm list")
+    require(package_host, "package->ChecksumHasherAlgorithms = algorithms;",
+            "CreateHasher must remember the algorithms used to initialize the session")
+    require(package_host, "algorithms = package->ChecksumHasherAlgorithms;",
+            "HashFileWithSession must serialize every digest configured for its session")
+    if ('if (method == "salamander.checksum.hashFileWithSession")' not in package_host or
+            '}\n        if (!Runtime::Protocol::Json::FindStringMember(\n'
+            '                payloadJson, "path", &pathUtf8)' not in package_host):
+        fail("Checksum session dispatch must parse and pass the requested file path")
+    require(main_script, "hash.algorithms",
+            "selected hash algorithms must be persisted in Salamatrix storage")
+    require(main_script, "function Get-SameFilesHashEngine",
+            "configuration must detect whether the Checksum plugin is active")
+    require(main_script, "if ($handler -eq 'configureHashes')",
+            "the manifest configuration handler must dispatch to the dialog")
     if "System.Windows.Forms" in main_script or "PickFolder(" in main_script:
         fail("Same Files must use the Salamatrix dialog instead of a private or single-folder picker")
     require(main_script, "OperationProgress",
@@ -146,8 +195,12 @@ def main():
             "a missing progress bridge must fail instead of starting an uninterruptible scan")
     if "Request-SameFilesRefresh" in wait_for_scan:
         fail("scan result refresh must happen after the queued action returns")
-    require(main_script, "$checksumApi.HashFile",
-            "Same Files must use the Salamatrix Checksum capability for candidate hashes")
+    require(main_script, "$checksumApi.CreateHasher",
+            "Same Files must create one Checksum session for its selected algorithms")
+    require(main_script, "$checksumApi.HashFileWithSession",
+            "candidate hashes must use the reusable Checksum session")
+    require(main_script, "$checksumApi.DestroyHasher",
+            "the Checksum session must be released after the scan")
     require(main_script, "$hashProvider = {",
             "Same Files must pass the checksum provider into its scanner")
     require(main_script, "Storage = Get-ExtensionStorage",
@@ -183,6 +236,23 @@ def main():
                            "salamatrix_packages.cpp").read_text(encoding="utf-8-sig")
     manifest_parser = (ROOT / "src" / "plugins" / "salamatrix" /
                        "salamatrix_manifest.cpp").read_text(encoding="utf-8-sig")
+    extensions_api = (ROOT / "src" / "plugins" / "salamatrix" /
+                      "salamatrix_extensions.h").read_text(encoding="utf-8-sig")
+    plugin_manager = (ROOT / "src" / "dialogs5.cpp").read_text(encoding="utf-8-sig")
+    require(manifest_parser, "configurationHandler",
+            "the manifest parser must validate a custom configuration handler")
+    require(extensions_api, "ExtensionManagementConfigure",
+            "the extension service must expose configuration management")
+    require(extensions_api, "SALAMATRIX_EXTENSIONS_VERSION_1_5",
+            "custom configuration must be appended to the extension service ABI")
+    require(plugin_manager, "ExtensionFlagConfiguration",
+            "Plugin Manager must enable Configuration for custom handlers")
+    require(plugin_manager, "extensions->ConfigureExtension",
+            "the Configuration button must invoke the registered handler")
+    require(salamatrix_packages, "salamatrix.configuration",
+            "the package runtime must dispatch a one-shot configuration command")
+    require(salamatrix_packages, "QueueExtensionConfiguration",
+            "custom modal configuration must be queued off the UI thread")
     require(manifest_parser, '"refreshAfterAction"',
             "the manifest parser must accept deferred action refreshes")
     execute_action_start = salamatrix_packages.find(
@@ -269,8 +339,18 @@ def main():
         if release_path.is_file() and source_path.read_text(encoding="utf-8") != \
                 release_path.read_text(encoding="utf-8"):
             fail(f"Release x64 payload is stale: {release_path.relative_to(ROOT)}")
+    release_locales = release_root / "extensions" / "same-files" / "locales"
+    if release_locales.is_dir():
+        source_locales = {path.name: path for path in LOCALES.glob("*.json")}
+        staged_locales = {path.name: path for path in release_locales.glob("*.json")}
+        if source_locales.keys() != staged_locales.keys():
+            fail("Release x64 Same Files locale inventory is stale")
+        for name, source_path in source_locales.items():
+            staged_path = staged_locales[name]
+            if source_path.read_text(encoding="utf-8") != staged_path.read_text(encoding="utf-8"):
+                fail(f"Release x64 locale payload is stale: {staged_path.relative_to(ROOT)}")
     require(main_script, "@('SHA256', 'SHA512')",
-            "Same Files must request both full-content digests")
+            "the default hash selection must remain SHA-256 and SHA-512")
     require(main_script, "cancelStorageKey = 'scan.cancel'",
             "the native hash worker must observe the Salamatrix stop flag")
     require(main_script, "scan.pause",
@@ -301,8 +381,8 @@ def main():
     manifest_hash = next(
         column for column in manifest["fileSystems"][0].get("columns", [])
         if column.get("id") == "hash")
-    require(manifest_hash.get("description", ""), "SHA-256 and SHA-512",
-            "the hash column must identify both content hashes")
+    require(manifest_hash.get("description", ""), "Selected hash algorithms",
+            "the hash column must describe the configurable digest selection")
     icons = function_source(main_script, "Get-DuplicateIconPngMap")
     require(icons, "$iconsApi.Lookup($batch.ToArray(), 48, $true)",
             "duplicate rows must use the batched Salamatrix icon lookup result")
@@ -336,10 +416,18 @@ def main():
             "the storage status and operation dialog must identify the active scan phase")
     require(scan_script, "$script:HashBuffer",
             "the scanner must reuse one hash buffer")
-    require(scan_script, "$script:Sha256Algorithm",
-            "the scanner must compute a SHA-256 digest")
-    require(scan_script, "$script:Sha512Algorithm",
-            "the scanner must compute a SHA-512 digest")
+    require(scan_script, "function Get-ScanHashAlgorithms",
+            "the scanner must read and validate the Salamatrix hash selection")
+    require(scan_script, "hash.algorithms",
+            "the scanner must use the configured Salamatrix storage value")
+    require(scan_script, "$script:HashAlgorithms",
+            "the scanner must hash with the selected algorithms")
+    require(scan_script, "SameFilesCrc32",
+            "the script hashing path must support CRC32")
+    require(scan_script, "$script:Hashers[$algorithm].TransformBlock",
+            "script hashing must stream selected cryptographic algorithms")
+    require(scan_script, "$script:HashingAlgorithms",
+            "the script must include SHA-256 as the recovery index")
     for obsolete in ("$script:PartialBytes", "Add-SampledHashes", "Add-FullHashes",
                      "Get-SampleKey", "function Get-ContentHash {"):
         if obsolete in scan_script:
@@ -372,22 +460,20 @@ def main():
     hasher = function_source(scan_script, "Get-ContentHashes")
     require(hasher, "[IO.FileShare]::Read",
             "hash reads must prevent concurrent writers from changing bytes mid-hash")
-    require(hasher, "$sha256.TransformBlock",
-            "SHA-256 must process every streamed file block")
-    require(hasher, "$sha512.TransformBlock",
-            "SHA-512 must process the same streamed file blocks")
-    require(hasher, "$sha256.TransformFinalBlock",
-            "SHA-256 must finalize after the entire file is read")
-    require(hasher, "$sha512.TransformFinalBlock",
-            "SHA-512 must finalize after the entire file is read")
+    require(hasher, "$script:Hashers[$algorithm].TransformBlock",
+            "selected algorithms must process every streamed file block")
+    require(hasher, "$hasher.TransformFinalBlock",
+            "selected cryptographic hashes must finalize after the full read")
+    require(hasher, "$script:Crc32Algorithm.Append",
+            "CRC32 must process the same full-file stream")
     require(hasher, "while ($remaining -gt 0)",
             "hashing must read the full file rather than sample its edges")
     if ".Seek(" in hasher or "SeekOrigin" in hasher:
         fail("full-file hashing must not seek to a sample region")
-    if "New-Object byte[] 1048576" in hasher or "$sha256.Dispose()" in hasher or "$sha512.Dispose()" in hasher:
+    if "New-Object byte[] 1048576" in hasher or "$hasher.Dispose()" in hasher:
         fail("each file must not allocate or destroy its own hash")
-    if "$sha256.Initialize()" not in hasher or "$sha512.Initialize()" not in hasher:
-        fail("both shared hashes must be reset for every file")
+    if "Initialize-ContentHash" not in hasher:
+        fail("shared hash state must be reset for each candidate")
     content_hashes = function_source(scan_script, "Add-ContentHashes")
     require(content_hashes, "Get-ContentHashes ([string]$path) $size",
             "each same-size candidate must be fully hashed once")
@@ -416,6 +502,8 @@ def main():
         missing = [name for name in STRINGS if not strings.get(name)]
         if missing:
             fail(f"{locale.name} is missing {', '.join(missing)}")
+        if "{0}" not in strings["hashOperation"]:
+            fail(f"{locale.name} must format the selected hash algorithms")
         localized_actions = document["fileSystems"]["duplicates"]["actions"]
         if not localized_actions.get("eraseResults"):
             fail(f"{locale.name} is missing the Erase results action title")
@@ -435,6 +523,58 @@ def main():
         left.mkdir()
         right.mkdir()
         data.mkdir()
+        run_configuration(data, [{
+            "actions": [
+                {"type": "assert", "okEnabled": True,
+                 "checked": ["algorithm3", "algorithm4"],
+                 "enabled": ["algorithm3", "algorithm4"],
+                 "disabled": ["algorithm0", "algorithm1", "algorithm2"]},
+                {"type": "toggle", "id": "algorithm1", "checked": True,
+                 "accepted": False},
+                {"type": "toggle", "id": "algorithm4", "checked": False,
+                 "accepted": True},
+                {"type": "assert", "okEnabled": True,
+                 "checked": ["algorithm3"],
+                 "enabled": ["algorithm0", "algorithm1", "algorithm2", "algorithm3", "algorithm4"],
+                 "disabled": []},
+                {"type": "toggle", "id": "algorithm1", "checked": True,
+                 "accepted": True},
+                {"type": "assert", "okEnabled": True,
+                 "checked": ["algorithm1", "algorithm3"],
+                 "enabled": ["algorithm1", "algorithm3"],
+                 "disabled": ["algorithm0", "algorithm2", "algorithm4"]},
+                {"type": "toggle", "id": "algorithm0", "checked": True,
+                 "accepted": False},
+            ],
+            "result": "ok",
+        }], "MD5,SHA256")
+        run_configuration(data, [{
+            "actions": [
+                {"type": "toggle", "id": "algorithm3", "checked": False,
+                 "accepted": True},
+                {"type": "toggle", "id": "algorithm4", "checked": False,
+                 "accepted": True},
+                {"type": "assert", "okEnabled": False, "checked": [],
+                 "enabled": ["algorithm0", "algorithm1", "algorithm2", "algorithm3", "algorithm4"],
+                 "disabled": []},
+            ],
+            "result": "cancel",
+        }], "", expect_saved=False)
+        run_configuration(data, [{
+            "actions": [
+                {"type": "toggle", "id": "algorithm3", "checked": False,
+                 "accepted": True},
+                {"type": "toggle", "id": "algorithm4", "checked": False,
+                 "accepted": True},
+                {"type": "toggle", "id": "algorithm0", "checked": True,
+                 "accepted": True},
+                {"type": "assert", "okEnabled": True,
+                 "checked": ["algorithm0"],
+                 "enabled": ["algorithm0", "algorithm1", "algorithm2", "algorithm3", "algorithm4"],
+                 "disabled": []},
+            ],
+            "result": "ok",
+        }], "CRC32")
         (left / "same.txt").write_bytes(b"hello")
         (left / "pair.txt").write_bytes(b"hello")
         (left / "only-left.txt").write_bytes(b"aaa")
@@ -449,6 +589,28 @@ def main():
             hashlib.sha512(b"hello").hexdigest().upper())
         if single[0].get("hash") != expected_hash:
             fail("duplicate groups must store both complete content hashes")
+        if single[0].get("sha256") != hashlib.sha256(b"hello").hexdigest().upper():
+            fail("duplicate groups must retain the SHA-256 recovery index")
+        checksum_provider_data = folder / "checksum-provider-data"
+        checksum_provider_data.mkdir()
+        run_scan(checksum_provider_data, [str(left)], checksum_provider=True)
+        checksum_provider_groups = read_groups(checksum_provider_data)
+        if (len(checksum_provider_groups) != 1 or
+                set(names(checksum_provider_groups[0])) != {"same.txt", "pair.txt"} or
+                checksum_provider_groups[0].get("hash") != expected_hash or
+                checksum_provider_groups[0].get("sha256") !=
+                hashlib.sha256(b"hello").hexdigest().upper()):
+            fail(f"Checksum-provider results must find the same full-file duplicates: {checksum_provider_groups}")
+        checksum_error_data = folder / "checksum-error-data"
+        checksum_error_data.mkdir()
+        run_scan(checksum_error_data, [str(left)], checksum_provider=True,
+                 checksum_error_code=123)
+        checksum_error_status = json.loads(
+            (checksum_error_data / "status.json").read_text(encoding="utf-8-sig"))
+        if (checksum_error_status.get("state") != "failed" or
+                "checksum provider returned error code 123" not in
+                checksum_error_status.get("message", "").lower()):
+            fail(f"Checksum provider errors must fail the scan, got {checksum_error_status}")
         run_scan(data, [str(left), str(right)])
         compared = read_groups(data)
         if len(compared) != 1 or set(names(compared[0])) != {"same.txt", "pair.txt", "same-right.txt"}:
@@ -461,6 +623,30 @@ def main():
         stored = read_groups(data)
         if len(stored) != 1 or set(names(stored[0])) != {"same.txt", "pair.txt"}:
             fail(f"the Salamatrix storage scan should keep duplicate results, got {stored}")
+        run_scan(data, [str(shared)], algorithms="MD5")
+        md5_groups = read_groups(data)
+        if (len(md5_groups) != 1 or
+                md5_groups[0].get("hash") != hashlib.md5(b"hello").hexdigest().upper() or
+                md5_groups[0].get("sha256") != hashlib.sha256(b"hello").hexdigest().upper()):
+            fail(f"one selected algorithm must drive the group hash and keep the recovery key: {md5_groups}")
+        stored_algorithms = json.loads(
+            (data / "storage.json").read_text(encoding="utf-8-sig"))
+        if stored_algorithms.get("hash.algorithms") != "MD5":
+            fail("the scanner must consume the selected Salamatrix Storage value")
+        run_scan(data, [str(shared)], algorithms="CRC32,SHA1")
+        combined_groups = read_groups(data)
+        expected_combined = (
+            f"{zlib.crc32(b'hello') & 0xffffffff:08X}:" +
+            hashlib.sha1(b"hello").hexdigest().upper())
+        if (len(combined_groups) != 1 or
+                combined_groups[0].get("hash") != expected_combined or
+                combined_groups[0].get("sha256") != hashlib.sha256(b"hello").hexdigest().upper()):
+            fail(f"two selected algorithms must be used in canonical order: {combined_groups}")
+        run_scan(data, [str(shared)], algorithms="CRC32,MD5,SHA1")
+        invalid_selection_groups = read_groups(data)
+        if (len(invalid_selection_groups) != 1 or
+                invalid_selection_groups[0].get("hash") != expected_hash):
+            fail("an invalid stored selection must safely fall back to SHA-256 and SHA-512")
         snapshot = json.loads((data / "storage.json").read_text(encoding="utf-8-sig"))
         if "scan.request" not in snapshot or "scan.status" not in snapshot:
             fail("the scan request and status must be present in Salamatrix storage")
@@ -574,12 +760,16 @@ def read_groups(data):
     return document["groups"]
 
 
-def run_scan(data, roots, progress_log=None, cancel_after_update=0):
+def run_scan(data, roots, progress_log=None, cancel_after_update=0, algorithms=None,
+             checksum_provider=False, checksum_error_code=0):
     request = {"root": roots[0], "roots": roots}
+    algorithm_text = algorithms if isinstance(algorithms, str) else (
+        ",".join(algorithms) if algorithms is not None else "")
     runner = data / "run-with-storage.ps1"
     runner.write_text(r"""
 param([string]$ScanPath, [string]$DataDir, [string]$RequestJson, [string]$LogPath,
-    [int]$CancelAfterUpdate)
+    [int]$CancelAfterUpdate, [string]$Algorithms, [int]$UseChecksumProvider,
+    [int]$ChecksumErrorCode)
 $storage = [pscustomobject]@{ Values = @{} }
 $storage | Add-Member ScriptMethod Get {
     param([string]$Key, [object]$Default = $null)
@@ -605,6 +795,69 @@ $storage | Add-Member ScriptMethod Keys {
 $storage.Set('scan.request', $RequestJson)
 $storage.Set('scan.cancel', $false)
 $storage.Set('scan.pause', $false)
+if (-not [string]::IsNullOrWhiteSpace($Algorithms)) {
+    $storage.Set('hash.algorithms', $Algorithms)
+}
+$hashProvider = $null
+if ($UseChecksumProvider -ne 0) {
+    $selectedAlgorithms = if ([string]::IsNullOrWhiteSpace($Algorithms)) {
+        @('SHA256', 'SHA512')
+    } else { @($Algorithms.Split(',')) }
+    $sessionAlgorithms = New-Object System.Collections.Generic.List[string]
+    foreach ($algorithm in $selectedAlgorithms) {
+        if (-not $sessionAlgorithms.Contains([string]$algorithm)) {
+            $sessionAlgorithms.Add([string]$algorithm)
+        }
+    }
+    if (-not $sessionAlgorithms.Contains('SHA256')) {
+        $sessionAlgorithms.Add('SHA256')
+    }
+    $hashProvider = {
+        param([string]$Path, [int64]$Length, [int64]$TotalDone,
+              [int64]$TotalSize, [string]$Root)
+        if ($ChecksumErrorCode -ne 0) {
+            return [pscustomobject]@{
+                provider = 'checksum'; error = $ChecksumErrorCode
+                size = '0'; hashes = [pscustomobject]@{}
+            }
+        }
+        $hashes = [ordered]@{}
+        $stream = $null
+        try {
+            $stream = [IO.File]::OpenRead($Path)
+            foreach ($algorithm in $sessionAlgorithms) {
+                $hasher = switch ([string]$algorithm) {
+                    'MD5' { [Security.Cryptography.MD5]::Create() }
+                    'SHA1' { [Security.Cryptography.SHA1]::Create() }
+                    'SHA256' { [Security.Cryptography.SHA256]::Create() }
+                    'SHA512' { [Security.Cryptography.SHA512]::Create() }
+                    default { $null }
+                }
+                if ($null -eq $hasher) { throw ('Unsupported mock hash: ' + $algorithm) }
+                try {
+                    $stream.Position = 0
+                    $hashes[[string]$algorithm] = ([BitConverter]::ToString(
+                        $hasher.ComputeHash($stream))).Replace('-', '')
+                } finally { $hasher.Dispose() }
+            }
+        } finally {
+            if ($null -ne $stream) { $stream.Dispose() }
+        }
+        $response = [ordered]@{
+            provider = 'checksum'
+            error = 0
+            size = [string]$Length
+            hashes = [pscustomobject]$hashes
+        }
+        if ($sessionAlgorithms.Contains('SHA256')) {
+            $response['sha256'] = [string]$hashes['SHA256']
+        }
+        if ($sessionAlgorithms.Contains('SHA512')) {
+            $response['sha512'] = [string]$hashes['SHA512']
+        }
+        return [pscustomobject]$response
+    }.GetNewClosure()
+}
 $progress = $null
 if (-not [string]::IsNullOrWhiteSpace($LogPath)) {
     $progress = [pscustomobject]@{
@@ -635,7 +888,12 @@ if (-not [string]::IsNullOrWhiteSpace($LogPath)) {
         return $true
     }
 }
-& $ScanPath -Storage $storage -Progress $progress
+$scanFailure = ''
+try {
+    & $ScanPath -Storage $storage -Progress $progress -HashProvider $hashProvider
+} catch {
+    $scanFailure = [string]$_.Exception.Message
+}
 function Read-StoredText([string]$Name) {
     $count = [int]$storage.Get($Name + '.count', 0)
     $parts = New-Object System.Collections.Generic.List[string]
@@ -658,11 +916,237 @@ $encoding = New-Object Text.UTF8Encoding $false
     command = ["powershell.exe", "-NoProfile", "-File", str(runner),
                str(EXTENSION / "scan.ps1"), str(data), json.dumps(request),
                str(progress_log) if progress_log is not None else "",
-               str(cancel_after_update)]
+               str(cancel_after_update), algorithm_text,
+               str(int(checksum_provider)), str(checksum_error_code)]
     completed = subprocess.run(
         command,
         cwd=str(EXTENSION),
         timeout=60,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if completed.returncode != 0:
+        fail(completed.stdout + completed.stderr)
+
+
+def run_configuration(data, scenarios, expected, expect_saved=True):
+    runner = data / "run-hash-configuration.ps1"
+    runner.write_text(r"""
+param([string]$MainPath, [string]$ScenarioJson, [string]$Expected,
+    [int]$ExpectedDialogCount, [int]$ExpectSaved)
+$ErrorActionPreference = 'Stop'
+$storage = [pscustomobject]@{ Values = @{ 'scan.status' = '{"state":"complete"}' } }
+$storage | Add-Member ScriptMethod Get {
+    param([string]$Key, [object]$Default = $null)
+    if ($this.Values.ContainsKey($Key)) { return $this.Values[$Key] }
+    return $Default
+}
+$storage | Add-Member ScriptMethod Set {
+    param([string]$Key, [object]$Value)
+    $this.Values[$Key] = $Value
+}
+$storage | Add-Member ScriptMethod Remove {
+    param([string]$Key)
+    [void]$this.Values.Remove($Key)
+    return $true
+}
+$checksum = [pscustomobject]@{}
+$checksum | Add-Member ScriptMethod Algorithms {
+    return [pscustomobject]@{ provider = 'native'; algorithms = @('SHA256', 'SHA512') }
+}
+$application = [pscustomobject]@{}
+$application | Add-Member ScriptMethod Language {
+    return [pscustomobject]@{ locale = 'en' }
+}
+$ui = [pscustomobject]@{
+    DialogIndex = 0
+    Scenarios = @($ScenarioJson | ConvertFrom-Json)
+    LastDialog = $null
+    MessageCount = 0
+}
+$ui | Add-Member ScriptMethod Dialog {
+    param([string]$Title, [int]$Width, [int]$Height, [bool]$Resizable = $false)
+    $dialog = [pscustomobject]@{
+        Parent = $this
+        Title = $Title
+        Width = $Width
+        Height = $Height
+        Controls = @{}
+        SelectionGroup = $null
+        Result = 0
+    }
+    $dialog | Add-Member ScriptMethod AddControl {
+        param($Kind, $Id, $Text, $ReadOnly = $false, $Checked = $false,
+            $Result = 0, $Layout = $null, $KeepOpen = $false,
+            $Multiline = $false, $Options = $null)
+        $this.Controls[[string]$Id] = [pscustomobject]@{
+            kind = [string]$Kind
+            text = [string]$Text
+            checked = [bool]$Checked
+            enabled = $true
+            result = [int]$Result
+            layout = $Layout
+        }
+    }
+    $dialog | Add-Member ScriptMethod ApplyCheckboxSelection {
+        $group = $this.SelectionGroup
+        if ($null -eq $group) { throw 'Checkbox selection group was not configured.' }
+        $selectedCount = 0
+        foreach ($id in $group.ControlIds) {
+            if ([bool]$this.Controls[$id].checked) { $selectedCount++ }
+        }
+        $this.Controls[$group.OkControlId].enabled =
+            $selectedCount -ge $group.Minimum -and $selectedCount -le $group.Maximum
+        $canSelectMore = $selectedCount -lt $group.Maximum
+        foreach ($id in $group.ControlIds) {
+            $control = $this.Controls[$id]
+            $control.enabled = [bool]$control.checked -or $canSelectMore
+        }
+    }
+    $dialog | Add-Member ScriptMethod SetCheckboxSelection {
+        param([string[]]$ControlIds, [string]$OkControlId,
+            [int]$Minimum = 1, [int]$Maximum = 1)
+        if ($null -ne $this.SelectionGroup -or $ControlIds.Count -lt 1 -or
+            $Minimum -lt 0 -or $Maximum -lt 1 -or $Minimum -gt $Maximum -or
+            $Maximum -gt $ControlIds.Count -or
+            $this.Controls[$OkControlId].kind -ne 'button') {
+            throw 'Invalid checkbox selection group.'
+        }
+        foreach ($id in $ControlIds) {
+            if ($this.Controls[$id].kind -ne 'checkbox') {
+                throw ('Selection control is not a checkbox: ' + $id)
+            }
+        }
+        $this.SelectionGroup = [pscustomobject]@{
+            ControlIds = @($ControlIds)
+            OkControlId = $OkControlId
+            Minimum = $Minimum
+            Maximum = $Maximum
+        }
+        $this.ApplyCheckboxSelection()
+    }
+    $dialog | Add-Member ScriptMethod ToggleCheckbox {
+        param([string]$Id, [bool]$Checked)
+        $control = $this.Controls[$Id]
+        if ($null -eq $control -or $control.kind -ne 'checkbox') {
+            throw ('Unknown checkbox: ' + $Id)
+        }
+        if (-not $control.enabled) { return $false }
+        $control.checked = $Checked
+        $this.ApplyCheckboxSelection()
+        return $true
+    }
+    $dialog | Add-Member ScriptMethod AssertSelectionState {
+        param($Expectation)
+        if ($null -ne $Expectation.PSObject.Properties['okEnabled'] -and
+            [bool]$this.Controls['ok'].enabled -ne [bool]$Expectation.okEnabled) {
+            throw ('Unexpected OK enabled state: ' + [string]$this.Controls['ok'].enabled)
+        }
+        $checked = $Expectation.PSObject.Properties['checked']
+        if ($null -ne $checked) {
+            foreach ($id in $checked.Value) {
+                if (-not [bool]$this.Controls[[string]$id].checked) {
+                    throw ('Expected checked checkbox: ' + [string]$id)
+                }
+            }
+        }
+        $enabled = $Expectation.PSObject.Properties['enabled']
+        if ($null -ne $enabled) {
+            foreach ($id in $enabled.Value) {
+                if (-not [bool]$this.Controls[[string]$id].enabled) {
+                    throw ('Expected enabled checkbox: ' + [string]$id)
+                }
+            }
+        }
+        $disabled = $Expectation.PSObject.Properties['disabled']
+        if ($null -ne $disabled) {
+            foreach ($id in $disabled.Value) {
+                if ([bool]$this.Controls[[string]$id].enabled) {
+                    throw ('Expected disabled checkbox: ' + [string]$id)
+                }
+            }
+        }
+    }
+    $dialog | Add-Member ScriptMethod Show {
+        $scenario = $this.Parent.Scenarios[$this.Parent.DialogIndex]
+        if ($null -eq $scenario) { throw 'Missing dialog interaction scenario.' }
+        $this.Parent.DialogIndex++
+        foreach ($action in $scenario.actions) {
+            if ([string]$action.type -eq 'assert') {
+                $this.AssertSelectionState($action)
+                continue
+            }
+            if ([string]$action.type -ne 'toggle') {
+                throw ('Unknown dialog action: ' + [string]$action.type)
+            }
+            $accepted = $this.ToggleCheckbox(
+                [string]$action.id, [bool]$action.checked)
+            if ([bool]$action.accepted -ne [bool]$accepted) {
+                throw ('Unexpected checkbox toggle result for ' + [string]$action.id)
+            }
+        }
+        if ([string]$scenario.result -eq 'ok') {
+            if (-not [bool]$this.Controls['ok'].enabled) {
+                throw 'The dialog returned OK while its button was disabled.'
+            }
+            $this.Result = [int]$this.Controls['ok'].result
+        } elseif ([string]$scenario.result -eq 'cancel') {
+            $this.Result = [int]$this.Controls['cancel'].result
+        } else {
+            throw ('Unknown dialog result: ' + [string]$scenario.result)
+        }
+        return $this.Result
+    }
+    $dialog | Add-Member ScriptMethod Get {
+        param([string]$Id)
+        return $this.Controls[$Id]
+    }
+    $dialog | Add-Member ScriptMethod Close {}
+    $this.LastDialog = $dialog
+    return $dialog
+}
+$ui | Add-Member ScriptMethod MessageBox {
+    param($Message, $Title, $Buttons, $Icon)
+    $this.MessageCount++
+    return 1
+}
+$Salamander = [pscustomobject]@{
+    command_handler = 'configureHashes'
+    storage = $storage
+    checksum = $checksum
+    application = $application
+    ui = $ui
+}
+& $MainPath
+if ($ExpectSaved) {
+    if (-not $storage.Values.ContainsKey('hash.algorithms') -or
+        [string]$storage.Values['hash.algorithms'] -ne $Expected) {
+        throw ('Unexpected stored hash selection: ' + [string]$storage.Values['hash.algorithms'])
+    }
+} elseif ($storage.Values.ContainsKey('hash.algorithms')) {
+    throw 'Cancelling the configuration dialog must not change hash storage.'
+}
+if ($ui.DialogIndex -ne $ExpectedDialogCount) {
+    throw ('Unexpected dialog count: ' + [string]$ui.DialogIndex)
+}
+if ($ui.MessageCount -ne 0) {
+    throw 'Valid selection-state changes must not display validation messages.'
+}
+if ($ui.LastDialog.Width -ne 360 -or $ui.LastDialog.Height -ne 158) {
+    throw 'The hash settings dialog must retain its compact dimensions.'
+}
+if ($ui.LastDialog.Controls['engine'].text -notmatch 'PowerShell script') {
+    throw 'The dialog must identify the script hashing engine.'
+}
+"PASS: Same Files configuration dialog"
+""", encoding="utf-8")
+    completed = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-File", str(runner),
+         str(EXTENSION / "main.ps1"), json.dumps(scenarios), expected,
+         str(len(scenarios)), str(int(expect_saved))],
+        cwd=str(EXTENSION),
+        timeout=30,
         check=False,
         capture_output=True,
         text=True,

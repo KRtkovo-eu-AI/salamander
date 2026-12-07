@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "גיבוב",
-          "description": "SHA-256 של תוכן הקובץ"
+          "description": "אלגוריתמי הגיבוב שנבחרו לתוכן הקובץ"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "מוצגים {0} פריטים. עוד {1} אינם ברשימה.",
     "searchTitle": "חיפוש קבצים כפולים",
     "listingOperation": "מציג רשימת קבצים",
-    "hashOperation": "מחשב SHA-256 ו-SHA-512",
+    "hashOperation": "מחשב {0}",
+    "hashConfigHint": "בחרו אלגוריתם אחד או שניים.",
+    "hashEngine": "מנוע הגיבוב: {0}",
+    "checksumEngine": "תוסף Checksum",
+    "scriptEngine": "סקריפט PowerShell",
+    "hashConfigSaveFailed": "שמירת הגדרות הגיבוב נכשלה.",
     "matchingOperation": "משווה גיבובים",
     "folderHint": "בחרו תיקייה אחת כדי לחפש בה כפילויות. בחרו תיקייה שנייה כדי להשוות בין שתי התיקיות.",
     "firstFolder": "תיקייה",

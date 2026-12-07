@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Resum",
-          "description": "SHA-256 del contingut del fitxer"
+          "description": "Algorismes de resum seleccionats per al contingut del fitxer"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "Es mostren {0} elements. {1} més no són a la llista.",
     "searchTitle": "S'estan cercant fitxers duplicats",
     "listingOperation": "S'estan enumerant els fitxers",
-    "hashOperation": "S'estan calculant SHA-256 i SHA-512",
+    "hashOperation": "S'està calculant {0}",
+    "hashConfigHint": "Trieu un o dos algorismes.",
+    "hashEngine": "Motor de resum: {0}",
+    "checksumEngine": "Connector Checksum",
+    "scriptEngine": "Script de PowerShell",
+    "hashConfigSaveFailed": "No s'ha pogut desar la configuració dels resums.",
     "matchingOperation": "S'estan comparant els hash",
     "folderHint": "Trieu una carpeta per cercar-hi duplicats. Trieu-ne una segona per comparar les dues carpetes.",
     "firstFolder": "Carpeta",

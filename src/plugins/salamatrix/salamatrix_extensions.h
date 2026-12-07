@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Salamander Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-07 | Add extension-specific configuration requests. | Plugin Manager can route its Configuration button to a package handler. | | OpenAI GPT-6 Luna Pro |
 
 /*
     Salamatrix Framework for Open Salamander
@@ -24,6 +26,7 @@ namespace Extensions
 #define SALAMATRIX_EXTENSIONS_VERSION_1_2 0x00010002
 #define SALAMATRIX_EXTENSIONS_VERSION_1_3 0x00010003
 #define SALAMATRIX_EXTENSIONS_VERSION_1_4 0x00010004
+#define SALAMATRIX_EXTENSIONS_VERSION_1_5 0x00010005
 
 enum ExtensionState
 {
@@ -73,7 +76,8 @@ enum ExtensionFlags
     // package or depending on the owning runtime provider.
     ExtensionFlagMenuExtension = 0x00000100,
     ExtensionFlagViewer = 0x00000200,
-    ExtensionFlagFileSystem = 0x00000400
+    ExtensionFlagFileSystem = 0x00000400,
+    ExtensionFlagConfiguration = 0x00000800
 };
 
 struct ExtensionDescriptor
@@ -175,7 +179,8 @@ enum ExtensionManagementAction
 {
     ExtensionManagementInstallManifest = 1,
     ExtensionManagementRemove = 2,
-    ExtensionManagementMove = 3
+    ExtensionManagementMove = 3,
+    ExtensionManagementConfigure = 4
 };
 
 typedef BOOL(WINAPI* ExtensionManagementCallback)(
@@ -332,6 +337,15 @@ public:
 
 protected:
     virtual ~IExtensionsService() {}
+
+public:
+    /// Appended in 1.5 after the existing destructor slot. Opens one package's
+    /// custom configuration handler without changing the older vtable prefix.
+    virtual BOOL WINAPI ConfigureExtension(const char* extensionId)
+    {
+        (void)extensionId;
+        return FALSE;
+    }
 };
 
 class ExtensionsService : public IExtensionsService
@@ -533,7 +547,7 @@ public:
 
     virtual DWORD WINAPI GetVersion() const
     {
-        return SALAMATRIX_EXTENSIONS_VERSION_1_4;
+        return SALAMATRIX_EXTENSIONS_VERSION_1_5;
     }
 
     virtual BOOL WINAPI SetRefreshCallback(
@@ -613,6 +627,17 @@ public:
             ExtensionManagementMove, extensionId, NULL, delta);
     }
 
+    virtual BOOL WINAPI ConfigureExtension(const char* extensionId)
+    {
+        ExtensionInfo info;
+        if (!IsValidId(extensionId) ||
+            !FindExtension(extensionId, &info) ||
+            (info.Descriptor.Flags & ExtensionFlagConfiguration) == 0)
+            return FALSE;
+        return RequestManagement(
+            ExtensionManagementConfigure, extensionId, NULL, 0);
+    }
+
     virtual BOOL WINAPI ApplyExtensionOrder(
         const char* const* extensionIds,
         int extensionCount)
@@ -650,7 +675,7 @@ public:
 
     const char* GetApiSchema() const
     {
-        return "{\"methods\":[\"register\",\"unregister\",\"activate\",\"deactivate\",\"setDisabled\",\"setSettingsSchema\",\"getSettingsSchema\",\"list\",\"find\",\"installManifest\",\"removeManaged\",\"moveManaged\"],\"states\":[\"discovered\",\"activating\",\"active\",\"deactivating\",\"inactive\",\"failed\",\"waitingForRuntime\",\"waitingForDependency\",\"disabled\"]}";
+        return "{\"methods\":[\"register\",\"unregister\",\"activate\",\"deactivate\",\"setDisabled\",\"setSettingsSchema\",\"getSettingsSchema\",\"list\",\"find\",\"installManifest\",\"removeManaged\",\"moveManaged\",\"configure\"],\"states\":[\"discovered\",\"activating\",\"active\",\"deactivating\",\"inactive\",\"failed\",\"waitingForRuntime\",\"waitingForDependency\",\"disabled\"]}";
     }
 
     virtual BOOL WINAPI RegisterExtension(

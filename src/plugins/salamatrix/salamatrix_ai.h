@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-07 | Publish native checkbox selection groups. | Extension authors can configure modal choices without nested UI RPCs. | | OpenAI GPT-6 Luna Pro |
+// | 2026-12-07 | Publish manifest custom-configuration metadata. | Extension authors need the Plugin Manager handler contract in the API inventory. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-05 | Publish deferred file-system refresh semantics to AI clients. | Generated extension manifests need the action completion contract. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-03 | Publish checksum and read-capability metadata in the complete API inventory. | The focused checksum topic also needs to appear in the assistant's general contract. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Describe per-session native operation progress. | Extensions can hide transfer-only status while existing calls retain the shown default. | | openrouter/openai/gpt-6-luna-pro |
@@ -1193,6 +1195,45 @@ private:
                 "\"ui.dialogs\",\"commands\",\"file-operations\","
                 "\"files.read\",\"icons\",\"file-system\",\"storage\","
                 "\"events\",\"ai\",\"clipboard\",\"runtimes\"],");
+
+            const std::string entryPointFields = "\"entryPoint\",\"web\"";
+            const size_t entryPointPosition = ApiDescriptionCache.find(
+                entryPointFields, extensionManifestPosition);
+            if (entryPointPosition != std::string::npos)
+            {
+                ApiDescriptionCache.replace(
+                    entryPointPosition, entryPointFields.size(),
+                    "\"entryPoint\",\"configurationHandler\",\"web\"");
+            }
+            const std::string manifestFieldsMarker = "\"fields\":[";
+            const size_t manifestFieldsPosition = ApiDescriptionCache.find(
+                manifestFieldsMarker, extensionManifestPosition);
+            if (manifestFieldsPosition != std::string::npos)
+            {
+                const size_t manifestFieldsEnd = ApiDescriptionCache.find(
+                    ']', manifestFieldsPosition + manifestFieldsMarker.size());
+                if (manifestFieldsEnd != std::string::npos)
+                {
+                    ApiDescriptionCache.insert(
+                        manifestFieldsEnd + 1,
+                        ",\"configurationHandlerSemantics\":\"Optional handler identifier invoked by Plugin Manager as salamatrix.configuration; declare ui.dialogs to create Salamatrix dialogs.\"");
+                }
+            }
+        }
+
+        const std::string lastDialogMethod = "\"dialog.clearItems\"";
+        const size_t uiObjectPosition = ApiDescriptionCache.find(
+            "\"Salamander.ui\":{" );
+        if (uiObjectPosition != std::string::npos)
+        {
+            const size_t dialogMethodPosition = ApiDescriptionCache.find(
+                lastDialogMethod, uiObjectPosition);
+            if (dialogMethodPosition != std::string::npos)
+            {
+                ApiDescriptionCache.insert(
+                    dialogMethodPosition + lastDialogMethod.size(),
+                    ",\"dialog.checkboxSelection\"");
+            }
         }
 
         const size_t rootBrace = ApiDescriptionCache.size() - 1;
@@ -1292,7 +1333,8 @@ public:
                 "\"dialog\":{\"arguments\":[\"title\",\"width=320\",\"height=180\",\"resizable=false\"],\"lifecycle\":[\"create\",\"add controls\",\"show modal\",\"read values\",\"close in cleanup\"]},"
                 "\"controlKinds\":[\"label\",\"statictext\",\"textbox\",\"checkbox\",\"radio\",\"combobox\",\"button\",\"listview\",\"treeview\",\"tabcontrol\",\"folderpicker\",\"filepicker\",\"groupbox\",\"hyperlink\",\"progressbar\",\"arrowbutton\",\"textarrowbutton\",\"colorarrowbutton\",\"toolbarheader\"],"
                 "\"controlOptions\":[\"readOnly\",\"checked\",\"dialogResult\",\"keepOpen\",\"multiline\",\"filter\",\"save\",\"styleFlags\",\"pathSeparator\",\"toolTip\",\"actionOpen\",\"actionCommand\",\"actionHint\",\"progress\",\"progressCurrent\",\"progressTotal\",\"progressText\",\"indeterminateDuration\",\"indeterminateInterval\",\"textColor\",\"backgroundColor\",\"alignControlId\",\"buttonMask\"],"
-                "\"wireMethods\":[\"fileProperties\",\"controls\",\"dialog.validation\",\"dialog.events\",\"dialog.item\",\"dialog.column\",\"dialog.selection\",\"dialog.clearItems\"],"
+                "\"wireMethods\":[\"fileProperties\",\"controls\",\"dialog.validation\",\"dialog.events\",\"dialog.item\",\"dialog.column\",\"dialog.selection\",\"dialog.checkboxSelection\",\"dialog.clearItems\"],"
+                "\"checkboxSelectionGroup\":{\"arguments\":[\"controlIds\",\"okControlId\",\"minimum\",\"maximum\"],\"semantics\":\"The native dialog enables OK only within the selection bounds and disables unchecked boxes at the maximum. The host applies this rule synchronously on checkbox changes without another worker call.\"},"
                 "\"layoutFields\":[\"x\",\"y\",\"width\",\"height\"],"
                 "\"appearance\":\"Native DPI scaling and the selected Salamander Windows Dark Mode experimental color scheme are applied by the framework.\"}}}";
         if (strcmp(topic, "dialogs") == 0)

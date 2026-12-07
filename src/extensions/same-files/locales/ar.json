@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "البصمة",
-          "description": "SHA-256 لمحتوى الملف"
+          "description": "خوارزميات البصمة المحددة لمحتوى الملف"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "يتم عرض {0} من العناصر. هناك {1} أخرى غير مدرجة.",
     "searchTitle": "البحث عن الملفات المكررة",
     "listingOperation": "جارٍ سرد الملفات",
-    "hashOperation": "جارٍ حساب SHA-256 وSHA-512",
+    "hashOperation": "جارٍ حساب {0}",
+    "hashConfigHint": "اختر خوارزمية واحدة أو خوارزميتين.",
+    "hashEngine": "محرك حساب البصمات: {0}",
+    "checksumEngine": "إضافة Checksum",
+    "scriptEngine": "برنامج PowerShell النصي",
+    "hashConfigSaveFailed": "تعذر حفظ إعدادات البصمة.",
     "matchingOperation": "مقارنة البصمات",
     "folderHint": "اختر مجلداً واحداً للبحث عن الملفات المكررة داخله. اختر مجلداً ثانياً لمقارنة المجلدين.",
     "firstFolder": "المجلد",

@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "哈希",
-          "description": "文件内容的 SHA-256"
+          "description": "为文件内容选择的哈希算法"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "正在显示 {0} 项。另有 {1} 项未列出。",
     "searchTitle": "正在搜索重复文件",
     "listingOperation": "正在列出文件",
-    "hashOperation": "正在计算 SHA-256 和 SHA-512",
+    "hashOperation": "正在计算 {0}",
+    "hashConfigHint": "请选择一个或两个算法。",
+    "hashEngine": "哈希引擎：{0}",
+    "checksumEngine": "Checksum 插件",
+    "scriptEngine": "PowerShell 脚本",
+    "hashConfigSaveFailed": "无法保存哈希配置。",
     "matchingOperation": "正在比较哈希值",
     "folderHint": "选择一个文件夹，即在其中查找重复文件。再选择第二个文件夹，则比较这两个文件夹的内容。",
     "firstFolder": "文件夹",

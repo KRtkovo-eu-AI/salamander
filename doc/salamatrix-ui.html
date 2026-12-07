@@ -115,6 +115,10 @@ th { background:var(--surface); } li { margin:.2em 0; }
 <td>Change the selected item.</td>
 </tr>
 <tr>
+<td><code>salamander.ui.dialog.checkboxSelection</code></td>
+<td>Enforce a checkbox selection range and update the OK button.</td>
+</tr>
+<tr>
 <td><code>salamander.ui.dialog.clearItems</code></td>
 <td>Remove all bound items.</td>
 </tr>
@@ -144,6 +148,8 @@ th { background:var(--surface); } li { margin:.2em 0; }
 </tr>
 </tbody></table></div>
 <p>The package host stores dialog ownership on the manifest extension. Deactivation or package removal destroys any remaining dialogs and unregisters their event callbacks before the worker session is released.</p>
+<p>Call <code>dialog.SetCheckboxSelection(controlIds, okControlId, minimum, maximum)</code> after adding the checkbox and OK controls and before <code>dialog.Show()</code>. The native dialog enables OK only when the selection count is within the inclusive bounds. Checked boxes stay enabled so they can be cleared; unchecked boxes are disabled once the maximum is reached. The host updates these states directly from the native checkbox event callback, without a nested worker call.</p>
+<p>Manifest extensions may declare a <code>configurationHandler</code> identifier to provide their own settings window from Plugin Manager's Configuration button. The host invokes it as the one-shot <code>salamatrix.configuration</code> command, so the handler can use the same <code>Salamander.ui.Dialog(...)</code> facade as other extension commands. Declare the <code>ui.dialogs</code> capability when the configuration handler creates a Salamatrix dialog.</p>
 <h2 id="supported-controls">Supported controls</h2>
 <p>The <code>kind</code> passed to <code>addControl</code>/<code>add_control</code>/<code>AddControl</code> maps to a native Salamatrix control kind:</p>
 <div class="table-wrap"><table><thead><tr>

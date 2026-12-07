@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Hash",
-          "description": "SHA-256 of the file contents"
+          "description": "Selected hash algorithms for the file contents"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "Showing {0} items. {1} more are not listed.",
     "searchTitle": "Searching for duplicate files",
     "listingOperation": "Listing files",
-    "hashOperation": "Calculating SHA-256 + SHA-512",
+    "hashOperation": "Calculating {0}",
+    "hashConfigHint": "Choose one or two algorithms.",
+    "hashEngine": "Hashing engine: {0}",
+    "checksumEngine": "Checksum plugin",
+    "scriptEngine": "PowerShell script",
+    "hashConfigSaveFailed": "Could not save the hash configuration.",
     "matchingOperation": "Comparing hashes",
     "folderHint": "Choose one folder to find duplicate files inside it. Choose a second folder to compare the two folders.",
     "firstFolder": "Folder",

@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Хеш",
-          "description": "SHA-256 вмісту файлу"
+          "description": "Вибрані алгоритми хешування вмісту файлу"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "Показано {0} елементів. Ще {1} немає в списку.",
     "searchTitle": "Пошук дублікатів файлів",
     "listingOperation": "Перелік файлів",
-    "hashOperation": "Обчислення SHA-256 і SHA-512",
+    "hashOperation": "Обчислення {0}",
+    "hashConfigHint": "Виберіть один або два алгоритми.",
+    "hashEngine": "Механізм хешування: {0}",
+    "checksumEngine": "Плагін Checksum",
+    "scriptEngine": "Сценарій PowerShell",
+    "hashConfigSaveFailed": "Не вдалося зберегти налаштування хешування.",
     "matchingOperation": "Порівняння хешів",
     "folderHint": "Виберіть одну теку, щоб шукати дублікати всередині неї. Виберіть другу теку, щоб порівняти вміст двох тек.",
     "firstFolder": "Тека",

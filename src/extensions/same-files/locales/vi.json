@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Hàm băm",
-          "description": "SHA-256 của nội dung tệp"
+          "description": "Các thuật toán băm đã chọn cho nội dung tệp"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "Đang hiện {0} mục. {1} mục nữa không có trong danh sách.",
     "searchTitle": "Đang tìm tệp trùng lặp",
     "listingOperation": "Đang liệt kê tệp",
-    "hashOperation": "Đang tính SHA-256 và SHA-512",
+    "hashOperation": "Đang tính {0}",
+    "hashConfigHint": "Chọn một hoặc hai thuật toán.",
+    "hashEngine": "Công cụ băm: {0}",
+    "checksumEngine": "Trình bổ trợ Checksum",
+    "scriptEngine": "Tập lệnh PowerShell",
+    "hashConfigSaveFailed": "Không thể lưu cấu hình hàm băm.",
     "matchingOperation": "Đang so sánh mã băm",
     "folderHint": "Chọn một thư mục để tìm các tệp trùng nhau bên trong nó. Chọn thêm thư mục thứ hai để so sánh hai thư mục.",
     "firstFolder": "Thư mục",

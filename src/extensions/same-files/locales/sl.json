@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Razpršilo",
-          "description": "SHA-256 vsebine datoteke"
+          "description": "Izbrani zgoščevalni algoritmi za vsebino datoteke"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "Prikazanih je {0} elementov. Še {1} ni na seznamu.",
     "searchTitle": "Iskanje podvojenih datotek",
     "listingOperation": "Izpisovanje datotek",
-    "hashOperation": "Računanje SHA-256 in SHA-512",
+    "hashOperation": "Računanje {0}",
+    "hashConfigHint": "Izberite enega ali dva algoritma.",
+    "hashEngine": "Mehanizem za zgoščevanje: {0}",
+    "checksumEngine": "Vtičnik Checksum",
+    "scriptEngine": "Skript PowerShell",
+    "hashConfigSaveFailed": "Nastavitev zgoščevanja ni bilo mogoče shraniti.",
     "matchingOperation": "Primerjava zgoščenih vrednosti",
     "folderHint": "Izberite eno mapo za iskanje dvojnikov v njej. Izberite še drugo mapo, če želite primerjati dve mapi.",
     "firstFolder": "Mapa",

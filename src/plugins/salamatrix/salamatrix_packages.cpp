@@ -2,6 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-07 | Preserve algorithms for reusable checksum sessions. | Session results must serialize every hash that was requested when the session was created. | | OpenAI GPT-6 Luna Pro |
+// | 2026-12-07 | Pass file paths to reusable checksum sessions. | Session hash calls must open the requested file instead of returning fast errors for an empty path. | | OpenAI GPT-6 Luna Pro |
+// | 2026-12-07 | Enforce checkbox selection limits in native modal dialogs. | Worker callbacks cannot safely issue nested UI RPCs while ShowModal is pending. | | OpenAI GPT-6 Luna Pro |
+// | 2026-12-07 | Queue manifest configuration handlers outside the UI thread. | Modal Salamatrix dialogs need the host thread to remain available for dispatch. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-05 | Refresh queued file-system actions after completion. | Final scan storage writes must finish before the panel's list handler runs. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-05 | Show file-system cancellation only while queued work is active. | Keep Stop search out of the panel menu when its scan is not running. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Reuse one checksum hasher across Same Files candidates. | Repeated provider setup, buffer allocation, and PowerShell dispatch dominated scans with many same-size files. | | openai/gpt-6-luna-pro |
@@ -851,13 +855,26 @@ struct PackageManager::Package
     HMODULE ChecksumHasherModule;
     void* ChecksumHasher;
     ULONGLONG ChecksumHasherId;
+    std::vector<int> ChecksumHasherAlgorithms;
     struct RuntimeDialog
     {
+        struct CheckboxSelectionGroup
+        {
+            std::vector<UI::IControl*> Controls;
+            UI::IControl* OkControl;
+            int Minimum;
+            int Maximum;
+
+            CheckboxSelectionGroup()
+                : OkControl(NULL), Minimum(1), Maximum(1) {}
+        };
+
         Package* Owner;
         ULONGLONG Id;
         UI::IDialog* Dialog;
         BOOL EventsEnabled;
         char EventName[128];
+        std::vector<CheckboxSelectionGroup> CheckboxSelectionGroups;
     };
     std::vector<RuntimeDialog*> Dialogs;
     ULONGLONG NextDialogId;
@@ -897,6 +914,7 @@ struct PackageManager::Package
           ChecksumHasherModule(NULL),
           ChecksumHasher(NULL),
           ChecksumHasherId(0),
+          ChecksumHasherAlgorithms(),
           NextDialogId(1),
           CommandsChanged(FALSE),
           Session(NULL),
@@ -942,9 +960,11 @@ struct PackageManager::FileSystemActionTask
     Package* PackageContext;
     LONG Generation;
     BOOL RefreshAfterAction;
+    BOOL IsConfiguration;
     std::string PackageId;
     std::string FileSystemId;
     std::string ActionId;
+    std::string ConfigurationHandler;
     std::string InvocationJson;
 };
 
@@ -4039,6 +4059,8 @@ void PackageManager::DiscoverDirectory(
                         descriptor.Flags |= Extensions::ExtensionFlagViewer;
                     if (!manifest.FileSystems.empty())
                         descriptor.Flags |= Extensions::ExtensionFlagFileSystem;
+                    if (!manifest.ConfigurationHandler.empty())
+                        descriptor.Flags |= Extensions::ExtensionFlagConfiguration;
                     BOOL enabled = TRUE;
                     if (Storage != NULL &&
                         Storage->GetValueType(
@@ -4582,7 +4604,8 @@ void PackageManager::RefreshContributionFlags(Package* package)
     const DWORD contributionMask =
         Extensions::ExtensionFlagMenuExtension |
         Extensions::ExtensionFlagViewer |
-        Extensions::ExtensionFlagFileSystem;
+        Extensions::ExtensionFlagFileSystem |
+        Extensions::ExtensionFlagConfiguration;
     DWORD flags = package->Descriptor.Flags & ~contributionMask;
     if (!package->Manifest.Commands.empty())
         flags |= Extensions::ExtensionFlagMenuExtension;
@@ -4590,6 +4613,8 @@ void PackageManager::RefreshContributionFlags(Package* package)
         flags |= Extensions::ExtensionFlagViewer;
     if (!package->Manifest.FileSystems.empty())
         flags |= Extensions::ExtensionFlagFileSystem;
+    if (!package->Manifest.ConfigurationHandler.empty())
+        flags |= Extensions::ExtensionFlagConfiguration;
     if (flags == package->Descriptor.Flags)
         return;
     package->Descriptor.Flags = flags;
@@ -4716,6 +4741,7 @@ void PackageManager::ReleaseChecksumHasher(Package* package)
     package->ChecksumHasherModule = NULL;
     package->ChecksumHasher = NULL;
     package->ChecksumHasherId = 0;
+    package->ChecksumHasherAlgorithms.clear();
 }
 
 void PackageManager::ReleaseProgress(Package* package)
@@ -5198,10 +5224,99 @@ BOOL PackageManager::QueueFileSystemAction(
     task->PackageContext = package;
     task->Generation = generation;
     task->RefreshAfterAction = refreshAfterAction;
+    task->IsConfiguration = FALSE;
     task->PackageId = packageId;
     task->FileSystemId = fileSystemId;
     task->ActionId = actionId;
     task->InvocationJson = invocationJson != NULL ? invocationJson : "{}";
+    BeginExecution();
+    if (InterlockedCompareExchange(&ShuttingDown, FALSE, FALSE) != FALSE)
+    {
+        InterlockedCompareExchange(
+            &package->FileSystemActionPending, 0, generation);
+        FinishExecution();
+        delete task;
+        return FALSE;
+    }
+    HANDLE thread = CreateThread(
+        NULL, 0, FileSystemActionThreadProc, task, 0, NULL);
+    if (thread == NULL)
+    {
+        InterlockedCompareExchange(
+            &package->FileSystemActionPending, 0, generation);
+        FinishExecution();
+        delete task;
+        return FALSE;
+    }
+    EnterCriticalSection(&FileSystemActionThreadsLock);
+    for (size_t index = FileSystemActionThreads.size(); index > 0; --index)
+    {
+        if (WaitForSingleObject(FileSystemActionThreads[index - 1], 0) ==
+            WAIT_OBJECT_0)
+        {
+            CloseHandle(FileSystemActionThreads[index - 1]);
+            FileSystemActionThreads.erase(
+                FileSystemActionThreads.begin() + index - 1);
+        }
+    }
+    FileSystemActionThreads.push_back(thread);
+    LeaveCriticalSection(&FileSystemActionThreadsLock);
+    return TRUE;
+}
+
+BOOL PackageManager::QueueExtensionConfiguration(const char* extensionId)
+{
+    if (extensionId == NULL || extensionId[0] == '\0' ||
+        InterlockedCompareExchange(&ShuttingDown, FALSE, FALSE) != FALSE)
+        return FALSE;
+
+    Package* package = NULL;
+    for (size_t index = 0; index < Packages.size(); ++index)
+    {
+        if (Packages[index] != NULL &&
+            _stricmp(Packages[index]->Id.c_str(), extensionId) == 0)
+        {
+            package = Packages[index];
+            break;
+        }
+    }
+    if (package == NULL || !package->RuntimeUsable ||
+        package->Manifest.ConfigurationHandler.empty() ||
+        InterlockedCompareExchange(&package->Stopping, FALSE, FALSE) != FALSE)
+        return FALSE;
+
+    LONG generation = InterlockedIncrement(&package->FileSystemActionGeneration);
+    if (generation == 0)
+        generation = InterlockedIncrement(&package->FileSystemActionGeneration);
+    if (InterlockedCompareExchange(
+            &package->FileSystemActionPending, generation, 0) != 0)
+        return TRUE;
+
+#ifdef new
+#undef new
+#define RESTORE_SALAMATRIX_CONFIG_DEBUG_NEW_MACRO
+#endif
+    FileSystemActionTask* task = new (std::nothrow) FileSystemActionTask;
+#ifdef RESTORE_SALAMATRIX_CONFIG_DEBUG_NEW_MACRO
+#define new new (_NORMAL_BLOCK, __FILE__, __LINE__)
+#undef RESTORE_SALAMATRIX_CONFIG_DEBUG_NEW_MACRO
+#endif
+    if (task == NULL)
+    {
+        InterlockedCompareExchange(
+            &package->FileSystemActionPending, 0, generation);
+        return FALSE;
+    }
+    task->Owner = this;
+    task->PackageContext = package;
+    task->Generation = generation;
+    task->RefreshAfterAction = FALSE;
+    task->IsConfiguration = TRUE;
+    task->PackageId = package->Id;
+    task->FileSystemId.clear();
+    task->ActionId = "salamatrix.configuration";
+    task->ConfigurationHandler = package->Manifest.ConfigurationHandler;
+    task->InvocationJson = "{}";
     BeginExecution();
     if (InterlockedCompareExchange(&ShuttingDown, FALSE, FALSE) != FALSE)
     {
@@ -5249,9 +5364,25 @@ DWORD WINAPI PackageManager::FileSystemActionThreadProc(void* context)
     Package* package = task->PackageContext;
     if (InterlockedCompareExchange(&owner->ShuttingDown, FALSE, FALSE) == FALSE)
     {
-        owner->ExecuteFileSystemActionNow(
-            task->PackageId, task->FileSystemId,
-            task->ActionId, task->InvocationJson.c_str());
+        if (task->IsConfiguration && package != NULL)
+        {
+            ScopedExclusiveSRWLock actionExecution(
+                &package->FileSystemActionExecutionLock);
+            if (InterlockedCompareExchange(&owner->ShuttingDown, FALSE, FALSE) == FALSE &&
+                InterlockedCompareExchange(&package->Stopping, FALSE, FALSE) == FALSE)
+            {
+                owner->ExecuteCommand(
+                    package, NULL, task->ActionId.c_str(),
+                    task->ConfigurationHandler.c_str(),
+                    task->InvocationJson.c_str());
+            }
+        }
+        else
+        {
+            owner->ExecuteFileSystemActionNow(
+                task->PackageId, task->FileSystemId,
+                task->ActionId, task->InvocationJson.c_str());
+        }
     }
     if (task->RefreshAfterAction &&
         InterlockedCompareExchange(&owner->ShuttingDown, FALSE, FALSE) == FALSE)
@@ -5343,6 +5474,8 @@ BOOL WINAPI PackageManager::ManagementCallback(
         return manager->RemoveExtension(extensionId);
     case Extensions::ExtensionManagementMove:
         return manager->MoveExtension(extensionId, moveDelta);
+    case Extensions::ExtensionManagementConfigure:
+        return manager->QueueExtensionConfiguration(extensionId);
     }
     return FALSE;
 }
@@ -5968,10 +6101,15 @@ BOOL WINAPI PackageManager::RuntimeDialogEventCallback(
 {
     Package::RuntimeDialog* binding =
         static_cast<Package::RuntimeDialog*>(context);
-    if (binding == NULL || binding->Owner == NULL || event == NULL ||
-        !binding->EventsEnabled || binding->EventName[0] == '\0' ||
-        binding->Owner->Session == NULL)
+    if (binding == NULL || binding->Owner == NULL || event == NULL)
         return FALSE;
+    if (event->Kind == UI::DialogEventControlChanged &&
+        event->Control == UI::ControlKindCheckBox &&
+        !RuntimeDialogApplyCheckboxSelections(binding))
+        return FALSE;
+    if (!binding->EventsEnabled || binding->EventName[0] == '\0' ||
+        binding->Owner->Session == NULL)
+        return TRUE;
     char dialogId[32];
     _ui64toa_s(binding->Id, dialogId, _countof(dialogId), 10);
     std::string eventJson =
@@ -5988,6 +6126,60 @@ BOOL WINAPI PackageManager::RuntimeDialogEventCallback(
         return FALSE;
     return binding->Owner->Session->QueueFrame(
         frame.c_str(), static_cast<DWORD>(frame.size()));
+}
+
+BOOL PackageManager::RuntimeDialogApplyCheckboxSelections(void* context)
+{
+    Package::RuntimeDialog* binding =
+        static_cast<Package::RuntimeDialog*>(context);
+    if (binding == NULL || binding->Dialog == NULL)
+        return FALSE;
+    for (size_t groupIndex = 0;
+         groupIndex < binding->CheckboxSelectionGroups.size(); ++groupIndex)
+    {
+        Package::RuntimeDialog::CheckboxSelectionGroup& group =
+            binding->CheckboxSelectionGroups[groupIndex];
+        int selected = 0;
+        for (size_t controlIndex = 0;
+             controlIndex < group.Controls.size(); ++controlIndex)
+        {
+            UI::IControl* control = group.Controls[controlIndex];
+            if (control == NULL ||
+                control->GetKind() != UI::ControlKindCheckBox)
+                return FALSE;
+            if (control->GetChecked())
+                ++selected;
+        }
+        if (group.OkControl == NULL ||
+            group.OkControl->GetKind() != UI::ControlKindButton ||
+            !group.OkControl->SetEnabled(
+                selected >= group.Minimum && selected <= group.Maximum))
+            return FALSE;
+        const BOOL anotherSelectionAllowed = selected < group.Maximum;
+        for (size_t controlIndex = 0;
+             controlIndex < group.Controls.size(); ++controlIndex)
+        {
+            UI::IControl* control = group.Controls[controlIndex];
+            const BOOL enabled = control->GetChecked() ||
+                                 anotherSelectionAllowed;
+            if (!control->SetEnabled(enabled))
+                return FALSE;
+        }
+    }
+    return TRUE;
+}
+
+BOOL PackageManager::RuntimeDialogUpdateEventCallback(void* context)
+{
+    Package::RuntimeDialog* binding =
+        static_cast<Package::RuntimeDialog*>(context);
+    if (binding == NULL || binding->Dialog == NULL)
+        return FALSE;
+    const BOOL needed = binding->EventsEnabled ||
+                        !binding->CheckboxSelectionGroups.empty();
+    return binding->Dialog->SetEventCallback(
+        needed ? RuntimeDialogEventCallback : NULL,
+        needed ? binding : NULL);
 }
 
 BOOL WINAPI PackageManager::RuntimeEventCallback(
@@ -7877,6 +8069,7 @@ BOOL WINAPI PackageManager::HostDispatch(
                     : package->ChecksumHasherId + 1;
             if (package->ChecksumHasherId == 0)
                 package->ChecksumHasherId = 1;
+            package->ChecksumHasherAlgorithms = algorithms;
             return CopyResult(
                 "{\"ok\":true,\"hasherId\":\"" +
                     std::to_string(package->ChecksumHasherId) + "\"}",
@@ -7900,11 +8093,20 @@ BOOL WINAPI PackageManager::HostDispatch(
                 return CopyResult(
                     "{\"ok\":false,\"error\":\"hasher is not open\"}",
                     resultJson, resultCapacity, resultLength);
+            if (package->ChecksumHasherAlgorithms.empty())
+                error = ERROR_INVALID_PARAMETER;
+            else
+            {
+                algorithms = package->ChecksumHasherAlgorithms;
+                algorithmMask = 0;
+                for (size_t position = 0; position < algorithms.size(); ++position)
+                    algorithmMask |= ChecksumHashMasks[algorithms[position]];
+            }
         }
-        else if (!Runtime::Protocol::Json::FindStringMember(
-                     payloadJson, "path", &pathUtf8) ||
-                 pathUtf8.empty() || !PackageManager::ToWide(pathUtf8, &path) ||
-                 path.empty())
+        if (!Runtime::Protocol::Json::FindStringMember(
+                payloadJson, "path", &pathUtf8) ||
+            pathUtf8.empty() || !PackageManager::ToWide(pathUtf8, &path) ||
+            path.empty())
             error = ERROR_INVALID_PARAMETER;
 
         const BOOL useChecksum = package->ChecksumHasherModule != NULL;
@@ -8852,6 +9054,108 @@ BOOL WINAPI PackageManager::HostDispatch(
                 !control->SetValidationMessage(message.c_str())) return FALSE;
             return CopyResult("{\"ok\":true}", resultJson, resultCapacity, resultLength);
         }
+        if (method == "salamander.ui.dialog.checkboxSelection")
+        {
+            std::vector<std::string> controlIds;
+            BOOL tooMany = FALSE;
+            int minimum = 0;
+            int maximum = 0;
+            std::string okControlId;
+            if (!Runtime::Protocol::Json::FindStringMember(
+                    payloadJson, "okControlId", &okControlId) ||
+                !Runtime::Protocol::Json::FindIntegerMember(
+                    payloadJson, "minimum", &minimum) ||
+                !Runtime::Protocol::Json::FindIntegerMember(
+                    payloadJson, "maximum", &maximum) ||
+                !CollectUtf8Values(
+                    payloadJson, "controlIds", NULL, 64,
+                    &controlIds, &tooMany))
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"invalid checkbox selection group\"}",
+                    resultJson, resultCapacity, resultLength);
+            if (tooMany || controlIds.empty() || okControlId.empty() ||
+                minimum < 0 || maximum < 1 || minimum > maximum ||
+                maximum > static_cast<int>(controlIds.size()))
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"invalid checkbox selection bounds\"}",
+                    resultJson, resultCapacity, resultLength);
+
+            UI::IControl* okControl = dialog->FindControl(okControlId.c_str());
+            if (okControl == NULL ||
+                okControl->GetKind() != UI::ControlKindButton)
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"checkbox selection OK control must be a button\"}",
+                    resultJson, resultCapacity, resultLength);
+
+            Package::RuntimeDialog::CheckboxSelectionGroup group;
+            group.OkControl = okControl;
+            group.Minimum = minimum;
+            group.Maximum = maximum;
+            for (size_t index = 0; index < controlIds.size(); ++index)
+            {
+                const std::string& controlId = controlIds[index];
+                for (size_t earlier = 0; earlier < index; ++earlier)
+                    if (_stricmp(controlIds[earlier].c_str(), controlId.c_str()) == 0)
+                        return CopyResult(
+                            "{\"ok\":false,\"error\":\"duplicate checkbox selection control\"}",
+                            resultJson, resultCapacity, resultLength);
+                UI::IControl* control = dialog->FindControl(controlId.c_str());
+                if (control == NULL ||
+                    control->GetKind() != UI::ControlKindCheckBox ||
+                    control == okControl)
+                    return CopyResult(
+                        "{\"ok\":false,\"error\":\"checkbox selection controls must be checkboxes\"}",
+                        resultJson, resultCapacity, resultLength);
+                for (size_t groupIndex = 0;
+                     groupIndex < binding->CheckboxSelectionGroups.size();
+                     ++groupIndex)
+                {
+                    const Package::RuntimeDialog::CheckboxSelectionGroup& existing =
+                        binding->CheckboxSelectionGroups[groupIndex];
+                    if (existing.OkControl == control)
+                        return CopyResult(
+                            "{\"ok\":false,\"error\":\"overlapping checkbox selection groups\"}",
+                            resultJson, resultCapacity, resultLength);
+                    for (size_t existingIndex = 0;
+                         existingIndex < existing.Controls.size(); ++existingIndex)
+                        if (existing.Controls[existingIndex] == control)
+                            return CopyResult(
+                                "{\"ok\":false,\"error\":\"overlapping checkbox selection groups\"}",
+                                resultJson, resultCapacity, resultLength);
+                }
+                group.Controls.push_back(control);
+            }
+            for (size_t groupIndex = 0;
+                 groupIndex < binding->CheckboxSelectionGroups.size();
+                 ++groupIndex)
+            {
+                const Package::RuntimeDialog::CheckboxSelectionGroup& existing =
+                    binding->CheckboxSelectionGroups[groupIndex];
+                if (existing.OkControl == okControl)
+                    return CopyResult(
+                        "{\"ok\":false,\"error\":\"overlapping checkbox selection groups\"}",
+                        resultJson, resultCapacity, resultLength);
+                for (size_t controlIndex = 0;
+                     controlIndex < existing.Controls.size(); ++controlIndex)
+                    if (existing.Controls[controlIndex] == okControl)
+                        return CopyResult(
+                            "{\"ok\":false,\"error\":\"overlapping checkbox selection groups\"}",
+                            resultJson, resultCapacity, resultLength);
+            }
+
+            binding->CheckboxSelectionGroups.push_back(group);
+            if (!RuntimeDialogUpdateEventCallback(binding) ||
+                !RuntimeDialogApplyCheckboxSelections(binding))
+            {
+                binding->CheckboxSelectionGroups.pop_back();
+                RuntimeDialogUpdateEventCallback(binding);
+                return CopyResult(
+                    "{\"ok\":false,\"error\":\"could not apply checkbox selection group\"}",
+                    resultJson, resultCapacity, resultLength);
+            }
+            return CopyResult(
+                "{\"ok\":true}", resultJson, resultCapacity, resultLength);
+        }
         if (method == "salamander.ui.dialog.events")
         {
             BOOL enabled = FALSE;
@@ -8861,14 +9165,30 @@ BOOL WINAPI PackageManager::HostDispatch(
             if (enabled)
             {
                 if (eventName.empty() || eventName.size() >= _countof(binding->EventName) ||
-                    StringCchCopyA(binding->EventName, _countof(binding->EventName), eventName.c_str()) != S_OK ||
-                    !dialog->SetEventCallback(RuntimeDialogEventCallback, binding)) return FALSE;
+                    StringCchCopyA(binding->EventName, _countof(binding->EventName), eventName.c_str()) != S_OK)
+                    return FALSE;
                 binding->EventsEnabled = TRUE;
+                if (!RuntimeDialogUpdateEventCallback(binding))
+                {
+                    binding->EventsEnabled = FALSE;
+                    binding->EventName[0] = '\0';
+                    RuntimeDialogUpdateEventCallback(binding);
+                    return FALSE;
+                }
             }
             else
             {
-                if (!dialog->SetEventCallback(NULL, NULL)) return FALSE;
+                const BOOL previousEventsEnabled = binding->EventsEnabled;
+                const std::string previousEventName = binding->EventName;
                 binding->EventsEnabled = FALSE;
+                if (!RuntimeDialogUpdateEventCallback(binding))
+                {
+                    binding->EventsEnabled = previousEventsEnabled;
+                    StringCchCopyA(
+                        binding->EventName, _countof(binding->EventName),
+                        previousEventName.c_str());
+                    return FALSE;
+                }
                 binding->EventName[0] = '\0';
             }
             return CopyResult(std::string("{\"ok\":true,\"enabled\":") +

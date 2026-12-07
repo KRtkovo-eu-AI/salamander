@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "ハッシュ",
-          "description": "ファイル内容の SHA-256"
+          "description": "ファイル内容に選択したハッシュアルゴリズム"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "{0} 項目を表示しています。ほかの {1} 項目は一覧にありません。",
     "searchTitle": "重複ファイルを検索しています",
     "listingOperation": "ファイルを一覧表示中",
-    "hashOperation": "SHA-256 と SHA-512 を計算中",
+    "hashOperation": "{0} を計算中",
+    "hashConfigHint": "アルゴリズムを1つまたは2つ選択してください。",
+    "hashEngine": "ハッシュ処理: {0}",
+    "checksumEngine": "Checksum プラグイン",
+    "scriptEngine": "PowerShell スクリプト",
+    "hashConfigSaveFailed": "ハッシュ設定を保存できませんでした。",
     "matchingOperation": "ハッシュを比較中",
     "folderHint": "1つのフォルダーを選ぶと、その中の重複ファイルを探します。2つ目も選ぶと、2つのフォルダーの内容を比較します。",
     "firstFolder": "フォルダー",

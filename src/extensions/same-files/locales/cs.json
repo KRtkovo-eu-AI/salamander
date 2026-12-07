@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Otisk",
-          "description": "SHA-256 obsahu souboru"
+          "description": "Vybrané hashovací algoritmy obsahu souboru"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "Zobrazeno {0} položek. Dalších {1} není v seznamu.",
     "searchTitle": "Hledání duplicitních souborů",
     "listingOperation": "Načítání seznamu souborů",
-    "hashOperation": "Počítání hashů SHA-256 + SHA-512",
+    "hashOperation": "Počítání hashů {0}",
+    "hashConfigHint": "Vyberte jeden nebo dva algoritmy.",
+    "hashEngine": "Výpočetní modul: {0}",
+    "checksumEngine": "modul Checksum",
+    "scriptEngine": "skript PowerShellu",
+    "hashConfigSaveFailed": "Nastavení hashování se nepodařilo uložit.",
     "matchingOperation": "Porovnávání hashů",
     "folderHint": "Vyberte jednu složku pro hledání duplicit uvnitř ní. Druhou složku vyberte, když chcete porovnat obsah dvou složek.",
     "firstFolder": "Složka",

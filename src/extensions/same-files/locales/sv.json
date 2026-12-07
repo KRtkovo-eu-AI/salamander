@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Hash",
-          "description": "SHA-256 för filinnehållet"
+          "description": "Valda hashalgoritmer för filinnehållet"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "Visar {0} objekt. {1} till finns inte i listan.",
     "searchTitle": "Söker efter dubblettfiler",
     "listingOperation": "Listar filer",
-    "hashOperation": "Beräknar SHA-256 och SHA-512",
+    "hashOperation": "Beräknar {0}",
+    "hashConfigHint": "Välj en eller två algoritmer.",
+    "hashEngine": "Hashmotor: {0}",
+    "checksumEngine": "Checksum-insticksprogram",
+    "scriptEngine": "PowerShell-skript",
+    "hashConfigSaveFailed": "Det gick inte att spara hashinställningarna.",
     "matchingOperation": "Jämför hashvärden",
     "folderHint": "Välj en mapp för att söka dubbletter i den. Välj en andra mapp för att jämföra de två mapparna.",
     "firstFolder": "Mapp",

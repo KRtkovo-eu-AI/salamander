@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Hash",
-          "description": "SHA-256 isi berkas"
+          "description": "Algoritma hash yang dipilih untuk isi berkas"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "Menampilkan {0} item. {1} lainnya tidak ada dalam daftar.",
     "searchTitle": "Mencari berkas duplikat",
     "listingOperation": "Mendaftar berkas",
-    "hashOperation": "Menghitung SHA-256 dan SHA-512",
+    "hashOperation": "Menghitung {0}",
+    "hashConfigHint": "Pilih satu atau dua algoritma.",
+    "hashEngine": "Mesin hash: {0}",
+    "checksumEngine": "Plugin Checksum",
+    "scriptEngine": "Skrip PowerShell",
+    "hashConfigSaveFailed": "Konfigurasi hash tidak dapat disimpan.",
     "matchingOperation": "Membandingkan hash",
     "folderHint": "Pilih satu folder untuk mencari duplikat di dalamnya. Pilih folder kedua untuk membandingkan dua folder.",
     "firstFolder": "Folder",

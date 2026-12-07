@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-07 | Parse the extension configuration handler. | The Plugin Manager needs a validated entry point for custom settings UI. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-05 | Parse deferred file-system action refreshes. | A long-running action must finish before its panel loads final results. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-03 | Read which file-system actions belong on empty panel space. | The panel menu can list the actions that do not need a selected row. | | Grok 4.7 |
 // | 2026-12-03 | Read optional file-system delete and import handlers. | Only an extension that declares them accepts Delete or a drop from disk. | | Grok 4.7 |
@@ -811,6 +812,7 @@ void CExtensionManifest::Clear()
     RuntimeId.clear();
     MinimumRuntimeVersion = 0;
     EntryPoint.clear();
+    ConfigurationHandler.clear();
     Icon.clear();
     IconDark.clear();
     HomePageUrl.clear();
@@ -938,7 +940,9 @@ bool CExtensionManifest::Parse(
         !ReadString(root, "name", false, Name, error) ||
         !ReadString(root, "version", false, Version, error) ||
         !ReadString(root, "description", false, Description, error) ||
-        !ReadString(root, "entryPoint", true, EntryPoint, error))
+        !ReadString(root, "entryPoint", true, EntryPoint, error) ||
+        !ReadString(root, "configurationHandler", false,
+                    ConfigurationHandler, error))
     {
         return false;
     }
@@ -954,6 +958,9 @@ bool CExtensionManifest::Parse(
     }
     if (!IsSafeRelativeEntryPoint(EntryPoint))
         return SetValidationError(error, "entryPoint must be a safe relative path inside the extension");
+    if (!ConfigurationHandler.empty() && !IsIdentifier(ConfigurationHandler))
+        return SetValidationError(
+            error, "configurationHandler must be a valid handler identifier");
 
     if (!ReadString(root, "icon", false, Icon, error) ||
         !ReadString(root, "iconDark", false, IconDark, error))

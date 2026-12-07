@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Hash",
-          "description": "SHA-256 van de bestandsinhoud"
+          "description": "Geselecteerde hashalgoritmen voor de bestandsinhoud"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "{0} items worden getoond. Nog {1} staan niet in de lijst.",
     "searchTitle": "Dubbele bestanden zoeken",
     "listingOperation": "Bestanden opsommen",
-    "hashOperation": "SHA-256 en SHA-512 berekenen",
+    "hashOperation": "{0} berekenen",
+    "hashConfigHint": "Kies één of twee algoritmen.",
+    "hashEngine": "Hashengine: {0}",
+    "checksumEngine": "Checksum-plug-in",
+    "scriptEngine": "PowerShell-script",
+    "hashConfigSaveFailed": "De hashconfiguratie kon niet worden opgeslagen.",
     "matchingOperation": "Hashes vergelijken",
     "folderHint": "Kies één map om daarin duplicaten te zoeken. Kies een tweede map om de twee mappen te vergelijken.",
     "firstFolder": "Map",
