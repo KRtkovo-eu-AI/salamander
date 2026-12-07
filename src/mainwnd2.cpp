@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-07 | Persist groups with detached members. | Restore their metadata with the existing tab group settings. | | GPT-6 (Codex) |
 // | 2026-12-07 | Preserve the Project Workspace root in portable profiles. | Keep the workspace navigation boundary after restart. | | GPT-6 (Codex) |
 // | 2026-12-07 | Preserve Unicode tab prefixes and group names in portable profiles. | Avoid narrow string truncation and read legacy labels. | | GPT-6 (Codex) |
 // | 2026-12-06 | Show missing-runtime notices after startup reveal. | Give startup notices a visible owner and keep them from holding up the first frame. | https://github.com/KRtkovo-eu-AI/salamander/issues/943 | GPT-6 |
@@ -3244,15 +3245,15 @@ void CMainWindow::SavePanelConfig(CPanelSide side, HKEY hSalamander, const char*
     }
 
     // Stackable-tab group table (subkey "Tab Groups"). Group 0 is the implicit
-    // default group and is not persisted; only non-default groups that still
-    // have at least one member tab are written.
+    // default group and is not persisted; custom groups are written while
+    // they still have a docked or detached member.
     const std::vector<SPanelTabGroup>& groups = GetPanelTabGroups(side);
     TIndirectArray<CFilesWindow>& sideTabs = GetPanelTabs(side);
     auto groupHasMembers = [&](const GUID& id) {
         for (int i = 0; i < sideTabs.Count; ++i)
             if (IsEqualGUID(sideTabs[i]->GetTabGroupId(), id))
                 return true;
-        return false;
+        return HasDetachedPanelTabGroupMember(side, id);
     };
     int nonDefault = 0;
     for (size_t g = 1; g < groups.size(); ++g)
@@ -6953,6 +6954,8 @@ BOOL CMainWindow::LoadConfig(BOOL importingOldConfig, const CCommandLineParams* 
         LoadPanelConfig(rightPanelPath, cpsRight, salamander, SALAMANDER_RIGHTP_REG);
         LoadDetachedTabConfig(salamander);
         RestoringPanelPaths = FALSE;
+        RebuildPanelTabGroups(cpsLeft);
+        RebuildPanelTabGroups(cpsRight);
         if (restoreLegacySharedHistory)
             RestoreLegacySharedDirHistoryFromPanels();
         UpdateAllDirectoryLineHistoryStates();

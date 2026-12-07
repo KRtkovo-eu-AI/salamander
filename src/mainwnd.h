@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-07 | Track detached members of tab groups. | Keep group settings available when the last docked member is detached. | | GPT-6 (Codex) |
 // | 2026-12-05 | Share workspace location snapshots and group lock state. | Preserve a member's workspace and membership through tab lifecycle actions. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Model tab groups as movable spans in the strip order. | Preserve mixed tab and group positions on both sides. | | openrouter/openai/gpt-6.2-sol-pro |
 // | Date | Summary | Reason | Ticket | Model |
@@ -702,7 +703,8 @@ public:
     BOOL ReorderPanelTab(ULONGLONG tabId, int newIndex);
     BOOL MovePanelTab(ULONGLONG tabId, CPanelSide targetSide, int targetIndex);
     BOOL ClosePanelTabById(ULONGLONG tabId);
-    bool InsertPanelTabInstance(CPanelSide side, int index, CFilesWindow* panel, bool preserveLockState);
+    bool InsertPanelTabInstance(CPanelSide side, int index, CFilesWindow* panel, bool preserveLockState,
+                                const SPanelTabGroup* copyGroup = NULL);
     void SwitchPanelTab(CFilesWindow* panel, bool postRefreshMessage = true);
     void ClosePanelTab(CFilesWindow* panel, bool storeForReopen = true);
     void EnsurePanelAutomaticRefresh(CFilesWindow* panel);
@@ -794,6 +796,7 @@ public:
     int GetPanelTabGroupIndex(CPanelSide side, CFilesWindow* panel) const;
     const SPanelTabGroup* GetPanelTabGroupForPanel(CPanelSide side, CFilesWindow* panel) const;
     void EnsurePanelTabGroups(CPanelSide side);
+    bool HasDetachedPanelTabGroupMember(CPanelSide side, const GUID& id) const;
     void RebuildPanelTabGroups(CPanelSide side);
     GUID CreatePanelTabGroup(CPanelSide side);
     void AssignPanelTabToGroup(CPanelSide side, CFilesWindow* panel, const GUID& group);

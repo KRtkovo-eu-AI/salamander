@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-07 | Preserve tab group ownership during detachment and reattachment. | Return detached tabs to their named and colored groups. | | GPT-6 (Codex) |
 // | 2026-12-05 | Initialize shared tab and group drag state. | Keep a standalone insertion slot separate from live group joins. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Remove the temporary group drop state. | Apply a strip drop directly to the tab model. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Rebuild grouped projections when detaching or reattaching a tab. | Keep model and display strips aligned across both transitions. | | openai/gpt-6-luna-pro |
@@ -3843,7 +3844,6 @@ BOOL CMainWindow::DetachPanelTab(CFilesWindow* panel, const POINT* dropPoint, BO
     BOOL wasGloballyActive = GetActivePanel() == panel;
 
     tabs.Detach(index);
-    RebuildPanelTabGroups(side);
     RebuildPanelTabs(side);
 
     CFilesWindow* replacement = NULL;
@@ -3867,6 +3867,7 @@ BOOL CMainWindow::DetachPanelTab(CFilesWindow* panel, const POINT* dropPoint, BO
         CDetachedTabsLock lock(&DetachedTabsCS);
         DetachedTabs.push_back(info);
     }
+    RebuildPanelTabGroups(side);
     SelectDetachedTab(hDetachedWindow);
     panel->SetPanelSide(side);
     SetParent(panel->HWindow, hDetachedWindow);
@@ -3939,7 +3940,9 @@ BOOL CMainWindow::ReattachDetachedTab(CFilesWindow* panel, CPanelSide targetSide
     if (suppressTargetRedraw)
         SendMessage(targetHost, WM_SETREDRAW, FALSE, 0);
     SetParent(panel->HWindow, targetHost);
-    if (!InsertPanelTabInstance(targetSide, insertIndex, panel, true))
+    const SPanelTabGroup* originalGroup = targetSide == originalSide ? NULL
+        : FindPanelTabGroup(originalSide, panel->GetTabGroupId());
+    if (!InsertPanelTabInstance(targetSide, insertIndex, panel, true, originalGroup))
     {
         SetParent(panel->HWindow, detachedWindow);
         if (suppressTargetRedraw)
@@ -3968,6 +3971,8 @@ BOOL CMainWindow::ReattachDetachedTab(CFilesWindow* panel, CPanelSide targetSide
         CDetachedTabsLock lock(&DetachedTabsCS);
         DetachedTabs.erase(DetachedTabs.begin() + detachedIndex);
     }
+    if (targetSide != originalSide)
+        RebuildPanelTabGroups(originalSide);
     Configuration.DetachedTab = !DetachedTabs.empty();
     if (!DetachedTabs.empty())
         SelectDetachedTab(DetachedTabs.back().HWindow);

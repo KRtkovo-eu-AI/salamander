@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-07 | Keep group metadata while members are detached. | Preserve group appearance and keep destination menus tied to docked tabs. | | GPT-6 (Codex) |
 // | 2026-12-07 | Confirm closing a tab group and support its middle-click shortcut. | Avoid accidental bulk tab closure and match the normal tab-button gesture. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Integrate project workspaces and tab locks with groups. | Preserve individual workspaces and group membership and make group moves respect locked members. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Preserve mixed strip order and move whole tab groups. | Distinguish joining a group from placing a tab next to it. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -481,7 +482,8 @@ BOOL CMainWindow::MovePanelTab(ULONGLONG tabId, CPanelSide targetSide, int targe
     return FALSE;
 }
 
-bool CMainWindow::InsertPanelTabInstance(CPanelSide side, int index, CFilesWindow* panel, bool preserveLockState)
+bool CMainWindow::InsertPanelTabInstance(CPanelSide side, int index, CFilesWindow* panel, bool preserveLockState,
+                                         const SPanelTabGroup* copyGroup)
 {
     if (panel == NULL)
         return false;
@@ -489,10 +491,29 @@ bool CMainWindow::InsertPanelTabInstance(CPanelSide side, int index, CFilesWindo
     TIndirectArray<CFilesWindow>& tabs = GetPanelTabs(side);
     const GUID groupId = tabs.Count > 0 ? panel->GetTabGroupId() : GUID{};
     index = GetPanelTabInsertionIndex(side, index, groupId);
+    const bool addGroup = copyGroup != NULL && !IsEqualGUID(groupId, GUID{}) &&
+                          FindPanelTabGroup(side, groupId) == NULL;
+    if (addGroup)
+    {
+        try
+        {
+            EnsurePanelTabGroups(side);
+            GetPanelTabGroups(side).push_back(*copyGroup);
+        }
+        catch (...)
+        {
+            return false;
+        }
+    }
+
     int originalCount = tabs.Count;
     tabs.Insert(index, panel);
     if (tabs.Count == originalCount)
+    {
+        if (addGroup)
+            GetPanelTabGroups(side).pop_back();
         return false;
+    }
 
     panel->SetTabGroupId(groupId);
     panel->SetPanelSide(side);
@@ -505,7 +526,7 @@ bool CMainWindow::InsertPanelTabInstance(CPanelSide side, int index, CFilesWindo
     }
 
     if (!IsEqualGUID(groupId, GUID{}) && FindPanelTabGroup(side, groupId) == NULL)
-        RebuildPanelTabGroups(side); // a detached tab can outlive its original group metadata
+        RebuildPanelTabGroups(side); // Older profiles may lack the saved group record.
     RebuildPanelTabs(side);
     if (panel->HWindow != NULL)
         ShowWindow(panel->HWindow, SW_HIDE);
@@ -1118,10 +1139,19 @@ void CMainWindow::EnsurePanelTabGroups(CPanelSide side)
     }
 }
 
+bool CMainWindow::HasDetachedPanelTabGroupMember(CPanelSide side, const GUID& id) const
+{
+    for (const CDetachedTabInfo& info : DetachedTabs)
+    {
+        if (info.OriginalSide == side && info.Panel != NULL && IsEqualGUID(info.Panel->GetTabGroupId(), id))
+            return true;
+    }
+    return false;
+}
+
 void CMainWindow::RebuildPanelTabGroups(CPanelSide side)
 {
-    // Drop groups that no longer have members (except the default group), then
-    // make sure every non-default group id referenced by a tab still exists.
+    // Keep custom groups while either a docked or detached tab refers to them.
     EnsurePanelTabGroups(side);
     std::vector<SPanelTabGroup>& groups = GetPanelTabGroups(side);
     TIndirectArray<CFilesWindow>& tabs = GetPanelTabs(side);
@@ -1140,14 +1170,17 @@ void CMainWindow::RebuildPanelTabGroups(CPanelSide side)
             referenced.push_back(id);
     }
 
-    // Remove empty non-default groups.
-    for (int g = (int)groups.size() - 1; g >= 1; --g)
+    // During startup, saved detached windows are loaded after both panels.
+    if (!RestoringPanelPaths)
     {
-        bool used = false;
-        for (const GUID& r : referenced)
-            if (IsEqualGUID(r, groups[g].Id)) { used = true; break; }
-        if (!used)
-            groups.erase(groups.begin() + g);
+        for (int g = (int)groups.size() - 1; g >= 1; --g)
+        {
+            bool used = false;
+            for (const GUID& r : referenced)
+                if (IsEqualGUID(r, groups[g].Id)) { used = true; break; }
+            if (!used && !HasDetachedPanelTabGroupMember(side, groups[g].Id))
+                groups.erase(groups.begin() + g);
+        }
     }
 
     // Any referenced id without a group gets a placeholder (defensive).
@@ -2277,8 +2310,13 @@ void CMainWindow::ShowPanelTabContextMenu(CPanelSide side, ULONGLONG tabId, cons
         appendMenuItem(CM_TABGROUP_CREATE, IDS_MENU_TABGROUP_CREATE, -1, TRUE);
         const std::vector<SPanelTabGroup>& groups = GetPanelTabGroups(side);
         const SPanelTabGroup* currentGroup = GetPanelTabGroupForPanel(side, targetPanel);
+        int visibleGroupNumber = 0;
         for (int g = 1; g < (int)groups.size() && addToGroups.size() < 63; ++g)
         {
+            int first, end;
+            if (!GetPanelTabGroupRange(side, groups[g].Id, first, end))
+                continue;
+            ++visibleGroupNumber;
             if (currentGroup != NULL && IsEqualGUID(currentGroup->Id, groups[g].Id))
                 continue;
             MENU_ITEM_INFO mii;
@@ -2287,7 +2325,7 @@ void CMainWindow::ShowPanelTabContextMenu(CPanelSide side, ULONGLONG tabId, cons
             mii.Type = MENU_TYPE_STRING;
             mii.ID = CM_TABGROUP_ADD_TO_BASE + 1 + (UINT)addToGroups.size();
             std::wstring label = groups[g].Name.empty()
-                ? L"(" + std::to_wstring(g) + L")"
+                ? L"(" + std::to_wstring(visibleGroupNumber) + L")"
                 : groups[g].Name;
             std::string utf8 = BuildPanelTabMenuLabel(label);
             mii.String = const_cast<char*>(utf8.c_str());

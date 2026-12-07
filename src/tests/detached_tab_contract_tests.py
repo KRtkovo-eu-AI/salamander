@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-07 | Cover detached tab group lifetime. | Prevent loss of metadata across window transitions and restarts. | | GPT-6 (Codex) |
 # | 2026-12-05 | Guard detachment after resolving live strip targets. | A prior insertion slot must not override a drop outside the application. | | openrouter/openai/gpt-6.2-sol-pro |
 
 from pathlib import Path
@@ -64,6 +65,26 @@ def main() -> None:
 
     require(mainwnd1, "ReattachDetachedTab(panel, cpsLeft)", "left reattach choice")
     require(mainwnd1, "ReattachDetachedTab(panel, cpsRight)", "right reattach choice")
+    detach = mainwnd1.split("BOOL CMainWindow::DetachPanelTab(", 1)[1]
+    require_before(detach, "DetachedTabs.push_back(info);", "RebuildPanelTabGroups(side);",
+                   "detach registers the tab before pruning its group")
+    reattach = mainwnd1.split("BOOL CMainWindow::ReattachDetachedTab(CFilesWindow*", 1)[1]
+    require(reattach, "FindPanelTabGroup(originalSide, panel->GetTabGroupId())",
+            "opposite-pane reattachment copies the source group's metadata")
+    require_before(reattach, "DetachedTabs.erase(", "RebuildPanelTabGroups(originalSide);",
+                   "opposite-pane reattachment releases the original group after the tab")
+    rebuild_groups = mainwnd3.split("void CMainWindow::RebuildPanelTabGroups(", 1)[1]
+    require_before(rebuild_groups, "if (!RestoringPanelPaths)", "groups.erase(",
+                   "loaded groups survive until detached tabs are restored")
+    require_before(rebuild_groups, "!HasDetachedPanelTabGroupMember(side, groups[g].Id)", "groups.erase(",
+                   "a group with only detached members survives pruning")
+    save_panel = mainwnd2.split("void CMainWindow::SavePanelConfig(", 1)[1]
+    require_before(save_panel, "return HasDetachedPanelTabGroupMember(side, id);",
+                   "SetValue(groupsKey, PANEL_TABGROUPCOUNT_REG",
+                   "saving a panel includes groups with only detached members")
+    require_before(mainwnd2, "LoadDetachedTabConfig(salamander);", "RebuildPanelTabGroups(cpsLeft);",
+                   "startup prunes groups after detached windows are restored")
+
     require(mainwnd1, "MSGBOXEX_YESNOOKCANCEL", "three actions plus safe cancel")
     require(mainwnd1, "DarkModeApplyWindow(hWnd)", "dark detached top-level window")
     require(mainwnd1, "if (uMsg == WM_ERASEBKGND)",
