@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-07 | Expose the group menu button action. | Route the left-side group icon to its member menu. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Track detached members of tab groups. | Keep group settings available when the last docked member is detached. | | GPT-6 (Codex) |
 // | 2026-12-05 | Share workspace location snapshots and group lock state. | Preserve a member's workspace and membership through tab lifecycle actions. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Model tab groups as movable spans in the strip order. | Preserve mixed tab and group positions on both sides. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -807,7 +808,7 @@ public:
     void CommandCloseTabGroup(CPanelSide side, const GUID& group);
     void OnPanelTabGroupChipClicked(CPanelSide side, int chipIndex);
     void OnPanelTabGroupChipContextMenu(CPanelSide side, int chipIndex, const POINT& screenPt);
-    void OnPanelTabGroupChipArrowClicked(CPanelSide side, int chipIndex, const RECT& chipRect);
+    void OnPanelTabGroupChipMenuClicked(CPanelSide side, int chipIndex, const RECT& chipRect);
     GUID GetPanelTabGroupIdAt(CPanelSide side, int displayIndex) const;
     int GetPanelTabGroupChipDisplayIndex(CPanelSide side, const GUID& group) const;
     int GetPanelTabModelIndex(CPanelSide side, int displayIndex) const;

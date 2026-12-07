@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-07 | Move the group menu button left and replace its arrow with the group icon. | Make the menu affordance recognizable and keep the chip label uncluttered. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Close a tab group on middle-click. | Match the normal tab-button gesture and route it through group confirmation. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Point the tab-group menu arrow downward. | Match the arrow direction to its dropdown menu. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Keep locked groups selectable but block dragging their members as a unit. | Respect tab locks on both strips. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -59,8 +60,7 @@ namespace
     const wchar_t kPrimaryTabIconTextPlaceholder[] = L"\u2003 ";
     const wchar_t kNewTabButtonText[] = L"+";
     const wchar_t kEllipsisText[] = L"...";
-    constexpr int kGroupIconSizeDip = 14;
-    constexpr int kGroupIconGapDip = 4;
+    constexpr int kGroupMenuIconSizeDip = 12;
     constexpr int kGroupDropEdgeDip = 6;
 
     STabStripDropTarget::Placement GetTabHitDropPlacement(int index, const RECT& rect, int x, bool allowJoin, int edgeWidth)
@@ -341,9 +341,9 @@ CTabWindow::CTabWindow(CMainWindow* mainWindow, CPanelSide side)
     TabTipHoverIndex = -1;
     TabTipTracking = false;
     CloseButtonHoverIndex = -1;
-    GroupArrowHoverIndex = -1;
-    GroupArrowPressedIndex = -1;
-    GroupArrowPressedInside = false;
+    GroupMenuButtonHoverIndex = -1;
+    GroupMenuButtonPressedIndex = -1;
+    GroupMenuButtonPressedInside = false;
     HDPIFont = NULL;
     HDPIFontBold = NULL;
     DPIFontHeight = 0;
@@ -543,10 +543,10 @@ int CTabWindow::AddTab(int index, const wchar_t* text, LPARAM data)
     InsertTabColorSlot(colorIndex, count);
     if (CustomHeightHoverIndex >= insertIndex)
         CustomHeightHoverIndex++;
-    if (GroupArrowHoverIndex >= insertIndex)
-        GroupArrowHoverIndex++;
-    if (GroupArrowPressedIndex >= insertIndex)
-        GroupArrowPressedIndex++;
+    if (GroupMenuButtonHoverIndex >= insertIndex)
+        GroupMenuButtonHoverIndex++;
+    if (GroupMenuButtonPressedIndex >= insertIndex)
+        GroupMenuButtonPressedIndex++;
     EnsureNewTabButton();
     SetTabText(insertIndex, text);
     return result;
@@ -575,17 +575,17 @@ void CTabWindow::RemoveTab(int index)
                 CloseButtonHoverIndex = -1;
             else if (CloseButtonHoverIndex > index)
                 CloseButtonHoverIndex--;
-            if (GroupArrowHoverIndex == index)
-                GroupArrowHoverIndex = -1;
-            else if (GroupArrowHoverIndex > index)
-                GroupArrowHoverIndex--;
-            if (GroupArrowPressedIndex == index)
+            if (GroupMenuButtonHoverIndex == index)
+                GroupMenuButtonHoverIndex = -1;
+            else if (GroupMenuButtonHoverIndex > index)
+                GroupMenuButtonHoverIndex--;
+            if (GroupMenuButtonPressedIndex == index)
             {
-                GroupArrowPressedIndex = -1;
-                GroupArrowPressedInside = false;
+                GroupMenuButtonPressedIndex = -1;
+                GroupMenuButtonPressedInside = false;
             }
-            else if (GroupArrowPressedIndex > index)
-                GroupArrowPressedIndex--;
+            else if (GroupMenuButtonPressedIndex > index)
+                GroupMenuButtonPressedIndex--;
         }
         EnsureNewTabButton();
     }
@@ -603,9 +603,9 @@ void CTabWindow::RemoveAllTabs()
         TabColors.clear();
         CustomHeightHoverIndex = -1;
         CloseButtonHoverIndex = -1;
-        GroupArrowHoverIndex = -1;
-        GroupArrowPressedIndex = -1;
-        GroupArrowPressedInside = false;
+        GroupMenuButtonHoverIndex = -1;
+        GroupMenuButtonPressedIndex = -1;
+        GroupMenuButtonPressedInside = false;
         EnsureNewTabButton();
     }
 }
@@ -649,8 +649,7 @@ void CTabWindow::SetTabText(int index, const wchar_t* text)
         }
     }
     const bool isChip = IsChipIndex(index);
-    const int groupExtraPx = isChip ? max(14, DipToPixels(18)) + DipToPixels(6) +
-                                         DipToPixels(kGroupIconSizeDip) + DipToPixels(kGroupIconGapDip)
+    const int groupExtraPx = isChip ? max(14, DipToPixels(18)) + DipToPixels(6)
                                    : 0;
 
     HDC hdc = GetDC(HWindow);
@@ -2146,7 +2145,7 @@ RECT CTabWindow::GetTabCloseButtonRect(const RECT& tabRect) const
     return closeRect;
 }
 
-RECT CTabWindow::GetTabGroupArrowRect(const RECT& tabRect) const
+RECT CTabWindow::GetTabGroupMenuButtonRect(const RECT& tabRect) const
 {
     int tabWidth = tabRect.right - tabRect.left;
     int buttonWidth = DipToPixels(18);
@@ -2161,8 +2160,8 @@ RECT CTabWindow::GetTabGroupArrowRect(const RECT& tabRect) const
     int tabHeight = tabRect.bottom - tabRect.top;
     int verticalInset = tabHeight > 8 ? 2 : 0;
     RECT buttonRect;
-    buttonRect.left = tabRect.right - buttonWidth;
-    buttonRect.right = tabRect.right;
+    buttonRect.left = tabRect.left;
+    buttonRect.right = buttonRect.left + buttonWidth;
     buttonRect.top = tabRect.top + verticalInset;
     buttonRect.bottom = tabRect.bottom - verticalInset;
     if (buttonRect.bottom <= buttonRect.top)
@@ -2501,14 +2500,14 @@ void CTabWindow::DrawColoredTab(HDC hdc, const RECT& itemRect, const wchar_t* te
         textRect.bottom = fillRect.bottom;
     }
 
-    bool showGroupArrow = IsChipIndex(tabIndex);
-    RECT groupArrowRect = {0, 0, 0, 0};
-    if (showGroupArrow)
+    bool showGroupMenuButton = IsChipIndex(tabIndex);
+    RECT groupMenuButtonRect = {0, 0, 0, 0};
+    if (showGroupMenuButton)
     {
-        groupArrowRect = GetTabGroupArrowRect(itemRect);
-        textRect.right = groupArrowRect.left - DipToPixels(3);
-        if (textRect.right < textRect.left)
-            textRect.right = textRect.left;
+        groupMenuButtonRect = GetTabGroupMenuButtonRect(itemRect);
+        textRect.left = groupMenuButtonRect.right + DipToPixels(3);
+        if (textRect.left > textRect.right)
+            textRect.left = textRect.right;
     }
 
     bool showCloseBtn = ShouldShowCloseButton(tabIndex, selectedIndex);
@@ -2579,28 +2578,19 @@ void CTabWindow::DrawColoredTab(HDC hdc, const RECT& itemRect, const wchar_t* te
         textColor = IsColorDark(fillColor) ? RGB(255, 255, 255) : RGB(0, 0, 0);
     COLORREF oldTextColor = SetTextColor(hdc, textColor);
 
-    if (showGroupArrow)
+    if (showGroupMenuButton)
     {
-        const int iconSize = min(DipToPixels(kGroupIconSizeDip),
-                                 min(textRect.right - textRect.left, textRect.bottom - textRect.top));
-        if (iconSize >= 7)
-        {
-            const int iconY = textRect.top + (textRect.bottom - textRect.top - iconSize) / 2;
-            DrawTabGroupIcon(hdc, textRect.left, iconY, iconSize, textColor);
-            textRect.left = min(textRect.right, textRect.left + iconSize + DipToPixels(kGroupIconGapDip));
-        }
-
-        const bool arrowPressed = GroupArrowPressedIndex == tabIndex && GroupArrowPressedInside;
-        const bool arrowHot = GroupArrowHoverIndex == tabIndex;
-        if (arrowPressed || arrowHot)
+        const bool menuButtonPressed = GroupMenuButtonPressedIndex == tabIndex && GroupMenuButtonPressedInside;
+        const bool menuButtonHot = GroupMenuButtonHoverIndex == tabIndex;
+        if (menuButtonPressed || menuButtonHot)
         {
             COLORREF buttonColor = useDark ? RGB(0x48, 0x48, 0x48) : RGB(0xE4, 0xE4, 0xE4);
-            if (arrowPressed)
+            if (menuButtonPressed)
                 buttonColor = useDark ? RGB(0x34, 0x34, 0x34) : RGB(0xD2, 0xD2, 0xD2);
             HBRUSH buttonBrush = CreateSolidBrush(buttonColor);
             if (buttonBrush != NULL)
             {
-                FillRect(hdc, &groupArrowRect, buttonBrush);
+                FillRect(hdc, &groupMenuButtonRect, buttonBrush);
                 DeleteObject(buttonBrush);
             }
         }
@@ -2610,38 +2600,26 @@ void CTabWindow::DrawColoredTab(HDC hdc, const RECT& itemRect, const wchar_t* te
         if (dividerPen != NULL)
         {
             HPEN oldPen = (HPEN)SelectObject(hdc, dividerPen);
-            int dividerX = groupArrowRect.left;
-            MoveToEx(hdc, dividerX, groupArrowRect.top + 2, NULL);
-            LineTo(hdc, dividerX, groupArrowRect.bottom - 2);
+            int dividerX = groupMenuButtonRect.right;
+            MoveToEx(hdc, dividerX, groupMenuButtonRect.top + 2, NULL);
+            LineTo(hdc, dividerX, groupMenuButtonRect.bottom - 2);
             if (oldPen != NULL)
                 SelectObject(hdc, oldPen);
             DeleteObject(dividerPen);
         }
 
-        COLORREF arrowColor = (arrowHot || arrowPressed) ? textColor :
-                              (useDark ? RGB(0xB0, 0xB0, 0xB0) : RGB(0x70, 0x70, 0x70));
-        int centerX = (groupArrowRect.left + groupArrowRect.right) / 2;
-        int centerY = (groupArrowRect.top + groupArrowRect.bottom) / 2;
-        int halfHeight = min(4, max(2, (groupArrowRect.bottom - groupArrowRect.top) / 5));
-        int inset = max(4, (groupArrowRect.right - groupArrowRect.left) / 3);
-        POINT arrow[3];
-        arrow[0].x = centerX - inset / 2;
-        arrow[0].y = centerY - halfHeight;
-        arrow[1].x = centerX + inset / 2;
-        arrow[1].y = centerY - halfHeight;
-        arrow[2].x = centerX;
-        arrow[2].y = centerY + halfHeight;
-        HBRUSH arrowBrush = CreateSolidBrush(arrowColor);
-        if (arrowBrush != NULL)
+        COLORREF iconColor = (menuButtonHot || menuButtonPressed) ? textColor :
+                             (useDark ? RGB(0xB0, 0xB0, 0xB0) : RGB(0x70, 0x70, 0x70));
+        const int iconSize = min(DipToPixels(kGroupMenuIconSizeDip),
+                                 min(groupMenuButtonRect.right - groupMenuButtonRect.left,
+                                     groupMenuButtonRect.bottom - groupMenuButtonRect.top));
+        if (iconSize >= 7)
         {
-            HGDIOBJ oldBrush = SelectObject(hdc, arrowBrush);
-            HGDIOBJ oldPen = SelectObject(hdc, GetStockObject(NULL_PEN));
-            Polygon(hdc, arrow, ARRAYSIZE(arrow));
-            if (oldPen != NULL)
-                SelectObject(hdc, oldPen);
-            if (oldBrush != NULL)
-                SelectObject(hdc, oldBrush);
-            DeleteObject(arrowBrush);
+            const int iconX = groupMenuButtonRect.left +
+                              (groupMenuButtonRect.right - groupMenuButtonRect.left - iconSize) / 2;
+            const int iconY = groupMenuButtonRect.top +
+                              (groupMenuButtonRect.bottom - groupMenuButtonRect.top - iconSize) / 2;
+            DrawTabGroupIcon(hdc, iconX, iconY, iconSize, iconColor);
         }
     }
 
@@ -2861,15 +2839,15 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
             RECT itemRect;
             if (GetTabItemDisplayRect(hit, itemRect))
             {
-                RECT arrowRect = GetTabGroupArrowRect(itemRect);
-                if (PtInRect(&arrowRect, pt))
+                RECT menuButtonRect = GetTabGroupMenuButtonRect(itemRect);
+                if (PtInRect(&menuButtonRect, pt))
                 {
                     LastClickedIndex = -1;
                     LastClickWasSelected = false;
                     CancelDragTracking();
-                    GroupArrowPressedIndex = hit;
-                    GroupArrowPressedInside = true;
-                    GroupArrowHoverIndex = hit;
+                    GroupMenuButtonPressedIndex = hit;
+                    GroupMenuButtonPressedInside = true;
+                    GroupMenuButtonHoverIndex = hit;
                     InvalidateTab(hit);
                     SetCapture(HWindow);
                     return 0;
@@ -3062,33 +3040,33 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
             if (hitIndex >= 0)
                 InvalidateTab(hitIndex);
         }
-        int newGroupArrowHover = -1;
+        int newGroupMenuButtonHover = -1;
         if (hitIndex >= 0 && IsChipIndex(hitIndex))
         {
             RECT itemRect;
             if (GetTabItemDisplayRect(hitIndex, itemRect))
             {
-                RECT arrowRect = GetTabGroupArrowRect(itemRect);
-                if (PtInRect(&arrowRect, pt))
-                    newGroupArrowHover = hitIndex;
+                RECT menuButtonRect = GetTabGroupMenuButtonRect(itemRect);
+                if (PtInRect(&menuButtonRect, pt))
+                    newGroupMenuButtonHover = hitIndex;
             }
         }
-        if (GroupArrowHoverIndex != newGroupArrowHover)
+        if (GroupMenuButtonHoverIndex != newGroupMenuButtonHover)
         {
-            int oldHover = GroupArrowHoverIndex;
-            GroupArrowHoverIndex = newGroupArrowHover;
+            int oldHover = GroupMenuButtonHoverIndex;
+            GroupMenuButtonHoverIndex = newGroupMenuButtonHover;
             if (oldHover >= 0)
                 InvalidateTab(oldHover);
-            if (newGroupArrowHover >= 0)
-                InvalidateTab(newGroupArrowHover);
+            if (newGroupMenuButtonHover >= 0)
+                InvalidateTab(newGroupMenuButtonHover);
         }
-        if (GroupArrowPressedIndex >= 0)
+        if (GroupMenuButtonPressedIndex >= 0)
         {
-            bool pressedInside = (newGroupArrowHover == GroupArrowPressedIndex);
-            if (GroupArrowPressedInside != pressedInside)
+            bool pressedInside = (newGroupMenuButtonHover == GroupMenuButtonPressedIndex);
+            if (GroupMenuButtonPressedInside != pressedInside)
             {
-                GroupArrowPressedInside = pressedInside;
-                InvalidateTab(GroupArrowPressedIndex);
+                GroupMenuButtonPressedInside = pressedInside;
+                InvalidateTab(GroupMenuButtonPressedIndex);
             }
             return 0;
         }
@@ -3149,20 +3127,20 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         POINT pt;
         pt.x = pts.x;
         pt.y = pts.y;
-        if (GroupArrowPressedIndex >= 0)
+        if (GroupMenuButtonPressedIndex >= 0)
         {
-            int pressedIndex = GroupArrowPressedIndex;
+            int pressedIndex = GroupMenuButtonPressedIndex;
             int hit = HitTest(pt);
             RECT chipRect;
             bool activate = hit == pressedIndex && IsChipIndex(hit) && GetTabItemDisplayRect(hit, chipRect);
             if (activate)
             {
-                RECT arrowRect = GetTabGroupArrowRect(chipRect);
-                activate = PtInRect(&arrowRect, pt);
+                RECT menuButtonRect = GetTabGroupMenuButtonRect(chipRect);
+                activate = PtInRect(&menuButtonRect, pt);
             }
-            GroupArrowPressedIndex = -1;
-            GroupArrowPressedInside = false;
-            GroupArrowHoverIndex = activate ? pressedIndex : -1;
+            GroupMenuButtonPressedIndex = -1;
+            GroupMenuButtonPressedInside = false;
+            GroupMenuButtonHoverIndex = activate ? pressedIndex : -1;
             InvalidateTab(pressedIndex);
             LastClickedIndex = -1;
             LastClickWasSelected = false;
@@ -3171,7 +3149,7 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
             if (activate && MainWindow != NULL)
             {
                 MapWindowPoints(HWindow, NULL, reinterpret_cast<POINT*>(&chipRect), 2);
-                MainWindow->OnPanelTabGroupChipArrowClicked(Side, pressedIndex, chipRect);
+                MainWindow->OnPanelTabGroupChipMenuClicked(Side, pressedIndex, chipRect);
             }
             return 0;
         }
@@ -3195,11 +3173,11 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
     }
 
     case WM_CAPTURECHANGED:
-        if (GroupArrowPressedIndex >= 0)
+        if (GroupMenuButtonPressedIndex >= 0)
         {
-            int oldPressed = GroupArrowPressedIndex;
-            GroupArrowPressedIndex = -1;
-            GroupArrowPressedInside = false;
+            int oldPressed = GroupMenuButtonPressedIndex;
+            GroupMenuButtonPressedIndex = -1;
+            GroupMenuButtonPressedInside = false;
             InvalidateTab(oldPressed);
         }
         if ((HWND)lParam != HWindow)
@@ -3207,11 +3185,11 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         break;
 
     case WM_CANCELMODE:
-        if (GroupArrowPressedIndex >= 0)
+        if (GroupMenuButtonPressedIndex >= 0)
         {
-            int oldPressed = GroupArrowPressedIndex;
-            GroupArrowPressedIndex = -1;
-            GroupArrowPressedInside = false;
+            int oldPressed = GroupMenuButtonPressedIndex;
+            GroupMenuButtonPressedIndex = -1;
+            GroupMenuButtonPressedInside = false;
             InvalidateTab(oldPressed);
         }
         CancelDragTracking();
@@ -3265,13 +3243,13 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
             CloseButtonHoverIndex = -1;
             InvalidateTab(oldHover);
         }
-        if (GroupArrowHoverIndex >= 0)
+        if (GroupMenuButtonHoverIndex >= 0)
         {
-            int oldHover = GroupArrowHoverIndex;
-            GroupArrowHoverIndex = -1;
-            if (GroupArrowPressedIndex == oldHover)
+            int oldHover = GroupMenuButtonHoverIndex;
+            GroupMenuButtonHoverIndex = -1;
+            if (GroupMenuButtonPressedIndex == oldHover)
             {
-                GroupArrowPressedInside = false;
+                GroupMenuButtonPressedInside = false;
                 InvalidateTab(oldHover);
             }
             else

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-07 | Expose the left-side group menu button hit area. | Keep menu interaction aligned with the group icon. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Track group-button drags, explicit drop placements and overflow scrolling. | Keep group joins distinct from insertion beside a button, including on long strips. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Share strip hit testing across drag sources. | Resolve drag targets before editing the tab model. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Add a dedicated group-chip arrow button. | Open the group tab menu without toggling its collapsed state. | | openai/gpt-6-luna-pro |
@@ -163,9 +164,9 @@ private:
     bool TabTipTracking;
 
     int CloseButtonHoverIndex;
-    int GroupArrowHoverIndex;
-    int GroupArrowPressedIndex;
-    bool GroupArrowPressedInside;
+    int GroupMenuButtonHoverIndex;
+    int GroupMenuButtonPressedIndex;
+    bool GroupMenuButtonPressedInside;
     HFONT HDPIFont;
     HFONT HDPIFontBold;
     int DPIFontHeight;
@@ -176,6 +177,6 @@ private:
     bool PrimaryTabIconCacheValid;
 
     RECT GetTabCloseButtonRect(const RECT& tabRect) const;
-    RECT GetTabGroupArrowRect(const RECT& tabRect) const;
+    RECT GetTabGroupMenuButtonRect(const RECT& tabRect) const;
     bool ShouldShowCloseButton(int tabIndex, int selectedIndex) const;
 };

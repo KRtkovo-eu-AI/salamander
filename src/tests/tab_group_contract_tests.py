@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
+# | 2026-12-07 | Guard the left-side group menu icon. | Keep the group label clear and the menu button recognizable. | | openrouter/openai/gpt-6-luna-pro |
 # | Date | Summary | Reason | Ticket | Model |
 # | 2026-12-07 | Cover confirmed group closure and middle-click. | Prevent accidental bulk close and preserve the group-button shortcut. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-05 | Guard group lock, hidden-member actions and membership across reopen. | Prevent whole-group operations from bypassing per-tab state. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -81,33 +82,41 @@ class TabGroupContracts(unittest.TestCase):
         self.assertIn("GetPanelTabGroupRepresentedMember(side, *group) == panel", update_title)
         self.assertIn("UpdatePanelTabGroupChipTitle(side, *group)", update_title)
 
-    def test_group_button_draws_an_icon_and_has_a_separate_menu_arrow(self):
+    def test_group_button_uses_a_left_group_icon_as_its_menu_affordance(self):
         draw = body("tabwnd.cpp", "void CTabWindow::DrawColoredTab(")
-        self.assertIn("DrawTabGroupIcon", draw)
-        self.assertIn("GetTabGroupArrowRect", draw)
+        self.assertIn("GetTabGroupMenuButtonRect", draw)
+        self.assertIn("DrawTabGroupIcon(hdc, iconX, iconY, iconSize, iconColor)", draw)
+        self.assertIn("textRect.left = groupMenuButtonRect.right + DipToPixels(3)", draw)
+        self.assertNotIn("DrawTabGroupIcon(hdc, textRect.left", draw)
+        self.assertNotIn("POINT arrow[3]", draw)
+        self.assertIn("kGroupMenuIconSizeDip = 12", source("tabwnd.cpp"))
+
+        menu_button_rect = body("tabwnd.cpp", "RECT CTabWindow::GetTabGroupMenuButtonRect(")
+        self.assertIn("buttonRect.left = tabRect.left", menu_button_rect)
+        self.assertIn("buttonRect.right = buttonRect.left + buttonWidth", menu_button_rect)
 
         wndproc = body("tabwnd.cpp", "LRESULT CTabWindow::WindowProc(")
-        self.assertIn("OnPanelTabGroupChipArrowClicked(Side, pressedIndex, chipRect)", wndproc)
+        self.assertIn("OnPanelTabGroupChipMenuClicked(Side, pressedIndex, chipRect)", wndproc)
         self.assertIn("StartDragTracking(hit, pt)", wndproc)
         finish = body("tabwnd.cpp", "void CTabWindow::FinishDragTracking(")
         self.assertIn("IsEqualGUID(MainWindow->GetPanelTabGroupIdAt(Side, hit), sourceGroupId)", finish)
         self.assertIn("OnPanelTabGroupChipClicked(Side, hit)", finish)
 
-        arrow = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabGroupChipArrowClicked(")
-        self.assertIn("MENU_TRACK_VERTICAL", arrow)
-        self.assertIn("chipRect.left, chipRect.bottom, HWindow, &chipRect", arrow)
-        self.assertIn("CommandNewTab(side, false, &groupId)", arrow)
+        menu_button = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabGroupChipMenuClicked(")
+        self.assertIn("MENU_TRACK_VERTICAL", menu_button)
+        self.assertIn("chipRect.left, chipRect.bottom, HWindow, &chipRect", menu_button)
+        self.assertIn("CommandNewTab(side, false, &groupId)", menu_button)
 
     def test_member_menu_reflects_live_tab_state_and_reuses_tab_actions(self):
-        arrow = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabGroupChipArrowClicked(")
-        self.assertIn("BuildPanelTabMenuLabel(GetPanelTabDisplayText(panel))", arrow)
-        self.assertIn("panel == represented ? MENU_STATE_DEFAULT", arrow)
-        self.assertIn("SetItemColorSwatch(row, panel->GetCustomTabColor())", arrow)
+        menu_button = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabGroupChipMenuClicked(")
+        self.assertIn("BuildPanelTabMenuLabel(GetPanelTabDisplayText(panel))", menu_button)
+        self.assertIn("panel == represented ? MENU_STATE_DEFAULT", menu_button)
+        self.assertIn("SetItemColorSwatch(row, panel->GetCustomTabColor())", menu_button)
         self.assertIn("item->ColorSwatch", body("menu3.cpp", "void CMenuPopup::DrawItem("))
-        self.assertIn("SetSecondaryAction(mii.ID, kPanelTabGroupMenuContextCommandBase + row", arrow)
-        self.assertNotIn("MENU_TRACK_RIGHTBUTTON", arrow)
-        self.assertLess(arrow.index("popup.Track("), arrow.index("ShowPanelTabContextMenu(side, panelId, contextPoint)"))
-        self.assertIn("SwitchPanelTab(panel, false)", arrow)
+        self.assertIn("SetSecondaryAction(mii.ID, kPanelTabGroupMenuContextCommandBase + row", menu_button)
+        self.assertNotIn("MENU_TRACK_RIGHTBUTTON", menu_button)
+        self.assertLess(menu_button.index("popup.Track("), menu_button.index("ShowPanelTabContextMenu(side, panelId, contextPoint)"))
+        self.assertIn("SwitchPanelTab(panel, false)", menu_button)
 
         context = body("mainwnd3.cpp", "void CMainWindow::ShowPanelTabContextMenu(")
         standard = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabContextMenu(")
@@ -122,8 +131,8 @@ class TabGroupContracts(unittest.TestCase):
             self.assertIn(f"{action}(targetPanel)", context)
 
     def test_member_actions_accept_mouse_and_keyboard_context_requests(self):
-        arrow = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabGroupChipArrowClicked(")
-        self.assertIn("UseSecondaryActionsForContextMenu(contextPoint)", arrow)
+        menu_button = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabGroupChipMenuClicked(")
+        self.assertIn("UseSecondaryActionsForContextMenu(contextPoint)", menu_button)
         dispatch = body("menu2.cpp", "void CMenuPopup::DoDispatchMessage(")
         self.assertIn("VK_APPS || (shiftPressed && msg->wParam == VK_F10)", dispatch)
         self.assertIn("FinishSecondaryAction(popup->SelectedItemIndex, NULL", dispatch)
@@ -155,8 +164,8 @@ class TabGroupContracts(unittest.TestCase):
         ):
             self.assertIn(phase, dispatch)
 
-        arrow = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabGroupChipArrowClicked(")
-        self.assertIn("SetItemDragCallback", arrow)
+        menu_button = body("mainwnd3.cpp", "void CMainWindow::OnPanelTabGroupChipMenuClicked(")
+        self.assertIn("SetItemDragCallback", menu_button)
         callback = body("mainwnd3.cpp", "BOOL CMainWindow::PanelTabGroupMenuItemDragCallback(")
         self.assertIn("sourceModelIndex > 0", callback)
         self.assertIn("!sourcePanel->IsTabLocked()", callback)

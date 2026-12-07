@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-07 | Route the left group-icon button to its member menu. | Match the new group-chip menu affordance. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Keep group metadata while members are detached. | Preserve group appearance and keep destination menus tied to docked tabs. | | GPT-6 (Codex) |
 // | 2026-12-07 | Confirm closing a tab group and support its middle-click shortcut. | Avoid accidental bulk tab closure and match the normal tab-button gesture. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Integrate project workspaces and tab locks with groups. | Preserve individual workspaces and group membership and make group moves respect locked members. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -1697,7 +1698,7 @@ BOOL CMainWindow::PanelTabGroupMenuItemDragCallback(void* callbackContext, DWORD
     return FALSE;
 }
 
-void CMainWindow::OnPanelTabGroupChipArrowClicked(CPanelSide side, int chipIndex,
+void CMainWindow::OnPanelTabGroupChipMenuClicked(CPanelSide side, int chipIndex,
                                                  const RECT& chipRect)
 {
     const SPanelTabGroup* group = GetPanelTabGroupByChipIndex(side, chipIndex);
