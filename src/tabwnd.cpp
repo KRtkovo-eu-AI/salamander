@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-07 | Point the tab-group menu arrow downward. | Match the arrow direction to its dropdown menu. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Keep locked groups selectable but block dragging their members as a unit. | Respect tab locks on both strips. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Drag group buttons, scroll over overflow arrows, and distinguish join/insertion feedback. | Reach any position in either strip while dropping into a group only over the button body. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Mark group buttons with a stack icon and recognize exact drop hits. | Distinguish groups in the strip and drop onto the intended group or standalone slot. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -2625,9 +2626,9 @@ void CTabWindow::DrawColoredTab(HDC hdc, const RECT& itemRect, const wchar_t* te
         POINT arrow[3];
         arrow[0].x = centerX - inset / 2;
         arrow[0].y = centerY - halfHeight;
-        arrow[1].x = centerX + inset;
-        arrow[1].y = centerY;
-        arrow[2].x = centerX - inset / 2;
+        arrow[1].x = centerX + inset / 2;
+        arrow[1].y = centerY - halfHeight;
+        arrow[2].x = centerX;
         arrow[2].y = centerY + halfHeight;
         HBRUSH arrowBrush = CreateSolidBrush(arrowColor);
         if (arrowBrush != NULL)
