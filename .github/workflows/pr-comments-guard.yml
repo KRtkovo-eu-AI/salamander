@@ -1,4 +1,5 @@
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-07 | Skip draft pull requests before starting guard jobs. | Avoid checking labels and comments before review is requested. | | openai/gpt-6-luna-pro |
 # | 2026-11-26 | Remove continue-on-error from the reusable cleanup call. | That key makes the workflow file invalid, so the guard never starts. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 # | 2026-11-25 | Let the comment gate continue when run cleanup fails. | A cancelled cleanup job must not leave the label check skipped. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 # | 2026-11-04 | Check the translation label before taking a Windows runner. | Every pull request was queueing two Windows jobs that usually only skipped. | | Grok 4.7 |
@@ -7,7 +8,7 @@ name: PR Comment Guard
 
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
 
 permissions:
   contents: read
@@ -19,6 +20,7 @@ concurrency:
 
 jobs:
   keep-latest:
+    if: ${{ github.event.pull_request.draft == false }}
     uses: ./.github/workflows/keep-latest-pr-run.yml
     with:
       workflow_file: pr-comments-guard.yml
@@ -30,7 +32,11 @@ jobs:
   gate:
     name: Check comments translation label
     needs: keep-latest
-    if: always()
+    if: >-
+      ${{
+        always() &&
+        github.event.pull_request.draft == false
+      }}
     runs-on: ubuntu-latest
     outputs:
       should_run: ${{ steps.label_check.outputs.should-run }}

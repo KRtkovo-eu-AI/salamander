@@ -1,4 +1,5 @@
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-07 | Skip draft pull requests before publishing growth comments. | Avoid downloading reports or commenting before review is requested. | | openai/gpt-6-luna-pro |
 # | 2026-11-04 | Separate comment runs by the full head repository. | Forks that share an owner and branch were cancelling each other's comments. | | Grok 4.7 |
 
 name: Source Code Growth Comment
@@ -32,51 +33,17 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      # Same-repository PRs already get comments from code-growth.yml. Skipping
-      # this whole job left the workflow grey on every in-repo PR.
-      - name: Same-repository comments already published
-        if: github.event.workflow_run.head_repository.full_name == github.repository
-        run: |
-          echo "Same-repository PR; source growth comments were published by Source Code Growth."
-
-      - name: Download release comparison report
-        if: github.event.workflow_run.head_repository.full_name != github.repository
-        uses: actions/download-artifact@v4
-        with:
-          name: source-code-growth-report
-          path: code-growth-report
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Download pull request comparison report
-        if: github.event.workflow_run.head_repository.full_name != github.repository
-        uses: actions/download-artifact@v4
-        with:
-          name: source-code-growth-pr-report
-          path: code-growth-pr-report
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Publish source growth comments
-        if: github.event.workflow_run.head_repository.full_name != github.repository
+      - name: Check whether the pull request is a draft
+        id: draft_check
         uses: actions/github-script@v7
-        env:
-          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          RUN_URL: ${{ github.event.workflow_run.html_url }}
-          REPORT_PATH: code-growth-report/report.md
-          PR_REPORT_PATH: code-growth-pr-report/report.md
         with:
           script: |
-            const fs = require('fs');
-
-            const headOwner = process.env.HEAD_OWNER;
-            const headBranch = process.env.HEAD_BRANCH;
-            const headSha = process.env.HEAD_SHA;
-            const runUrl = process.env.RUN_URL;
-            if (!headOwner || !headBranch || !headSha || !runUrl) {
-              core.setFailed('Source Code Growth run is missing its head repository, branch, commit, or URL.');
+            const headOwner = context.payload.workflow_run.head_repository?.owner?.login;
+            const headBranch = context.payload.workflow_run.head_branch;
+            const headSha = context.payload.workflow_run.head_sha;
+            if (!headOwner || !headBranch || !headSha) {
+              core.setOutput('is_draft', 'unknown');
+              core.warning('The workflow run is missing its head repository, branch, or commit; skipping comments.');
               return;
             }
 
@@ -87,14 +54,80 @@ jobs:
               head: `${headOwner}:${headBranch}`,
               per_page: 100,
             });
-            if (pulls.length === 0) {
-              core.setFailed(`No pull request from ${headOwner}:${headBranch} was found.`);
+            const pull = pulls.find((item) => item.state === 'open' && item.head.sha === headSha);
+            if (!pull) {
+              core.setOutput('is_draft', 'unknown');
+              core.warning(`No open pull request from ${headOwner}:${headBranch} was found at ${headSha}; skipping comments.`);
               return;
             }
 
-            const pull = pulls.find((item) => item.state === 'open' && item.head.sha === headSha);
-            if (!pull) {
-              core.warning(`No open pull request from ${headOwner}:${headBranch} is at ${headSha}.`);
+            core.setOutput('is_draft', String(pull.draft));
+            core.setOutput('pull_number', String(pull.number));
+            core.info(pull.draft
+              ? `PR #${pull.number} is a draft; skipping comments.`
+              : `PR #${pull.number} is not a draft; comments may be published.`);
+
+      # Same-repository PRs already get comments from code-growth.yml. Skipping
+      # this whole job left the workflow grey on every in-repo PR.
+      - name: Same-repository comments already published
+        if: steps.draft_check.outputs.is_draft == 'false' && github.event.workflow_run.head_repository.full_name == github.repository
+        run: |
+          echo "Same-repository PR; source growth comments were published by Source Code Growth."
+
+      - name: Download release comparison report
+        if: steps.draft_check.outputs.is_draft == 'false' && github.event.workflow_run.head_repository.full_name != github.repository
+        uses: actions/download-artifact@v4
+        with:
+          name: source-code-growth-report
+          path: code-growth-report
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download pull request comparison report
+        if: steps.draft_check.outputs.is_draft == 'false' && github.event.workflow_run.head_repository.full_name != github.repository
+        uses: actions/download-artifact@v4
+        with:
+          name: source-code-growth-pr-report
+          path: code-growth-pr-report
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish source growth comments
+        if: steps.draft_check.outputs.is_draft == 'false' && github.event.workflow_run.head_repository.full_name != github.repository
+        uses: actions/github-script@v7
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_NUMBER: ${{ steps.draft_check.outputs.pull_number }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          REPORT_PATH: code-growth-report/report.md
+          PR_REPORT_PATH: code-growth-pr-report/report.md
+        with:
+          script: |
+            const fs = require('fs');
+
+            const headSha = process.env.HEAD_SHA;
+            const runUrl = process.env.RUN_URL;
+            if (!headSha || !runUrl) {
+              core.setFailed('Source Code Growth run is missing its commit or URL.');
+              return;
+            }
+
+            const pullNumber = Number(process.env.PR_NUMBER);
+            if (!Number.isInteger(pullNumber) || pullNumber <= 0) {
+              core.setFailed('The pull request number could not be resolved.');
+              return;
+            }
+            const { data: pull } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pullNumber,
+            });
+            if (pull.state !== 'open' || pull.head.sha !== headSha) {
+              core.warning(`PR #${pullNumber} is no longer open at ${headSha}.`);
+              return;
+            }
+            if (pull.draft) {
+              core.info(`PR #${pull.number} became a draft; skipping comments.`);
               return;
             }
 
