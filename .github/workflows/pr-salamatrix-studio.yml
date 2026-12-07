@@ -1,4 +1,5 @@
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-07 | Skip draft pull requests before starting PR jobs. | Avoid building the Studio extension before review is requested. | | openai/gpt-6-luna-pro |
 # | 2026-11-26 | Remove continue-on-error from the reusable cleanup call. | That key makes the workflow file invalid, so the Studio job never starts. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 # | 2026-11-25 | Let the Studio job continue when run cleanup fails. | A cancelled cleanup job must not leave the VSIX check skipped. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 # | 2026-11-04 | Cancel an older Salamatrix Studio run before queueing Windows. | A new push should not leave the previous VSIX build waiting for a runner. | | Grok 4.7 |
@@ -31,6 +32,7 @@ concurrency:
 
 jobs:
   keep-latest:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     uses: ./.github/workflows/keep-latest-pr-run.yml
     with:
       workflow_file: pr-salamatrix-studio.yml
@@ -42,7 +44,11 @@ jobs:
   test:
     name: VSIX build and tests
     needs: keep-latest
-    if: always()
+    if: >-
+      ${{
+        always() &&
+        (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+      }}
     runs-on: windows-2025
     timeout-minutes: 10
 

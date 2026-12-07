@@ -1,4 +1,5 @@
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-07 | Skip draft pull requests before starting PR jobs. | Avoid queueing build and analysis runners before review is requested. | | openai/gpt-6-luna-pro |
 # | 2026-11-26 | Remove continue-on-error from the reusable cleanup call. | That key makes the workflow file invalid, so the required builds stay pending and never queue a runner. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 # | 2026-11-25 | Let the Windows build continue when run cleanup fails. | A cancelled cleanup job was publishing skipped checks, including an unexpanded matrix name. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 # | 2026-11-16 | Select runtime-only staging for validation builds. | Project checks do not produce a complete installer payload. | #731 | GPT-6 |
@@ -24,6 +25,7 @@ concurrency:
 
 jobs:
   keep-latest:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     uses: ./.github/workflows/keep-latest-pr-run.yml
     with:
       workflow_file: pr-msbuild.yml
@@ -35,7 +37,11 @@ jobs:
   prepare:
     name: Decide whether a Windows build is needed
     needs: keep-latest
-    if: always()
+    if: >-
+      ${{
+        always() &&
+        (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+      }}
     runs-on: ubuntu-latest
     outputs:
       has_build_relevant_changes: ${{ steps.build_changes.outputs.has_build_relevant_changes }}
@@ -80,6 +86,11 @@ jobs:
   build:
     name: Build ${{ matrix.platform }} Debug (fail on warnings)
     needs: prepare
+    if: >-
+      ${{
+        needs.prepare.result == 'success' &&
+        (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+      }}
     runs-on: ${{ (github.event_name != 'pull_request' || needs.prepare.outputs.has_build_relevant_changes == 'true') && 'windows-2025' || 'ubuntu-latest' }}
 
     strategy:
@@ -423,7 +434,12 @@ jobs:
 
   codeql:
     name: CodeQL Analyze C++
-    if: github.event_name == 'pull_request' && needs.build.result == 'success'
+    if: >-
+      ${{
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.draft == false &&
+        needs.build.result == 'success'
+      }}
     needs: build
     permissions:
       actions: read

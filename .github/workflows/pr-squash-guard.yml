@@ -1,4 +1,5 @@
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-07 | Skip draft pull requests before checking commits. | Run the squash guard after review is requested. | | openai/gpt-6-luna-pro |
 # | 2026-11-04 | Keep one squash-guard run per pull request. | Edited and synchronize events were starting a run for the same commit. | | Grok 4.7 |
 
 name: PR squash guard
@@ -18,6 +19,7 @@ concurrency:
 jobs:
   check-commits:
     name: Check commit count for selected authors
+    if: ${{ github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
     steps:
       - name: Check commit count and fail if necessary
