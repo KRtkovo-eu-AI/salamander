@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-07 | Align the group menu icon with selected-tab text. | Match the vertical lift used by tab-leading icons. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Move the group menu button left and replace its arrow with the group icon. | Make the menu affordance recognizable and keep the chip label uncluttered. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Close a tab group on middle-click. | Match the normal tab-button gesture and route it through group confirmation. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Point the tab-group menu arrow downward. | Match the arrow direction to its dropdown menu. | | openrouter/openai/gpt-6-luna-pro |
@@ -2617,8 +2618,7 @@ void CTabWindow::DrawColoredTab(HDC hdc, const RECT& itemRect, const wchar_t* te
         {
             const int iconX = groupMenuButtonRect.left +
                               (groupMenuButtonRect.right - groupMenuButtonRect.left - iconSize) / 2;
-            const int iconY = groupMenuButtonRect.top +
-                              (groupMenuButtonRect.bottom - groupMenuButtonRect.top - iconSize) / 2;
+            const int iconY = textRect.top + (textRect.bottom - textRect.top - iconSize) / 2;
             DrawTabGroupIcon(hdc, iconX, iconY, iconSize, iconColor);
         }
     }

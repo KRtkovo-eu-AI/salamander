@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
+# | 2026-12-07 | Guard selected group-menu icon alignment. | Keep the icon aligned with the selected tab caption. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-07 | Guard the left-side group menu icon. | Keep the group label clear and the menu button recognizable. | | openrouter/openai/gpt-6-luna-pro |
 # | Date | Summary | Reason | Ticket | Model |
 # | 2026-12-07 | Cover confirmed group closure and middle-click. | Prevent accidental bulk close and preserve the group-button shortcut. | | openrouter/openai/gpt-6-luna-pro |
@@ -90,6 +91,8 @@ class TabGroupContracts(unittest.TestCase):
         self.assertNotIn("DrawTabGroupIcon(hdc, textRect.left", draw)
         self.assertNotIn("POINT arrow[3]", draw)
         self.assertIn("kGroupMenuIconSizeDip = 12", source("tabwnd.cpp"))
+        group_icon = draw[draw.index("COLORREF iconColor ="):]
+        self.assertIn("textRect.top + (textRect.bottom - textRect.top - iconSize) / 2", group_icon)
 
         menu_button_rect = body("tabwnd.cpp", "RECT CTabWindow::GetTabGroupMenuButtonRect(")
         self.assertIn("buttonRect.left = tabRect.left", menu_button_rect)
