@@ -229,7 +229,7 @@
       "description": {
         "english": "A full-featured filesystem, management, and viewer plugin for Open Salamander (and the Dark Mode fork KRtkovo-eu-AI/salamander), allowing you to browse, manage, upload, download, and organize files and folders on Google Drive directly within Salamander's dual-pane interface with zero-latency caching."
       },
-      "latestVersion": "2.1.0 (x64)",
+      "latestVersion": "0.5 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://github.com/fila73/salamander-gdrive-plugin",
       "downloadPageUrl": "https://github.com/fila73/salamander-gdrive-plugin/releases",
@@ -252,7 +252,7 @@
       "description": {
         "english": "A full-featured SFTP and SCP client as a file-system plugin for Open Salamander 5.0 (x64) and Altap Salamander 4.x. Built on top of libssh2 + OpenSSL, providing modern cryptography, high transfer speed, and maximum stability."
       },
-      "latestVersion": "0.5 (x64)",
+      "latestVersion": "2.1.0 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://github.com/fila73/salamander-sftpx-plugin",
       "downloadPageUrl": "https://github.com/fila73/salamander-sftpx-plugin/releases",
