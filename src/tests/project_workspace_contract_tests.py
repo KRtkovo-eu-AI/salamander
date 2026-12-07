@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
+# | 2026-12-07 | Verify binary storage and legacy fallback for tab labels. | Catch portable UTF-16 truncation and keep old prefixes readable. | | GPT-6 (Codex) |
 # | Date | Summary | Reason | Ticket | Model |
 # | 2026-12-05 | Guard workspace inheritance and root navigation inside mixed groups. | Keep each member's own boundary through creation, duplication, reopening and selection. | | openrouter/openai/gpt-6.2-sol-pro |
 # | 2026-11-28 | Assert distinct project-workspace and generic-lock tab badges. | Preserve separate workspace and lock visual states. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
@@ -89,7 +90,7 @@ class ProjectWorkspaceContracts(unittest.TestCase):
 
         load = body("mainwnd2.cpp", "static void LoadPanelSettingsFromKey(")
         self.assertIn("SetProjectWorkspace(root.data(), restrictedValue != 0)", load)
-        self.assertIn("PANEL_TABPREFIXW_REG", load)
+        self.assertIn("LoadTabPrefix(key)", load)
 
         duplicate = body("mainwnd3.cpp", "CFilesWindow* CMainWindow::CreateDuplicatePanelTab(")
         self.assertIn("sourceSide == targetSide ? sourcePanel->GetTabGroupId() : GUID{}", duplicate)
@@ -104,6 +105,25 @@ class ProjectWorkspaceContracts(unittest.TestCase):
         reopen = body("mainwnd3.cpp", "bool CMainWindow::CommandReopenClosedTab(")
         self.assertLess(reopen.index("panel->SetProjectWorkspace(entry.ProjectWorkspaceRoot.c_str(),"),
                         reopen.index("RestorePanelTabLocation(panel, entry.Location)"))
+
+    def test_tab_labels_use_binary_storage_and_read_legacy_values(self):
+        save_label = body("mainwnd2.cpp", "static void SaveWideTabLabel(")
+        self.assertIn("SetValue(key, name, REG_BINARY, label.c_str()", save_label)
+
+        save_tab = body("mainwnd2.cpp", "static void SavePanelSettingsToKey(")
+        self.assertIn("SaveWideTabLabel(key, PANEL_TABPREFIXBINARY_REG, PANEL_TABPREFIXW_REG, prefix)", save_tab)
+        self.assertIn("DeleteValue(key, PANEL_TABPREFIXBINARY_REG)", save_tab)
+        save_group = body("mainwnd2.cpp", "void CMainWindow::SavePanelConfig(")
+        self.assertIn("SaveWideTabLabel(groupKey, PANEL_TABGROUPNAMEBINARY_REG, PANEL_TABGROUPNAMEW_REG,", save_group)
+
+        load_prefix = body("mainwnd2.cpp", "static std::wstring LoadTabPrefix(")
+        self.assertLess(load_prefix.index("PANEL_TABPREFIXBINARY_REG, REG_BINARY, prefix"),
+                        load_prefix.index("PANEL_TABPREFIXW_REG, REG_SZ, prefix"))
+        self.assertIn("PANEL_TABPREFIX_REG, REG_SZ", load_prefix)
+        self.assertIn("legacyPrefix.compare(0, prefix.size(), prefix) == 0", load_prefix)
+        load_group = body("mainwnd2.cpp", "void CMainWindow::LoadPanelConfig(")
+        self.assertLess(load_group.index("PANEL_TABGROUPNAMEBINARY_REG, REG_BINARY, loaded.Name"),
+                        load_group.index("PANEL_TABGROUPNAMEW_REG, REG_SZ, loaded.Name"))
 
     def test_project_workspace_badge_is_distinct_from_generic_tab_lock(self):
         badges = body("mainwnd3.cpp", "static std::wstring BuildTabStateBadges(")

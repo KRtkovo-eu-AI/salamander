@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-07 | Preserve Unicode tab prefixes and group names in portable profiles. | Avoid narrow string truncation and read legacy labels. | | GPT-6 (Codex) |
 // | 2026-12-06 | Show missing-runtime notices after startup reveal. | Give startup notices a visible owner and keep them from holding up the first frame. | https://github.com/KRtkovo-eu-AI/salamander/issues/943 | GPT-6 |
 // | 2026-12-05 | Restore member locations within their own workspace. | Reuse the native workspace boundary and root recovery when creating or reopening a tab. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Restore group positions from saved tab order. | Migrate older interleaved members without losing the active tab. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -1234,6 +1235,7 @@ const char* PANEL_ACTIVETAB_REG = "Active Tab";
 const char* PANEL_TABCOLOR_REG = "Tab Color";
 const char* PANEL_TABPREFIX_REG = "Tab Prefix";
 const char* PANEL_TABPREFIXW_REG = "Tab Prefix UTF-16";
+const char* PANEL_TABPREFIXBINARY_REG = "Tab Prefix UTF-16 Binary";
 const char* PANEL_TABLOCKED_REG = "Tab Locked";
 const char* PANEL_PROJECTROOT_REG = "Project Workspace Root";
 const char* PANEL_PROJECTRESTRICTED_REG = "Project Workspace Restricted";
@@ -1241,8 +1243,8 @@ const char* PANEL_HISTORYTABID_REG = "History Tab ID";
 const char* PANEL_TABGROUPID_REG = "Tab Group Id";
 const char* PANEL_TABGROUPS_REG = "Tab Groups";
 const char* PANEL_TABGROUPCOUNT_REG = "Group Count";
-const char* PANEL_TABGROUPNAME_REG = "Group Name";
 const char* PANEL_TABGROUPNAMEW_REG = "Group Name UTF-16";
+const char* PANEL_TABGROUPNAMEBINARY_REG = "Group Name UTF-16 Binary";
 const char* PANEL_TABGROUPCOLOR_REG = "Group Color";
 const char* PANEL_TABGROUPACTIVE_REG = "Group Active Tab GUID";
 const char* DETACHED_TAB_PRESENT_REG = "Present";
@@ -2683,6 +2685,79 @@ static BOOL IsDiskOrUNCPath(const char* path)
     return FALSE;
 }
 
+// REG_SZ is a narrow string in the portable backend. Use separate binary keys
+// so both backends can probe the new format and then read older profiles.
+static bool LoadWideTabLabel(HKEY key, const char* name, DWORD type, std::wstring& label)
+{
+    DWORD size = 0;
+    if (!GetSize(key, name, type, size) || size < sizeof(wchar_t) || size > 65536)
+        return false;
+
+    const bool binary = type == REG_BINARY;
+    if (binary && size % sizeof(wchar_t) != 0)
+        return false;
+
+    // Legacy values may have an odd byte count or lack a wide terminator.
+    size_t units = (size + sizeof(wchar_t) - 1) / sizeof(wchar_t);
+    if (!binary)
+        ++units;
+    std::wstring buffer(units, L'\0');
+    if (!GetValue(key, name, type, buffer.data(), static_cast<DWORD>(units * sizeof(wchar_t))))
+        return false;
+
+    size_t end = buffer.find(L'\0');
+    if (end == std::wstring::npos || (binary && end != units - 1))
+        return false;
+    if (!binary && end > 0 && IS_HIGH_SURROGATE(buffer[end - 1]))
+        --end;
+
+    buffer.resize(end);
+    label = std::move(buffer);
+    return true;
+}
+
+static std::wstring LoadTabPrefix(HKEY key)
+{
+    std::wstring prefix;
+    if (LoadWideTabLabel(key, PANEL_TABPREFIXBINARY_REG, REG_BINARY, prefix))
+        return prefix;
+
+    LoadWideTabLabel(key, PANEL_TABPREFIXW_REG, REG_SZ, prefix);
+
+    DWORD size = 0;
+    if (!GetSize(key, PANEL_TABPREFIX_REG, REG_SZ, size) || size <= 1 || size > 65536)
+        return prefix;
+
+    std::vector<char> buffer(size + 1, '\0');
+    if (!GetValue(key, PANEL_TABPREFIX_REG, REG_SZ, buffer.data(), size))
+        return prefix;
+
+    const int needed = MultiByteToWideChar(CP_ACP, 0, buffer.data(), -1, NULL, 0);
+    if (needed <= 1)
+        return prefix;
+
+    std::wstring legacyPrefix(needed, L'\0');
+    if (MultiByteToWideChar(CP_ACP, 0, buffer.data(), -1, legacyPrefix.data(), needed) != needed)
+        return prefix;
+    legacyPrefix.pop_back();
+
+    // Older portable files may retain the full prefix alongside a truncated
+    // wide copy. Prefer the narrow copy only if it extends the text we read.
+    if (legacyPrefix.size() > prefix.size() && legacyPrefix.compare(0, prefix.size(), prefix) == 0)
+        return legacyPrefix;
+    return prefix;
+}
+
+static void SaveWideTabLabel(HKEY key, const char* name, const char* legacyName, const std::wstring& label)
+{
+    if (label.empty())
+        DeleteValue(key, name);
+    else if (!SetValue(key, name, REG_BINARY, label.c_str(), static_cast<DWORD>((label.size() + 1) * sizeof(wchar_t))))
+        return;
+
+    DeleteValue(key, legacyName);
+}
+
 static void SavePanelSettingsToKey(CFilesWindow* panel, HKEY key, BOOL useGeneralPath)
 {
     if (panel == NULL || key == NULL)
@@ -2737,8 +2812,7 @@ static void SavePanelSettingsToKey(CFilesWindow* panel, HKEY key, BOOL useGenera
     if (panel->HasCustomTabPrefix())
     {
         const std::wstring& prefix = panel->GetCustomTabPrefix();
-        const DWORD wideBytes = static_cast<DWORD>((prefix.size() + 1) * sizeof(wchar_t));
-        SetValue(key, PANEL_TABPREFIXW_REG, REG_SZ, prefix.c_str(), wideBytes);
+        SaveWideTabLabel(key, PANEL_TABPREFIXBINARY_REG, PANEL_TABPREFIXW_REG, prefix);
         int needed = WideCharToMultiByte(CP_ACP, 0, prefix.c_str(), -1, NULL, 0, NULL, NULL);
         if (needed > 0)
         {
@@ -2755,6 +2829,7 @@ static void SavePanelSettingsToKey(CFilesWindow* panel, HKEY key, BOOL useGenera
     {
         DeleteValue(key, PANEL_TABPREFIX_REG);
         DeleteValue(key, PANEL_TABPREFIXW_REG);
+        DeleteValue(key, PANEL_TABPREFIXBINARY_REG);
     }
 
     if (panel->HasProjectWorkspace())
@@ -2871,54 +2946,11 @@ static void LoadPanelSettingsFromKey(CFilesWindow* panel, HKEY key, char* pathBu
     else
         panel->ClearCustomTabColor();
 
-    bool loadedWidePrefix = false;
-    DWORD widePrefixSize = 0;
-    if (GetSize(key, PANEL_TABPREFIXW_REG, REG_SZ, widePrefixSize) &&
-        widePrefixSize >= sizeof(wchar_t) && widePrefixSize % sizeof(wchar_t) == 0 &&
-        widePrefixSize <= 65536)
-    {
-        std::vector<wchar_t> buffer(widePrefixSize / sizeof(wchar_t) + 1, L'\0');
-        if (GetValue(key, PANEL_TABPREFIXW_REG, REG_SZ, buffer.data(), widePrefixSize))
-        {
-            buffer.back() = L'\0';
-            if (buffer[0] != 0)
-                panel->SetCustomTabPrefix(buffer.data());
-            else
-                panel->ClearCustomTabPrefix();
-            loadedWidePrefix = true;
-        }
-    }
-
-    DWORD prefixSize = 0;
-    if (!loadedWidePrefix && GetSize(key, PANEL_TABPREFIX_REG, REG_SZ, prefixSize) && prefixSize > 1)
-    {
-        std::vector<char> buffer(prefixSize);
-        if (GetValue(key, PANEL_TABPREFIX_REG, REG_SZ, buffer.data(), prefixSize))
-        {
-            int needed = MultiByteToWideChar(CP_ACP, 0, buffer.data(), -1, NULL, 0);
-            if (needed > 0)
-            {
-                std::wstring prefix(needed - 1, L'\0');
-                int written = MultiByteToWideChar(CP_ACP, 0, buffer.data(), -1, &prefix[0], needed);
-                if (written > 0)
-                {
-                    prefix.resize(written - 1);
-                    if (!prefix.empty())
-                        panel->SetCustomTabPrefix(prefix.c_str());
-                    else
-                        panel->ClearCustomTabPrefix();
-                }
-                else
-                    panel->ClearCustomTabPrefix();
-            }
-            else
-                panel->ClearCustomTabPrefix();
-        }
-        else
-            panel->ClearCustomTabPrefix();
-    }
-    else if (!loadedWidePrefix)
+    const std::wstring prefix = LoadTabPrefix(key);
+    if (prefix.empty())
         panel->ClearCustomTabPrefix();
+    else
+        panel->SetCustomTabPrefix(prefix.c_str());
 
     DWORD lockedValue = 0;
     if (GetValue(key, PANEL_TABLOCKED_REG, REG_DWORD, &lockedValue, sizeof(DWORD)))
@@ -3238,14 +3270,7 @@ void CMainWindow::SavePanelConfig(CPanelSide side, HKEY hSalamander, const char*
             if (CreateKey(groupsKey, groupKeyName, groupKey))
             {
                 SetValue(groupKey, PANEL_TABGROUPID_REG, REG_BINARY, &groups[g].Id, sizeof(GUID));
-                if (!groups[g].Name.empty())
-                {
-                    const std::wstring& name = groups[g].Name;
-                    DWORD nameBytes = (DWORD)((name.size() + 1) * sizeof(wchar_t));
-                    SetValue(groupKey, PANEL_TABGROUPNAMEW_REG, REG_SZ, name.c_str(), nameBytes);
-                }
-                else
-                    DeleteValue(groupKey, PANEL_TABGROUPNAMEW_REG);
+                SaveWideTabLabel(groupKey, PANEL_TABGROUPNAMEBINARY_REG, PANEL_TABGROUPNAMEW_REG, groups[g].Name);
                 if (groups[g].HasColor)
                 {
                     DWORD color = groups[g].Color;
@@ -4643,17 +4668,8 @@ void CMainWindow::LoadPanelConfig(char* panelPath, CPanelSide side, HKEY hSalama
                     if (GetValue(groupKey, PANEL_TABGROUPID_REG, REG_BINARY, &loaded.Id, idSize) &&
                         idSize == sizeof(GUID) && !IsEqualGUID(loaded.Id, GUID{}))
                     {
-                        DWORD nameSize = 0;
-                        if (GetSize(groupKey, PANEL_TABGROUPNAMEW_REG, REG_SZ, nameSize) &&
-                            nameSize >= sizeof(wchar_t) && nameSize <= 65536)
-                        {
-                            std::vector<wchar_t> nameBuf(nameSize / sizeof(wchar_t) + 1, L'\0');
-                            if (GetValue(groupKey, PANEL_TABGROUPNAMEW_REG, REG_SZ, nameBuf.data(), nameSize))
-                            {
-                                nameBuf.back() = L'\0';
-                                loaded.Name = nameBuf.data();
-                            }
-                        }
+                        if (!LoadWideTabLabel(groupKey, PANEL_TABGROUPNAMEBINARY_REG, REG_BINARY, loaded.Name))
+                            LoadWideTabLabel(groupKey, PANEL_TABGROUPNAMEW_REG, REG_SZ, loaded.Name);
                         DWORD colorValue = 0;
                         if (GetValue(groupKey, PANEL_TABGROUPCOLOR_REG, REG_DWORD, &colorValue, sizeof(DWORD)))
                         {
