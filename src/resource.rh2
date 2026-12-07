@@ -1,3 +1,7 @@
+// | 2026-12-05 | Reserve group lock and project-root menu commands. | Route tab and group actions through existing lock and workspace behavior. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Remove the tab-group toggle command. | A group always occupies one button in the strip. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Reserve the group-menu new-tab command id. | Route the localized action to a new member tab in its owning group. | | openai/gpt-6-luna-pro |
+// | 2026-12-03 | Reserve stackable-tab group command ids. | Create, assign, remove, rename, color, collapse, and close tab groups. | | openai/gpt-6-luna-pro |
 // | 2026-12-02 | Reserve the Extensions menu identifier. | The menu bar can build that popup separately from Plugins. | | Grok 4.7 |
 // | 2026-11-28 | Reserve project-workspace tab commands. | Expose setting the root, toggling its navigation restriction, and clearing the workspace. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Remove the standalone ZIP recovery command ID. | Keep only existing ZIP commands. | | GPT-6.1 Sol (Codex) |
@@ -362,6 +366,19 @@
 #define CM_TAB_SET_PROJECT_WORKSPACE 1141
 #define CM_TAB_TOGGLE_PROJECT_RESTRICTION 1142
 #define CM_TAB_CLEAR_PROJECT_WORKSPACE 1143
+#define CM_TAB_GO_TO_PROJECT_ROOT      1144
+// Stackable tabs (tab groups)
+#define CM_TABGROUP_CREATE 1150
+#define CM_TABGROUP_RENAME 1152
+#define CM_TABGROUP_SETCOLOR 1153
+#define CM_TABGROUP_CLOSE 1154
+#define CM_TABGROUP_ADD 1155
+#define CM_TABGROUP_REMOVE 1156
+#define CM_TABGROUP_NEWTAB 1157
+#define CM_TABGROUP_LOCK 1158
+#define CM_TABGROUP_UNLOCK 1159
+// Synthetic command-id base for "Add to group N" context-menu items.
+#define CM_TABGROUP_ADD_TO_BASE 1200
 
 // accelerators
 #define IDA_MAINACCELS1        935        // pouzitelne i v editacnim modu

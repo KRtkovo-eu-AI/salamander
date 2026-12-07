@@ -1,9 +1,18 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-07 | Restore legacy shared history before pruning tab groups. | Keep startup history migration after detached-tab restoration. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-07 | Persist groups with detached members. | Restore their metadata with the existing tab group settings. | | GPT-6 (Codex) |
+// | 2026-12-07 | Preserve the Project Workspace root in portable profiles. | Keep the workspace navigation boundary after restart. | | GPT-6 (Codex) |
+// | 2026-12-07 | Preserve Unicode tab prefixes and group names in portable profiles. | Avoid narrow string truncation and read legacy labels. | | GPT-6 (Codex) |
 // | 2026-12-06 | Show missing-runtime notices after startup reveal. | Give startup notices a visible owner and keep them from holding up the first frame. | https://github.com/KRtkovo-eu-AI/salamander/issues/943 | GPT-6 |
+// | 2026-12-05 | Restore member locations within their own workspace. | Reuse the native workspace boundary and root recovery when creating or reopening a tab. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Restore group positions from saved tab order. | Migrate older interleaved members without losing the active tab. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Save the last displayed group member by GUID. | Restore permanent stacks without reading legacy expand state or process-local tab IDs. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Translate tab indices during configuration restore. | Keep cleanup and selection aligned with the grouped display projection. | | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Persist the custom panel tab-button height. | Preserve the user’s DPI-independent tab height across restarts. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Persist panel tooltip thumbnails with the active configuration. | Keep the optional preview preference across restarts and configuration switches. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-03 | Persist the stackable-tab group table and per-tab group id. | Restore collapsible tab groups across restarts, backward compatible. | | openai/gpt-6-luna-pro |
 // | 2026-12-02 | Persist the Change Drive block order. | Plugin items, Hot Paths, and WSL keep the arrangement chosen in Configuration. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
 // | 2026-12-02 | Persist the interrupted-operation option. | An existing configuration keeps recovery off until the user enables it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Queue operation recovery after the first visible frame. | The prompt appears over the main window instead of before it. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -1229,10 +1238,19 @@ const char* PANEL_ACTIVETAB_REG = "Active Tab";
 const char* PANEL_TABCOLOR_REG = "Tab Color";
 const char* PANEL_TABPREFIX_REG = "Tab Prefix";
 const char* PANEL_TABPREFIXW_REG = "Tab Prefix UTF-16";
+const char* PANEL_TABPREFIXBINARY_REG = "Tab Prefix UTF-16 Binary";
 const char* PANEL_TABLOCKED_REG = "Tab Locked";
 const char* PANEL_PROJECTROOT_REG = "Project Workspace Root";
+const char* PANEL_PROJECTROOTBINARY_REG = "Project Workspace Root UTF-16 Binary";
 const char* PANEL_PROJECTRESTRICTED_REG = "Project Workspace Restricted";
 const char* PANEL_HISTORYTABID_REG = "History Tab ID";
+const char* PANEL_TABGROUPID_REG = "Tab Group Id";
+const char* PANEL_TABGROUPS_REG = "Tab Groups";
+const char* PANEL_TABGROUPCOUNT_REG = "Group Count";
+const char* PANEL_TABGROUPNAMEW_REG = "Group Name UTF-16";
+const char* PANEL_TABGROUPNAMEBINARY_REG = "Group Name UTF-16 Binary";
+const char* PANEL_TABGROUPCOLOR_REG = "Group Color";
+const char* PANEL_TABGROUPACTIVE_REG = "Group Active Tab GUID";
 const char* DETACHED_TAB_PRESENT_REG = "Present";
 const char* DETACHED_TAB_SIDE_REG = "Original Side";
 const char* DETACHED_TAB_INDEX_REG = "Original Index";
@@ -2671,6 +2689,108 @@ static BOOL IsDiskOrUNCPath(const char* path)
     return FALSE;
 }
 
+// REG_SZ is a narrow string in the portable backend. Use separate binary keys
+// so both backends can probe the new format and then read older profiles.
+static bool LoadWideTabSetting(HKEY key, const char* name, DWORD type, std::wstring& value,
+                               bool allowTruncatedLegacy = false)
+{
+    const bool binary = type == REG_BINARY;
+    // The native REG_SZ size query reserves an extra narrow terminator byte.
+    const size_t maxBytes = SAL_MAX_PATH * sizeof(wchar_t) + (binary ? 0 : 1);
+    DWORD size = 0;
+    if (!GetSize(key, name, type, size) || size < sizeof(wchar_t) || size > maxBytes)
+        return false;
+    if (binary && size % sizeof(wchar_t) != 0)
+        return false;
+
+    // Old labels can keep their readable fragment. A workspace root must
+    // have a real wide terminator so padding cannot turn a fragment into a path.
+    const bool recoverFragment = !binary && allowTruncatedLegacy;
+    size_t units = (size + sizeof(wchar_t) - 1) / sizeof(wchar_t);
+    if (!binary)
+        ++units;
+    std::wstring buffer(units, recoverFragment ? L'\0' : L'\xFFFF');
+    if (!GetValue(key, name, type, buffer.data(), static_cast<DWORD>(units * sizeof(wchar_t))))
+        return false;
+
+    size_t end = buffer.find(L'\0');
+    if (end == std::wstring::npos || (binary && end != units - 1))
+        return false;
+    if (recoverFragment && end > 0 && IS_HIGH_SURROGATE(buffer[end - 1]))
+        --end;
+
+    buffer.resize(end);
+    value = std::move(buffer);
+    return true;
+}
+
+static std::wstring LoadTabPrefix(HKEY key)
+{
+    std::wstring prefix;
+    if (LoadWideTabSetting(key, PANEL_TABPREFIXBINARY_REG, REG_BINARY, prefix))
+        return prefix;
+
+    LoadWideTabSetting(key, PANEL_TABPREFIXW_REG, REG_SZ, prefix, true);
+
+    DWORD size = 0;
+    if (!GetSize(key, PANEL_TABPREFIX_REG, REG_SZ, size) || size <= 1 || size > 65536)
+        return prefix;
+
+    std::vector<char> buffer(size + 1, '\0');
+    if (!GetValue(key, PANEL_TABPREFIX_REG, REG_SZ, buffer.data(), size))
+        return prefix;
+
+    const int needed = MultiByteToWideChar(CP_ACP, 0, buffer.data(), -1, NULL, 0);
+    if (needed <= 1)
+        return prefix;
+
+    std::wstring legacyPrefix(needed, L'\0');
+    if (MultiByteToWideChar(CP_ACP, 0, buffer.data(), -1, legacyPrefix.data(), needed) != needed)
+        return prefix;
+    legacyPrefix.pop_back();
+
+    // Older portable files may retain the full prefix alongside a truncated
+    // wide copy. Prefer the narrow copy only if it extends the text we read.
+    if (legacyPrefix.size() > prefix.size() && legacyPrefix.compare(0, prefix.size(), prefix) == 0)
+        return legacyPrefix;
+    return prefix;
+}
+
+static void SaveWideTabSetting(HKEY key, const char* name, const char* legacyName, const std::wstring& value)
+{
+    if (value.empty())
+        DeleteValue(key, name);
+    else if (!SetValue(key, name, REG_BINARY, value.c_str(), static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t))))
+        return;
+
+    DeleteValue(key, legacyName);
+}
+
+static void SaveProjectWorkspaceSettings(HKEY key, const std::wstring& root, bool restricted)
+{
+    SaveWideTabSetting(key, PANEL_PROJECTROOTBINARY_REG, PANEL_PROJECTROOT_REG, root);
+    if (root.empty())
+        DeleteValue(key, PANEL_PROJECTRESTRICTED_REG);
+    else
+    {
+        const DWORD value = restricted ? 1 : 0;
+        SetValue(key, PANEL_PROJECTRESTRICTED_REG, REG_DWORD, &value, sizeof(value));
+    }
+}
+
+static bool LoadProjectWorkspaceSettings(HKEY key, std::wstring& root, bool& restricted)
+{
+    if (!LoadWideTabSetting(key, PANEL_PROJECTROOTBINARY_REG, REG_BINARY, root) &&
+        !LoadWideTabSetting(key, PANEL_PROJECTROOT_REG, REG_SZ, root))
+        return false;
+    if (root.empty())
+        return false;
+
+    DWORD value = 0;
+    restricted = !GetValue(key, PANEL_PROJECTRESTRICTED_REG, REG_DWORD, &value, sizeof(value)) || value != 0;
+    return true;
+}
+
 static void SavePanelSettingsToKey(CFilesWindow* panel, HKEY key, BOOL useGeneralPath)
 {
     if (panel == NULL || key == NULL)
@@ -2725,8 +2845,7 @@ static void SavePanelSettingsToKey(CFilesWindow* panel, HKEY key, BOOL useGenera
     if (panel->HasCustomTabPrefix())
     {
         const std::wstring& prefix = panel->GetCustomTabPrefix();
-        const DWORD wideBytes = static_cast<DWORD>((prefix.size() + 1) * sizeof(wchar_t));
-        SetValue(key, PANEL_TABPREFIXW_REG, REG_SZ, prefix.c_str(), wideBytes);
+        SaveWideTabSetting(key, PANEL_TABPREFIXBINARY_REG, PANEL_TABPREFIXW_REG, prefix);
         int needed = WideCharToMultiByte(CP_ACP, 0, prefix.c_str(), -1, NULL, 0, NULL, NULL);
         if (needed > 0)
         {
@@ -2743,21 +2862,10 @@ static void SavePanelSettingsToKey(CFilesWindow* panel, HKEY key, BOOL useGenera
     {
         DeleteValue(key, PANEL_TABPREFIX_REG);
         DeleteValue(key, PANEL_TABPREFIXW_REG);
+        DeleteValue(key, PANEL_TABPREFIXBINARY_REG);
     }
 
-    if (panel->HasProjectWorkspace())
-    {
-        const std::wstring& root = panel->GetProjectWorkspaceRoot();
-        const DWORD rootBytes = static_cast<DWORD>((root.size() + 1) * sizeof(wchar_t));
-        SetValue(key, PANEL_PROJECTROOT_REG, REG_SZ, root.c_str(), rootBytes);
-        DWORD restricted = panel->IsProjectWorkspaceRestricted() ? 1 : 0;
-        SetValue(key, PANEL_PROJECTRESTRICTED_REG, REG_DWORD, &restricted, sizeof(restricted));
-    }
-    else
-    {
-        DeleteValue(key, PANEL_PROJECTROOT_REG);
-        DeleteValue(key, PANEL_PROJECTRESTRICTED_REG);
-    }
+    SaveProjectWorkspaceSettings(key, panel->GetProjectWorkspaceRoot(), panel->IsProjectWorkspaceRestricted());
 
     if (panel->IsTabLocked())
     {
@@ -2766,6 +2874,13 @@ static void SavePanelSettingsToKey(CFilesWindow* panel, HKEY key, BOOL useGenera
     }
     else
         DeleteValue(key, PANEL_TABLOCKED_REG);
+
+    // Stackable-tab group membership (GUID as a binary value; absent = default).
+    const GUID& groupId = panel->GetTabGroupId();
+    if (!IsEqualGUID(groupId, GUID{}))
+        SetValue(key, PANEL_TABGROUPID_REG, REG_BINARY, &groupId, sizeof(groupId));
+    else
+        DeleteValue(key, PANEL_TABGROUPID_REG);
 }
 
 static void LoadPanelSettingsFromKey(CFilesWindow* panel, HKEY key, char* pathBuffer, int pathBufferSize)
@@ -2852,54 +2967,11 @@ static void LoadPanelSettingsFromKey(CFilesWindow* panel, HKEY key, char* pathBu
     else
         panel->ClearCustomTabColor();
 
-    bool loadedWidePrefix = false;
-    DWORD widePrefixSize = 0;
-    if (GetSize(key, PANEL_TABPREFIXW_REG, REG_SZ, widePrefixSize) &&
-        widePrefixSize >= sizeof(wchar_t) && widePrefixSize % sizeof(wchar_t) == 0 &&
-        widePrefixSize <= 65536)
-    {
-        std::vector<wchar_t> buffer(widePrefixSize / sizeof(wchar_t) + 1, L'\0');
-        if (GetValue(key, PANEL_TABPREFIXW_REG, REG_SZ, buffer.data(), widePrefixSize))
-        {
-            buffer.back() = L'\0';
-            if (buffer[0] != 0)
-                panel->SetCustomTabPrefix(buffer.data());
-            else
-                panel->ClearCustomTabPrefix();
-            loadedWidePrefix = true;
-        }
-    }
-
-    DWORD prefixSize = 0;
-    if (!loadedWidePrefix && GetSize(key, PANEL_TABPREFIX_REG, REG_SZ, prefixSize) && prefixSize > 1)
-    {
-        std::vector<char> buffer(prefixSize);
-        if (GetValue(key, PANEL_TABPREFIX_REG, REG_SZ, buffer.data(), prefixSize))
-        {
-            int needed = MultiByteToWideChar(CP_ACP, 0, buffer.data(), -1, NULL, 0);
-            if (needed > 0)
-            {
-                std::wstring prefix(needed - 1, L'\0');
-                int written = MultiByteToWideChar(CP_ACP, 0, buffer.data(), -1, &prefix[0], needed);
-                if (written > 0)
-                {
-                    prefix.resize(written - 1);
-                    if (!prefix.empty())
-                        panel->SetCustomTabPrefix(prefix.c_str());
-                    else
-                        panel->ClearCustomTabPrefix();
-                }
-                else
-                    panel->ClearCustomTabPrefix();
-            }
-            else
-                panel->ClearCustomTabPrefix();
-        }
-        else
-            panel->ClearCustomTabPrefix();
-    }
-    else if (!loadedWidePrefix)
+    const std::wstring prefix = LoadTabPrefix(key);
+    if (prefix.empty())
         panel->ClearCustomTabPrefix();
+    else
+        panel->SetCustomTabPrefix(prefix.c_str());
 
     DWORD lockedValue = 0;
     if (GetValue(key, PANEL_TABLOCKED_REG, REG_DWORD, &lockedValue, sizeof(DWORD)))
@@ -2907,27 +2979,22 @@ static void LoadPanelSettingsFromKey(CFilesWindow* panel, HKEY key, char* pathBu
     else
         panel->SetTabLocked(false);
 
-    DWORD projectRootSize = 0;
-    bool loadedProjectWorkspace = false;
-    if (GetSize(key, PANEL_PROJECTROOT_REG, REG_SZ, projectRootSize) &&
-        projectRootSize >= sizeof(wchar_t) && projectRootSize % sizeof(wchar_t) == 0 &&
-        projectRootSize <= 65536)
-    {
-        std::vector<wchar_t> root(projectRootSize / sizeof(wchar_t) + 1, L'\0');
-        if (GetValue(key, PANEL_PROJECTROOT_REG, REG_SZ, root.data(), projectRootSize))
-        {
-            root.back() = L'\0';
-            if (root[0] != 0)
-            {
-                DWORD restrictedValue = 1;
-                GetValue(key, PANEL_PROJECTRESTRICTED_REG, REG_DWORD, &restrictedValue, sizeof(restrictedValue));
-                panel->SetProjectWorkspace(root.data(), restrictedValue != 0);
-                loadedProjectWorkspace = panel->HasProjectWorkspace();
-            }
-        }
-    }
-    if (!loadedProjectWorkspace)
+    std::wstring root;
+    bool restricted = false;
+    if (LoadProjectWorkspaceSettings(key, root, restricted))
+        panel->SetProjectWorkspace(root.c_str(), restricted);
+    else
         panel->ClearProjectWorkspace();
+
+    // Stackable-tab group membership.
+    GUID groupId = GUID{};
+    DWORD groupIdSize = 0;
+    if (GetSize(key, PANEL_TABGROUPID_REG, REG_BINARY, groupIdSize) &&
+        groupIdSize == sizeof(GUID) &&
+        GetValue(key, PANEL_TABGROUPID_REG, REG_BINARY, &groupId, sizeof(groupId)))
+        panel->SetTabGroupId(groupId);
+    else
+        panel->SetTabGroupId(GUID{});
 }
 
 static BOOL TryRestoreProjectWorkspaceRoot(CFilesWindow* panel)
@@ -2958,6 +3025,31 @@ static BOOL TryRestoreProjectWorkspaceRoot(CFilesWindow* panel)
     panel->UpdateDriveIcon(FALSE);
     panel->RefreshHostedTreeViews();
     return FALSE;
+}
+
+void CMainWindow::RestorePanelTabLocation(CFilesWindow* panel, const SPanelTabLocation& location)
+{
+    const bool restricted = panel->IsProjectWorkspaceRestricted();
+    if (!location.DiskPathW.empty())
+    {
+        panel->ChangePathToDiskW(panel->HWindow, location.DiskPathW.c_str(), -1, NULL,
+                                 NULL, TRUE, FALSE, restricted, NULL, !restricted);
+    }
+    else if (restricted)
+    {
+        if (!location.ArchiveFile.empty())
+        {
+            // Refresh-mode path handling checks the real archive against the
+            // project root and never prompts to remove the restriction.
+            panel->ChangePathToArchive(location.ArchiveFile.c_str(), location.ArchiveDirectory.c_str(),
+                                        -1, NULL, FALSE, NULL, TRUE, NULL, TRUE);
+        }
+    }
+    else if (!location.GeneralPath.empty())
+        panel->ChangeDir(location.GeneralPath.c_str());
+
+    if (restricted && !panel->IsCurrentPathInProjectWorkspace())
+        TryRestoreProjectWorkspaceRoot(panel);
 }
 
 // A directory can allow metadata queries while denying enumeration. The saved
@@ -3151,6 +3243,54 @@ void CMainWindow::SavePanelConfig(CPanelSide side, HKEY hSalamander, const char*
             }
             CloseKey(tabKey);
         }
+    }
+
+    // Stackable-tab group table (subkey "Tab Groups"). Group 0 is the implicit
+    // default group and is not persisted; custom groups are written while
+    // they still have a docked or detached member.
+    const std::vector<SPanelTabGroup>& groups = GetPanelTabGroups(side);
+    TIndirectArray<CFilesWindow>& sideTabs = GetPanelTabs(side);
+    auto groupHasMembers = [&](const GUID& id) {
+        for (int i = 0; i < sideTabs.Count; ++i)
+            if (IsEqualGUID(sideTabs[i]->GetTabGroupId(), id))
+                return true;
+        return HasDetachedPanelTabGroupMember(side, id);
+    };
+    int nonDefault = 0;
+    for (size_t g = 1; g < groups.size(); ++g)
+        if (groupHasMembers(groups[g].Id))
+            ++nonDefault;
+    HKEY groupsKey;
+    if (nonDefault > 0 && CreateKey(actKey, PANEL_TABGROUPS_REG, groupsKey))
+    {
+        DWORD groupCount = (DWORD)nonDefault;
+        SetValue(groupsKey, PANEL_TABGROUPCOUNT_REG, REG_DWORD, &groupCount, sizeof(DWORD));
+        int written = 0;
+        for (size_t g = 1; g < groups.size(); ++g)
+        {
+            if (!groupHasMembers(groups[g].Id))
+                continue;
+            char groupKeyName[24];
+            wsprintf(groupKeyName, "Group%d", written + 1);
+            HKEY groupKey;
+            if (CreateKey(groupsKey, groupKeyName, groupKey))
+            {
+                SetValue(groupKey, PANEL_TABGROUPID_REG, REG_BINARY, &groups[g].Id, sizeof(GUID));
+                SaveWideTabSetting(groupKey, PANEL_TABGROUPNAMEBINARY_REG, PANEL_TABGROUPNAMEW_REG, groups[g].Name);
+                if (groups[g].HasColor)
+                {
+                    DWORD color = groups[g].Color;
+                    SetValue(groupKey, PANEL_TABGROUPCOLOR_REG, REG_DWORD, &color, sizeof(DWORD));
+                }
+                else
+                    DeleteValue(groupKey, PANEL_TABGROUPCOLOR_REG);
+                const GUID& activeId = groups[g].ActiveTabId;
+                SetValue(groupKey, PANEL_TABGROUPACTIVE_REG, REG_BINARY, &activeId, sizeof(activeId));
+                CloseKey(groupKey);
+            }
+            ++written;
+        }
+        CloseKey(groupsKey);
     }
 
     CloseKey(actKey);
@@ -4509,6 +4649,54 @@ void CMainWindow::LoadPanelConfig(char* panelPath, CPanelSide side, HKEY hSalama
 
     TIndirectArray<CFilesWindow>& tabs = GetPanelTabs(side);
 
+    // Load the stackable-tab group table first so per-tab group ids resolve.
+    {
+        std::vector<SPanelTabGroup>& groups = GetPanelTabGroups(side);
+        groups.clear();
+        SPanelTabGroup def;
+        def.Id = GUID{};
+        groups.push_back(def);
+        HKEY groupsKey;
+        if (OpenKey(actKey, PANEL_TABGROUPS_REG, groupsKey))
+        {
+            DWORD groupCount = 0;
+            if (GetValue(groupsKey, PANEL_TABGROUPCOUNT_REG, REG_DWORD, &groupCount, sizeof(DWORD)))
+            {
+                for (DWORD g = 0; g < groupCount; ++g)
+                {
+                    char groupKeyName[24];
+                    wsprintf(groupKeyName, "Group%u", g + 1);
+                    HKEY groupKey;
+                    if (!OpenKey(groupsKey, groupKeyName, groupKey))
+                        continue;
+                    SPanelTabGroup loaded;
+                    DWORD idSize = sizeof(GUID);
+                    if (GetValue(groupKey, PANEL_TABGROUPID_REG, REG_BINARY, &loaded.Id, idSize) &&
+                        idSize == sizeof(GUID) && !IsEqualGUID(loaded.Id, GUID{}))
+                    {
+                        if (!LoadWideTabSetting(groupKey, PANEL_TABGROUPNAMEBINARY_REG, REG_BINARY, loaded.Name))
+                            LoadWideTabSetting(groupKey, PANEL_TABGROUPNAMEW_REG, REG_SZ, loaded.Name, true);
+                        DWORD colorValue = 0;
+                        if (GetValue(groupKey, PANEL_TABGROUPCOLOR_REG, REG_DWORD, &colorValue, sizeof(DWORD)))
+                        {
+                            loaded.Color = colorValue;
+                            loaded.HasColor = true;
+                        }
+                        GUID activeId = {};
+                        DWORD activeSize = 0;
+                        if (GetSize(groupKey, PANEL_TABGROUPACTIVE_REG, REG_BINARY, activeSize) &&
+                            activeSize == sizeof(activeId) &&
+                            GetValue(groupKey, PANEL_TABGROUPACTIVE_REG, REG_BINARY, &activeId, activeSize))
+                            loaded.ActiveTabId = activeId;
+                        groups.push_back(loaded);
+                    }
+                    CloseKey(groupKey);
+                }
+            }
+            CloseKey(groupsKey);
+        }
+    }
+
     DWORD tabCountValue = 0;
     if (!GetValue(actKey, PANEL_TABCOUNT_REG, REG_DWORD, &tabCountValue, sizeof(DWORD)) || tabCountValue == 0)
     {
@@ -4516,14 +4704,18 @@ void CMainWindow::LoadPanelConfig(char* panelPath, CPanelSide side, HKEY hSalama
         if (panel != NULL)
         {
             LoadPanelSettingsFromKey(panel, actKey, panelPath, panelPath != NULL ? MAX_PATH : 0);
+            NormalizePanelTabGroupOrder(side);
+            RebuildPanelTabGroups(side);
+            RebuildPanelTabs(side);
             UpdatePanelTabColor(panel);
             // Clean/default configs have no TabCount value. The tab control may
             // still have CurSel on the trailing "+" button from creation; force
             // the real first tab selected so "+" keeps working.
             CTabWindow* tabWnd = GetPanelTabWindow(side);
-            int index = GetPanelTabIndex(side, panel);
-            if (tabWnd != NULL && tabWnd->HWindow != NULL && index >= 0)
-                tabWnd->SetCurSel(index);
+            int modelIndex = GetPanelTabIndex(side, panel);
+            int displayIndex = GetPanelTabDisplayIndex(side, modelIndex);
+            if (tabWnd != NULL && tabWnd->HWindow != NULL && displayIndex >= 0)
+                tabWnd->SetCurSel(displayIndex);
         }
         CloseKey(actKey);
         return;
@@ -4552,12 +4744,8 @@ void CMainWindow::LoadPanelConfig(char* panelPath, CPanelSide side, HKEY hSalama
                 TRACE_E("Unable to create panel window while loading configuration");
                 int idx = GetPanelTabIndex(side, panel);
                 if (idx >= 0)
-                {
-                    CTabWindow* tabWnd = GetPanelTabWindow(side);
-                    if (tabWnd != NULL && tabWnd->HWindow != NULL)
-                        tabWnd->RemoveTab(idx);
-                    tabs.Delete(idx);
-                }
+                    tabs.Detach(idx);
+                RebuildPanelTabs(side);
                 delete panel;
             }
         }
@@ -4589,12 +4777,8 @@ void CMainWindow::LoadPanelConfig(char* panelPath, CPanelSide side, HKEY hSalama
             int idx = GetPanelTabIndex(side, panel);
             TIndirectArray<CFilesWindow>& localTabs = GetPanelTabs(side);
             if (idx >= 0)
-            {
-                CTabWindow* tabWnd = GetPanelTabWindow(side);
-                if (tabWnd != NULL && tabWnd->HWindow != NULL)
-                    tabWnd->RemoveTab(idx);
-                localTabs.Delete(idx);
-            }
+                localTabs.Detach(idx);
+            RebuildPanelTabs(side);
             delete panel;
             if (previous != NULL)
                 SwitchPanelTab(previous);
@@ -4704,13 +4888,13 @@ void CMainWindow::LoadPanelConfig(char* panelPath, CPanelSide side, HKEY hSalama
         activePanel = localTabs[0];
 
     CTabWindow* tabWnd = GetPanelTabWindow(side);
+    // Keep the saved active panel by identity while migrating older layouts.
+    // The numbered tab settings already persist the mixed tab/group order.
+    NormalizePanelTabGroupOrder(side);
+    RebuildPanelTabGroups(side);
+    RebuildPanelTabs(side);
     if (activePanel != NULL)
-    {
         SwitchPanelTab(activePanel);
-        int sel = GetPanelTabIndex(side, activePanel);
-        if (tabWnd != NULL && tabWnd->HWindow != NULL && sel >= 0)
-            tabWnd->SetCurSel(sel);
-    }
 
     UpdatePanelTabVisibility(side);
     if (tabWnd != NULL && tabWnd->HWindow != NULL)
@@ -4779,12 +4963,8 @@ void CMainWindow::LoadDetachedTabConfig(HKEY hSalamander)
         {
             int index = GetPanelTabIndex(side, panel);
             if (index >= 0)
-            {
-                CTabWindow* tabWnd = GetPanelTabWindow(side);
-                if (tabWnd != NULL && tabWnd->HWindow != NULL)
-                    tabWnd->RemoveTab(index);
-                GetPanelTabs(side).Delete(index);
-            }
+                GetPanelTabs(side).Detach(index);
+            RebuildPanelTabs(side);
             delete panel;
             if (previous != NULL)
                 SwitchPanelTab(previous);
@@ -6777,6 +6957,8 @@ BOOL CMainWindow::LoadConfig(BOOL importingOldConfig, const CCommandLineParams* 
         RestoringPanelPaths = FALSE;
         if (restoreLegacySharedHistory)
             RestoreLegacySharedDirHistoryFromPanels();
+        RebuildPanelTabGroups(cpsLeft);
+        RebuildPanelTabGroups(cpsRight);
         UpdateAllDirectoryLineHistoryStates();
 
         CloseKey(salamander);

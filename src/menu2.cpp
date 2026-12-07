@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Route row context actions and show drag insertion in host menus. | Manage group members without opening a nested tracker or losing capture during a drag. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Add opt-in host-only popup item drag tracking. | Support group-tab reordering and extraction without changing the plug-in vtable. | | openai/gpt-6-luna-pro |
 // | 2026-11-27 | Keep clicked cascade rows' original command behavior. | Allow hover to open a submenu while a mouse click activates the parent item. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-26 | Route optional menu row actions through the popup command result. | Keep normal row activation while providing a mouse and keyboard route to the alternate command. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-10 | Convert native menu labels to the active menu text encoding. | Preserve localized shell menu labels when the system code page is not UTF-8. | https://github.com/KRtkovo-eu-AI/salamander/issues/752 | GPT-6 (Codex) |
@@ -78,12 +80,55 @@ CMenuPopup::CMenuPopup(DWORD id)
     TrackDepth = 0;
     DestroyPending = FALSE;
     OwnerDetached = FALSE;
+    ItemDragCallback = NULL;
+    ItemDragContext = NULL;
+    ItemDragTracking = FALSE;
+    ItemDragging = FALSE;
+    ItemDragID = 0;
+    ItemDragStartPoint.x = 0;
+    ItemDragStartPoint.y = 0;
     Cleanup();
 }
 
 CMenuPopup::~CMenuPopup()
 {
     ClearRightTextToolTip();
+}
+
+void CMenuPopup::SetItemDragCallback(CMenuPopupItemDragCallback callback, void* context)
+{
+    ItemDragCallback = callback;
+    ItemDragContext = context;
+    ItemDragTracking = FALSE;
+    ItemDragging = FALSE;
+    ItemDragID = 0;
+}
+
+void CMenuPopup::SetItemDragMark(int index, BOOL afterTarget)
+{
+    if (ItemDragMarkIndex == index && ItemDragMarkAfter == afterTarget)
+        return;
+    ItemDragMarkIndex = index;
+    ItemDragMarkAfter = afterTarget;
+    if (HWindow != NULL)
+        InvalidateRect(HWindow, NULL, FALSE);
+}
+
+void CMenuPopup::EndItemDrag(UINT phase, DWORD targetItemID, BOOL afterTarget, POINT screenPoint)
+{
+    if (!ItemDragTracking)
+        return;
+
+    const DWORD dragItemID = ItemDragID;
+    const BOOL wasDragging = ItemDragging;
+    ItemDragTracking = FALSE;
+    ItemDragging = FALSE;
+    ItemDragID = 0;
+    SetItemDragMark(-1, FALSE);
+    if (HWindow != NULL && GetCapture() == HWindow)
+        ReleaseCapture();
+    if (wasDragging && ItemDragCallback != NULL)
+        ItemDragCallback(ItemDragContext, dragItemID, targetItemID, phase, afterTarget, screenPoint);
 }
 
 void CMenuPopup::BeginTrack()
@@ -168,6 +213,40 @@ DWORD CMenuPopup::GetSecondaryActionID(int index)
     return item->SecondaryActionID;
 }
 
+void CMenuPopup::FinishSecondaryAction(int index, const POINT* screenPoint,
+                                       BOOL* leaveMenu, DWORD* retValue)
+{
+    const DWORD action = GetSecondaryActionID(index);
+    if (action == 0)
+        return;
+
+    if (SecondaryActionContextPoint != NULL)
+    {
+        if (screenPoint != NULL)
+            *SecondaryActionContextPoint = *screenPoint;
+        else
+        {
+            RECT row;
+            if (GetItemRect(index, &row))
+                *SecondaryActionContextPoint = {row.left, row.bottom};
+        }
+    }
+    FinishCommand(action, leaveMenu, retValue);
+}
+
+BOOL CMenuPopup::SetItemColorSwatch(int index, COLORREF color)
+{
+    if ((HWindow != NULL && !ModifyMode) || index < 0 || index >= Items.Count)
+        return FALSE;
+
+    CMenuItem* item = Items[index];
+    if (!(item->Type & MENU_TYPE_STRING) || (item->Type & (MENU_TYPE_SEPARATOR | MENU_TYPE_OWNERDRAW)))
+        return FALSE;
+
+    item->ColorSwatch = color;
+    return TRUE;
+}
+
 void CMenuPopup::ClearRightTextToolTip()
 {
     if (RightTextToolTipIndex != -1)
@@ -241,6 +320,11 @@ void CMenuPopup::Cleanup()
     DownArrowVisible = FALSE;
     OpenedSubMenu = NULL;
     Closing = FALSE;
+    ItemDragTracking = FALSE;
+    ItemDragging = FALSE;
+    ItemDragID = 0;
+    ItemDragMarkIndex = -1;
+    ItemDragMarkAfter = FALSE;
     if (UpDownTimerRunnig)
     {
         KillTimer(HWindow, UPDOWN_TIMER_ID);
@@ -2268,6 +2352,147 @@ void CMenuPopup::DoDispatchMessage(MSG* msg, BOOL* leaveMenu, DWORD* retValue, B
 {
     CALL_STACK_MESSAGE1("CMenuPopup::DoDispatchMessage(, , , )");
     *dispatchLater = FALSE;
+
+    CMenuPopup* dragRoot = FirstPopup != NULL ? FirstPopup : this;
+    auto getDragTarget = [&](POINT screenPoint, DWORD& targetItemID, BOOL& afterTarget) -> int {
+        targetItemID = 0;
+        afterTarget = FALSE;
+        HWND hWindow = dragRoot->PopupWindowFromPoint(screenPoint);
+        CMenuPopup* targetPopup = dragRoot->FindPopup(hWindow);
+        if (targetPopup != NULL)
+        {
+            POINT point = screenPoint;
+            ScreenToClient(targetPopup->HWindow, &point);
+            int itemIndex = -1;
+            const CMenuPopupHittestEnum hit = targetPopup->HitTest(&point, &itemIndex);
+            if (hit == mphItem && itemIndex >= 0 && itemIndex < targetPopup->Items.Count)
+            {
+                CMenuItem* item = targetPopup->Items[itemIndex];
+                if (!(item->Type & MENU_TYPE_SEPARATOR) && !(item->State & MENU_STATE_GRAYED))
+                {
+                    targetItemID = item->ID;
+                    RECT itemRect;
+                    if (targetPopup->GetItemRect(itemIndex, &itemRect))
+                        afterTarget = screenPoint.y >= (itemRect.top + itemRect.bottom) / 2;
+                    targetPopup->SelectNewItemIndex(itemIndex, TRUE);
+                    return targetPopup == dragRoot ? itemIndex : -1;
+                }
+            }
+            else if ((hit == mphUpArrow || hit == mphDownArrow) && !dragRoot->UpDownTimerRunnig)
+            {
+                dragRoot->UpDownTimerRunnig = SetTimer(dragRoot->HWindow, UPDOWN_TIMER_ID, UPDOWN_TIMER_TO, NULL) != 0;
+            }
+        }
+
+        CMenuPopup* activePopup = dragRoot->FindActivePopup();
+        if (activePopup != NULL && activePopup->SelectedByMouse && activePopup->SelectedItemIndex != -1)
+            activePopup->SelectNewItemIndex(-1, TRUE);
+        return -1;
+    };
+
+    if (dragRoot->ItemDragCallback != NULL && msg->message == WM_LBUTTONDOWN &&
+        !dragRoot->ItemDragTracking && !dragRoot->ItemDragging)
+    {
+        HWND hWindow = dragRoot->PopupWindowFromPoint(msg->pt);
+        CMenuPopup* sourcePopup = dragRoot->FindPopup(hWindow);
+        if (sourcePopup != NULL)
+        {
+            POINT point = msg->pt;
+            ScreenToClient(sourcePopup->HWindow, &point);
+            int itemIndex = -1;
+            if (sourcePopup->HitTest(&point, &itemIndex) == mphItem &&
+                itemIndex >= 0 && itemIndex < sourcePopup->Items.Count)
+            {
+                CMenuItem* item = sourcePopup->Items[itemIndex];
+                if (!(item->Type & MENU_TYPE_SEPARATOR) && !(item->State & MENU_STATE_GRAYED))
+                {
+                    sourcePopup->SelectNewItemIndex(itemIndex, TRUE);
+                    if (sourcePopup->HitRightTextToolTip(msg->pt, true) == -1 &&
+                        dragRoot->ItemDragCallback(dragRoot->ItemDragContext, item->ID, 0,
+                                                   MENU_POPUP_ITEM_DRAG_QUERY, FALSE, msg->pt))
+                    {
+                        // Capture before the threshold so a fast move out of the
+                        // popup still delivers motion and release to this tracker.
+                        SetCapture(dragRoot->HWindow);
+                        if (GetCapture() == dragRoot->HWindow)
+                        {
+                            dragRoot->ItemDragTracking = TRUE;
+                            dragRoot->ItemDragID = item->ID;
+                            dragRoot->ItemDragStartPoint = msg->pt;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (dragRoot->ItemDragTracking && msg->message == WM_MOUSEMOVE)
+    {
+        if (!(msg->wParam & MK_LBUTTON))
+        {
+            dragRoot->EndItemDrag(MENU_POPUP_ITEM_DRAG_CANCEL, 0, FALSE, msg->pt);
+        }
+        else if (!dragRoot->ItemDragging)
+        {
+            int dx = msg->pt.x - dragRoot->ItemDragStartPoint.x;
+            int dy = msg->pt.y - dragRoot->ItemDragStartPoint.y;
+            if (dx < 0) dx = -dx;
+            if (dy < 0) dy = -dy;
+            int thresholdX = GetSystemMetrics(SM_CXDRAG);
+            int thresholdY = GetSystemMetrics(SM_CYDRAG);
+            if (thresholdX <= 0) thresholdX = 4;
+            if (thresholdY <= 0) thresholdY = 4;
+            if (dx >= thresholdX || dy >= thresholdY)
+            {
+                DWORD dragItemID = dragRoot->ItemDragID;
+                CMenuPopupItemDragCallback callback = dragRoot->ItemDragCallback;
+                void* context = dragRoot->ItemDragContext;
+                if (callback != NULL && callback(context, dragItemID, 0,
+                                                 MENU_POPUP_ITEM_DRAG_START, FALSE, msg->pt))
+                    dragRoot->ItemDragging = TRUE;
+                else
+                    dragRoot->EndItemDrag(MENU_POPUP_ITEM_DRAG_CANCEL, 0, FALSE, msg->pt);
+            }
+        }
+    }
+
+    if (dragRoot->ItemDragging && msg->message == WM_MOUSEMOVE)
+    {
+        DWORD targetItemID = 0;
+        BOOL afterTarget = FALSE;
+        const int targetIndex = getDragTarget(msg->pt, targetItemID, afterTarget);
+        CMenuPopupItemDragCallback callback = dragRoot->ItemDragCallback;
+        BOOL showMark = callback != NULL &&
+                        callback(dragRoot->ItemDragContext, dragRoot->ItemDragID, targetItemID,
+                                 MENU_POPUP_ITEM_DRAG_UPDATE, afterTarget, msg->pt);
+        dragRoot->SetItemDragMark(showMark ? targetIndex : -1, showMark && afterTarget);
+        return;
+    }
+
+    if (dragRoot->ItemDragTracking && msg->message == WM_LBUTTONUP)
+    {
+        if (dragRoot->ItemDragging)
+        {
+            DWORD targetItemID = 0;
+            BOOL afterTarget = FALSE;
+            getDragTarget(msg->pt, targetItemID, afterTarget);
+            dragRoot->EndItemDrag(MENU_POPUP_ITEM_DRAG_DROP, targetItemID, afterTarget, msg->pt);
+            *leaveMenu = TRUE;
+            if (dragRoot->SharedRes != NULL && dragRoot->SharedRes->MenuBar != NULL)
+                dragRoot->SharedRes->MenuBar->ExitMenuLoop = TRUE;
+            return;
+        }
+        dragRoot->EndItemDrag(MENU_POPUP_ITEM_DRAG_CANCEL, 0, FALSE, msg->pt);
+    }
+
+    if (dragRoot->ItemDragTracking &&
+        (msg->message == WM_USER_CLOSEMENU || msg->message == WM_CANCELMODE ||
+         msg->message == WM_CAPTURECHANGED ||
+         ((msg->message == WM_KEYDOWN || msg->message == WM_SYSKEYDOWN) && msg->wParam == VK_ESCAPE)))
+    {
+        dragRoot->EndItemDrag(MENU_POPUP_ITEM_DRAG_CANCEL, 0, FALSE, msg->pt);
+    }
+
     if (msg->message == WM_MOUSEWHEEL || msg->message == WM_MOUSEHWHEEL ||
         msg->message == WM_XBUTTONDOWN || msg->message == WM_XBUTTONUP || msg->message == WM_XBUTTONDBLCLK)
         ClearRightTextToolTips();
@@ -2303,15 +2528,19 @@ void CMenuPopup::DoDispatchMessage(MSG* msg, BOOL* leaveMenu, DWORD* retValue, B
     case WM_KEYDOWN:
     {
         ClearRightTextToolTips();
+        if (dragRoot->ItemDragging)
+            return;
         //      TRACE_I("WM_SYSKEYDOWN wParam="<<msg->wParam);
         BOOL shiftPressed = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
-        if (shiftPressed && msg->wParam == VK_F10)
+        if (msg->wParam == VK_APPS || (shiftPressed && msg->wParam == VK_F10))
         {
             CMenuPopup* popup = FindActivePopup();
             if (popup != NULL && !(FirstPopup->TrackFlags & MENU_TRACK_RIGHTBUTTON))
             {
-                if (SendMessage(SharedRes->HParent, WM_USER_CONTEXTMENU,
-                                (WPARAM)(CGUIMenuPopupAbstract*)popup, (LPARAM)FALSE))
+                if (popup->SecondaryActionContextPoint != NULL)
+                    popup->FinishSecondaryAction(popup->SelectedItemIndex, NULL, leaveMenu, retValue);
+                else if (SendMessage(SharedRes->HParent, WM_USER_CONTEXTMENU,
+                                     (WPARAM)(CGUIMenuPopupAbstract*)popup, (LPARAM)FALSE))
                 {
                     popup->OnKeyReturn(leaveMenu, retValue); //p.s. expand a submenu or generate a command
                 }
@@ -2331,19 +2560,6 @@ void CMenuPopup::DoDispatchMessage(MSG* msg, BOOL* leaveMenu, DWORD* retValue, B
         CMenuPopup* popup = FindActivePopup();
         switch (msg->wParam)
         {
-        case VK_APPS:
-        {
-            if (popup != NULL && !(FirstPopup->TrackFlags & MENU_TRACK_RIGHTBUTTON))
-            {
-                if (SendMessage(SharedRes->HParent, WM_USER_CONTEXTMENU,
-                                (WPARAM)(CGUIMenuPopupAbstract*)popup, (LPARAM)FALSE))
-                {
-                    popup->OnKeyReturn(leaveMenu, retValue); //p.s.  expand a submenu or generate a command
-                }
-            }
-            break;
-        }
-
         case VK_UP:
         case VK_DOWN:
         case VK_HOME:
@@ -2451,9 +2667,7 @@ void CMenuPopup::DoDispatchMessage(MSG* msg, BOOL* leaveMenu, DWORD* retValue, B
         {
             if (popup->SecondaryActionsEnabled && (GetKeyState(VK_CONTROL) & 0x8000) != 0)
             {
-                const DWORD action = popup->GetSecondaryActionID(popup->SelectedItemIndex);
-                if (action != 0)
-                    popup->FinishCommand(action, leaveMenu, retValue);
+                popup->FinishSecondaryAction(popup->SelectedItemIndex, NULL, leaveMenu, retValue);
                 return;
             }
             popup->OnKeyReturn(leaveMenu, retValue); // open sub menu or produce a command
@@ -2481,6 +2695,8 @@ void CMenuPopup::DoDispatchMessage(MSG* msg, BOOL* leaveMenu, DWORD* retValue, B
     case WM_NCMBUTTONUP:
     {
         ClearRightTextToolTips();
+        if (dragRoot->ItemDragging)
+            return;
         HWND hWndUnderCursor = PopupWindowFromPoint(msg->pt);
         CMenuPopup* popup = FindPopup(hWndUnderCursor);
 
@@ -2506,7 +2722,7 @@ void CMenuPopup::DoDispatchMessage(MSG* msg, BOOL* leaveMenu, DWORD* retValue, B
             const int actionItem = popup->HitRightTextToolTip(msg->pt, true);
             if (actionItem != -1)
             {
-                popup->FinishCommand(popup->Items[actionItem]->SecondaryActionID, leaveMenu, retValue);
+                popup->FinishSecondaryAction(actionItem, &msg->pt, leaveMenu, retValue);
                 return;
             }
         }
@@ -2563,12 +2779,21 @@ void CMenuPopup::DoDispatchMessage(MSG* msg, BOOL* leaveMenu, DWORD* retValue, B
             }
             return;
         }
-        if (popup != NULL && popup->SelectedItemIndex != -1 &&
-            !(FirstPopup->TrackFlags & MENU_TRACK_RIGHTBUTTON) &&
+        if (popup != NULL && !(FirstPopup->TrackFlags & MENU_TRACK_RIGHTBUTTON) &&
             msg->message == WM_RBUTTONUP)
         {
+            if (popup->SecondaryActionContextPoint != NULL)
+            {
+                POINT point = msg->pt;
+                ScreenToClient(popup->HWindow, &point);
+                int index = -1;
+                if (popup->HitTest(&point, &index) == mphItem)
+                    popup->FinishSecondaryAction(index, &msg->pt, leaveMenu, retValue);
+                return;
+            }
             // user released the button over the selected item
-            if (SendMessage(SharedRes->HParent, WM_USER_CONTEXTMENU,
+            if (popup->SelectedItemIndex != -1 &&
+                SendMessage(SharedRes->HParent, WM_USER_CONTEXTMENU,
                             (WPARAM)(CGUIMenuPopupAbstract*)popup, (LPARAM)TRUE))
             {
                 popup->OnKeyReturn(leaveMenu, retValue); // p.s. expand a submenu or generate a command
@@ -3094,6 +3319,13 @@ void CMenuPopup::PaintAllItems(HRGN hUpdateRgn)
             break;
 
         DrawItem(hPrivateDC, item, y, SelectedItemIndex == i);
+        if (i == ItemDragMarkIndex && y >= topY)
+        {
+            const int thickness = max(2, SharedRes->TextItemHeight / 10);
+            const int markY = ItemDragMarkAfter ? y + item->Height - thickness : y;
+            PatBltWithColor(hPrivateDC, 2, markY, Width - 4, thickness,
+                            SelectedItemIndex == i ? SharedRes->SelectedTextColor : SharedRes->NormalTextColor);
+        }
         y += item->Height;
     }
     // display arrows if they are visible
@@ -3123,6 +3355,21 @@ CMenuPopup::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         break;
     }
 
+    case WM_CAPTURECHANGED:
+    case WM_CANCELMODE:
+    {
+        BOOL handledDrag = ItemDragTracking;
+        if (handledDrag)
+        {
+            POINT screenPoint = {};
+            GetCursorPos(&screenPoint);
+            EndItemDrag(MENU_POPUP_ITEM_DRAG_CANCEL, 0, FALSE, screenPoint);
+        }
+        if (uMsg == WM_CANCELMODE && handledDrag)
+            return 0;
+        break;
+    }
+
     case WM_USER_CLOSEMENU:
     {
         Closing = TRUE;
@@ -3143,6 +3390,12 @@ CMenuPopup::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         ClearRightTextToolTip();
         RightTextToolTipCallback = NULL;
         RightTextToolTipContext = NULL;
+        if (ItemDragTracking)
+        {
+            POINT screenPoint = {};
+            GetCursorPos(&screenPoint);
+            EndItemDrag(MENU_POPUP_ITEM_DRAG_CANCEL, 0, FALSE, screenPoint);
+        }
         // send a notification that pairs with WM_USER_INITMENUPOPUP
         if (!(TrackFlags & MENU_TRACK_NONOTIFY))
             SendMessage(SharedRes->HParent, WM_USER_UNINITMENUPOPUP,
@@ -3270,6 +3523,12 @@ CMenuPopup::Track(DWORD trackFlags, int x, int y, HWND hwnd, const RECT* exclude
                              // it might be time to introduce a control flag in trackFlags
     DWORD retValue = TrackInternal(trackFlags, x, y, hwnd, exclude, NULL, msg, dispatchMsg);
     SetRightTextToolTip(NULL, NULL); // owner data is valid only for this Track
+    SecondaryActionContextPoint = NULL;
+    ItemDragCallback = NULL;
+    ItemDragContext = NULL;
+    ItemDragTracking = FALSE;
+    ItemDragging = FALSE;
+    ItemDragID = 0;
 
     if (!(trackFlags & MENU_TRACK_NONOTIFY))
         SendMessage(hwnd, WM_USER_LEAVEMENULOOP, 0, 0);

@@ -4,6 +4,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-07 | Run project workspace and tab-label contracts in CI. | Guard portable tab prefix and group name persistence. | | GPT-6 (Codex) |
 # | 2026-12-05 | Run the edit word handler lifetime fixture. | Test synchronous control destruction during word commands. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 # | 2026-12-03 | Run the Same Files folder-dialog contract. | The panel must ask for one or two folders and must read the other panel. | | Grok 4.7 |
 # | 2026-12-03 | Run the DiskMap region allocator regression. | Large volume scans must grow past the old 256-block ceiling without corrupting memory. | | Grok 4.7 |
@@ -1004,6 +1005,11 @@ try {
                 (Join-Path $repositoryRoot 'src\tests\zip_listing_lifetime_tests.py'),
                 '--configuration', $Configuration
             )
+        },
+        @{
+            Name = 'project_workspace_contract_tests'
+            ClassName = 'source-contract'
+            Arguments = @('-B', (Join-Path $repositoryRoot 'src\tests\project_workspace_contract_tests.py'))
         },
         @{
             Name = 'branch_view_contract_tests'
