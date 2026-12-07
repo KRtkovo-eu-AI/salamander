@@ -248,7 +248,8 @@ def test_workflow_is_source_only_and_pr_build_calls_codeql_after_success() -> No
     pr_tests = (ROOT / ".github" / "workflows" / "pr-tests.yml").read_text(encoding="utf-8")
     assert "workflow_file: pr-tests.yml" in pr_tests
     assert "needs: keep-latest" in pr_tests
-    assert "if: always()" in pr_tests
+    assert "always() &&" in pr_tests
+    assert "(github.event_name != 'pull_request' || github.event.pull_request.draft == false)" in pr_tests
     studio = (ROOT / ".github" / "workflows" / "pr-salamatrix-studio.yml").read_text(encoding="utf-8")
     guard = (ROOT / ".github" / "workflows" / "pr-comments-guard.yml").read_text(encoding="utf-8")
     for caller in (workflow, pr_build, pr_tests, guard, studio):
