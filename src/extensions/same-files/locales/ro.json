@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Hash",
-          "description": "SHA-256 al conținutului fișierului"
+          "description": "Algoritmi hash selectați pentru conținutul fișierului"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "Sunt afișate {0} elemente. Încă {1} nu sunt în listă.",
     "searchTitle": "Se caută fișiere duplicate",
     "listingOperation": "Se listează fișierele",
-    "hashOperation": "Se calculează SHA-256 și SHA-512",
+    "hashOperation": "Se calculează {0}",
+    "hashConfigHint": "Alegeți unul sau doi algoritmi.",
+    "hashEngine": "Motor de hashing: {0}",
+    "checksumEngine": "Pluginul Checksum",
+    "scriptEngine": "Script PowerShell",
+    "hashConfigSaveFailed": "Configurarea hash nu a putut fi salvată.",
     "matchingOperation": "Se compară hash-urile",
     "folderHint": "Alegeți un folder pentru a căuta duplicate în el. Alegeți și un al doilea folder pentru a compara cele două foldere.",
     "firstFolder": "Folder",

@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-07 | Enforce the hash selection limit while configuring. | Prevent an empty selection and disable unchecked choices at the maximum. | | OpenAI GPT-6 Luna Pro |
+# | 2026-12-07 | Add stored hash selection and a compact configuration dialog. | Users can choose the scan algorithms and see the active hashing engine. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-05 | Refresh scan results after the queued action completes. | The list worker could race the scan action's final storage writes. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-05 | Refresh the originating panel and add result reset actions. | The file-operation refresh command did not reload the virtual Same Files view. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Show localized file-count progress through listing, hashing, and matching. | Users need visible phase details before the scanner knows the total byte count. | | openai/gpt-6-luna-pro |
@@ -179,6 +181,115 @@ function Set-StorageValue {
     $storage = Get-ExtensionStorage
     if ($null -eq $storage) { return $false }
     try { $storage.Set($Key, $Value); return $true } catch { return $false }
+}
+
+$script:SupportedHashAlgorithms = @('CRC32', 'MD5', 'SHA1', 'SHA256', 'SHA512')
+$script:DefaultHashAlgorithms = @('SHA256', 'SHA512')
+
+function Get-ConfiguredHashAlgorithms {
+    $stored = [string](Get-StorageText 'hash.algorithms')
+    if ([string]::IsNullOrWhiteSpace($stored)) {
+        return $script:DefaultHashAlgorithms
+    }
+    $requested = @($stored.Split(','))
+    if ($requested.Count -lt 1 -or $requested.Count -gt 2) {
+        return $script:DefaultHashAlgorithms
+    }
+    $requestedNames = [System.Collections.Generic.HashSet[string]]::new(
+        [StringComparer]::OrdinalIgnoreCase)
+    foreach ($name in $requested) {
+        $trimmed = ([string]$name).Trim()
+        if ([string]::IsNullOrWhiteSpace($trimmed) -or
+            -not $requestedNames.Add($trimmed) -or
+            $script:SupportedHashAlgorithms -notcontains $trimmed.ToUpperInvariant()) {
+            return $script:DefaultHashAlgorithms
+        }
+    }
+    $selected = New-Object System.Collections.Generic.List[string]
+    foreach ($algorithm in $script:SupportedHashAlgorithms) {
+        if ($requestedNames.Contains($algorithm)) { $selected.Add($algorithm) }
+    }
+    if ($selected.Count -lt 1 -or $selected.Count -gt 2) {
+        return $script:DefaultHashAlgorithms
+    }
+    return $selected.ToArray()
+}
+
+function Get-SameFilesHashEngine {
+    param($Text)
+    $checksumApi = Get-ObjectProperty $Salamander 'checksum'
+    if ($null -eq $checksumApi) { return [string]$Text.scriptEngine }
+    try {
+        $info = $checksumApi.Algorithms()
+        if ([string](Get-ObjectProperty $info 'provider') -eq 'checksum') {
+            return [string]$Text.checksumEngine
+        }
+    } catch {}
+    return [string]$Text.scriptEngine
+}
+
+function Show-HashConfiguration {
+    param($Text)
+    if (Test-ScanRunning (Read-ScanStatus)) {
+        Show-SameFilesMessage $Text ([string]$Text.busy) 'Information'
+        return
+    }
+
+    $selection = @(Get-ConfiguredHashAlgorithms)
+    $dialog = $null
+    $chosen = New-Object System.Collections.Generic.List[string]
+    try {
+        $dialog = $Salamander.ui.Dialog(
+            [string]$Text.errorTitle, 360, 158, $false)
+        $dialog.AddControl('label', 'hint', [string]$Text.hashConfigHint,
+            $false, $false, 0, @{x = 8; y = 7; width = 344; height = 22})
+        $engineText = Format-Text ([string]$Text.hashEngine) @(
+            (Get-SameFilesHashEngine $Text))
+        $dialog.AddControl('label', 'engine', $engineText,
+            $false, $false, 0, @{x = 8; y = 31; width = 344; height = 14})
+
+        $controlIds = New-Object System.Collections.Generic.List[string]
+        for ($index = 0; $index -lt $script:SupportedHashAlgorithms.Count; $index++) {
+            $algorithm = [string]$script:SupportedHashAlgorithms[$index]
+            $controlId = 'algorithm' + $index.ToString(
+                [Globalization.CultureInfo]::InvariantCulture)
+            $controlIds.Add($controlId)
+            $checked = $selection -contains $algorithm
+            $x = if (($index % 2) -eq 0) { 8 } else { 184 }
+            $y = [int](53 + ([Math]::Floor($index / 2) * 18))
+            $dialog.AddControl('checkbox', $controlId, $algorithm,
+                $false, $checked, 0,
+                @{x = $x; y = $y; width = 164; height = 14})
+        }
+        $dialog.AddControl('button', 'ok', [string]$Text.ok,
+            $false, $false, 1, @{x = 192; y = 122; width = 72; height = 18},
+            $false, $false, @{styleFlags = 0x100000})
+        $dialog.AddControl('button', 'cancel', [string]$Text.cancel,
+            $false, $false, 2, @{x = 272; y = 122; width = 72; height = 18})
+        $dialog.SetCheckboxSelection($controlIds.ToArray(), 'ok', 1, 2)
+        if ([int]$dialog.Show() -ne 1) { return }
+
+        for ($index = 0; $index -lt $script:SupportedHashAlgorithms.Count; $index++) {
+            $controlId = $controlIds[$index]
+            $control = $dialog.Get($controlId)
+            if ([bool](Get-ObjectProperty $control 'checked')) {
+                $chosen.Add([string]$script:SupportedHashAlgorithms[$index])
+            }
+        }
+    } finally {
+        if ($null -ne $dialog) {
+            try { $dialog.Close() } catch {}
+        }
+    }
+
+    if ($chosen.Count -lt 1 -or $chosen.Count -gt 2) {
+        Show-SameFilesMessage $Text ([string]$Text.hashConfigHint) 'Information'
+        return
+    }
+
+    if (-not (Set-StorageValue 'hash.algorithms' ([string]::Join(',', $chosen.ToArray())))) {
+        Show-SameFilesMessage $Text ([string]$Text.hashConfigSaveFailed) 'Error'
+    }
 }
 
 function Remove-StorageValue {
@@ -1212,34 +1323,57 @@ function Wait-ForDuplicateSearch {
     }
     $cancelled = $false
     $repair = 'ok'
+    $checksumApi = Get-ObjectProperty $Salamander 'checksum'
+    $hashSessionId = ''
     try {
-        $checksumApi = Get-ObjectProperty $Salamander 'checksum'
+        $algorithms = @(Get-ConfiguredHashAlgorithms)
         $progressOperation = [string](Get-ObjectProperty $Text 'searchTitle')
         $listingStatus = [string](Get-ObjectProperty $Text 'listingOperation')
-        $hashingStatus = [string](Get-ObjectProperty $Text 'hashOperation')
+        $hashingTemplate = [string](Get-ObjectProperty $Text 'hashOperation')
+        $hashingStatus = Format-Text $hashingTemplate @(
+            [string]::Join(' + ', [string[]]$algorithms))
         $matchingStatus = [string](Get-ObjectProperty $Text 'matchingOperation')
         $listingProgressText = [string](Get-ObjectProperty $Text 'listing')
         $comparingProgressText = [string](Get-ObjectProperty $Text 'comparing')
         if ([string]::IsNullOrWhiteSpace($listingStatus)) { $listingStatus = 'Listing files' }
-        if ([string]::IsNullOrWhiteSpace($hashingStatus)) { $hashingStatus = 'Hashing SHA-256 + SHA-512' }
+        if ([string]::IsNullOrWhiteSpace($hashingTemplate)) {
+            $hashingStatus = 'Hashing ' + [string]::Join(' + ', [string[]]$algorithms)
+        }
         if ([string]::IsNullOrWhiteSpace($matchingStatus)) { $matchingStatus = 'Comparing hashes' }
         if ([string]::IsNullOrWhiteSpace($listingProgressText)) { $listingProgressText = 'Listing files: {0}' }
         if ([string]::IsNullOrWhiteSpace($comparingProgressText)) { $comparingProgressText = '{0}/{1}' }
         $hashProvider = $null
         if ($null -ne $checksumApi) {
-            $hashProvider = {
-                param([string]$Path, [int64]$Length, [int64]$TotalDone,
-                      [int64]$TotalSize, [string]$Root)
-                $options = @{
-                    operation = $progressOperation
-                    status = $hashingStatus
-                    target = $Root
-                    totalDone = $TotalDone
-                    totalSize = $TotalSize
-                    cancelStorageKey = 'scan.cancel'
+            $algorithmInfo = $null
+            try { $algorithmInfo = $checksumApi.Algorithms() } catch {}
+            $provider = [string](Get-ObjectProperty $algorithmInfo 'provider')
+            if ($provider -eq 'checksum') {
+                $providerAlgorithms = New-Object System.Collections.Generic.List[string]
+                foreach ($algorithm in $algorithms) {
+                    $providerAlgorithms.Add([string]$algorithm)
                 }
-                $checksumApi.HashFile($Path, @('SHA256', 'SHA512'), $options)
-            }.GetNewClosure()
+                if (-not $providerAlgorithms.Contains('SHA256')) {
+                    $providerAlgorithms.Add('SHA256')
+                }
+                $hashSessionId = [string]$checksumApi.CreateHasher(
+                    [string[]]$providerAlgorithms.ToArray())
+                if ([string]::IsNullOrWhiteSpace($hashSessionId)) {
+                    throw 'The Checksum plugin could not create a hash session.'
+                }
+                $hashProvider = {
+                    param([string]$Path, [int64]$Length, [int64]$TotalDone,
+                          [int64]$TotalSize, [string]$Root)
+                    $options = @{
+                        operation = $progressOperation
+                        status = $hashingStatus
+                        target = $Root
+                        totalDone = $TotalDone
+                        totalSize = $TotalSize
+                        cancelStorageKey = 'scan.cancel'
+                    }
+                    $checksumApi.HashFileWithSession($hashSessionId, $Path, $options)
+                }.GetNewClosure()
+            }
         }
         $scanArguments = @{
             Storage = Get-ExtensionStorage
@@ -1277,7 +1411,21 @@ function Wait-ForDuplicateSearch {
         if (-not $cancelled -and $state -eq 'complete') {
             $repair = Repair-ProtectedDuplicates $Text $Roots $progress
         }
+    } catch {
+        $detail = Limit-Utf8Text ([string]$_.Exception.Message) 400
+        $failed = $null
+        try { $failed = Read-ScanStatus } catch { $failed = $null }
+        if ([string](Get-ObjectProperty $failed 'state') -ne 'failed') {
+            $rootText = [string](Get-ObjectProperty $failed 'root')
+            if ([string]::IsNullOrWhiteSpace($rootText)) {
+                $rootText = [string]::Join(' | ', [string[]](ConvertTo-ItemArray $Roots))
+            }
+            [void](Write-ScanStatus $rootText 'failed' 'failed' 0 0 $detail $PID)
+        }
     } finally {
+        if (-not [string]::IsNullOrWhiteSpace($hashSessionId) -and $null -ne $checksumApi) {
+            try { $checksumApi.DestroyHasher($hashSessionId) } catch {}
+        }
         [void](Set-StorageValue 'scan.pause' $false)
         try { if ($null -ne $progress) { $progress.Close() } } catch { }
     }
@@ -1505,6 +1653,7 @@ function Remove-ExtraCopies {
         if ($keptPaths.Count -ge 2) {
             $remaining.Add(@{
                 hash = [string](Get-ObjectProperty $group 'hash')
+                sha256 = [string](Get-ObjectProperty $group 'sha256')
                 size = (Get-Number (Get-ObjectProperty $group 'size'))
                 paths = $keptPaths.ToArray()
             })
@@ -1526,6 +1675,11 @@ if (-not (Test-Path variable:Salamander)) { return }
 $handler = [string]$Salamander.command_handler
 $resource = Get-SameFilesResource (Get-HostLocale)
 $text = $resource.strings
+
+if ($handler -eq 'configureHashes') {
+    Show-HashConfiguration $text
+    return
+}
 
 if ($handler -eq 'scanFolder') {
     $status = Read-ScanStatus

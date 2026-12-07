@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-07 | Expose the group menu button action. | Route the left-side group icon to its member menu. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Track detached members of tab groups. | Keep group settings available when the last docked member is detached. | | GPT-6 (Codex) |
 // | 2026-12-05 | Share workspace location snapshots and group lock state. | Preserve a member's workspace and membership through tab lifecycle actions. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Model tab groups as movable spans in the strip order. | Preserve mixed tab and group positions on both sides. | | openrouter/openai/gpt-6.2-sol-pro |
-// | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-05 | Represent tab groups as permanent stacks. | Give each group one button with member actions and explicit drop targets. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Preserve collapsed groups when activating their last tab. | Let the group chip activate its recent member without expanding the strip. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Keep group-menu drag helpers inside CMainWindow. | Preserve private tab-window access while resolving callback errors. | | openrouter/openai/gpt-6-luna-pro |
@@ -14,7 +14,6 @@
 // | 2026-12-03 | Add the stackable-tab group model and command surface. | Group panel tabs into collapsible chips that coexist with project workspaces. | | openai/gpt-6-luna-pro |
 // | 2026-11-28 | Preserve project-workspace settings in closed-tab snapshots. | Undo Close Tab must restore the fixed root and its active navigation restriction. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Identify explicit panel refresh commands. | Prompt for a fresh archive read only on user refresh. | | GPT-6.1 Sol (Codex) |
-// | Date | Summary | Reason | Ticket | Model |
 // | 2026-11-26 | Expose live history tab lookup and activation. | Route the original-tab command using the stable history ID. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-26 | Limit shared history reconstruction to legacy profiles. | Keep saved shared history authoritative when switching scope. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-26 | Expose source tab colors with history titles. | Use current colors while capturing closed sources. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |

@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Maiša",
-          "description": "Failo turinio SHA-256"
+          "description": "Failo turiniui pasirinkti maišos algoritmai"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "Rodoma elementų: {0}. Dar {1} nėra sąraše.",
     "searchTitle": "Ieškoma pasikartojančių failų",
     "listingOperation": "Išvardijami failai",
-    "hashOperation": "Skaičiuojami SHA-256 ir SHA-512",
+    "hashOperation": "Skaičiuojama {0}",
+    "hashConfigHint": "Pasirinkite vieną arba du algoritmus.",
+    "hashEngine": "Maišos skaičiavimo modulis: {0}",
+    "checksumEngine": "Checksum papildinys",
+    "scriptEngine": "PowerShell scenarijus",
+    "hashConfigSaveFailed": "Nepavyko išsaugoti maišos nustatymų.",
     "matchingOperation": "Lyginamos maišos",
     "folderHint": "Pasirinkite vieną aplanką, jei norite jame ieškoti dublikatų. Pasirinkite ir antrą aplanką, jei norite palyginti du aplankus.",
     "firstFolder": "Aplankas",

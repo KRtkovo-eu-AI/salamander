@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2026 Open Salamander Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-07 | Advertise checkbox selection groups in the UI service. | Extension dialogs can enforce selection limits natively. | | OpenAI GPT-6 Luna Pro |
+// | 2026-12-07 | Register the extension service v1.5 contract. | The host must advertise the appended custom-configuration method. | | OpenAI GPT-6 Luna Pro |
 
 /*
     Salamatrix Framework for Open Salamander
@@ -452,7 +455,7 @@ public:
 
     const char* GetApiSchema() const
     {
-        return "{\"methods\":[\"messageBox\",\"inputBox\",\"notify\",\"controls\",\"pickFile\",\"pickFolder\",\"progress\",\"progress.update\",\"progress.step\",\"progress.setTotals\",\"progress.setPositions\",\"progress.cancelled\",\"progress.close\",\"dialog\",\"dialog.add\",\"dialog.get\",\"dialog.set\",\"dialog.validation\",\"dialog.events\",\"dialog.item\",\"dialog.column\",\"dialog.selection\",\"dialog.clearItems\"],\"controlKinds\":[\"label\",\"textbox\",\"checkbox\",\"radio\",\"combobox\",\"button\",\"listview\",\"treeview\",\"tabcontrol\",\"folderpicker\",\"filepicker\",\"groupbox\",\"statictext\",\"hyperlink\",\"progressbar\",\"arrowbutton\",\"textarrowbutton\",\"colorarrowbutton\",\"toolbarheader\"],\"progressStyles\":[1,2],\"layout\":true,\"validation\":true,\"events\":true,\"selection\":true,\"notifications\":true,\"controlsShowcase\":true,\"hostControls\":true,\"controlOptions\":[\"readOnly\",\"checked\",\"dialogResult\",\"keepOpen\",\"multiline\",\"styleFlags\",\"pathSeparator\",\"toolTip\",\"actionOpen\",\"actionCommand\",\"actionHint\",\"progress\",\"progressCurrent\",\"progressTotal\",\"progressText\",\"indeterminateDuration\",\"indeterminateInterval\",\"textColor\",\"backgroundColor\",\"alignControlId\",\"buttonMask\"],\"filePickerOptions\":[\"filter\",\"save\"]}";
+        return "{\"methods\":[\"messageBox\",\"inputBox\",\"notify\",\"controls\",\"pickFile\",\"pickFolder\",\"progress\",\"progress.update\",\"progress.step\",\"progress.setTotals\",\"progress.setPositions\",\"progress.cancelled\",\"progress.close\",\"dialog\",\"dialog.add\",\"dialog.get\",\"dialog.set\",\"dialog.validation\",\"dialog.events\",\"dialog.item\",\"dialog.column\",\"dialog.selection\",\"dialog.checkboxSelection\",\"dialog.clearItems\"],\"controlKinds\":[\"label\",\"textbox\",\"checkbox\",\"radio\",\"combobox\",\"button\",\"listview\",\"treeview\",\"tabcontrol\",\"folderpicker\",\"filepicker\",\"groupbox\",\"statictext\",\"hyperlink\",\"progressbar\",\"arrowbutton\",\"textarrowbutton\",\"colorarrowbutton\",\"toolbarheader\"],\"progressStyles\":[1,2],\"layout\":true,\"validation\":true,\"events\":true,\"selection\":true,\"notifications\":true,\"controlsShowcase\":true,\"hostControls\":true,\"controlOptions\":[\"readOnly\",\"checked\",\"dialogResult\",\"keepOpen\",\"multiline\",\"styleFlags\",\"pathSeparator\",\"toolTip\",\"actionOpen\",\"actionCommand\",\"actionHint\",\"progress\",\"progressCurrent\",\"progressTotal\",\"progressText\",\"indeterminateDuration\",\"indeterminateInterval\",\"textColor\",\"backgroundColor\",\"alignControlId\",\"buttonMask\"],\"filePickerOptions\":[\"filter\",\"save\"]}";
     }
 
     virtual UI::IProgressDialog* WINAPI CreateProgressDialog(CSalamanderForOperationsAbstract* operations)
@@ -873,7 +876,7 @@ public:
         Registered &= Registry.RegisterServiceOwned(SALAMATRIX_SERVICE_RUNTIME, SALAMATRIX_RUNTIME_VERSION_1_0, &RuntimeBroker, "Salamatrix Framework", this);
         Registered &= Registry.RegisterServiceOwned(SALAMATRIX_SERVICE_SIDES, SALAMATRIX_SIDES_VERSION_1_2, &SidesService, "Salamatrix Framework", this);
         Registered &= Registry.RegisterServiceOwned(SALAMATRIX_SERVICE_EVENTS, SALAMATRIX_EVENTS_VERSION_1_0, &EventService, "Salamatrix Framework", this);
-        Registered &= Registry.RegisterServiceOwned(SALAMATRIX_SERVICE_EXTENSIONS, SALAMATRIX_EXTENSIONS_VERSION_1_4, &ExtensionsService, "Salamatrix Framework", this);
+        Registered &= Registry.RegisterServiceOwned(SALAMATRIX_SERVICE_EXTENSIONS, SALAMATRIX_EXTENSIONS_VERSION_1_5, &ExtensionsService, "Salamatrix Framework", this);
         Registered &= Registry.RegisterServiceOwned(SALAMATRIX_SERVICE_AI, SALAMATRIX_AI_VERSION_1_0, &AIService, "Salamatrix Framework", this);
         Registered &= Registry.RegisterServiceOwned(SALAMATRIX_SERVICE_STORAGE, SALAMATRIX_STORAGE_VERSION_1_0, &StorageService, "Salamatrix Framework", this);
 
@@ -893,7 +896,7 @@ public:
             if (HostSidesRegistered)
                 HostEventsRegistered = General->RegisterServiceOwned(SALAMATRIX_SERVICE_EVENTS, SALAMATRIX_EVENTS_VERSION_1_0, &EventService, "Salamatrix Framework", this);
             if (HostEventsRegistered)
-                HostExtensionsRegistered = General->RegisterServiceOwned(SALAMATRIX_SERVICE_EXTENSIONS, SALAMATRIX_EXTENSIONS_VERSION_1_4, &ExtensionsService, "Salamatrix Framework", this);
+            HostExtensionsRegistered = General->RegisterServiceOwned(SALAMATRIX_SERVICE_EXTENSIONS, SALAMATRIX_EXTENSIONS_VERSION_1_5, &ExtensionsService, "Salamatrix Framework", this);
             if (HostExtensionsRegistered)
                 HostAIRegistered = General->RegisterServiceOwned(SALAMATRIX_SERVICE_AI, SALAMATRIX_AI_VERSION_1_0, &AIService, "Salamatrix Framework", this);
             if (HostAIRegistered)

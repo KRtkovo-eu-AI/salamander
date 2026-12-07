@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-07 | Test custom extension configuration requests. | Plugin Manager configuration must reach only a declared handler. | | OpenAI GPT-6 Luna Pro |
 
 #include <cstdio>
 
@@ -365,6 +367,8 @@ void TestManagementAndOrdering()
 {
     Salamatrix::Extensions::ExtensionsService* extensions =
         new Salamatrix::Extensions::ExtensionsService();
+    Check(extensions->GetVersion() == SALAMATRIX_EXTENSIONS_VERSION_1_5,
+          "publish extension service v1.5");
     CallbackState owners[3];
     Salamatrix::Extensions::ExtensionDescriptor descriptor =
         MakeDescriptor("first.extension");
@@ -376,6 +380,7 @@ void TestManagementAndOrdering()
               &descriptor, NULL, &owners[1]) != FALSE,
           "register second ordered extension");
     descriptor = MakeDescriptor("third.extension");
+    descriptor.Flags |= Salamatrix::Extensions::ExtensionFlagConfiguration;
     Check(extensions->RegisterExtension(
               &descriptor, NULL, &owners[2]) != FALSE,
           "register third ordered extension");
@@ -417,6 +422,13 @@ void TestManagementAndOrdering()
           "forward managed extension move");
     Check(extensions->MoveManagedExtension("third.extension", 2) == FALSE,
           "reject invalid managed extension move delta");
+    Check(extensions->ConfigureExtension("third.extension") != FALSE &&
+              management.Action ==
+                  Salamatrix::Extensions::ExtensionManagementConfigure &&
+              management.ExtensionId == "third.extension",
+          "forward custom extension configuration");
+    Check(extensions->ConfigureExtension("first.extension") == FALSE,
+          "reject configuration for an extension without a handler");
     delete extensions;
 }
 } // namespace

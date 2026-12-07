@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-07 | Route the left group-icon button to its member menu. | Match the new group-chip menu affordance. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Keep group metadata while members are detached. | Preserve group appearance and keep destination menus tied to docked tabs. | | GPT-6 (Codex) |
 // | 2026-12-07 | Confirm closing a tab group and support its middle-click shortcut. | Avoid accidental bulk tab closure and match the normal tab-button gesture. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Integrate project workspaces and tab locks with groups. | Preserve individual workspaces and group membership and make group moves respect locked members. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Preserve mixed strip order and move whole tab groups. | Distinguish joining a group from placing a tab next to it. | | openrouter/openai/gpt-6.2-sol-pro |
-// | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-05 | Keep tabs stacked behind one live group button with editable member rows. | Show the recent member in the strip and reuse normal per-tab actions from the arrow menu. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Activate the recent group member from its chip. | Keep group members collapsed in the strip when the chip is clicked. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Run group-menu drag handling through CMainWindow members. | Resolve private tab-window access errors without exposing internals. | | openrouter/openai/gpt-6-luna-pro |
@@ -21,7 +21,6 @@
 // | 2026-11-28 | Show a distinct briefcase badge for restricted project workspaces. | Separate workspace state from generic tab locking. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-28 | Add project-workspace tab actions and preserve their state through tab lifecycle operations. | Expose fixed-root navigation while keeping project settings independent from tab locking. | https://github.com/KRtkovo-eu-AI/salamander/issues/853 | openai/gpt-6-luna-pro |
 // | 2026-11-08 | Route explicit Refresh to protected archives. | Leave background refresh noninteractive. | | GPT-6.1 Sol (Codex) |
-// | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-29 | Dispatch FS viewer enumeration on the main thread. | Enable viewer navigation from plug-in file systems. | | gpt-6.2-sol |
 // | 2026-11-27 | Use the named Internal Viewer configuration entry point. | Avoid coupling viewer navigation to a reassigned numeric page mode. | https://github.com/KRtkovo-eu-AI/salamander/issues/861 | openrouter/openai/gpt-6-luna-pro |

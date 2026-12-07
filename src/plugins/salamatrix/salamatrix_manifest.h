@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-07 | Declare a manifest-owned configuration handler. | Plugin Manager can open extension-specific Salamatrix dialogs. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-05 | Model post-action file-system refreshes. | Queued actions need to publish their final state before the panel lists again. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-03 | Let a file-system action appear on empty panel space. | Network Scanner can open KillerScan where no row is selected. | | Grok 4.7 |
 // | 2026-12-03 | Let a file system opt into delete and import. | Windows Fonts installs dropped font files and uninstalls with a Salamatrix confirmation. | | Grok 4.7 |
@@ -288,6 +289,8 @@ public:
     std::string RuntimeId;
     unsigned long MinimumRuntimeVersion;
     std::string EntryPoint;
+    // Optional one-shot handler opened by Plugin Manager's Configuration button.
+    std::string ConfigurationHandler;
     // Optional package-owned toolbar artwork. Paths are relative to the
     // manifest directory and must stay inside the extension package.
     std::string Icon;

@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Karma",
-          "description": "Dosya içeriğinin SHA-256 değeri"
+          "description": "Dosya içeriği için seçilen karma algoritmaları"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "{0} öğe gösteriliyor. {1} öğe daha listede yok.",
     "searchTitle": "Yinelenen dosyalar aranıyor",
     "listingOperation": "Dosyalar listeleniyor",
-    "hashOperation": "SHA-256 ve SHA-512 hesaplanıyor",
+    "hashOperation": "{0} hesaplanıyor",
+    "hashConfigHint": "Bir veya iki algoritma seçin.",
+    "hashEngine": "Karma altyapısı: {0}",
+    "checksumEngine": "Checksum eklentisi",
+    "scriptEngine": "PowerShell betiği",
+    "hashConfigSaveFailed": "Karma yapılandırması kaydedilemedi.",
     "matchingOperation": "Özetler karşılaştırılıyor",
     "folderHint": "İçinde yinelenen dosyaları aramak için bir klasör seçin. İki klasörün içeriğini karşılaştırmak için ikinci bir klasör de seçin.",
     "firstFolder": "Klasör",

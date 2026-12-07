@@ -2,10 +2,11 @@
   "schema": 2,
   "id": "SameFiles",
   "name": "Same Files",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Finds files that have the same contents and can delete the extra copies.",
   "runtime": "PowerShell",
   "entryPoint": "main.ps1",
+  "configurationHandler": "configureHashes",
   "web": "https://samandarin.net/",
   "security": {
     "networkAccess": "no",
@@ -107,7 +108,7 @@
       {"id": "size", "name": "Size", "description": "Length of one copy", "width": 90, "numeric": true, "size": true},
       {"id": "copies", "name": "Copies", "description": "Number of files with the same contents", "width": 80, "numeric": true},
       {"id": "path", "name": "Path", "description": "Folder that contains the file", "width": 320},
-      {"id": "hash", "name": "Hash", "description": "SHA-256 and SHA-512 of the file contents", "width": 180}
+      {"id": "hash", "name": "Hash", "description": "Selected hash algorithms for the file contents", "width": 180}
     ],
     "actions": [
       {"id": "scanFolder", "title": "Choose folders...", "handler": "scanFolder", "refresh": false, "refreshAfterAction": true, "panelMenu": true},

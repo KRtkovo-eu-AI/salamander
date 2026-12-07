@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Хеш",
-          "description": "SHA-256 содержимого файла"
+          "description": "Выбранные алгоритмы хеширования содержимого файла"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "Показано {0} элементов. Ещё {1} нет в списке.",
     "searchTitle": "Поиск повторяющихся файлов",
     "listingOperation": "Список файлов",
-    "hashOperation": "Вычисление SHA-256 и SHA-512",
+    "hashOperation": "Вычисление {0}",
+    "hashConfigHint": "Выберите один или два алгоритма.",
+    "hashEngine": "Механизм хеширования: {0}",
+    "checksumEngine": "Плагин Checksum",
+    "scriptEngine": "Сценарий PowerShell",
+    "hashConfigSaveFailed": "Не удалось сохранить настройки хеширования.",
     "matchingOperation": "Сравнение хешей",
     "folderHint": "Выберите одну папку, чтобы искать дубликаты внутри неё. Выберите вторую папку, чтобы сравнить содержимое двух папок.",
     "firstFolder": "Папка",

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-07 | Test manifest configuration handlers. | Plugin Manager configuration must resolve only validated extension handlers. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-05 | Test queued-action refresh manifest semantics. | Deferred refresh is valid only for non-refreshing asynchronous actions. | | OpenAI GPT-6 Luna Pro |
 // | 2026-11-15 | Test manifests with expanded locale lists. | Ensure localized extensions remain valid beyond the former 32-locale limit. | | openai/gpt-6-luna-pro |
 
@@ -71,6 +72,7 @@ static void TestCompleteManifest()
         "\"version\":\"1.2.3\","
         "\"runtime\":{\"id\":\"Python.CPython\",\"minimumVersion\":\"3.12\"},"
         "\"entryPoint\":\"scripts/main.py\","
+        "\"configurationHandler\":\"configureSettings\","
         "\"icon\":\"assets/icon.svg\",\"iconDark\":\"assets/icon-dark.svg\","
         "\"web\":\"https://samandarin.net/\","
         "\"security\":{\"networkAccess\":\"possible\",\"externalProcesses\":\"yes\","
@@ -124,6 +126,7 @@ static void TestCompleteManifest()
     CHECK(manifest.RuntimeId == "Python.CPython");
     CHECK(manifest.MinimumRuntimeVersion == 0x0003000c);
     CHECK(manifest.EntryPoint == "scripts/main.py");
+    CHECK(manifest.ConfigurationHandler == "configureSettings");
     CHECK(manifest.Icon == "assets/icon.svg");
     CHECK(manifest.IconDark == "assets/icon-dark.svg");
     CHECK(manifest.HomePageUrl == "https://samandarin.net/");
@@ -434,6 +437,8 @@ static void TestInvalidDocuments()
         "\"settings\":[{\"key\":\"size\",\"type\":\"string\",\"order\":1.5}]}",
         "{\"id\":\"Bad\",\"runtime\":\"JS\",\"entryPoint\":\"main.js\","
         "\"settings\":[{\"key\":\"same\",\"type\":\"string\"},{\"key\":\"SAME\",\"type\":\"string\"}]}",
+        "{\"id\":\"Bad\",\"runtime\":\"JS\",\"entryPoint\":\"main.js\","
+        "\"configurationHandler\":\"../configure\"}",
         "{\"id\":\"Bad\",\"runtime\":\"JS\",\"entryPoint\":\"main.js\","
         "\"dependencies\":[\"org.good\",\"ORG.GOOD\"]}",
         "{\"id\":\"Bad\",\"runtime\":\"JS\",\"entryPoint\":\"main.js\","

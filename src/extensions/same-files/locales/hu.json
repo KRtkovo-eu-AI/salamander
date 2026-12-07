@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Kivonat",
-          "description": "A fájltartalom SHA-256 értéke"
+          "description": "A fájltartalomhoz kiválasztott hashalgoritmusok"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "{0} elem látható. További {1} nincs a listában.",
     "searchTitle": "Ismétlődő fájlok keresése",
     "listingOperation": "Fájlok listázása",
-    "hashOperation": "SHA-256 és SHA-512 számítása",
+    "hashOperation": "{0} számítása",
+    "hashConfigHint": "Válasszon egy vagy két algoritmust.",
+    "hashEngine": "Hashmotor: {0}",
+    "checksumEngine": "Checksum bővítmény",
+    "scriptEngine": "PowerShell-parancsfájl",
+    "hashConfigSaveFailed": "A hashbeállítások mentése nem sikerült.",
     "matchingOperation": "Hash-ek összehasonlítása",
     "folderHint": "Válasszon egy mappát, ha azon belül keres duplikátumokat. Válasszon egy második mappát, ha a két mappa tartalmát hasonlítja össze.",
     "firstFolder": "Mappa",

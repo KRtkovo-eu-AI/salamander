@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Skrót",
-          "description": "SHA-256 zawartości pliku"
+          "description": "Wybrane algorytmy skrótu dla zawartości pliku"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "Wyświetlono {0} elementów. Kolejnych {1} nie ma na liście.",
     "searchTitle": "Wyszukiwanie zduplikowanych plików",
     "listingOperation": "Wyświetlanie listy plików",
-    "hashOperation": "Obliczanie SHA-256 i SHA-512",
+    "hashOperation": "Obliczanie {0}",
+    "hashConfigHint": "Wybierz jeden lub dwa algorytmy.",
+    "hashEngine": "Silnik obliczania skrótów: {0}",
+    "checksumEngine": "Wtyczka Checksum",
+    "scriptEngine": "Skrypt PowerShell",
+    "hashConfigSaveFailed": "Nie udało się zapisać konfiguracji skrótów.",
     "matchingOperation": "Porównywanie skrótów",
     "folderHint": "Wybierz jeden folder, aby szukać w nim duplikatów. Wybierz drugi folder, aby porównać zawartość dwóch folderów.",
     "firstFolder": "Folder",

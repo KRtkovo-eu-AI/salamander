@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-07 | Route extension Configuration buttons to package handlers. | Extensions can render dynamic settings with the Salamatrix UI framework. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-05 | Transfer the custom tab-button height setting. | Apply the configured bar height immediately and keep empty values at the native default. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-04 | Enable tooltip thumbnails only with panel tooltips. | Keep the child preference unavailable while its parent feature is off. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Transfer the panel tooltip thumbnail preference. | Keep the Appearance checkbox connected to configuration state. | | openrouter/openai/gpt-6-luna-pro |
@@ -1049,8 +1050,12 @@ void CPluginsDlg::EnableButtons(CPluginData* plugin)
         extension != NULL ? QueryExtensionService() : NULL;
     const BOOL extensionConfigurable =
         extension != NULL && extensionService != NULL &&
-        extensionService->GetExtensionSettingCount(
-            extension->Descriptor.Id) > 0;
+        (extensionService->GetExtensionSettingCount(
+             extension->Descriptor.Id) > 0 ||
+         (extensionService->GetVersion() >=
+              SALAMATRIX_EXTENSIONS_VERSION_1_5 &&
+          (extension->Descriptor.Flags &
+           Salamatrix::Extensions::ExtensionFlagConfiguration) != 0));
 
     if (extension != NULL)
     {
@@ -1966,9 +1971,19 @@ CPluginsDlg::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
                 Salamatrix::Storage::IStorageService* storage =
                     QueryExtensionStorageService();
                 Salamatrix::UI::IUIService* ui = QueryExtensionUIService();
-                if (extension != NULL && extensions != NULL &&
-                    extensions->GetExtensionSettingCount(
-                        extension->Descriptor.Id) > 0)
+                const BOOL customConfiguration =
+                    extension != NULL && extensions != NULL &&
+                    extensions->GetVersion() >=
+                        SALAMATRIX_EXTENSIONS_VERSION_1_5 &&
+                    (extension->Descriptor.Flags &
+                     Salamatrix::Extensions::ExtensionFlagConfiguration) != 0;
+                if (customConfiguration)
+                {
+                    extensions->ConfigureExtension(extension->Descriptor.Id);
+                }
+                else if (extension != NULL && extensions != NULL &&
+                         extensions->GetExtensionSettingCount(
+                             extension->Descriptor.Id) > 0)
                 {
                     ConfigureManifestExtensionSettings(
                         HWindow, *extension, extensions, storage, ui);

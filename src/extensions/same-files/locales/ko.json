@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "해시",
-          "description": "파일 내용의 SHA-256"
+          "description": "파일 내용에 선택된 해시 알고리즘"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "{0}개 항목을 표시합니다. {1}개는 목록에 없습니다.",
     "searchTitle": "중복 파일을 검색하는 중",
     "listingOperation": "파일 목록을 만드는 중",
-    "hashOperation": "SHA-256 및 SHA-512 계산 중",
+    "hashOperation": "{0} 계산 중",
+    "hashConfigHint": "알고리즘을 하나 또는 두 개 선택하세요.",
+    "hashEngine": "해시 엔진: {0}",
+    "checksumEngine": "Checksum 플러그인",
+    "scriptEngine": "PowerShell 스크립트",
+    "hashConfigSaveFailed": "해시 설정을 저장하지 못했습니다.",
     "matchingOperation": "해시를 비교하는 중",
     "folderHint": "폴더 하나를 선택하면 그 안에서 중복 파일을 찾습니다. 두 번째 폴더도 선택하면 두 폴더의 내용을 비교합니다.",
     "firstFolder": "폴더",

@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "雜湊",
-          "description": "檔案內容的 SHA-256"
+          "description": "為檔案內容選取的雜湊演算法"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "正在顯示 {0} 項。另有 {1} 項未列出。",
     "searchTitle": "正在搜尋重複檔案",
     "listingOperation": "正在列出檔案",
-    "hashOperation": "正在計算 SHA-256 與 SHA-512",
+    "hashOperation": "正在計算 {0}",
+    "hashConfigHint": "請選擇一或兩個演算法。",
+    "hashEngine": "雜湊引擎：{0}",
+    "checksumEngine": "Checksum 外掛程式",
+    "scriptEngine": "PowerShell 指令碼",
+    "hashConfigSaveFailed": "無法儲存雜湊設定。",
     "matchingOperation": "正在比較雜湊值",
     "folderHint": "選擇一個資料夾，即在其中尋找重複檔案。再選擇第二個資料夾，則比較這兩個資料夾的內容。",
     "firstFolder": "資料夾",

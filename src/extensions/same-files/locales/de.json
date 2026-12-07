@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Hash",
-          "description": "SHA-256 des Dateiinhalts"
+          "description": "Ausgewählte Hashalgorithmen für den Dateiinhalt"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "{0} Einträge werden angezeigt. {1} weitere stehen nicht in der Liste.",
     "searchTitle": "Doppelte Dateien werden gesucht",
     "listingOperation": "Dateien werden aufgelistet",
-    "hashOperation": "SHA-256 und SHA-512 werden berechnet",
+    "hashOperation": "{0} werden berechnet",
+    "hashConfigHint": "Wählen Sie einen oder zwei Algorithmen.",
+    "hashEngine": "Hash-Engine: {0}",
+    "checksumEngine": "Checksum-Plug-in",
+    "scriptEngine": "PowerShell-Skript",
+    "hashConfigSaveFailed": "Die Hash-Einstellungen konnten nicht gespeichert werden.",
     "matchingOperation": "Hashes werden verglichen",
     "folderHint": "Wählen Sie einen Ordner, um darin Dubletten zu suchen. Wählen Sie einen zweiten Ordner, um beide Ordner zu vergleichen.",
     "firstFolder": "Ordner",

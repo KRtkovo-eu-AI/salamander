@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Odtlačok",
-          "description": "SHA-256 obsahu súboru"
+          "description": "Vybrané hashovacie algoritmy obsahu súboru"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "Zobrazených {0} položiek. Ďalších {1} nie je v zozname.",
     "searchTitle": "Hľadanie duplicitných súborov",
     "listingOperation": "Zobrazovanie súborov",
-    "hashOperation": "Počítanie hashov SHA-256 a SHA-512",
+    "hashOperation": "Počítanie hashov {0}",
+    "hashConfigHint": "Vyberte jeden alebo dva algoritmy.",
+    "hashEngine": "Výpočtový modul: {0}",
+    "checksumEngine": "doplnok Checksum",
+    "scriptEngine": "skript PowerShellu",
+    "hashConfigSaveFailed": "Nastavenia hashovania sa nepodarilo uložiť.",
     "matchingOperation": "Porovnávanie hashov",
     "folderHint": "Vyberte jeden priečinok na hľadanie duplicít v ňom. Druhý priečinok vyberte, keď chcete porovnať obsah dvoch priečinkov.",
     "firstFolder": "Priečinok",

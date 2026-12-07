@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Empreinte",
-          "description": "SHA-256 du contenu du fichier"
+          "description": "Algorithmes de hachage sélectionnés pour le contenu du fichier"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "{0} éléments affichés. {1} autres ne sont pas dans la liste.",
     "searchTitle": "Recherche de fichiers en double",
     "listingOperation": "Liste des fichiers",
-    "hashOperation": "Calcul de SHA-256 et SHA-512",
+    "hashOperation": "Calcul de {0}",
+    "hashConfigHint": "Choisissez un ou deux algorithmes.",
+    "hashEngine": "Moteur de hachage : {0}",
+    "checksumEngine": "Extension Checksum",
+    "scriptEngine": "Script PowerShell",
+    "hashConfigSaveFailed": "Impossible d’enregistrer la configuration de hachage.",
     "matchingOperation": "Comparaison des empreintes",
     "folderHint": "Choisissez un dossier pour y chercher des doublons. Choisissez un second dossier pour comparer les deux.",
     "firstFolder": "Dossier",

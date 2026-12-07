@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Tiiviste",
-          "description": "Tiedoston sisällön SHA-256"
+          "description": "Valitut tiivistealgoritmit tiedoston sisällölle"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "Näytetään {0} kohdetta. {1} muuta ei ole luettelossa.",
     "searchTitle": "Etsitään tiedostojen kaksoiskappaleita",
     "listingOperation": "Luetellaan tiedostoja",
-    "hashOperation": "Lasketaan SHA-256 ja SHA-512",
+    "hashOperation": "Lasketaan {0}",
+    "hashConfigHint": "Valitse yksi tai kaksi algoritmia.",
+    "hashEngine": "Tiivistemoottori: {0}",
+    "checksumEngine": "Checksum-laajennus",
+    "scriptEngine": "PowerShell-komentosarja",
+    "hashConfigSaveFailed": "Tiivisteasetusten tallennus epäonnistui.",
     "matchingOperation": "Verrataan tiivisteitä",
     "folderHint": "Valitse yksi kansio, jos haluat etsiä kaksoiskappaleita sen sisältä. Valitse toinen kansio, jos haluat verrata kahta kansiota.",
     "firstFolder": "Kansio",

@@ -22,7 +22,7 @@
         },
         "hash": {
           "name": "Hash",
-          "description": "SHA-256 for filinnholdet"
+          "description": "Valgte hashalgoritmer for filinnholdet"
         }
       },
       "actions": {
@@ -61,7 +61,12 @@
     "moreItems": "Viser {0} elementer. {1} flere er ikke i listen.",
     "searchTitle": "Søker etter dupliserte filer",
     "listingOperation": "Lister filer",
-    "hashOperation": "Beregner SHA-256 og SHA-512",
+    "hashOperation": "Beregner {0}",
+    "hashConfigHint": "Velg én eller to algoritmer.",
+    "hashEngine": "Hashmotor: {0}",
+    "checksumEngine": "Checksum-plugin",
+    "scriptEngine": "PowerShell-skript",
+    "hashConfigSaveFailed": "Hashinnstillingene kunne ikke lagres.",
     "matchingOperation": "Sammenligner hashverdier",
     "folderHint": "Velg én mappe for å finne duplikater i den. Velg en annen mappe for å sammenligne de to mappene.",
     "firstFolder": "Mappe",

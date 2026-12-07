@@ -132,6 +132,7 @@ Worker calls use these host methods:
 | `salamander.ui.dialog.item` | Add a combo/list/tree/tab item. |
 | `salamander.ui.dialog.column` | Add a ListView column. |
 | `salamander.ui.dialog.selection` | Change the selected item. |
+| `salamander.ui.dialog.checkboxSelection` | Enforce a checkbox selection range and update the OK button. |
 | `salamander.ui.dialog.clearItems` | Remove all bound items. |
 | `salamander.ui.dialog.validation` | Configure required validation. |
 | `salamander.ui.dialog.events` | Enable or disable change events. |
@@ -143,6 +144,20 @@ Worker calls use these host methods:
 The package host stores dialog ownership on the manifest extension. Deactivation
 or package removal destroys any remaining dialogs and unregisters their event
 callbacks before the worker session is released.
+
+Call `dialog.SetCheckboxSelection(controlIds, okControlId, minimum, maximum)`
+after adding the checkbox and OK controls and before `dialog.Show()`. The
+native dialog enables OK only when the selection count is within the inclusive
+bounds. Checked boxes stay enabled so they can be cleared; unchecked boxes are
+disabled once the maximum is reached. The host updates these states directly
+from the native checkbox event callback, without a nested worker call.
+
+Manifest extensions may declare a `configurationHandler` identifier to provide
+their own settings window from Plugin Manager's Configuration button. The host
+invokes it as the one-shot `salamatrix.configuration` command, so the handler
+can use the same `Salamander.ui.Dialog(...)` facade as other extension commands.
+Declare the `ui.dialogs` capability when the configuration handler creates a
+Salamatrix dialog.
 
 ## Supported controls
 
