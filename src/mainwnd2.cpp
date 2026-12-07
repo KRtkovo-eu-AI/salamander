@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-07 | Preserve the Project Workspace root in portable profiles. | Keep the workspace navigation boundary after restart. | | GPT-6 (Codex) |
 // | 2026-12-07 | Preserve Unicode tab prefixes and group names in portable profiles. | Avoid narrow string truncation and read legacy labels. | | GPT-6 (Codex) |
 // | 2026-12-06 | Show missing-runtime notices after startup reveal. | Give startup notices a visible owner and keep them from holding up the first frame. | https://github.com/KRtkovo-eu-AI/salamander/issues/943 | GPT-6 |
 // | 2026-12-05 | Restore member locations within their own workspace. | Reuse the native workspace boundary and root recovery when creating or reopening a tab. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -1238,6 +1239,7 @@ const char* PANEL_TABPREFIXW_REG = "Tab Prefix UTF-16";
 const char* PANEL_TABPREFIXBINARY_REG = "Tab Prefix UTF-16 Binary";
 const char* PANEL_TABLOCKED_REG = "Tab Locked";
 const char* PANEL_PROJECTROOT_REG = "Project Workspace Root";
+const char* PANEL_PROJECTROOTBINARY_REG = "Project Workspace Root UTF-16 Binary";
 const char* PANEL_PROJECTRESTRICTED_REG = "Project Workspace Restricted";
 const char* PANEL_HISTORYTABID_REG = "History Tab ID";
 const char* PANEL_TABGROUPID_REG = "Tab Group Id";
@@ -2687,42 +2689,46 @@ static BOOL IsDiskOrUNCPath(const char* path)
 
 // REG_SZ is a narrow string in the portable backend. Use separate binary keys
 // so both backends can probe the new format and then read older profiles.
-static bool LoadWideTabLabel(HKEY key, const char* name, DWORD type, std::wstring& label)
+static bool LoadWideTabSetting(HKEY key, const char* name, DWORD type, std::wstring& value,
+                               bool allowTruncatedLegacy = false)
 {
-    DWORD size = 0;
-    if (!GetSize(key, name, type, size) || size < sizeof(wchar_t) || size > 65536)
-        return false;
-
     const bool binary = type == REG_BINARY;
+    // The native REG_SZ size query reserves an extra narrow terminator byte.
+    const size_t maxBytes = SAL_MAX_PATH * sizeof(wchar_t) + (binary ? 0 : 1);
+    DWORD size = 0;
+    if (!GetSize(key, name, type, size) || size < sizeof(wchar_t) || size > maxBytes)
+        return false;
     if (binary && size % sizeof(wchar_t) != 0)
         return false;
 
-    // Legacy values may have an odd byte count or lack a wide terminator.
+    // Old labels can keep their readable fragment. A workspace root must
+    // have a real wide terminator so padding cannot turn a fragment into a path.
+    const bool recoverFragment = !binary && allowTruncatedLegacy;
     size_t units = (size + sizeof(wchar_t) - 1) / sizeof(wchar_t);
     if (!binary)
         ++units;
-    std::wstring buffer(units, L'\0');
+    std::wstring buffer(units, recoverFragment ? L'\0' : L'\xFFFF');
     if (!GetValue(key, name, type, buffer.data(), static_cast<DWORD>(units * sizeof(wchar_t))))
         return false;
 
     size_t end = buffer.find(L'\0');
     if (end == std::wstring::npos || (binary && end != units - 1))
         return false;
-    if (!binary && end > 0 && IS_HIGH_SURROGATE(buffer[end - 1]))
+    if (recoverFragment && end > 0 && IS_HIGH_SURROGATE(buffer[end - 1]))
         --end;
 
     buffer.resize(end);
-    label = std::move(buffer);
+    value = std::move(buffer);
     return true;
 }
 
 static std::wstring LoadTabPrefix(HKEY key)
 {
     std::wstring prefix;
-    if (LoadWideTabLabel(key, PANEL_TABPREFIXBINARY_REG, REG_BINARY, prefix))
+    if (LoadWideTabSetting(key, PANEL_TABPREFIXBINARY_REG, REG_BINARY, prefix))
         return prefix;
 
-    LoadWideTabLabel(key, PANEL_TABPREFIXW_REG, REG_SZ, prefix);
+    LoadWideTabSetting(key, PANEL_TABPREFIXW_REG, REG_SZ, prefix, true);
 
     DWORD size = 0;
     if (!GetSize(key, PANEL_TABPREFIX_REG, REG_SZ, size) || size <= 1 || size > 65536)
@@ -2748,14 +2754,39 @@ static std::wstring LoadTabPrefix(HKEY key)
     return prefix;
 }
 
-static void SaveWideTabLabel(HKEY key, const char* name, const char* legacyName, const std::wstring& label)
+static void SaveWideTabSetting(HKEY key, const char* name, const char* legacyName, const std::wstring& value)
 {
-    if (label.empty())
+    if (value.empty())
         DeleteValue(key, name);
-    else if (!SetValue(key, name, REG_BINARY, label.c_str(), static_cast<DWORD>((label.size() + 1) * sizeof(wchar_t))))
+    else if (!SetValue(key, name, REG_BINARY, value.c_str(), static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t))))
         return;
 
     DeleteValue(key, legacyName);
+}
+
+static void SaveProjectWorkspaceSettings(HKEY key, const std::wstring& root, bool restricted)
+{
+    SaveWideTabSetting(key, PANEL_PROJECTROOTBINARY_REG, PANEL_PROJECTROOT_REG, root);
+    if (root.empty())
+        DeleteValue(key, PANEL_PROJECTRESTRICTED_REG);
+    else
+    {
+        const DWORD value = restricted ? 1 : 0;
+        SetValue(key, PANEL_PROJECTRESTRICTED_REG, REG_DWORD, &value, sizeof(value));
+    }
+}
+
+static bool LoadProjectWorkspaceSettings(HKEY key, std::wstring& root, bool& restricted)
+{
+    if (!LoadWideTabSetting(key, PANEL_PROJECTROOTBINARY_REG, REG_BINARY, root) &&
+        !LoadWideTabSetting(key, PANEL_PROJECTROOT_REG, REG_SZ, root))
+        return false;
+    if (root.empty())
+        return false;
+
+    DWORD value = 0;
+    restricted = !GetValue(key, PANEL_PROJECTRESTRICTED_REG, REG_DWORD, &value, sizeof(value)) || value != 0;
+    return true;
 }
 
 static void SavePanelSettingsToKey(CFilesWindow* panel, HKEY key, BOOL useGeneralPath)
@@ -2812,7 +2843,7 @@ static void SavePanelSettingsToKey(CFilesWindow* panel, HKEY key, BOOL useGenera
     if (panel->HasCustomTabPrefix())
     {
         const std::wstring& prefix = panel->GetCustomTabPrefix();
-        SaveWideTabLabel(key, PANEL_TABPREFIXBINARY_REG, PANEL_TABPREFIXW_REG, prefix);
+        SaveWideTabSetting(key, PANEL_TABPREFIXBINARY_REG, PANEL_TABPREFIXW_REG, prefix);
         int needed = WideCharToMultiByte(CP_ACP, 0, prefix.c_str(), -1, NULL, 0, NULL, NULL);
         if (needed > 0)
         {
@@ -2832,19 +2863,7 @@ static void SavePanelSettingsToKey(CFilesWindow* panel, HKEY key, BOOL useGenera
         DeleteValue(key, PANEL_TABPREFIXBINARY_REG);
     }
 
-    if (panel->HasProjectWorkspace())
-    {
-        const std::wstring& root = panel->GetProjectWorkspaceRoot();
-        const DWORD rootBytes = static_cast<DWORD>((root.size() + 1) * sizeof(wchar_t));
-        SetValue(key, PANEL_PROJECTROOT_REG, REG_SZ, root.c_str(), rootBytes);
-        DWORD restricted = panel->IsProjectWorkspaceRestricted() ? 1 : 0;
-        SetValue(key, PANEL_PROJECTRESTRICTED_REG, REG_DWORD, &restricted, sizeof(restricted));
-    }
-    else
-    {
-        DeleteValue(key, PANEL_PROJECTROOT_REG);
-        DeleteValue(key, PANEL_PROJECTRESTRICTED_REG);
-    }
+    SaveProjectWorkspaceSettings(key, panel->GetProjectWorkspaceRoot(), panel->IsProjectWorkspaceRestricted());
 
     if (panel->IsTabLocked())
     {
@@ -2958,26 +2977,11 @@ static void LoadPanelSettingsFromKey(CFilesWindow* panel, HKEY key, char* pathBu
     else
         panel->SetTabLocked(false);
 
-    DWORD projectRootSize = 0;
-    bool loadedProjectWorkspace = false;
-    if (GetSize(key, PANEL_PROJECTROOT_REG, REG_SZ, projectRootSize) &&
-        projectRootSize >= sizeof(wchar_t) && projectRootSize % sizeof(wchar_t) == 0 &&
-        projectRootSize <= 65536)
-    {
-        std::vector<wchar_t> root(projectRootSize / sizeof(wchar_t) + 1, L'\0');
-        if (GetValue(key, PANEL_PROJECTROOT_REG, REG_SZ, root.data(), projectRootSize))
-        {
-            root.back() = L'\0';
-            if (root[0] != 0)
-            {
-                DWORD restrictedValue = 1;
-                GetValue(key, PANEL_PROJECTRESTRICTED_REG, REG_DWORD, &restrictedValue, sizeof(restrictedValue));
-                panel->SetProjectWorkspace(root.data(), restrictedValue != 0);
-                loadedProjectWorkspace = panel->HasProjectWorkspace();
-            }
-        }
-    }
-    if (!loadedProjectWorkspace)
+    std::wstring root;
+    bool restricted = false;
+    if (LoadProjectWorkspaceSettings(key, root, restricted))
+        panel->SetProjectWorkspace(root.c_str(), restricted);
+    else
         panel->ClearProjectWorkspace();
 
     // Stackable-tab group membership.
@@ -3270,7 +3274,7 @@ void CMainWindow::SavePanelConfig(CPanelSide side, HKEY hSalamander, const char*
             if (CreateKey(groupsKey, groupKeyName, groupKey))
             {
                 SetValue(groupKey, PANEL_TABGROUPID_REG, REG_BINARY, &groups[g].Id, sizeof(GUID));
-                SaveWideTabLabel(groupKey, PANEL_TABGROUPNAMEBINARY_REG, PANEL_TABGROUPNAMEW_REG, groups[g].Name);
+                SaveWideTabSetting(groupKey, PANEL_TABGROUPNAMEBINARY_REG, PANEL_TABGROUPNAMEW_REG, groups[g].Name);
                 if (groups[g].HasColor)
                 {
                     DWORD color = groups[g].Color;
@@ -4668,8 +4672,8 @@ void CMainWindow::LoadPanelConfig(char* panelPath, CPanelSide side, HKEY hSalama
                     if (GetValue(groupKey, PANEL_TABGROUPID_REG, REG_BINARY, &loaded.Id, idSize) &&
                         idSize == sizeof(GUID) && !IsEqualGUID(loaded.Id, GUID{}))
                     {
-                        if (!LoadWideTabLabel(groupKey, PANEL_TABGROUPNAMEBINARY_REG, REG_BINARY, loaded.Name))
-                            LoadWideTabLabel(groupKey, PANEL_TABGROUPNAMEW_REG, REG_SZ, loaded.Name);
+                        if (!LoadWideTabSetting(groupKey, PANEL_TABGROUPNAMEBINARY_REG, REG_BINARY, loaded.Name))
+                            LoadWideTabSetting(groupKey, PANEL_TABGROUPNAMEW_REG, REG_SZ, loaded.Name, true);
                         DWORD colorValue = 0;
                         if (GetValue(groupKey, PANEL_TABGROUPCOLOR_REG, REG_DWORD, &colorValue, sizeof(DWORD)))
                         {
