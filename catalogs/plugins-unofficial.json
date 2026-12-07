@@ -219,6 +219,121 @@
         "elevation": "install"
       },
       "packageSha256": "951f0ba00becd1a0706d64cc0e5e0ffce924628bd88104d7dbd6af4767f7275a"
+    },
+    {
+      "id": "gdrive",
+      "name": {
+        "english": "Google Drive"
+      },
+      "author": "fila73",
+      "description": {
+        "english": "A full-featured filesystem, management, and viewer plugin for Open Salamander (and the Dark Mode fork KRtkovo-eu-AI/salamander), allowing you to browse, manage, upload, download, and organize files and folders on Google Drive directly within Salamander's dual-pane interface with zero-latency caching."
+      },
+      "latestVersion": "2.1.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/fila73/salamander-gdrive-plugin",
+      "downloadPageUrl": "https://github.com/fila73/salamander-gdrive-plugin/releases",
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "packageType": "plugin",
+      "security": {
+        "networkAccess": "yes",
+        "externalProcesses": "no",
+        "scriptExecution": "no",
+        "activeWebContent": "no",
+        "elevation": "never"
+      }
+    },
+    {
+      "id": "sftpx",
+      "name": {
+        "english": "SFTPX"
+      },
+      "author": "fila73",
+      "description": {
+        "english": "A full-featured SFTP and SCP client as a file-system plugin for Open Salamander 5.0 (x64) and Altap Salamander 4.x. Built on top of libssh2 + OpenSSL, providing modern cryptography, high transfer speed, and maximum stability."
+      },
+      "latestVersion": "0.5 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/fila73/salamander-sftpx-plugin",
+      "downloadPageUrl": "https://github.com/fila73/salamander-sftpx-plugin/releases",
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "packageType": "plugin",
+      "security": {
+        "networkAccess": "yes",
+        "externalProcesses": "no",
+        "scriptExecution": "no",
+        "activeWebContent": "no",
+        "elevation": "never"
+      }
+    },
+    {
+      "id": "sharepoint",
+      "name": {
+        "english": "Microsoft SharePoint"
+      },
+      "author": "fila73",
+      "description": {
+        "english": "A full-featured filesystem, management, and viewer plugin for Open Salamander (and the Dark Mode fork KRtkovo-eu-AI/salamander), allowing you to browse, manage, upload, download, and organize files and folders on Microsoft SharePoint and OneDrive for Business directly within Salamander's dual-pane interface with zero-latency caching."
+      },
+      "latestVersion": "0.2.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/fila73/salamander-sharepoint-plugin",
+      "downloadPageUrl": "https://github.com/fila73/salamander-sharepoint-plugin/releases",
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "packageType": "plugin",
+      "security": {
+        "networkAccess": "yes",
+        "externalProcesses": "no",
+        "scriptExecution": "no",
+        "activeWebContent": "no",
+        "elevation": "never"
+      }
+    },
+    {
+      "id": "sqlite",
+      "name": {
+        "english": "SQLite"
+      },
+      "author": "fila73",
+      "description": {
+        "english": "A high-performance SQLite database viewer plugin for Altap Salamander / Open Salamander."
+      },
+      "latestVersion": "0.2 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/fila73/salamander-sqlite-plugin",
+      "downloadPageUrl": "https://github.com/fila73/salamander-sqlite-plugin/releases",
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "packageType": "plugin",
+      "security": {
+        "networkAccess": "no",
+        "externalProcesses": "no",
+        "scriptExecution": "no",
+        "activeWebContent": "no",
+        "elevation": "never"
+      }
+    },
+    {
+      "id": "s3",
+      "name": {
+        "english": "Amazon S3"
+      },
+      "author": "fila73",
+      "description": {
+        "english": "A standalone Amazon S3 and S3-compatible cloud object storage filesystem plugin for Open Salamander 5.0 (x64)."
+      },
+      "latestVersion": "0.1.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/fila73/salamander-s3-plugin",
+      "downloadPageUrl": "https://github.com/fila73/salamander-s3-plugin/releases",
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "packageType": "plugin",
+      "security": {
+        "networkAccess": "yes",
+        "externalProcesses": "no",
+        "scriptExecution": "no",
+        "activeWebContent": "no",
+        "elevation": "never"
+      }
     }
   ]
 }
