@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-07 | Require Extensions 1.5 contribution metadata. | Preserve the existing contribution flags alongside custom configuration support. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-06 | Verify AI service lookup and leasing on host events. | Detect stale Framework interfaces after unloading or reloading the provider. | | GPT-6 |
 # | 2026-12-04 | Stop active one-shot workers and hashes during shutdown. | A long extension action kept Salamander waiting for the package execution to finish. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-04 | Run synchronous provider callbacks dispatched through SendMessage. | InSendMessage() rejects the synchronous bridge before its callback runs. | | OpenAI GPT-6 Luna Pro |
@@ -1533,12 +1534,12 @@ def main() -> int:
         "new extension Viewer masks are not registered once while preserving user removals")
     require(
         extensions_contract + salamatrix_runtime,
-        r'SALAMATRIX_EXTENSIONS_VERSION_1_4.*?'
+        r'SALAMATRIX_EXTENSIONS_VERSION_1_5.*?'
         r'ExtensionFlagMenuExtension.*?ExtensionFlagViewer.*?'
-        r'ExtensionFlagFileSystem.*?'
+        r'ExtensionFlagFileSystem.*?ExtensionFlagConfiguration.*?'
         r'RegisterServiceOwned\(SALAMATRIX_SERVICE_EXTENSIONS,\s*'
-        r'SALAMATRIX_EXTENSIONS_VERSION_1_4',
-        "Extensions 1.4 does not publish contribution metadata")
+        r'SALAMATRIX_EXTENSIONS_VERSION_1_5',
+        "Extensions 1.5 does not publish contribution metadata")
     require(
         packages,
         r'!manifest\.Commands\.empty\(\).*?ExtensionFlagMenuExtension.*?'
