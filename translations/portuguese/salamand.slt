@@ -4056,6 +4056,7 @@ SLGINCOMPLETE,""
 15142,1,"Ir para a pasta raiz do projeto"
 15143,1,"Bloquear os separadores do grupo"
 15144,1,"Desbloquear os separadores do grupo"
+15145,1,"Fechar este grupo de separadores? Os separadores bloqueados ou ocupados permanecerão abertos."
 14303,1,"Extensão (indisponível em tempo de execução)"
 
 [STRINGTABLE 173]

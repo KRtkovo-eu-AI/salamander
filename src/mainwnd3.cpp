@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-07 | Confirm closing a tab group and support its middle-click shortcut. | Avoid accidental bulk tab closure and match the normal tab-button gesture. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Integrate project workspaces and tab locks with groups. | Preserve individual workspaces and group membership and make group moves respect locked members. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Preserve mixed strip order and move whole tab groups. | Distinguish joining a group from placing a tab next to it. | | openrouter/openai/gpt-6.2-sol-pro |
 // | Date | Summary | Reason | Ticket | Model |
@@ -3289,6 +3290,27 @@ void CMainWindow::CommandSetTabGroupColor(CPanelSide side, const GUID& group)
 void CMainWindow::CommandCloseTabGroup(CPanelSide side, const GUID& group)
 {
     const GUID groupId = group;
+    const SPanelTabGroup* groupInfo = FindPanelTabGroup(side, groupId);
+    if (groupInfo == NULL)
+        return;
+
+    SPanelTabGroupState state;
+    GetPanelTabGroupRepresentedMember(side, *groupInfo, &state);
+    if (state.ClosableCount == 0)
+        return;
+
+    if (SalMessageBox(HWindow, LoadStr(IDS_TABGROUP_CLOSE_CONFIRM), LoadStr(IDS_QUESTION),
+                      MB_YESNO | MSGBOXEX_ESCAPEENABLED | MB_DEFBUTTON2 | MB_ICONQUESTION) != IDYES)
+        return;
+
+    // The confirmation pumps messages; resolve the group and its member range again.
+    groupInfo = FindPanelTabGroup(side, groupId);
+    if (groupInfo == NULL)
+        return;
+    GetPanelTabGroupRepresentedMember(side, *groupInfo, &state);
+    if (state.ClosableCount == 0)
+        return;
+
     int first, end;
     if (!GetPanelTabGroupRange(side, groupId, first, end))
         return;

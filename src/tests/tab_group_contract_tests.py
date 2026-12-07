@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-07 | Cover confirmed group closure and middle-click. | Prevent accidental bulk close and preserve the group-button shortcut. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-05 | Guard group lock, hidden-member actions and membership across reopen. | Prevent whole-group operations from bypassing per-tab state. | | openrouter/openai/gpt-6.2-sol-pro |
 # | 2026-12-05 | Cover mixed strip order, whole-group transfers and distinct drop targets. | Guard against appending chips, splitting groups, or joining a group from its insertion slot. | | openrouter/openai/gpt-6.2-sol-pro |
 # | 2026-12-05 | Guard permanently stacked tabs and editable, draggable menu rows. | Catch regressions in group projection, remembered member identity, and explicit drop targets. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -274,9 +275,18 @@ class TabGroupContracts(unittest.TestCase):
         self.assertIn("IDS_MENU_TABGROUP_LOCK, state.LockedCount < state.MemberCount", menu)
         self.assertIn("IDS_MENU_TABGROUP_UNLOCK, state.LockedCount > 0", menu)
         close_group = body("mainwnd3.cpp", "void CMainWindow::CommandCloseTabGroup(")
+        self.assertIn("IDS_TABGROUP_CLOSE_CONFIRM", close_group)
+        self.assertIn("MB_YESNO", close_group)
+        self.assertIn("!= IDYES", close_group)
+        self.assertLess(close_group.index("SalMessageBox("), close_group.index("for (int i = end - 1; i >= first; --i)"))
         self.assertIn("for (int i = end - 1; i >= first; --i)", close_group)
         self.assertIn("FindPanelTabByStableId(this, side, tabId)", close_group)
         self.assertIn("ClosePanelTab(panel)", close_group)
+
+        wndproc = body("tabwnd.cpp", "LRESULT CTabWindow::WindowProc(")
+        middle_click = wndproc[wndproc.index("case WM_MBUTTONDOWN:"):wndproc.index("case WM_LBUTTONDBLCLK:")]
+        self.assertIn("IsChipIndex(hit)", middle_click)
+        self.assertIn("CommandCloseTabGroup(Side, MainWindow->GetPanelTabGroupIdAt(Side, hit))", middle_click)
 
         close = body("mainwnd3.cpp", "void CMainWindow::ClosePanelTab(")
         snapshot = close.index("RememberClosedTab(side, panel, index)")
@@ -297,9 +307,12 @@ class TabGroupContracts(unittest.TestCase):
             text = slt.read_text(encoding="utf-8-sig")
             with self.subTest(catalog=slt.parent.name):
                 self.assertTrue(text.startswith("[EXPORTINFO]"))
-                for sid in (15130, 15131, 15132, *range(15136, 15145)):
+                for sid in (15130, 15131, 15132, *range(15136, 15146)):
                     self.assertEqual(len(re.findall(rf'(?m)^{sid},1,"[^\n]+"$', text)), 1)
                 self.assertNotRegex(text, r"(?m)^1513[345],")
+
+        czech = (ROOT.parent / "translations" / "czech" / "salamand.slt").read_text(encoding="utf-8-sig")
+        self.assertRegex(czech, r'(?m)^15145,1,"Zavřít tuto skupinu karet\? Uzamčené nebo právě používané karty zůstanou otevřené\."$')
 
     def test_cross_side_drop_assigns_the_destination_group_before_rebuild(self):
         complete = body("mainwnd3.cpp", "bool CMainWindow::TryCompletePanelTabDrag(")

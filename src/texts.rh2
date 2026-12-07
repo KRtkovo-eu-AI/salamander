@@ -1,3 +1,4 @@
+// | 2026-12-07 | Reserve the tab-group close confirmation string. | Ask before closing multiple tabs from a group. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Assign strings for group lock and project-root actions. | Localize the added group and tab commands. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Remove expand/collapse string IDs. | Groups no longer have an expanded view. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Reserve the group-menu new-tab string. | Localize creation of a tab in the selected group. | | openai/gpt-6-luna-pro |
@@ -2256,6 +2257,7 @@
 #define IDS_MENU_TABGROUP_NEWTAB     15141
 #define IDS_MENU_TABGROUP_LOCK       15143
 #define IDS_MENU_TABGROUP_UNLOCK     15144
+#define IDS_TABGROUP_CLOSE_CONFIRM   15145
 #define IDS_MENU_LEFT_DUPLICATETABRIGHT 13240
 #define IDS_MENU_LEFT_MOVETABTORIGHT    13241
 #define IDS_MENU_LEFT_CLOSEALLEXCEPTDEFAULT 13228

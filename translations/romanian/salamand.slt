@@ -4056,6 +4056,7 @@ SLGINCOMPLETE,""
 15142,1,"Mergi la rădăcina proiectului"
 15143,1,"Blochează filele din grup"
 15144,1,"Deblochează filele din grup"
+15145,1,"Închideți acest grup de file? Filele blocate sau ocupate vor rămâne deschise."
 14303,1,"Extensie (runtime indisponibil)"
 
 [STRINGTABLE 173]

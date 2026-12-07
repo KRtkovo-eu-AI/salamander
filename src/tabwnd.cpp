@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-07 | Close a tab group on middle-click. | Match the normal tab-button gesture and route it through group confirmation. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Point the tab-group menu arrow downward. | Match the arrow direction to its dropdown menu. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Keep locked groups selectable but block dragging their members as a unit. | Respect tab locks on both strips. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Drag group buttons, scroll over overflow arrows, and distinguish join/insertion feedback. | Reach any position in either strip while dropping into a group only over the button body. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -3000,7 +3001,11 @@ LRESULT CTabWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         pt.x = pts.x;
         pt.y = pts.y;
         int hit = HitTest(pt);
-        if (hit > 0 && !IsNewTabButtonIndex(hit) && !IsChipIndex(hit) && MainWindow != NULL)
+        if (hit >= 0 && IsChipIndex(hit) && MainWindow != NULL)
+        {
+            MainWindow->CommandCloseTabGroup(Side, MainWindow->GetPanelTabGroupIdAt(Side, hit));
+        }
+        else if (hit > 0 && !IsNewTabButtonIndex(hit) && MainWindow != NULL)
         {
             int modelHit = GetModelHitIndex(hit);
             CFilesWindow* panel = modelHit >= 0 ? MainWindow->GetPanelTabAt(Side, modelHit) : NULL;
