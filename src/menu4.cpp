@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Separate Branch View from Sort By in Left and Right. | Keep the view command visually apart from the sort submenu. | | Grok 4.7 |
 // | 2026-12-05 | Add profile management beside configuration import/export. | Make the new profile manager available from the application menu. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-02 | Add the Extensions menu between Plugins and Options. | Show Salamatrix commands, Extensions Manager, and Last Command together. | | Grok 4.7 |
 // | 2026-11-10 | Reuse clipboard copy enabler for plugin FS selections. | Expose the new Ctrl+C feature in panel menus. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
@@ -155,6 +156,7 @@ MENU_TEMPLATE_ITEM MainMenuTemplate[] =
         {MNTT_SP, -1, MNTS_B | MNTS_I | MNTS_A, CML_LEFT_VIEWS1, -1, 0, NULL},
         {MNTT_SP, -1, MNTS_B | MNTS_I | MNTS_A, CML_LEFT_VIEWS2, -1, 0, NULL},
         {MNTT_IT, IDS_MENU_BRANCH_VIEW, MNTS_B | MNTS_I | MNTS_A, CM_LEFT_BRANCHVIEW, -1, 0, NULL},
+        {MNTT_SP, -1, MNTS_B | MNTS_I | MNTS_A, 0, -1, 0, NULL},
         {MNTT_PB, IDS_MENU_LEFT_SORTBY, MNTS_B | MNTS_I | MNTS_A, CML_LEFT_SORTBY, -1, 0, NULL},
         {MNTT_PE},
         {MNTT_PB, IDS_MENU_LEFT_VSB, MNTS_A, CML_LEFT_VISIBLE, -1, 0, NULL},
@@ -387,6 +389,7 @@ MENU_TEMPLATE_ITEM MainMenuTemplate[] =
         {MNTT_SP, -1, MNTS_B | MNTS_I | MNTS_A, CML_RIGHT_VIEWS1, -1, 0, NULL},
         {MNTT_SP, -1, MNTS_B | MNTS_I | MNTS_A, CML_RIGHT_VIEWS2, -1, 0, NULL},
         {MNTT_IT, IDS_MENU_BRANCH_VIEW, MNTS_B | MNTS_I | MNTS_A, CM_RIGHT_BRANCHVIEW, -1, 0, NULL},
+        {MNTT_SP, -1, MNTS_B | MNTS_I | MNTS_A, 0, -1, 0, NULL},
         {MNTT_PB, IDS_MENU_LEFT_SORTBY, MNTS_B | MNTS_I | MNTS_A, CML_RIGHT_SORTBY, -1, 0, NULL},
         {MNTT_PE},
         {MNTT_PB, IDS_MENU_LEFT_VSB, MNTS_A, CML_RIGHT_VISIBLE, -1, 0, NULL},
