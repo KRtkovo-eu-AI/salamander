@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-08 | Pass platform definitions to the resource compiler. | Match the host version text for each target. | | GPT-6 (Codex) |
 | 2026-12-02 | Include broker version metadata. | Describe the administrator helper in file properties. | #899 | GPT-6 (Codex) |
 | 2026-11-09 | Set the UAC resource role. | Distinguish this executable from the other UAC images. | | GPT-6.1 Sol (Codex) |
 | 2026-11-07 | Register uacbroker. | Build the one-shot UAC handshake. | | GPT-6.1 Sol (Codex) |
@@ -36,6 +37,8 @@
   </ItemGroup>
   <ItemDefinitionGroup>
     <ResourceCompile>
+      <PreprocessorDefinitions Condition="'$(Platform)'=='x64'">_WIN64;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(Platform)'=='ARM64'">_WIN64;_M_ARM64;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions>SAM_UAC_IMAGE_ROLE=SAM_UAC_IMAGE_BROKER;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ResourceCompile>
     <ClCompile><PreprocessorDefinitions>SAM_UAC_BROKER;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile>

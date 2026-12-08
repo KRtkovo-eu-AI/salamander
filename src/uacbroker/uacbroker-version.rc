@@ -1,9 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Correct the broker ARM64 version label. | Report the native target in file properties. | | GPT-6 (Codex) |
+// | 2026-12-08 | Use the host version in broker metadata. | Show matching versions in Windows file properties. | | GPT-6 (Codex) |
+// | 2026-12-08 | Embed the broker icon. | Identify the elevated helper in Windows. | | GPT-6 (Codex) |
 // | 2026-12-02 | Identify the elevated helper in file metadata. | Describe the broker without changing its executable identity. | #899 | GPT-6 (Codex) |
 
 #include <winres.h>
-#include "..\plugins\shared\spl_vers.h"
+#pragma code_page(65001)
+#include "..\versinfo.rh2"
+
+#ifdef _M_ARM64
+#undef SAL_VER_PLATFORM
+#define SAL_VER_PLATFORM "ARM64"
+#endif
+
+1 ICON "uacbroker.ico"
 
 1 VERSIONINFO
  FILEVERSION VERSINFO_SALAMANDER_MAJOR,VERSINFO_SALAMANDER_MINORA,VERSINFO_SALAMANDER_MINORB,VERSINFO_BUILDNUMBER
@@ -24,11 +35,12 @@
   {
    VALUE "CompanyName", "Open Samandarin\0"
    VALUE "FileDescription", "Open Samandarin - Administrator Operations Helper\0"
-   VALUE "FileVersion", VERSINFO_SAMANDARIN_VERSION "\0"
+   VALUE "FileVersion", VERSINFO_VERSION "\0"
    VALUE "InternalName", "uacbroker\0"
    VALUE "OriginalFilename", "uacbroker.exe\0"
+   VALUE "LegalCopyright", VERSINFO_COPYRIGHT ", Open Samandarin Authors\0"
    VALUE "ProductName", "Open Samandarin\0"
-   VALUE "ProductVersion", VERSINFO_SAMANDARIN_VERSION "\0"
+   VALUE "ProductVersion", VERSINFO_SALAMANDER_VERSION "\0"
   }
  }
  BLOCK "VarFileInfo"
