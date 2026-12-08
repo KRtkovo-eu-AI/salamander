@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-08 | Repaint each completed disk directory size. | Publish existing per-directory results before scanning the next directory. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
 // | 2026-12-02 | Return whether DropCopyMove started, was cancelled, or failed. | Explicit path copy and move can report a result before the worker finishes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-08 | Stop execution and editing of entries from a listing-only archive. | Require a future authorized extraction path. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
@@ -1461,7 +1462,8 @@ BOOL CFilesWindow::BuildScriptMain(COperations* script, CActionType type,
                                    char* targetPath, char* mask, int selCount,
                                    int* selection, CFileData* oneFile,
                                    CAttrsData* attrsData, CChangeCaseData* chCaseData,
-                                   BOOL onlySize, CCriteriaData* filterCriteria, BOOL keepBranchPaths)
+                                   BOOL onlySize, CCriteriaData* filterCriteria, BOOL keepBranchPaths,
+                                   bool showDirectorySizesAsCalculated)
 {
     CALL_STACK_MESSAGE5("CFilesWindow::BuildScriptMain(, %d, %s, %s, %d, , , , , ,)",
                         type, targetPath, mask, selCount);
@@ -1851,6 +1853,8 @@ BOOL CFilesWindow::BuildScriptMain(COperations* script, CActionType type,
                             oneFile->PluginData = DiskDirectoryPartialSizeMarker;
                         if (oneFile->SizeValid || partial)
                             oneFile->Size = script->TotalSize - oldTotalSize;
+                        if (showDirectorySizesAsCalculated)
+                            RepaintCalculatedDirectorySize(selection[i - 1]);
                     }
                 }
                 else // change-case: selected directories without recurse-sub-dirs

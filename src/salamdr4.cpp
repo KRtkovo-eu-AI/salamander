@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Share panel size formatting with width measurement. | Measure the same text displayed for complete and incomplete directory sizes. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
 // | 2026-11-15 | Explain partial-size and protected tag reads. | Document lower bounds and the stream-based property handler. | #731 | GPT-6 |
 // | 2026-11-11 | Render the private disk size marker in the size column. | Preserve the released shared file data. | #731 | GPT-6.1 Sol |
 // | 2026-11-10 | Show partial directory sizes as lower bounds. | Distinguish incomplete totals from complete sizes in the panel. | #731 | GPT-6.1 Sol |
@@ -2366,6 +2367,30 @@ void WINAPI InternalGetDosName()
         TransferLen = 0;
 }
 
+int FormatPanelSize(char* buffer, const CQuadWord& size, bool partial)
+{
+    const int prefixLength = partial ? 3 : 0;
+    if (partial)
+        memcpy(buffer, ">= ", prefixLength);
+    char* value = buffer + prefixLength;
+
+    switch (Configuration.SizeFormat)
+    {
+    case SIZE_FORMAT_BYTES:
+        return prefixLength + NumberToStr2(value, size);
+    case SIZE_FORMAT_KB:
+        PrintDiskSize(value, size, 3);
+        break;
+    case SIZE_FORMAT_MIXED:
+        PrintDiskSize(value, size, 0);
+        break;
+    default:
+        *value = 0;
+        break;
+    }
+    return prefixLength + (int)strlen(value);
+}
+
 void WINAPI InternalGetSize()
 {
     // An incomplete disk scan retains its measured byte count with a private
@@ -2379,36 +2404,7 @@ void WINAPI InternalGetSize()
         TransferLen = DirColumnStrLen;
     }
     else
-    {
-        switch (Configuration.SizeFormat)
-        {
-        case SIZE_FORMAT_BYTES:
-        {
-            TransferLen = NumberToStr2(TransferBuffer, TransferFileData->Size);
-            break;
-        }
-
-        case SIZE_FORMAT_KB: // WARNING: the same code is elsewhere, search for this constant
-        {
-            PrintDiskSize(TransferBuffer, TransferFileData->Size, 3);
-            TransferLen = (int)strlen(TransferBuffer);
-            break;
-        }
-
-        case SIZE_FORMAT_MIXED:
-        {
-            PrintDiskSize(TransferBuffer, TransferFileData->Size, 0);
-            TransferLen = (int)strlen(TransferBuffer);
-            break;
-        }
-        }
-        if (partial)
-        {
-            memmove(TransferBuffer + 3, TransferBuffer, TransferLen + 1);
-            memcpy(TransferBuffer, ">= ", 3);
-            TransferLen += 3;
-        }
-    }
+        TransferLen = FormatPanelSize(TransferBuffer, TransferFileData->Size, partial);
 }
 
 // helper globals for InternalGetType()

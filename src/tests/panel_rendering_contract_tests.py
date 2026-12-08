@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-08 | Check per-directory repaint during Calculate Directory Sizes. | Verify that both batch paths publish finished directory sizes before final sorting. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
 # | 2026-12-06 | Require the runtime notice to follow startup reveal. | Prevent the modal notice from pumping updater results while the main window is hidden. | https://github.com/KRtkovo-eu-AI/salamander/issues/943 | GPT-6 |
 # | 2026-12-06 | Check startup updater dialog deferral. | Keep first-run settings out of the hidden plug-in loading phase. | | GPT-6 |
 # | 2026-12-05 | Check source repaint in the shared cross-side transfer. | Moving a group must populate the exposed source tab as promptly as moving a single tab. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -72,6 +73,33 @@ def main() -> int:
     salamdr4 = (ROOT / "salamdr4.cpp").read_text(encoding="utf-8")
     samandarin = (ROOT / "plugins/samandarin/samandarin.cpp").read_text(encoding="utf-8")
     native_updater = (ROOT / "plugins/samandarin/native_updater.cpp").read_text(encoding="utf-8")
+
+    disk_action = (ROOT / "fileswn8.cpp").read_text(encoding="utf-8")
+    zip_panel = (ROOT / "fileswn7.cpp").read_text(encoding="utf-8")
+    disk_size_result = re.search(
+        r"oneFile->Size = script->TotalSize - oldTotalSize;\s*"
+        r"if \(showDirectorySizesAsCalculated\)\s*RepaintCalculatedDirectorySize\(selection\[i - 1\]\);",
+        fileswnd6,
+    )
+    zip_size_result = re.search(
+        r"f->Size = GetArchiveDir\(\)->GetDirSize\([^;]+;\s*f->SizeValid = 1;\s*"
+        r"if \(countSizeMode == 2\)\s*RepaintCalculatedDirectorySize\(indexes\[i\]\);",
+        zip_panel,
+    )
+    size_row_paint = re.search(
+        r"void CFilesWindow::RepaintCalculatedDirectorySize\(.*?\n\}",
+        fileswnd2,
+        re.S,
+    )
+    if (
+        "criteriaPtr, keepBranchPaths, countSizeMode == 2);" not in disk_action
+        or not disk_size_result
+        or not zip_size_result
+        or not size_row_paint
+        or "PaintItem(index, 0);" not in size_row_paint.group(0)
+    ):
+        print("Calculate Directory Sizes must repaint each completed disk and ZIP row with all columns")
+        return 1
 
     list_view_start = darkmodelib_controls.find(
         "LRESULT CALLBACK dmlib_subclass::ListViewSubclass("
