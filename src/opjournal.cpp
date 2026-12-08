@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Store interrupted-operation metadata in Salamatrix storage. | Recovery follows the active configuration and profile instead of a shared log file. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-05 | Store operation recovery journals inside named profiles. | A recovery prompt must never reveal or resume another profile's file operations. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-02 | Ignore a journal that this configuration did not write. | Enabling recovery no longer offers a failed operation the user did not run. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Resume a directory without its trailing separator. | Opening that path as a file reports that the path cannot be found. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -14,8 +15,11 @@
 
 #include "cfgdlg.h"
 #include "common/widepath.h"
+#include "configstorage.h"
 #include "consts.h"
 #include "pathops.h"
+#include "plugins.h"
+#include "plugins/salamatrix/salamatrix_storage.h"
 
 #include <map>
 #include <string>
@@ -35,9 +39,12 @@ struct JournalItem
 
 INIT_ONCE JournalOnce = INIT_ONCE_STATIC_INIT;
 CRITICAL_SECTION JournalLock;
-HANDLE JournalFile = INVALID_HANDLE_VALUE;
 bool JournalLoaded = false;
 std::map<std::string, JournalItem> JournalItems;
+const unsigned long long MaxJournalBytes = 64ull * 1024ull * 1024ull;
+const int StorageMaxKey = Salamatrix::Storage::SALAMATRIX_STORAGE_MAX_KEY;
+const size_t StorageMaxString =
+    static_cast<size_t>(Salamatrix::Storage::SALAMATRIX_STORAGE_MAX_STRING);
 
 std::string ItemKey(const std::string& source, const std::string& target)
 {
@@ -188,37 +195,252 @@ bool JournalHasFormat()
 }
 
 void DeleteJournalFile();
+void DeleteLegacyJournalFile();
+BOOL WriteJournal(const std::string& text, bool flush);
+
+Salamatrix::Storage::IStorageService* QueryJournalStorage()
+{
+    CSalamanderServiceQuery query;
+    memset(&query, 0, sizeof(query));
+    query.ServiceId = SALAMATRIX_SERVICE_STORAGE;
+    query.MinimumVersion = SALAMATRIX_STORAGE_VERSION_1_1;
+    CSalamanderServiceResult result;
+    memset(&result, 0, sizeof(result));
+    if (!Plugins.QueryService(&query, &result) || result.Interface == NULL)
+        return NULL;
+    return static_cast<Salamatrix::Storage::IStorageService*>(result.Interface);
+}
+
+CPluginData* SalamatrixPlugin()
+{
+    for (int index = 0; index < Plugins.GetCount(); ++index)
+    {
+        CPluginData* plugin = Plugins.Get(index);
+        if (plugin != NULL && plugin->DLLName != NULL &&
+            _stricmp(plugin->DLLName, "salamatrix\\salamatrix.spl") == 0)
+            return plugin;
+    }
+    return NULL;
+}
+
+BOOL PersistJournalStorage(Salamatrix::Storage::IStorageService* storage)
+{
+    if (storage == NULL)
+        return FALSE;
+    CPluginData* plugin = SalamatrixPlugin();
+    if (plugin == NULL || plugin->RegKeyName == NULL || plugin->RegKeyName[0] == 0)
+        return FALSE;
+
+    BOOL saved = FALSE;
+    LoadSaveToRegistryMutex.Enter();
+    HKEY root = NULL;
+    if (ConfigurationStorage.OpenConfigurationRootKey(root, TRUE))
+    {
+        HKEY pluginsKey = NULL;
+        if (CreateKey(root, SALAMANDER_PLUGINSCONFIG, pluginsKey))
+        {
+            HKEY pluginKey = NULL;
+            if (CreateKey(pluginsKey, plugin->RegKeyName, pluginKey))
+            {
+                CSalamanderRegistry registry;
+                saved = storage->SaveConfiguration(pluginKey, &registry);
+                CloseKey(pluginKey);
+            }
+            CloseKey(pluginsKey);
+        }
+        CloseKey(root);
+    }
+    LoadSaveToRegistryMutex.Leave();
+    if (!saved)
+        return FALSE;
+    if (ConfigurationStorage.GetStorageType() == cstRegFile &&
+        !ConfigurationStorage.Flush(FALSE))
+        return FALSE;
+    return TRUE;
+}
+
+BOOL ReadStorageString(Salamatrix::Storage::IStorageService* storage, const char* key, std::string* value)
+{
+    if (storage == NULL || key == NULL || value == NULL)
+        return FALSE;
+    int required = 0;
+    storage->GetString(SALAMATRIX_STORAGE_JOURNAL_EXTENSION, key, NULL, 0, &required);
+    if (required <= 1)
+        return FALSE;
+    std::vector<char> buffer(static_cast<size_t>(required), '\0');
+    if (!storage->GetString(SALAMATRIX_STORAGE_JOURNAL_EXTENSION, key, &buffer[0], required, &required))
+        return FALSE;
+    value->assign(&buffer[0]);
+    return TRUE;
+}
+
+int ChunkIndex(const char* key)
+{
+    if (key == NULL || key[0] != 'c')
+        return -1;
+    for (const char* cursor = key + 1; *cursor != 0; ++cursor)
+    {
+        if (*cursor < '0' || *cursor > '9')
+            return -1;
+    }
+    return atoi(key + 1);
+}
+
+BOOL LoadStoredJournal(Salamatrix::Storage::IStorageService* storage, std::string* text)
+{
+    if (storage == NULL || text == NULL)
+        return FALSE;
+    text->clear();
+    const int count = storage->GetKeyCount(SALAMATRIX_STORAGE_JOURNAL_EXTENSION);
+    if (count < 0)
+        return FALSE;
+    std::map<int, std::string> chunks;
+    for (int index = 0; index < count; ++index)
+    {
+        char key[StorageMaxKey + 1];
+        int required = 0;
+        Salamatrix::Storage::StorageValueType type = Salamatrix::Storage::StorageValueMissing;
+        if (!storage->GetKeyAt(SALAMATRIX_STORAGE_JOURNAL_EXTENSION, index, key, sizeof(key),
+                               &required, &type) ||
+            type != Salamatrix::Storage::StorageValueString)
+            continue;
+        const int chunk = ChunkIndex(key);
+        if (chunk < 0)
+            continue;
+        std::string value;
+        if (ReadStorageString(storage, key, &value))
+            chunks[chunk] = value;
+    }
+    unsigned long long bytes = 0;
+    for (std::map<int, std::string>::const_iterator it = chunks.begin(); it != chunks.end(); ++it)
+    {
+        if (bytes + it->second.size() > MaxJournalBytes)
+            break;
+        text->append(it->second);
+        bytes += it->second.size();
+    }
+    return TRUE;
+}
+
+unsigned long long StoredJournalBytes(Salamatrix::Storage::IStorageService* storage)
+{
+    std::string text;
+    if (!LoadStoredJournal(storage, &text))
+        return 0;
+    return text.size();
+}
+
+BOOL AppendStoredJournal(Salamatrix::Storage::IStorageService* storage, const std::string& text)
+{
+    if (storage == NULL || text.empty() ||
+        text.size() > StorageMaxString)
+        return FALSE;
+    if (StoredJournalBytes(storage) + text.size() > MaxJournalBytes)
+        return FALSE;
+
+    int lastIndex = -1;
+    std::string lastKey;
+    const int count = storage->GetKeyCount(SALAMATRIX_STORAGE_JOURNAL_EXTENSION);
+    for (int index = 0; index < count; ++index)
+    {
+        char key[StorageMaxKey + 1];
+        int required = 0;
+        Salamatrix::Storage::StorageValueType type = Salamatrix::Storage::StorageValueMissing;
+        if (!storage->GetKeyAt(SALAMATRIX_STORAGE_JOURNAL_EXTENSION, index, key, sizeof(key),
+                               &required, &type))
+            continue;
+        const int chunk = ChunkIndex(key);
+        if (chunk > lastIndex)
+        {
+            lastIndex = chunk;
+            lastKey = key;
+        }
+    }
+
+    std::string combined;
+    if (lastIndex >= 0 && ReadStorageString(storage, lastKey.c_str(), &combined) &&
+        combined.size() + text.size() <= StorageMaxString)
+    {
+        combined += text;
+        return storage->SetString(SALAMATRIX_STORAGE_JOURNAL_EXTENSION, lastKey.c_str(), combined.c_str());
+    }
+
+    char key[16];
+    sprintf_s(key, "c%05d", lastIndex + 1);
+    return storage->SetString(SALAMATRIX_STORAGE_JOURNAL_EXTENSION, key, text.c_str());
+}
+
+BOOL ReadLegacyJournal(std::string* text)
+{
+    if (text == NULL)
+        return FALSE;
+    text->clear();
+    const std::wstring path = JournalPath();
+    if (path.empty())
+        return FALSE;
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                              NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE)
+        return FALSE;
+    LARGE_INTEGER size;
+    if (GetFileSizeEx(file, &size) && size.QuadPart > 0 &&
+        static_cast<unsigned long long>(size.QuadPart) < MaxJournalBytes)
+    {
+        text->assign(static_cast<size_t>(size.QuadPart), '\0');
+        DWORD read = 0;
+        if (ReadFile(file, &(*text)[0], static_cast<DWORD>(text->size()), &read, NULL))
+            text->resize(read);
+        else
+            text->clear();
+    }
+    CloseHandle(file);
+    return !text->empty();
+}
 
 void EnsureLoaded()
 {
     if (JournalLoaded)
         return;
-    JournalLoaded = true;
-    const std::wstring path = JournalPath();
-    if (path.empty())
-        return;
-    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                              NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (file == INVALID_HANDLE_VALUE)
+    Salamatrix::Storage::IStorageService* storage = QueryJournalStorage();
+    if (storage == NULL)
         return;
     std::string text;
-    LARGE_INTEGER size;
-    if (GetFileSizeEx(file, &size) && size.QuadPart > 0 && size.QuadPart < 64 * 1024 * 1024)
-    {
-        text.assign(static_cast<size_t>(size.QuadPart), '\0');
-        DWORD read = 0;
-        if (ReadFile(file, &text[0], static_cast<DWORD>(text.size()), &read, NULL))
-            text.resize(read);
-        else
-            text.clear();
+    if (!LoadStoredJournal(storage, &text))
+        return;
+    const bool loadedFromStorage = !text.empty();
+    if (!loadedFromStorage)
+        ReadLegacyJournal(&text);
+    JournalLoaded = true;
+    if (!text.empty())
         ParseJournal(text);
-    }
-    CloseHandle(file);
     // A journal written before this header belongs to an earlier build. Enabling
     // the option must not offer that record as a failed operation.
     const bool hadBytes = !text.empty();
     if (hadBytes && !JournalHasFormat())
         DeleteJournalFile();
+    else if (hadBytes && JournalHasFormat())
+    {
+        // A legacy log is copied into the active configuration once, then removed
+        // so another profile cannot import it on a later start.
+        const std::wstring path = JournalPath();
+        if (path.empty() || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+            return;
+        if (loadedFromStorage)
+        {
+            DeleteLegacyJournalFile();
+            return;
+        }
+        if (WriteJournal(text, true))
+        {
+            DeleteLegacyJournalFile();
+            return;
+        }
+        // A failed import must not stay modified in memory. A later configuration
+        // save would otherwise replace the legacy file with a partial record.
+        std::string stored;
+        if (!LoadStoredJournal(storage, &stored) || stored != text)
+            storage->ClearExtension(SALAMATRIX_STORAGE_JOURNAL_EXTENSION);
+    }
 }
 
 BOOL Unresolved(const std::string& state)
@@ -230,22 +452,22 @@ BOOL WriteJournal(const std::string& text, bool flush)
 {
     if (text.empty())
         return FALSE;
-    if (JournalFile == INVALID_HANDLE_VALUE)
+    Salamatrix::Storage::IStorageService* storage = QueryJournalStorage();
+    if (storage == NULL)
+        return FALSE;
+    size_t offset = 0;
+    while (offset < text.size())
     {
-        const std::wstring path = JournalPath();
-        if (path.empty())
+        const size_t remaining = text.size() - offset;
+        const size_t limit = StorageMaxString;
+        const size_t take = remaining > limit ? limit : remaining;
+        if (!AppendStoredJournal(storage, text.substr(offset, take)))
             return FALSE;
-        JournalFile = CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, NULL,
-                                  OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-        if (JournalFile == INVALID_HANDLE_VALUE)
-            return FALSE;
+        offset += take;
     }
-    DWORD written = 0;
-    const BOOL ok = WriteFile(JournalFile, text.data(), static_cast<DWORD>(text.size()), &written, NULL) &&
-                    written == text.size();
-    if (ok && flush)
-        FlushFileBuffers(JournalFile);
-    return ok;
+    if (flush && !PersistJournalStorage(storage))
+        return FALSE;
+    return TRUE;
 }
 
 BOOL AppendLine(const std::string& line)
@@ -554,17 +776,24 @@ std::string FormatThreeCounts(const char* format, int first, int second, int thi
     return fallback;
 }
 
-void DeleteJournalFile()
+void DeleteLegacyJournalFile()
 {
-    if (JournalFile != INVALID_HANDLE_VALUE)
-    {
-        CloseHandle(JournalFile);
-        JournalFile = INVALID_HANDLE_VALUE;
-    }
     const std::wstring path = JournalPath();
     if (!path.empty())
         DeleteFileW(path.c_str());
+}
+
+void DeleteJournalFile()
+{
     JournalItems.clear();
+    Salamatrix::Storage::IStorageService* storage = QueryJournalStorage();
+    if (storage != NULL)
+    {
+        storage->ClearExtension(SALAMATRIX_STORAGE_JOURNAL_EXTENSION);
+        PersistJournalStorage(storage);
+        JournalLoaded = true;
+    }
+    DeleteLegacyJournalFile();
 }
 
 } // namespace
@@ -633,8 +862,6 @@ void OperationJournalWriteOpen(const char* text)
             stored = storedEnd + 1;
         }
     }
-    else if (JournalFile != INVALID_HANDLE_VALUE)
-        FlushFileBuffers(JournalFile);
     LeaveCriticalSection(&JournalLock);
 }
 

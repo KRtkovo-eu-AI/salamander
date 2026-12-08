@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-08 | Store profile-scoped operation metadata in Salamatrix storage. | Interrupted-operation recovery must follow the active configuration and not a shared log file. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 | 2026-11-15 | Align current UAC test and consent instructions. | Make noninteractive verification and exact multi-root scope authoritative. | #731 | GPT-6 |
 | 2026-11-14 | Define shared read-consent scope for sizes, Find and panel F3. | Avoid repeated elevation within an already approved operation. | #731 | GPT-6 |
 | 2026-11-14 | Make UAC verification noninteractive until further notice. | Keep user-run checks separate from automatic evidence. | #731 | GPT-6 |
@@ -147,6 +148,13 @@ When adding SVG icons to Salamander popup menus, use the same shared toolbar/men
 ## Plugin SDK binary compatibility
 
 When changing any plug-in-facing SDK interface, preserve binary compatibility with plug-ins built against older headers. In particular, never insert, remove, reorder, or change the signature of existing `virtual` methods in `*Abstract` interfaces such as `CSalamanderGeneralAbstract`, `CSalamanderGUIAbstract`, `CSalamanderConnectAbstract`, `CPluginInterfaceAbstract`, or related shared headers under `src/plugins/shared/`. New virtual methods must be appended at the end of the relevant interface and mirrored in the concrete implementation class in the same appended order. Before committing SDK/interface changes, compare the virtual method order against the latest released Samandarin tag and verify that all pre-existing methods remain an unchanged prefix of the new interface layout. This is required because older binary plug-ins call methods by vtable slot, so even source-compatible insertions can crash existing plug-ins at runtime.
+
+## Salamatrix storage for host records
+
+- Store host metadata that must follow the active configuration and profile in Salamatrix storage (`Salamander.storage` / `IStorageService`). This includes the record used to resume an interrupted file operation, and the same rule applies to similar recovery or history metadata.
+- Do not put that metadata in a separate file, in `operation-journal.log`, or in a path chosen from `OPEN_SAMANDARIN_PROFILE_DIR` or the roaming profile directory. Salamatrix storage is loaded and saved with the active configuration, so another running instance that has a different configuration or profile does not read or replace it.
+- Write the update through the storage service before the operation continues past a point that crash recovery must observe. A later ordinary configuration save is not a substitute for that update.
+- The UAC broker's internal recovery files are a separate privilege-boundary mechanism. Do not move those broker journals into Salamatrix storage.
 
 ## Salamatrix runtime parity
 

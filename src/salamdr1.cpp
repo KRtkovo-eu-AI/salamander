@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Drop a legacy operation-journal.log with the configuration. | Recovery metadata now lives in Salamatrix storage for the active profile. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-07 | Keep Welcome target selection in the startup profile flow. | Load the selected named profile even when Welcome appears during legacy migration. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Resolve named profiles before loading configuration and startup language. | Keep each launch bound to its selected profile before reading user state. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-02 | Drop the operation journal whenever the configuration is new. | A clean configuration whose registry key opens must not inherit an older journal. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -6254,9 +6255,8 @@ PROFILE_SELECTION:
                     SalMessageBox(MainWindow->HWindow, LoadStr(IDS_PROFILE_CONFIG_LOAD_ERROR),
                                   LoadStr(IDS_ERRORLOADCONFIG), MB_OK | MB_ICONEXCLAMATION);
                 }
-                // The journal lives in APPDATA, not in the configuration key. A new
-                // configuration can still open that key, so drop the file whenever
-                // this start is using default settings.
+                // Recovery metadata lives in Salamatrix storage for this configuration.
+                // Also drop a legacy log file so a new configuration cannot import it.
                 if (currentCfgDoesNotExist || !configLoaded)
                     OperationJournalDiscard();
                 if (!configLoaded)

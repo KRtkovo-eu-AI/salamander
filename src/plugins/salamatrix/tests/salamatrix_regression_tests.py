@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-08 | Require interrupted operations to use Salamatrix storage. | A log file must not outlive the active configuration and profile. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-12-07 | Require Extensions 1.5 contribution metadata. | Preserve the existing contribution flags alongside custom configuration support. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-06 | Verify AI service lookup and leasing on host events. | Detect stale Framework interfaces after unloading or reloading the provider. | | GPT-6 |
 # | 2026-12-04 | Stop active one-shot workers and hashes during shutdown. | A long extension action kept Salamander waiting for the package execution to finish. | | OpenAI GPT-6 Luna Pro |
@@ -4418,6 +4419,18 @@ def main() -> int:
         read("src/opjournal.cpp"),
         r"v2\\tformat",
         "The operation journal does not identify records written by this build")
+    require(
+        read("src/opjournal.cpp"),
+        r"SALAMATRIX_STORAGE_JOURNAL_EXTENSION",
+        "Interrupted file operations are not stored in Salamatrix storage")
+    require(
+        read("src/opjournal.cpp"),
+        r"SaveConfiguration",
+        "Operation journal changes are not written back to the active configuration")
+    require_absent(
+        read("src/opjournal.cpp"),
+        r"FILE_APPEND_DATA",
+        "The operation journal still appends a log file")
     require(
         read("src/opjournal.cpp"),
         r"hadBytes && !JournalHasFormat\(\)\)\s*DeleteJournalFile",

@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Read script storage with the expanded service limits. | Key lists and string values must round-trip up to the limits the service stores. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 
 /*
 	Automation Plugin for Open Salamander
@@ -3811,7 +3814,7 @@ BOOL WINAPI CScriptInfo::RuntimeHostDispatch(
         {
             int count = storage->GetKeyCount(
                 script->m_szSalamatrixExtensionId);
-            if (count < 0 || count > 1024)
+            if (count < 0 || count > Salamatrix::Storage::SALAMATRIX_STORAGE_MAX_ENTRIES)
                 return CopyRuntimeHostResult(
                     "{\"ok\":false,\"error\":\"storage enumeration failed\"}",
                     resultJson, resultCapacity, resultLength);
@@ -3824,7 +3827,7 @@ BOOL WINAPI CScriptInfo::RuntimeHostDispatch(
             records.reserve(static_cast<size_t>(count));
             for (int index = 0; index < count; ++index)
             {
-                char key[256];
+                char key[Salamatrix::Storage::SALAMATRIX_STORAGE_MAX_KEY + 1];
                 int required = 0;
                 Salamatrix::Storage::StorageValueType type =
                     Salamatrix::Storage::StorageValueMissing;
@@ -4009,14 +4012,23 @@ BOOL WINAPI CScriptInfo::RuntimeHostDispatch(
                 script->m_szSalamatrixExtensionId, key.c_str());
         if (valueType == Salamatrix::Storage::StorageValueString)
         {
-            std::vector<char> value(16385);
             int required = 0;
+            storage->GetString(
+                script->m_szSalamatrixExtensionId,
+                key.c_str(),
+                NULL,
+                0,
+                &required);
+            if (required < 1 ||
+                required > Salamatrix::Storage::SALAMATRIX_STORAGE_MAX_STRING + 1)
+                return FALSE;
+            std::vector<char> value(static_cast<size_t>(required), '\0');
             if (!storage->GetString(
                     script->m_szSalamatrixExtensionId,
                     key.c_str(),
                     &value[0],
-                    static_cast<int>(value.size()),
-                    &required))
+                    required,
+                    NULL))
                 return FALSE;
             std::string response =
                 "{\"ok\":true,\"type\":\"string\",\"value\":\"" +

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Read script storage with the expanded service limits. | Key lists and string values must round-trip up to the limits the service stores. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-08 | Pass Shift+Delete into the panel file operation. | Same Files delete uses the file progress dialog and the recycle setting. | | Grok 4.7 |
 // | 2026-12-07 | Preserve algorithms for reusable checksum sessions. | Session results must serialize every hash that was requested when the session was created. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-07 | Pass file paths to reusable checksum sessions. | Session hash calls must open the requested file instead of returning fast errors for an empty path. | | OpenAI GPT-6 Luna Pro |
@@ -9862,7 +9863,7 @@ BOOL WINAPI PackageManager::HostDispatch(
         if (owner->Storage == NULL)
             return FALSE;
         const int count = owner->Storage->GetKeyCount(package->Id.c_str());
-        if (count < 0 || count > 1024)
+        if (count < 0 || count > Storage::SALAMATRIX_STORAGE_MAX_ENTRIES)
             return CopyResult(
                 "{\"ok\":false,\"error\":\"storage enumeration failed\"}",
                 resultJson, resultCapacity, resultLength);
@@ -9875,7 +9876,7 @@ BOOL WINAPI PackageManager::HostDispatch(
         records.reserve(static_cast<size_t>(count));
         for (int index = 0; index < count; ++index)
         {
-            char key[256];
+            char key[Storage::SALAMATRIX_STORAGE_MAX_KEY + 1];
             int required = 0;
             Storage::StorageValueType type = Storage::StorageValueMissing;
             if (!owner->Storage->GetKeyAt(
@@ -9982,11 +9983,16 @@ BOOL WINAPI PackageManager::HostDispatch(
             package->Id.c_str(), key.c_str());
         if (type == Storage::StorageValueString)
         {
-            std::vector<char> value(16385);
             int required = 0;
+            owner->Storage->GetString(
+                package->Id.c_str(), key.c_str(), NULL, 0, &required);
+            if (required < 1 ||
+                required > Storage::SALAMATRIX_STORAGE_MAX_STRING + 1)
+                return FALSE;
+            std::vector<char> value(static_cast<size_t>(required), '\0');
             if (!owner->Storage->GetString(
                     package->Id.c_str(), key.c_str(), &value[0],
-                    static_cast<int>(value.size()), &required))
+                    required, NULL))
                 return FALSE;
             return CopyResult(
                 std::string("{\"ok\":true,\"type\":\"string\",\"value\":\"") +
