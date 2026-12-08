@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Open Views from Choose Columns. | Use the registered Views page index for either panel. | https://github.com/KRtkovo-eu-AI/salamander/issues/967 | GPT-6 (Codex) |
 // | 2026-12-05 | Default the custom tab-button height to the native height. | Keep existing tab layout unless the user sets a value. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Default panel tooltip thumbnails to off. | Preserve existing tooltip behavior until the user opts in. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Default the Change Drive block order to plug-ins, Hot Paths, WSL. | WSL stays at the end until the user moves that block. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
@@ -1123,7 +1124,7 @@ CConfigurationDlg::CConfigurationDlg(HWND parent, CUserMenuItems* userMenuItems,
                       mode == 0 ? Configuration.LastFocusedPage : mode == 1 ? 17
                                                               : mode == 2   ? 16
                                                               : mode == CCFG_MODE_INTERNAL_VIEWER ? CCFG_PAGE_INTERNAL_VIEWER
-                                                             : mode == 4   ? 20
+                                                             : mode == 4   ? 0
                                                             : mode == 5   ? 1
                                                                           : 14 /* mode == 6 */,
                       PSH_NOAPPLYNOW | PSH_HASHELP,
@@ -1162,7 +1163,9 @@ CConfigurationDlg::CConfigurationDlg(HWND parent, CUserMenuItems* userMenuItems,
     /*12*/ Add(&PageConfirmations); // Confirmations
     /*13*/ Add(&PageChangeDrive);   // Change Drive Menu
     /*14*/ Add(&PageDrives);        // Drives
-    /*15*/ Add(&PageView);          // Views
+    /*15*/ const int viewsPageIndex = Add(&PageView); // Views
+    if (mode == 4)
+        StartPage = viewsPageIndex;
     /*16*/ Add(&PageUserMenu);      // User Menu
     /*17*/ Add(&PageHotPath);       // Hot Paths
     /*18*/ Add(&PageSecurity);      // Security
