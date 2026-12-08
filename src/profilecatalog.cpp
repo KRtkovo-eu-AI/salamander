@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Rebuild profile directory names from allow-listed GUID characters. | Stop catalog bytes from reaching CreateFileW as a path. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | Grok 4.7 |
 // | 2026-12-08 | Lock and initialize explicit profile targets. | Keep menu imports isolated while preserving the profile already running. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Validate profile path components and safe reads. | Prevent catalog IDs and reparse points from redirecting profile-file access. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Implement durable named-profile catalog and single-writer activation. | Isolate configuration snapshots and route repeat starts only to their matching profile. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
@@ -192,12 +193,53 @@ BOOL IsSafeProfileDirectory(const std::wstring& directory)
            (attributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0;
 }
 
+BOOL IsSafeProfileDirectoryComponent(const std::wstring& component);
+
+// Catalog identifiers are external bytes. Only the characters of a canonical
+// GUID may become a directory component; anything else would be a path.
+wchar_t ProfileDirectoryCharacter(wchar_t value)
+{
+    if (value == L'{' || value == L'}' || value == L'-' ||
+        (value >= L'0' && value <= L'9') ||
+        (value >= L'A' && value <= L'F') ||
+        (value >= L'a' && value <= L'f'))
+        return value;
+    return 0;
+}
+
+BOOL AppendProfileDirectoryCharacter(std::wstring& target, wchar_t value)
+{
+    // The bound rejects the NUL sentinel and every non-printable catalog byte.
+    wchar_t character = ProfileDirectoryCharacter(value);
+    if (character < 0x20)
+        return FALSE;
+    target.push_back(character);
+    return TRUE;
+}
+
 std::wstring ProfileIdToString(const GUID& id)
 {
-    wchar_t text[40];
-    if (StringFromGUID2(id, text, (int)SizeOf(text)) == 0)
+    wchar_t formatted[40];
+    if (StringFromGUID2(id, formatted, (int)SizeOf(formatted)) != 39)
         return std::wstring();
-    return std::wstring(text);
+
+    try
+    {
+        std::wstring text;
+        text.reserve(38);
+        for (int i = 0; i < 38; ++i)
+        {
+            if (!AppendProfileDirectoryCharacter(text, formatted[i]))
+                return std::wstring();
+        }
+        if (!IsSafeProfileDirectoryComponent(text))
+            return std::wstring();
+        return text;
+    }
+    catch (...)
+    {
+        return std::wstring();
+    }
 }
 
 BOOL IsSafeProfileDirectoryComponent(const std::wstring& component)
@@ -822,7 +864,19 @@ BOOL CProfileCatalog::GetProfileDirectoryPath(const GUID& id, std::wstring& dire
     }
     try
     {
-        const std::wstring component = ProfileIdToString(id);
+        const std::wstring raw = ProfileIdToString(id);
+        std::wstring component;
+        component.reserve(38);
+        for (size_t i = 0; i < raw.size(); ++i)
+        {
+            wchar_t character = ProfileDirectoryCharacter(raw[i]);
+            if (character < 0x20)
+            {
+                directoryPath.clear();
+                return FALSE;
+            }
+            component.push_back(character);
+        }
         if (!IsSafeProfileDirectoryComponent(component))
         {
             directoryPath.clear();

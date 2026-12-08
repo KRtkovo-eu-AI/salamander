@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-08 | Require profile ids to be rebuilt from allow-listed characters. | Keep catalog bytes from flowing back into profile paths. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | Grok 4.7 |
 # | 2026-12-08 | Cover profile-aware window title labels. | Hide only a sole Default profile while keeping multiple and custom profiles distinguishable. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-08 | Check canonical version labels and compact target spacing. | Catch casing, separator and historical-label regressions in the configuration dialog. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-08 | Cover profile-targeted Manage Configurations imports. | Prevent menu imports from bypassing the selected profile or restarting into the wrong target. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
@@ -33,6 +34,24 @@ def main() -> None:
     assert "needsSelection = !options.ShowWelcome;" in resolver
     assert "needsSelection = AskAtStartup && !options.ShowWelcome;" in resolver
 
+    profile_character = region(
+        catalog,
+        "BOOL AppendProfileDirectoryCharacter",
+        "std::wstring ProfileIdToString",
+    )
+    assert "ProfileDirectoryCharacter(value)" in profile_character
+    assert "character < 0x20" in profile_character
+
+    profile_id = region(
+        catalog,
+        "std::wstring ProfileIdToString",
+        "BOOL IsSafeProfileDirectoryComponent(const std::wstring& component)",
+    )
+    assert "AppendProfileDirectoryCharacter(text, formatted[i])" in profile_id
+    assert "IsSafeProfileDirectoryComponent(text)" in profile_id
+    assert "return std::wstring(formatted)" not in profile_id
+    assert "return std::wstring(text)" not in profile_id
+
     safe_component = region(
         catalog,
         "BOOL IsSafeProfileDirectoryComponent",
@@ -46,7 +65,12 @@ def main() -> None:
         "BOOL CProfileCatalog::GetProfileDirectoryPath",
         "BOOL CProfileCatalog::GetProfileFilePath",
     )
+    assert "ProfileDirectoryCharacter(raw[i])" in profile_path
+    assert "character < 0x20" in profile_path
+    assert "component.push_back(character)" in profile_path
     assert "IsSafeProfileDirectoryComponent(component)" in profile_path
+    assert "JoinPath(RootPath, component.c_str())" in profile_path
+    assert "JoinPath(RootPath, raw.c_str())" not in profile_path
 
     profile_read = region(
         catalog,
