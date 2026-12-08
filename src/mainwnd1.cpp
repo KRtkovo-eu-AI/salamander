@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Hide the sole Default profile from window titles. | Keep default-only titles concise while identifying custom and multiple profiles. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Show the active profile in all main and detached titles. | Make parallel profile windows distinguishable without replacing title prefixes. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-07 | Preserve tab group ownership during detachment and reattachment. | Return detached tabs to their named and colored groups. | | GPT-6 (Codex) |
 // | 2026-12-05 | Initialize shared tab and group drag state. | Keep a standalone insertion slot separate from live group joins. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -5398,6 +5399,17 @@ void CMainWindow::SetFindWatchdogNotice(std::wstring notice)
     UpdateMainWindowCaption();
 }
 
+static BOOL GetProfileNameForWindowTitle(std::wstring& profileName)
+{
+    if (!ProfileCatalog.IsActiveProfileSelected() ||
+        !ProfileCatalog.GetActiveProfileName(profileName))
+        return FALSE;
+
+    const size_t profileCount = ProfileCatalog.GetProfileCount();
+    return profileCount > 1 ||
+           (profileCount == 1 && CompareStringOrdinal(profileName.c_str(), -1, L"Default", -1, TRUE) != CSTR_EQUAL);
+}
+
 void CMainWindow::SetWindowTitle(const char* text)
 {
     CALL_STACK_MESSAGE2("CMainWindow::SetWindowTitle(%s)", text != NULL ? text : "");
@@ -5432,8 +5444,7 @@ void CMainWindow::SetWindowTitle(const char* text)
     {
         std::wstring suffix = MultiByteToWindowTitleWide(SALAMANDER_TEXT_VERSION);
         std::wstring profileName;
-        if (ProfileCatalog.IsActiveProfileSelected() &&
-            ProfileCatalog.GetActiveProfileName(profileName))
+        if (GetProfileNameForWindowTitle(profileName))
         {
             suffix += L" [";
             suffix += profileName;
@@ -5495,8 +5506,7 @@ void CMainWindow::SetWindowTitle(const char* text)
         wideText = MultiByteToWindowTitleWide(text);
         explicitDetachedText = wideText;
         std::wstring profileName;
-        if (ProfileCatalog.IsActiveProfileSelected() &&
-            ProfileCatalog.GetActiveProfileName(profileName))
+        if (GetProfileNameForWindowTitle(profileName))
         {
             std::wstring profileSuffix = L" [" + profileName + L"]";
             wideText += profileSuffix;

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-08 | Cover profile-aware window title labels. | Hide only a sole Default profile while keeping multiple and custom profiles distinguishable. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-08 | Check canonical version labels and compact target spacing. | Catch casing, separator and historical-label regressions in the configuration dialog. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-08 | Cover profile-targeted Manage Configurations imports. | Prevent menu imports from bypassing the selected profile or restarting into the wrong target. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-07 | Guard Welcome profile selection and profile-path validation. | Cover the migration Welcome path and the CodeQL path-injection fixes. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
@@ -92,6 +93,16 @@ def main() -> None:
     )
     assert "!restrictedFileStorageImported" in portable_probe
     assert "GetFileAttributes(portableConfigPath) != INVALID_FILE_ATTRIBUTES" in portable_probe
+
+    main_window_titles = read("src/mainwnd1.cpp")
+    title_profile = region(
+        main_window_titles,
+        "static BOOL GetProfileNameForWindowTitle(std::wstring& profileName)",
+        "void CMainWindow::SetWindowTitle(const char* text)",
+    )
+    assert "profileCount > 1 ||" in title_profile
+    assert 'profileCount == 1 && CompareStringOrdinal(profileName.c_str(), -1, L"Default", -1, TRUE) != CSTR_EQUAL' in title_profile
+    assert main_window_titles.count("if (GetProfileNameForWindowTitle(profileName))") == 2
 
     main_window = read("src/mainwnd2.cpp")
     version_normalizer = region(
