@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-08 | Pass panel delete and Shift+Delete to deletePaths. | PowerShell can wait for the file progress dialog with the other runtimes. | | Grok 4.7 |
 # | 2026-12-07 | Configure native checkbox selection groups. | Modal dialogs can enforce a selection range without nested host calls. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-03 | Expose reusable checksum hasher sessions to PowerShell extensions. | Same Files can hash many candidates without reloading the native provider. | | openai/gpt-6-luna-pro |
 # | 2026-12-03 | Allow operation progress to hide transfer-only status text. | PowerShell exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
@@ -281,10 +282,16 @@ $fileOperations | Add-Member ScriptMethod MovePaths {
     }
 }
 $fileOperations | Add-Member ScriptMethod DeletePaths {
-    param($Paths, [bool]$Permanent = $false)
-    Invoke-Host -Method 'salamander.fileOperations.deletePaths' -Arguments @{
-        paths = @(ConvertTo-SalamatrixPathList $Paths); permanent = $Permanent
+    param($Paths, [bool]$Permanent = $false, [bool]$PanelDelete = $false, [bool]$InvertRecycleBin = $false)
+    $arguments = @{
+        paths = @(ConvertTo-SalamatrixPathList $Paths)
+        permanent = $Permanent
     }
+    if ($PanelDelete) {
+        $arguments.panelDelete = $true
+        $arguments.invertRecycleBin = [bool]$InvertRecycleBin
+    }
+    Invoke-Host -Method 'salamander.fileOperations.deletePaths' -Arguments $arguments
 }
 $fileOperations | Add-Member ScriptMethod RenamePath {
     param([string]$Path, [string]$NewName)

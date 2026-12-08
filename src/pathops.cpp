@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Enumerate delete directories without the handle monitor. | FindFirstFileExW is not a monitored call, so the debug build can compile. | | Grok 4.7 |
+// | 2026-12-08 | Delete explicit paths through the file progress dialog. | Panel delete waits for the native worker and honors Shift+Delete. | | Grok 4.7 |
 // | 2026-12-02 | Open Tree View file commands from the node menu. | Copy, move, delete, rename, a new folder, and properties use the selected path. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-12-02 | Share native icon lookup and explicit-path file operations. | Salamatrix, Tree View, and plug-ins use one host implementation. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 
@@ -8,9 +10,12 @@
 
 #include "pathops.h"
 
+#include "common/localizedtext.h"
+#include "common/str.h"
 #include "common/widepath.h"
 #include "cfgdlg.h"
 #include "dialogs.h"
+#include "worker.h"
 #include "fileswnd.h"
 #include "geticon.h"
 #include "mainwnd.h"
@@ -440,6 +445,368 @@ void RememberIcon(const std::string& key, const std::vector<BYTE>& png, int widt
     IconCache.push_back(entry);
 }
 
+int PanelDeleteDepth = 0;
+
+struct PanelDeleteGuard
+{
+    PanelDeleteGuard() { ++PanelDeleteDepth; }
+    ~PanelDeleteGuard() { --PanelDeleteDepth; }
+};
+
+enum PanelDeleteBuild
+{
+    PanelDeleteBuilt,
+    PanelDeleteCancelled,
+    PanelDeleteFailed
+};
+
+struct PanelDeleteEntry
+{
+    std::wstring Display;
+    std::wstring Exact;
+    DWORD Attr;
+    bool IsDirectory;
+    bool IsReparse;
+    bool Expanded;
+};
+
+void RememberDeleteParent(const std::wstring& display, std::vector<std::string>* parents)
+{
+    if (parents == NULL)
+        return;
+    std::wstring leaf;
+    const std::wstring parent = ParentDirectory(display, &leaf);
+    if (parent.empty())
+        return;
+    const std::string utf8 = SalWideToMultiBytePath(parent.c_str(), CP_UTF8);
+    if (utf8.empty() || utf8.size() >= MAX_PATH)
+        return;
+    for (size_t index = 0; index < parents->size(); ++index)
+    {
+        if ((*parents)[index] == utf8)
+            return;
+    }
+    parents->push_back(utf8);
+}
+
+int ConfirmHiddenSystemDirectory(const std::wstring& display)
+{
+    if (MainWindow == NULL || MainWindow->HWindow == NULL)
+        return IDCANCEL;
+    const std::string utf8 = SalWideToMultiBytePath(display.c_str(), CP_UTF8);
+    if (utf8.empty())
+        return IDCANCEL;
+    CPathBuffer text;
+    if (!Salamander::LocalizedText::Write(text.Data(), static_cast<size_t>(text.Capacity()),
+                                          LoadStr(IDS_DELETESHDIR), utf8.c_str()))
+        return IDCANCEL;
+    const int answer = SalMessageBox(MainWindow->HWindow, text.Data(), LoadStr(IDS_QUESTION),
+                                     MB_YESNOCANCEL | MB_ICONQUESTION);
+    UpdateWindow(MainWindow->HWindow);
+    if (answer == IDYES || answer == IDNO || answer == IDCANCEL)
+        return answer;
+    return IDCANCEL;
+}
+
+BOOL AppendPanelDeleteOperation(COperations* script, COperationCode opcode, const std::wstring& display,
+                                const std::wstring& exact, DWORD attr)
+{
+    const std::string utf8 = SalWideToMultiBytePath(display.c_str(), CP_UTF8);
+    if (utf8.empty())
+        return FALSE;
+    COperation operation;
+    operation.Opcode = opcode;
+    if (opcode == ocDeleteFile)
+        operation.Size = DELETE_FILE_SIZE;
+    else if (opcode == ocDeleteDirLink)
+        operation.Size = DELETE_DIRLINK_SIZE;
+    else
+        operation.Size = DELETE_DIR_SIZE;
+    operation.Attr = attr;
+    operation.OpFlags = 0;
+    operation.TargetName = NULL;
+    operation.SourceName = DupStr(utf8.c_str());
+    if (operation.SourceName == NULL)
+        return FALSE;
+    operation.SetSourceNameW(exact.c_str());
+    script->Add(operation);
+    if (!script->IsGood())
+    {
+        script->ResetState();
+        free(operation.SourceName);
+        operation.SourceName = NULL;
+        return FALSE;
+    }
+    script->TotalSize += operation.Size;
+    if (opcode == ocDeleteFile)
+        script->FilesCount++;
+    else
+        script->DirsCount++;
+    operation.SourceName = NULL;
+    return TRUE;
+}
+
+void ReadTopLevelDeleteEntry(const std::wstring& display, PanelDeleteEntry* entry)
+{
+    entry->Display = display;
+    entry->Exact = ExtendedPath(display.c_str());
+    entry->Attr = 0;
+    entry->IsDirectory = false;
+    entry->IsReparse = false;
+    entry->Expanded = false;
+    if (entry->Exact.empty())
+        return;
+    // Open the reparse point itself so a directory link is not walked.
+    HANDLE file = HANDLES_Q(CreateFileW(
+        entry->Exact.c_str(), FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        NULL, OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL));
+    if (file == INVALID_HANDLE_VALUE)
+        return;
+    BY_HANDLE_FILE_INFORMATION info;
+    memset(&info, 0, sizeof(info));
+    const BOOL read = GetFileInformationByHandle(file, &info);
+    HANDLES(CloseHandle(file));
+    if (!read)
+        return;
+    entry->Attr = info.dwFileAttributes;
+    entry->IsReparse = (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+    entry->IsDirectory = (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
+PanelDeleteBuild ExpandDeleteDirectory(const PanelDeleteEntry& directory, std::vector<PanelDeleteEntry>* children)
+{
+    std::wstring pattern = directory.Exact;
+    if (pattern.empty())
+        return PanelDeleteFailed;
+    if (pattern.back() != L'\\')
+        pattern.push_back(L'\\');
+    pattern.push_back(L'*');
+    WIN32_FIND_DATAW found;
+    memset(&found, 0, sizeof(found));
+    // The handle monitor wraps FindFirstFileW, not FindFirstFileExW. A rejected
+    // basic/large search falls back to the standard enumeration.
+    HANDLE search = FindFirstFileExW(
+        pattern.c_str(), FindExInfoBasic, &found, FindExSearchNameMatch, NULL,
+        FIND_FIRST_EX_LARGE_FETCH);
+    if (search == INVALID_HANDLE_VALUE && GetLastError() == ERROR_INVALID_PARAMETER)
+        search = FindFirstFileExW(
+            pattern.c_str(), FindExInfoStandard, &found, FindExSearchNameMatch, NULL, 0);
+    if (search == INVALID_HANDLE_VALUE)
+    {
+        const DWORD error = GetLastError();
+        if (error == ERROR_FILE_NOT_FOUND || error == ERROR_NO_MORE_FILES)
+            return PanelDeleteBuilt;
+        ShowPathError(error);
+        return PanelDeleteFailed;
+    }
+    for (;;)
+    {
+        if (wcscmp(found.cFileName, L".") != 0 && wcscmp(found.cFileName, L"..") != 0)
+        {
+            std::wstring childDisplay = directory.Display;
+            if (!SalPathAppendW(childDisplay, found.cFileName))
+            {
+                FindClose(search);
+                return PanelDeleteFailed;
+            }
+            std::wstring shell;
+            if (FAILED(OperationRecyclePath(childDisplay, shell)))
+            {
+                FindClose(search);
+                ShowPathError(ERROR_INVALID_NAME);
+                return PanelDeleteFailed;
+            }
+            PanelDeleteEntry child;
+            child.Display = shell;
+            child.Exact = ExtendedPath(shell.c_str());
+            child.Attr = found.dwFileAttributes;
+            child.IsReparse = (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+            child.IsDirectory = (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+            child.Expanded = false;
+            children->push_back(child);
+        }
+        if (!FindNextFileW(search, &found))
+        {
+            const DWORD error = GetLastError();
+            FindClose(search);
+            if (error != ERROR_NO_MORE_FILES)
+            {
+                ShowPathError(error);
+                return PanelDeleteFailed;
+            }
+            return PanelDeleteBuilt;
+        }
+    }
+}
+
+PanelDeleteBuild AddPanelDeleteTree(COperations* script, const std::wstring& display,
+                                    std::vector<std::string>* parents)
+{
+    std::vector<PanelDeleteEntry> stack;
+    PanelDeleteEntry root;
+    ReadTopLevelDeleteEntry(display, &root);
+    stack.push_back(root);
+    while (!stack.empty())
+    {
+        const size_t index = stack.size() - 1;
+        if (!stack[index].IsDirectory || stack[index].IsReparse || stack[index].Expanded)
+        {
+            const COperationCode opcode = !stack[index].IsDirectory ? ocDeleteFile
+                                           : (stack[index].IsReparse ? ocDeleteDirLink : ocDeleteDir);
+            const std::wstring displayPath = stack[index].Display;
+            const std::wstring exactPath = stack[index].Exact;
+            const DWORD attr = stack[index].Attr;
+            if (!AppendPanelDeleteOperation(script, opcode, displayPath, exactPath, attr))
+                return PanelDeleteFailed;
+            RememberDeleteParent(displayPath, parents);
+            stack.pop_back();
+            continue;
+        }
+        if (Configuration.CnfrmSHDirDel &&
+            (stack[index].Attr & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) != 0)
+        {
+            const std::wstring displayPath = stack[index].Display;
+            const int answer = ConfirmHiddenSystemDirectory(displayPath);
+            if (answer == IDNO)
+            {
+                stack.pop_back();
+                continue;
+            }
+            if (answer != IDYES)
+                return PanelDeleteCancelled;
+        }
+        stack[index].Expanded = true;
+        std::vector<PanelDeleteEntry> children;
+        const PanelDeleteBuild expanded = ExpandDeleteDirectory(stack[index], &children);
+        if (expanded != PanelDeleteBuilt)
+            return expanded;
+        for (size_t child = 0; child < children.size(); ++child)
+            stack.push_back(children[child]);
+    }
+    return PanelDeleteBuilt;
+}
+
+void FinishPanelDeleteResult(CSalamanderPathOperationResult* result, int code, int pathCount, BOOL accepted)
+{
+    ClearResult(result, code);
+    if (result == NULL)
+        return;
+    if (accepted)
+        result->Accepted = pathCount;
+    else if (code != SAL_PATHOP_OK)
+        result->Rejected = pathCount;
+}
+
+void DeleteValidatedPathsWithPanelProgress(const std::vector<std::wstring>& shellPaths,
+                                           BOOL invertRecycleBin,
+                                           CSalamanderPathOperationResult* result)
+{
+    if (PanelDeleteDepth != 0)
+    {
+        ClearResult(result, SAL_PATHOP_NOT_AVAILABLE);
+        return;
+    }
+    PanelDeleteGuard guard;
+    const int pathCount = static_cast<int>(shellPaths.size());
+#ifdef new
+#undef new
+#define RESTORE_PATHOPS_PANEL_DELETE_NEW
+#endif
+    COperations* script = new (std::nothrow) COperations(64, 256, NULL, NULL, NULL);
+#ifdef RESTORE_PATHOPS_PANEL_DELETE_NEW
+#define new new (_NORMAL_BLOCK, __FILE__, __LINE__)
+#undef RESTORE_PATHOPS_PANEL_DELETE_NEW
+#endif
+    if (script == NULL || !script->IsGood())
+    {
+        TRACE_E(LOW_MEMORY);
+        if (script != NULL)
+            FreeScript(script);
+        FinishPanelDeleteResult(result, SAL_PATHOP_ERROR, pathCount, FALSE);
+        return;
+    }
+
+    // Recycle is available when any path is on a fixed disk. Forcing every
+    // mixed batch to permanent delete would remove local files that can be
+    // recycled. A non-fixed file then fails inside the dialog instead.
+    BOOL canUseRecycleBin = FALSE;
+    for (size_t index = 0; index < shellPaths.size(); ++index)
+    {
+        if (OperationRecycleDriveTypeW(ExtendedPath(shellPaths[index].c_str())) == DRIVE_FIXED)
+        {
+            canUseRecycleBin = TRUE;
+            break;
+        }
+    }
+    int recycle = 0;
+    if (canUseRecycleBin)
+    {
+        if (invertRecycleBin)
+            recycle = Configuration.UseRecycleBin == 0 ? 1 : 0;
+        else
+            recycle = Configuration.UseRecycleBin;
+    }
+    script->CanUseRecycleBin = canUseRecycleBin;
+    script->InvertRecycleBin = invertRecycleBin;
+    script->AllowPermanentDeleteBroker = recycle == 0 && canUseRecycleBin;
+    script->ShowStatus = FALSE;
+    script->IsCopyOrMoveOperation = FALSE;
+
+    std::vector<std::string> parents;
+    for (size_t index = 0; index < shellPaths.size(); ++index)
+    {
+        const PanelDeleteBuild built = AddPanelDeleteTree(script, shellPaths[index], &parents);
+        if (built != PanelDeleteBuilt)
+        {
+            FreeScript(script);
+            FinishPanelDeleteResult(result,
+                                    built == PanelDeleteCancelled ? SAL_PATHOP_CANCEL : SAL_PATHOP_ERROR,
+                                    pathCount, FALSE);
+            return;
+        }
+    }
+    if (script->Count == 0)
+    {
+        FreeScript(script);
+        FinishPanelDeleteResult(result, SAL_PATHOP_OK, 0, TRUE);
+        return;
+    }
+    if (!parents.empty())
+        script->SetWorkPath1(parents[0].c_str(), TRUE);
+    if (parents.size() > 1)
+        script->SetWorkPath2(parents[1].c_str(), TRUE);
+
+    char caption[64];
+    lstrcpyn(caption, LoadStr(IDS_DELETE), sizeof(caption));
+    LONG completion = 0;
+    HANDLE thread = NULL;
+    const BOOL started = StartProgressDialog(script, caption, NULL, NULL, &completion, &thread);
+    if (thread != NULL || started)
+        WaitForProgressDialogThread(thread, &completion);
+    if (thread != NULL)
+        HANDLES(CloseHandle(thread));
+    if (!started)
+    {
+        FreeScript(script);
+        FinishPanelDeleteResult(result, SAL_PATHOP_ERROR, pathCount, FALSE);
+        return;
+    }
+    if (MainWindow != NULL)
+    {
+        for (size_t index = 0; index < parents.size(); ++index)
+            MainWindow->PostChangeOnPathNotification(parents[index].c_str(), TRUE);
+    }
+    const LONG code = InterlockedCompareExchange(&completion, 0, 0);
+    if (code == IDCANCEL)
+        FinishPanelDeleteResult(result, SAL_PATHOP_CANCEL, pathCount, FALSE);
+    else if (code == IDOK)
+        FinishPanelDeleteResult(result, SAL_PATHOP_OK, pathCount, TRUE);
+    else
+        FinishPanelDeleteResult(result, SAL_PATHOP_ERROR, pathCount, FALSE);
+}
+
 } // namespace
 
 BOOL SalLookupFileIconPng(const char* path, int sizePixels, BOOL fallbackToDefault,
@@ -625,7 +992,8 @@ void SalCopyMovePaths(BOOL copy, const wchar_t* const* paths, int pathCount,
 }
 
 void SalDeletePaths(const wchar_t* const* paths, int pathCount, BOOL permanent,
-                    CSalamanderPathOperationResult* result)
+                    CSalamanderPathOperationResult* result, BOOL panelProgress,
+                    BOOL invertRecycleBin)
 {
     ClearResult(result, SAL_PATHOP_ERROR);
     if (!RequireMainThread(result))
@@ -656,6 +1024,14 @@ void SalDeletePaths(const wchar_t* const* paths, int pathCount, BOOL permanent,
             return;
         }
         shellPaths.push_back(shellPath);
+    }
+
+    // The shell delete stays the default, including Tree View. Panel progress
+    // uses the file-operation worker and does not return until its dialog closes.
+    if (panelProgress)
+    {
+        DeleteValidatedPathsWithPanelProgress(shellPaths, invertRecycleBin, result);
+        return;
     }
 
     IFileOperation* operation = NULL;

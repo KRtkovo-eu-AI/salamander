@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Match the progress-dialog start declaration. | Callers can pass the optional completion pointer and thread handle. | | Grok 4.7 |
 // | 2026-12-05 | Throttle external progress while the worker runs. | WorkerNotSuspended is signaled during normal operation, so waiting on it spun and flooded the progress dialog. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Keep the host responsive while external progress is paused. | The extension host waited synchronously on the native dialog and stopped pumping main-window messages. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Show external progress with unknown totals as indeterminate. | Directory listing and other unmeasured phases must look active instead of reporting 0 percent. | | openai/gpt-6-luna-pro |
@@ -14827,7 +14828,8 @@ static void RunExternalOperationProgress(CExternalProgressSnapshot* progress, HW
 }
 
 BOOL StartProgressDialog(COperations* script, const char* caption,
-                         CChangeAttrsData* attrsData, CConvertData* convertData);
+                         CChangeAttrsData* attrsData, CConvertData* convertData,
+                         LONG* completionCode = NULL, HANDLE* dialogThread = NULL);
 
 CExternalProgressSnapshot* OpenExternalOperationProgress(const char* title,
                                                          BOOL showStatus)

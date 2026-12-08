@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-08 | Document panel delete and Shift+Delete. | deletePaths can wait for the file progress dialog and flip recycle use. | | Grok 4.7 |
 | 2026-12-05 | Document file-system refresh after queued actions finish. | Long scans must persist their final rows before the listing handler runs. | | OpenAI GPT-6 Luna Pro |
 | 2026-12-05 | Document file-system action visibility and originating-panel context. | Long-running actions need a scoped cancellation menu and a stable panel for refresh. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Document native checksum and files.read capability. | Scripts need one-pass multi-hash access on a worker thread and the required manifest permission. | | openrouter/openai/gpt-6-luna-pro |
@@ -333,7 +334,7 @@ th { background:var(--surface); } li { margin:.2em 0; }
 </tbody></table></div>
 <p>An optional third argument carries <code>operation</code>, <code>status</code>, <code>target</code>, <code>totalDone</code>, <code>totalSize</code>, and <code>cancelPath</code>. When a native <code>operationProgress</code> session is active, the service updates its file and total bars and can display <code>status</code>. The result has <code>provider</code>, decimal-string <code>size</code>, a <code>hashes</code> object containing uppercase hexadecimal digests, and optional <code>sha256</code>/<code>sha512</code> convenience fields. Check <code>error == 0</code> before using a digest; <code>error</code> is a Win32 error code, with <code>1223</code> representing cancellation.</p>
 <p>For scans that hash many files with the same algorithms, create one reusable session with <code>Salamander.checksum.createHasher(algorithms)</code>, call <code>hashFileWithSession(hasherId, path, options?)</code> for each candidate, and release it with <code>destroyHasher(hasherId)</code>. The session keeps its native provider, buffers, and algorithm handles warm across files.</p>
-<p><code>Salamander.fileOperations</code> has two groups. The original methods invoke Salamander's interactive commands for the current panel selection and do not accept paths. The path methods accept one path or a list of paths and are independent of the active selection. They use the native conflict, progress, and cancellation UI. A list is limited to 1024 paths. For <code>copyPaths</code> and <code>movePaths</code>, <code>ok</code> means the progress dialog started; the call returns before the copy finishes. <code>deletePaths</code> validates every path first and deletes nothing when one path is rejected. <code>renamePath</code> uses the native rename dialog. <code>createDirectoryPath</code> creates missing parents.</p>
+<p><code>Salamander.fileOperations</code> has two groups. The original methods invoke Salamander's interactive commands for the current panel selection and do not accept paths. The path methods accept one path or a list of paths and are independent of the active selection. They use the native conflict, progress, and cancellation UI. A list is limited to 1024 paths. For <code>copyPaths</code> and <code>movePaths</code>, <code>ok</code> means the progress dialog started; the call returns before the copy finishes. <code>deletePaths</code> validates every path first and deletes nothing when one path is rejected. Without <code>panelDelete</code>, it uses the shell delete and <code>permanent</code> skips the Recycle Bin. <code>panelDelete=true</code> deletes through Salamander's file-operation worker, shows the file progress dialog, and waits until that dialog closes. <code>invertRecycleBin=true</code> matches Shift+Delete: it flips the Use Recycle Bin setting instead of forcing a permanent delete. <code>permanent</code> is not used when <code>panelDelete</code> is true. <code>renamePath</code> uses the native rename dialog. <code>createDirectoryPath</code> creates missing parents.</p>
 <div class="table-wrap"><table><thead><tr>
 <th>Method</th>
 <th>Parameters</th>
@@ -385,8 +386,8 @@ th { background:var(--surface); } li { margin:.2em 0; }
 <td><code>{ok, result, started, accepted, rejected}</code></td>
 </tr>
 <tr>
-<td><code>deletePaths(paths, permanent=false)</code></td>
-<td>paths; <code>permanent</code> skips the Recycle Bin</td>
+<td><code>deletePaths(paths, permanent=false, panelDelete=false, invertRecycleBin=false)</code></td>
+<td>paths; shell delete unless <code>panelDelete</code> requests the file progress dialog; <code>invertRecycleBin</code> matches Shift+Delete</td>
 <td><code>{ok, result, started, accepted, rejected}</code></td>
 </tr>
 <tr>
@@ -400,7 +401,7 @@ th { background:var(--surface); } li { margin:.2em 0; }
 <td><code>{ok, result, started, accepted, rejected}</code></td>
 </tr>
 </tbody></table></div>
-<p><code>result</code> is <code>ok</code>, <code>cancel</code>, <code>error</code>, or <code>not_available</code>. One path may be sent as a string. Several paths are an array. Python uses <code>file_operations.copy_paths(paths, destination)</code>. PowerShell uses <code>$Salamander.FileOperations.CopyPaths($paths, $destination)</code>. PHP uses <code>$Salamander-&gt;file_operations-&gt;copyPaths($paths, $destination)</code>. Lua uses <code>file_operations.copy_paths(paths, destination)</code>.</p>
+<p><code>result</code> is <code>ok</code>, <code>cancel</code>, <code>error</code>, or <code>not_available</code>. One path may be sent as a string. Several paths are an array. Python uses <code>file_operations.copy_paths(paths, destination)</code>. PowerShell uses <code>$Salamander.FileOperations.CopyPaths($paths, $destination)</code>. PHP uses <code>$Salamander-&gt;file_operations-&gt;copyPaths($paths, $destination)</code>. Lua uses <code>file_operations.copy_paths(paths, destination)</code>. For delete, Python uses <code>delete_paths(paths, permanent=False, panel_delete=False, invert_recycle_bin=False)</code>, PowerShell uses <code>DeletePaths($paths, $permanent, $panelDelete, $invertRecycleBin)</code>, PHP uses <code>deletePaths($paths, $permanent, $panelDelete, $invertRecycleBin)</code>, JavaScript uses <code>deletePaths(paths, permanent, panelDelete, invertRecycleBin)</code>, and Lua uses <code>delete_paths(paths, permanent, panel_delete, invert_recycle_bin)</code>.</p>
 <p><code>Salamander.icons.lookup(paths, size=16, fallback=true)</code> requires the <code>icons</code> capability. <code>size</code> is 16, 32, or 48. A call accepts at most 16 paths. Each returned icon is a base64 PNG produced by the same native lookup Salamander uses for a path. The host does not send an <code>HICON</code>. A returned <code>png</code> value can be assigned directly to the <code>iconPng</code> field of a filesystem item; use a 48-pixel lookup when the row may appear in a large-icon panel view.</p>
 <p>Python uses <code>file_operations.create_directory()</code>. PowerShell uses <code>$Salamander.FileOperations.CreateDirectory()</code>. PHP uses <code>$Salamander-&gt;file_operations-&gt;createDirectory()</code>.</p>
 <h3 id="complete-javascript-md5-sidecar-example">Complete JavaScript MD5 sidecar example</h3>

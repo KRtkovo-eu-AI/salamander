@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Append panel-progress delete for plug-ins. | Extensions can wait for the file-operation dialog without moving older slots. | | Grok 4.7 |
 // | 2026-12-04 | Give the provider main-thread bridge a private message id. | WM_APP+421 is already Explorer-sort completion inside Salamander. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Append per-session progress status visibility. | Extensions can hide transfer-only text while the existing progress API keeps its behavior. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Append the file-operation progress dialog. | Extensions can show the copy dialog without moving older plug-in slots. | | Grok 4.7 |
@@ -3974,6 +3975,14 @@ public:
     // progress session. Appended to preserve older plug-in vtable prefixes.
     virtual BOOL WINAPI UpdateOperationProgressStatus(void* session,
                                                       const char* status) = 0;
+
+    // Deletes explicit paths through the panel file-operation worker and waits
+    // until its progress dialog closes. invertRecycleBin matches Shift+Delete:
+    // it flips Configuration.UseRecycleBin instead of selecting an absolute
+    // permanent delete. Appended so older plug-ins keep their vtable.
+    virtual void WINAPI DeletePathsWithPanelProgress(const wchar_t* const* paths, int pathCount,
+                                                     BOOL invertRecycleBin,
+                                                     CSalamanderPathOperationResult* result) = 0;
 };
 
 #ifdef _MSC_VER

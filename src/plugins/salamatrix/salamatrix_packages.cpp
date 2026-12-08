@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Pass Shift+Delete into the panel file operation. | Same Files delete uses the file progress dialog and the recycle setting. | | Grok 4.7 |
 // | 2026-12-07 | Preserve algorithms for reusable checksum sessions. | Session results must serialize every hash that was requested when the session was created. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-07 | Pass file paths to reusable checksum sessions. | Session hash calls must open the requested file instead of returning fast errors for an empty path. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-07 | Enforce checkbox selection limits in native modal dialogs. | Worker callbacks cannot safely issue nested UI RPCs while ShowModal is pending. | | OpenAI GPT-6 Luna Pro |
@@ -84,6 +85,13 @@ struct MainThreadDispatch
 };
 
 static __declspec(thread) MainThreadDispatch* CurrentMainThreadDispatch = NULL;
+static __declspec(thread) int PanelFileOperationWaitDepth = 0;
+
+struct PanelFileOperationWaitScope
+{
+    PanelFileOperationWaitScope() { ++PanelFileOperationWaitDepth; }
+    ~PanelFileOperationWaitScope() { --PanelFileOperationWaitDepth; }
+};
 
 static std::string JsonEscape(const char* value)
 {
@@ -2984,8 +2992,11 @@ public:
         // here without asking Salamander for its standard confirm avoids a
         // second prompt. Mode 2 is that standard follow-up and is not used.
         cancelOrError = TRUE;
-        if (IsShuttingDown() || mode != 1 || Owner == NULL)
+        if (IsShuttingDown() || mode != 1 || Owner == NULL || PanelFileOperationWaitDepth != 0)
             return TRUE;
+        // Capture Shift before the script's confirmation. The key may be up
+        // by the time the file operation starts.
+        const BOOL shiftDelete = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
         std::string packageId;
         std::string fileSystemId;
         const CExtensionManifestFileSystem* fileSystem =
@@ -3002,6 +3013,7 @@ public:
             "action", packageId, fileSystemId, NULL, action->Id.c_str(), NULL, parent);
         std::wstring listFile;
         AppendJsonStringList(&invocation, "itemIds", itemIds, &listFile);
+        AppendJsonBool(&invocation, "shiftDelete", shiftDelete != FALSE);
         const BOOL deleted = Owner->ExecuteFileSystemActionNow(
             packageId, fileSystemId, action->Id, invocation.c_str());
         if (!listFile.empty())
@@ -5122,6 +5134,10 @@ BOOL PackageManager::ExecuteFileSystemActionNow(
     const std::string& actionId,
     const char* invocationJson)
 {
+    // A panel delete pumps the main thread while this lock is held. Another
+    // action on the same thread would deadlock trying to take it again.
+    if (PanelFileOperationWaitDepth != 0)
+        return FALSE;
     CSalamanderForOperationsAbstract* operations = NULL;
     if (General != NULL)
     {
@@ -8282,10 +8298,24 @@ BOOL WINAPI PackageManager::HostDispatch(
         else if (method == "salamander.fileOperations.deletePaths")
         {
             BOOL permanent = FALSE;
+            BOOL panelDelete = FALSE;
+            BOOL invertRecycleBin = FALSE;
             Runtime::Protocol::Json::FindBoolMember(payloadJson, "permanent", &permanent);
-            owner->General->DeletePaths(
-                &pathPointers[0], static_cast<int>(pathPointers.size()),
-                permanent, &operation);
+            Runtime::Protocol::Json::FindBoolMember(payloadJson, "panelDelete", &panelDelete);
+            Runtime::Protocol::Json::FindBoolMember(payloadJson, "invertRecycleBin", &invertRecycleBin);
+            if (panelDelete)
+            {
+                PanelFileOperationWaitScope waitScope;
+                owner->General->DeletePathsWithPanelProgress(
+                    &pathPointers[0], static_cast<int>(pathPointers.size()),
+                    invertRecycleBin, &operation);
+            }
+            else
+            {
+                owner->General->DeletePaths(
+                    &pathPointers[0], static_cast<int>(pathPointers.size()),
+                    permanent, &operation);
+            }
         }
         else if (method == "salamander.fileOperations.renamePath")
         {

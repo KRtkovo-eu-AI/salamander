@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Carry the progress-dialog completion pointer. | The dialog thread records the result after the caller has resumed. | | Grok 4.7 |
 // | 2026-12-03 | Set external progress status visibility per session. | The dialog thread can hide transfer-only text for scans and retain the legacy default. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Explain Scan Ahead revision ownership. | Tie broker overwrite evidence to the scanned target. | #731 | GPT-6 |
@@ -175,6 +176,7 @@ struct CStartProgressDialogData
     CProgressDlgArrItem* NewDlg;
     BOOL OperationWasStarted;
     HANDLE ContEvent;
+    LONG* CompletionCode; // optional; written when the dialog thread finishes
     RECT MainWndRectClipR; // coordinates used to center the parentless progress dialog (background operations)
     RECT MainWndRectByR;   // coordinates used to center the parentless progress dialog (background operations)
 };

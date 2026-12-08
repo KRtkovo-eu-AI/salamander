@@ -2,6 +2,7 @@
 -- SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 -- SPDX-License-Identifier: GPL-2.0-or-later
 -- | Date | Summary | Reason | Ticket | Model |
+-- | 2026-12-08 | Pass panel delete and Shift+Delete to delete_paths. | Lua can wait for the file progress dialog with the other runtimes. | | Grok 4.7 |
 -- | 2026-12-03 | Expose reusable checksum hasher sessions to Lua extensions. | Same Files can hash many candidates without reloading the native provider. | | openai/gpt-6-luna-pro |
 -- | 2026-12-03 | Allow operation progress to hide transfer-only status text. | Lua exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
 -- | 2026-12-03 | Expose the file-operation progress dialog. | Lua extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
@@ -469,9 +470,13 @@ function file_operations.move_paths(paths, destination)
     return host_call("salamander.fileOperations.movePaths",
         {paths = path_list(paths), destination = tostring(destination)})
 end
-function file_operations.delete_paths(paths, permanent)
-    return host_call("salamander.fileOperations.deletePaths",
-        {paths = path_list(paths), permanent = permanent == true})
+function file_operations.delete_paths(paths, permanent, panel_delete, invert_recycle_bin)
+    local payload = {paths = path_list(paths), permanent = permanent == true}
+    if panel_delete == true then
+        payload.panelDelete = true
+        payload.invertRecycleBin = invert_recycle_bin == true
+    end
+    return host_call("salamander.fileOperations.deletePaths", payload)
 end
 function file_operations.rename_path(path, new_name)
     local payload = {path = tostring(path)}

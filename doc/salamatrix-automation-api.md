@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-08 | Document panel delete and Shift+Delete. | deletePaths can wait for the file progress dialog and flip recycle use. | | Grok 4.7 |
 | 2026-12-05 | Document file-system refresh after queued actions finish. | Long scans must persist their final rows before the listing handler runs. | | OpenAI GPT-6 Luna Pro |
 | 2026-12-05 | Document file-system action visibility and originating-panel context. | Long-running actions need a scoped cancellation menu and a stable panel for refresh. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Document native checksum and files.read capability. | Scripts need one-pass multi-hash access on a worker thread and the required manifest permission. | | openrouter/openai/gpt-6-luna-pro |
@@ -407,7 +408,13 @@ independent of the active selection. They use the native conflict, progress,
 and cancellation UI. A list is limited to 1024 paths. For `copyPaths` and
 `movePaths`, `ok` means the progress dialog started; the call returns before
 the copy finishes. `deletePaths` validates every path first and deletes
-nothing when one path is rejected. `renamePath` uses the native rename dialog.
+nothing when one path is rejected. Without `panelDelete`, it uses the shell
+delete and `permanent` skips the Recycle Bin. `panelDelete=true` deletes
+through Salamander's file-operation worker, shows the file progress dialog,
+and waits until that dialog closes. `invertRecycleBin=true` matches
+Shift+Delete: it flips the Use Recycle Bin setting instead of forcing a
+permanent delete. `permanent` is not used when `panelDelete` is true.
+`renamePath` uses the native rename dialog.
 `createDirectoryPath` creates missing parents.
 
 | Method | Parameters | Result |
@@ -421,7 +428,7 @@ nothing when one path is rejected. `renamePath` uses the native rename dialog.
 | `properties()` | none | textual command result |
 | `copyPaths(paths, destination)` | paths and a destination directory | `{ok, result, started, accepted, rejected}` |
 | `movePaths(paths, destination)` | paths and a destination directory | `{ok, result, started, accepted, rejected}` |
-| `deletePaths(paths, permanent=false)` | paths; `permanent` skips the Recycle Bin | `{ok, result, started, accepted, rejected}` |
+| `deletePaths(paths, permanent=false, panelDelete=false, invertRecycleBin=false)` | paths; shell delete unless `panelDelete` requests the file progress dialog; `invertRecycleBin` matches Shift+Delete | `{ok, result, started, accepted, rejected}` |
 | `renamePath(path, newName?)` | one path and an optional new leaf name | `{ok, result, started, accepted, rejected}` |
 | `createDirectoryPath(path)` | one directory path | `{ok, result, started, accepted, rejected}` |
 
@@ -430,7 +437,12 @@ as a string. Several paths are an array. Python uses
 `file_operations.copy_paths(paths, destination)`. PowerShell uses
 `$Salamander.FileOperations.CopyPaths($paths, $destination)`. PHP uses
 `$Salamander->file_operations->copyPaths($paths, $destination)`. Lua uses
-`file_operations.copy_paths(paths, destination)`.
+`file_operations.copy_paths(paths, destination)`. For delete, Python uses
+`delete_paths(paths, permanent=False, panel_delete=False, invert_recycle_bin=False)`,
+PowerShell uses `DeletePaths($paths, $permanent, $panelDelete, $invertRecycleBin)`,
+PHP uses `deletePaths($paths, $permanent, $panelDelete, $invertRecycleBin)`,
+JavaScript uses `deletePaths(paths, permanent, panelDelete, invertRecycleBin)`,
+and Lua uses `delete_paths(paths, permanent, panel_delete, invert_recycle_bin)`.
 
 `Salamander.icons.lookup(paths, size=16, fallback=true)` requires the `icons`
 capability. `size` is 16, 32, or 48. A call accepts at most 16 paths. Each

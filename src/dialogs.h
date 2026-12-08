@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Report when a file progress dialog finishes. | A caller on the main thread can wait without losing window messages. | | Grok 4.7 |
 // | 2026-12-08 | Declare the canonical configuration-version formatter. | Keep Samandarin labels consistent across configuration sources. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-08 | Share the profile target selector with Manage Configurations. | Let menu-based imports target and restart into a named profile. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Expose the selected profile target in Welcome. | Bind imported configuration data to the profile chosen before startup. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
@@ -451,8 +452,19 @@ struct CParallelProgressData;
 // if starting an operation in the worker thread failed in this dialog; when FALSE 
 // is returned the caller must free the script 'script' manually (otherwise the script
 // is freed after the operation in the worker thread finishes)
+// completionCode receives IDOK, IDCANCEL, or IDABORT when the dialog thread
+// finishes. dialogThread receives a duplicate handle the caller must close.
+// Both may be NULL. A TRUE return still means the worker owns the script.
 BOOL StartProgressDialog(COperations* script, const char* caption,
-                         CChangeAttrsData* attrsData, CConvertData* convertData);
+                         CChangeAttrsData* attrsData, CConvertData* convertData,
+                         LONG* completionCode = NULL, HANDLE* dialogThread = NULL);
+
+// Waits until the dialog thread exits. Inbound SendMessage calls are
+// delivered so a cross-thread prompt can finish. Posted input stays queued:
+// the caller may be an extension worker blocked in this wait, and dispatching
+// a click or refresh would reenter it. Without a thread handle, returns once
+// completionCode becomes non-zero.
+void WaitForProgressDialogThread(HANDLE thread, LONG* completionCode);
 
 class CProgressDialog : public CCommonDialog
 {
