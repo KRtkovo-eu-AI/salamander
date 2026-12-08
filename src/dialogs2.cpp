@@ -2,7 +2,11 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Tighten the profile and storage target layout. | Remove unused vertical space between the profile selector and storage choices. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-08 | Enable profile targets in Manage Configurations. | Keep imports selected in the menu dialog scoped to the chosen profile. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-07 | Choose and validate a profile target in Welcome. | Let configuration import initialize the requested profile instead of the global store. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-06 | Size configuration list columns to the available width. | Fixed pixel columns clipped values and headers while leaving unused space at high DPI. | | GPT-6 |
+// | 2026-12-05 | Implement compact named-profile selection and management. | Provide profile creation, rename, delete, default and startup-picker controls. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-11-26 | Open the Localization issue form and show langpack.dll paths. | Get More Languages still opened the Altap forum, and the list named removed .slg files. | https://github.com/KRtkovo-eu-AI/salamander/issues/857 | Grok 4.7 |
 // | 2026-11-15 | Explain UAC integration boundaries. | Document scope, lifetime and native workflow decisions. | #731 | GPT-6 |
 // | 2026-11-08 | Estimate occupied space only from a complete set of logical file sizes. | Keep estimates correct for empty files and arbitrary cluster sizes. | | GPT-6.1 Sol (Codex) |
@@ -31,6 +35,7 @@
 #include "gui.h"
 #include "shellib.h"
 #include "reglib\src\regparse.h"
+#include "common/widepath.h"
 
 //****************************************************************************
 //
@@ -1730,6 +1735,8 @@ CManageConfigsDialog::CManageConfigsDialog(HWND parent)
     CustomLanguage[0] = 0;
     DeleteSourceAfterMigration = FALSE;
     SyncNameAttentionActive = FALSE;
+    ProfileSelectionEnabled = FALSE;
+    ZeroMemory(&SelectedProfileId, sizeof(SelectedProfileId));
     HToolTip = NULL;
 }
 
@@ -1744,6 +1751,16 @@ static void EnableMCDStorageControls(HWND hWindow, BOOL canWrite, BOOL isFileSto
 {
     EnableWindow(GetDlgItem(hWindow, IDC_MCD_FILE_PATH), canWrite && isFileStorage);
     EnableWindow(GetDlgItem(hWindow, IDC_MCD_FILE_BROWSE), canWrite && isFileStorage);
+}
+
+static void MCDMoveControlDlu(HWND hWindow, int controlId, int x, int y, int width, int height)
+{
+    HWND control = GetDlgItem(hWindow, controlId);
+    if (control == NULL)
+        return;
+    RECT rect = {x, y, x + width, y + height};
+    MapDialogRect(hWindow, &rect);
+    MoveWindow(control, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, TRUE);
 }
 
 static void DrawRadioBtn(HDC hdc, int x, int y, int size, BOOL filled)
@@ -1930,7 +1947,13 @@ void CManageConfigsDialog::UpdateSourcePanel()
 void CManageConfigsDialog::UpdateStorageControls()
 {
     BOOL isFileStorage = IsDlgButtonChecked(HWindow, IDC_MCD_FILE_RADIO) == BST_CHECKED;
-    BOOL canWrite = CanSaveBootstrap;
+    GUID targetId;
+    const CNamedProfile* targetProfile = NULL;
+    const BOOL hasProfileTarget = GetSelectedProfileTarget(targetId) &&
+                                  ProfileCatalog.FindProfileById(targetId, targetProfile) &&
+                                  targetProfile != NULL;
+    const BOOL namedProfileTarget = hasProfileTarget && !targetProfile->IsLegacy;
+    BOOL canWrite = CanSaveBootstrap || namedProfileTarget;
 
     // Radio buttony - disabled když nemáme práva, při no-write vždy registry
     EnableWindow(GetDlgItem(HWindow, IDC_MCD_REG_RADIO), canWrite);
@@ -1944,6 +1967,137 @@ void CManageConfigsDialog::UpdateStorageControls()
 
     // Import button - disabled když nemáme práva pro zápis
     EnableWindow(GetDlgItem(HWindow, IDC_MCD_IMPORT), canWrite);
+    UpdateTargetControls();
+}
+
+BOOL CManageConfigsDialog::GetSelectedProfileTarget(GUID& id) const
+{
+    if (!ProfileSelectionEnabled)
+        return FALSE;
+    HWND combo = GetDlgItem(HWindow, IDC_MCD_PROFILE_LIST);
+    int selected = (int)SendMessage(combo, CB_GETCURSEL, 0, 0);
+    if (selected == CB_ERR)
+        return FALSE;
+    LRESULT profileIndex = SendMessage(combo, CB_GETITEMDATA, selected, 0);
+    if (profileIndex < 0)
+        return FALSE;
+    const CNamedProfile* profile = ProfileCatalog.GetProfileAt((size_t)profileIndex);
+    if (profile == NULL)
+        return FALSE;
+    id = profile->Id;
+    return TRUE;
+}
+
+void CManageConfigsDialog::PopulateProfileTargets()
+{
+    if (!ProfileSelectionEnabled)
+        return;
+    HWND combo = GetDlgItem(HWindow, IDC_MCD_PROFILE_LIST);
+    SendMessageW(combo, CB_RESETCONTENT, 0, 0);
+
+    std::wstring defaultTag;
+    const char* tag = LoadStr(IDS_PROFILE_DEFAULT_TAG);
+    int tagChars = MultiByteToWideChar(CP_ACP, 0, tag, -1, NULL, 0);
+    if (tagChars > 1)
+    {
+        defaultTag.resize((size_t)tagChars);
+        if (MultiByteToWideChar(CP_ACP, 0, tag, -1, &defaultTag[0], tagChars) == tagChars)
+            defaultTag.resize((size_t)tagChars - 1);
+        else
+            defaultTag.clear();
+    }
+
+    int selectedItem = CB_ERR;
+    int activeItem = CB_ERR;
+    const BOOL activeIsNamedProfile = ProfileCatalog.IsActiveProfileSelected() &&
+                                      !ProfileCatalog.IsActiveProfileLegacy();
+    for (size_t i = 0; i < ProfileCatalog.GetProfileCount(); ++i)
+    {
+        const CNamedProfile* profile = ProfileCatalog.GetProfileAt(i);
+        if (profile == NULL || (activeIsNamedProfile && profile->IsLegacy))
+            continue;
+        std::wstring label = profile->Name;
+        if (IsEqualGUID(profile->Id, ProfileCatalog.GetDefaultProfileId()) &&
+            !(profile->IsLegacy && profile->Name == L"Default"))
+            label += defaultTag;
+        int item = (int)SendMessageW(combo, CB_ADDSTRING, 0, (LPARAM)label.c_str());
+        if (item == CB_ERR || item == CB_ERRSPACE)
+            continue;
+        SendMessage(combo, CB_SETITEMDATA, item, (LPARAM)i);
+        if (!IsEqualGUID(SelectedProfileId, GUID_NULL) && IsEqualGUID(profile->Id, SelectedProfileId))
+            selectedItem = item;
+        if (IsEqualGUID(profile->Id, ProfileCatalog.GetActiveProfileId()))
+            activeItem = item;
+    }
+    if (selectedItem == CB_ERR)
+        selectedItem = activeItem;
+    if (selectedItem == CB_ERR && SendMessage(combo, CB_GETCOUNT, 0, 0) > 0)
+        selectedItem = 0;
+    if (selectedItem != CB_ERR)
+    {
+        SendMessage(combo, CB_SETCURSEL, selectedItem, 0);
+        GetSelectedProfileTarget(SelectedProfileId);
+    }
+}
+
+void CManageConfigsDialog::UpdateTargetControls()
+{
+    const BOOL showProfileSelector = ProfileSelectionEnabled;
+    GUID targetId;
+    const CNamedProfile* targetProfile = NULL;
+    const BOOL hasProfileTarget = showProfileSelector && GetSelectedProfileTarget(targetId) &&
+                                  ProfileCatalog.FindProfileById(targetId, targetProfile) &&
+                                  targetProfile != NULL;
+    const BOOL useNamedProfile = hasProfileTarget && !targetProfile->IsLegacy;
+    const BOOL showStorage = !useNamedProfile;
+
+    ShowWindow(GetDlgItem(HWindow, IDC_MCD_PROFILE_LABEL), showProfileSelector ? SW_SHOW : SW_HIDE);
+    ShowWindow(GetDlgItem(HWindow, IDC_MCD_PROFILE_LIST), showProfileSelector ? SW_SHOW : SW_HIDE);
+    ShowWindow(GetDlgItem(HWindow, IDC_MCD_PROFILE_MANAGE), showProfileSelector ? SW_SHOW : SW_HIDE);
+    ShowWindow(GetDlgItem(HWindow, IDC_MCD_PROFILE_INFO), useNamedProfile ? SW_SHOW : SW_HIDE);
+    ShowWindow(GetDlgItem(HWindow, IDC_MCD_REG_RADIO), showStorage ? SW_SHOW : SW_HIDE);
+    ShowWindow(GetDlgItem(HWindow, IDC_MCD_REGISTRY_PATH), showStorage ? SW_SHOW : SW_HIDE);
+    ShowWindow(GetDlgItem(HWindow, IDC_MCD_FILE_RADIO), showStorage ? SW_SHOW : SW_HIDE);
+    ShowWindow(GetDlgItem(HWindow, IDC_MCD_FILE_PATH), showStorage ? SW_SHOW : SW_HIDE);
+    ShowWindow(GetDlgItem(HWindow, IDC_MCD_FILE_BROWSE), showStorage ? SW_SHOW : SW_HIDE);
+
+    int targetHeight = 46;
+    int storageY = 263;
+    int buttonY = 300;
+    int dialogHeight = 320;
+    if (showProfileSelector && useNamedProfile)
+        targetHeight = 45;
+    else if (showProfileSelector)
+    {
+        targetHeight = 64;
+        storageY = 281;
+        buttonY = 319;
+        dialogHeight = 338;
+    }
+    MCDMoveControlDlu(HWindow, IDC_MCD_GROUP_TARGET, 6, 250, 508, targetHeight);
+    if (showStorage)
+    {
+        MCDMoveControlDlu(HWindow, IDC_MCD_REG_RADIO, 12, storageY, 42, 12);
+        MCDMoveControlDlu(HWindow, IDC_MCD_REGISTRY_PATH, 82, storageY - 1, 370, 12);
+        MCDMoveControlDlu(HWindow, IDC_MCD_FILE_RADIO, 12, storageY + 16, 56, 12);
+        MCDMoveControlDlu(HWindow, IDC_MCD_FILE_PATH, 82, storageY + 15, 370, 12);
+        MCDMoveControlDlu(HWindow, IDC_MCD_FILE_BROWSE, 458, storageY + 14, 52, 14);
+    }
+    MCDMoveControlDlu(HWindow, IDOK, 348, buttonY, 80, 14);
+    MCDMoveControlDlu(HWindow, IDCANCEL, 434, buttonY, 80, 14);
+    RECT dialogSize = {0, 0, 520, dialogHeight};
+    MapDialogRect(HWindow, &dialogSize);
+    RECT windowRect, clientRect;
+    int nonClientWidth = 0;
+    int nonClientHeight = 0;
+    if (GetWindowRect(HWindow, &windowRect) && GetClientRect(HWindow, &clientRect))
+    {
+        nonClientWidth = (windowRect.right - windowRect.left) - clientRect.right;
+        nonClientHeight = (windowRect.bottom - windowRect.top) - clientRect.bottom;
+    }
+    SetWindowPos(HWindow, NULL, 0, 0, dialogSize.right + nonClientWidth,
+                 dialogSize.bottom + nonClientHeight,
+                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 void CManageConfigsDialog::UpdateDeleteButtonState()
@@ -2773,6 +2927,45 @@ void CManageConfigsDialog::Transfer(CTransferInfo& ti)
 
 void CManageConfigsDialog::Validate(CTransferInfo& ti)
 {
+    if (ProfileSelectionEnabled)
+    {
+        GUID targetId;
+        const CNamedProfile* targetProfile = NULL;
+        if (!GetSelectedProfileTarget(targetId) ||
+            !ProfileCatalog.FindProfileById(targetId, targetProfile) || targetProfile == NULL)
+        {
+            SalMessageBox(HWindow, LoadStr(IDS_PROFILE_UNKNOWN), LoadStr(IDS_ERRORTITLE),
+                          MB_OK | MB_ICONEXCLAMATION);
+            ti.ErrorOn(IDC_MCD_PROFILE_LIST);
+            return;
+        }
+        if (!targetProfile->IsLegacy)
+        {
+            HANDLE profileConfig = INVALID_HANDLE_VALUE;
+            if (ProfileCatalog.OpenProfileConfigurationForReading(targetId, profileConfig))
+            {
+                LARGE_INTEGER size;
+                if (!GetFileSizeEx(profileConfig, &size))
+                {
+                    CloseHandle(profileConfig);
+                    SalMessageBox(HWindow, LoadStr(IDS_PROFILE_LOCKED), LoadStr(IDS_ERRORTITLE),
+                                  MB_OK | MB_ICONEXCLAMATION);
+                    ti.ErrorOn(IDC_MCD_PROFILE_LIST);
+                    return;
+                }
+                CloseHandle(profileConfig);
+                if ((size.QuadPart > 0 || !targetProfile->IsUninitialized) &&
+                    SalMessageBox(HWindow, LoadStr(IDS_PROFILE_CONFIG_OVERWRITE), LoadStr(IDS_PROFILE_CAPTION),
+                                  MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES)
+                {
+                    ti.ErrorOn(IDC_MCD_PROFILE_LIST);
+                    return;
+                }
+            }
+            return;
+        }
+    }
+
     if (IsDlgButtonChecked(HWindow, IDC_MCD_FILE_RADIO) == BST_CHECKED && CanSaveBootstrap)
     {
         char path[SAL_MAX_PATH];
@@ -2958,6 +3151,12 @@ CManageConfigsDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
     {
         INT_PTR ret = CCommonDialog::DialogProc(uMsg, wParam, lParam);
         SendMessage(HWindow, WM_SYSCOMMAND, SC_RESTORE, 0);
+
+        SetDlgItemText(HWindow, IDC_MCD_PROFILE_LABEL, LoadStr(IDS_PROFILE_WELCOME_LABEL));
+        SetDlgItemText(HWindow, IDC_MCD_PROFILE_INFO, LoadStr(IDS_PROFILE_CONFIG_TARGET));
+        SetDlgItemText(HWindow, IDC_MCD_PROFILE_MANAGE, LoadStr(IDS_MENU_OPT_MANAGEPROFILES));
+        PopulateProfileTargets();
+        UpdateStorageControls();
 
         // Nastavit ikonu dialogu
         HICON hIcon = (HICON)LoadImage(HInstance, MAKEINTRESOURCE(IDI_SALAMANDER), IMAGE_ICON,
@@ -3157,6 +3356,26 @@ CManageConfigsDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         case IDC_MCD_SRC_LANG:
             return TRUE;
 
+        case IDC_MCD_PROFILE_LIST:
+            if (HIWORD(wParam) == CBN_SELCHANGE)
+            {
+                GetSelectedProfileTarget(SelectedProfileId);
+                UpdateStorageControls();
+            }
+            return TRUE;
+
+        case IDC_MCD_PROFILE_MANAGE:
+        {
+            GUID selected;
+            if (GetSelectedProfileTarget(selected))
+                SelectedProfileId = selected;
+            CProfilesDialog profileDialog(HWindow, FALSE);
+            profileDialog.Execute();
+            PopulateProfileTargets();
+            UpdateStorageControls();
+            return TRUE;
+        }
+
         case IDC_MCD_REG_RADIO:
         case IDC_MCD_FILE_RADIO:
             if (HIWORD(wParam) == BN_CLICKED)
@@ -3165,6 +3384,294 @@ CManageConfigsDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         }
         break;
     }
+    }
+    return CCommonDialog::DialogProc(uMsg, wParam, lParam);
+}
+
+//****************************************************************************
+//
+// CProfilesDialog
+//
+
+CProfilesDialog::CProfilesDialog(HWND parent, BOOL startupMode)
+    : CCommonDialog(HLanguage, IDD_PROFILES, parent)
+{
+    ZeroMemory(&SelectedProfileId, sizeof(SelectedProfileId));
+    StartupMode = startupMode;
+}
+
+void CProfilesDialog::Transfer(CTransferInfo& /*ti*/)
+{
+}
+
+BOOL CProfilesDialog::GetSelectedProfile(GUID& id) const
+{
+    HWND combo = GetDlgItem(HWindow, IDC_PROFILE_LIST);
+    int selected = (int)SendMessage(combo, CB_GETCURSEL, 0, 0);
+    if (selected == CB_ERR)
+        return FALSE;
+    LRESULT profileIndex = SendMessage(combo, CB_GETITEMDATA, selected, 0);
+    const CNamedProfile* profile = ProfileCatalog.GetProfileAt((size_t)profileIndex);
+    if (profile == NULL)
+        return FALSE;
+    id = profile->Id;
+    return TRUE;
+}
+
+void CProfilesDialog::PopulateProfiles()
+{
+    HWND combo = GetDlgItem(HWindow, IDC_PROFILE_LIST);
+    SendMessageW(combo, CB_RESETCONTENT, 0, 0);
+    const GUID& defaultId = ProfileCatalog.GetDefaultProfileId();
+    std::wstring defaultTag;
+    const char* tag = LoadStr(IDS_PROFILE_DEFAULT_TAG);
+    int tagChars = MultiByteToWideChar(CP_ACP, 0, tag, -1, NULL, 0);
+    if (tagChars > 1)
+    {
+        defaultTag.resize((size_t)tagChars);
+        if (MultiByteToWideChar(CP_ACP, 0, tag, -1, &defaultTag[0], tagChars) == tagChars)
+            defaultTag.resize((size_t)tagChars - 1);
+        else
+            defaultTag.clear();
+    }
+
+    int activeItem = CB_ERR;
+    int selectedItem = CB_ERR;
+    for (size_t i = 0; i < ProfileCatalog.GetProfileCount(); ++i)
+    {
+        const CNamedProfile* profile = ProfileCatalog.GetProfileAt(i);
+        if (profile == NULL)
+            continue;
+        std::wstring label = profile->Name;
+        if (IsEqualGUID(profile->Id, defaultId) &&
+            !(profile->IsLegacy && profile->Name == L"Default"))
+            label += defaultTag;
+        int item = (int)SendMessageW(combo, CB_ADDSTRING, 0, (LPARAM)label.c_str());
+        if (item == CB_ERR || item == CB_ERRSPACE)
+            continue;
+        SendMessage(combo, CB_SETITEMDATA, item, (LPARAM)i);
+        if (!IsEqualGUID(SelectedProfileId, GUID_NULL) &&
+            IsEqualGUID(profile->Id, SelectedProfileId))
+            selectedItem = item;
+        if (IsEqualGUID(profile->Id, ProfileCatalog.GetActiveProfileId()))
+            activeItem = item;
+    }
+    if (selectedItem != CB_ERR)
+        activeItem = selectedItem;
+    if (activeItem == CB_ERR && SendMessage(combo, CB_GETCOUNT, 0, 0) > 0)
+        activeItem = 0;
+    if (activeItem != CB_ERR)
+        SendMessage(combo, CB_SETCURSEL, activeItem, 0);
+    UpdateControls();
+}
+
+void CProfilesDialog::UpdateControls()
+{
+    GUID id;
+    BOOL hasSelection = GetSelectedProfile(id);
+    BOOL isDefault = hasSelection && IsEqualGUID(id, ProfileCatalog.GetDefaultProfileId());
+    BOOL isActive = hasSelection && IsEqualGUID(id, ProfileCatalog.GetActiveProfileId());
+    const CNamedProfile* profile = NULL;
+    if (hasSelection)
+        ProfileCatalog.FindProfileById(id, profile);
+    EnableWindow(GetDlgItem(HWindow, IDC_PROFILE_CREATE_COPY), !StartupMode || hasSelection);
+    EnableWindow(GetDlgItem(HWindow, IDOK), hasSelection);
+    EnableWindow(GetDlgItem(HWindow, IDC_PROFILE_RENAME), hasSelection);
+    EnableWindow(GetDlgItem(HWindow, IDC_PROFILE_DELETE), hasSelection && !isDefault && !isActive &&
+                                                       profile != NULL && !profile->IsLegacy);
+    EnableWindow(GetDlgItem(HWindow, IDC_PROFILE_SET_DEFAULT), hasSelection && !isDefault);
+    EnableWindow(GetDlgItem(HWindow, IDC_PROFILE_ASK_STARTUP), ProfileCatalog.GetProfileCount() > 0);
+}
+
+static BOOL ProfilePromptForName(HWND parent, BOOL rename, const wchar_t* currentName, std::wstring& result)
+{
+    std::vector<char> buffer(512, 0);
+    if (currentName != NULL && currentName[0] != 0)
+    {
+        std::string initial = SalWideToMultiBytePath(currentName, CP_UTF8);
+        if (initial.empty() || initial.size() >= buffer.size())
+            return FALSE;
+        memcpy(&buffer[0], initial.c_str(), initial.size() + 1);
+    }
+
+    CTruncatedString subject;
+    subject.Set(LoadStr(rename ? IDS_PROFILE_RENAME_PROMPT : IDS_PROFILE_NEWNAME_PROMPT), NULL);
+    CCopyMoveDialog dialog(parent, &buffer[0], (int)buffer.size(),
+                           LoadStr(rename ? IDS_PROFILE_RENAME_TITLE : IDS_PROFILE_NEWNAME_TITLE),
+                           &subject, IDD_RENAMEDIALOG, NULL, 0, FALSE);
+    if (dialog.Execute() != IDOK)
+        return FALSE;
+    int wideChars = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, &buffer[0], -1, NULL, 0);
+    if (wideChars <= 1)
+        return FALSE;
+    try
+    {
+        result.resize((size_t)wideChars);
+    }
+    catch (...)
+    {
+        return FALSE;
+    }
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, &buffer[0], -1, &result[0], wideChars) != wideChars)
+    {
+        result.clear();
+        return FALSE;
+    }
+    result.resize((size_t)wideChars - 1);
+    return !result.empty();
+}
+
+void CProfilesDialog::CreateProfile(BOOL copyCurrentConfiguration)
+{
+    std::wstring name;
+    if (!ProfilePromptForName(HWindow, FALSE, NULL, name))
+        return;
+    GUID duplicate;
+    if (ProfileCatalog.FindProfileByName(name.c_str(), duplicate))
+    {
+        SalMessageBox(HWindow, LoadStr(IDS_PROFILE_NAME_EXISTS), LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+    const char* sourceRoot = SALAMANDER_ROOT_REG != NULL ? SALAMANDER_ROOT_REG : SalamanderConfigurationRoots[0];
+    GUID startupSourceProfileId;
+    const GUID* startupSource = NULL;
+    if (StartupMode && GetSelectedProfile(startupSourceProfileId))
+        startupSource = &startupSourceProfileId;
+    else if (!StartupMode && ProfileCatalog.IsActiveProfileSelected())
+        startupSource = &ProfileCatalog.GetActiveProfileId();
+    if (!ProfileCatalog.CreateProfile(name.c_str(), copyCurrentConfiguration, sourceRoot, startupSource))
+    {
+        const int errorId = ProfileCatalog.ValidateProfileName(name.c_str())
+            ? IDS_PROFILE_CREATE_ERROR : IDS_PROFILE_NAME_INVALID;
+        SalMessageBox(HWindow, LoadStr(errorId), LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+    PopulateProfiles();
+    for (int item = 0; item < SendMessage(GetDlgItem(HWindow, IDC_PROFILE_LIST), CB_GETCOUNT, 0, 0); ++item)
+    {
+        LRESULT index = SendMessage(GetDlgItem(HWindow, IDC_PROFILE_LIST), CB_GETITEMDATA, item, 0);
+        const CNamedProfile* profile = ProfileCatalog.GetProfileAt((size_t)index);
+        if (profile != NULL && CompareStringOrdinal(profile->Name.c_str(), -1, name.c_str(), -1, TRUE) == CSTR_EQUAL)
+        {
+            SendMessage(GetDlgItem(HWindow, IDC_PROFILE_LIST), CB_SETCURSEL, item, 0);
+            break;
+        }
+    }
+    UpdateControls();
+}
+
+void CProfilesDialog::RenameSelectedProfile()
+{
+    GUID id;
+    if (!GetSelectedProfile(id))
+        return;
+    SelectedProfileId = id;
+    const CNamedProfile* profile = NULL;
+    if (!ProfileCatalog.FindProfileById(id, profile) || profile == NULL)
+        return;
+    std::wstring name;
+    if (!ProfilePromptForName(HWindow, TRUE, profile->Name.c_str(), name))
+        return;
+    GUID duplicate;
+    if (ProfileCatalog.FindProfileByName(name.c_str(), duplicate) && !IsEqualGUID(duplicate, id))
+    {
+        SalMessageBox(HWindow, LoadStr(IDS_PROFILE_NAME_EXISTS), LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+    if (!ProfileCatalog.RenameProfile(id, name.c_str()))
+        SalMessageBox(HWindow, LoadStr(IDS_PROFILE_NAME_INVALID), LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
+    PopulateProfiles();
+}
+
+void CProfilesDialog::DeleteSelectedProfile()
+{
+    GUID id;
+    if (!GetSelectedProfile(id))
+        return;
+    SelectedProfileId = id;
+    if (SalMessageBox(HWindow, LoadStr(IDS_PROFILE_DELETE_CONFIRM), LoadStr(IDS_PROFILE_CAPTION),
+                      MB_YESNO | MB_ICONQUESTION) != IDYES)
+        return;
+    if (!ProfileCatalog.DeleteProfile(id))
+    {
+        SalMessageBox(HWindow, LoadStr(IDS_PROFILE_CANNOT_DELETE), LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+    PopulateProfiles();
+}
+
+void CProfilesDialog::SetSelectedProfileAsDefault()
+{
+    GUID id;
+    if (!GetSelectedProfile(id))
+        return;
+    SelectedProfileId = id;
+    if (!ProfileCatalog.SetDefaultProfile(id))
+    {
+        SalMessageBox(HWindow, LoadStr(IDS_PROFILE_SETDEFAULT_ERROR), LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+    PopulateProfiles();
+}
+
+INT_PTR CProfilesDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    switch (uMsg)
+    {
+    case WM_INITDIALOG:
+    {
+        INT_PTR ret = CCommonDialog::DialogProc(uMsg, wParam, lParam);
+        SetWindowText(HWindow, LoadStr(IDS_PROFILE_CAPTION));
+        CheckDlgButton(HWindow, IDC_PROFILE_ASK_STARTUP,
+                       ProfileCatalog.IsAskAtStartup() ? BST_CHECKED : BST_UNCHECKED);
+        PopulateProfiles();
+        return ret;
+    }
+    case WM_COMMAND:
+        switch (LOWORD(wParam))
+        {
+        case IDC_PROFILE_LIST:
+            if (HIWORD(wParam) == CBN_SELCHANGE)
+            {
+                GUID id;
+                if (GetSelectedProfile(id))
+                    SelectedProfileId = id;
+                UpdateControls();
+            }
+            return TRUE;
+        case IDC_PROFILE_CREATE_COPY:
+            CreateProfile(TRUE);
+            return TRUE;
+        case IDC_PROFILE_CREATE_EMPTY:
+            CreateProfile(FALSE);
+            return TRUE;
+        case IDC_PROFILE_RENAME:
+            RenameSelectedProfile();
+            return TRUE;
+        case IDC_PROFILE_DELETE:
+            DeleteSelectedProfile();
+            return TRUE;
+        case IDC_PROFILE_SET_DEFAULT:
+            SetSelectedProfileAsDefault();
+            return TRUE;
+        case IDC_PROFILE_ASK_STARTUP:
+            if (HIWORD(wParam) == BN_CLICKED &&
+                !ProfileCatalog.SetAskAtStartup(IsDlgButtonChecked(HWindow, IDC_PROFILE_ASK_STARTUP) == BST_CHECKED))
+                SalMessageBox(HWindow, LoadStr(IDS_PROFILE_SETDEFAULT_ERROR), LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
+            return TRUE;
+        case IDOK:
+        {
+            GUID id;
+            if (!GetSelectedProfile(id))
+                return TRUE;
+            SelectedProfileId = id;
+            if (StartupMode)
+                ProfileCatalog.SetActiveProfile(id);
+            EndDialog(HWindow, IDOK);
+            return TRUE;
+        }
+        }
+        break;
     }
     return CCommonDialog::DialogProc(uMsg, wParam, lParam);
 }

@@ -2,6 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Declare the canonical configuration-version formatter. | Keep Samandarin labels consistent across configuration sources. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-08 | Share the profile target selector with Manage Configurations. | Let menu-based imports target and restart into a named profile. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-07 | Expose the selected profile target in Welcome. | Bind imported configuration data to the profile chosen before startup. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-05 | Declare the compact named-profile Welcome and manager dialog. | Expose profile creation, selection, default and startup-prompt controls. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-29 | Carry the F7 panel context into evaluation. | Share the same context with the preview and confirmation. | | GPT-6.2-sol |
 // | 2026-11-29 | Add a dedicated variable button to F7. | Reuse the shared dialog resource with a small arrow button. | | GPT-6.2-sol |
@@ -1495,6 +1499,8 @@ public:
     char CustomLanguage[50];            // selected target SLG file name
     BOOL DeleteSourceAfterMigration;    // delete source only after successful target save
     BOOL SyncNameAttentionActive;       // TRUE while Sync name button attention timer runs
+    BOOL ProfileSelectionEnabled;       // TRUE when the configuration dialog selects a profile target
+    GUID SelectedProfileId;
 
     TDirectArray<CLanguage> LanguageItems;
 
@@ -1526,6 +1532,9 @@ protected:
     void OnBrowseFile();
     void OnImport();
     void OnStorageRadioChanged();
+    BOOL GetSelectedProfileTarget(GUID& id) const;
+    void PopulateProfileTargets();
+    void UpdateTargetControls();
     BOOL IsConfigActive(int configIndex);
     HFONT GetConfigFont(int configIndex, UINT itemState);
     void CreateFonts();
@@ -1534,6 +1543,31 @@ protected:
 
 BOOL MCDApplyConfigurationSelection(HWND parent, const CManageConfigsDialog& dlg, BOOL markWelcomeProcessed, const char*& loadConfiguration);
 BOOL MCDReadFileConfigurationInfo(const char* fileName, CFoundConfig& cfg, BOOL showErrors = FALSE);
+void MCDNormalizeConfigurationVersion(char* version);
+
+class CProfilesDialog : public CCommonDialog
+{
+public:
+    GUID SelectedProfileId;
+    BOOL StartupMode;
+
+    CProfilesDialog(HWND parent, BOOL startupMode);
+
+protected:
+    virtual void Transfer(CTransferInfo& ti);
+    virtual INT_PTR DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam);
+    void PopulateProfiles();
+    void UpdateControls();
+    void CreateProfile(BOOL copyCurrentConfiguration);
+    void RenameSelectedProfile();
+    void DeleteSelectedProfile();
+    void SetSelectedProfileAsDefault();
+    BOOL GetSelectedProfile(GUID& id) const;
+};
+
+//****************************************************************************
+//
+// CLanguageSelectorDialog
 
 //****************************************************************************
 //

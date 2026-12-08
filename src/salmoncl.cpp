@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Pass the active profile to the crash reporter. | Keep crash-recovery restarts in the profile that was running. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-11-12 | Isolate acceptance-test crash reports. | Prevent the test reporter from touching existing user reports. | #731 | GPT-6 |
 // | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
 
@@ -386,6 +387,16 @@ void SalmonSetSLG(const char* slgName)
         }
     }
     ResetEvent(SalmonSharedMemory->Done);
+}
+
+void SalmonSetProfileId(const wchar_t* profileId)
+{
+    if (SalmonSharedMemory == NULL)
+        return;
+    if (profileId == NULL)
+        SalmonSharedMemory->ProfileId[0] = 0;
+    else
+        wcsncpy_s(SalmonSharedMemory->ProfileId, profileId, _TRUNCATE);
 }
 
 void SalmonCheckBugs()

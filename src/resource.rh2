@@ -1,3 +1,5 @@
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Reserve the named-profile manager command identifier. | Expose profile management from the Options menu. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Reserve group lock and project-root menu commands. | Route tab and group actions through existing lock and workspace behavior. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Remove the tab-group toggle command. | A group always occupies one button in the strip. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Reserve the group-menu new-tab command id. | Route the localized action to a new member tab in its owning group. | | openai/gpt-6-luna-pro |
@@ -262,6 +264,7 @@
 #define CM_TOGGLEHIDDENFILES   853
 #define CM_TOGGLEEXTENSION     854
 
+// | 2026-12-05 | Reserve the named-profile manager command. | Expose profile management separately from configuration import/export. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 #define CM_EXPORTCONFIG        855
 
 #define CM_TASKLIST            856
@@ -315,6 +318,7 @@
 
 #define CM_IMPORTCONFIG        934
 #define CM_DETACHPANELS        935
+#define CM_MANAGEPROFILES      936
 
 #define CM_NEWTAB              1100
 #define CM_CLOSETAB            1101

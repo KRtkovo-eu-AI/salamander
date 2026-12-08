@@ -2,11 +2,14 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Normalize imported-configuration version labels. | Display Samandarin versions in their canonical form without changing historic releases. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-08 | Target Manage Configurations imports at the selected profile. | Keep profile saves and restart selection aligned without rewriting global storage. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Route the left group-icon button to its member menu. | Match the new group-chip menu affordance. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Keep group metadata while members are detached. | Preserve group appearance and keep destination menus tied to docked tabs. | | GPT-6 (Codex) |
 // | 2026-12-07 | Confirm closing a tab group and support its middle-click shortcut. | Avoid accidental bulk tab closure and match the normal tab-button gesture. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Integrate project workspaces and tab locks with groups. | Preserve individual workspaces and group membership and make group moves respect locked members. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Preserve mixed strip order and move whole tab groups. | Distinguish joining a group from placing a tab next to it. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Receive profile-scoped activation requests. | Route panel arguments only to the matching named-profile window. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Keep tabs stacked behind one live group button with editable member rows. | Show the recent member in the strip and reuse normal per-tab actions from the arrow menu. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Activate the recent group member from its chip. | Keep group members collapsed in the strip when the chip is clicked. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Run group-menu drag handling through CMainWindow members. | Resolve private tab-window access errors without exposing internals. | | openrouter/openai/gpt-6-luna-pro |
@@ -5760,6 +5763,11 @@ CMainWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
     // pointer step, so keep them on this small, allocation-free path.
     switch (uMsg)
     {
+    case WM_COPYDATA:
+        if (ReceiveProfileActivation(HWindow, reinterpret_cast<HWND>(wParam),
+                                     reinterpret_cast<const COPYDATASTRUCT*>(lParam)))
+            return TRUE;
+        return CWindow::WindowProc(uMsg, wParam, lParam);
 #ifdef SAM_UAC_THIN_COPY_TEST
     case thinMainForegroundHandoffMessage:
         return ThinMainForegroundHandoff(HWindow, reinterpret_cast<HWND>(wParam), static_cast<ULONG_PTR>(lParam));
@@ -8323,6 +8331,13 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
 
         case CM_IMPORTCONFIG:
         {
+            if (ProfileCatalog.IsActiveProfileSelected() && !ProfileCatalog.IsActiveProfileLegacy())
+            {
+                SalMessageBox(HWindow, LoadStr(IDS_PROFILE_LEGACY_IMPORT_ONLY), LoadStr(IDS_INFOTITLE),
+                              MB_OK | MB_ICONINFORMATION);
+                return 0;
+            }
+
             // Open Manage Configurations dialog
             CManageConfigsDialog dlg(HWindow);
             dlg.DeleteConfigurations = NULL; // no deletion from running app
@@ -8330,6 +8345,8 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
             dlg.StorageType = (int)Configuration.StorageType;
             dlg.CanSaveBootstrap = ConfigurationStorage.CanSaveStorageTypeBootstrap();
             dlg.ManageMode = TRUE;
+            dlg.ProfileSelectionEnabled = ProfileCatalog.GetProfileCount() > 0;
+            dlg.SelectedProfileId = ProfileCatalog.GetActiveProfileId();
 
             // Scan for existing configurations
             extern const char* SalamanderConfigurationRoots[];
@@ -8351,8 +8368,7 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
                 cfg.RootIndex = -1;
                 strncpy_s(cfg.DisplayName, LoadStr(IDS_MCD_CLEANCONFIG), _TRUNCATE);
                 strncpy_s(cfg.Version, SalamanderConfigurationVersions[0], _TRUNCATE);
-                if (StrIStr(cfg.Version, "Samandarin") != NULL)
-                    for (char* p = cfg.Version; *p; p++) if (*p == ' ') *p = '-';
+                MCDNormalizeConfigurationVersion(cfg.Version);
                 strncpy_s(cfg.StorageTypeStr, "-", _TRUNCATE);
                 strncpy_s(cfg.Language, "-", _TRUNCATE);
                 strncpy_s(cfg.Location, "-", _TRUNCATE);
@@ -8387,13 +8403,8 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
                             strncpy_s(cfg.DisplayName, customName, _TRUNCATE);
                         else
                             FormatConfigDisplayName(root, SalamanderConfigurationVersions[rootIndex], cfg.DisplayName, _countof(cfg.DisplayName));
-                        // Verze: pro Samandarin pouzit format s pomlckami
                         strncpy_s(cfg.Version, SalamanderConfigurationVersions[rootIndex], _TRUNCATE);
-                        if (StrIStr(cfg.Version, "Samandarin") != NULL)
-                        {
-                            for (char* p = cfg.Version; *p; p++)
-                                if (*p == ' ') *p = '-';
-                        }
+                        MCDNormalizeConfigurationVersion(cfg.Version);
                         strncpy_s(cfg.StorageTypeStr, LoadStr(IDS_MCD_STORAGE_REGISTRY), _TRUNCATE);
 
                         // Read language
@@ -8472,22 +8483,51 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
 
             if (dlg.Execute() == IDOK)
             {
-                Configuration.StorageType = (CConfigurationStorageType)dlg.StorageType;
+                const CNamedProfile* selectedProfile = NULL;
+                if (dlg.ProfileSelectionEnabled &&
+                    (!ProfileCatalog.FindProfileById(dlg.SelectedProfileId, selectedProfile) || selectedProfile == NULL))
+                {
+                    SalMessageBox(HWindow, LoadStr(IDS_PROFILE_UNKNOWN), LoadStr(IDS_ERRORTITLE),
+                                  MB_OK | MB_ICONEXCLAMATION);
+                    return 0;
+                }
+                const BOOL selectedNamedProfileTarget = dlg.ProfileSelectionEnabled && !selectedProfile->IsLegacy;
+                HANDLE targetProfileLock = NULL;
+                if (selectedNamedProfileTarget)
+                {
+                    DWORD lockError = ERROR_SUCCESS;
+                    if (!ProfileCatalog.AcquireProfileLock(dlg.SelectedProfileId, targetProfileLock, lockError))
+                    {
+                        SalMessageBox(HWindow, LoadStr(IDS_PROFILE_LOCKED), LoadStr(IDS_ERRORTITLE),
+                                      MB_OK | MB_ICONEXCLAMATION);
+                        return 0;
+                    }
+                }
+                if (!selectedNamedProfileTarget)
+                    Configuration.StorageType = (CConfigurationStorageType)dlg.StorageType;
 
                 const char* ignoredLoadConfiguration = NULL;
                 if (!MCDApplyConfigurationSelection(HWindow, dlg, TRUE, ignoredLoadConfiguration))
+                {
+                    if (targetProfileLock != NULL)
+                        CloseHandle(targetProfileLock);
                     return 0;
+                }
 
                 // Uložit configstorage.ini a file storage path
-                BOOL bootstrapSaved = ConfigurationStorage.SaveStorageTypeBootstrap((CConfigurationStorageType)Configuration.StorageType,
-                                                                                         dlg.StorageType == cstRegFile ? dlg.RegFilePath : NULL);
+                BOOL bootstrapSaved = TRUE;
+                if (!selectedNamedProfileTarget)
+                    bootstrapSaved = ConfigurationStorage.SaveStorageTypeBootstrap((CConfigurationStorageType)Configuration.StorageType,
+                                                                                   dlg.StorageType == cstRegFile ? dlg.RegFilePath : NULL);
                 if (!bootstrapSaved && (dlg.CanSaveBootstrap || dlg.StorageType == cstRegFile))
                 {
+                    if (targetProfileLock != NULL)
+                        CloseHandle(targetProfileLock);
                     SalMessageBox(HWindow, LoadStr(IDS_CFGSTORAGE_FILEWRITEERR), LoadStr(IDS_ERRORTITLE),
                                   MB_OK | MB_ICONEXCLAMATION);
                     return 0;
                 }
-                if (dlg.StorageType == cstRegFile && dlg.RegFilePath[0] != 0)
+                if (!selectedNamedProfileTarget && dlg.StorageType == cstRegFile && dlg.RegFilePath[0] != 0)
                 {
                     ConfigurationStorage.AddKnownFileStoragePath(dlg.RegFilePath);
                 }
@@ -8504,9 +8544,10 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
                     CurrentColors = UserColors;
                 }
 
-                // Vypnout AutoSave az po uspesnem zapisu target konfigurace, aby ukonceni bezici instance
-                // neprepsalo prave importovanou cilovou konfiguraci starou konfiguraci nactenou pri startu.
-                Configuration.AutoSave = FALSE;
+                // For a shared legacy target, prevent shutdown from replacing the imported configuration with
+                // the old in-memory copy. A named-profile target is separate, so the current profile can save.
+                if (!selectedNamedProfileTarget)
+                    Configuration.AutoSave = FALSE;
 
                 // Spustit novou instanci Salamandera
                 char exePath[MAX_PATH];
@@ -8527,7 +8568,29 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
                     *slash = 0;
                 se.lpDirectory = initDir;
 
-                BOOL started = ShellExecuteEx(&se);
+                char profileArguments[64];
+                profileArguments[0] = 0;
+                BOOL restartArgumentsValid = TRUE;
+                if (selectedNamedProfileTarget)
+                {
+                    wchar_t profileId[40];
+                    char profileIdA[40];
+                    if (StringFromGUID2(dlg.SelectedProfileId, profileId, (int)SizeOf(profileId)) == 0 ||
+                        WideCharToMultiByte(CP_ACP, 0, profileId, -1, profileIdA, SizeOf(profileIdA), NULL, NULL) == 0)
+                        restartArgumentsValid = FALSE;
+                    else
+                    {
+                        _snprintf_s(profileArguments, _TRUNCATE, "-profile-id %s", profileIdA);
+                        se.lpParameters = profileArguments;
+                    }
+                }
+
+                if (targetProfileLock != NULL)
+                {
+                    CloseHandle(targetProfileLock);
+                    targetProfileLock = NULL;
+                }
+                BOOL started = restartArgumentsValid && ShellExecuteEx(&se);
 
                 // Zavrit aplikaci bez ulozeni konfigurace
                 if (started)
@@ -8538,6 +8601,49 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
                 {
                     SalMessageBox(HWindow, LoadStr(IDS_MCD_RESTARTMSG),
                                   LoadStr(IDS_INFOTITLE), MB_OK | MB_ICONINFORMATION);
+                }
+            }
+            return 0;
+        }
+
+        case CM_MANAGEPROFILES:
+        {
+            CProfilesDialog dlg(HWindow, FALSE);
+            if (dlg.Execute() == IDOK && !IsEqualGUID(dlg.SelectedProfileId, ProfileCatalog.GetActiveProfileId()))
+            {
+                wchar_t profileId[40];
+                if (StringFromGUID2(dlg.SelectedProfileId, profileId, (int)SizeOf(profileId)) != 0)
+                {
+                    std::vector<wchar_t> executable(512);
+                    DWORD length = 0;
+                    for (;;)
+                    {
+                        length = GetModuleFileNameW(NULL, &executable[0], (DWORD)executable.size());
+                        if (length == 0 || length < executable.size() - 1)
+                            break;
+                        if (executable.size() >= 32768)
+                        {
+                            length = 0;
+                            break;
+                        }
+                        executable.resize(executable.size() * 2);
+                    }
+                    if (length != 0)
+                    {
+                        std::wstring parameters = L"-profile-id ";
+                        parameters += profileId;
+                        SHELLEXECUTEINFOW execute;
+                        ZeroMemory(&execute, sizeof(execute));
+                        execute.cbSize = sizeof(execute);
+                        execute.fMask = SEE_MASK_FLAG_NO_UI;
+                        execute.hwnd = HWindow;
+                        execute.lpFile = &executable[0];
+                        execute.lpParameters = parameters.c_str();
+                        execute.nShow = SW_SHOWNORMAL;
+                        if (!ShellExecuteExW(&execute))
+                            SalMessageBox(HWindow, LoadStr(IDS_PROFILE_LOCKED), LoadStr(IDS_ERRORTITLE),
+                                          MB_OK | MB_ICONEXCLAMATION);
+                    }
                 }
             }
             return 0;

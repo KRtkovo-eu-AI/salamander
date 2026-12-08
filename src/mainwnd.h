@@ -6,6 +6,7 @@
 // | 2026-12-07 | Track detached members of tab groups. | Keep group settings available when the last docked member is detached. | | GPT-6 (Codex) |
 // | 2026-12-05 | Share workspace location snapshots and group lock state. | Preserve a member's workspace and membership through tab lifecycle actions. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Model tab groups as movable spans in the strip order. | Preserve mixed tab and group positions on both sides. | | openrouter/openai/gpt-6.2-sol-pro |
+// | 2026-12-05 | Expose isolated profile-version migration. | Keep existing profiles readable after configuration-root version changes. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Represent tab groups as permanent stacks. | Give each group one button with member actions and explicit drop targets. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Preserve collapsed groups when activating their last tab. | Let the group chip activate its recent member without expanding the strip. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Keep group-menu drag helpers inside CMainWindow. | Preserve private tab-window access while resolving callback errors. | | openrouter/openai/gpt-6-luna-pro |
@@ -40,9 +41,18 @@ extern const int SPLIT_LINE_WIDTH;
 extern const int MIN_WIN_WIDTH;
 
 struct CCommandLineParams;
+class CSalamanderRegistryExAbstractA;
+class CSalamanderRegistryExAbstractW;
+#ifdef UNICODE
+typedef CSalamanderRegistryExAbstractW CSalamanderRegistryExAbstractProfile;
+#else
+typedef CSalamanderRegistryExAbstractA CSalamanderRegistryExAbstractProfile;
+#endif
 
 // if the user disallows multiple instances, just activate the previous one
 BOOL CheckOnlyOneInstance(const CCommandLineParams* cmdLineParams);
+BOOL MCDMigrateProfileConfiguration(CSalamanderRegistryExAbstractProfile* profileRegistry,
+                                    BOOL* hasConfiguration, BOOL* migrated);
 
 // sends the WM_USER_CFGCHANGED message to open internal viewer and find windows
 void BroadcastConfigChanged();

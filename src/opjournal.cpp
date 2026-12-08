@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-05 | Store operation recovery journals inside named profiles. | A recovery prompt must never reveal or resume another profile's file operations. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-02 | Ignore a journal that this configuration did not write. | Enabling recovery no longer offers a failed operation the user did not run. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Resume a directory without its trailing separator. | Opening that path as a file reports that the path cannot be found. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-02 | Finish interrupted copies from the recovery prompt. | Yes and No match the text, and a stale journal does not open on a new configuration. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -98,6 +99,38 @@ std::string CleanPath(const char* text)
 
 std::wstring JournalPath()
 {
+    SetLastError(ERROR_SUCCESS);
+    DWORD profileDirectoryChars = GetEnvironmentVariableW(L"OPEN_SAMANDARIN_PROFILE_DIR", NULL, 0);
+    if (profileDirectoryChars != 0)
+    {
+        try
+        {
+            std::vector<wchar_t> profileDirectory(profileDirectoryChars);
+            DWORD length = GetEnvironmentVariableW(L"OPEN_SAMANDARIN_PROFILE_DIR",
+                                                   &profileDirectory[0], (DWORD)profileDirectory.size());
+            if (length == 0 || length >= profileDirectory.size())
+                return std::wstring();
+            std::wstring path(&profileDirectory[0], length);
+            if (!path.empty() && path.back() != L'\\' && path.back() != L'/')
+                path.push_back(L'\\');
+            path += L"operation-journal.log";
+            if (path.size() >= MAX_PATH && path.compare(0, 4, L"\\\\?\\") != 0)
+            {
+                if (path.compare(0, 2, L"\\\\") == 0)
+                    path = L"\\\\?\\UNC\\" + path.substr(2);
+                else
+                    path = L"\\\\?\\" + path;
+            }
+            return path;
+        }
+        catch (...)
+        {
+            return std::wstring();
+        }
+    }
+    if (GetLastError() != ERROR_ENVVAR_NOT_FOUND)
+        return std::wstring();
+
     char directory[MAX_PATH];
     directory[0] = 0;
     if (!CreateOurPathInRoamingAPPDATA(directory) || directory[0] == 0)
