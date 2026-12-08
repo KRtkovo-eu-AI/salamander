@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Let a main-thread caller wait for the file progress dialog. | The dialog thread records completion, and the wait delivers sent messages without reentering the caller. | | Grok 4.7 |
 // | 2026-12-03 | Preserve unknown external progress in the dialog and taskbar. | A zero total means unmeasured work, not a completed 0-percent operation. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Retain pause for external progress without transfer status. | Hash scans hide copy-only text but still support pause and resume. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
@@ -438,6 +439,9 @@ unsigned ThreadProgressDlgBody(void* parameter)
     SetThreadNameInVCAndTrace("ProgrDlg");
     TRACE_I("Begin");
     CStartProgressDialogData* data = (CStartProgressDialogData*)parameter;
+    // Copy this before the dialog signals the caller. The caller's data struct
+    // is gone once that event is set, while this pointer stays on its stack.
+    LONG* completionCode = data->CompletionCode;
     CChangeAttrsData attrsDataCopy;
     if (data->AttrsData != NULL)
         attrsDataCopy = *data->AttrsData;
@@ -455,6 +459,15 @@ unsigned ThreadProgressDlgBody(void* parameter)
 
     CProgressDialog dlg(NULL, data->Script, data->Caption, attrsData, convertData, TRUE, data);
     INT_PTR res = dlg.Execute();
+    if (completionCode != NULL)
+    {
+        LONG code = IDOK;
+        if (res == IDCANCEL || res == IDABORT)
+            code = (LONG)res;
+        else if (res == 0 || res == -1)
+            code = IDABORT;
+        InterlockedExchange(completionCode, code);
+    }
     if (res == 0 || res == -1 || res == IDABORT) // failed to open the dialog or worker thread
         SetEvent(data->ContEvent);               // let the main thread continue (opening the dialog or starting the operation failed)
 
@@ -491,9 +504,45 @@ DWORD WINAPI ThreadProgressDlg(void* param)
     return ThreadProgressDlgEH(param);
 }
 
-BOOL StartProgressDialog(COperations* script, const char* caption,
-                         CChangeAttrsData* attrsData, CConvertData* convertData)
+void WaitForProgressDialogThread(HANDLE thread, LONG* completionCode)
 {
+    for (;;)
+    {
+        if (thread == NULL)
+        {
+            if (completionCode == NULL || InterlockedCompareExchange(completionCode, 0, 0) != 0)
+                return;
+        }
+        HANDLE waits[1];
+        DWORD count = 0;
+        if (thread != NULL)
+            waits[count++] = thread;
+        // Posted clicks, refreshes, and paint stay queued. Dispatching them
+        // can reenter the extension worker that is blocked in this wait.
+        // The progress dialog runs on its own thread. Inbound SendMessage
+        // calls are delivered so a cross-thread prompt can finish.
+        const DWORD wait = MsgWaitForMultipleObjects(
+            count, count != 0 ? waits : NULL, FALSE,
+            thread != NULL ? INFINITE : 50, QS_SENDMESSAGE);
+        if (thread != NULL && (wait == WAIT_OBJECT_0 || wait == WAIT_FAILED))
+        {
+            MSG sent;
+            PeekMessage(&sent, NULL, WM_NULL, WM_NULL, PM_NOREMOVE);
+            return;
+        }
+        MSG message;
+        PeekMessage(&message, NULL, WM_NULL, WM_NULL, PM_NOREMOVE);
+        // A sent-message wake that does not clear must not spin the UI thread.
+        Sleep(1);
+    }
+}
+
+BOOL StartProgressDialog(COperations* script, const char* caption,
+                         CChangeAttrsData* attrsData, CConvertData* convertData,
+                         LONG* completionCode, HANDLE* dialogThread)
+{
+    if (dialogThread != NULL)
+        *dialogThread = NULL;
     BOOL ret = FALSE;
     ProgressDlgArray.RemoveFinishedDlgs();
     HANDLE contEvent = HANDLES(CreateEvent(NULL, FALSE, FALSE, NULL)); // "nonsignaled" state, auto
@@ -510,6 +559,7 @@ BOOL StartProgressDialog(COperations* script, const char* caption,
             data.NewDlg = newDlg;
             data.OperationWasStarted = FALSE;
             data.ContEvent = contEvent;
+            data.CompletionCode = completionCode;
             MultiMonGetClipRectByWindow(MainWindow->HWindow, &data.MainWndRectClipR, NULL);
             if (!IsIconic(MainWindow->HWindow))
                 GetWindowRect(MainWindow->HWindow, &data.MainWndRectByR);
@@ -520,11 +570,27 @@ BOOL StartProgressDialog(COperations* script, const char* caption,
             HANDLE dlgThread = HANDLES(CreateThread(NULL, 0, ThreadProgressDlg, &data, 0, &threadID));
             if (dlgThread != NULL)
             {
+                BOOL duplicated = FALSE;
+                if (dialogThread != NULL)
+                {
+                    HANDLE duplicate = NULL;
+                    if (HANDLES(DuplicateHandle(GetCurrentProcess(), dlgThread, GetCurrentProcess(),
+                                                &duplicate, 0, FALSE, DUPLICATE_SAME_ACCESS)))
+                    {
+                        *dialogThread = duplicate;
+                        duplicated = TRUE;
+                    }
+                }
                 // wait until the dialog thread takes the data, opens the dialog and starts the worker thread and
                 // passes the data to it
                 WaitForSingleObject(contEvent, INFINITE);
                 ProgressDlgArray.SetDlgData(newDlg, dlgThread, NULL);
                 ret = data.OperationWasStarted;
+                // The caller frees the script when the operation did not start.
+                // Without a duplicate handle it cannot wait for this thread to
+                // leave that script, so join the thread before returning.
+                if (dialogThread != NULL && !duplicated && !ret)
+                    WaitForSingleObject(dlgThread, INFINITE);
             }
             else
             {

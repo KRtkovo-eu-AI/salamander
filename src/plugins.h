@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Forward panel-progress delete. | Extensions call the same appended host method the SDK publishes. | | Grok 4.7 |
 // | 2026-12-03 | Preserve per-call progress status visibility. | Extensions can hide transfer-only text without changing existing callers. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Forward the file-operation progress dialog. | Extensions call the same appended host methods the SDK publishes. | | Grok 4.7 |
 // | 2026-12-03 | Forward protected reads and file-lock queries. | Extensions call the same appended host methods the SDK publishes. | | Grok 4.7 |
@@ -2532,6 +2533,9 @@ public:
     virtual void WINAPI CloseOperationProgress(void* session);
     virtual void* WINAPI OpenOperationProgressEx(const char* title, BOOL showStatus);
     virtual BOOL WINAPI UpdateOperationProgressStatus(void* session, const char* status);
+    virtual void WINAPI DeletePathsWithPanelProgress(const wchar_t* const* paths, int pathCount,
+                                                     BOOL invertRecycleBin,
+                                                     CSalamanderPathOperationResult* result);
 };
 
 //

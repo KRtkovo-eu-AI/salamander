@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-08 | Pass panel delete and Shift+Delete to delete_paths. | Python can wait for the file progress dialog with the other runtimes. | | Grok 4.7 |
 # | 2026-12-03 | Expose reusable checksum hasher sessions to Python extensions. | Same Files can hash many candidates without reloading the native provider. | | openai/gpt-6-luna-pro |
 # | Date | Summary | Reason | Ticket | Model |
 # | 2026-12-03 | Allow operation progress to hide transfer-only status text. | Python exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
@@ -263,10 +264,16 @@ class _FileOperations:
             "salamander.fileOperations.movePaths",
             paths=self._paths(paths), destination=destination)
 
-    def delete_paths(self, paths: Any, permanent: bool = False) -> dict:
-        return self._transport.call(
-            "salamander.fileOperations.deletePaths",
-            paths=self._paths(paths), permanent=bool(permanent))
+    def delete_paths(self, paths: Any, permanent: bool = False, panel_delete: bool = False,
+                     invert_recycle_bin: bool = False) -> dict:
+        payload: dict[str, Any] = {
+            "paths": self._paths(paths),
+            "permanent": bool(permanent),
+        }
+        if panel_delete:
+            payload["panelDelete"] = True
+            payload["invertRecycleBin"] = bool(invert_recycle_bin)
+        return self._transport.call("salamander.fileOperations.deletePaths", **payload)
 
     def rename_path(self, path: str, new_name: Optional[str] = None) -> dict:
         payload: dict[str, Any] = {"path": path}

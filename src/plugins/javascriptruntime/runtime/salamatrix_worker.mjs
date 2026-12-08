@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Pass panel delete and Shift+Delete to deletePaths. | JavaScript can wait for the file progress dialog with the other runtimes. | | Grok 4.7 |
 // | 2026-12-03 | Expose reusable checksum hasher sessions to JavaScript extensions. | Same Files can hash many candidates without reloading the native provider. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Allow operation progress to hide transfer-only status text. | JavaScript exposes the per-session option with the same default as every runtime. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Expose the file-operation progress dialog. | JavaScript extensions can show the copy dialog with both bars, pause, and minimize. | | Grok 4.7 |
@@ -622,10 +623,14 @@ fileOperations.movePaths = (paths, destination) =>
   hostCall("salamander.fileOperations.movePaths", {
     paths: asPathList(paths), destination: String(destination),
   });
-fileOperations.deletePaths = (paths, permanent = false) =>
-  hostCall("salamander.fileOperations.deletePaths", {
-    paths: asPathList(paths), permanent: !!permanent,
-  });
+fileOperations.deletePaths = (paths, permanent = false, panelDelete = false, invertRecycleBin = false) => {
+  const payload = { paths: asPathList(paths), permanent: !!permanent };
+  if (panelDelete) {
+    payload.panelDelete = true;
+    payload.invertRecycleBin = !!invertRecycleBin;
+  }
+  return hostCall("salamander.fileOperations.deletePaths", payload);
+};
 fileOperations.renamePath = (path, newName) => {
   const payload = { path: String(path) };
   if (newName != null) payload.newName = String(newName);

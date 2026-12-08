@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-08 | Require the panel file-operation delete and Shift+Delete. | Same Files must wait for the native progress dialog, pass the recycle flip, and leave posted input queued. | | Grok 4.7 |
 # | 2026-12-07 | Exercise reusable Checksum session file-path dispatch. | A skipped path parse made scans fail without reading content or finding duplicates. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-07 | Exercise native checkbox selection limits. | Configuration must keep OK and the remaining choices consistent with the 1-2 algorithm bound. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-07 | Cover configurable scan hashes and Plugin Manager configuration. | Selected digests must reach the scanner while recovery keeps its SHA-256 key. | | OpenAI GPT-6 Luna Pro |
@@ -374,6 +375,52 @@ def main():
             "delete must use the Salamatrix file operation")
     require(main_script, "DeletePaths",
             "delete must use the explicit-path file operation")
+    delete_copies = function_source(main_script, "Remove-FrameworkCopies")
+    require(delete_copies, "DeletePaths($batch, $false, $true",
+            "delete must use the panel file-operation progress dialog")
+    require(delete_copies, "$InvertRecycleBin",
+            "Shift+Delete must invert the recycle setting for that delete")
+    require(main_script, "shiftDelete",
+            "the file-system delete invocation must carry Shift")
+    pathops = (ROOT / "src" / "pathops.cpp").read_text(encoding="utf-8")
+    require(pathops, "DeleteValidatedPathsWithPanelProgress",
+            "explicit panel delete must use the file-operation worker")
+    require(pathops, "StartProgressDialog",
+            "panel delete must open the file progress dialog")
+    require(pathops, "IFileOperation",
+            "the default explicit delete must keep the shell operation")
+    require(pathops, "script->InvertRecycleBin = invertRecycleBin",
+            "Shift+Delete must invert recycle use inside the worker script")
+    dialogs = (ROOT / "src" / "dialogs.cpp").read_text(encoding="utf-8")
+    wait_start = dialogs.find("void WaitForProgressDialogThread(")
+    wait_end = dialogs.find("\nBOOL StartProgressDialog(", wait_start)
+    if wait_start < 0 or wait_end < 0:
+        fail("the file progress wait is missing")
+    progress_wait = dialogs[wait_start:wait_end]
+    require(progress_wait, "QS_SENDMESSAGE",
+            "the file progress wait must deliver cross-thread prompts")
+    if "QS_ALLINPUT" in progress_wait or "QS_PAINT" in progress_wait:
+        fail("the file progress wait must leave posted input queued while the extension worker is blocked")
+    packages = (ROOT / "src" / "plugins" / "salamatrix" / "salamatrix_packages.cpp").read_text(encoding="utf-8")
+    require(packages, "AppendJsonBool(&invocation, \"shiftDelete\"",
+            "the virtual file system must record Shift when Delete is pressed")
+    require(packages, "DeletePathsWithPanelProgress",
+            "panel delete must call the appended host method")
+    require(packages, "\"panelDelete\"",
+            "the host must recognize the panel delete request")
+    for worker in (
+        ROOT / "src" / "plugins" / "powershellruntime" / "runtime" / "salamatrix_worker.ps1",
+        ROOT / "src" / "plugins" / "javascriptruntime" / "runtime" / "salamatrix_worker.mjs",
+        ROOT / "src" / "plugins" / "pythonruntime" / "runtime" / "salamatrix_worker.py",
+        ROOT / "src" / "plugins" / "phpruntime" / "runtime" / "salamatrix_worker.php",
+        ROOT / "src" / "plugins" / "luaruntime" / "runtime" / "salamatrix_worker.lua",
+        ROOT / "src" / "plugins" / "automation" / "runtime" / "salamatrix_worker.ps1",
+        ROOT / "src" / "plugins" / "automation" / "runtime" / "salamatrix_worker.py",
+        ROOT / "src" / "plugins" / "automation" / "runtime" / "salamatrix_worker.php",
+    ):
+        worker_text = worker.read_text(encoding="utf-8")
+        require(worker_text, "panelDelete", f"{worker.name} must expose panel delete")
+        require(worker_text, "invertRecycleBin", f"{worker.name} must expose Shift+Delete")
     require(main_script, "fileIcon",
             "panel rows must use the Salamatrix file icon")
     require(main_script, "function Get-DuplicateIconPngMap",

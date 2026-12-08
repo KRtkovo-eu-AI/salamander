@@ -3,6 +3,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Pass panel delete and Shift+Delete to deletePaths. | The automation PHP worker stays equivalent to the runtime worker. | | Grok 4.7 |
 // | 2026-12-03 | Update and remove file-system rows by id. | The automation PHP worker stays equivalent to the runtime worker. | | Grok 4.7 |
 // | 2026-12-02 | Expose path file operations and icon lookup. | The automation PHP worker stays equivalent to the runtime worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 
@@ -82,7 +83,7 @@ class SalamatrixFileOperations {
     private function paths($paths) { return is_array($paths) ? array_values(array_map('strval', $paths)) : array((string)$paths); }
     public function copyPaths($paths, $destination) { return $this->client->call('salamander.fileOperations.copyPaths', array('paths' => $this->paths($paths), 'destination' => (string)$destination)); }
     public function movePaths($paths, $destination) { return $this->client->call('salamander.fileOperations.movePaths', array('paths' => $this->paths($paths), 'destination' => (string)$destination)); }
-    public function deletePaths($paths, $permanent = false) { return $this->client->call('salamander.fileOperations.deletePaths', array('paths' => $this->paths($paths), 'permanent' => (bool)$permanent)); }
+    public function deletePaths($paths, $permanent = false, $panelDelete = false, $invertRecycleBin = false) { $arguments = array('paths' => $this->paths($paths), 'permanent' => (bool)$permanent); if ($panelDelete) { $arguments['panelDelete'] = true; $arguments['invertRecycleBin'] = (bool)$invertRecycleBin; } return $this->client->call('salamander.fileOperations.deletePaths', $arguments); }
     public function renamePath($path, $newName = null) { $arguments = array('path' => (string)$path); if ($newName !== null) $arguments['newName'] = (string)$newName; return $this->client->call('salamander.fileOperations.renamePath', $arguments); }
     public function createDirectoryPath($path) { return $this->client->call('salamander.fileOperations.createDirectoryPath', array('path' => (string)$path)); }
 }

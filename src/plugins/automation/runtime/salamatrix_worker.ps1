@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-08 | Pass panel delete and Shift+Delete to deletePaths. | The automation PowerShell worker stays equivalent to the runtime worker. | | Grok 4.7 |
 # | 2026-12-04 | Expose native operation progress to PowerShell workers. | Long-running scripts need host progress, pause, and cancellation signals. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-03 | Update and remove file-system rows by id. | The automation PowerShell worker stays equivalent to the runtime worker. | | Grok 4.7 |
 # | 2026-12-02 | Expose path file operations and icon lookup. | The automation PowerShell worker stays equivalent to the runtime worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -263,10 +264,16 @@ $fileOperations | Add-Member ScriptMethod MovePaths {
     }
 }
 $fileOperations | Add-Member ScriptMethod DeletePaths {
-    param($Paths, [bool]$Permanent = $false)
-    Invoke-Host -Method 'salamander.fileOperations.deletePaths' -Arguments @{
-        paths = @(ConvertTo-SalamatrixPathList $Paths); permanent = $Permanent
+    param($Paths, [bool]$Permanent = $false, [bool]$PanelDelete = $false, [bool]$InvertRecycleBin = $false)
+    $arguments = @{
+        paths = @(ConvertTo-SalamatrixPathList $Paths)
+        permanent = $Permanent
     }
+    if ($PanelDelete) {
+        $arguments.panelDelete = $true
+        $arguments.invertRecycleBin = [bool]$InvertRecycleBin
+    }
+    Invoke-Host -Method 'salamander.fileOperations.deletePaths' -Arguments $arguments
 }
 $fileOperations | Add-Member ScriptMethod RenamePath {
     param([string]$Path, [string]$NewName)

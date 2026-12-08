@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-08 | Delete extra copies through the file progress dialog. | Shift+Delete follows the recycle setting, and the delete shows the native progress. | | Grok 4.7 |
 # | 2026-12-07 | Enforce the hash selection limit while configuring. | Prevent an empty selection and disable unchecked choices at the maximum. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-07 | Add stored hash selection and a compact configuration dialog. | Users can choose the scan algorithms and see the active hashing engine. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-05 | Refresh scan results after the queued action completes. | The list worker could race the scan action's final storage writes. | | OpenAI GPT-6 Luna Pro |
@@ -1562,8 +1563,16 @@ function Show-DuplicatePreview {
     }
 }
 
+function Test-SameFilesShiftDelete {
+    $value = Get-ObjectProperty $Salamander.invocation 'shiftDelete'
+    if ($value -is [bool]) { return [bool]$value }
+    if ($value -is [int] -or $value -is [long] -or $value -is [decimal]) { return [int64]$value -ne 0 }
+    $text = [string]$value
+    return $text -eq 'true' -or $text -eq 'True' -or $text -eq '1'
+}
+
 function Remove-FrameworkCopies {
-    param([string[]]$Paths)
+    param([string[]]$Paths, [bool]$InvertRecycleBin)
     $operations = Get-ObjectProperty $Salamander 'file_operations'
     if ($null -eq $operations) { return 'missing' }
     $stored = New-Object System.Collections.Generic.List[string]
@@ -1576,7 +1585,7 @@ function Remove-FrameworkCopies {
         $batch = New-Object string[] $count
         $stored.CopyTo($offset, $batch, 0, $count)
         $result = $null
-        try { $result = $operations.DeletePaths($batch, $false) } catch { return 'error' }
+        try { $result = $operations.DeletePaths($batch, $false, $true, $InvertRecycleBin) } catch { return 'error' }
         $code = [string](Get-ObjectProperty $result 'result')
         if ($code -eq 'cancel') { return 'cancel' }
         if ($code -ne 'ok') { return 'error' }
@@ -1617,7 +1626,8 @@ function Remove-ExtraCopies {
         (Format-Text ([string]$Text.confirmDelete) @($decision.Paths.Count, ([string]::Join("`n", $lines.ToArray())))),
         [string]$Text.errorTitle, 'YesNo', 'Question')
     if ($answer -ne 6) { return }
-    $outcome = Remove-FrameworkCopies @($decision.Paths)
+    $shiftDelete = Test-SameFilesShiftDelete
+    $outcome = Remove-FrameworkCopies @($decision.Paths) $shiftDelete
     $removed = New-Object System.Collections.Generic.List[string]
     foreach ($path in $decision.Paths) {
         $display = ConvertTo-StoredPath ([string]$path)
