@@ -4,6 +4,7 @@
 //
 // | Date | Change | Reason | Ticket | Model |
 // | --- | --- | --- | --- | --- |
+// | 2026-12-08 | Compare directory size column widths as signed integers. | Keep the 16-bit column width and the measured pixel width comparable under MSVC warnings-as-errors. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
 // | 2026-12-08 | Paint completed directory sizes during a batch. | Show the result immediately and fit automatic Size columns. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
 // | 2026-12-04 | Measure complete archive names | Fit long UTF-8 names and extensions in panel columns | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 // | 2026-12-03 | Update a plugin file-system listing in place. | Same-path refresh keeps rows whose keys remain and adds or removes only the difference. | | Grok 4.7 |
@@ -6053,7 +6054,7 @@ void CFilesWindow::RepaintCalculatedDirectorySize(int index)
             HGDIOBJ oldFont = SelectObject(dc, GetPanelFont());
             const int width = MeasureCalculatedDirectorySize(dc, Dirs->At(index), Is(ptDisk));
             SelectObject(dc, oldFont);
-            if (width > column.Width)
+            if (width > static_cast<int>(column.Width))
             {
                 // Repaint the header and rows together when the column layout changes.
                 RefreshListBox(-1, ListBox->GetTopIndex(), FocusedIndex, FALSE, FALSE);
