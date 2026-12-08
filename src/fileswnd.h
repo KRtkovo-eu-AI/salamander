@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-08 | Declare incremental directory size rendering. | Share repaint and formatting across disk and ZIP panels. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
 // | 2026-12-04 | Read full archive filename lengths in the host | Keep the SDK header and binary layout unchanged | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 // | 2026-12-03 | Declare tooltip thumbnail lookup and cache-key tagging. | Reuse the panel thumbnail cache without replacing regular icons in other view modes. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Add a per-tab group id for stackable tabs. | A panel tab can belong to a collapsible tab group. | | openai/gpt-6-luna-pro |
@@ -796,6 +797,7 @@ public:
 // sort and refresh without changing the public CFileData layout.
 constexpr DWORD_PTR DiskItemNoPluginData = static_cast<DWORD_PTR>(-1);
 constexpr DWORD_PTR DiskDirectoryPartialSizeMarker = static_cast<DWORD_PTR>(-2);
+int FormatPanelSize(char* buffer, const CQuadWord& size, bool partial);
 
 enum CTargetPathState // state of the target path when building the operation script
 {
@@ -1690,7 +1692,8 @@ public:
                          char* mask, int selCount, int* selection,
                          CFileData* oneFile, CAttrsData* attrsData,
                          CChangeCaseData* chCaseData, BOOL onlySize,
-                         CCriteriaData* filterCriteria, BOOL keepBranchPaths = FALSE);
+                         CCriteriaData* filterCriteria, BOOL keepBranchPaths = FALSE,
+                         bool showDirectorySizesAsCalculated = false);
     BOOL BuildScriptDir(COperations* script, CActionType type, char* sourcePath,
                         BOOL sourcePathSupADS, char* targetPath, CTargetPathState targetPathState,
                         BOOL targetPathSupADS, BOOL targetPathIsFAT32, char* mask, char* dirName,
@@ -1729,6 +1732,7 @@ public:
     BOOL GetCachedExplorerColumnText(const CFileData* file, int columnIndex,
                                      char* buffer, int bufferSize);
 
+    void RepaintCalculatedDirectorySize(int index);
     void RefreshListBox(int suggestedXOffset,         // if not -1 this value is used
                         int suggestedTopIndex,        // if not -1 this value is used
                         int suggestedFocusIndex,      // if not -1 this value is used

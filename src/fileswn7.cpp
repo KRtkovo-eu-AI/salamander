@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-08 | Repaint each completed ZIP directory size. | Publish each batch result as soon as the archive scan returns. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
 // | 2026-11-08 | Prevent copying and deleting from the protected archive pilot. | Keep the archive listing read-only. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-04 | Check full names during archive enumeration | Account for the complete UTF-8 path length | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
@@ -3800,8 +3801,10 @@ void CFilesWindow::CalculateOccupiedZIPSpace(int countSizeMode)
                     CFileData* f = (indexes[i] < Dirs->Count) ? &Dirs->At(indexes[i]) : &Files->At(indexes[i] - Dirs->Count);
                     if (indexes[i] < Dirs->Count)
                     {
-                        f->SizeValid = 1;
                         f->Size = GetArchiveDir()->GetDirSize(GetZIPPath(), f->Name, &dirs, &files, &sizes);
+                        f->SizeValid = 1;
+                        if (countSizeMode == 2)
+                            RepaintCalculatedDirectorySize(indexes[i]);
                         totalSize += f->Size;
                         dirs++;
                     }

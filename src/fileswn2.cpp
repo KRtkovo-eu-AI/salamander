@@ -4,6 +4,8 @@
 //
 // | Date | Change | Reason | Ticket | Model |
 // | --- | --- | --- | --- | --- |
+// | 2026-12-08 | Compare directory size column widths as signed integers. | Keep the 16-bit column width and the measured pixel width comparable under MSVC warnings-as-errors. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
+// | 2026-12-08 | Paint completed directory sizes during a batch. | Show the result immediately and fit automatic Size columns. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
 // | 2026-12-04 | Measure complete archive names | Fit long UTF-8 names and extensions in panel columns | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 // | 2026-12-03 | Update a plugin file-system listing in place. | Same-path refresh keeps rows whose keys remain and adds or removes only the difference. | | Grok 4.7 |
 // | 2026-12-02 | Open the Tree View node menu for path operations. | A right-click uses the selected node instead of the panel selection. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -6022,6 +6024,49 @@ void GetCommonFileTypeStr(char* buf, int* resLen, const char* ext)
     }
 }
 
+static int MeasureCalculatedDirectorySize(HDC dc, const CFileData& directory, bool diskPanel)
+{
+    const bool partial = diskPanel && !directory.SizeValid && directory.PluginData == DiskDirectoryPartialSizeMarker;
+    if (!directory.SizeValid && !partial)
+        return 0;
+
+    char text[64];
+    const int length = FormatPanelSize(text, directory.Size, partial);
+    SIZE extent;
+    return GetTextExtentPoint32(dc, text, length, &extent) ? extent.cx + SPACE_WIDTH : 0;
+}
+
+void CFilesWindow::RepaintCalculatedDirectorySize(int index)
+{
+    RECT itemRect;
+    if (!ListBox->GetItemRect(index, &itemRect))
+        return;
+
+    if (GetViewMode() == vmDetailed)
+    {
+        for (int i = 0; i < Columns.Count; i++)
+        {
+            const CColumn& column = Columns[i];
+            if (column.ID != COLUMN_ID_SIZE || column.FixedWidth != 0)
+                continue;
+
+            HDC dc = ListBox->HPrivateDC;
+            HGDIOBJ oldFont = SelectObject(dc, GetPanelFont());
+            const int width = MeasureCalculatedDirectorySize(dc, Dirs->At(index), Is(ptDisk));
+            SelectObject(dc, oldFont);
+            if (width > static_cast<int>(column.Width))
+            {
+                // Repaint the header and rows together when the column layout changes.
+                RefreshListBox(-1, ListBox->GetTopIndex(), FocusedIndex, FALSE, FALSE);
+                return;
+            }
+            break;
+        }
+    }
+    // A selection-only redraw may skip the Size column.
+    ListBox->PaintItem(index, 0);
+}
+
 void CFilesWindow::RefreshListBox(int suggestedXOffset,
                                   int suggestedTopIndex, int suggestedFocusIndex,
                                   BOOL ensureFocusIndexVisible, BOOL wholeItemVisible)
@@ -6228,6 +6273,7 @@ void CFilesWindow::RefreshListBox(int suggestedXOffset,
             nameColWidths = (int*)malloc(totalCount * sizeof(int));
 
         BOOL dirTypeDone = FALSE;
+        const bool diskPanel = Is(ptDisk);
         int nameLen;
         for (i = 0; i < totalCount; i++)
         {
@@ -6269,10 +6315,14 @@ void CFilesWindow::RefreshListBox(int suggestedXOffset,
                     columnWidthDosName = act.cx;
             }
             //--- size
-            if ((autoWidthColumns & VIEW_SHOW_SIZE) &&
-                (!isDir || f->SizeValid)) // files and directories with a valid calculated size
+            if (autoWidthColumns & VIEW_SHOW_SIZE)
             {
-                if (f->Size > maxSize)
+                if (isDir)
+                {
+                    const int width = MeasureCalculatedDirectorySize(dc, *f, diskPanel);
+                    columnWidthSize = max(columnWidthSize, width);
+                }
+                else if (f->Size > maxSize)
                     maxSize = f->Size;
             }
             //--- date || time

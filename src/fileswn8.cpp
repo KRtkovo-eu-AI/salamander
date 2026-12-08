@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Enable incremental repaint for Calculate Directory Sizes. | Keep the ordinary and single-item size commands on their existing paths. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-12-02 | Reuse the protected panel target for F5. | Offer copy elevation for the same verified destination as F6. | #898 | GPT-6 (Codex) |
 // | 2026-12-01 | Prepare F6 to an identified protected panel destination. | Offer elevation without weakening target identity or parsing edited paths as approved. | #898 | GPT-6 (Codex) |
@@ -2079,7 +2080,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                     {
                         res2 = BuildScriptMain(script, type, auxTargetPath, mask, count, indexes,
                                                f, NULL, &changeCaseData, countSizeMode != 0,
-                                               criteriaPtr, keepBranchPaths);
+                                               criteriaPtr, keepBranchPaths, countSizeMode == 2);
                     }
                     // if there's nothing to do, don't show the progress dialog
                     BOOL emptyScript = script->Count == 0 && type != atCountSize;
