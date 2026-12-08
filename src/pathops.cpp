@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Enumerate delete directories without the handle monitor. | FindFirstFileExW is not a monitored call, so the debug build can compile. | | Grok 4.7 |
 // | 2026-12-08 | Delete explicit paths through the file progress dialog. | Panel delete waits for the native worker and honors Shift+Delete. | | Grok 4.7 |
 // | 2026-12-02 | Open Tree View file commands from the node menu. | Copy, move, delete, rename, a new folder, and properties use the selected path. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-12-02 | Share native icon lookup and explicit-path file operations. | Salamatrix, Tree View, and plug-ins use one host implementation. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -584,9 +585,14 @@ PanelDeleteBuild ExpandDeleteDirectory(const PanelDeleteEntry& directory, std::v
     pattern.push_back(L'*');
     WIN32_FIND_DATAW found;
     memset(&found, 0, sizeof(found));
-    HANDLE search = HANDLES_Q(FindFirstFileExW(
+    // The handle monitor wraps FindFirstFileW, not FindFirstFileExW. A rejected
+    // basic/large search falls back to the standard enumeration.
+    HANDLE search = FindFirstFileExW(
         pattern.c_str(), FindExInfoBasic, &found, FindExSearchNameMatch, NULL,
-        FIND_FIRST_EX_LARGE_FETCH));
+        FIND_FIRST_EX_LARGE_FETCH);
+    if (search == INVALID_HANDLE_VALUE && GetLastError() == ERROR_INVALID_PARAMETER)
+        search = FindFirstFileExW(
+            pattern.c_str(), FindExInfoStandard, &found, FindExSearchNameMatch, NULL, 0);
     if (search == INVALID_HANDLE_VALUE)
     {
         const DWORD error = GetLastError();
@@ -602,13 +608,13 @@ PanelDeleteBuild ExpandDeleteDirectory(const PanelDeleteEntry& directory, std::v
             std::wstring childDisplay = directory.Display;
             if (!SalPathAppendW(childDisplay, found.cFileName))
             {
-                HANDLES(FindClose(search));
+                FindClose(search);
                 return PanelDeleteFailed;
             }
             std::wstring shell;
             if (FAILED(OperationRecyclePath(childDisplay, shell)))
             {
-                HANDLES(FindClose(search));
+                FindClose(search);
                 ShowPathError(ERROR_INVALID_NAME);
                 return PanelDeleteFailed;
             }
@@ -624,7 +630,7 @@ PanelDeleteBuild ExpandDeleteDirectory(const PanelDeleteEntry& directory, std::v
         if (!FindNextFileW(search, &found))
         {
             const DWORD error = GetLastError();
-            HANDLES(FindClose(search));
+            FindClose(search);
             if (error != ERROR_NO_MORE_FILES)
             {
                 ShowPathError(error);
