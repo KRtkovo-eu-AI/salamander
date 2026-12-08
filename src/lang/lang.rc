@@ -1,4 +1,5 @@
 ﻿// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Replace the profile dialog's -1 static ID. | A 32-bit control ID stops quiet skeleton export for every language. | | Grok 4.7 |
 // | 2026-12-07 | Add profile target controls to the Welcome dialog. | Let users choose where imported configuration data is stored. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Add the compact named-profile manager dialog. | Let users choose and manage isolated configurations at startup. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Add a localized custom tab-button height field. | Let users set tab-strip height in dp beside the width controls. | | openrouter/openai/gpt-6-luna-pro |
@@ -1948,7 +1949,7 @@ STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSM
 CAPTION "Configuration Profiles"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    LTEXT           "&Profile:",-1,8,9,36,8
+    LTEXT           "&Profile:",IDC_PROFILE_LABEL,8,9,36,8
     COMBOBOX        IDC_PROFILE_LIST,48,6,226,90,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     PUSHBUTTON      "Copy current...",IDC_PROFILE_CREATE_COPY,8,28,68,14
     PUSHBUTTON      "New empty...",IDC_PROFILE_CREATE_EMPTY,80,28,62,14

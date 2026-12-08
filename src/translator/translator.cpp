@@ -1,7 +1,13 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Record the last quiet-mode step before a headless failure. | Skeleton export was opening the Translator window instead of reporting the load error. | | Grok 4.7 |
+
 #include "precomp.h"
+
+#include <stdarg.h>
 
 #include "wndframe.h"
 #include "translator.h"
@@ -28,6 +34,67 @@ char QuietExportSLT[MAX_PATH] = {0};
 char QuietExportSDC[MAX_PATH] = {0};
 BOOL QuietExportSLTForDiff = FALSE;
 char QuietImportSLT[MAX_PATH] = {0};
+
+static char QuietLastStep[512] = "startup";
+
+static BOOL QuietLogPath(char* path, int pathSize)
+{
+    char dir[400];
+    DWORD len = GetTempPathA(_countof(dir), dir);
+    if (len == 0 || len >= _countof(dir))
+        return FALSE;
+    if (sprintf_s(path, pathSize, "%stranslator_quiet.log", dir) < 0)
+        return FALSE;
+    return TRUE;
+}
+
+BOOL IsQuietMode()
+{
+    return QuietValidate != 0 || QuietTranslate != 0 || QuietMarkChAsTrl != 0 ||
+           QuietImport[0] != 0 || QuietImportTrlProp[0] != 0 || QuietExportSLT[0] != 0 ||
+           QuietExportSDC[0] != 0 || QuietImportSLT[0] != 0 || QuietExportSpellChecker[0] != 0;
+}
+
+void QuietResetLog()
+{
+    char path[400];
+    if (!QuietLogPath(path, _countof(path)))
+        return;
+    FILE* file = NULL;
+    if (fopen_s(&file, path, "w") == 0 && file != NULL)
+        fclose(file);
+    QuietLastStep[0] = 0;
+}
+
+void QuietNote(const char* fmt, ...)
+{
+    va_list args;
+    va_start(args, fmt);
+    _vsnprintf_s(QuietLastStep, _TRUNCATE, fmt, args);
+    va_end(args);
+
+    char path[400];
+    if (!QuietLogPath(path, _countof(path)))
+        return;
+    FILE* file = NULL;
+    if (fopen_s(&file, path, "w") != 0 || file == NULL)
+        return;
+    fputs(QuietLastStep, file);
+    fclose(file);
+}
+
+void QuietFail(const char* text)
+{
+    char path[400];
+    if (!QuietLogPath(path, _countof(path)))
+        return;
+    FILE* file = NULL;
+    if (fopen_s(&file, path, "a") != 0 || file == NULL)
+        return;
+    fprintf(file, "FAILED step: %s\nerror: %s\n", QuietLastStep, text != NULL ? text : "");
+    fclose(file);
+}
+
 char QuietExportSpellChecker[MAX_PATH] = {0};
 char OpenLayoutEditorDialogID[MAX_PATH] = {0};
 BYTE* SharedMemoryCopy = NULL;

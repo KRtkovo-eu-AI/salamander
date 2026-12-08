@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\korean\diskdir\diskdir.atp"
-TEXTVERSION,"1.1 (x64)"
-VERSION,"1,1,0,198"
+TEXTVERSION,"1.2 (x64)"
+VERSION,"1,2,0,198"
 
 [TRANSLATION]
 LANGID,1042
@@ -12,7 +12,7 @@ COMMENT,"korean (automatic AI translation)"
 [DIALOG 200]
 278,94,1,"DiskDir 카탈로그 만들기"
 1004,8,9,34,8,1,"카탈로그:"
-1001,42,9,228,8,1,""
+1001,42,7,228,13,1,""
 1005,8,23,262,1,1,""
 1002,16,32,100,12,1,"경로 이름도 포함"
 1003,16,48,126,12,1,"하위 디렉터리도 재귀적으로 포함"

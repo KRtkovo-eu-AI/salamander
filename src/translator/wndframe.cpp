@@ -1,5 +1,9 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Exit quiet mode when project load fails. | A failed skeleton export was opening the Translator window. | | Grok 4.7 |
 
 #include "precomp.h"
 
@@ -366,11 +370,33 @@ BOOL CFrameWindow::OpenProject(const char* importSubPath)
 
     BOOL ret = FALSE;
     BOOL showOutro = TRUE;
-    if (DataRH.Load(Data.FullIncludeFile) &&
-        Data.LoadCheckLst(Data.FullCheckLstFile) &&
-        Data.Load(Data.FullSourceFile, Data.FullTargetFile, FALSE) &&
-        Data.LoadSalMenu(Data.FullSalMenuFile) &&
-        Data.LoadIgnoreLst(Data.FullIgnoreLstFile))
+    QuietNote("load symbols %s", Data.FullIncludeFile);
+    BOOL symbolsLoaded = DataRH.Load(Data.FullIncludeFile);
+    BOOL checkListLoaded = FALSE;
+    BOOL modulesLoaded = FALSE;
+    BOOL salMenuLoaded = FALSE;
+    BOOL ignoreListLoaded = FALSE;
+    if (symbolsLoaded)
+    {
+        QuietNote("load checklist");
+        checkListLoaded = Data.LoadCheckLst(Data.FullCheckLstFile);
+    }
+    if (checkListLoaded)
+    {
+        QuietNote("load modules %s", Data.FullSourceFile);
+        modulesLoaded = Data.Load(Data.FullSourceFile, Data.FullTargetFile, FALSE);
+    }
+    if (modulesLoaded)
+    {
+        QuietNote("load salmenu");
+        salMenuLoaded = Data.LoadSalMenu(Data.FullSalMenuFile);
+    }
+    if (salMenuLoaded)
+    {
+        QuietNote("load ignore list");
+        ignoreListLoaded = Data.LoadIgnoreLst(Data.FullIgnoreLstFile);
+    }
+    if (symbolsLoaded && checkListLoaded && modulesLoaded && salMenuLoaded && ignoreListLoaded)
     {
         Data.LookForIdConflicts();
 
@@ -496,11 +522,6 @@ BOOL CFrameWindow::OpenProject(const char* importSubPath)
              QuietExportSDC[0] != 0) &&
             OutWindow.GetErrorLines() == 0)
         { // load completed without errors, so we can import/export SLT or export spell-checker texts
-            // DIAGNOSTIC: log export decision
-            {
-                FILE* f; fopen_s(&f, "C:\\Users\\ok\\AppData\\Local\\Temp\\translator_diag.log", "a");
-                if (f) { fprintf(f, "OpenProject: entering export block, QuietExportSLT=%s QuietExportSLTForDiff=%d\n", QuietExportSLT, QuietExportSLTForDiff); fclose(f); }
-            }
             showOutro = FALSE;
 
             const char* sltPath = QuietExportSpellChecker[0] != 0 ? QuietExportSpellChecker : QuietImportSLT[0] != 0 ? QuietImportSLT
@@ -537,6 +558,7 @@ BOOL CFrameWindow::OpenProject(const char* importSubPath)
                 {
                     if (QuietImportSLT[0] == 0)
                     {
+                        QuietNote("export slt %s", fullSLTPath);
                         Data.ExportAsTextArchive(fullSLTPath, QuietExportSLTForDiff);
                         if (!QuietExportSLTForDiff)
                         {
@@ -546,6 +568,7 @@ BOOL CFrameWindow::OpenProject(const char* importSubPath)
                     }
                     else
                     {
+                        QuietNote("import slt %s", fullSLTPath);
                         if (Data.ImportTextArchive(fullSLTPath, TRUE))
                         {
                             Data.ImportTextArchive(fullSLTPath, FALSE);
@@ -610,6 +633,12 @@ BOOL CFrameWindow::OpenProject(const char* importSubPath)
         SetTitle();
         Config.AddRecentProject(Data.ProjectFile);
     }
+    else if (IsQuietMode())
+    {
+        QuietFail("Project load failed during a quiet operation.");
+        DestroyWindow(HWindow);
+        ExitProcess(2); // quiet load failed; never open the interactive GUI
+    }
 
     // display outro
     if (showOutro)
@@ -631,6 +660,8 @@ BOOL CFrameWindow::OpenProject(const char* importSubPath)
 
 void CFrameWindow::ProcessCmdLineParams(char* argv[], int p)
 {
+    QuietResetLog();
+    QuietNote("command line argc=%d arg0=%s", p, (p > 0 && argv[0] != NULL) ? argv[0] : "");
     QuietImport[0] = 0;
     QuietImportOnlyDlgLayout = 0;
     QuietImportTrlProp[0] = 0;

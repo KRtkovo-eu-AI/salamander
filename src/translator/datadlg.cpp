@@ -1,5 +1,9 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Record which dialog control stops a quiet load. | Skeleton export needs the failing dialog id instead of an interactive window. | | Grok 4.7 |
 
 #include "precomp.h"
 
@@ -7,6 +11,13 @@
 #include "datarh.h"
 #include "config.h"
 #include "translator.h"
+
+static void ReportDialogError(const char* text)
+{
+    QuietNote("%s", text);
+    if (!IsQuietMode())
+        MessageBox(GetMsgParent(), text, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+}
 
 //                               [dlg units]
 #define DIALOG_MARGIN_WIDTH 7
@@ -719,7 +730,7 @@ BOOL CDialogData::LoadDialog(WORD* oBuff, WORD* tBuff, BOOL* showStyleWarning,
                       DataRH.GetIdentifier(ID),
                       oIsEX ? "DLGTEMPLATEEX" : "DLGTEMPLATE",
                       tIsEX ? "DLGTEMPLATEEX" : "DLGTEMPLATE");
-            MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+            ReportDialogError(errtext);
             *showDlgEXWarning = FALSE;
         }
         swprintf_s(buff, L"Dialog %hs: original is %s, translated is %s",
@@ -775,7 +786,7 @@ BOOL CDialogData::LoadDialog(WORD* oBuff, WORD* tBuff, BOOL* showStyleWarning,
                                "number of controls in original dialog: %d\n"
                                "number of controls in translated dialog: %d",
                       ID, oStyle, tStyle, oExStyle, tExStyle, oCount, tCount);
-            MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+            ReportDialogError(errtext);
             return FALSE;
         }
     }
@@ -1049,10 +1060,9 @@ BOOL CDialogData::LoadDialog(WORD* oBuff, WORD* tBuff, BOOL* showStyleWarning,
                 if (!data->MUIMode)
                 {
                     sprintf_s(errtext, "32-bit IDs are not supported");
-                    if (QuietValidate == 0 && QuietTranslate == 0 && QuietMarkChAsTrl == 0 &&
-                        QuietImport[0] == 0 && QuietImportTrlProp[0] == 0 && QuietExportSLT[0] == 0 &&
-                        QuietExportSDC[0] == 0 && QuietImportSLT[0] == 0 && QuietExportSpellChecker[0] == 0)
-                        MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+                    QuietNote("dialog %u original control has a 32-bit ID", ID);
+                    if (!IsQuietMode())
+                        ReportDialogError(errtext);
                     delete control;
                     return FALSE;
                 }
@@ -1076,10 +1086,9 @@ BOOL CDialogData::LoadDialog(WORD* oBuff, WORD* tBuff, BOOL* showStyleWarning,
                 if (!data->MUIMode)
                 {
                     sprintf_s(errtext, "32-bit IDs are not supported");
-                    if (QuietValidate == 0 && QuietTranslate == 0 && QuietMarkChAsTrl == 0 &&
-                        QuietImport[0] == 0 && QuietImportTrlProp[0] == 0 && QuietExportSLT[0] == 0 &&
-                        QuietExportSDC[0] == 0 && QuietImportSLT[0] == 0 && QuietExportSpellChecker[0] == 0)
-                        MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+                    QuietNote("dialog %u translated control has a 32-bit ID", ID);
+                    if (!IsQuietMode())
+                        ReportDialogError(errtext);
                     delete control;
                     return FALSE;
                 }
@@ -1189,7 +1198,7 @@ BOOL CDialogData::LoadDialog(WORD* oBuff, WORD* tBuff, BOOL* showStyleWarning,
         if (oExtraCount && !data->MUIMode)
         {
             sprintf_s(errtext, "Control creation data are not supported");
-            MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+            ReportDialogError(errtext);
             delete control;
             if (LOWORD(oClassName) != 0xFFFF)
                 free(oClassName);
@@ -1201,7 +1210,7 @@ BOOL CDialogData::LoadDialog(WORD* oBuff, WORD* tBuff, BOOL* showStyleWarning,
         if (tExtraCount && !data->MUIMode)
         {
             sprintf_s(errtext, "Control creation data are not supported");
-            MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+            ReportDialogError(errtext);
             delete control;
             if (LOWORD(oClassName) != 0xFFFF)
                 free(oClassName);
@@ -1249,7 +1258,7 @@ BOOL CDialogData::LoadDialog(WORD* oBuff, WORD* tBuff, BOOL* showStyleWarning,
                           (sameExStyles ? "yes" : "no"),
                           oStrClass, tStrClass,
                           (sameClasses ? "yes" : "no"));
-                MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+                ReportDialogError(errtext);
             }
             delete control;
             if (LOWORD(oClassName) != 0xFFFF)
@@ -1281,7 +1290,7 @@ BOOL CDialogData::LoadDialog(WORD* oBuff, WORD* tBuff, BOOL* showStyleWarning,
                                    "Translated Style=0x%08X",
                           DataRH.GetIdentifier(ID), DataRH.GetIdentifier(oControlID),
                           control->Style, tControlStyle);
-                MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+                ReportDialogError(errtext);
                 *showStyleWarning = FALSE;
             }
             swprintf_s(buff, L"Dialog %hs: %s %hs: org=0x%08X, tr=0x%08X",
@@ -1305,7 +1314,7 @@ BOOL CDialogData::LoadDialog(WORD* oBuff, WORD* tBuff, BOOL* showStyleWarning,
                                    "Translated Ex-Style=0x%08X",
                           DataRH.GetIdentifier(ID), DataRH.GetIdentifier(oControlID),
                           control->ExStyle, tControlExStyle);
-                MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+                ReportDialogError(errtext);
                 *showExStyleWarning = FALSE;
             }
             swprintf_s(buff, L"Dialog %hs: diff. ex-style of %hs: org=0x%08X, tr=0x%08X",

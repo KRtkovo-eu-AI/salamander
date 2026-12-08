@@ -1,5 +1,9 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Record the last quiet-mode step before a headless failure. | Skeleton export was opening the Translator window instead of reporting the load error. | | Grok 4.7 |
 
 #pragma once
 
@@ -22,6 +26,11 @@ char* LoadStr(int resID);        // retrieves a string from resources
 
 BOOL GetTargetDirectory(HWND parent, const char* title, const char* comment,
                         char* path, const char* initDir);
+
+BOOL IsQuietMode();
+void QuietResetLog();
+void QuietNote(const char* fmt, ...);
+void QuietFail(const char* text);
 
 BOOL GetFileCRC(const char* fileName, DWORD* crc);
 

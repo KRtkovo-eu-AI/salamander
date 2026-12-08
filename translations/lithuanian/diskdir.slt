@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\lithuanian\diskdir\diskdir.atp"
-TEXTVERSION,"1.1 (x64)"
-VERSION,"1,1,0,198"
+TEXTVERSION,"1.2 (x64)"
+VERSION,"1,2,0,198"
 
 [TRANSLATION]
 LANGID,1063
@@ -12,7 +12,7 @@ COMMENT,"lithuanian (automatic AI translation)"
 [DIALOG 200]
 278,94,1,"Kurti DiskDir katalogą"
 1004,8,9,38,8,1,"Katalogas:"
-1001,42,9,228,8,1,""
+1001,42,7,228,13,1,""
 1005,8,23,262,1,1,""
 1002,16,32,100,12,1,"Taip pat kelio vardai"
 1003,16,48,126,12,1,"Rekursiškai pakuoti poaplankius"

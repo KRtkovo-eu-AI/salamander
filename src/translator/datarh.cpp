@@ -1,5 +1,9 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Report symbol-file errors without a dialog in quiet mode. | Headless skeleton export must not stop on an interactive Translator prompt. | | Grok 4.7 |
 
 #include "precomp.h"
 
@@ -11,6 +15,14 @@
 #include "oe_data.h"
 
 CDataRH DataRH;
+
+static int ReportRhError(const char* text, UINT type)
+{
+    QuietNote("%s", text);
+    if (IsQuietMode())
+        return (type & MB_OKCANCEL) != 0 ? IDCANCEL : IDOK;
+    return MessageBox(GetMsgParent(), text, ERROR_TITLE, type);
+}
 
 // integration with OPENEDIT for opening files in MSVC
 
@@ -1046,7 +1058,7 @@ BOOL CDataRH::Load(const char* fileName)
         char buf[MAX_PATH + 100];
         DWORD err = GetLastError();
         sprintf_s(buf, "Error opening file %s.\n%s", fileName, GetErrorText(err));
-        MessageBox(GetMsgParent(), buf, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+        ReportRhError(buf, MB_OK | MB_ICONEXCLAMATION);
         return FALSE;
     }
 
@@ -1055,7 +1067,7 @@ BOOL CDataRH::Load(const char* fileName)
     {
         char buf[MAX_PATH + 100];
         sprintf_s(buf, "Error reading file %s.", fileName);
-        MessageBox(GetMsgParent(), buf, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+        ReportRhError(buf, MB_OK | MB_ICONEXCLAMATION);
         HANDLES(CloseHandle(hFile));
         return FALSE;
     }
@@ -1064,6 +1076,7 @@ BOOL CDataRH::Load(const char* fileName)
     if (Data == NULL)
     {
         TRACE_E("Nedostatek pameti");
+        QuietNote("out of memory while reading symbols %s", fileName);
         HANDLES(CloseHandle(hFile));
         return FALSE;
     }
@@ -1074,7 +1087,7 @@ BOOL CDataRH::Load(const char* fileName)
         char buf[MAX_PATH + 100];
         DWORD err = GetLastError();
         sprintf_s(buf, "Error reading file %s.\n%s", fileName, GetErrorText(err));
-        MessageBox(GetMsgParent(), buf, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+        ReportRhError(buf, MB_OK | MB_ICONEXCLAMATION);
         free(Data);
         Data = NULL;
         HANDLES(CloseHandle(hFile));
@@ -1104,7 +1117,7 @@ BOOL CDataRH::Load(const char* fileName)
                               "\n"
                               "Open file in MSVC?",
                       fileName, line);
-            int ret = MessageBox(GetMsgParent(), errbuf, ERROR_TITLE, MB_OKCANCEL | MB_ICONEXCLAMATION);
+            int ret = ReportRhError(errbuf, MB_OKCANCEL | MB_ICONEXCLAMATION);
             if (ret == IDOK)
                 GotoEditor(fileName, line);
 
@@ -1214,7 +1227,7 @@ BOOL CDataRH::Load(const char* fileName)
                           "\n"
                           "Open file in MSVC?",
                   originalFile, originalFileLine, LoadStr(errorResID));
-        int ret = MessageBox(GetMsgParent(), errbuf, ERROR_TITLE, MB_OKCANCEL | MB_ICONEXCLAMATION);
+        int ret = ReportRhError(errbuf, MB_OKCANCEL | MB_ICONEXCLAMATION);
         if (ret == IDOK)
             GotoEditor(originalFile, originalFileLine);
 

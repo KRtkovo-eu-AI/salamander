@@ -1,5 +1,9 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Keep quiet import and export from asking overwrite questions. | Headless skeleton export must finish without an interactive Translator window. | | Grok 4.7 |
 
 #include "precomp.h"
 
@@ -12,6 +16,21 @@
 #include "datarh.h"
 
 CData Data;
+
+static void ReportLoadError(const char* text)
+{
+    QuietNote("%s", text);
+    if (!IsQuietMode())
+        MessageBox(GetMsgParent(), text, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+}
+
+static int QuietYesNo(const char* text)
+{
+    QuietNote("%s", text);
+    if (IsQuietMode())
+        return IDYES;
+    return MessageBox(GetMsgParent(), text, FRAMEWINDOW_NAME, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
+}
 
 // Utilities used during conversions.
 #define TEMP_BUFF_LEN 500000
@@ -358,7 +377,7 @@ BOOL CData::Save()
         {
             DWORD err = GetLastError();
             sprintf_s(errtext, "Error updating resource file %s.\n%s", Data.FullTargetFile, GetErrorText(err));
-            MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+            ReportLoadError(errtext);
         }
         if (ret)
         {
@@ -396,7 +415,7 @@ BOOL CData::Save()
                     ret = FALSE;
                     DWORD err = GetLastError();
                     sprintf_s(errtext, "Error moving file %s to %s.\n%s", buff, Data.FullTargetFile, GetErrorText(err));
-                    MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+                    ReportLoadError(errtext);
                 }
             }
             else
@@ -404,7 +423,7 @@ BOOL CData::Save()
                 ret = FALSE;
                 DWORD err = GetLastError();
                 sprintf_s(errtext, "Error moving file %s to %s.\n%s", Data.FullTargetFile, buff, GetErrorText(err));
-                MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+                ReportLoadError(errtext);
             }
         }
     }
@@ -413,7 +432,7 @@ BOOL CData::Save()
         ret = FALSE;
         DWORD err = GetLastError();
         sprintf_s(errtext, "Error copying file %s to %s.\n%s", Data.FullTargetFile, buff, GetErrorText(err));
-        MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+        ReportLoadError(errtext);
     }
     if (ret)
     {
@@ -457,7 +476,7 @@ BOOL CALLBACK EnumResNameProc(HMODULE hModule, LPCTSTR lpszType, LPTSTR lpszName
     if ((((DWORD)lpszName) & 0xFFFF0000) != 0 && !data->MUIMode) // in MUIMode we must accept quirky MS resources that use strings instead of IDs
     {
         sprintf_s(errtext, "Non integer identifier: %s.", lpszName);
-        MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+        ReportLoadError(errtext);
         data->EnumReturn = FALSE;
         return FALSE;
     }
@@ -470,7 +489,7 @@ BOOL CALLBACK EnumResNameProc(HMODULE hModule, LPCTSTR lpszType, LPTSTR lpszName
                   (WORD)(UINT_PTR)lpszType, (WORD)(UINT_PTR)lpszName, GetErrorText(err));
         // In quiet mode, skip silently; in interactive mode, show the error
         if (QuietImportSLT[0] == 0 && QuietImport[0] == 0)
-            MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+            ReportLoadError(errtext);
         data->EnumReturn = FALSE;
         return FALSE;
     }
@@ -480,7 +499,7 @@ BOOL CALLBACK EnumResNameProc(HMODULE hModule, LPCTSTR lpszType, LPTSTR lpszName
     {
         sprintf_s(errtext, "Multiple language resources for resource type: %d name: %d.",
                   (WORD)(UINT_PTR)lpszType, (WORD)(UINT_PTR)lpszName);
-        MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+        ReportLoadError(errtext);
         data->EnumReturn = FALSE;
         return FALSE;
     }
@@ -523,20 +542,20 @@ BOOL CALLBACK EnumResNameProc(HMODULE hModule, LPCTSTR lpszType, LPTSTR lpszName
                 {
                     sprintf_s(errtext, (oBuff == NULL) ? "LockResource failed on RT_DIALOG id:%d in original file." : "LockResource failed on RT_DIALOG id:%d in translated file.",
                               dlgData->ID);
-                    MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+                    ReportLoadError(errtext);
                 }
             }
             else
             {
                 sprintf_s(errtext, (oHglb == NULL) ? "LoadResource failed on RT_DIALOG id:%d in original file." : "LoadResource failed on RT_DIALOG id:%d in translated file.",
                           dlgData->ID);
-                MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+                ReportLoadError(errtext);
             }
         }
         else if (oHrsrc == NULL)
         {
             sprintf_s(errtext, "Cannot find RT_DIALOG id:%d in original file.", dlgData->ID);
-            MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+            ReportLoadError(errtext);
             delete dlgData;
             data->EnumReturn = FALSE;
             return FALSE;
@@ -617,7 +636,7 @@ BOOL CALLBACK EnumResNameProc(HMODULE hModule, LPCTSTR lpszType, LPTSTR lpszName
                             if (oOffset != 0 || tOffset != 0)
                             {
                                 sprintf_s(errtext, "Non zero offsets are not supported");
-                                MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+                                ReportLoadError(errtext);
                                 data->EnumReturn = FALSE;
                                 delete menuData;
                                 return FALSE;
@@ -627,7 +646,7 @@ BOOL CALLBACK EnumResNameProc(HMODULE hModule, LPCTSTR lpszType, LPTSTR lpszName
                         else
                         {
                             sprintf_s(errtext, "MENUEX templates are not supported");
-                            MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+                            ReportLoadError(errtext);
                             data->EnumReturn = FALSE;
                             delete menuData;
                             return FALSE;
@@ -639,7 +658,7 @@ BOOL CALLBACK EnumResNameProc(HMODULE hModule, LPCTSTR lpszType, LPTSTR lpszName
         else if (oHrsrc == NULL)
         {
             sprintf_s(errtext, "Cannot find RT_MENU id:%d in original file.", menuData->ID);
-            MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+            ReportLoadError(errtext);
             delete menuData;
             data->EnumReturn = FALSE;
             return FALSE;
@@ -704,7 +723,7 @@ BOOL CALLBACK EnumResNameProc(HMODULE hModule, LPCTSTR lpszType, LPTSTR lpszName
         else if (oHrsrc == NULL)
         {
             sprintf_s(errtext, "Cannot find RT_STRING id:%d in original file.", strData->ID);
-            MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+            ReportLoadError(errtext);
             delete strData;
             data->EnumReturn = FALSE;
             return FALSE;
@@ -736,7 +755,7 @@ BOOL CALLBACK EnumResNameProc(HMODULE hModule, LPCTSTR lpszType, LPTSTR lpszName
     default:
     {
         sprintf_s(errtext, "Unknown resource type : %s.", lpszType);
-        MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+        ReportLoadError(errtext);
         data->EnumReturn = FALSE;
         return FALSE;
     }
@@ -892,7 +911,7 @@ BOOL CData::Load(const char* original, const char* translated, BOOL import)
                 if (!ret)
                 {
                     sprintf_s(errtext, "Error opening file %s.\nThe valid SLG signature cannot be found.", translated);
-                    MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+                    ReportLoadError(errtext);
                 }
             }
 
@@ -902,7 +921,7 @@ BOOL CData::Load(const char* original, const char* translated, BOOL import)
         {
             DWORD err = GetLastError();
             sprintf_s(errtext, "Error opening file %s.\n%s", translated, GetErrorText(err));
-            MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+            ReportLoadError(errtext);
             ret = FALSE;
         }
 
@@ -912,7 +931,7 @@ BOOL CData::Load(const char* original, const char* translated, BOOL import)
     {
         DWORD err = GetLastError();
         sprintf_s(errtext, "Error opening file %s.\n%s", original, GetErrorText(err));
-        MessageBox(GetMsgParent(), errtext, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+        ReportLoadError(errtext);
         ret = FALSE;
     }
 
@@ -1040,7 +1059,7 @@ BOOL CData::Import(const char* project, BOOL trlPropOnly, BOOL onlyDlgLayouts)
                        "SLT file for this module, use menu File / Export Translation as Text File "
                        "(Ctrl+D key).",
                   project);
-        if (MessageBox(GetMsgParent(), buf, FRAMEWINDOW_NAME, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDNO)
+        if (QuietYesNo(buf) == IDNO)
         {
             swprintf_s(buff, L"Importing old translation was cancelled.");
             OutWindow.AddLine(buff, mteError);
@@ -1379,7 +1398,7 @@ BOOL CData::Export(const char* fileName)
         char buf[MAX_PATH + 100];
         DWORD err = GetLastError();
         sprintf_s(buf, "Error writing file %s.\n%s", fileName, GetErrorText(err));
-        MessageBox(GetMsgParent(), buf, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+        ReportLoadError(buf);
         return FALSE;
     }
 
@@ -1486,7 +1505,7 @@ BOOL CData::ExportAsTextArchive(const char* fileName, BOOL withoutVerInfo)
                                "If changes in both files are relevant, you can merge them and then import "
                                "resulting SLT file.",
                           fileName);
-                res = MessageBox(GetMsgParent(), buf, FRAMEWINDOW_NAME, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
+                res = QuietYesNo(buf);
             }
             else
             {
@@ -1514,7 +1533,7 @@ BOOL CData::ExportAsTextArchive(const char* fileName, BOOL withoutVerInfo)
                                            "If changes in both files are relevant, you can merge them and then import "
                                            "resulting SLT file.",
                                       fileName);
-                            res = MessageBox(GetMsgParent(), buf, FRAMEWINDOW_NAME, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
+                            res = QuietYesNo(buf);
                         }
                     }
                 }
@@ -1533,7 +1552,7 @@ BOOL CData::ExportAsTextArchive(const char* fileName, BOOL withoutVerInfo)
                                            "If changes in both files are relevant, you can merge them and then import "
                                            "resulting SLT file.",
                                       fileName);
-                            res = MessageBox(GetMsgParent(), buf, FRAMEWINDOW_NAME, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
+                            res = QuietYesNo(buf);
                         }
                         else
                         {
@@ -1561,7 +1580,7 @@ BOOL CData::ExportAsTextArchive(const char* fileName, BOOL withoutVerInfo)
                                                        "If changes in both files are relevant, you can merge them and then import "
                                                        "resulting SLT file.",
                                                   fileName);
-                                        res = MessageBox(GetMsgParent(), buf, FRAMEWINDOW_NAME, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
+                                        res = QuietYesNo(buf);
                                     }
                                 }
                             }
@@ -1596,7 +1615,7 @@ BOOL CData::ExportAsTextArchive(const char* fileName, BOOL withoutVerInfo)
                                        "Do you want to continue with export without checking for changes in original "
                                        "SLT file?",
                                   fileName);
-                        if (MessageBox(GetMsgParent(), buf, FRAMEWINDOW_NAME, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDNO)
+                        if (QuietYesNo(buf) == IDNO)
                         {
                             swprintf_s(outputBuff, L"Exporting translation to SLT text archive was cancelled.");
                             OutWindow.AddLine(outputBuff, mteError);
@@ -1614,7 +1633,7 @@ BOOL CData::ExportAsTextArchive(const char* fileName, BOOL withoutVerInfo)
     {
         DWORD err = GetLastError();
         sprintf_s(buf, "Error writing file %s.\n%s", fileName, GetErrorText(err));
-        MessageBox(GetMsgParent(), buf, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+        ReportLoadError(buf);
         swprintf_s(outputBuff, L"Exporting translation to SLT text archive FAILED.");
         OutWindow.AddLine(outputBuff, mteError);
         return FALSE;
@@ -1814,7 +1833,7 @@ BOOL CData::ExportDialogsAndControlsSizes(const char* fileName)
     {
         DWORD err = GetLastError();
         sprintf_s(buf, "Error writing file %s.\n%s", fileName, GetErrorText(err));
-        MessageBox(GetMsgParent(), buf, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+        ReportLoadError(buf);
         swprintf_s(outputBuff, L"Exporting dialogs and controls sizes to SDC text file FAILED.");
         OutWindow.AddLine(outputBuff, mteError);
         return FALSE;
@@ -2365,7 +2384,7 @@ BOOL CData::ImportTextArchive(const char* fileName, BOOL testOnly)
     {
         DWORD err = GetLastError();
         sprintf_s(buf, "Error reading file %s.\n%s", fileName, GetErrorText(err));
-        MessageBox(GetMsgParent(), buf, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+        ReportLoadError(buf);
         swprintf_s(outputBuff, L"Importing translation from SLT text archive FAILED.");
         OutWindow.AddLine(outputBuff, mteError);
         return FALSE;
@@ -2375,7 +2394,7 @@ BOOL CData::ImportTextArchive(const char* fileName, BOOL testOnly)
     if (size == 0xFFFFFFFF || size == 0)
     {
         sprintf_s(buf, "Error reading file %s.", fileName);
-        MessageBox(GetMsgParent(), buf, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+        ReportLoadError(buf);
         HANDLES(CloseHandle(hFile));
         swprintf_s(outputBuff, L"Importing translation from SLT text archive FAILED.");
         OutWindow.AddLine(outputBuff, mteError);
@@ -2397,7 +2416,7 @@ BOOL CData::ImportTextArchive(const char* fileName, BOOL testOnly)
     {
         DWORD err = GetLastError();
         sprintf_s(buf, "Error reading file %s.\n%s", fileName, GetErrorText(err));
-        MessageBox(GetMsgParent(), buf, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+        ReportLoadError(buf);
         free(data);
         HANDLES(CloseHandle(hFile));
         swprintf_s(outputBuff, L"Importing translation from SLT text archive FAILED.");
@@ -2429,7 +2448,7 @@ BOOL CData::ImportTextArchive(const char* fileName, BOOL testOnly)
                            "If changes in both files are relevant, you can merge them and then import "
                            "resulting SLT file.",
                       fileName);
-            if (MessageBox(GetMsgParent(), buf, FRAMEWINDOW_NAME, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDNO)
+            if (QuietYesNo(buf) == IDNO)
             {
                 free(data);
                 HANDLES(CloseHandle(hFile));
@@ -2657,7 +2676,7 @@ BOOL CData::ImportTextArchive(const char* fileName, BOOL testOnly)
         if (!testOnly)
         {
             sprintf_s(buf, "Syntax error in file %s on line %d.", fileName, lineNumber - 1);
-            MessageBox(GetMsgParent(), buf, ERROR_TITLE, MB_OK | MB_ICONEXCLAMATION);
+            ReportLoadError(buf);
         }
 
         swprintf_s(outputBuff, L"Syntax error in file %hs on line %d.", fileName, lineNumber - 1);

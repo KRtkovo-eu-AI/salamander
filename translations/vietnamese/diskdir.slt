@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\vietnamese\diskdir\diskdir.atp"
-TEXTVERSION,"1.1 (x64)"
-VERSION,"1,1,0,198"
+TEXTVERSION,"1.2 (x64)"
+VERSION,"1,2,0,198"
 
 [TRANSLATION]
 LANGID,1066
@@ -12,7 +12,7 @@ COMMENT,"vietnamese (automatic AI translation)"
 [DIALOG 200]
 278,94,1,"Tạo danh mục DiskDir"
 1004,8,9,40,8,1,"Danh mục:"
-1001,42,9,228,8,1,""
+1001,42,7,228,13,1,""
 1005,8,23,262,1,1,""
 1002,16,32,106,12,1,"Đóng gói cả tên đường dẫn"
 1003,16,48,126,12,1,"Đóng gói đệ quy các thư mục con"

@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\hungarian\diskdir\diskdir.atp"
-TEXTVERSION,"1.1 (x64)"
-VERSION,"1,1,0,198"
+TEXTVERSION,"1.2 (x64)"
+VERSION,"1,2,0,198"
 
 [TRANSLATION]
 LANGID,1038
@@ -12,7 +12,7 @@ COMMENT,"hungarian (automatic AI translation)"
 [DIALOG 200]
 278,94,1,"Lemezkönyvtár létrehozása"
 1004,8,9,38,8,1,"Katalógus:"
-1001,42,9,228,8,1,""
+1001,42,7,228,13,1,""
 1005,8,23,262,1,1,""
 1002,16,32,102,12,1,"Útvonalnevek csomagolása"
 1003,16,48,129,12,1,"Alkönyvtárak rekurzív csomagolása"

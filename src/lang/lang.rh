@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Give the profile dialog label a 16-bit control ID. | Translator rejects the literal -1 ID, so skeleton export never finishes. | | Grok 4.7 |
 // | 2026-12-07 | Reserve Welcome profile target controls and messages. | Keep the profile selector and its guidance addressable by localized resources. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Reserve named-profile dialog, controls and messages. | Keep all new profile UI text addressable by localization resources. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Reserve control IDs for the custom tab-button height row. | Keep the new localized input and dp suffix addressable. | | openrouter/openai/gpt-6-luna-pro |
@@ -940,6 +941,7 @@
 #define IDC_PROFILE_DELETE               6316
 #define IDC_PROFILE_SET_DEFAULT           6317
 #define IDC_PROFILE_ASK_STARTUP           6318
+#define IDC_PROFILE_LABEL                6326
 #define IDD_PROFILES                     8205
 #define IDS_PROFILE_CAPTION              15200
 #define IDS_PROFILE_NEWNAME_TITLE        15201

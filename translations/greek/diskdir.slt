@@ -1,7 +1,7 @@
 ﻿[EXPORTINFO]
 PROJECTNAME,"localization-openai\projects\greek\diskdir\diskdir.atp"
-TEXTVERSION,"1.1 (x64)"
-VERSION,"1,1,0,198"
+TEXTVERSION,"1.2 (x64)"
+VERSION,"1,2,0,198"
 
 [TRANSLATION]
 LANGID,1032
@@ -12,7 +12,7 @@ COMMENT,"greek (automatic AI translation)"
 [DIALOG 200]
 278,94,1,"Δημιουργία καταλόγου DiskDir"
 1004,8,9,40,8,1,"Κατάλογος:"
-1001,42,9,228,8,1,""
+1001,42,7,228,13,1,""
 1005,8,23,262,1,1,""
 1002,16,32,143,12,1,"Συμπερίληψη και ονομάτων διαδρομών"
 1003,16,48,150,12,1,"Αναδρομική συμπερίληψη υποκαταλόγων"
