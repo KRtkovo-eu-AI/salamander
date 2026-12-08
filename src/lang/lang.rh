@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-07 | Reserve Welcome profile target controls and messages. | Keep the profile selector and its guidance addressable by localized resources. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Reserve named-profile dialog, controls and messages. | Keep all new profile UI text addressable by localization resources. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Reserve control IDs for the custom tab-button height row. | Keep the new localized input and dp suffix addressable. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Reserve the panel tooltip thumbnail control identifier. | Make the new Appearance option addressable by localized resources. | | openrouter/openai/gpt-6-luna-pro |
@@ -928,6 +929,10 @@
 #define IDC_MCD_GROUP_TARGET            6254
 #define IDC_MCD_SYNC_NAME                6255
 #define IDC_MCD_DELETE_SOURCE_AFTER      6256
+#define IDC_MCD_PROFILE_LIST             6257
+#define IDC_MCD_PROFILE_MANAGE           6259
+#define IDC_MCD_PROFILE_LABEL            6260
+#define IDC_MCD_PROFILE_INFO             6330
 #define IDC_PROFILE_LIST                 6312
 #define IDC_PROFILE_CREATE_COPY          6313
 #define IDC_PROFILE_CREATE_EMPTY         6314
@@ -955,6 +960,9 @@
 #define IDS_PROFILE_UNKNOWN              15216
 #define IDS_PROFILE_CONFIG_LOAD_ERROR    15217
 #define IDS_PROFILE_LEGACY_IMPORT_ONLY   15218
+#define IDS_PROFILE_WELCOME_LABEL        15219
+#define IDS_PROFILE_CONFIG_TARGET        15220
+#define IDS_PROFILE_CONFIG_OVERWRITE     15221
 #define IDC_FL_RECURSE                  6258
 #define IDD_DETACHED_TARGET             8202
 #define IDT_DETACHED_TARGET_PROMPT      6262

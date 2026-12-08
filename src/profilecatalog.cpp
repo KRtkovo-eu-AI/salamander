@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Lock and initialize explicit profile targets. | Keep menu imports isolated while preserving the profile already running. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-07 | Validate profile path components and safe reads. | Prevent catalog IDs and reparse points from redirecting profile-file access. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Implement durable named-profile catalog and single-writer activation. | Isolate configuration snapshots and route repeat starts only to their matching profile. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 
 #include "precomp.h"
@@ -196,6 +198,27 @@ std::wstring ProfileIdToString(const GUID& id)
     if (StringFromGUID2(id, text, (int)SizeOf(text)) == 0)
         return std::wstring();
     return std::wstring(text);
+}
+
+BOOL IsSafeProfileDirectoryComponent(const std::wstring& component)
+{
+    // Catalog bytes are untrusted. Keep the on-disk identifier a single,
+    // canonical GUID component even when the catalog itself was modified.
+    if (component.size() != 38 || component[0] != L'{' || component[37] != L'}')
+        return FALSE;
+    for (size_t i = 1; i < 37; ++i)
+    {
+        if (i == 9 || i == 14 || i == 19 || i == 24)
+        {
+            if (component[i] != L'-')
+                return FALSE;
+        }
+        else if (!((component[i] >= L'0' && component[i] <= L'9') ||
+                   (component[i] >= L'a' && component[i] <= L'f') ||
+                   (component[i] >= L'A' && component[i] <= L'F')))
+            return FALSE;
+    }
+    return TRUE;
 }
 
 BOOL IsZeroGuid(const GUID& id)
@@ -697,15 +720,70 @@ BOOL CProfileCatalog::ResolveStartupProfile(const CProfileStartupOptions& option
 
     if (Profiles.empty())
     {
-        needsSelection = TRUE;
+        needsSelection = !options.ShowWelcome;
         ZeroMemory(&ActiveProfileId, sizeof(ActiveProfileId));
         return TRUE;
     }
     if (FindIndexById(DefaultProfileId) < 0)
         DefaultProfileId = Profiles[0].Id;
     ActiveProfileId = DefaultProfileId;
-    needsSelection = options.ShowWelcome || AskAtStartup;
+    // Explicit -welcome is handled by the configuration Welcome dialog, which
+    // also offers a target-profile selector. Ask-at-startup remains the compact
+    // profile-only picker.
+    needsSelection = AskAtStartup && !options.ShowWelcome;
     return TRUE;
+}
+
+BOOL CopyProfileFileHandle(HANDLE source, const std::wstring& targetPath)
+{
+    if (source == NULL || source == INVALID_HANDLE_VALUE || targetPath.empty())
+        return FALSE;
+    std::wstring targetApiPath;
+    try
+    {
+        targetApiPath = AddExtendedPrefix(targetPath);
+    }
+    catch (...)
+    {
+        return FALSE;
+    }
+    HANDLE target = CreateFileW(targetApiPath.c_str(), GENERIC_WRITE, 0, NULL, CREATE_NEW,
+                                FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (target == INVALID_HANDLE_VALUE)
+        return FALSE;
+
+    BY_HANDLE_FILE_INFORMATION information;
+    BOOL copied = GetFileInformationByHandle(target, &information) &&
+                  (information.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) == 0;
+    BYTE buffer[64 * 1024];
+    while (copied)
+    {
+        DWORD bytesRead = 0;
+        if (!ReadFile(source, buffer, (DWORD)sizeof(buffer), &bytesRead, NULL))
+        {
+            copied = FALSE;
+            break;
+        }
+        if (bytesRead == 0)
+            break;
+        DWORD writtenTotal = 0;
+        while (writtenTotal < bytesRead)
+        {
+            DWORD written = 0;
+            if (!WriteFile(target, buffer + writtenTotal, bytesRead - writtenTotal, &written, NULL) || written == 0)
+            {
+                copied = FALSE;
+                break;
+            }
+            writtenTotal += written;
+        }
+    }
+    if (copied)
+        copied = FlushFileBuffers(target);
+    CloseHandle(target);
+    if (!copied)
+        DeleteFileW(targetApiPath.c_str());
+    return copied;
 }
 
 BOOL CProfileCatalog::FindProfileByName(const wchar_t* name, GUID& id) const
@@ -738,10 +816,19 @@ BOOL CProfileCatalog::FindProfileById(const GUID& id, const CNamedProfile*& prof
 BOOL CProfileCatalog::GetProfileDirectoryPath(const GUID& id, std::wstring& directoryPath) const
 {
     if (FindIndexById(id) < 0 || RootPath.empty())
+    {
+        directoryPath.clear();
         return FALSE;
+    }
     try
     {
-        directoryPath = JoinPath(RootPath, ProfileIdToString(id).c_str());
+        const std::wstring component = ProfileIdToString(id);
+        if (!IsSafeProfileDirectoryComponent(component))
+        {
+            directoryPath.clear();
+            return FALSE;
+        }
+        directoryPath = JoinPath(RootPath, component.c_str());
         return TRUE;
     }
     catch (...)
@@ -755,7 +842,10 @@ BOOL CProfileCatalog::GetProfileFilePath(const GUID& id, std::wstring& filePath)
 {
     std::wstring directory;
     if (!GetProfileDirectoryPath(id, directory))
+    {
+        filePath.clear();
         return FALSE;
+    }
     try
     {
         filePath = JoinPath(directory, L"config.reg");
@@ -773,6 +863,45 @@ BOOL CProfileCatalog::GetActiveProfileFilePath(std::wstring& filePath) const
     if (IsZeroGuid(ActiveProfileId) || IsActiveProfileLegacy())
         return FALSE;
     return GetProfileFilePath(ActiveProfileId, filePath);
+}
+
+BOOL CProfileCatalog::OpenProfileConfigurationForReading(const GUID& id, HANDLE& file) const
+{
+    file = INVALID_HANDLE_VALUE;
+    const CNamedProfile* profile = NULL;
+    std::wstring filePath;
+    if (!FindProfileById(id, profile) || profile == NULL || profile->IsLegacy ||
+        !GetProfileFilePath(id, filePath))
+        return FALSE;
+
+    std::wstring apiPath;
+    try
+    {
+        apiPath = AddExtendedPrefix(filePath);
+    }
+    catch (...)
+    {
+        return FALSE;
+    }
+    HANDLE opened = CreateFileW(apiPath.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                                FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (opened == INVALID_HANDLE_VALUE)
+        return FALSE;
+
+    BY_HANDLE_FILE_INFORMATION information;
+    if (!GetFileInformationByHandle(opened, &information) ||
+        (information.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0)
+    {
+        CloseHandle(opened);
+        return FALSE;
+    }
+    file = opened;
+    return TRUE;
+}
+
+BOOL CProfileCatalog::OpenActiveProfileConfigurationForReading(HANDLE& file) const
+{
+    return OpenProfileConfigurationForReading(ActiveProfileId, file);
 }
 
 BOOL CProfileCatalog::GetActiveProfileName(std::wstring& name) const
@@ -842,6 +971,42 @@ BOOL CProfileCatalog::SetActiveProfile(const GUID& id)
         return FALSE;
     ActiveProfileId = id;
     return TRUE;
+}
+
+BOOL CProfileCatalog::SwitchActiveProfileForStartup(const GUID& id, DWORD& error)
+{
+    error = ERROR_SUCCESS;
+    const int newIndex = FindIndexById(id);
+    if (!Loaded || newIndex < 0)
+    {
+        error = ERROR_NOT_FOUND;
+        return FALSE;
+    }
+
+    const GUID previousId = ActiveProfileId;
+    const BOOL previousSelected = IsActiveProfileSelected();
+    const BOOL previousWasNamed = previousSelected && !IsActiveProfileLegacy();
+    if (!IsEqualGUID(previousId, id))
+    {
+        ReleaseActiveProfileLock();
+        ActiveProfileId = id;
+    }
+
+    if (IsActiveProfileLegacy())
+        return TRUE;
+    if (AcquireActiveProfileLock(error))
+        return TRUE;
+
+    ActiveProfileId = previousId;
+    if (previousWasNamed)
+    {
+        DWORD restoreError = ERROR_SUCCESS;
+        if (!AcquireActiveProfileLock(restoreError))
+            TRACE_E("SwitchActiveProfileForStartup(): failed to restore the previous profile lock, error: " << restoreError);
+    }
+    if (!previousSelected)
+        ZeroMemory(&ActiveProfileId, sizeof(ActiveProfileId));
+    return FALSE;
 }
 
 BOOL CProfileCatalog::SetDefaultProfile(const GUID& id)
@@ -946,13 +1111,12 @@ BOOL CProfileCatalog::CreateProfile(const wchar_t* name, BOOL copyCurrentConfigu
                   ConfigurationStorage.ExportCurrentConfigurationToWideFile(configPath.c_str(), sourceRoot);
         else if (ret)
         {
-            std::wstring sourcePath;
-            ret = GetProfileFilePath(*startupSourceProfileId, sourcePath);
+            HANDLE sourceFile = INVALID_HANDLE_VALUE;
+            ret = OpenProfileConfigurationForReading(*startupSourceProfileId, sourceFile);
             if (ret)
             {
-                sourcePath = AddExtendedPrefix(sourcePath);
-                const std::wstring targetPath = AddExtendedPrefix(configPath);
-                ret = CopyFileW(sourcePath.c_str(), targetPath.c_str(), TRUE);
+                ret = CopyProfileFileHandle(sourceFile, configPath);
+                CloseHandle(sourceFile);
             }
         }
     }
@@ -961,12 +1125,19 @@ BOOL CProfileCatalog::CreateProfile(const wchar_t* name, BOOL copyCurrentConfigu
     else if (ret)
     {
         profile.IsUninitialized = TRUE;
-        const std::wstring configFileForApi = AddExtendedPrefix(configPath);
-        HANDLE emptyConfig = CreateFileW(configFileForApi.c_str(), GENERIC_WRITE, 0, NULL, CREATE_NEW,
-                                         FILE_ATTRIBUTE_NORMAL, NULL);
-        ret = emptyConfig != INVALID_HANDLE_VALUE;
-        if (ret)
-            CloseHandle(emptyConfig);
+        try
+        {
+            const std::wstring configFileForApi = AddExtendedPrefix(configPath);
+            HANDLE emptyConfig = CreateFileW(configFileForApi.c_str(), GENERIC_WRITE, 0, NULL, CREATE_NEW,
+                                             FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+            ret = emptyConfig != INVALID_HANDLE_VALUE;
+            if (ret)
+                CloseHandle(emptyConfig);
+        }
+        catch (...)
+        {
+            ret = FALSE;
+        }
     }
     if (ret)
     {
@@ -1034,7 +1205,10 @@ BOOL CProfileCatalog::DeleteProfile(const GUID& id)
     BOOL profileDirectoryExists = FALSE;
     if (ret)
     {
-        directory = JoinPath(RootPath, ProfileIdToString(id).c_str());
+        ret = GetProfileDirectoryPath(id, directory);
+    }
+    if (ret)
+    {
         const DWORD directoryAttributes = GetFileAttributesW(AddExtendedPrefix(directory).c_str());
         if (directoryAttributes == INVALID_FILE_ATTRIBUTES)
         {
@@ -1051,8 +1225,19 @@ BOOL CProfileCatalog::DeleteProfile(const GUID& id)
     {
         const std::wstring lockPath = AddExtendedPrefix(JoinPath(directory, L"profile.lock"));
         profileLock = CreateFileW(lockPath.c_str(), GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS,
-                                  FILE_ATTRIBUTE_HIDDEN, NULL);
+                                  FILE_ATTRIBUTE_HIDDEN | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
         ret = profileLock != INVALID_HANDLE_VALUE;
+        if (ret)
+        {
+            BY_HANDLE_FILE_INFORMATION lockInformation;
+            if (!GetFileInformationByHandle(profileLock, &lockInformation) ||
+                (lockInformation.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0)
+            {
+                CloseHandle(profileLock);
+                profileLock = INVALID_HANDLE_VALUE;
+                ret = FALSE;
+            }
+        }
     }
     if (ret)
     {
@@ -1082,11 +1267,15 @@ BOOL CProfileCatalog::DeleteProfile(const GUID& id)
     return ret;
 }
 
-BOOL CProfileCatalog::AcquireActiveProfileLock(DWORD& error)
+BOOL CProfileCatalog::AcquireProfileLock(const GUID& id, HANDLE& profileLock, DWORD& error)
 {
     error = ERROR_SUCCESS;
-    if (ActiveProfileLock != NULL && ActiveProfileLock != INVALID_HANDLE_VALUE)
-        return TRUE;
+    profileLock = NULL;
+    if (!Loaded || IsZeroGuid(id))
+    {
+        error = ERROR_NOT_FOUND;
+        return FALSE;
+    }
 
     HANDLE catalogLock;
     if (!AcquireCatalogLock(catalogLock))
@@ -1094,7 +1283,7 @@ BOOL CProfileCatalog::AcquireActiveProfileLock(DWORD& error)
         error = GetLastError();
         return FALSE;
     }
-    if (!LoadCatalog() || FindIndexById(ActiveProfileId) < 0)
+    if (!LoadCatalog() || FindIndexById(id) < 0)
     {
         CloseHandle(catalogLock);
         error = ERROR_NOT_FOUND;
@@ -1102,7 +1291,7 @@ BOOL CProfileCatalog::AcquireActiveProfileLock(DWORD& error)
     }
 
     std::wstring directory;
-    if (!GetProfileDirectoryPath(ActiveProfileId, directory))
+    if (!GetProfileDirectoryPath(id, directory))
     {
         CloseHandle(catalogLock);
         error = ERROR_NOT_FOUND;
@@ -1114,32 +1303,57 @@ BOOL CProfileCatalog::AcquireActiveProfileLock(DWORD& error)
         CloseHandle(catalogLock);
         return FALSE;
     }
-    const std::wstring lockPath = AddExtendedPrefix(JoinPath(directory, L"profile.lock"));
-    ActiveProfileLock = CreateFileW(lockPath.c_str(), GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS,
-                                    FILE_ATTRIBUTE_HIDDEN, NULL);
-    if (ActiveProfileLock == INVALID_HANDLE_VALUE)
+    std::wstring lockPath;
+    try
     {
-        error = GetLastError();
-        ActiveProfileLock = NULL;
+        lockPath = AddExtendedPrefix(JoinPath(directory, L"profile.lock"));
+    }
+    catch (...)
+    {
+        error = ERROR_NOT_ENOUGH_MEMORY;
         CloseHandle(catalogLock);
         return FALSE;
     }
+    HANDLE openedLock = CreateFileW(lockPath.c_str(), GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS,
+                                    FILE_ATTRIBUTE_HIDDEN | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (openedLock == INVALID_HANDLE_VALUE)
+    {
+        error = GetLastError();
+        CloseHandle(catalogLock);
+        return FALSE;
+    }
+    BY_HANDLE_FILE_INFORMATION lockInformation;
+    if (!GetFileInformationByHandle(openedLock, &lockInformation) ||
+        (lockInformation.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0)
+    {
+        error = ERROR_INVALID_DATA;
+        CloseHandle(openedLock);
+        CloseHandle(catalogLock);
+        return FALSE;
+    }
+    profileLock = openedLock;
     CloseHandle(catalogLock);
     return TRUE;
 }
 
-BOOL CProfileCatalog::MarkActiveProfileInitialized()
+BOOL CProfileCatalog::AcquireActiveProfileLock(DWORD& error)
 {
-    if (!Loaded || IsZeroGuid(ActiveProfileId) || IsActiveProfileLegacy())
-        return FALSE;
-    if (!IsActiveProfileUninitialized())
+    error = ERROR_SUCCESS;
+    if (ActiveProfileLock != NULL && ActiveProfileLock != INVALID_HANDLE_VALUE)
         return TRUE;
+    return AcquireProfileLock(ActiveProfileId, ActiveProfileLock, error);
+}
+
+BOOL CProfileCatalog::MarkProfileInitialized(const GUID& id)
+{
+    if (!Loaded || IsZeroGuid(id))
+        return FALSE;
 
     HANDLE catalogLock;
     if (!AcquireCatalogLock(catalogLock))
         return FALSE;
     BOOL ret = LoadCatalog();
-    int index = ret ? FindIndexById(ActiveProfileId) : -1;
+    int index = ret ? FindIndexById(id) : -1;
     if (index < 0 || Profiles[index].IsLegacy)
         ret = FALSE;
     if (ret && Profiles[index].IsUninitialized)
@@ -1151,6 +1365,11 @@ BOOL CProfileCatalog::MarkActiveProfileInitialized()
     }
     CloseHandle(catalogLock);
     return ret;
+}
+
+BOOL CProfileCatalog::MarkActiveProfileInitialized()
+{
+    return MarkProfileInitialized(ActiveProfileId);
 }
 
 void CProfileCatalog::ReleaseActiveProfileLock()

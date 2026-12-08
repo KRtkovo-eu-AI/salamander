@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-07 | Make profile snapshot exports exception-safe. | Keep Welcome imports from failing during temporary-path allocation. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-06 | Track native configuration root handles. | Use the same handle tracker for opening and closing registry keys. | https://github.com/KRtkovo-eu-AI/salamander/issues/942 | GPT-6 |
 // | 2026-12-05 | Add wide-path profile configuration I/O and guarded saves. | Prevent corrupt profiles and Unicode paths from being overwritten or truncated. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 
@@ -272,10 +273,25 @@ BOOL CConfigurationStorage::ExportCurrentConfigurationToWideFile(const wchar_t* 
     char fullKey[MAX_PATH];
     _snprintf_s(fullKey, _TRUNCATE, "HKEY_CURRENT_USER\\%s", sourceRoot);
     BOOL copied = hasSource && CopyBranch(fullKey, source, target) == RPE_OK;
-    BOOL dumped = FALSE;
-    if (copied)
+    BOOL dumped = copied && ExportRegistryToWideFile(target, filePath, fullKey);
+    LoadSaveToRegistryMutex.Leave();
+    target->Release();
+    if (releaseSource)
+        source->Release();
+    return copied && dumped;
+}
+
+BOOL CConfigurationStorage::ExportRegistryToWideFile(CSalamanderRegistryExAbstract* registry,
+                                                       const wchar_t* filePath,
+                                                       const char* clearKeyName)
+{
+    if (registry == NULL || filePath == NULL || filePath[0] == 0)
+        return FALSE;
+
+    std::wstring targetPath;
+    try
     {
-        std::wstring targetPath(filePath);
+        targetPath.assign(filePath);
         if (targetPath.size() >= MAX_PATH && targetPath.compare(0, 4, L"\\\\?\\") != 0)
         {
             if (targetPath.compare(0, 2, L"\\\\") == 0)
@@ -283,27 +299,41 @@ BOOL CConfigurationStorage::ExportCurrentConfigurationToWideFile(const wchar_t* 
             else
                 targetPath = L"\\\\?\\" + targetPath;
         }
-        const std::wstring tmpPath = targetPath + L".tmp";
-        HANDLE file = HANDLES_Q(CreateFileW(tmpPath.c_str(), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
-                                            FILE_ATTRIBUTE_NORMAL, NULL));
-        if (file != INVALID_HANDLE_VALUE)
-        {
-            dumped = REG_MemRegistryDumpToHandle(target, file, fullKey);
-            if (dumped)
-                dumped = FlushFileBuffers(file);
-            HANDLES(CloseHandle(file));
-            if (dumped)
-                dumped = MoveFileExW(tmpPath.c_str(), targetPath.c_str(),
-                                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
-            if (!dumped)
-                DeleteFileW(tmpPath.c_str());
-        }
     }
-    LoadSaveToRegistryMutex.Leave();
-    target->Release();
-    if (releaseSource)
-        source->Release();
-    return copied && dumped;
+    catch (...)
+    {
+        return FALSE;
+    }
+
+    wchar_t suffix[48];
+    _snwprintf_s(suffix, _TRUNCATE, L".tmp.%08lX.%08lX", GetCurrentProcessId(), GetTickCount());
+    std::wstring temporaryPath;
+    try
+    {
+        temporaryPath = targetPath + suffix;
+    }
+    catch (...)
+    {
+        return FALSE;
+    }
+    HANDLE file = HANDLES_Q(CreateFileW(temporaryPath.c_str(), GENERIC_WRITE, 0, NULL, CREATE_NEW,
+                                        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL));
+    if (file == INVALID_HANDLE_VALUE)
+        return FALSE;
+
+    BY_HANDLE_FILE_INFORMATION information;
+    BOOL dumped = GetFileInformationByHandle(file, &information) &&
+                  (information.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) == 0 &&
+                  REG_MemRegistryDumpToHandle(registry, file, clearKeyName);
+    if (dumped)
+        dumped = FlushFileBuffers(file);
+    HANDLES(CloseHandle(file));
+    if (dumped)
+        dumped = MoveFileExW(temporaryPath.c_str(), targetPath.c_str(),
+                             MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    if (!dumped)
+        DeleteFileW(temporaryPath.c_str());
+    return dumped;
 }
 
 
@@ -578,44 +608,8 @@ BOOL CConfigurationStorage::LoadRegFileWide(CSalamanderRegistryExAbstract* regis
     if (registry == NULL || WideFilePath.empty())
         return FALSE;
 
-    std::wstring filePath = WideFilePath;
-    if (filePath.size() >= MAX_PATH && filePath.compare(0, 4, L"\\\\?\\") != 0)
-    {
-        if (filePath.compare(0, 2, L"\\\\") == 0)
-            filePath = L"\\\\?\\UNC\\" + filePath.substr(2);
-        else
-            filePath = L"\\\\?\\" + filePath;
-    }
-
-    DWORD attrs = GetFileAttributesW(filePath.c_str());
-    if (attrs == INVALID_FILE_ATTRIBUTES)
-    {
-        wchar_t message[1024];
-        wchar_t caption[128];
-        wchar_t localizedMessage[256];
-        MultiByteToWideChar(CP_ACP, 0, LoadStr(IDS_ERRORLOADCONFIG), -1, caption, SizeOf(caption));
-        MultiByteToWideChar(CP_ACP, 0, LoadStr(IDS_PROFILE_CONFIG_LOAD_ERROR), -1,
-                            localizedMessage, SizeOf(localizedMessage));
-        _snwprintf_s(message, _TRUNCATE, L"%ls\n\n%ls", localizedMessage, WideFilePath.c_str());
-        MessageBoxW(NULL, message, caption, MB_OK | MB_ICONEXCLAMATION);
-        return FALSE;
-    }
-    if ((attrs & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0)
-    {
-        wchar_t message[1024];
-        wchar_t caption[128];
-        wchar_t localizedMessage[256];
-        MultiByteToWideChar(CP_ACP, 0, LoadStr(IDS_ERRORLOADCONFIG), -1, caption, SizeOf(caption));
-        MultiByteToWideChar(CP_ACP, 0, LoadStr(IDS_PROFILE_CONFIG_LOAD_ERROR), -1,
-                            localizedMessage, SizeOf(localizedMessage));
-        _snwprintf_s(message, _TRUNCATE, L"%ls\n\n%ls", localizedMessage, WideFilePath.c_str());
-        MessageBoxW(NULL, message, caption, MB_OK | MB_ICONEXCLAMATION);
-        return FALSE;
-    }
-
-    HANDLE file = HANDLES_Q(CreateFileW(filePath.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
-                                        OPEN_EXISTING, 0, 0));
-    if (file == INVALID_HANDLE_VALUE)
+    HANDLE file = INVALID_HANDLE_VALUE;
+    if (!ProfileCatalog.OpenActiveProfileConfigurationForReading(file))
     {
         wchar_t message[1024];
         wchar_t caption[128];
@@ -734,36 +728,16 @@ BOOL CConfigurationStorage::SaveRegFileWide(BOOL showError)
             ShowRegFileSaveError(NULL);
         return FALSE;
     }
-    const std::wstring tmpFileName = filePath + L".tmp";
-
     char clearKeyName[MAX_PATH];
     const char* clearKeyNamePtr = BuildRootKeyName(clearKeyName, SizeOf(clearKeyName)) ? clearKeyName : NULL;
 
     LoadSaveToRegistryMutex.Enter();
-    HANDLE file = HANDLES_Q(CreateFileW(tmpFileName.c_str(), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
-                                        FILE_ATTRIBUTE_NORMAL, NULL));
-    BOOL dumped = file != INVALID_HANDLE_VALUE && REG_MemRegistryDumpToHandle(Registry, file, clearKeyNamePtr);
+    BOOL dumped = ExportRegistryToWideFile(Registry, WideFilePath.c_str(), clearKeyNamePtr);
     DWORD err = dumped ? ERROR_SUCCESS : GetLastError();
-    if (file != INVALID_HANDLE_VALUE)
-    {
-        if (dumped && !FlushFileBuffers(file))
-        {
-            err = GetLastError();
-            dumped = FALSE;
-        }
-        HANDLES(CloseHandle(file));
-    }
-    if (dumped && !MoveFileExW(tmpFileName.c_str(), filePath.c_str(),
-                               MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-    {
-        err = GetLastError();
-        dumped = FALSE;
-    }
     LoadSaveToRegistryMutex.Leave();
 
     if (!dumped)
     {
-        DeleteFileW(tmpFileName.c_str());
         TRACE_E("Unable to save named profile configuration, error: " << err);
         if (showError)
             ShowRegFileSaveError(NULL);

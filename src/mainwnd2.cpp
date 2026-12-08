@@ -2,6 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Normalize Samandarin configuration-version labels. | Match the shipped version syntax while preserving official legacy labels. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-08 | Apply configuration imports to the selected profile ID. | Keep Manage Configurations and Welcome profile targets on the same isolated save path. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-07 | Reconcile startup state with the Welcome profile target. | Existing installs can show Welcome without an explicit first-run request. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Restore legacy shared history before pruning tab groups. | Keep startup history migration after detached-tab restoration. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Persist groups with detached members. | Restore their metadata with the existing tab group settings. | | GPT-6 (Codex) |
 // | 2026-12-07 | Preserve the Project Workspace root in portable profiles. | Keep the workspace navigation boundary after restart. | | GPT-6 (Codex) |
@@ -468,6 +471,32 @@ static int MCDRootIndexFromSubkey(const char* subkey)
     return -1;
 }
 
+void MCDNormalizeConfigurationVersion(char* version)
+{
+    if (version == NULL || version[0] == 0)
+        return;
+
+    char* brand = NULL;
+    const size_t brandLength = sizeof("Samandarin") - 1;
+    for (char* candidate = version; *candidate != 0; ++candidate)
+    {
+        if (_strnicmp(candidate, "Samandarin", brandLength) == 0)
+        {
+            brand = candidate;
+            break;
+        }
+    }
+    // Official Salamander releases do not contain the Samandarin product tag;
+    // leave their historical labels (including spaces) exactly as authored.
+    if (brand == NULL)
+        return;
+
+    for (char* p = version; *p != 0; ++p)
+        if (*p == ' ')
+            *p = '-';
+    memcpy(brand, "samandarin", brandLength);
+}
+
 static BOOL MCDRestartSalamanderAfterWelcome(HWND parent)
 {
     char exePath[MAX_PATH];
@@ -486,8 +515,30 @@ static BOOL MCDRestartSalamanderAfterWelcome(HWND parent)
     se.hwnd = parent;
     se.lpFile = exePath;
     se.lpDirectory = initDir;
+    char profileArguments[64];
+    profileArguments[0] = 0;
+    if (ProfileCatalog.IsActiveProfileSelected())
+    {
+        wchar_t profileId[40];
+        char profileIdA[40];
+        if (StringFromGUID2(ProfileCatalog.GetActiveProfileId(), profileId, (int)SizeOf(profileId)) == 0 ||
+            WideCharToMultiByte(CP_ACP, 0, profileId, -1, profileIdA, SizeOf(profileIdA), NULL, NULL) == 0)
+            return FALSE;
+        _snprintf_s(profileArguments, _TRUNCATE, "-profile-id %s", profileIdA);
+        se.lpParameters = profileArguments;
+    }
 
-    return ShellExecuteEx(&se);
+    const BOOL restartForNamedProfile = ProfileCatalog.IsActiveProfileSelected() &&
+                                        !ProfileCatalog.IsActiveProfileLegacy();
+    ProfileCatalog.ReleaseActiveProfileLock();
+    const BOOL started = ShellExecuteEx(&se);
+    if (!started && restartForNamedProfile)
+    {
+        DWORD lockError = ERROR_SUCCESS;
+        if (!ProfileCatalog.AcquireActiveProfileLock(lockError))
+            TRACE_E("MCDRestartSalamanderAfterWelcome(): failed to restore the profile lock, error: " << lockError);
+    }
+    return started;
 }
 
 static BOOL MCDGetCurrentInstancePath(char* path, int pathSize)
@@ -554,6 +605,7 @@ BOOL MCDReadFileConfigurationInfo(const char* fileName, CFoundConfig& cfg, BOOL 
             sourceReg->Release();
         _snprintf_s(cfg.DisplayName, _TRUNCATE, LoadStr(IDS_MCD_FILEPREFIX), fileName != NULL ? fileName : "");
         strncpy_s(cfg.Version, SalamanderConfigurationVersions[0], _TRUNCATE);
+        MCDNormalizeConfigurationVersion(cfg.Version);
         return FALSE;
     }
 
@@ -589,6 +641,7 @@ BOOL MCDReadFileConfigurationInfo(const char* fileName, CFoundConfig& cfg, BOOL 
         _snprintf_s(cfg.DisplayName, _TRUNCATE, LoadStr(IDS_MCD_FILEPREFIX), fileName != NULL ? fileName : "");
     if (cfg.Version[0] == 0)
         strncpy_s(cfg.Version, SalamanderConfigurationVersions[0], _TRUNCATE);
+    MCDNormalizeConfigurationVersion(cfg.Version);
     sourceReg->Release();
     return rootIndex >= 0;
 }
@@ -803,6 +856,44 @@ BOOL MCDApplyConfigurationSelection(HWND parent, const CManageConfigsDialog& dlg
 
     const CFoundConfig& srcCfg = dlg.Configs[dlg.SelectedSourceIndex];
     const char* targetSubkey = SalamanderConfigurationRoots[0]; // Registry target is intentionally the current-version configuration root.
+
+    const CNamedProfile* selectedProfile = NULL;
+    if (dlg.ProfileSelectionEnabled)
+    {
+        if (!ProfileCatalog.FindProfileById(dlg.SelectedProfileId, selectedProfile) || selectedProfile == NULL)
+            return FALSE;
+        if (selectedProfile->IsLegacy)
+            selectedProfile = NULL;
+    }
+    if (selectedProfile != NULL)
+    {
+        std::wstring profilePath;
+        if (!ProfileCatalog.GetProfileFilePath(dlg.SelectedProfileId, profilePath))
+            return FALSE;
+        CSalamanderRegistryExAbstract* targetReg = REG_MemRegistryFactory();
+        if (targetReg == NULL)
+            return FALSE;
+        BOOL ret = MCDLoadSourceIntoTargetRegistry(parent, srcCfg, targetReg, targetSubkey, TRUE);
+        if (ret)
+        {
+            MCDApplyWelcomeTargetMetadata(targetReg, targetSubkey, dlg.CustomConfigName, dlg.CustomLanguage,
+                                          markWelcomeProcessed);
+            char clearKeyName[MAX_PATH];
+            _snprintf_s(clearKeyName, _TRUNCATE, "HKEY_CURRENT_USER\\%s", targetSubkey);
+            ret = ConfigurationStorage.ExportRegistryToWideFile(targetReg, profilePath.c_str(), clearKeyName);
+            if (ret)
+            {
+                if (!ProfileCatalog.MarkProfileInitialized(dlg.SelectedProfileId))
+                    TRACE_E("MCDApplyConfigurationSelection(): configuration was saved, but the selected profile could not be marked initialized.");
+                loadConfiguration = targetSubkey;
+            }
+            else
+                SalMessageBox(parent, LoadStr(IDS_PROFILE_CONFIG_LOAD_ERROR), LoadStr(IDS_ERRORLOADCONFIG),
+                              MB_OK | MB_ICONEXCLAMATION);
+        }
+        targetReg->Release();
+        return ret;
+    }
 
     if (dlg.StorageType == cstRegFile)
     {
@@ -2270,6 +2361,8 @@ BOOL FindLatestConfiguration(BOOL* deleteConfigurations, const char*& loadConfig
     dlg.IndexOfConfigToLoad = -1;
     dlg.StorageType = Configuration.StorageType;
     dlg.CanSaveBootstrap = ConfigurationStorage.CanSaveStorageTypeBootstrap();
+    dlg.ProfileSelectionEnabled = forceWelcomeDialog || ProfileCatalog.GetProfileCount() > 0;
+    dlg.SelectedProfileId = ProfileCatalog.GetActiveProfileId();
 
     LoadSaveToRegistryMutex.Enter();
 
@@ -2426,13 +2519,8 @@ BOOL FindLatestConfiguration(BOOL* deleteConfigurations, const char*& loadConfig
 
             CloseKeyAux(hCfgKey);
 
-            // Verze: pro Samandarin pouzit format s pomlckami
             strncpy_s(cfg.Version, SalamanderConfigurationVersions[rootIndex], _TRUNCATE);
-            if (StrIStr(cfg.Version, "Samandarin") != NULL)
-            {
-                for (char* p = cfg.Version; *p; p++)
-                    if (*p == ' ') *p = '-';
-            }
+            MCDNormalizeConfigurationVersion(cfg.Version);
 
             // Storage
             strncpy_s(cfg.StorageTypeStr, LoadStr(IDS_MCD_STORAGE_REGISTRY), _TRUNCATE);
@@ -2500,8 +2588,7 @@ BOOL FindLatestConfiguration(BOOL* deleteConfigurations, const char*& loadConfig
         cfg.RootIndex = -1;
         strncpy_s(cfg.DisplayName, LoadStr(IDS_MCD_CLEANCONFIG), _TRUNCATE);
         strncpy_s(cfg.Version, SalamanderConfigurationVersions[0], _TRUNCATE);
-        if (StrIStr(cfg.Version, "Samandarin") != NULL)
-            for (char* p = cfg.Version; *p; p++) if (*p == ' ') *p = '-';
+        MCDNormalizeConfigurationVersion(cfg.Version);
         strncpy_s(cfg.StorageTypeStr, "-", _TRUNCATE);
         const char* welcomeLanguage = Configuration.LoadedSLGName[0] != 0 ? Configuration.LoadedSLGName : Configuration.SLGName;
         strncpy_s(cfg.Language, welcomeLanguage != NULL && welcomeLanguage[0] != 0 ? welcomeLanguage : "english", _TRUNCATE);
@@ -2582,7 +2669,21 @@ BOOL FindLatestConfiguration(BOOL* deleteConfigurations, const char*& loadConfig
         return FALSE;
     }
 
-    Configuration.StorageType = dlg.StorageType;
+    if (dlg.ProfileSelectionEnabled)
+    {
+        DWORD lockError = ERROR_SUCCESS;
+        if (!ProfileCatalog.SwitchActiveProfileForStartup(dlg.SelectedProfileId, lockError))
+        {
+            SalMessageBox(NULL, LoadStr(IDS_PROFILE_LOCKED), LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
+            return FALSE;
+        }
+    }
+
+    const CNamedProfile* selectedTargetProfile = NULL;
+    const BOOL selectedNamedProfileTarget = dlg.ProfileSelectionEnabled &&
+        ProfileCatalog.FindProfileById(dlg.SelectedProfileId, selectedTargetProfile) &&
+        selectedTargetProfile != NULL && !selectedTargetProfile->IsLegacy;
+    Configuration.StorageType = selectedNamedProfileTarget ? cstRegFile : dlg.StorageType;
 
     const char* selectedLoadConfiguration = NULL;
     if (!MCDApplyConfigurationSelection(NULL, dlg, TRUE, selectedLoadConfiguration))
@@ -2594,8 +2695,10 @@ BOOL FindLatestConfiguration(BOOL* deleteConfigurations, const char*& loadConfig
     if (dlg.StorageType == cstRegFile && selectedRegFilePath != NULL && selectedRegFilePathSize > 0)
         strncpy_s(selectedRegFilePath, selectedRegFilePathSize, dlg.RegFilePath, _TRUNCATE);
 
-    BOOL bootstrapSaved = ConfigurationStorage.SaveStorageTypeBootstrap((CConfigurationStorageType)Configuration.StorageType,
-                                                                        dlg.StorageType == cstRegFile ? dlg.RegFilePath : NULL);
+    BOOL bootstrapSaved = TRUE;
+    if (!selectedNamedProfileTarget)
+        bootstrapSaved = ConfigurationStorage.SaveStorageTypeBootstrap((CConfigurationStorageType)Configuration.StorageType,
+                                                                       dlg.StorageType == cstRegFile ? dlg.RegFilePath : NULL);
     if (!bootstrapSaved && (dlg.CanSaveBootstrap || dlg.StorageType == cstRegFile))
     {
         SalMessageBox(NULL, LoadStr(IDS_CFGSTORAGE_FILEWRITEERR), LoadStr(IDS_ERRORTITLE),
@@ -2604,7 +2707,7 @@ BOOL FindLatestConfiguration(BOOL* deleteConfigurations, const char*& loadConfig
     }
 
     // Pridat file storage path do seznamu known paths
-    if (dlg.StorageType == cstRegFile && dlg.RegFilePath[0] != 0)
+    if (!selectedNamedProfileTarget && dlg.StorageType == cstRegFile && dlg.RegFilePath[0] != 0)
     {
         ConfigurationStorage.AddKnownFileStoragePath(dlg.RegFilePath);
     }

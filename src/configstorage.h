@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Expose targeted profile locking and initialization. | Protect menu imports while writing a selected profile without changing the running profile. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-07 | Declare guarded profile reads and atomic snapshot export. | Share path-safe operations between Welcome and startup configuration flows. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Add isolated named profile catalog and wide-path storage. | Keep each profile's portable configuration separate from the installation-wide bootstrap. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 
 #pragma once
@@ -62,6 +64,8 @@ public:
     BOOL GetRegFilePath(char* filePath, int filePathSize) const;
     BOOL GetRegFilePathWide(std::wstring& filePath) const;
     BOOL ExportCurrentConfigurationToWideFile(const wchar_t* filePath, const char* sourceRoot);
+    BOOL ExportRegistryToWideFile(CSalamanderRegistryExAbstract* registry, const wchar_t* filePath,
+                                  const char* clearKeyName);
     BOOL CanWriteRegFile() const;
     BOOL SetRegFilePath(const char* filePath);
     BOOL OpenConfigurationRootKey(HKEY& key, BOOL createKey);
@@ -152,13 +156,19 @@ public:
     BOOL IsAskAtStartup() const;
     BOOL IsPortable() const;
     BOOL SetActiveProfile(const GUID& id);
+    BOOL SwitchActiveProfileForStartup(const GUID& id, DWORD& error);
+    BOOL OpenProfileConfigurationForReading(const GUID& id, HANDLE& file) const;
+    BOOL OpenActiveProfileConfigurationForReading(HANDLE& file) const;
     BOOL SetDefaultProfile(const GUID& id);
     BOOL SetAskAtStartup(BOOL ask);
     BOOL CreateProfile(const wchar_t* name, BOOL copyCurrentConfiguration, const char* sourceRoot,
                        const GUID* startupSourceProfileId = NULL);
     BOOL RenameProfile(const GUID& id, const wchar_t* name);
     BOOL DeleteProfile(const GUID& id);
+    // The caller owns the returned handle and must close it after the profile operation.
+    BOOL AcquireProfileLock(const GUID& id, HANDLE& profileLock, DWORD& error);
     BOOL AcquireActiveProfileLock(DWORD& error);
+    BOOL MarkProfileInitialized(const GUID& id);
     BOOL MarkActiveProfileInitialized();
     void ReleaseActiveProfileLock();
     BOOL TryActivateRunningProfile(const struct CCommandLineParams* params, DWORD* error = NULL) const;

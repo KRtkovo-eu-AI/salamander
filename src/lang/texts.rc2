@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-07 | Add Welcome profile target labels and overwrite prompt. | Explain the selected profile destination and confirm replacement. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Add the tab-group close confirmation prompt. | Explain the bulk close and which tabs will stay open. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Add localized named-profile controls and messages. | Keep profile creation, deletion, startup choice and failures translatable. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Label group lock and project-root actions. | Make workspace navigation and bulk tab locks discoverable from context menus. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -137,6 +138,9 @@ STRINGTABLE
   IDS_PROFILE_UNKNOWN, "The requested profile does not exist. Use the profile manager to choose another profile."
   IDS_PROFILE_CONFIG_LOAD_ERROR, "The selected profile configuration could not be loaded. The original file was left unchanged."
   IDS_PROFILE_LEGACY_IMPORT_ONLY, "Legacy configuration import is not available while a named profile is active. Start the legacy configuration from the Profiles manager to use it."
+  IDS_PROFILE_WELCOME_LABEL, "Start with profile:"
+  IDS_PROFILE_CONFIG_TARGET, "The selected profile's configuration file will be used."
+  IDS_PROFILE_CONFIG_OVERWRITE, "Replace the configuration stored in the selected profile?"
 
  // main menu
  IDS_MENU_LEFT,              "&Left"

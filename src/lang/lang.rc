@@ -1,4 +1,5 @@
 ﻿// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-07 | Add profile target controls to the Welcome dialog. | Let users choose where imported configuration data is stored. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Add the compact named-profile manager dialog. | Let users choose and manage isolated configurations at startup. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Add a localized custom tab-button height field. | Let users set tab-strip height in dp beside the width controls. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Add the panel tooltip thumbnail option. | Keep the preview setting beside panel item tooltips. | | openrouter/openai/gpt-6-luna-pro |
@@ -1896,7 +1897,7 @@ BEGIN
     PUSHBUTTON      "&Exit",IDCANCEL,136,136,50,14
 END
 
-IDD_MANAGECONFIGS DIALOGEX 0, 0, 520, 320
+IDD_MANAGECONFIGS DIALOGEX 0, 0, 520, 356
 STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
 CAPTION "Welcome to %s"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
@@ -1925,17 +1926,21 @@ BEGIN
     EDITTEXT        IDC_MCD_SRC_NAME,82,224,370,14,ES_AUTOHSCROLL
     PUSHBUTTON      "Sync name",IDC_MCD_SYNC_NAME,458,224,52,14
 
-    GROUPBOX        "3. Target configuration storage",IDC_MCD_GROUP_TARGET,6,250,508,46
+    GROUPBOX        "3. Target configuration",IDC_MCD_GROUP_TARGET,6,250,508,82
+    LTEXT           "Start with profile:",IDC_MCD_PROFILE_LABEL,12,263,68,8
+    COMBOBOX        IDC_MCD_PROFILE_LIST,82,260,270,90,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      "Manage Profiles...",IDC_MCD_PROFILE_MANAGE,358,259,152,14
+    LTEXT           "The selected profile's configuration file will be used.",IDC_MCD_PROFILE_INFO,12,282,496,8
     CONTROL         "Registry",IDC_MCD_REG_RADIO,"Button",
-                    BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,12,263,42,12
-    EDITTEXT        IDC_MCD_REGISTRY_PATH,82,262,370,12,ES_AUTOHSCROLL | WS_DISABLED
+                    BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,12,299,42,12
+    EDITTEXT        IDC_MCD_REGISTRY_PATH,82,298,370,12,ES_AUTOHSCROLL | WS_DISABLED
     CONTROL         "File Storage",IDC_MCD_FILE_RADIO,"Button",
-                    BS_AUTORADIOBUTTON | WS_TABSTOP,12,280,56,12
-    EDITTEXT        IDC_MCD_FILE_PATH,82,279,370,12,ES_AUTOHSCROLL
-    PUSHBUTTON      "Browse...",IDC_MCD_FILE_BROWSE,458,278,52,14
+                    BS_AUTORADIOBUTTON | WS_TABSTOP,12,315,56,12
+    EDITTEXT        IDC_MCD_FILE_PATH,82,314,370,12,ES_AUTOHSCROLL
+    PUSHBUTTON      "Browse...",IDC_MCD_FILE_BROWSE,458,313,52,14
 
-    DEFPUSHBUTTON   "4. Save and Start",IDOK,348,300,80,14
-    PUSHBUTTON      "Cancel",IDCANCEL,434,300,80,14
+    DEFPUSHBUTTON   "4. Save and Start",IDOK,348,337,80,14
+    PUSHBUTTON      "Cancel",IDCANCEL,434,337,80,14
 END
 
 IDD_PROFILES DIALOGEX 0, 0, 282, 126
