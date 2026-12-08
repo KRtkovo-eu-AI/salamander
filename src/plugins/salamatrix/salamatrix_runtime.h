@@ -1,6 +1,7 @@
 ﻿// SPDX-FileCopyrightText: 2026 Open Salamander Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Register Salamatrix storage version 1.1. | The host persists the operation journal through the appended save method. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-07 | Advertise checkbox selection groups in the UI service. | Extension dialogs can enforce selection limits natively. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-07 | Register the extension service v1.5 contract. | The host must advertise the appended custom-configuration method. | | OpenAI GPT-6 Luna Pro |
 
@@ -878,7 +879,7 @@ public:
         Registered &= Registry.RegisterServiceOwned(SALAMATRIX_SERVICE_EVENTS, SALAMATRIX_EVENTS_VERSION_1_0, &EventService, "Salamatrix Framework", this);
         Registered &= Registry.RegisterServiceOwned(SALAMATRIX_SERVICE_EXTENSIONS, SALAMATRIX_EXTENSIONS_VERSION_1_5, &ExtensionsService, "Salamatrix Framework", this);
         Registered &= Registry.RegisterServiceOwned(SALAMATRIX_SERVICE_AI, SALAMATRIX_AI_VERSION_1_0, &AIService, "Salamatrix Framework", this);
-        Registered &= Registry.RegisterServiceOwned(SALAMATRIX_SERVICE_STORAGE, SALAMATRIX_STORAGE_VERSION_1_0, &StorageService, "Salamatrix Framework", this);
+        Registered &= Registry.RegisterServiceOwned(SALAMATRIX_SERVICE_STORAGE, SALAMATRIX_STORAGE_VERSION_1_1, &StorageService, "Salamatrix Framework", this);
 
         if (General != NULL && registerHostServices)
         {
@@ -900,7 +901,7 @@ public:
             if (HostExtensionsRegistered)
                 HostAIRegistered = General->RegisterServiceOwned(SALAMATRIX_SERVICE_AI, SALAMATRIX_AI_VERSION_1_0, &AIService, "Salamatrix Framework", this);
             if (HostAIRegistered)
-                HostStorageRegistered = General->RegisterServiceOwned(SALAMATRIX_SERVICE_STORAGE, SALAMATRIX_STORAGE_VERSION_1_0, &StorageService, "Salamatrix Framework", this);
+                HostStorageRegistered = General->RegisterServiceOwned(SALAMATRIX_SERVICE_STORAGE, SALAMATRIX_STORAGE_VERSION_1_1, &StorageService, "Salamatrix Framework", this);
 
             HostRegistered = HostUIRegistered &&
                              HostCommandsRegistered &&

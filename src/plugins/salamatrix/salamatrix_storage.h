@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Salamander Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Raise storage limits and keep the operation journal in configuration values. | Interrupted file operations must follow the active profile, and future records need room beyond 16 KB. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 
 /*
     Salamatrix Framework for Open Salamander
@@ -19,6 +21,19 @@ namespace Salamatrix
 
 #define SALAMATRIX_SERVICE_STORAGE "Salamatrix.Storage"
 #define SALAMATRIX_STORAGE_VERSION_1_0 0x00010000
+#define SALAMATRIX_STORAGE_VERSION_1_1 0x00010001
+#define SALAMATRIX_STORAGE_JOURNAL_EXTENSION "host.operation-journal"
+
+// Shared budget for every extension plus host records such as the operation
+// journal. String values stay inside one configuration value; the journal is
+// spread across SJ.* values so a long recovery log does not become one blob.
+enum
+{
+    SALAMATRIX_STORAGE_MAX_ENTRIES = 16384,
+    SALAMATRIX_STORAGE_MAX_EXTENSION_ID = 255,
+    SALAMATRIX_STORAGE_MAX_KEY = 511,
+    SALAMATRIX_STORAGE_MAX_STRING = 1024 * 1024
+};
 
         enum StorageValueType
         {
@@ -94,6 +109,19 @@ namespace Salamatrix
 
         protected:
             virtual ~IStorageService() {}
+
+        public:
+            // Writes the current values into the configuration key that owns
+            // this service. Appended after the original methods, including the
+            // destructor slot, so older callers keep the same vtable prefix.
+            virtual BOOL WINAPI SaveConfiguration(
+                HKEY regKey,
+                CSalamanderRegistryAbstract* registry)
+            {
+                UNREFERENCED_PARAMETER(regKey);
+                UNREFERENCED_PARAMETER(registry);
+                return FALSE;
+            }
         };
 
         class StorageService : public IStorageService
@@ -101,10 +129,10 @@ namespace Salamatrix
         private:
             enum
             {
-                MaxEntries = 1024,
-                MaxExtensionIdLength = 127,
-                MaxKeyLength = 255,
-                MaxStringLength = 16384,
+                MaxEntries = SALAMATRIX_STORAGE_MAX_ENTRIES,
+                MaxExtensionIdLength = SALAMATRIX_STORAGE_MAX_EXTENSION_ID,
+                MaxKeyLength = SALAMATRIX_STORAGE_MAX_KEY,
+                MaxStringLength = SALAMATRIX_STORAGE_MAX_STRING,
                 BlobMagic = 0x53584d53, // "SMXS"
                 BlobVersion = 1
             };
@@ -463,7 +491,227 @@ namespace Salamatrix
                 return TRUE;
             }
 
-            BOOL SaveBlob(BYTE** data, DWORD* dataSize) const
+            static BOOL IsJournalExtension(const char* extensionId)
+            {
+                return extensionId != NULL &&
+                       _stricmp(extensionId, SALAMATRIX_STORAGE_JOURNAL_EXTENSION) == 0;
+            }
+
+            static BOOL IsJournalEntry(const Entry* entry)
+            {
+                return entry != NULL && IsJournalExtension(entry->ExtensionId);
+            }
+
+            static void JournalValueName(const char* key, char* name, int nameSize)
+            {
+                if (name != NULL && nameSize > 0)
+                    name[0] = 0;
+                if (name == NULL || nameSize < 4 || key == NULL)
+                    return;
+                strcpy_s(name, nameSize, "SJ.");
+                strcat_s(name, nameSize, key);
+            }
+
+            BOOL ReadRegistryBytes(
+                HKEY regKey,
+                CSalamanderRegistryAbstract* registry,
+                const char* name,
+                BYTE** data,
+                DWORD* dataSize) const
+            {
+                if (data != NULL)
+                    *data = NULL;
+                if (dataSize != NULL)
+                    *dataSize = 0;
+                DWORD size = 0;
+                if (registry == NULL || name == NULL ||
+                    !registry->GetSize(regKey, name, REG_BINARY, size) ||
+                    size == 0)
+                {
+                    return FALSE;
+                }
+                BYTE* bytes = static_cast<BYTE*>(malloc(size));
+                if (bytes == NULL)
+                    return FALSE;
+                if (!registry->GetValue(regKey, name, REG_BINARY, bytes, size))
+                {
+                    free(bytes);
+                    return FALSE;
+                }
+                if (data != NULL)
+                    *data = bytes;
+                else
+                    free(bytes);
+                if (dataSize != NULL)
+                    *dataSize = size;
+                return data != NULL;
+            }
+
+            // Journal chunks are configuration values owned by this service.
+            // They stay out of the shared Storage blob so each value remains
+            // within the string limit instead of one unbounded blob.
+            void LoadJournalValues(
+                HKEY regKey,
+                CSalamanderRegistryAbstract* registry)
+            {
+                BYTE* indexBytes = NULL;
+                DWORD indexSize = 0;
+                if (!ReadRegistryBytes(regKey, registry, "SJ.index", &indexBytes, &indexSize))
+                    return;
+                const char* cursor = reinterpret_cast<const char*>(indexBytes);
+                const char* end = cursor + indexSize;
+                while (cursor < end)
+                {
+                    const char* lineEnd = cursor;
+                    while (lineEnd < end && *lineEnd != '\n' && *lineEnd != 0)
+                        ++lineEnd;
+                    const size_t keyLength = static_cast<size_t>(lineEnd - cursor);
+                    if (keyLength > 0 && keyLength <= MaxKeyLength)
+                    {
+                        char key[MaxKeyLength + 1];
+                        memcpy(key, cursor, keyLength);
+                        key[keyLength] = 0;
+                        char valueName[MaxKeyLength + 8];
+                        JournalValueName(key, valueName, sizeof(valueName));
+                        BYTE* valueBytes = NULL;
+                        DWORD valueSize = 0;
+                        if (IsValidKey(key) &&
+                            FindEntry(SALAMATRIX_STORAGE_JOURNAL_EXTENSION, key) == NULL &&
+                            ReadRegistryBytes(regKey, registry, valueName, &valueBytes, &valueSize) &&
+                            valueSize <= MaxStringLength &&
+                            memchr(valueBytes, 0, valueSize) == NULL)
+                        {
+                            Entry* entry = FindOrCreateEntry(
+                                SALAMATRIX_STORAGE_JOURNAL_EXTENSION, key);
+                            if (entry != NULL)
+                            {
+                                char* copy = static_cast<char*>(malloc(valueSize + 1));
+                                if (copy != NULL)
+                                {
+                                    memcpy(copy, valueBytes, valueSize);
+                                    copy[valueSize] = 0;
+                                    ClearEntryValue(entry);
+                                    entry->StringValue = copy;
+                                    entry->Type = StorageValueString;
+                                }
+                            }
+                        }
+                        free(valueBytes);
+                    }
+                    cursor = lineEnd < end ? lineEnd + 1 : end;
+                }
+                free(indexBytes);
+            }
+
+            BOOL SaveJournalValues(
+                HKEY regKey,
+                CSalamanderRegistryAbstract* registry) const
+            {
+                BYTE* previousIndex = NULL;
+                DWORD previousIndexSize = 0;
+                ReadRegistryBytes(regKey, registry, "SJ.index", &previousIndex, &previousIndexSize);
+
+                size_t indexBytes = 0;
+                for (int index = 0; index < EntryCount; ++index)
+                {
+                    if (!IsJournalEntry(Entries[index]) ||
+                        Entries[index]->Type != StorageValueString ||
+                        Entries[index]->StringValue == NULL)
+                    {
+                        continue;
+                    }
+                    indexBytes += strlen(Entries[index]->Key) + 1;
+                }
+
+                char* indexText = NULL;
+                if (indexBytes > 0)
+                {
+                    indexText = static_cast<char*>(malloc(indexBytes));
+                    if (indexText == NULL)
+                    {
+                        free(previousIndex);
+                        return FALSE;
+                    }
+                    char* cursor = indexText;
+                    for (int index = 0; index < EntryCount; ++index)
+                    {
+                        if (!IsJournalEntry(Entries[index]) ||
+                            Entries[index]->Type != StorageValueString ||
+                            Entries[index]->StringValue == NULL)
+                        {
+                            continue;
+                        }
+                        const size_t keyLength = strlen(Entries[index]->Key);
+                        memcpy(cursor, Entries[index]->Key, keyLength);
+                        cursor += keyLength;
+                        *cursor++ = '\n';
+                        char valueName[MaxKeyLength + 8];
+                        JournalValueName(Entries[index]->Key, valueName, sizeof(valueName));
+                        if (!registry->SetValue(
+                                regKey,
+                                valueName,
+                                REG_BINARY,
+                                Entries[index]->StringValue,
+                                static_cast<DWORD>(strlen(Entries[index]->StringValue))))
+                        {
+                            free(indexText);
+                            free(previousIndex);
+                            return FALSE;
+                        }
+                    }
+                }
+
+                BOOL saved = TRUE;
+                if (indexText != NULL)
+                {
+                    saved = registry->SetValue(
+                        regKey,
+                        "SJ.index",
+                        REG_BINARY,
+                        indexText,
+                        static_cast<DWORD>(indexBytes));
+                }
+                else if (previousIndex != NULL)
+                {
+                    registry->DeleteValue(regKey, "SJ.index");
+                }
+
+                if (previousIndex != NULL)
+                {
+                    const char* cursor = reinterpret_cast<const char*>(previousIndex);
+                    const char* end = cursor + previousIndexSize;
+                    while (cursor < end)
+                    {
+                        const char* lineEnd = cursor;
+                        while (lineEnd < end && *lineEnd != '\n' && *lineEnd != 0)
+                            ++lineEnd;
+                        const size_t keyLength = static_cast<size_t>(lineEnd - cursor);
+                        if (keyLength > 0 && keyLength <= MaxKeyLength)
+                        {
+                            char key[MaxKeyLength + 1];
+                            memcpy(key, cursor, keyLength);
+                            key[keyLength] = 0;
+                            if (FindEntry(SALAMATRIX_STORAGE_JOURNAL_EXTENSION, key) == NULL)
+                            {
+                                char valueName[MaxKeyLength + 8];
+                                JournalValueName(key, valueName, sizeof(valueName));
+                                registry->DeleteValue(regKey, valueName);
+                            }
+                        }
+                        cursor = lineEnd < end ? lineEnd + 1 : end;
+                    }
+                }
+
+                free(indexText);
+                free(previousIndex);
+                return saved;
+            }
+
+            BOOL SaveBlobList(
+                Entry* const* list,
+                int count,
+                BYTE** data,
+                DWORD* dataSize) const
             {
                 if (data == NULL || dataSize == NULL)
                     return FALSE;
@@ -471,9 +719,9 @@ namespace Salamatrix
                 *dataSize = 0;
 
                 size_t totalSize = sizeof(BlobHeader);
-                for (int index = 0; index < EntryCount; ++index)
+                for (int index = 0; index < count; ++index)
                 {
-                    const Entry* entry = Entries[index];
+                    const Entry* entry = list[index];
                     totalSize += sizeof(BlobEntry);
                     totalSize += strlen(entry->ExtensionId);
                     totalSize += strlen(entry->Key);
@@ -495,13 +743,13 @@ namespace Salamatrix
                 BlobHeader header;
                 header.Magic = BlobMagic;
                 header.Version = BlobVersion;
-                header.EntryCount = static_cast<DWORD>(EntryCount);
+                header.EntryCount = static_cast<DWORD>(count);
                 memcpy(current, &header, sizeof(header));
                 current += sizeof(header);
 
-                for (int index = 0; index < EntryCount; ++index)
+                for (int index = 0; index < count; ++index)
                 {
-                    const Entry* entry = Entries[index];
+                    const Entry* entry = list[index];
                     BlobEntry serialized;
                     serialized.ExtensionIdLength =
                         static_cast<WORD>(strlen(entry->ExtensionId));
@@ -580,12 +828,12 @@ namespace Salamatrix
 
             virtual DWORD WINAPI GetVersion() const
             {
-                return SALAMATRIX_STORAGE_VERSION_1_0;
+                return SALAMATRIX_STORAGE_VERSION_1_1;
             }
 
             const char* GetApiSchema() const
             {
-                return "{\"methods\":[\"get\",\"set\",\"remove\",\"clear\",\"keys\"],\"valueTypes\":[\"string\",\"integer\",\"boolean\"]}";
+                return "{\"methods\":[\"get\",\"set\",\"remove\",\"clear\",\"keys\"],\"valueTypes\":[\"string\",\"integer\",\"boolean\"],\"limits\":{\"entries\":16384,\"stringBytes\":1048576,\"keyBytes\":511,\"extensionIdBytes\":255}}";
             }
 
             virtual StorageValueType WINAPI GetValueType(
@@ -865,30 +1113,30 @@ namespace Salamatrix
                 Modified = FALSE;
 
                 DWORD dataSize = 0;
-                if (!registry->GetSize(
-                        regKey, "Storage", REG_BINARY, dataSize))
+                if (registry->GetSize(regKey, "Storage", REG_BINARY, dataSize) &&
+                    dataSize > 0)
                 {
-                    return TRUE;
+                    BYTE* data = static_cast<BYTE*>(malloc(dataSize));
+                    if (data == NULL)
+                        return FALSE;
+                    BOOL loaded =
+                        registry->GetValue(
+                            regKey,
+                            "Storage",
+                            REG_BINARY,
+                            data,
+                            dataSize) &&
+                        LoadBlob(data, dataSize);
+                    free(data);
+                    if (!loaded)
+                        return FALSE;
                 }
-                if (dataSize == 0)
-                    return TRUE;
-
-                BYTE* data = static_cast<BYTE*>(malloc(dataSize));
-                if (data == NULL)
-                    return FALSE;
-                BOOL loaded =
-                    registry->GetValue(
-                        regKey,
-                        "Storage",
-                        REG_BINARY,
-                        data,
-                        dataSize) &&
-                    LoadBlob(data, dataSize);
-                free(data);
-                return loaded;
+                LoadJournalValues(regKey, registry);
+                Modified = FALSE;
+                return TRUE;
             }
 
-            BOOL SaveConfiguration(
+            virtual BOOL WINAPI SaveConfiguration(
                 HKEY regKey,
                 CSalamanderRegistryAbstract* registry)
             {
@@ -898,27 +1146,56 @@ namespace Salamatrix
                 if (!Modified)
                     return TRUE;
 
-                if (EntryCount == 0)
+                int regularCount = 0;
+                for (int index = 0; index < EntryCount; ++index)
                 {
-                    registry->DeleteValue(regKey, "Storage");
-                    Modified = FALSE;
-                    return TRUE;
+                    if (!IsJournalEntry(Entries[index]))
+                        ++regularCount;
                 }
 
-                BYTE* data = NULL;
-                DWORD dataSize = 0;
-                if (!SaveBlob(&data, &dataSize))
+                Entry** regular = NULL;
+                if (regularCount > 0)
+                {
+                    regular = static_cast<Entry**>(malloc(sizeof(Entry*) * regularCount));
+                    if (regular == NULL)
+                        return FALSE;
+                    int cursor = 0;
+                    for (int index = 0; index < EntryCount; ++index)
+                    {
+                        if (!IsJournalEntry(Entries[index]))
+                            regular[cursor++] = Entries[index];
+                    }
+                }
+
+                BOOL saved = TRUE;
+                if (regularCount == 0)
+                {
+                    DWORD existing = 0;
+                    if (registry->GetSize(regKey, "Storage", REG_BINARY, existing))
+                        registry->DeleteValue(regKey, "Storage");
+                }
+                else
+                {
+                    BYTE* data = NULL;
+                    DWORD dataSize = 0;
+                    if (!SaveBlobList(regular, regularCount, &data, &dataSize))
+                    {
+                        free(regular);
+                        return FALSE;
+                    }
+                    saved = registry->SetValue(
+                        regKey,
+                        "Storage",
+                        REG_BINARY,
+                        data,
+                        dataSize);
+                    free(data);
+                }
+                free(regular);
+                if (!saved || !SaveJournalValues(regKey, registry))
                     return FALSE;
-                BOOL saved = registry->SetValue(
-                    regKey,
-                    "Storage",
-                    REG_BINARY,
-                    data,
-                    dataSize);
-                free(data);
-                if (saved)
-                    Modified = FALSE;
-                return saved;
+                Modified = FALSE;
+                return TRUE;
             }
         };
 

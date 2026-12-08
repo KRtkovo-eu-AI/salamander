@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Keep extension settings that do not fit the edit field. | A longer stored string must survive OK instead of being replaced by an empty field. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-07 | Route extension Configuration buttons to package handlers. | Extensions can render dynamic settings with the Salamatrix UI framework. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-05 | Transfer the custom tab-button height setting. | Apply the configured bar height immediately and keep empty values at the native default. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-04 | Enable tooltip thumbnails only with panel tooltips. | Keep the child preference unavailable while its parent feature is off. | | openrouter/openai/gpt-6-luna-pro |
@@ -378,6 +379,7 @@ struct CExtensionSettingsControl
 {
     Salamatrix::Extensions::ExtensionSettingInfo Setting;
     Salamatrix::UI::IControl* Control;
+    BOOL KeepStoredValue;
 };
 
 BOOL ConfigureManifestExtensionSettings(
@@ -426,6 +428,7 @@ BOOL ConfigureManifestExtensionSettings(
     {
         CExtensionSettingsControl entry;
         entry.Control = NULL;
+        entry.KeepStoredValue = FALSE;
         entry.Setting = settings[index];
 
         const char* label = entry.Setting.Label[0] != 0
@@ -501,9 +504,18 @@ BOOL ConfigureManifestExtensionSettings(
                          extension.Descriptor.Id, entry.Setting.Key) ==
                      Salamatrix::Storage::StorageValueString)
             {
+                int required = 0;
                 storage->GetString(
                     extension.Descriptor.Id, entry.Setting.Key,
-                    &value[0], static_cast<int>(value.size()), NULL);
+                    NULL, 0, &required);
+                if (required > static_cast<int>(value.size()))
+                    entry.KeepStoredValue = TRUE;
+                else if (required > 1)
+                {
+                    storage->GetString(
+                        extension.Descriptor.Id, entry.Setting.Key,
+                        &value[0], static_cast<int>(value.size()), NULL);
+                }
             }
             controlOptions.Text = &value[0];
             controlOptions.Multiline = entry.Setting.Multiline;
@@ -593,6 +605,8 @@ BOOL ConfigureManifestExtensionSettings(
                 saved = storage->SetInteger(
                     extension.Descriptor.Id, entry.Setting.Key, integerValue);
             }
+            else if (entry.KeepStoredValue && value[0] == 0)
+                saved = TRUE;
             else
             {
                 saved = storage->SetString(

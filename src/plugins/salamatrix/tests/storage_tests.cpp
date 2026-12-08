@@ -1,11 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Open Salamander Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-08 | Cover the larger storage values and journal configuration records. | Recovery metadata must round-trip outside the shared blob. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
 #include <cstdio>
 #include <cstring>
+#include <map>
+#include <string>
 #include <vector>
 
 #include "../salamatrix_storage.h"
@@ -15,7 +19,7 @@ namespace
     class FakeRegistry : public CSalamanderRegistryAbstract
     {
     public:
-        std::vector<BYTE> Blob;
+        std::map<std::string, std::vector<BYTE>> Values;
         int WriteCount;
 
         FakeRegistry()
@@ -23,10 +27,15 @@ namespace
         {
         }
 
+        std::vector<BYTE>& StorageBlob()
+        {
+            return Values["Storage"];
+        }
+
         virtual BOOL WINAPI ClearKey(HKEY key)
         {
             UNREFERENCED_PARAMETER(key);
-            Blob.clear();
+            Values.clear();
             return TRUE;
         }
 
@@ -72,15 +81,16 @@ namespace
             DWORD bufferSize)
         {
             UNREFERENCED_PARAMETER(key);
-            if (strcmp(name, "Storage") != 0 ||
-                type != REG_BINARY ||
-                Blob.empty() ||
+            const std::map<std::string, std::vector<BYTE>>::const_iterator found = Values.find(name);
+            if (type != REG_BINARY ||
+                found == Values.end() ||
+                found->second.empty() ||
                 buffer == NULL ||
-                bufferSize < Blob.size())
+                bufferSize < found->second.size())
             {
                 return FALSE;
             }
-            memcpy(buffer, &Blob[0], Blob.size());
+            memcpy(buffer, &found->second[0], found->second.size());
             return TRUE;
         }
 
@@ -92,15 +102,14 @@ namespace
             DWORD dataSize)
         {
             UNREFERENCED_PARAMETER(key);
-            if (strcmp(name, "Storage") != 0 ||
-                type != REG_BINARY ||
+            if (type != REG_BINARY ||
                 data == NULL ||
                 dataSize == 0)
             {
                 return FALSE;
             }
             const BYTE* bytes = static_cast<const BYTE*>(data);
-            Blob.assign(bytes, bytes + dataSize);
+            Values[name].assign(bytes, bytes + dataSize);
             ++WriteCount;
             return TRUE;
         }
@@ -108,9 +117,8 @@ namespace
         virtual BOOL WINAPI DeleteValue(HKEY key, const char* name)
         {
             UNREFERENCED_PARAMETER(key);
-            if (strcmp(name, "Storage") != 0)
+            if (Values.erase(name) == 0)
                 return FALSE;
-            Blob.clear();
             ++WriteCount;
             return TRUE;
         }
@@ -122,14 +130,15 @@ namespace
             DWORD& bufferSize)
         {
             UNREFERENCED_PARAMETER(key);
-            if (strcmp(name, "Storage") != 0 ||
-                type != REG_BINARY ||
-                Blob.empty())
+            const std::map<std::string, std::vector<BYTE>>::const_iterator found = Values.find(name);
+            if (type != REG_BINARY ||
+                found == Values.end() ||
+                found->second.empty())
             {
                 bufferSize = 0;
                 return FALSE;
             }
-            bufferSize = static_cast<DWORD>(Blob.size());
+            bufferSize = static_cast<DWORD>(found->second.size());
             return TRUE;
         }
     };
@@ -207,7 +216,7 @@ namespace
     void TestValidationAndMutation()
     {
         Salamatrix::Storage::StorageService storage;
-        std::vector<char> oversized(16386, 'x');
+        std::vector<char> oversized(Salamatrix::Storage::SALAMATRIX_STORAGE_MAX_STRING + 2, 'x');
         oversized.back() = 0;
 
         Check(
@@ -292,7 +301,7 @@ namespace
         saved.SetBoolean("Other.Extension", "flag", TRUE);
         Check(
             saved.SaveConfiguration(root, &registry) != FALSE &&
-                !registry.Blob.empty() &&
+                !registry.StorageBlob().empty() &&
                 registry.WriteCount == 1,
             "serialize configuration blob");
 
@@ -326,11 +335,51 @@ namespace
                 registry.WriteCount == writesBefore,
             "unchanged loaded storage does not rewrite configuration");
 
-        registry.Blob[0] ^= 0xff;
+        registry.StorageBlob()[0] ^= 0xff;
         Salamatrix::Storage::StorageService corrupted;
         Check(
             corrupted.LoadConfiguration(root, &registry) == FALSE,
             "reject corrupt blob magic");
+    }
+
+    void TestExpandedValuesAndJournal()
+    {
+        const HKEY root = reinterpret_cast<HKEY>(1);
+        FakeRegistry registry;
+        Salamatrix::Storage::StorageService saved;
+        const std::string longText(20000, 'q');
+
+        Check(
+            saved.SetString("Round.Trip", "long", longText.c_str()) != FALSE,
+            "accept a string above the old 16 KB limit");
+        Check(
+            saved.SetString(
+                SALAMATRIX_STORAGE_JOURNAL_EXTENSION,
+                "c00000",
+                "v2\tformat\t\t\n") != FALSE,
+            "store an operation-journal chunk");
+        Check(
+            saved.SaveConfiguration(root, &registry) != FALSE &&
+                registry.Values.find("SJ.index") != registry.Values.end() &&
+                registry.Values.find("SJ.c00000") != registry.Values.end(),
+            "journal chunk is saved beside the shared blob");
+
+        Salamatrix::Storage::StorageService loaded;
+        std::vector<char> text(longText.size() + 1, '\0');
+        char chunk[64];
+        Check(
+            loaded.LoadConfiguration(root, &registry) != FALSE &&
+                loaded.GetString(
+                    "Round.Trip", "long", &text[0], static_cast<int>(text.size()), NULL) != FALSE &&
+                strcmp(&text[0], longText.c_str()) == 0 &&
+                loaded.GetString(
+                    SALAMATRIX_STORAGE_JOURNAL_EXTENSION,
+                    "c00000",
+                    chunk,
+                    sizeof(chunk),
+                    NULL) != FALSE &&
+                strcmp(chunk, "v2\tformat\t\t\n") == 0,
+            "reload the long value and the journal chunk");
     }
 } // namespace
 
@@ -340,6 +389,7 @@ int main()
     TestValidationAndMutation();
     TestKeyEnumeration();
     TestConfigurationRoundTrip();
+    TestExpandedValuesAndJournal();
 
     if (Failures != 0)
     {
