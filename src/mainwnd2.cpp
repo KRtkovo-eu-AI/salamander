@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Share generated configuration-name detection. | Manage Configurations must recognize the same Open Samandarin names as Welcome. | | Grok 4.7 |
 // | 2026-12-08 | Normalize Samandarin configuration-version labels. | Match the shipped version syntax while preserving official legacy labels. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-08 | Apply configuration imports to the selected profile ID. | Keep Manage Configurations and Welcome profile targets on the same isolated save path. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Reconcile startup state with the Welcome profile target. | Existing installs can show Welcome without an explicit first-run request. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
@@ -83,7 +84,6 @@ extern const char* SalamanderConfigurationVersions[SALCFG_ROOTS_COUNT];
 Salamatrix::Extensions::IExtensionsService* QueryExtensionService();
 
 static const char* DetectProductName(const char* root);
-static BOOL MCDIsGeneratedConfigDisplayName(const char* root, const char* version, const char* displayName);
 static BOOL MCDGetCurrentInstancePath(char* path, int pathSize);
 
 static void SaveInstalledPluginVersionsToBootstrap()
@@ -2284,7 +2284,7 @@ static void MCDTrimTrailingSpaces(char* text)
         *--end = 0;
 }
 
-static BOOL MCDIsGeneratedConfigDisplayName(const char* root, const char* version, const char* displayName)
+BOOL MCDIsGeneratedConfigDisplayName(const char* root, const char* version, const char* displayName)
 {
     if (root == NULL || version == NULL || displayName == NULL || displayName[0] == 0)
         return FALSE;

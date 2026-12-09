@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Recognize generated Open Samandarin names that include a platform. | Sync name stayed hidden for 0.16 rows labeled Open Samandarin 0.16 (x64). | | Grok 4.7 |
 // | 2026-12-08 | Tighten the profile and storage target layout. | Remove unused vertical space between the profile selector and storage choices. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-08 | Enable profile targets in Manage Configurations. | Keep imports selected in the menu dialog scoped to the chosen profile. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Choose and validate a profile target in Welcome. | Let configuration import initialize the requested profile instead of the global store. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
@@ -2272,6 +2273,41 @@ static void MCDNormalizeGeneratedNameText(char* text)
         *--end = 0;
 }
 
+static void MCDStripGeneratedPlatformSuffix(char* text)
+{
+    if (text == NULL)
+        return;
+    size_t length = strlen(text);
+    const char* suffixes[] = {" (x64)", " (x86)"};
+    for (int i = 0; i < SizeOf(suffixes); i++)
+    {
+        size_t suffixLength = strlen(suffixes[i]);
+        if (length > suffixLength && _stricmp(text + length - suffixLength, suffixes[i]) == 0)
+        {
+            text[length - suffixLength] = 0;
+            return;
+        }
+    }
+}
+
+// "0.1" is a prefix of "0.16" and "0.15" is a prefix of "0.15.1".
+// Only a finished version token counts as the generated name.
+static BOOL MCDVersionContainsWholeToken(const char* version, const char* token)
+{
+    if (version == NULL || token == NULL || token[0] == 0)
+        return FALSE;
+    size_t tokenLength = strlen(token);
+    const char* found = StrIStr(version, token);
+    while (found != NULL)
+    {
+        char next = found[tokenLength];
+        if (next != '.' && (next < '0' || next > '9'))
+            return TRUE;
+        found = StrIStr(found + 1, token);
+    }
+    return FALSE;
+}
+
 static BOOL MCDLooksLikeGeneratedConfigName(const CFoundConfig& cfg)
 {
     if (cfg.DisplayName[0] == 0 || cfg.Version[0] == 0)
@@ -2280,13 +2316,16 @@ static BOOL MCDLooksLikeGeneratedConfigName(const CFoundConfig& cfg)
     char name[256];
     strncpy_s(name, cfg.DisplayName, _TRUNCATE);
     MCDNormalizeGeneratedNameText(name);
+    MCDStripGeneratedPlatformSuffix(name);
 
     char version[64];
     strncpy_s(version, cfg.Version, _TRUNCATE);
     MCDNormalizeGeneratedNameText(version);
 
-    if (_strnicmp(name, "Open Samandarin ", 16) == 0)
-        return StrIStr(version, name + 16) != NULL;
+    const char openSamandarinPrefix[] = "Open Samandarin ";
+    const size_t openSamandarinPrefixLength = sizeof(openSamandarinPrefix) - 1;
+    if (_strnicmp(name, openSamandarinPrefix, openSamandarinPrefixLength) == 0)
+        return MCDVersionContainsWholeToken(version, name + openSamandarinPrefixLength);
     return (_strnicmp(name, "Open Salamander ", 16) == 0 ||
             _strnicmp(name, "Altap Salamander ", 16) == 0 ||
             _strnicmp(name, "Servant Salamander ", 18) == 0) &&

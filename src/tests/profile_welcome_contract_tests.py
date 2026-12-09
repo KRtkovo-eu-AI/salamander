@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-09 | Keep Sync name visible for generated Open Samandarin names. | A platform suffix such as (x64) must not hide the button for version 0.16. | | Grok 4.7 |
 # | 2026-12-08 | Require profile ids to be rebuilt from allow-listed characters. | Keep catalog bytes from flowing back into profile paths. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | Grok 4.7 |
 # | 2026-12-08 | Cover profile-aware window title labels. | Hide only a sole Default profile while keeping multiple and custom profiles distinguishable. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-08 | Check canonical version labels and compact target spacing. | Catch casing, separator and historical-label regressions in the configuration dialog. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
@@ -207,6 +208,24 @@ def main() -> None:
     manage_import = region(main_window3, "case CM_IMPORTCONFIG:", "case CM_MANAGEPROFILES:")
     assert "dlg.ProfileSelectionEnabled = ProfileCatalog.GetProfileCount() > 0;" in manage_import
     assert manage_import.count("MCDNormalizeConfigurationVersion(cfg.Version)") == 2
+    assert "cfg.IsGeneratedName = MCDIsGeneratedConfigDisplayName(" in manage_import
+
+    generated_name = region(
+        dialogs,
+        "static BOOL MCDLooksLikeGeneratedConfigName(",
+        "void CManageConfigsDialog::UpdateSyncNameButton()",
+    )
+    assert "MCDStripGeneratedPlatformSuffix(name)" in generated_name
+    assert 'const char openSamandarinPrefix[] = "Open Samandarin ";' in generated_name
+    assert "MCDVersionContainsWholeToken(version, name + openSamandarinPrefixLength)" in generated_name
+    assert "StrIStr(version, name + 16)" not in generated_name
+    platform_strip = region(
+        dialogs,
+        "static void MCDStripGeneratedPlatformSuffix(",
+        "static BOOL MCDVersionContainsWholeToken(",
+    )
+    assert '" (x64)"' in platform_strip
+    assert '" (x86)"' in platform_strip
     assert "AcquireProfileLock(dlg.SelectedProfileId, targetProfileLock, lockError)" in manage_import
     assert "!ProfileCatalog.FindProfileById(dlg.SelectedProfileId, selectedProfile)" in manage_import
     assert '"-profile-id %s"' in manage_import

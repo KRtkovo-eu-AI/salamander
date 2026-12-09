@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Share generated configuration-name detection. | Manage Configurations must use the same name check as Welcome. | | Grok 4.7 |
 // | 2026-12-08 | Report when a file progress dialog finishes. | A caller on the main thread can wait without losing window messages. | | Grok 4.7 |
 // | 2026-12-08 | Declare the canonical configuration-version formatter. | Keep Samandarin labels consistent across configuration sources. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-08 | Share the profile target selector with Manage Configurations. | Let menu-based imports target and restart into a named profile. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
@@ -1556,6 +1557,7 @@ protected:
 BOOL MCDApplyConfigurationSelection(HWND parent, const CManageConfigsDialog& dlg, BOOL markWelcomeProcessed, const char*& loadConfiguration);
 BOOL MCDReadFileConfigurationInfo(const char* fileName, CFoundConfig& cfg, BOOL showErrors = FALSE);
 void MCDNormalizeConfigurationVersion(char* version);
+BOOL MCDIsGeneratedConfigDisplayName(const char* root, const char* version, const char* displayName);
 
 class CProfilesDialog : public CCommonDialog
 {

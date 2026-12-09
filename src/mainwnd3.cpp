@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Mark generated names while scanning Manage Configurations. | Sync name was hidden for Open Samandarin 0.16 (x64) because that scan left the flag unset. | | Grok 4.7 |
 // | 2026-12-08 | Normalize imported-configuration version labels. | Display Samandarin versions in their canonical form without changing historic releases. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-08 | Target Manage Configurations imports at the selected profile. | Keep profile saves and restart selection aligned without rewriting global storage. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Route the left group-icon button to its member menu. | Match the new group-chip menu affordance. | | openrouter/openai/gpt-6-luna-pro |
@@ -8403,6 +8404,7 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
                             strncpy_s(cfg.DisplayName, customName, _TRUNCATE);
                         else
                             FormatConfigDisplayName(root, SalamanderConfigurationVersions[rootIndex], cfg.DisplayName, _countof(cfg.DisplayName));
+                        cfg.IsGeneratedName = MCDIsGeneratedConfigDisplayName(root, SalamanderConfigurationVersions[rootIndex], cfg.DisplayName);
                         strncpy_s(cfg.Version, SalamanderConfigurationVersions[rootIndex], _TRUNCATE);
                         MCDNormalizeConfigurationVersion(cfg.Version);
                         strncpy_s(cfg.StorageTypeStr, LoadStr(IDS_MCD_STORAGE_REGISTRY), _TRUNCATE);
