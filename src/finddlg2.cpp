@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Guard Find result drags against combase faults. | OLE drag uses the same dispatcher that crashed a panel file drag. |  | Grok 4.7 |
 // | 2026-11-12 | Preserve protected listed identity when hiding duplicates. | Do not merge a replaced or unidentified paged result by name. | #731 | GPT-6.1 Terra |
 // | 2026-11-11 | Preserve protected provenance when hiding Find duplicates. | Do not merge distinct identities based only on pathname. | #731 | GPT-6.1 Terra |
 // | 2026-11-11 | Display each incomplete Find reason without losing its origin. | Keep bounded logs and carried results truthful. | #731 | GPT-6.1 Terra |
@@ -1503,9 +1504,9 @@ void CFindDialog::OnDrag(BOOL rightMouseButton)
     }
 
     DWORD dwEffect;
-    HRESULT hr = DoDragDrop(dataObject, dropSource,
-                            DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK,
-                            &dwEffect);
+    HRESULT hr = GuardedDoDragDrop(dataObject, dropSource,
+                                   DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK,
+                                   &dwEffect);
 
     if (hr == DRAGDROP_S_DROP)
     {

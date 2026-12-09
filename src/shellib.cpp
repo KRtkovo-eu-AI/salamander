@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Contain combase faults raised by OLE drag-and-drop. | OXIDEntry::PostCall crashed when a cross-apartment OXID had no apartment pointer. |  | Grok 4.7 |
 // | 2026-11-10 | Keep staged clipboard sources alive for async pastes. | A queued copy must retain its source temp directory if clipboard contents change. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
 // | 2026-11-05 | Survive faulty shell extension SEH in background/New menus. | Right-click empty panel space must not terminate on a bad extension. | https://github.com/KRtkovo-eu-AI/salamander/issues/773 | Composer |
 
@@ -2080,6 +2081,20 @@ BOOL GetShellFolder(const char* dir, IShellFolder*& shellFolderObj, LPITEMIDLIST
 //
 // CreateIDataObject
 //
+
+HRESULT GuardedDoDragDrop(IDataObject* dataObject, IDropSource* dropSource,
+                          DWORD allowedEffects, DWORD* effect)
+{
+    __try
+    {
+        return DoDragDrop(dataObject, dropSource, allowedEffects, effect);
+    }
+    __except (SHELL_EXTENSION_EXCEPTION_FILTER)
+    {
+        SHLExceptionHasOccured++;
+        return E_UNEXPECTED;
+    }
+}
 
 IDataObject* CreateIDataObjectForPaths(HWND owner, const std::vector<std::wstring>& paths)
 {

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Samandarin Contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-09 | Compile the guarded panel drag entry in the getter fixture. | A combase fault during drag must be caught by the production helper. |  | Grok 4.7 |
 # | 2026-11-25 | Keep protected Branch copy extraction beside PictView admission. | The getter fixture still builds the current copy route and viewer policy. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 # | 2026-11-20 | Admit bundled PictView in Branch View. | Preserve panel image identity and existing viewer restrictions. |  | gpt-6.2-sol |
 # | 2026-11-11 | Extract the Branch View copy route with current boundaries. | Keep deletion setup out and include the target path state. | #731 | GPT-6.1 Sol |
@@ -96,6 +97,7 @@ def main():
         "DROP_RECEIVE": block(block(shell,"const char* GetCurrentDir("),"    if (panel->IsBranchView())"),
         "DROP_CLIP_RECEIVE": block(block(shell,"const char* GetCurrentDirClipboard("),"    if (panel->IsBranchView())"),
         "DRAG_SOURCE": block(shell[shell.index("    case saLeftDragFiles:"):], "        if (useSelection)"),
+        "GUARDED_DRAG": block(read("src/shellib.cpp", args.source_ref), "HRESULT GuardedDoDragDrop("),
         "QUERY_CONTINUE_DRAG": "HRESULT QueryContinueDrag"+block(read("src/shellib.h",args.source_ref),"    (BOOL fEscapePressed, DWORD grfKeyState)"),
         "HOST_MENU_HELPER": block(shell,"static DWORD TrackBranchHostContextMenu("),
         "DROP_PARENT": block(builder,"static std::string GetDropSourceDirectory("),

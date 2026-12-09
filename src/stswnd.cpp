@@ -4,6 +4,7 @@
 
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-09 | Guard internal-viewer text drags against combase faults. | OLE drag uses the dispatcher that crashed during a panel file drag. |  | Grok 4.7 |
 | 2026-11-15 | Explain protected listing rendering. | Document the independent shield and scoped path highlight. | #731 | GPT-6 |
 | 2026-11-08 | Retain the directory bar background for the protected path. | Highlight only the foreground using the selection color. | | GPT-6.1 Sol (Codex) |
 | 2026-11-07 | Highlight the approved path suffix with the selection palette. | Preserve readability and existing path hit-testing. | | GPT-6.1 Sol (Codex) |
@@ -2169,7 +2170,7 @@ CStatusWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
                             ImageList_BeginDrag(hDragIL, 0, dxHotspot, dyHotspot);
                             ImageDragBegin(imgWidth, imgHeight, dxHotspot, dyHotspot);
 
-                            DoDragDrop(dataObject, dropSource, DROPEFFECT_COPY, &dwEffect);
+                            GuardedDoDragDrop(dataObject, dropSource, DROPEFFECT_COPY, &dwEffect);
 
                             ImageDragEnd();
                             ImageList_EndDrag();
