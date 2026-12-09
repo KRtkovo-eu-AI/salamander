@@ -85,7 +85,7 @@
       "latestVersion": "1.1.3 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_extension-menu-builder_1.1.2_x64/plugin_5.0_extension-menu-builder_1.1.2_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_extension-menu-builder_1.1.3_x64/plugin_5.0_extension-menu-builder_1.1.3_x64.7z",
       "dependencies": [
         "powershellruntime"
       ],
@@ -250,7 +250,7 @@
       "latestVersion": "1.0.0 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
-      "downloadPageUrl": "",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_share-link_1.0.0_x64/plugin_5.0_share-link_1.0.0_x64.7z",
       "dependencies": [
         "powershellruntime"
       ],
@@ -261,7 +261,8 @@
         "scriptExecution": "yes",
         "activeWebContent": "no",
         "elevation": "never"
-      }
+      },
+      "packageSha256": "43aca1a9e3092d75cd50af851a62ea1ba063a58a4d0568c7a03bd63fdc5c1551"
     },
     {
       "id": "delivery-package",
@@ -278,7 +279,7 @@
       "latestVersion": "1.0.0 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
-      "downloadPageUrl": "",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_delivery-package_1.0.0_x64/plugin_5.0_delivery-package_1.0.0_x64.7z",
       "dependencies": [
         "powershellruntime"
       ],
@@ -289,7 +290,8 @@
         "scriptExecution": "yes",
         "activeWebContent": "no",
         "elevation": "never"
-      }
+      },
+      "packageSha256": "c0a8775cdbed00f1fa8ea663dfbe71b909293bc32b4b469c355b87bb773d6df3"
     },
     {
       "id": "folder-plan",
@@ -306,7 +308,7 @@
       "latestVersion": "1.0.0 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
-      "downloadPageUrl": "",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_folder-plan_1.0.0_x64/plugin_5.0_folder-plan_1.0.0_x64.7z",
       "dependencies": [
         "powershellruntime"
       ],
@@ -317,7 +319,8 @@
         "scriptExecution": "yes",
         "activeWebContent": "no",
         "elevation": "never"
-      }
+      },
+      "packageSha256": "3e06e2ae059e19e79ecb23292fd435c4cbb47dd2f28ee649cfc2c03c8a5f810d"
     },
     {
       "id": "network-scanner",
@@ -343,7 +346,8 @@
         "scriptExecution": "yes",
         "activeWebContent": "no",
         "elevation": "never"
-      }
+      },
+      "packageSha256": "2ac8bde639e36e8cb7f8dfc5662a310614cc969975b82e3eaa6c32d847d97e6e"
     },
     {
       "id": "same-files",
@@ -360,7 +364,7 @@
       "latestVersion": "1.1.0 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
-      "downloadPageUrl": "",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_same-files_1.1.0_x64/plugin_5.0_same-files_1.1.0_x64.7z",
       "dependencies": [
         "powershellruntime"
       ],
@@ -371,7 +375,8 @@
         "scriptExecution": "yes",
         "activeWebContent": "no",
         "elevation": "never"
-      }
+      },
+      "packageSha256": "d0c86db09331b2123bfef759932ad24eb7735f643788890b59528fa8488760fc"
     },
     {
       "id": "windows-fonts",
@@ -388,7 +393,7 @@
       "latestVersion": "1.0.0 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
-      "downloadPageUrl": "",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_windows-fonts_1.0.0_x64/plugin_5.0_windows-fonts_1.0.0_x64.7z",
       "dependencies": [
         "powershellruntime"
       ],
@@ -399,7 +404,8 @@
         "scriptExecution": "yes",
         "activeWebContent": "no",
         "elevation": "never"
-      }
+      },
+      "packageSha256": "831388c0223df40ae732d24b4fbc8ce436377e141a5c7a84e770766b1c08055b"
     },
     {
       "id": "windows-screensavers",
@@ -416,7 +422,7 @@
       "latestVersion": "1.0.0 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
-      "downloadPageUrl": "",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_windows-screensavers_1.0.0_x64/plugin_5.0_windows-screensavers_1.0.0_x64.7z",
       "dependencies": [
         "powershellruntime"
       ],
@@ -427,7 +433,8 @@
         "scriptExecution": "yes",
         "activeWebContent": "no",
         "elevation": "never"
-      }
+      },
+      "packageSha256": "ebe2ca6b9c195cd2437a36b1d8267cc14803502707da9d86f7bb8d7fdc424534"
     }
   ]
 }
