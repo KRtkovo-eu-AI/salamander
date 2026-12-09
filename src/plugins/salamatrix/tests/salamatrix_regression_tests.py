@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-09 | Check the Inno installer for the shipped runtime DLL. | The legacy setup manifest is gone, and the contract still opened it. | | Grok 4.7 |
+# | 2026-12-09 | Require uacbroker.exe in the application payload. | The host launches the broker from the application directory, and setup must install that image. | | Grok 4.7 |
 # | 2026-12-09 | Require the published Network Scanner package hash. | The stable catalog now records the released archive, and the old absence check failed the build. |  | Grok 4.7 |
 # | 2026-12-08 | Require interrupted operations to use Salamatrix storage. | A log file must not outlive the active configuration and profile. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-12-07 | Require Extensions 1.5 contribution metadata. | Preserve the existing contribution flags alongside custom configuration support. | | OpenAI GPT-6 Luna Pro |
@@ -142,9 +144,9 @@ def main() -> int:
     studio_menu_model = read("src/tools/salamatrix-studio/src/menuModel.ts")
     studio_scaffold = read("src/tools/salamatrix-studio/src/extensionScaffold.ts")
     populate_build_dir = read("src/vcxproj/!populate_build_dir.cmd")
-    setup_x64_inf = read("tools/setup_x64.inf")
     inno_setup_x64 = read(
         "doc/runbook-setup/inno_setup_salamander_x64.iss")
+    uacbroker_project = read("src/uacbroker/uacbroker.vcxproj")
     codesign = read("tools/codesign/codesign_certum.ps1")
     ai = read("src/plugins/salamatrixai/salamatrixai.cpp")
     bundled = read("src/plugins/salamatrixai/bundledprovider.cpp")
@@ -1301,13 +1303,20 @@ def main() -> int:
     require(populate_build_dir,
             r"Release_x64.*?Microsoft\.VC143\.CRT.*?vcruntime140_1\.dll",
             "Release x64 populate does not copy vcruntime140_1.dll")
-    require(setup_x64_inf,
-            r"%0\\vcruntime140_1\.dll,%1\\vcruntime140_1\.dll",
-            "legacy x64 payload manifest does not contain vcruntime140_1.dll")
     require(inno_setup_x64,
             r'Source: "\{#PayloadDir\}\\vcruntime140_1\.dll"; '
             r'DestDir: "\{app\}"; Flags: ignoreversion',
             "Inno Setup x64 installer does not package vcruntime140_1.dll")
+    require(inno_setup_x64,
+            r'Source: "\{#PayloadDir\}\\uacbroker\.exe"; '
+            r'DestDir: "\{app\}"; Flags: ignoreversion',
+            "Inno Setup x64 installer does not package uacbroker.exe")
+    require(uacbroker_project,
+            r"<OutDir>\$\(UacOutputRoot\)salamander\\\$\(Configuration\)_"
+            r"\$\(SalamanderPlatform\)\\</OutDir>.*?"
+            r"<IntDir>\$\(UacOutputRoot\)uac\\\$\(Configuration\)_"
+            r"\$\(Platform\)\\uacbroker\\</IntDir>",
+            "uacbroker.exe is not written beside salamand.exe")
     require(codesign,
             r"'vcruntime140_1\.dll'",
             "Microsoft vcruntime140_1.dll is not excluded from product signing")
