@@ -2,6 +2,7 @@
   "_notice": "SPDX-FileCopyrightText: 2026 Samandarin Contributors; SPDX-License-Identifier: GPL-2.0-or-later; SPDX-FileCopyrightText: 2026 Open Samandarin Authors",
   "_changelog": [
     "| Date | Summary | Reason | Ticket | Model |",
+    "| 2026-12-09 | Pin the broker directory copy on the current general interface. | The appended method keeps the released plug-in vtable prefix and updates the current class hash. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |",
     "| 2026-12-08 | Pin panel-progress delete on the current general interface. | The appended method keeps the released plug-in vtable prefix and updates the current class hash. | | Grok 4.7 |",
     "| 2026-12-03 | Pin the appended operation-progress status method. | The operation status extension must preserve the released plug-in vtable prefix. | https://github.com/KRtkovo-eu-AI/salamander/pull/912 | openrouter/openai/gpt-6-luna-pro |",
     "| 2026-12-03 | Pin the current append-only host API additions. | Same Files and the runtimes can use new host methods while the released vtable prefix stays frozen. | https://github.com/KRtkovo-eu-AI/salamander/pull/912 | openrouter/openai/gpt-6-luna-pro |",
@@ -31,7 +32,7 @@
   "accepted_current": {
     "source_commit": "478312a9b2c754b4169026d5e28abb6df09efb5d",
     "spl_gen_abstract_classes": {
-      "CSalamanderGeneralAbstract": "cba24e9d567df2d9f637bb5a6a06211dfe2c21fa2fb8792d07a492d540418bb3"
+      "CSalamanderGeneralAbstract": "2b511268284196aba5f2f2d340235c4bfeeab523fa6060203650f4e814014ee9"
     }
   }
 }
