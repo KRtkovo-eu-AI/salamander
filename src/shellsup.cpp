@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Run panel file drags through the guarded OLE entry. | A left-drag crash in combase OXIDEntry::PostCall terminated the process. |  | Grok 4.7 |
 // | 2026-11-25 | Use one wide item record for the background Paste menu. | The merged shell and Paste paths were declaring two mi variables in the same scope. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 // | 2026-11-25 | Keep Shell menu labels valid for protected and background menus. | Unicode shell entries stay intact for both administrator and Paste menus. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 // | 2026-11-20 | Build the background Paste menu with wide labels. | Keep shell and host menu entries valid after the Unicode conversion. |  | gpt-6.2-sol |
@@ -1430,7 +1431,7 @@ void DoDragFromArchiveOrFS(CFilesWindow* panel, BOOL& dropDone, char* targetPath
                                 HRESULT hr;
                                 DropSourcePanel = panel;
                                 LastWndFromGetData = NULL; // just in case fakeDataObject->GetData is not called
-                                hr = DoDragDrop(fakeDataObject, dropSource, allowedEffects, &dwEffect);
+                                hr = GuardedDoDragDrop(fakeDataObject, dropSource, allowedEffects, &dwEffect);
                                 DropSourcePanel = NULL;
                                 // read the drag&drop results
                                 // Note: returns dwEffect == 0 for MOVE, so we introduce a workaround via dropSource->LastEffect,
@@ -2480,7 +2481,7 @@ void ShellAction(CFilesWindow* panel, CShellAction action, BOOL useSelection,
                 DWORD dwEffect;
                 HRESULT hr;
                 DropSourcePanel = panel;
-                hr = DoDragDrop(dataObject, dropSource, DROPEFFECT_MOVE | DROPEFFECT_LINK | DROPEFFECT_COPY, &dwEffect);
+                hr = GuardedDoDragDrop(dataObject, dropSource, DROPEFFECT_MOVE | DROPEFFECT_LINK | DROPEFFECT_COPY, &dwEffect);
                 DropSourcePanel = NULL;
             }
 

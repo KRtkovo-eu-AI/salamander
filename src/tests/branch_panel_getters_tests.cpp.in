@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Require a drag COM fault to release both objects. | The panel drag must survive the combase access violation and clear its source. |  | Grok 4.7 |
 // | 2026-11-25 | Cover protected Branch routes and bundled viewer admission. | The fixture keeps UAC recycle checks and the current Branch viewer policy. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 // | 2026-11-20 | Cover IEViewer and UnISO admission. | Preserve exact Branch View file identity. |  | gpt-6.2-sol |
 // | 2026-11-20 | Exercise MMViewer admission through both dispatch routes. | Preserve exact Branch View file identity. |  | gpt-6.2-sol |
@@ -456,12 +457,22 @@ struct CImpIDropSource {
  void Release(){++DropReleases;delete this;}
 @@QUERY_CONTINUE_DRAG@@
 };
-static HRESULT TestDoDragDrop(TestPropertiesObject*,CImpIDropSource*,DWORD allowed,DWORD* chosen){++DragCalls;DragHeldSource=DropSourcePanel!=nullptr;DragAllowed=allowed;*chosen=DragChosen;return DragResult;}
+static bool DragFault=false;
+static int SHLExceptionHasOccured=0;
+#ifndef SHELL_EXTENSION_EXCEPTION_FILTER
+#define SHELL_EXTENSION_EXCEPTION_FILTER EXCEPTION_EXECUTE_HANDLER
+#endif
+static HRESULT TestDoDragDrop(TestPropertiesObject*,CImpIDropSource*,DWORD allowed,DWORD* chosen){
+ if(DragFault){DragFault=false;RaiseException(EXCEPTION_ACCESS_VIOLATION,0,0,NULL);}
+ ++DragCalls;DragHeldSource=DropSourcePanel!=nullptr;DragAllowed=allowed;*chosen=DragChosen;return DragResult;}
 static void ShellActionAux7(TestPropertiesObject* object,CImpIDropSource* source){if(source)source->Release();if(object)object->Release();}
 #define IDataObject TestPropertiesObject
+#define IDropSource CImpIDropSource
 #define CreatePanelShellData PropertiesCreateData
 #define MainWindow (&RecycleWindow)
 #define DoDragDrop TestDoDragDrop
+@@GUARDED_DRAG@@
+#undef IDropSource
 void CFilesWindow::DragRoute(int count,int index,int* indexes){
  CFilesWindow* panel=this;const BOOL useSelection=TRUE;
 @@DRAG_SOURCE@@
@@ -778,7 +789,7 @@ static void PropertiesTests()
     Check(!panel.CutToClipChanged&&!other.CutToClipChanged&&!panel.Files->At(1).CutToClip&&!other.Files->At(0).CutToClip,"cut cleanup clears both panels");
     Check(panel.Files->At(1).Dirty&&other.Files->At(0).Dirty,"cut cleanup invalidates painted rows");
     for(int action:{saLeftDragFiles,saRightDragFiles}){TestShellGate(&panel,action,TRUE,FALSE);Check(ShellGatePassed,"verified drag source passes direct gate");}
-    auto resetDrag=[&](){resetCopy();DropAllocationFail=false;DragCalls=0;DropReleases=0;DragHeldSource=false;DropSourcePanel=nullptr;};
+    auto resetDrag=[&](){resetCopy();DropAllocationFail=false;DragCalls=0;DropReleases=0;DragHeldSource=false;DropSourcePanel=nullptr;DragFault=false;SHLExceptionHasOccured=0;};
     for(HRESULT result:{DRAGDROP_S_DROP,DRAGDROP_S_CANCEL,E_FAIL}){
      resetDrag();DragResult=result;panel.DragRoute(2,0,selected);
      Check(DragCalls==1&&DragHeldSource&&DropSourcePanel==nullptr&&PropertiesPaths==paths,"drag retains entire exact selection and scopes source panel for drop/cancel/error");
@@ -787,6 +798,7 @@ static void PropertiesTests()
     resetDrag();DataAvailable=false;panel.DragRoute(2,0,selected);Check(!DragCalls&&DropReleases==1&&PropertiesObject.Releases==0,"failed drag capture never transfers partial input");
     resetDrag();DropAllocationFail=true;panel.DragRoute(2,0,selected);Check(!DragCalls&&DropReleases==0&&PropertiesObject.Releases==1,"failed source allocation preserves existing cleanup");
     resetDrag();panel.DragRoute(2,0,bad);Check(!DragCalls&&DropReleases==1,"invalid second drag row prevents partial transfer");
+    resetDrag();DragFault=true;panel.DragRoute(2,0,selected);Check(!DragCalls&&SHLExceptionHasOccured==1&&DropSourcePanel==nullptr&&DropReleases==1&&PropertiesObject.Releases==1,"COM fault during drag releases both objects and clears the source panel");
     CImpIDropSource query(FALSE);Check(query.QueryContinueDrag(FALSE,MK_LBUTTON)==S_OK,"left drag begins with button held");
     Check(query.QueryContinueDrag(TRUE,MK_LBUTTON)==DRAGDROP_S_CANCEL,"Escape cancels held drag");
     Check(query.QueryContinueDrag(FALSE,0)==DRAGDROP_S_DROP,"button release completes drop");

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-09 | Require the published Network Scanner package hash. | The stable catalog now records the released archive, and the old absence check failed the build. |  | Grok 4.7 |
 # | 2026-12-08 | Require interrupted operations to use Salamatrix storage. | A log file must not outlive the active configuration and profile. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 # | 2026-12-07 | Require Extensions 1.5 contribution metadata. | Preserve the existing contribution flags alongside custom configuration support. | | OpenAI GPT-6 Luna Pro |
 # | 2026-12-06 | Verify AI service lookup and leasing on host events. | Detect stale Framework interfaces after unloading or reloading the provider. | | GPT-6 |
@@ -3214,10 +3215,11 @@ def main() -> int:
     scanner_catalog = next(
         item for item in stable_extensions_catalog.get("plugins", [])
         if item.get("id") == "network-scanner")
+    scanner_hash = scanner_catalog.get("packageSha256", "")
     if (scanner_catalog.get("security") != scanner_security or
             scanner_catalog.get("packageType") != "extension" or
             scanner_catalog.get("latestVersion") != "1.0.0 (x64)" or
-            "packageSha256" in scanner_catalog or
+            re.fullmatch(r"[0-9a-f]{64}", scanner_hash) is None or
             scanner_catalog.get("dependencies") != ["powershellruntime"]):
         raise AssertionError("Network Scanner catalog entry does not match the package")
     if "\"network-scanner\": SECURITY_SCRIPT_NETWORK" not in read(

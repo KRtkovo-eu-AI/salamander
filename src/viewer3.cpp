@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-09 | Guard viewer text drag against combase faults. | The same OLE drag dispatcher can terminate the process from a viewer selection. |  | Grok 4.7 |
 | 2026-11-25 | Keep report navigation beside protected viewer refresh rules. | A generated report still returns to its source, and a protected view stays explicit. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 | 2026-11-20 | Use source identities for report navigation and retain reports on failure. | Preserve UnISO report navigation from its source list. | | gpt-6.2-sol |
 | 2026-11-15 | Explain protected viewer UI behavior. | Distinguish a scoped snapshot from a live file. | #731 | GPT-6 |
@@ -3715,7 +3716,7 @@ CViewerWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
                         if (dataObject != NULL && dropSource != NULL)
                         {
                             DWORD dwEffect;
-                            DoDragDrop(dataObject, dropSource, DROPEFFECT_COPY, &dwEffect);
+                            GuardedDoDragDrop(dataObject, dropSource, DROPEFFECT_COPY, &dwEffect);
                         }
                         if (dataObject != NULL)
                             dataObject->Release();

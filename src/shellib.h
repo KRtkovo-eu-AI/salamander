@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Declare the guarded OLE drag entry. | A combase fault during DoDragDrop must not leave the host without a safe call. |  | Grok 4.7 |
 // | 2026-11-10 | Retain staged clipboard files through async paste work. | Clipboard replacement must not delete temp sources before file operations finish. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
 
 #pragma once
@@ -35,6 +36,12 @@ IContextMenu2* CreateIContextMenu2(HWND hOwnerWindow, const char* rootDir, int f
 
 // Disk selections may contain files from different parents (Branch View).
 IDataObject* CreateIDataObjectForPaths(HWND owner, const std::vector<std::wstring>& paths);
+
+// DoDragDrop can enter combase for a shell drop target. OXIDEntry::PostCall
+// access-violates when that OXID has no local apartment pointer. The drag ends;
+// the process continues.
+HRESULT GuardedDoDragDrop(IDataObject* dataObject, IDropSource* dropSource,
+                          DWORD allowedEffects, DWORD* effect);
 IContextMenu2* CreateIContextMenu2ForPaths(HWND owner, const std::vector<std::wstring>& paths);
 
 // Creates a context menu's interface for the given directory
