@@ -205,10 +205,10 @@
         "ukrainian": "Шукайте в індексі Everything безпосередньо з панелі Open Samandarin. Результати оновлюються під час введення й показують папку, у якій міститься кожен елемент. Everything 1.4 або 1.5 має працювати на цьому самому комп’ютері.",
         "vietnamese": "Tìm kiếm trong chỉ mục Everything ngay từ một ngăn của Open Samandarin. Kết quả được cập nhật khi bạn nhập và hiển thị thư mục chứa từng mục. Everything 1.4 hoặc 1.5 phải đang chạy trên cùng máy tính."
       },
-      "latestVersion": "0.5.3 (x64)",
+      "latestVersion": "0.5.4 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://github.com/majklvi/Salamander-Everything-plugin",
-      "downloadPageUrl": "https://github.com/majklvi/Salamander-Everything-plugin/releases/download/v0.5.3-samandarin/EverythingSearch-0.5.3-Open-Samandarin-0.16-0.17-x64.zip",
+      "downloadPageUrl": "https://github.com/majklvi/Salamander-Everything-plugin/releases/latest",
       "icon": "https://samandarin.net/catalogs/img/plugin.png",
       "packageType": "plugin",
       "security": {
