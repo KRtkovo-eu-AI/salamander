@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Persist alphabetical extension order. | The manager sort button must reorder extensions and keep that order across refresh. | https://github.com/KRtkovo-eu-AI/salamander/issues/979 | Grok 4.7 |
 // | 2026-12-07 | Queue custom extension configuration dialogs. | Runtime UI dispatch must remain responsive while the Plugin Manager handler waits for a dialog. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-05 | Refresh queued filesystem actions after completion. | The originating panel must list persisted results after the worker returns. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-03 | Own a reusable checksum hasher per extension package. | Same Files can keep native hashing resources warm across candidates. | | openai/gpt-6-luna-pro |
@@ -186,6 +187,7 @@ private:
     BOOL InstallManifest(const wchar_t* manifestPath);
     BOOL RemoveExtension(const char* extensionId);
     BOOL MoveExtension(const char* extensionId, int delta);
+    BOOL SortExtensionsByName();
     BOOL QueueExtensionConfiguration(const char* extensionId);
     void ApplyUserOrder();
     bool IsRemoved(const std::string& extensionId) const;

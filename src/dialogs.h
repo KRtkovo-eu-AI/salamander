@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Declare alphabetical ordering for plugins and extensions. | The manager sort button has to order both lists. | https://github.com/KRtkovo-eu-AI/salamander/issues/979 | Grok 4.7 |
 // | 2026-12-09 | Share generated configuration-name detection. | Manage Configurations must use the same name check as Welcome. | | Grok 4.7 |
 // | 2026-12-08 | Report when a file progress dialog finishes. | A caller on the main thread can wait without losing window messages. | | Grok 4.7 |
 // | 2026-12-08 | Declare the canonical configuration-version formatter. | Keep Samandarin labels consistent across configuration sources. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
@@ -1265,6 +1266,7 @@ protected:
     void OnContextMenu(int x, int y); // show the context menu for the selected item at coordinates x, y
     void OnMove(BOOL up, BOOL toEnd = FALSE);
     void OnSort();
+    void ApplyAlphabeticalOrder();
     void EnableHeader();
     void ApplyTheme();
     void LayoutControls();

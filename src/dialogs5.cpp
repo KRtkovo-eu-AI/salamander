@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Alphabetize extensions from the manager sort button. | The button ordered plug-ins only, so extension rows stayed in install order. | https://github.com/KRtkovo-eu-AI/salamander/issues/979 | Grok 4.7 |
 // | 2026-12-08 | Keep extension settings that do not fit the edit field. | A longer stored string must survive OK instead of being replaced by an empty field. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-07 | Route extension Configuration buttons to package handlers. | Extensions can render dynamic settings with the Salamatrix UI framework. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-05 | Transfer the custom tab-button height setting. | Apply the configured bar height immediately and keep empty values at the native default. | | openrouter/openai/gpt-6-luna-pro |
@@ -1647,16 +1648,49 @@ void CPluginsDlg::OnMove(BOOL up, BOOL toEnd)
         RefreshListView(FALSE, Plugins.GetCount() + movedExtensionIndex);
 }
 
+void CPluginsDlg::ApplyAlphabeticalOrder()
+{
+    CPluginData* selectedPlugin = GetSelectedPlugin();
+    char extensionId[128];
+    extensionId[0] = 0;
+    if (selectedPlugin == NULL)
+    {
+        Salamatrix::Extensions::ExtensionInfo* extension = GetSelectedExtension();
+        if (extension != NULL)
+            lstrcpynA(extensionId, extension->Descriptor.Id, _countof(extensionId));
+    }
+
+    Plugins.UpdatePluginsOrder(TRUE);
+    Salamatrix::Extensions::IExtensionsService* service = QueryExtensionService();
+    if (service != NULL &&
+        service->GetVersion() >= SALAMATRIX_EXTENSIONS_VERSION_1_6)
+        service->SortManagedExtensions();
+
+    int extensionIndex = -1;
+    if (extensionId[0] != 0 && service != NULL)
+    {
+        const int count = service->GetExtensionCount();
+        for (int index = 0; index < count; ++index)
+        {
+            Salamatrix::Extensions::ExtensionInfo info;
+            if (service->GetExtensionInfo(index, &info) &&
+                _stricmp(info.Descriptor.Id, extensionId) == 0)
+            {
+                extensionIndex = Plugins.GetCount() + index;
+                break;
+            }
+        }
+    }
+    RefreshListView(
+        FALSE, selectedPlugin != NULL ? -1 : extensionIndex, selectedPlugin);
+}
+
 void CPluginsDlg::OnSort()
 {
     Configuration.KeepPluginsSorted = !Configuration.KeepPluginsSorted;
     Header->CheckToolbar(Configuration.KeepPluginsSorted ? TLBHDRMASK_SORT : 0);
     if (Configuration.KeepPluginsSorted)
-    {
-        CPluginData* selectedPlugin = GetSelectedPlugin();
-        Plugins.UpdatePluginsOrder(TRUE);
-        RefreshListView(FALSE, -1, selectedPlugin);
-    }
+        ApplyAlphabeticalOrder();
 }
 
 /*
@@ -1906,6 +1940,8 @@ CPluginsDlg::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
             case TLBHDR_SORT:
                 if (!Configuration.KeepPluginsSorted)
                     OnSort();
+                else
+                    ApplyAlphabeticalOrder();
                 break;
             }
             break;
