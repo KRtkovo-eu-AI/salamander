@@ -2252,7 +2252,7 @@ int GetWMCommandFromSalCmd(int salCmd);
 //******************************************************************************
 
 // pocet polozek v poli SalamanderConfigurationRoots
-#define SALCFG_ROOTS_COUNT 100
+#define SALCFG_ROOTS_COUNT 101
 
 void FormatConfigDisplayName(const char* root, const char* version, char* buffer, size_t bufferChars);
 

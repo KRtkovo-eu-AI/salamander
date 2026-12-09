@@ -1106,6 +1106,7 @@ BOOL MCDMigrateProfileConfiguration(CSalamanderRegistryExAbstract* profileRegist
 // 118 = 5.0-samandarin-0.15.1
 // 119 = 5.0-samandarin-0.16
 // 120 = 5.0-samandarin-0.17
+// 121 = 5.0-samandarin-0.18
 //
 // When increasing configuration version, add one to THIS_CONFIG_VERSION
 //
@@ -1113,7 +1114,7 @@ BOOL MCDMigrateProfileConfiguration(CSalamanderRegistryExAbstract* profileRegist
 // so that new plug-ins are auto-installed and the plugins.ver counter resets.
 //
 
-const DWORD THIS_CONFIG_VERSION = 120;
+const DWORD THIS_CONFIG_VERSION = 121;
 
 // Configuration roots for individual Open Salamander versions.
 // The root of the current (youngest) configuration is at index 0.
@@ -1125,6 +1126,7 @@ const DWORD THIS_CONFIG_VERSION = 120;
 // !!! Keep the corresponding lines in SalamanderConfigurationVersions up to date
 const char* SalamanderConfigurationRoots[SALCFG_ROOTS_COUNT + 1] =
     {
+        "Software\\Open Samandarin\\5.0-samandarin-0.18",
         "Software\\Open Samandarin\\5.0-samandarin-0.17",
         "Software\\Open Samandarin\\5.0-samandarin-0.16",
         "Software\\Open Salamander Samandarin\\5.0-samandarin-0.16",
@@ -1228,6 +1230,7 @@ const char* SalamanderConfigurationRoots[SALCFG_ROOTS_COUNT + 1] =
 };
 const char* SalamanderConfigurationVersions[SALCFG_ROOTS_COUNT] =
     {
+        "5.0 Samandarin 0.18",
         "5.0 Samandarin 0.17",
         "5.0 Samandarin 0.16",
         "5.0 Samandarin 0.16",
