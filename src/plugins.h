@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Forward broker-backed package copy and drop stray runtime modules. | Keep one Salamatrix runtime registration and let the updater write protected trees. | | Grok 4.7 |
 // | 2026-12-08 | Forward panel-progress delete. | Extensions call the same appended host method the SDK publishes. | | Grok 4.7 |
 // | 2026-12-03 | Preserve per-call progress status visibility. | Extensions can hide transfer-only text without changing existing callers. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Forward the file-operation progress dialog. | Extensions call the same appended host methods the SDK publishes. | | Grok 4.7 |
@@ -2536,6 +2537,8 @@ public:
     virtual void WINAPI DeletePathsWithPanelProgress(const wchar_t* const* paths, int pathCount,
                                                      BOOL invertRecycleBin,
                                                      CSalamanderPathOperationResult* result);
+    virtual DWORD WINAPI CopyDirectoryTreeElevated(HWND owner, const wchar_t* sourceDirectory,
+                                                   const wchar_t* targetDirectory);
 };
 
 //
@@ -3223,6 +3226,11 @@ public:
     // version of plugins.ver file was found (configuration must be saved so the process doesn't repeat
     // on the next start of Salamander)
     BOOL ReadPluginsVer(HWND parent, BOOL importFromOldConfig);
+
+    // Unregisters a Salamatrix runtime module that is not
+    // plugins\extension-runtimes\<id>\<id>.spl when that canonical file exists.
+    // The plugin registry key is left in place because the canonical module shares it.
+    void CollapseDuplicateExtensionRuntimes(HWND parent);
 
     // loads all plugins and calls their ClearHistory methods
     void ClearHistory(HWND parent);

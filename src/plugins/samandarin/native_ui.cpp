@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Show the package installer's specific error. | A protected or rejected install must not be reported only as a generic failure. | | Grok 4.7 |
 // | 2026-12-06 | Lay out updater notices in dialog units. | Fixed pixel rectangles clipped the message and overlapped its icon at 200% DPI. | | GPT-6 |
 // | 2026-12-02 | Resolve selected update rows through their ListView item data. | Keep detail fields bound to the exact name rendered in the selected row. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Owner-draw updater links with a guaranteed blue theme color. | Dark-mode static control painting ignored the link color set through WM_CTLCOLORSTATIC. | | openrouter/openai/gpt-6-luna-pro |
@@ -1637,8 +1638,15 @@ INT_PTR CALLBACK UpdatesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
             }
             else
             {
-                SetText(dialog, IDC_UPDATES_STATUS, String(IDS_PLUGIN_INSTALL_FAILED));
-                ShowNativeMessage(dialog, String(IDS_PLUGINNAME), String(IDS_PLUGIN_INSTALL_FAILED), MB_ICONERROR, false);
+                std::wstring message = String(IDS_PLUGIN_INSTALL_FAILED);
+                if (!completion->Error.empty())
+                {
+                    message.push_back(L'\n');
+                    message.push_back(L'\n');
+                    message += completion->Error;
+                }
+                SetText(dialog, IDC_UPDATES_STATUS, message);
+                ShowNativeMessage(dialog, String(IDS_PLUGINNAME), message, MB_ICONERROR, false);
             }
         }
         UpdateSelectedDetails(dialog, state);

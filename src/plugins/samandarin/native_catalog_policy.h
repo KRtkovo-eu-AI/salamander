@@ -8,6 +8,7 @@
 // | 2026-12-02 | Format wrapped TC proxy names like the original updater. | Keep the module filename inside the required Total Commander Proxy label. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Match TC proxy entries by host module ID or wrapper name. | Salamander can export a wrapped module label while registering tcproxy.spl. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Preserve every installed TC proxy match in catalog expansion. | Each installed proxy instance needs its own updater row. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-09 | Choose the canonical Salamatrix runtime directory and accept extension folder names. | Runtime packages belong under plugins\extension-runtimes, and an extension update can keep its existing folder. | | Grok 4.7 |
 // | 2026-12-02 | Match package type from catalog metadata and port proxy-name matching. | Official extension archives use plugin-prefixed filenames, and proxy rows must mirror the former C# matcher. | | openrouter/openai/gpt-6-luna-pro |
 #pragma once
 
@@ -182,5 +183,68 @@ std::size_t ForEachMatchingPackage(const Range& packages, const Predicate& predi
         ++matches;
     }
     return matches;
+}
+
+inline bool EndsWithAsciiIgnoreCase(const std::wstring& value, const std::wstring& suffix)
+{
+    return value.size() >= suffix.size() &&
+           EqualsAsciiIgnoreCase(value.substr(value.size() - suffix.size()), suffix);
+}
+
+inline std::wstring NormalizeInstallPath(std::wstring path)
+{
+    for (wchar_t& character : path)
+    {
+        if (character == L'/') character = L'\\';
+    }
+    while (path.size() > 1 && path.back() == L'\\') path.pop_back();
+    return path;
+}
+
+// These five modules ship in plugins\extension-runtimes. salamatrix, salamatrixai,
+// and demoplug are listed in the same catalog but install as ordinary plugins.
+inline bool IsExtensionRuntimePluginId(const std::wstring& id)
+{
+    return EqualsAsciiIgnoreCase(id, L"javascriptruntime") ||
+           EqualsAsciiIgnoreCase(id, L"luaruntime") ||
+           EqualsAsciiIgnoreCase(id, L"phpruntime") ||
+           EqualsAsciiIgnoreCase(id, L"powershellruntime") ||
+           EqualsAsciiIgnoreCase(id, L"pythonruntime");
+}
+
+inline bool IsCanonicalExtensionRuntimeInstallDirectory(const std::wstring& installDirectory,
+                                                        const std::wstring& id)
+{
+    if (!IsExtensionRuntimePluginId(id) || id.empty()) return false;
+    const std::wstring path = NormalizeInstallPath(installDirectory);
+    return EndsWithAsciiIgnoreCase(path, L"\\plugins\\extension-runtimes\\" + id);
+}
+
+// Higher rank is the directory an update must replace. A nested or stray copy
+// stays below the canonical plugins\extension-runtimes\<id> directory.
+inline int ExtensionRuntimeInstallRank(const std::wstring& installDirectory, const std::wstring& id)
+{
+    if (!IsExtensionRuntimePluginId(id)) return 0;
+    if (IsCanonicalExtensionRuntimeInstallDirectory(installDirectory, id)) return 3;
+    const std::wstring path = NormalizeInstallPath(installDirectory);
+    if (EndsWithAsciiIgnoreCase(path, L"\\extension-runtimes\\" + id)) return 2;
+    return 0;
+}
+
+// An existing extension directory is valid when its name matches the catalog
+// id, it is the bundled demos folder, or it already contains extension.json.
+inline bool ExtensionInstallNameAccepted(const std::wstring& id, const std::wstring& targetName,
+                                         bool hasManifest)
+{
+    if (EqualsAsciiIgnoreCase(id, L"salamatrixdemos") && EqualsAsciiIgnoreCase(targetName, L"demos"))
+        return true;
+    if (hasManifest) return true;
+    return EqualsAsciiIgnoreCase(id, targetName);
+}
+
+inline bool IsRecordedUpdateRoot(const std::wstring& path)
+{
+    return EndsWithAsciiIgnoreCase(NormalizeInstallPath(path),
+                                   L"\\OpenSamandarin\\Samandarin\\Updates");
 }
 } // namespace SamandarinNative

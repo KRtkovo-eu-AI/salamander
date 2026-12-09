@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Keep one registration for each Salamatrix runtime. | A stray copy outside plugins\extension-runtimes must not be loaded beside the canonical module. | | Grok 4.7 |
 // | 2026-12-06 | Move missing-runtime notices out of plugin loading. | The notice could hold open an updater dialog before the application window was visible. | https://github.com/KRtkovo-eu-AI/salamander/issues/943 | GPT-6 |
 // | 2026-12-02 | Share the Last Command label with another menu. | Extensions mirrors the Plugins item, including its shortcut. | | Grok 4.7 |
 // | 2026-11-28 | Restore native updater workers when global unload is aborted. | Preserve process-close preflight and allow retry after a plugin refuses shutdown. | | openrouter/openai/gpt-6-luna-pro |
@@ -14,6 +15,8 @@
 // | 2026-11-04 | Report extensions whose runtime is missing after startup. | Activation was skipped with no dialog when Node.js, Python, or another interpreter was not installed. | | Grok 4.7 |
 
 #include "precomp.h"
+
+#include <string>
 
 #include "menu.h"
 #include "drivelst.h"
@@ -3682,6 +3685,114 @@ int CPlugins::GetViewerCount(int index)
     return count;
 }
 
+static const char* ExtensionRuntimePluginId(const char* dllName)
+{
+    static const char* ids[] = {
+        "javascriptruntime", "luaruntime", "phpruntime", "powershellruntime", "pythonruntime"};
+    if (dllName == NULL || dllName[0] == 0) return NULL;
+    const char* base = strrchr(dllName, '\\');
+    if (base == NULL) base = strrchr(dllName, '/');
+    base = base != NULL ? base + 1 : dllName;
+    const char* dot = strrchr(base, '.');
+    if (dot == NULL || StrICmp(dot, ".spl") != 0) return NULL;
+    const size_t length = (size_t)(dot - base);
+    char stem[64];
+    if (length == 0 || length >= sizeof(stem)) return NULL;
+    memcpy(stem, base, length);
+    stem[length] = 0;
+    for (const char* id : ids)
+        if (StrICmp(stem, id) == 0) return id;
+    return NULL;
+}
+
+static BOOL IsCanonicalExtensionRuntimeModule(const char* dllName, const char* id)
+{
+    char suffix[96];
+    if (dllName == NULL || id == NULL) return FALSE;
+    sprintf_s(suffix, "extension-runtimes\\%s\\%s.spl", id, id);
+    const size_t suffixLength = strlen(suffix);
+    const size_t nameLength = strlen(dllName);
+    if (nameLength < suffixLength || StrICmp(dllName + nameLength - suffixLength, suffix) != 0) return FALSE;
+    return nameLength == suffixLength || dllName[nameLength - suffixLength - 1] == '\\' ||
+           dllName[nameLength - suffixLength - 1] == '/';
+}
+
+static BOOL CanonicalExtensionRuntimeFileExists(const char* id)
+{
+    std::wstring path;
+    DWORD capacity = 512;
+    for (;;)
+    {
+        path.assign(capacity, L'\0');
+        const DWORD length = GetModuleFileNameW(NULL, &path[0], capacity);
+        if (length == 0) return FALSE;
+        if (length < capacity)
+        {
+            path.resize(length);
+            break;
+        }
+        if (capacity >= 32768) return FALSE;
+        capacity *= 2;
+    }
+    const size_t slash = path.find_last_of(L"\\/");
+    if (slash == std::wstring::npos) return FALSE;
+    path.resize(slash + 1);
+    path += L"plugins\\extension-runtimes\\";
+    for (const char* character = id; *character != 0; ++character)
+        path.push_back(static_cast<wchar_t>(static_cast<unsigned char>(*character)));
+    path += L'\\';
+    for (const char* character = id; *character != 0; ++character)
+        path.push_back(static_cast<wchar_t>(static_cast<unsigned char>(*character)));
+    path += L".spl";
+    std::wstring extended = path;
+    if (extended.size() >= 248 && extended.compare(0, 4, L"\\\\?\\") != 0)
+    {
+        if (extended.size() >= 2 && extended[0] == L'\\' && extended[1] == L'\\')
+            extended = L"\\\\?\\UNC\\" + extended.substr(2);
+        else
+            extended = L"\\\\?\\" + extended;
+    }
+    const DWORD attributes = GetFileAttributesW(extended.c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+static BOOL IsStrayExtensionRuntimeModule(const char* dllName)
+{
+    const char* id = ExtensionRuntimePluginId(dllName);
+    if (id == NULL || IsCanonicalExtensionRuntimeModule(dllName, id)) return FALSE;
+    return CanonicalExtensionRuntimeFileExists(id);
+}
+
+void CPlugins::CollapseDuplicateExtensionRuntimes(HWND parent)
+{
+    BOOL replaced[5] = {FALSE, FALSE, FALSE, FALSE, FALSE};
+    static const char* ids[] = {
+        "javascriptruntime", "luaruntime", "phpruntime", "powershellruntime", "pythonruntime"};
+    for (int index = Data.Count - 1; index >= 0; --index)
+    {
+        const char* id = ExtensionRuntimePluginId(Data[index]->DLLName);
+        if (id == NULL || IsCanonicalExtensionRuntimeModule(Data[index]->DLLName, id)) continue;
+        if (!CanonicalExtensionRuntimeFileExists(id)) continue;
+        if (!Remove(parent, index, FALSE)) continue;
+        for (int idIndex = 0; idIndex < 5; ++idIndex)
+            if (StrICmp(id, ids[idIndex]) == 0) replaced[idIndex] = TRUE;
+    }
+    for (int idIndex = 0; idIndex < 5; ++idIndex)
+    {
+        if (!replaced[idIndex]) continue;
+        BOOL alreadyRegistered = FALSE;
+        for (int index = 0; index < Data.Count; ++index)
+        {
+            if (IsCanonicalExtensionRuntimeModule(Data[index]->DLLName, ids[idIndex]))
+                alreadyRegistered = TRUE;
+        }
+        if (alreadyRegistered) continue;
+        char relative[96];
+        sprintf_s(relative, "extension-runtimes\\%s\\%s.spl", ids[idIndex], ids[idIndex]);
+        AddPlugin(parent, relative);
+    }
+}
+
 // helper function for CPlugins::AutoInstallStdPluginsDir
 void SearchForSPLs(char* buf, char* s, TIndirectArray<char>& foundFiles, WIN32_FIND_DATA& data)
 {
@@ -3845,6 +3956,7 @@ BOOL CPlugins::ReadPluginsVer(HWND parent, BOOL importFromOldConfig)
 {
     CALL_STACK_MESSAGE2("CPlugins::ReadPluginsVer(, %d)", importFromOldConfig);
 
+    CollapseDuplicateExtensionRuntimes(parent);
     BOOL ret = FALSE;
 
     // obtain the "plugins" directory
@@ -3899,7 +4011,7 @@ BOOL CPlugins::ReadPluginsVer(HWND parent, BOOL importFromOldConfig)
                 else
                     strcpy(pluginName, file);
                 int index;
-                if (!Plugins.FindDLL(pluginName, index))
+                if (!Plugins.FindDLL(pluginName, index) && !IsStrayExtensionRuntimeModule(pluginName))
                 {
                     _snprintf_s(textProgress, _TRUNCATE, "%s\n%s", LoadStr(IDS_AUTOINSTALLPLUGINS), pluginName);
                     analysing.SetText(textProgress);
@@ -4519,6 +4631,7 @@ void CPlugins::RemoveNoLongerExistingPlugins(BOOL canDelPluginRegKey, BOOL loadA
 void CPlugins::AutoInstallStdPluginsDir(HWND parent)
 {
     CALL_STACK_MESSAGE1("CPlugins::AutoInstallStdPluginsDir()");
+    CollapseDuplicateExtensionRuntimes(parent);
 
     // obtain the "plugins" directory
     static char buf[SAL_MAX_PATH + 20];
@@ -4572,7 +4685,7 @@ void CPlugins::AutoInstallStdPluginsDir(HWND parent)
             else
                 strcpy(pluginName, file);
             int index;
-            if (!Plugins.FindDLL(pluginName, index)
+            if (!Plugins.FindDLL(pluginName, index) && !IsStrayExtensionRuntimeModule(pluginName)
 #ifdef _WIN64                                            // FIXME_X64_WINSCP - this will likely need a different approach... (ignoring missing WinSCP in the 64-bit Salamander)
                 && !IsPluginUnsupportedOnX64(pluginName) // only a problem in internal debug version (an incomplete plugin compiles even though it's not released to the public)
 #endif                                                   // _WIN64
