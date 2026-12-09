@@ -107,6 +107,7 @@
     "releaseInformation": "Uitgavegegevens",
     "released": "Uitgebracht",
     "november2026": "november 2026",
+    "december2026": "december 2026",
     "unreleased": "Niet uitgebracht",
     "june2019": "juni 2019",
     "september2010": "september 2010",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "Massaal kopiëren naar alle geselecteerde doelmappen (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "Sequentiële of opslagbewuste overdrachtsmodus voor Kopiëren/Verplaatsen",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "Doorlopend parallel kopiëren van bestanden met configureerbare grenzen voor parallelle bestanden op SSD/NVMe",
+    "blockCloningForSameVolumeCopiesRefs": "Blokklonen voor kopieën op hetzelfde volume (ReFS)",
     "integratedViewers": "Geïntegreerde weergaven",
     "internalViewerTextHexBinary": "Interne weergave: tekst / HEX (binair)",
     "internalViewerUnicodeEncodings": "Interne weergave: Unicode-coderingen",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "Ingebouwde PictView-decoders voor indelingen die niet door geïnstalleerde WIC-codecs worden gedekt",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "Interactieve STL-voorbeeldweergave via een geïnstalleerde 3D-voorbeeldhandler van Windows Explorer",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "Miniaturen voor STL, CDR en mappen met laadindicatie in de mapregel",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: EXIF van camera-RAW en DNG-afbeeldingen in volledige resolutie",
     "multimediaViewer": "Multimediaweergave:",
     "audioAndVideoFormats": "Audio- en video-indelingen",
     "audioFormatsOnly": "Alleen audio-indelingen",
@@ -186,6 +189,7 @@
     "basicCommands": "Basisopdrachten",
     "renameViewEditCopyMoveDelete": "Hernoemen, Weergeven, Bewerken, Kopiëren, Verplaatsen, Verwijderen",
     "createDirectory": "Map maken",
+    "createDirectoryNameTemplatesWithALivePreview": "Naamsjablonen voor Map maken met een live voorbeeld",
     "hotPathsCount": "Aantal snelpaden",
     "compareDirectories": "Mappen vergelijken",
     "byContent": "Op inhoud",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "Procesverkenner-paneel: proceslijst, procesboom beëindigen, bestandslocatie en eigenschappen",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "Hardwaremonitor-paneel: hardware, sensoren, gebruik en acties van Apparaatbeheer",
     "windowsEventViewerPanelWithEventPropertiesAnd": "Windows-logboekvenster met gebeurteniseigenschappen en XML-details",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "Dezelfde bestanden: dubbele of overeenkomende bestanden zoeken en extra kopieën verwijderen",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Windows-schermbeveiligingen: geïnstalleerde schermbeveiligingen weergeven, bekijken en instellen",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Windows-lettertypen: geïnstalleerde lettertypen weergeven en gebruikerslettertypen installeren of verwijderen",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "Netwerkscanner: lokale subnetten en apparaatdetectie",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "Deellink: één bestand uploaden en de teruggegeven koppeling kopiëren",
+    "deliveryPackageCheckAFolderAgainstASpecification": "Afleverpakket: een map toetsen aan een specificatie en daarna kopiëren en controleren",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "Mapplan: verplaatsingen naar het andere paneel bekijken en uitvoeren",
     "iconsThumbnails": "Pictogrammen en miniaturen",
     "readingIconsInSeparateThread": "Pictogrammen in een aparte thread lezen",
     "readingThumbnailsInSeparateThread": "Miniaturen in een aparte thread lezen",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "Extra voortgangsbalken: gelijktijdige bestandsoverdrachten",
     "optionsSkipAllOverwriteAll": "Opties: Overslaan [Alles], Overschrijven [Alles]",
     "robustErrorStatesHandlingRetryOption": "Robuuste afhandeling van foutstatussen, optie Opnieuw",
+    "administratorAccessForProtectedLocalFileOperations": "Beheerderstoegang voor beveiligde lokale bestandsbewerkingen",
+    "offerToFinishInterruptedCopyMoveAndDelete": "Aanbod om onderbroken kopiëren, verplaatsen en verwijderen af te maken",
     "userInterface": "Gebruikersinterface",
     "dragAndDropFromToDisks": "Slepen en neerzetten van/naar schijven",
     "dragAndDropFromToArchives": "Slepen en neerzetten van/naar archieven",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "Zoomopdracht om het paneel te maximaliseren",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "Panelen met tabbladen, inclusief bladeren met het muiswiel en wisselen met de rechtermuisknop",
     "detachableTabsInIndependentWindowsSimpleWindow": "Loskoppelbare tabbladen in onafhankelijke vensters (eenvoudig venster)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "Tabbladen voor een projectwerkruimte met een vaste hoofdmap en beperkte navigatie",
+    "persistentDraggableTabGroups": "Blijvende, versleepbare tabbladgroepen",
     "dockedOrFloatingTreeViewForTheActive": "Gedockte of zwevende boomweergave voor het actieve schijfpaneel",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: bestanden onder één map recursief bekijken, inclusief meegeleverde plug-inviewers",
     "windowsExplorerColumnsInDetailedView": "Windows Explorer-kolommen in de gedetailleerde weergave",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "Knopinfo voor paneelitems met metagegevens van het bestandstype",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "Knopinfo voor paneelitems met metagegevens van het bestandstype en een miniatuur",
     "lockUnlockTabAndItsPanelKeepThe": "Tabblad en bijbehorend paneel vergrendelen/ontgrendelen (locatie van tabblad en paneel blijft ongewijzigd)",
     "find": "Zoeken",
     "findFilesAndDirectories": "Bestanden en mappen zoeken",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "Ondersteuning voor verwijderen naar de Prullenbak",
     "supportForUncPathsServerShare": "Ondersteuning voor UNC-paden (\\\\server\\share)",
     "volumesMountedInNtfsFolders": "Volumes gekoppeld in NTFS-mappen",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "Distributies van Windows Subsystem for Linux in Station wijzigen en op de stationsbalk",
     "filesAndDirectoriesChangesDetection": "Detectie van wijzigingen in bestanden en mappen",
     "environmentVariablesChangeDetection": "Detectie van wijzigingen in omgevingsvariabelen",
     "changeOfFileAssociationsDetection": "Detectie van wijzigingen in bestandskoppelingen",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "Geschiedenis van Map maken",
     "privacyOptionsToClearHistories": "Privacyopties om geschiedenis te wissen",
     "sharedOrSeparateHistoryForThePanelsAnd": "Gedeelde of afzonderlijke geschiedenis voor de panelen en tabbladen",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "De geschiedenis van werkmappen noemt het brontabblad en kan het opnieuw openen",
     "persistentFolderHistoryListForwardAndBackwardAfter": "Blijvende mapgeschiedenis (vooruit en terug na opnieuw starten)",
     "keepPanelLocationAfterRestartEvenForPlugins": "Paneellocatie behouden na opnieuw starten, ook voor plug-ins en extensies",
     "security": "Beveiliging",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "Aantal onderdrukbare bevestigingen",
     "importExportConfiguration": "Configuratie importeren / exporteren",
     "configurationManagerAndRestoreWizard": "Configuratiebeheer en herstelwizard",
+    "isolatedNamedConfigurationProfiles": "Geïsoleerde benoemde configuratieprofielen",
     "languageTranslations": "Taalvertalingen",
     "english": "Engels",
     "arabicLtrUi": "Arabisch (LTR-UI)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Git-worktree-navigator",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Schijfmappen die Git-opslagplaatsen en worktrees bevatten.",
     "extensionMenuBuilder": "Bouwer voor extensiemenu's",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Interactief maken en bewerken van menugestuurde Salamatrix-extensies."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Interactief maken en bewerken van menugestuurde Salamatrix-extensies.",
+    "sameFiles": "Dezelfde bestanden",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "Eén map of twee panelen; zoekt dubbele of overeenkomende bestanden en kan extra kopieën verwijderen.",
+    "windowsScreensavers": "Windows-schermbeveiligingen",
+    "installedWindowsScreenSaversPreviewAndSettings": "Geïnstalleerde Windows-schermbeveiligingen; voorbeeld en instellingen.",
+    "windowsFonts": "Windows-lettertypen",
+    "installedFontsInstallAndRemoveFontsForThe": "Geïnstalleerde lettertypen; lettertypen voor de huidige gebruiker installeren en verwijderen.",
+    "networkScanner": "Netwerkscanner",
+    "localIpv4SubnetsAndDiscoveredDevices": "Lokale IPv4-subnetten en gevonden apparaten.",
+    "shareLink": "Deellink",
+    "oneSelectedFileUploadedToAConfiguredHttps": "Eén geselecteerd bestand, geüpload naar een ingestelde HTTPS-service.",
+    "deliveryPackage": "Afleverpakket",
+    "aFolderCheckedAgainstASpecificationThenCopied": "Een map getoetst aan een specificatie en daarna gekopieerd en gecontroleerd.",
+    "folderPlan": "Mapplan",
+    "movesFromTheActivePanelIntoTheOtherPanel": "Verplaatsingen van het actieve paneel naar het andere, bekeken voordat ze worden uitgevoerd."
   },
   "consent": {
     "title": "Privacy-instellingen",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "Bestandsbeheer Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Bestandsbewerkingen, paden, archieven, gekoppelde volumes en productiviteitsverbeteringen in Samandarin 0.15.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Bestandsbewerkingen, paden, archieven, gekoppelde volumes en productiviteitsverbeteringen in Open Samandarin.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "Interface en panelen Open Samandarin"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Panelen, tabbladen, uiterlijk, metagegevens, zoeken en Windows-integratie in Samandarin 0.15.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Panelen, tabbladen, uiterlijk, metagegevens, zoeken en Windows-integratie in Open Samandarin.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "Bekijkers en extensies Open Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Geïntegreerde weergaven, PictView, Salamatrix-extensies en ontwikkelhulpprogramma's in Samandarin 0.15.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Geïntegreerde viewers, PictView, Salamatrix-extensies en ontwikkelaarshulpmiddelen in Open Samandarin.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "Configuratie en beveiliging Open Samandarin"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Draagbare configuratie, lokalisatie, ondertekening en vertrouwde pakketinstallatie in Samandarin 0.15.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Draagbare configuratie, lokalisatie, ondertekening en vertrouwde pakketinstallatie in Open Samandarin.",
     "compare": {
       "compareOpenSamandarinVersions": "Open Samandarin-versies vergelijken"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Gereed voor Windows 11",
     "includedFeaturesOverview": "Overzicht van inbegrepen functies",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Open Samandarin combineert moderne bestandsbewerkingen, flexibele panelen, geïntegreerde viewers, uitbreidbaarheid en een sterker model voor configuratie- en pakketvertrouwen.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Paden, planning van kopiëren en verplaatsen, archieven, aangekoppelde volumes, catalogi, automatisch aanvullen en veiliger verwijderen.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Paden, planning van kopiëren en verplaatsen, archieven, beheerderstoegang, WSL-locaties, gekoppelde volumes, catalogi, padaanvulling en veiliger verwijderen.",
     "exploreFileManagement": "Bestandsbeheer bekijken",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Tabbladen, losgekoppelde vensters, geschiedenissen, uiterlijk, metadata, zoekresultaten, pictogrammen en shellintegratie.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Tabbladen, tabbladgroepen, Branch View, losgemaakte vensters, geschiedenis, uiterlijk, metagegevens, zoeken en shell-integratie.",
     "exploreInterfaceAndPanels": "Interface en panelen bekijken",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Interne, Prism-, WebView2- en PictView-viewers plus Salamatrix-tools en systeempanelen.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Internal-, Prism-, WebView2- en PictView-viewers plus Salamatrix-hulpmiddelen, systeempanelen en plug-ins voor externe systemen en apparaten.",
     "exploreViewersAndExtensions": "Viewers en extensies bekijken",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Draagbare instellingen, configuratiebeheer, vertalingen, ondertekende binaries en vertrouwde installatie",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Draagbare instellingen, benoemde profielen, vertalingen, ondertekende binaire bestanden en vertrouwde installatie.",
     "exploreConfigurationAndSecurity": "Configuratie en beveiliging bekijken",
     "unicodeAndLongPathsSupport": "Ondersteuning voor Unicode en lange paden",
     "internalViewer": "Interne viewer",
@@ -750,10 +783,18 @@
     "orLater": "of later.",
     "someIndividual": "Sommige individuen",
     "filesAndLibraries": "bestanden en bibliotheken",
-    "useDifferentButCompatibleLicenses": "gebruik verschillende maar compatibele licenties."
+    "useDifferentButCompatibleLicenses": "gebruik verschillende maar compatibele licenties.",
+    "administratorAccess": "Beheerderstoegang",
+    "finishInterruptedOperations": "Onderbroken bewerkingen afmaken",
+    "directoryNameTemplates": "Naamsjablonen voor Map maken",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "Benoemde configuratieprofielen",
+    "workflowExtensions": "Werkstroomextensies",
+    "additionalBundledPlugIns": "Overige meegeleverde plug-ins"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Werk efficiënt met moderne Windows paden, meerdere opslagapparaten, archieven, catalogi, en veiliger bestand-operatie dialogen.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Werk efficiënt met moderne Windows-paden, meerdere opslagapparaten, archieven, catalogi, beheerderstoegang en veiligere dialoogvensters voor bestandsbewerkingen.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "Werk met bestanden en mappen waarvan de namen tekens uit verschillende talen, emoji's en andere Unicode-symbolen gebruiken.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "Wanneer lange paden in Windows zijn ingeschakeld, kunnen lokale en UNC-paden verder gaan dan de traditionele",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": "fork-broncode (auteur",
       "refinedForOpenSamandarin": ") dat wordt verfijnd voor Samandarin.",
       "unicodeFileAndFolderNamesInASamandarin": "Unicode- en mapnamen in een Samandarin-paneel",
-      "longPathDisplayedInSamandarin": "Lang pad weergegeven in Samandarin"
+      "longPathDisplayedInSamandarin": "Lang pad weergegeven in Samandarin",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "ZIP-, 7-Zip- en RAR-werkstromen, Checksum, File Comparator en beheerde viewers accepteren ook Unicode-namen en lange paden."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "Opslag-bewust gelijktijdig kopiëren en verplaatsen",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "Copy and Move operaties kunnen gelijktijdig worden uitgevoerd wanneer ze gebruik maken van onafhankelijke opslagapparaten, terwijl operaties die zouden concurreren voor dezelfde opslag worden geserialiseerd.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "Kies sequentiële of storage-aware planning en configureer parallel-bestand grenzen voor SSD en NVMe opslag.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "Het Bestand Operatie Progress venster presenteert meerdere actieve overdrachten samen met behoud van pauze, hervatten, foutafhandeling, en wachtrij controles."
+      "theFileOperationProgressWindowPresentsMultipleActive": "Het Bestand Operatie Progress venster presenteert meerdere actieve overdrachten samen met behoud van pauze, hervatten, foutafhandeling, en wachtrij controles.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "Kopieën op hetzelfde volume kunnen op ReFS-volumes die dat ondersteunen blokken klonen in plaats van de bestandsgegevens opnieuw te schrijven."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "Verplaats gegevens direct tussen plug-in bestandssystemen en archieven. Bijvoorbeeld tussen FTP en een archief, twee FTP-servers of twee verschillende archieven.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "Open archieven naar inhoud",
       "toProbeTheSelectedFileAndOpenSupported": "om het geselecteerde bestand te onderzoeken en ondersteunde archiefinhoud te openen, zelfs wanneer de extensie ontbreekt of onjuist is.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "Blader door zelf-uitpakkende archieven en pakket-gebaseerde Office-of OpenDocument-bestanden zonder het wijzigen van normaal Enter en dubbelklik gedrag."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "Blader door zelf-uitpakkende archieven en pakket-gebaseerde Office-of OpenDocument-bestanden zonder het wijzigen van normaal Enter en dubbelklik gedrag.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "De meegeleverde 7-Zip 26.x-plug-in bladert door extra archief-, pakket-, schijfkopie- en bestandssysteemkopie-indelingen."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "Maak en bekijk met Total Commander DiskDir compatibele catalogi met bestandsnamen, groottes en tijdstempels zonder de bestandsinhoud op te slaan.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "Toon een tabel met geselecteerde bestandsnamen voor verwijdering zodat grote selecties kunnen worden herzien.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "Dialoog Uitgebreid verwijderen bevestigen met geselecteerde bestandsnamen",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "Dialoog Uitgebreid verwijderen bevestigen met meerdere geselecteerde bestanden"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "Beheerderstoegang voor beschermde lokale bewerkingen",
+      "protectedLocalCopyMoveDeleteRenameView": "Kopiëren, verplaatsen, verwijderen, hernoemen, bekijken, zoeken en ZIP-bewerkingen op beschermde lokale bestanden kunnen doorgaan via een kortstondige beheerderhulp, terwijl Open Samandarin zelf op het normale gebruikersniveau blijft.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "Netwerkshares, toegewezen stations en algemene verhoging van plug-ins vallen buiten deze hulp."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "Onderbroken kopiëren, verplaatsen en verwijderen afmaken",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "Als dit is ingeschakeld, legt Open Samandarin een onderbroken kopieer-, verplaats- of verwijderbewerking vast en kan het aanbieden het kopiëren of verplaatsen af te maken. Onderbroken verwijderingen worden vastgelegd en niet automatisch voltooid."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "Naamsjablonen voor Map maken",
+      "createDirectoryCanFillTheNewNameFrom": "Map maken kan de nieuwe naam uit een sjabloon vullen, inclusief datum, tijd en paneelnamen, en een live voorbeeld tonen.",
+      "theHistoryStoresTheTemplateSoThe": "De geschiedenis bewaart het sjabloon, zodat hetzelfde patroon opnieuw kan worden gebruikt."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "Herstel bij een vergrendeld bestand tijdens bestandsbewerkingen",
+      "whenCopyOverwriteOrDeleteCannotContinue": "Wanneer kopiëren, overschrijven of verwijderen niet kan doorgaan omdat een ander proces het bestand vasthoudt, kan Open Samandarin dat proces aanwijzen.",
+      "itCanOfferToCloseThatProcessAnd": "Het kan aanbieden het proces te sluiten en de bewerking opnieuw te proberen."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "Station wijzigen en de stationsbalk kunnen geïnstalleerde WSL-distributies tonen en ze openen als \\\\wsl.localhost\\<distribution>.",
+      "theListStaysOffUntilItIsEnabled": "De lijst blijft uit tot hij wordt ingeschakeld."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "Pas een dual-pane werkblad dat schalen over displays en past zich aan tabbladen, metadata, tools en onafhankelijke vensters.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "Pas een werkruimte met twee panelen aan die meeschaalt met beeldschermen en zich aanpast aan tabbladen, tabbladgroepen, Branch View, metagegevens en onafhankelijke vensters.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "Gebruik elke paneelzijde in een apart volledig venster.",
       "detachAnIndividualTabFromItsContextMenu": "Haal een individueel tabblad los van het contextmenu of sleep het buiten het hoofdvenster, houd het tussen de sessies en bevestig het opnieuw aan beide kanten.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "Tabbladen kunnen worden vergrendeld om hun locatie te beschermen en los te maken in onafhankelijke vensters.",
       "tabbedPanelBar": "Tabbedpaneelbalk",
       "tabbedPanelsConfiguration": "Configuratie van tabbladenpanelen",
-      "multipleTabsInSamandarinPanels": "Meerdere tabbladen in Samandarin panelen"
+      "multipleTabsInSamandarinPanels": "Meerdere tabbladen in Samandarin panelen",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "Een projectwerkruimte-tabblad houdt een vaste wortel, beperkt navigatie tot die boom en toont een aktenkoffermarkering.",
+      "tabsCanBeGatheredIntoPersistentGroups": "Tabbladen kunnen in blijvende groepen worden verzameld, tussen groepen worden gesleept en worden vergrendeld, zodat nieuwe tabbladen in de groep de werkruimte erven."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "Kies of panelen en tabbladen de mapgeschiedenis delen of deze onafhankelijk houden.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "Voor- en achterwaartse mapgeschiedenis, inclusief plug-in- en extensielocaties, kan na herstart worden hersteld.",
-      "sharedAndSeparatePanelHistorySettings": "Gedeelde en afzonderlijke paneelgeschiedenisinstellingen"
+      "sharedAndSeparatePanelHistorySettings": "Gedeelde en afzonderlijke paneelgeschiedenisinstellingen",
+      "workingDirectoryHistoryNamesTheTabIt": "De geschiedenis van werkmappen noemt het tabblad waaruit ze komt en kan dat tabblad opnieuw openen."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "Complete ondersteuning voor kleurenschema's in de donkere modus in de hoofdapplicatie, dialoogvensters, kijkers en deelnemende plug-ins.",
-      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows Dark Mode kleurenschema"
+      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows Dark Mode kleurenschema",
+      "darkModeUsesItsOwnToolbarAndPanel": "De donkere modus gebruikt eigen werkbalk- en paneelpictogrammen."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "Scherpere weergave van de interface op Windows-schermen met hoge DPI en gemengde DPI.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "Zie een compacte samenvatting voor een bestand of map.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "Bekende bestandstypen omvatten nuttige metadata zoals afbeeldingsafmetingen en kleurdiepte of audioduur en auteur.",
       "panelItemInfoTooltipWithFileDetails": "Infotooltip voor paneelitem met bestandsdetails",
-      "panelItemInfoTooltipWithMediaDetails": "Infotooltip voor paneelitem met mediadetails"
+      "panelItemInfoTooltipWithMediaDetails": "Infotooltip voor paneelitem met mediadetails",
+      "imageFilesCanShowAThumbnailInThe": "Afbeeldingsbestanden kunnen een miniatuur in de tooltip tonen."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "Selecteer dynamisch ontdekte Windows Terminal profielen of configureer een aangepaste shell en opdrachtregel.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "Sorteerbare resultaatvensters",
       "sortFindResultsRegistrySearchResultsAndBatch": "Sorteer Zoekresultaten, Registry Zoekresultaten en Batch Renamer previews in beide richtingen door op een kolomkop te klikken.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Optioneel bestanden mengen met mappen of registersleutels met waarden tijdens het sorteren."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Optioneel bestanden mengen met mappen of registersleutels met waarden tijdens het sorteren.",
+      "nameSortingRespectsUnicodeCharacters": "Naamsortering houdt rekening met Unicode-tekens.",
+      "registrySearchCanBeStoppedAndKeeps": "Register zoeken kan worden gestopt met Stop, Esc of door het venster te sluiten, en de tot dan verzamelde resultaten blijven beschikbaar."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "Blader recursief door elk bestand onder één schijfmap in één paneel.",
+      "bundledPlugInViewersOpenFilesFromThat": "Meegeleverde plug-in-viewers openen bestanden uit die lijst."
+    },
+    "panelIcons": {
+      "panelIcons": "Paneelpictogrammen",
+      "fileIconsMatchWindowsExplorerAndIco": "Bestandspictogrammen komen overeen met Verkenner, en ICO-afbeeldingen kunnen als miniaturen worden getoond."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "Native decoders dekken formaten niet gegarandeerd door Windows Imaging Component, waaronder TGA, PCX, Netpbm, SVG, DDS/DX10, XCF, PDN, 3DM, DWG, WMF/EMF, en embedded previews in EPS, AI, PDF en MOV.",
       "stlFilesCanUseTheInstalledExplorer3d": "STL-bestanden kunnen de geïnstalleerde Explorer 3D preview handler gebruiken voor interactief roteren en zoomen.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "Panelen bieden STL, CDR, map, WebP, SVG en andere ondersteunde miniaturen. Zie",
-      "formatSupportDetails": "format ondersteuningsdetails"
+      "formatSupportDetails": "format ondersteuningsdetails",
+      "cameraRawFilesExposeExifAndDng": "RAW-bestanden van camera's tonen EXIF, en DNG-afbeeldingen kunnen op volledige resolutie worden gedecodeerd.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "Mapminiaturen kunnen de eerste en de laatste afbeelding in de map tonen."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "Bouw persistente, manifest-backed extensies met commando's, context menu's, kijkers, panel bestandssystemen, native UI, instellingen, lokalisatie, pictogrammen, en een speciale uitbreidingsbalk.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "JavaScript, Python, PowerShell, PHP, en Lua runtimes onthullen een gedeelde capaciteit oppervlak.",
-      "exploreSalamatrix": "Verken Salamatrix"
+      "exploreSalamatrix": "Verken Salamatrix",
+      "aLocalAiProviderCanUseOllamaOrAn": "Een lokale AI-provider kan Ollama of een OpenAI-compatibel eindpunt gebruiken, en een optionele lokale Llama-runtime kan apart worden geïnstalleerd."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "Proces Explorer, Hardware Monitor en Event Viewer",
       "processExplorerListsRunningProcessesWithCpuMemory": "Proces Explorer geeft een lijst van lopende processen met CPU, geheugen, gebruiker, beëindiging, uitvoerbare-locatie, en eigenschappen acties.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "Hardware Monitor presenteert CPU, GPU, geheugen, moederbord, netwerk, opslag, sensoren, SMART/NVMe informatie, gebruik en Apparaatbeheer acties.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Event Viewer bladert door Windows logs met gelokaliseerde evenement eigenschappen en XML details."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Event Viewer bladert door Windows logs met gelokaliseerde evenement eigenschappen en XML details.",
+      "windowsScreensaversListsInstalledScreenSavers": "Windows-schermbeveiligingen toont geïnstalleerde schermbeveiligingen en kan ze bekijken of instellen.",
+      "windowsFontsListsInstalledFontsAndCan": "Windows-lettertypen toont geïnstalleerde lettertypen en kan gebruikerslettertypen installeren of verwijderen.",
+      "networkScannerListsLocalSubnetsAndThe": "Netwerkscanner toont lokale subnetten en de gevonden apparaten."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "Plug-in en uitbreidingscatalogus",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "Ontdek, installeer en update native plug-ins, runtimes en extensies samen met hun verklaarde afhankelijkheden.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "Catalogus items kunnen pictogrammen en curator vermogen informatie."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "Werkstroomextensies",
+      "sameFilesFindsDuplicateFilesInOne": "Gelijke bestanden vindt dubbele bestanden in één mapboom of overeenkomende bestanden in de twee panelen en kan de extra kopieën verwijderen. De inhoud wordt vergeleken met SHA-256 of SHA-512.",
+      "shareLinkUploadsOneSelectedFileAnd": "Deellink uploadt één geselecteerd bestand en kopieert de teruggegeven koppeling.",
+      "deliveryPackageChecksAFolderAgainstA": "Afleverpakket toetst een map aan een specificatie, kopieert haar daarna en controleert het resultaat.",
+      "folderPlanPreviewsMovesFromTheActive": "Mapplan toont verplaatsingen van het actieve paneel naar het andere paneel en voert het plan na controle uit.",
+      "fileLockInspectorFindsProcessesThatLock": "Bestandsvergrendelingsinspecteur vindt processen die een geselecteerd bestand vergrendelen en kan ze beëindigen.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Git Worktree Navigator bladert door worktrees en kan ze openen, maken, verwijderen en vastleggen.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "Extensiemenubouwer maakt en bewerkt menugestuurde extensies interactief."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "Overige meegeleverde plug-ins",
+      "sftpScpConnectsToRemoteServersWith": "SFTP/SCP maakt verbinding met externe servers via wachtwoord, privésleutel of keyboard-interactive, controleert known hosts en ondersteunt hervatten, bewerken op afstand, rechten wijzigen en opnieuw verbinden met een opgeslagen wachtwoord.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Hyper-V bladert door virtuele machines en kan VHD- en VHDX-schijven maken, koppelen en ontkoppelen.",
+      "windowsServiceExplorerListsServicesAndCan": "Windows-servicesverkenner toont services en kan ze registreren, starten, stoppen en verwijderen.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Windows Portable Devices bladert door aangesloten apparaten. Bestandsbewerkingen in deze plug-in zijn nog niet af."
+    },
+    "jsonViewers": {
+      "jsonViewers": "JSON-viewers",
+      "aNetJsonViewerShowsASearchableTree": "Een .NET-JSON-viewer toont een doorzoekbare boom.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "Een Node.js-JSON-viewer is ook opgenomen."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Beweeg configuraties veilig tussen installaties en begrijp het vertrouwens- en vermogensmodel voor geïnstalleerde componenten.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Verplaats configuraties veilig tussen installaties, houd benoemde profielen gescheiden en begrijp het vertrouwensmodel van geïnstalleerde onderdelen.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "Bewaar de configuratie in bestanden in plaats van het register en gebruik een draagbare installatie zonder registervermeldingen.",
       "portableConfigurationStorageSettings": "Draagbare configuratie-opslaginstellingen"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "Gebruik het welkomstdialoogvenster om configuratieopslag te selecteren.",
       "importExportAndRestoreConfigurationsWithAGuided": "Configuraties importeren, exporteren en herstellen met een geleid wizard en kies de doellocatie.",
-      "configurationManagementAndRestoreWizard": "Configuratiebeheer en wizard herstellen"
+      "configurationManagementAndRestoreWizard": "Configuratiebeheer en wizard herstellen",
+      "theConfigurationIsSavedAutomaticallyAndThe": "De configuratie wordt automatisch opgeslagen en kan worden hersteld, en de grootte van het hoofdvenster blijft behouden na slaapstand."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "Gebruik de AI-ondersteunde localisatie workflow om de applicatie en plug-in vertalingen te onderhouden met overzichtelijke kandidaat-bestanden.",
       "translationScriptsArePartiallyDerivedFromThe": "Vertaalscripts zijn gedeeltelijk afgeleid van de",
       "forkBy": "vork door",
-      "samandarinTranslationConfiguration": "Samandarin vertaalconfiguratie"
+      "samandarinTranslationConfiguration": "Samandarin vertaalconfiguratie",
+      "theApplicationShipsTheLanguagesShownInThe": "De toepassing bevat de talen uit de versievergelijking, met een interface van links naar rechts voor Arabisch en Hebreeuws."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "Vertrouwde plug-in installatie",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "Alle gedistribueerde binaire bestanden, inclusief de installateur, zijn digitaal ondertekend.",
       "digitallySignedSamandarinBinary": "Digitaal ondertekend Samandarin binair"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "Benoemde configuratieprofielen",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "Profielen beheren houdt benoemde configuraties van elkaar gescheiden.",
+      "oneProfileIsActiveAtATimeAnd": "Eén profiel is tegelijk actief en de catalogus blijft beschikbaar na een herstart."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "Eenduidige bestandskoppelingen",
+      "viewersEditorsAndArchiveHandlersShareOne": "Viewers, editors en archiefafhandeling delen één configuratie voor bestandskoppelingen."
     }
   }
 }

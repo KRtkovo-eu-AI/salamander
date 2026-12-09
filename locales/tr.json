@@ -107,6 +107,7 @@
     "releaseInformation": "Sürüm bilgileri",
     "released": "Yayınlandı",
     "november2026": "Kasım 2026",
+    "december2026": "Aralık 2026",
     "unreleased": "Yayınlanmadı",
     "june2019": "Haziran 2019",
     "september2010": "Eylül 2010",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "Seçili tüm hedef klasörlere toplu kopyalama (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "Kopyalama/taşıma işlemleri için sıralı veya depolama duyarlı aktarım modu",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "SSD/NVMe için yapılandırılabilir paralel dosya sınırlarıyla art arda paralel dosya kopyalama",
+    "blockCloningForSameVolumeCopiesRefs": "Aynı birimde kopyalama için blok klonlama (ReFS)",
     "integratedViewers": "Tümleşik görüntüleyiciler",
     "internalViewerTextHexBinary": "Dahili görüntüleyici: metin / HEX (ikili)",
     "internalViewerUnicodeEncodings": "Dahili görüntüleyici: Unicode kodlamaları",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "Yüklü WIC kodeklerinin kapsamadığı biçimler için yerel PictView kod çözücüleri",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "Yüklü Windows Explorer 3B önizleme işleyicisi aracılığıyla etkileşimli STL önizlemesi",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "Dizin satırında yükleme göstergesiyle STL, CDR ve klasör küçük resimleri",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: kamera RAW EXIF verileri ve tam çözünürlüklü DNG görüntüleri",
     "multimediaViewer": "Çoklu ortam görüntüleyicisi:",
     "audioAndVideoFormats": "Ses ve video biçimleri",
     "audioFormatsOnly": "Yalnızca ses biçimleri",
@@ -186,6 +189,7 @@
     "basicCommands": "Temel komutlar",
     "renameViewEditCopyMoveDelete": "Yeniden adlandırma, Görüntüleme, Düzenleme, Kopyalama, Taşıma, Silme",
     "createDirectory": "Dizin oluşturma",
+    "createDirectoryNameTemplatesWithALivePreview": "Canlı önizlemeli Dizin oluşturma ad şablonları",
     "hotPathsCount": "Hızlı yol sayısı",
     "compareDirectories": "Dizinleri karşılaştırma",
     "byContent": "İçeriğe göre",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "İşlem Gezgini paneli: işlem listesi, işlem ağacını sonlandırma, dosya konumu ve özellikler",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "Donanım İzleyicisi paneli: donanım, algılayıcılar, kullanım ve Aygıt Yöneticisi eylemleri",
     "windowsEventViewerPanelWithEventPropertiesAnd": "Olay özellikleri ve XML ayrıntılarıyla Windows Olay Görüntüleyicisi paneli",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "Aynı dosyalar: yinelenen veya eşleşen dosyaları bulup fazla kopyaları silme",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Windows ekran koruyucuları: yüklü ekran koruyucularını listeleme, önizleme ve yapılandırma",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Windows yazı tipleri: yüklü yazı tiplerini listeleme ve kullanıcı yazı tiplerini yükleme veya kaldırma",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "Ağ tarayıcısı: yerel alt ağlar ve aygıt keşfi",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "Paylaşım bağlantısı: bir dosya yükleyip dönen bağlantıyı kopyalama",
+    "deliveryPackageCheckAFolderAgainstASpecification": "Teslim paketi: bir klasörü belirtime göre denetleyip ardından kopyalama ve doğrulama",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "Klasör planı: diğer panele taşımaları önizleyip uygulama",
     "iconsThumbnails": "Simgeler ve küçük resimler",
     "readingIconsInSeparateThread": "Simgelerin ayrı bir iş parçacığında okunması",
     "readingThumbnailsInSeparateThread": "Küçük resimlerin ayrı bir iş parçacığında okunması",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "Ek ilerleme çubukları: eşzamanlı dosya aktarımları",
     "optionsSkipAllOverwriteAll": "Seçenekler: Atla [Tümü], Üzerine yaz [Tümü]",
     "robustErrorStatesHandlingRetryOption": "Sağlam hata durumu işleme, Yeniden dene seçeneği",
+    "administratorAccessForProtectedLocalFileOperations": "Korunan yerel dosya işlemleri için yönetici erişimi",
+    "offerToFinishInterruptedCopyMoveAndDelete": "Kesilen kopyalama, taşıma ve silme işlemlerini tamamlama önerisi",
     "userInterface": "Kullanıcı arayüzü",
     "dragAndDropFromToDisks": "Disklerden / disklere sürükleyip bırakma",
     "dragAndDropFromToArchives": "Arşivlerden / arşivlere sürükleyip bırakma",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "Paneli büyütmek için yakınlaştırma komutu",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "Fare tekerleğiyle sekme kaydırma ve sağ düğmeyle sekme değiştirme dahil sekmeli paneller",
     "detachableTabsInIndependentWindowsSimpleWindow": "Bağımsız pencerelerde ayrılabilir sekmeler (basit pencere)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "Sabit kök ve kısıtlı gezinme içeren proje çalışma alanı sekmeleri",
+    "persistentDraggableTabGroups": "Kalıcı, sürüklenebilir sekme grupları",
     "dockedOrFloatingTreeViewForTheActive": "Etkin disk paneli için sabitlenmiş veya yüzen ağaç görünümü",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: bir klasörün altındaki dosyalara özyinelemeli göz atma, birlikte gelen eklenti görüntüleyicileri dahil",
     "windowsExplorerColumnsInDetailedView": "Ayrıntılı görünümde Windows Explorer sütunları",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "Dosya türü meta verileriyle panel öğesi bilgi ipuçları",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "Dosya türü meta verileri ve bir resim küçük resmiyle panel öğesi bilgi ipuçları",
     "lockUnlockTabAndItsPanelKeepThe": "Sekmeyi ve panelini kilitleme/kilidini açma (sekme ve panel konumu değişmeden kalır)",
     "find": "Bul",
     "findFilesAndDirectories": "Dosya ve dizin bulma",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "Geri Dönüşüm Kutusu'na silme desteği",
     "supportForUncPathsServerShare": "UNC yolları desteği (\\\\server\\share)",
     "volumesMountedInNtfsFolders": "NTFS klasörlerine bağlanmış birimler",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "Sürücü değiştir menüsünde ve Sürücü çubuğunda Windows Subsystem for Linux dağıtımları",
     "filesAndDirectoriesChangesDetection": "Dosya ve dizin değişikliklerinin algılanması",
     "environmentVariablesChangeDetection": "Ortam değişkenlerindeki değişikliğin algılanması",
     "changeOfFileAssociationsDetection": "Dosya ilişkilendirmelerindeki değişikliğin algılanması",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "Dizin oluşturma geçmişi",
     "privacyOptionsToClearHistories": "Geçmişleri temizlemek için gizlilik seçenekleri",
     "sharedOrSeparateHistoryForThePanelsAnd": "Paneller ve sekmeler için paylaşılan veya ayrı geçmiş",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "Çalışma dizini geçmişi kaynak sekmeyi adlandırır ve yeniden açabilir",
     "persistentFolderHistoryListForwardAndBackwardAfter": "Kalıcı klasör geçmişi (yeniden başlatmadan sonra ileri ve geri liste)",
     "keepPanelLocationAfterRestartEvenForPlugins": "Yeniden başlatmadan sonra panel konumunun eklentiler ve uzantılar için de korunması",
     "security": "Güvenlik",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "Gizlenebilir onay sayısı",
     "importExportConfiguration": "Yapılandırmayı içe / dışa aktarma",
     "configurationManagerAndRestoreWizard": "Yapılandırma yöneticisi ve geri yükleme sihirbazı",
+    "isolatedNamedConfigurationProfiles": "Yalıtılmış adlandırılmış yapılandırma profilleri",
     "languageTranslations": "Dil çevirileri",
     "english": "İngilizce",
     "arabicLtrUi": "Arapça (LTR UI)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Git çalışma ağacı gezgini",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Git depoları ve çalışma ağaçları içeren disk klasörleri.",
     "extensionMenuBuilder": "Uzantı menüsü oluşturucu",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Menü odaklı Salamatrix uzantılarının etkileşimli oluşturulması ve düzenlenmesi."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Menü odaklı Salamatrix uzantılarının etkileşimli oluşturulması ve düzenlenmesi.",
+    "sameFiles": "Aynı dosyalar",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "Bir klasör veya iki panel; yinelenen veya eşleşen dosyaları bulur ve fazla kopyaları silebilir.",
+    "windowsScreensavers": "Windows ekran koruyucuları",
+    "installedWindowsScreenSaversPreviewAndSettings": "Yüklü Windows ekran koruyucuları; önizleme ve ayarlar.",
+    "windowsFonts": "Windows yazı tipleri",
+    "installedFontsInstallAndRemoveFontsForThe": "Yüklü yazı tipleri; geçerli kullanıcı için yazı tipi yükleme ve kaldırma.",
+    "networkScanner": "Ağ tarayıcısı",
+    "localIpv4SubnetsAndDiscoveredDevices": "Yerel IPv4 alt ağları ve bulunan aygıtlar.",
+    "shareLink": "Paylaşım bağlantısı",
+    "oneSelectedFileUploadedToAConfiguredHttps": "Yapılandırılmış bir HTTPS hizmetine yüklenen seçili bir dosya.",
+    "deliveryPackage": "Teslim paketi",
+    "aFolderCheckedAgainstASpecificationThenCopied": "Belirtime göre denetlenen, ardından kopyalanıp doğrulanan klasör.",
+    "folderPlan": "Klasör planı",
+    "movesFromTheActivePanelIntoTheOtherPanel": "Etkin panelden diğer panele taşımalar; çalıştırılmadan önce gözden geçirilir."
   },
   "consent": {
     "title": "Gizlilik ayarları",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "Dosya yönetimi | Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Samandarin 0.15 içinde dosya işlemleri, yollar, arşivler, bağlanmış birimler ve verimlilik iyileştirmeleri.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Open Samandarin içinde dosya işlemleri, yollar, arşivler, bağlanan birimler ve verimlilik iyileştirmeleri.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "Arayüz ve paneller | Open Samandarin"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Samandarin 0.15 içinde paneller, sekmeler, görünüm, meta veriler, arama ve Windows bütünleştirmesi.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Open Samandarin içinde paneller, sekmeler, görünüm, üst veri, arama ve Windows bütünleşmesi.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "Görüntüleyiciler ve uzantılar | Open Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Samandarin 0.15 içinde tümleşik görüntüleyiciler, PictView, Salamatrix uzantıları ve geliştirici araçları.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Open Samandarin içinde tümleşik görüntüleyiciler, PictView, Salamatrix uzantıları ve geliştirici araçları.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "Yapılandırma ve güvenlik | Open Samandarin"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Samandarin 0.15 içinde taşınabilir yapılandırma, yerelleştirme, imzalama ve güvenilir paket yükleme.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Open Samandarin içinde taşınabilir yapılandırma, yerelleştirme, imzalama ve güvenilir paket kurulumu.",
     "compare": {
       "compareOpenSamandarinVersions": "Open Samandarin sürümlerini karşılaştırın"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Windows 11 için hazır",
     "includedFeaturesOverview": "Dahil edilen özelliklere genel bakış",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Open Samandarin modern dosya işlemlerini, esnek panelleri, tümleşik görüntüleyicileri, genişletilebilirliği ve daha güçlü bir yapılandırma ile paket güveni modelini bir araya getirir.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Yollar, kopyalama ve taşıma zamanlaması, arşivler, bağlanmış birimler, kataloglar, otomatik tamamlama ve daha güvenli silme.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Yollar, kopyalama ve taşıma zamanlaması, arşivler, yönetici erişimi, WSL konumları, bağlanan birimler, kataloglar, yol tamamlama ve daha güvenli silme.",
     "exploreFileManagement": "Dosya yönetimini keşfedin",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Sekmeler, ayrılmış pencereler, geçmişler, görünüm, meta veriler, arama sonuçları, simgeler ve kabuk bütünleştirmesi.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Sekmeler, sekme grupları, Branch View, ayrılmış pencereler, geçmişler, görünüm, üst veri, arama ve kabuk bütünleşmesi.",
     "exploreInterfaceAndPanels": "Arayüzü ve panelleri keşfedin",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Dahili, Prism, WebView2 ve PictView görüntüleyicileri ile Salamatrix araçları ve sistem panelleri.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Internal, Prism, WebView2 ve PictView görüntüleyicileri ile Salamatrix araçları, sistem panelleri ve uzak sistem ile aygıt eklentileri.",
     "exploreViewersAndExtensions": "Görüntüleyicileri ve uzantıları keşfedin",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Taşınabilir ayarlar, yapılandırma yönetimi, çeviriler, imzalı ikili dosyalar ve güvenilir yükleme.",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Taşınabilir ayarlar, adlandırılmış profiller, çeviriler, imzalı ikili dosyalar ve güvenilir kurulum.",
     "exploreConfigurationAndSecurity": "Yapılandırmayı ve güvenliği keşfedin",
     "unicodeAndLongPathsSupport": "Unicode ve uzun yol desteği",
     "internalViewer": "Dahili görüntüleyici",
@@ -750,10 +783,18 @@
     "orLater": "veya daha yeni bir sürümdür.",
     "someIndividual": "Bazı",
     "filesAndLibraries": "dosyalar ve kitaplıklar",
-    "useDifferentButCompatibleLicenses": "farklı ama uyumlu lisanslar kullanır."
+    "useDifferentButCompatibleLicenses": "farklı ama uyumlu lisanslar kullanır.",
+    "administratorAccess": "Yönetici erişimi",
+    "finishInterruptedOperations": "Kesilen işlemleri bitirme",
+    "directoryNameTemplates": "Dizin oluştur için ad şablonları",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "Adlandırılmış yapılandırma profilleri",
+    "workflowExtensions": "İş akışı uzantıları",
+    "additionalBundledPlugIns": "Diğer birlikte gelen eklentiler"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Modern Windows yolları, birden çok depolama aygıtı, arşivler, kataloglar ve daha güvenli dosya işlemi iletişim kutularıyla verimli çalışın.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Modern Windows yolları, birden çok depolama, arşivler, kataloglar, yönetici erişimi ve daha güvenli işlem pencereleriyle verimli çalışın.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "Adlarında farklı dillerden karakterler, emoji ve başka Unicode simgeler bulunan dosya ve klasörlerle çalışın.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "Windows uzun yolları etkinleştirildiğinde yerel ve UNC yollar geleneksel",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": " kaynak kodu (yazar",
       "refinedForOpenSamandarin": "), Open Samandarin için iyileştirilmiştir.",
       "unicodeFileAndFolderNamesInASamandarin": "Bir Samandarin panelinde Unicode dosya ve klasör adları",
-      "longPathDisplayedInSamandarin": "Samandarin içinde görüntülenen uzun yol"
+      "longPathDisplayedInSamandarin": "Samandarin içinde görüntülenen uzun yol",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "ZIP, 7-Zip ve RAR akışları, Checksum, File Comparator ve yönetilen görüntüleyiciler Unicode adları ve uzun yolları da kabul eder."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "Depolama duyarlı eşzamanlı kopyalama ve taşıma",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "Kopyalama ve taşıma işlemleri bağımsız depolama aygıtları kullandıklarında eşzamanlı çalışabilir; aynı depolama için yarışacak işlemler ise sıraya alınır.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "Sıralı veya depolama duyarlı zamanlamayı seçin ve SSD ile NVMe depolama için paralel dosya sınırlarını yapılandırın.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "Dosya işlemi ilerleme penceresi, duraklatma, sürdürme, hata işleme ve kuyruk denetimlerini koruyarak birden çok etkin aktarımı birlikte sunar."
+      "theFileOperationProgressWindowPresentsMultipleActive": "Dosya işlemi ilerleme penceresi, duraklatma, sürdürme, hata işleme ve kuyruk denetimlerini koruyarak birden çok etkin aktarımı birlikte sunar.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "Aynı birimdeki kopyalar, bunu destekleyen ReFS birimlerinde dosya verisini yeniden yazmak yerine blokları kopyalayabilir."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "Verileri eklenti dosya sistemleri ile arşivler arasında doğrudan taşıyın — örneğin FTP ile bir arşiv, iki FTP sunucusu veya iki farklı arşiv arasında.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "Arşivleri içeriğe göre açma",
       "toProbeTheSelectedFileAndOpenSupported": "tuşuyla seçili dosyayı yoklayın ve uzantı eksik veya yanlış olsa bile desteklenen arşiv içeriğini açın.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "Enter ve çift tıklamanın olağan davranışını değiştirmeden kendi kendine açılan arşivlere ve paket tabanlı Office veya OpenDocument dosyalarına göz atın."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "Enter ve çift tıklamanın olağan davranışını değiştirmeden kendi kendine açılan arşivlere ve paket tabanlı Office veya OpenDocument dosyalarına göz atın.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "Birlikte gelen 7-Zip 26.x eklentisi ek arşiv, paket, disk görüntüsü ve dosya sistemi görüntüsü biçimlerinde gezinir."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "Dosya içeriğini saklamadan dosya adları, boyutlar ve zaman damgaları içeren Total Commander DiskDir uyumlu kataloglar oluşturun ve bunlara göz atın.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "Büyük seçimlerin gözden geçirilebilmesi için silmeden önce seçili dosya adlarının tablosunu gösterin.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "Seçili dosya adlarıyla genişletilmiş silme onayı iletişim kutusu",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "Birden çok seçili dosyayla genişletilmiş silme onayı iletişim kutusu"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "Korunan yerel işlemler için yönetici erişimi",
+      "protectedLocalCopyMoveDeleteRenameView": "Korunan yerel dosyalarda kopyalama, taşıma, silme, yeniden adlandırma, görüntüleme, arama ve ZIP işlemleri kısa ömürlü bir yönetici yardımcısıyla sürdürülebilir; Open Samandarin kendisi normal kullanıcı düzeyinde kalır.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "Ağ paylaşımları, eşlenmiş sürücüler ve eklentilerin genel yükseltmesi bu yardımcının dışındadır."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "Kesilen kopyalama, taşıma ve silmeyi bitirme",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "Açıkken Open Samandarin kesilen bir kopyalama, taşıma veya silmeyi kaydeder ve kopyalamayı ya da taşımayı bitirmeyi önerebilir. Kesilen silme kaydedilir ve otomatik olarak tamamlanmaz."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "Dizin oluştur için ad şablonları",
+      "createDirectoryCanFillTheNewNameFrom": "Dizin oluştur yeni adı, tarih, saat ve panel adları dahil, bir şablondan doldurabilir ve canlı önizleme gösterebilir.",
+      "theHistoryStoresTheTemplateSoThe": "Geçmiş şablonu saklar, böylece aynı kalıp yeniden kullanılabilir."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "Bir işlem sırasında dosya kilitliyken kurtarma",
+      "whenCopyOverwriteOrDeleteCannotContinue": "Kopyala, Üzerine yaz veya Sil başka bir işlem dosyayı tuttuğu için süremiyorsa Open Samandarin o işlemi belirleyebilir.",
+      "itCanOfferToCloseThatProcessAnd": "İşlemi kapatmayı ve eylemi yeniden denemeyi önerebilir."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "Sürücü değiştir ve sürücü çubuğu kurulu WSL dağıtımlarını listeleyebilir ve bunları \\\\wsl.localhost\\<distribution> olarak açabilir.",
+      "theListStaysOffUntilItIsEnabled": "Liste, açılana kadar kapalı kalır."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "Ekranlar arasında ölçeklenen ve sekmelere, meta verilere, araçlara ve bağımsız pencerelere uyum sağlayan çift panelli bir çalışma alanını özelleştirin.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "Ekranlara, sekmelere, sekme gruplarına, Branch View’a, üst verilere ve bağımsız pencerelere uyum sağlayan iki panelli bir çalışma alanı düzenleyin.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "Her panel tarafını ayrı bir tam pencerede kullanın.",
       "detachAnIndividualTabFromItsContextMenu": "Tek bir sekmeyi bağlam menüsünden veya ana pencerenin dışına sürükleyerek ayırın, oturumlar arasında saklayın ve yeniden herhangi bir tarafa ekleyin.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "Sekmeler konumlarını korumak için kilitlenebilir ve bağımsız pencerelere ayrılabilir.",
       "tabbedPanelBar": "Sekmeli panel çubuğu",
       "tabbedPanelsConfiguration": "Sekmeli panellerin yapılandırması",
-      "multipleTabsInSamandarinPanels": "Samandarin panellerinde birden çok sekme"
+      "multipleTabsInSamandarinPanels": "Samandarin panellerinde birden çok sekme",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "Bir proje çalışma alanı sekmesi sabit bir kök tutar, gezinmeyi o ağaçla sınırlar ve bir evrak çantası işareti gösterir.",
+      "tabsCanBeGatheredIntoPersistentGroups": "Sekmeler kalıcı gruplarda toplanabilir, gruplar arasında sürüklenebilir ve kilitlenebilir; böylece gruptaki yeni sekmeler çalışma alanını devralır."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "Panellerin ve sekmelerin klasör geçmişini paylaşıp paylaşmayacağını veya ayrı tutup tutmayacağını seçin.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "Eklenti ve uzantı konumları dahil ileri ve geri klasör geçmişi yeniden başlatmadan sonra geri yüklenebilir.",
-      "sharedAndSeparatePanelHistorySettings": "Paylaşılan ve ayrı panel geçmişi ayarları"
+      "sharedAndSeparatePanelHistorySettings": "Paylaşılan ve ayrı panel geçmişi ayarları",
+      "workingDirectoryHistoryNamesTheTabIt": "Çalışma dizini geçmişi geldiği sekmeyi adlandırır ve o sekmeyi yeniden açabilir."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "Ana uygulama, iletişim kutuları, görüntüleyiciler ve katılan eklentiler genelinde tam koyu mod renk düzeni desteği.",
-      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows koyu mod renk düzeni"
+      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows koyu mod renk düzeni",
+      "darkModeUsesItsOwnToolbarAndPanel": "Koyu kip kendi araç çubuğu ve panel simgelerini kullanır."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "Yüksek DPI ve karma DPI Windows ekranlarında daha keskin arayüz işleme.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "Bir dosya veya dizin için kısa bir özet görün.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "Bilinen dosya türleri görüntü boyutları ve renk derinliği ya da ses süresi ve yazarı gibi yararlı meta veriler içerir.",
       "panelItemInfoTooltipWithFileDetails": "Dosya ayrıntılarıyla panel öğesi bilgi ipucu",
-      "panelItemInfoTooltipWithMediaDetails": "Ortam ayrıntılarıyla panel öğesi bilgi ipucu"
+      "panelItemInfoTooltipWithMediaDetails": "Ortam ayrıntılarıyla panel öğesi bilgi ipucu",
+      "imageFilesCanShowAThumbnailInThe": "Görüntü dosyaları araç ipucunda bir küçük resim gösterebilir."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "Dinamik olarak bulunan Windows Terminal profillerini seçin veya özel bir kabuk ve komut satırı yapılandırın.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "Sıralanabilir sonuç pencereleri",
       "sortFindResultsRegistrySearchResultsAndBatch": "Bir sütun başlığına tıklayarak Bul sonuçlarını, Kayıt defteri araması sonuçlarını ve Toplu yeniden adlandırıcı önizlemelerini iki yönden birinde sıralayın.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Sıralarken isteğe bağlı olarak dosyaları dizinlerle veya kayıt defteri anahtarlarını değerlerle karıştırın."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Sıralarken isteğe bağlı olarak dosyaları dizinlerle veya kayıt defteri anahtarlarını değerlerle karıştırın.",
+      "nameSortingRespectsUnicodeCharacters": "Ad sıralaması Unicode karakterlerini dikkate alır.",
+      "registrySearchCanBeStoppedAndKeeps": "Kayıt defteri araması Durdur, Esc veya pencereyi kapatarak durdurulabilir ve o ana kadar toplanan sonuçlar kullanılabilir kalır."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "Bir disk klasörünün altındaki her dosyaya tek panelde, özyinelemeli olarak göz atın.",
+      "bundledPlugInViewersOpenFilesFromThat": "Birlikte gelen eklenti görüntüleyicileri bu listeden dosya açar."
+    },
+    "panelIcons": {
+      "panelIcons": "Panel simgeleri",
+      "fileIconsMatchWindowsExplorerAndIco": "Dosya simgeleri Windows Gezgini ile eşleşir ve ICO görüntüleri küçük resim olarak gösterilebilir."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "Yerel kod çözücüler, Windows Imaging Component tarafından garanti edilmeyen biçimleri kapsar; TGA, PCX, Netpbm, SVG, DDS/DX10, XCF, PDN, 3DM, DWG, WMF/EMF ve EPS, AI, PDF ile MOV içindeki gömülü önizlemeler buna dahildir.",
       "stlFilesCanUseTheInstalledExplorer3d": "STL dosyaları etkileşimli döndürme ve yakınlaştırma için yüklü Explorer 3B önizleme işleyicisini kullanabilir.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "Paneller STL, CDR, klasör, WebP, SVG ve diğer desteklenen küçük resimleri sunar. Bkz.",
-      "formatSupportDetails": "biçim desteği ayrıntıları"
+      "formatSupportDetails": "biçim desteği ayrıntıları",
+      "cameraRawFilesExposeExifAndDng": "Kamera RAW dosyaları EXIF sunar ve DNG görüntüleri tam çözünürlükte çözülebilir.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "Klasör küçük resimleri klasördeki ilk ve son görüntüyü gösterebilir."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "Komutlar, bağlam menüleri, görüntüleyiciler, panel dosya sistemleri, yerel UI, ayarlar, yerelleştirme, simgeler ve özel bir uzantı çubuğuyla kalıcı, bildirim destekli uzantılar oluşturun.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "JavaScript, Python, PowerShell, PHP ve Lua çalışma zamanları ortak bir yetenek yüzeyi sunar.",
-      "exploreSalamatrix": "Salamatrix'i keşfedin"
+      "exploreSalamatrix": "Salamatrix'i keşfedin",
+      "aLocalAiProviderCanUseOllamaOrAn": "Yerel bir yapay zeka sağlayıcısı Ollama veya OpenAI ile uyumlu bir uç nokta kullanabilir ve isteğe bağlı yerel Llama çalışma zamanı ayrı kurulabilir."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "İşlem Gezgini, Donanım İzleyicisi ve Olay Görüntüleyicisi",
       "processExplorerListsRunningProcessesWithCpuMemory": "İşlem Gezgini çalışan işlemleri CPU, bellek, kullanıcı, sonlandırma, yürütülebilir dosya konumu ve özellik eylemleriyle listeler.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "Donanım İzleyicisi CPU, GPU, bellek, anakart, ağ, depolama, algılayıcılar, SMART/NVMe bilgileri, kullanım ve Aygıt Yöneticisi eylemlerini sunar.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Olay Görüntüleyicisi, yerelleştirilmiş olay özellikleri ve XML ayrıntılarıyla Windows günlüklerine göz atar."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Olay Görüntüleyicisi, yerelleştirilmiş olay özellikleri ve XML ayrıntılarıyla Windows günlüklerine göz atar.",
+      "windowsScreensaversListsInstalledScreenSavers": "Windows ekran koruyucuları kurulu ekran koruyucuları listeler ve onları önizleyebilir veya ayarlayabilir.",
+      "windowsFontsListsInstalledFontsAndCan": "Windows yazı tipleri kurulu yazı tiplerini listeler ve kullanıcı yazı tiplerini kurabilir veya kaldırabilir.",
+      "networkScannerListsLocalSubnetsAndThe": "Ağ tarayıcısı yerel alt ağları ve bulduğu aygıtları listeler."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "Eklenti ve uzantı kataloğu",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "Yerel eklentileri, çalışma zamanlarını ve uzantıları bildirilen bağımlılıklarıyla birlikte keşfedin, yükleyin ve güncelleştirin.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "Katalog girdileri simgeler ve seçilmiş yetenek bilgisi sağlayabilir."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "İş akışı uzantıları",
+      "sameFilesFindsDuplicateFilesInOne": "Aynı dosyalar bir klasör ağacındaki yinelenenleri veya iki paneldeki eşleşen dosyaları bulur ve fazla kopyaları silebilir. İçerik SHA-256 veya SHA-512 ile karşılaştırılır.",
+      "shareLinkUploadsOneSelectedFileAnd": "Paylaşım bağlantısı seçili bir dosyayı yükler ve dönen bağlantıyı kopyalar.",
+      "deliveryPackageChecksAFolderAgainstA": "Teslimat paketi bir klasörü bir belirtimle denetler, sonra kopyalar ve sonucu doğrular.",
+      "folderPlanPreviewsMovesFromTheActive": "Klasör planı etkin panelden diğerine taşımaları önizler ve denetimden sonra planı uygular.",
+      "fileLockInspectorFindsProcessesThatLock": "Dosya kilidi denetçisi seçili bir dosyayı kilitleyen işlemleri bulur ve onları sonlandırabilir.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Git Worktree Navigator çalışma ağaçlarına göz atar ve onları açabilir, oluşturabilir, kaldırabilir ve işleyebilir.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "Uzantı menüsü oluşturucusu menü güdümlü uzantıları etkileşimli olarak oluşturur ve düzenler."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "Diğer birlikte gelen eklentiler",
+      "sftpScpConnectsToRemoteServersWith": "SFTP/SCP uzak sunuculara parola, özel anahtar veya keyboard-interactive ile bağlanır, known hosts denetler ve sürdürme, uzak düzenleme, izin değişikliği ve kayıtlı parolayla yeniden bağlanmayı destekler.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Hyper-V sanal makinelere göz atar ve VHD ile VHDX diskleri oluşturabilir, ekleyebilir ve ayırabilir.",
+      "windowsServiceExplorerListsServicesAndCan": "Windows hizmet gezgini hizmetleri listeler ve onları kaydedebilir, başlatabilir, durdurabilir ve silebilir.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Windows Portable Devices bağlı aygıtlara göz atar. Bu eklentideki dosya işlemleri henüz bitmedi."
+    },
+    "jsonViewers": {
+      "jsonViewers": "JSON görüntüleyicileri",
+      "aNetJsonViewerShowsASearchableTree": "Bir .NET JSON görüntüleyicisi aranabilir bir ağaç gösterir.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "Bir Node.js JSON görüntüleyicisi de vardır."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Yapılandırmaları kurulumlar arasında güvenle taşıyın ve yüklü bileşenlerin güven ile yetenek modelini anlayın.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Yapılandırmaları kurulumlar arasında güvenle taşıyın, adlandırılmış profilleri ayrı tutun ve kurulu bileşenlerin güven modelini anlayın.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "Yapılandırmayı kayıt defteri yerine dosyalarda saklayın ve kayıt defteri girdisi olmayan taşınabilir bir yükleme kullanın.",
       "portableConfigurationStorageSettings": "Taşınabilir yapılandırma depolama ayarları"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "Yapılandırma depolamasını seçmek için karşılama iletişim kutusunu kullanın.",
       "importExportAndRestoreConfigurationsWithAGuided": "Yapılandırmaları yönlendirmeli bir sihirbazla içe aktarın, dışa aktarın ve geri yükleyin; hedef konumu seçin.",
-      "configurationManagementAndRestoreWizard": "Yapılandırma yönetimi ve geri yükleme sihirbazı"
+      "configurationManagementAndRestoreWizard": "Yapılandırma yönetimi ve geri yükleme sihirbazı",
+      "theConfigurationIsSavedAutomaticallyAndThe": "Yapılandırma otomatik kaydedilir ve kurtarılabilir; ana pencerenin boyutu uykudan sonra korunur."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "Gözden geçirilebilir aday dosyalarla uygulama ve eklenti çevirilerini sürdürmek için yapay zeka destekli yerelleştirme iş akışını kullanın.",
       "translationScriptsArePartiallyDerivedFromThe": "Çeviri betikleri kısmen şundan türetilmiştir:",
       "forkBy": "çatalı, geliştiren",
-      "samandarinTranslationConfiguration": "Samandarin çeviri yapılandırması"
+      "samandarinTranslationConfiguration": "Samandarin çeviri yapılandırması",
+      "theApplicationShipsTheLanguagesShownInThe": "Uygulama, sürüm karşılaştırmasında gösterilen dilleri içerir; Arapça ve İbranice için arayüz soldan sağa ilerler."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "Güvenilir eklenti yükleme",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "Yükleyici dahil dağıtılan tüm ikili dosyalar dijital olarak imzalanmıştır.",
       "digitallySignedSamandarinBinary": "Dijital olarak imzalanmış Samandarin ikili dosyası"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "Adlandırılmış yapılandırma profilleri",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "Profilleri yönet, adlandırılmış yapılandırmaları birbirinden ayrı tutar.",
+      "oneProfileIsActiveAtATimeAnd": "Aynı anda bir profil etkindir ve kataloğu yeniden başlatmadan sonra da kullanılabilir kalır."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "Birleşik dosya ilişkilendirmeleri",
+      "viewersEditorsAndArchiveHandlersShareOne": "Görüntüleyiciler, düzenleyiciler ve arşiv işleyicileri tek bir dosya ilişkilendirme yapılandırmasını paylaşır."
     }
   }
 }

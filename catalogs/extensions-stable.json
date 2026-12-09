@@ -1,7 +1,23 @@
 {
   "schemaVersion": 6,
   "catalogName": "Extensions Stable",
-  "generatedAt": "2026-11-16T03:56:36Z",
+  "generatedAt": "2026-12-09T01:16:15Z",
+  "changelog": [
+    {
+      "date": "2026-12-05",
+      "summary": "List Same Files, Windows Fonts, and Windows Screensavers.",
+      "reason": "Include the remaining first-party extensions in the stable catalog.",
+      "ticket": "",
+      "model": "openai/gpt-6-luna-pro"
+    },
+    {
+      "date": "2026-12-02",
+      "summary": "List Share Link, Delivery Package, and Folder Plan.",
+      "reason": "The new Salamatrix extensions belong in the stable extension catalog.",
+      "ticket": "https://github.com/KRtkovo-eu-AI/salamander/issues/878",
+      "model": "Grok 4.7"
+    }
+  ],
   "plugins": [
     {
       "id": "file-lock-inspector",
@@ -66,10 +82,10 @@
       "description": {
         "english": "Create and edit simple menu-driven Salamatrix extensions interactively."
       },
-      "latestVersion": "1.1.2 (x64)",
+      "latestVersion": "1.1.3 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_extension-menu-builder_1.1.2_x64/plugin_5.0_extension-menu-builder_1.1.2_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_extension-menu-builder_1.1.3_x64/plugin_5.0_extension-menu-builder_1.1.3_x64.7z",
       "dependencies": [
         "powershellruntime"
       ],
@@ -220,33 +236,205 @@
       "packageSha256": "8288d72d945d6a653311dff4a46cf39dcb7302289aecbfe1cf6db73c7dc8398c"
     },
     {
-      "id": "TabuleSprZel",
+      "id": "share-link",
       "packageType": "extension",
       "name": {
-        "english": "Tabule SprŽel",
-        "czech": "Tabule SprŽel"
+        "english": "Share Link",
+        "czech": "Sdílený odkaz"
       },
-      "author": "Ondřej Kotas (KRtekTM)",
+      "author": "Open Salamander Authors, Open Samandarin Authors",
       "description": {
-        "english": "Scrapes railway departures from Správa Železnic website and displays them in an Open Samandarin file-system panel.",
-        "czech": "Získává údaje o odjezdech vlaků z webu Správy železnic a zobrazuje je v panelu souborového systému."
+        "english": "Uploads one confirmed file to a configured HTTPS service and shows the returned link as text and a QR code.",
+        "czech": "Po potvrzení nahraje jeden soubor na nastavenou službu HTTPS a vrácený odkaz zobrazí jako text i jako QR kód."
       },
-      "latestVersion": "1.6.0 (x64)",
+      "latestVersion": "1.0.0 (x64)",
       "versionScheme": "fileversion",
-      "homepageUrl": "https://krtkovo.eu/sprzel/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_tabuleSprZel_1.6.0_x64/plugin_5.0_tabuleSprZel_1.6.0_x64.7z",
+      "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_share-link_1.0.0_x64/plugin_5.0_share-link_1.0.0_x64.7z",
       "dependencies": [
-        "javascriptruntime"
+        "powershellruntime"
       ],
-      "icon": "https://github.com/user-attachments/assets/276cfc35-8ef9-48a1-b233-8b04ddb0bd1a",
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "security": {
+        "networkAccess": "yes",
+        "externalProcesses": "no",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
+        "elevation": "never"
+      },
+      "packageSha256": "43aca1a9e3092d75cd50af851a62ea1ba063a58a4d0568c7a03bd63fdc5c1551"
+    },
+    {
+      "id": "delivery-package",
+      "packageType": "extension",
+      "name": {
+        "english": "Delivery Package",
+        "czech": "Předávací balíček"
+      },
+      "author": "Open Salamander Authors, Open Samandarin Authors",
+      "description": {
+        "english": "Checks a folder against a reusable specification, builds a reviewed staging package, and writes checksums that can be verified later.",
+        "czech": "Zkontroluje složku podle opakovaně použitelné specifikace, sestaví posouzený přípravný balíček a zapíše kontrolní součty k pozdějšímu ověření."
+      },
+      "latestVersion": "1.0.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_delivery-package_1.0.0_x64/plugin_5.0_delivery-package_1.0.0_x64.7z",
+      "dependencies": [
+        "powershellruntime"
+      ],
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "security": {
+        "networkAccess": "no",
+        "externalProcesses": "no",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
+        "elevation": "never"
+      },
+      "packageSha256": "c0a8775cdbed00f1fa8ea663dfbe71b909293bc32b4b469c355b87bb773d6df3"
+    },
+    {
+      "id": "folder-plan",
+      "packageType": "extension",
+      "name": {
+        "english": "Folder Plan",
+        "czech": "Plán složky"
+      },
+      "author": "Open Salamander Authors, Open Samandarin Authors",
+      "description": {
+        "english": "Previews a folder reorganization, applies the reviewed moves through native file operations, and keeps a plan that can be reconciled after an interruption.",
+        "czech": "Zobrazí náhled nového uspořádání složky, provede posouzené přesuny vestavěnými souborovými operacemi a ponechá plán, který lze po přerušení znovu sladit."
+      },
+      "latestVersion": "1.0.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_folder-plan_1.0.0_x64/plugin_5.0_folder-plan_1.0.0_x64.7z",
+      "dependencies": [
+        "powershellruntime"
+      ],
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "security": {
+        "networkAccess": "no",
+        "externalProcesses": "no",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
+        "elevation": "never"
+      },
+      "packageSha256": "3e06e2ae059e19e79ecb23292fd435c4cbb47dd2f28ee649cfc2c03c8a5f810d"
+    },
+    {
+      "id": "network-scanner",
+      "packageType": "extension",
+      "name": {
+        "english": "Network Scanner"
+      },
+      "author": "Open Salamander Authors, Open Samandarin Authors",
+      "description": {
+        "english": "Lists devices on the local network. Scanning is provided by KillerScan.Engine."
+      },
+      "latestVersion": "1.0.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_network-scanner_1.0.0_x64/plugin_5.0_network-scanner_1.0.0_x64.7z",
+      "dependencies": [
+        "powershellruntime"
+      ],
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
       "security": {
         "networkAccess": "yes",
         "externalProcesses": "yes",
         "scriptExecution": "yes",
-        "activeWebContent": "yes",
+        "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "83E77A7EB252D21B3B2651FAD21F3D7B74531F2CD191D6CAD0828C4F57A65271"
+      "packageSha256": "2ac8bde639e36e8cb7f8dfc5662a310614cc969975b82e3eaa6c32d847d97e6e"
+    },
+    {
+      "id": "same-files",
+      "packageType": "extension",
+      "name": {
+        "english": "Same Files",
+        "czech": "Stejné soubory"
+      },
+      "author": "Open Salamander Authors, Open Samandarin Authors",
+      "description": {
+        "english": "Finds files that have the same contents and can delete the extra copies.",
+        "czech": "Vyhledává soubory se stejným obsahem a umožňuje odstranit nadbytečné kopie."
+      },
+      "latestVersion": "1.1.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_same-files_1.1.0_x64/plugin_5.0_same-files_1.1.0_x64.7z",
+      "dependencies": [
+        "powershellruntime"
+      ],
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "security": {
+        "networkAccess": "no",
+        "externalProcesses": "yes",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
+        "elevation": "never"
+      },
+      "packageSha256": "d0c86db09331b2123bfef759932ad24eb7735f643788890b59528fa8488760fc"
+    },
+    {
+      "id": "windows-fonts",
+      "packageType": "extension",
+      "name": {
+        "english": "Windows Fonts",
+        "czech": "Písma Windows"
+      },
+      "author": "Open Salamander Authors, Open Samandarin Authors",
+      "description": {
+        "english": "Lists fonts registered in Windows and opens the native font preview.",
+        "czech": "Zobrazuje písma registrovaná ve Windows a otevírá jejich nativní náhled."
+      },
+      "latestVersion": "1.0.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_windows-fonts_1.0.0_x64/plugin_5.0_windows-fonts_1.0.0_x64.7z",
+      "dependencies": [
+        "powershellruntime"
+      ],
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "security": {
+        "networkAccess": "no",
+        "externalProcesses": "yes",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
+        "elevation": "never"
+      },
+      "packageSha256": "831388c0223df40ae732d24b4fbc8ce436377e141a5c7a84e770766b1c08055b"
+    },
+    {
+      "id": "windows-screensavers",
+      "packageType": "extension",
+      "name": {
+        "english": "Windows Screensavers",
+        "czech": "Spořiče obrazovky Windows"
+      },
+      "author": "Open Salamander Authors, Open Samandarin Authors",
+      "description": {
+        "english": "Lists installed Windows screensavers and their preview and settings commands.",
+        "czech": "Zobrazuje nainstalované spořiče obrazovky Windows a nabízí příkazy pro náhled a nastavení."
+      },
+      "latestVersion": "1.0.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_windows-screensavers_1.0.0_x64/plugin_5.0_windows-screensavers_1.0.0_x64.7z",
+      "dependencies": [
+        "powershellruntime"
+      ],
+      "icon": "https://samandarin.net/catalogs/img/plugin.png",
+      "security": {
+        "networkAccess": "no",
+        "externalProcesses": "yes",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
+        "elevation": "never"
+      },
+      "packageSha256": "ebe2ca6b9c195cd2437a36b1d8267cc14803502707da9d86f7bb8d7fdc424534"
     }
   ]
 }

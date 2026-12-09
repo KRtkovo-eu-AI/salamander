@@ -107,6 +107,7 @@
     "releaseInformation": "发行信息",
     "released": "发布",
     "november2026": "2026年11月",
+    "december2026": "2026年12月",
     "unreleased": "未发布",
     "june2019": "2019年6月",
     "september2010": "2010年9月",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "批量复制到所有选定的目标文件夹（Shift+F5）",
     "sequentialOrStorageAwareTransferModeForCopy": "复制／移动操作的顺序或存储感知传输模式",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "滚动并行文件复制，可配置 SSD/NVMe 并行文件上限",
+    "blockCloningForSameVolumeCopiesRefs": "同一卷上的复制使用块克隆 (ReFS)",
     "integratedViewers": "集成查看器",
     "internalViewerTextHexBinary": "内部查看器：文本／HEX（二进制）",
     "internalViewerUnicodeEncodings": "内部查看器：Unicode 编码",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "用于已安装 WIC 编解码器未覆盖格式的 PictView 原生解码器",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "通过已安装的 Windows Explorer 3D 预览处理程序进行交互式 STL 预览",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "目录行中带加载指示的 STL、CDR 和文件夹缩略图",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView：相机 RAW 的 EXIF 以及全分辨率 DNG 图像",
     "multimediaViewer": "多媒体查看器：",
     "audioAndVideoFormats": "音频和视频格式",
     "audioFormatsOnly": "仅音频格式",
@@ -186,6 +189,7 @@
     "basicCommands": "基本命令",
     "renameViewEditCopyMoveDelete": "重命名、查看、编辑、复制、移动、删除",
     "createDirectory": "创建目录",
+    "createDirectoryNameTemplatesWithALivePreview": "创建目录的名称模板，带实时预览",
     "hotPathsCount": "热路径数量",
     "compareDirectories": "比较目录",
     "byContent": "按内容",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "进程资源管理器面板：进程列表、结束进程树、文件位置和属性",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "硬件监视器面板：硬件、传感器、利用率和设备管理器操作",
     "windowsEventViewerPanelWithEventPropertiesAnd": "带有事件属性和 XML 详细信息的 Windows 事件查看器面板",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "相同文件：查找重复或匹配的文件并删除多余副本",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Windows 屏幕保护程序：列出、预览和配置已安装的屏幕保护程序",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Windows 字体：列出已安装字体，并为当前用户安装或删除字体",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "网络扫描器：本地子网和设备发现",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "共享链接：上传一个文件并复制返回的链接",
+    "deliveryPackageCheckAFolderAgainstASpecification": "交付包：按规格检查文件夹，然后复制并校验",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "文件夹计划：预览并执行移动到另一面板",
     "iconsThumbnails": "图标与缩略图",
     "readingIconsInSeparateThread": "在单独线程中读取图标",
     "readingThumbnailsInSeparateThread": "在单独线程中读取缩略图",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "附加进度条：并发文件传输",
     "optionsSkipAllOverwriteAll": "选项：跳过 [全部]、覆盖 [全部]",
     "robustErrorStatesHandlingRetryOption": "稳健的错误状态处理，以及重试选项",
+    "administratorAccessForProtectedLocalFileOperations": "对受保护的本地文件操作使用管理员权限",
+    "offerToFinishInterruptedCopyMoveAndDelete": "提议完成被中断的复制、移动和删除",
     "userInterface": "用户界面",
     "dragAndDropFromToDisks": "与磁盘之间的拖放",
     "dragAndDropFromToArchives": "与压缩包之间的拖放",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "最大化面板的缩放命令",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "标签页面板，包括鼠标滚轮滚动标签和右键切换标签",
     "detachableTabsInIndependentWindowsSimpleWindow": "可分离到独立窗口的标签页（简单窗口）",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "项目工作区标签：固定根目录并限制导航",
+    "persistentDraggableTabGroups": "可保存、可拖动的标签组",
     "dockedOrFloatingTreeViewForTheActive": "活动磁盘面板的停靠或浮动树状视图",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View：递归浏览一个文件夹下的文件，包括附带的插件查看器",
     "windowsExplorerColumnsInDetailedView": "详细视图中的 Windows Explorer 列",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "带有文件类型元数据的面板项目信息工具提示",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "带有文件类型元数据和图像缩略图的面板项目信息工具提示",
     "lockUnlockTabAndItsPanelKeepThe": "锁定／解锁标签页及其面板（保持标签页和面板位置不变）",
     "find": "查找",
     "findFilesAndDirectories": "查找文件和目录",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "支持删除到回收站",
     "supportForUncPathsServerShare": "支持 UNC 路径（\\\\server\\share）",
     "volumesMountedInNtfsFolders": "挂载到 NTFS 文件夹中的卷",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "“更改驱动器”菜单和驱动器栏中的 Windows Subsystem for Linux 发行版",
     "filesAndDirectoriesChangesDetection": "检测文件和目录的更改",
     "environmentVariablesChangeDetection": "检测环境变量的更改",
     "changeOfFileAssociationsDetection": "检测文件关联的更改",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "创建目录历史记录",
     "privacyOptionsToClearHistories": "用于清除历史记录的隐私选项",
     "sharedOrSeparateHistoryForThePanelsAnd": "面板和标签页可共享或分别保留历史记录",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "工作目录历史会标出来源标签，并可重新打开它",
     "persistentFolderHistoryListForwardAndBackwardAfter": "持久的文件夹历史记录（重启后仍可向前和向后列出）",
     "keepPanelLocationAfterRestartEvenForPlugins": "重启后仍保留面板位置，插件和扩展也一样",
     "security": "安全",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "可抑制的确认次数",
     "importExportConfiguration": "导入／导出配置",
     "configurationManagerAndRestoreWizard": "配置管理器和还原向导",
+    "isolatedNamedConfigurationProfiles": "相互隔离的命名配置方案",
     "languageTranslations": "语言翻译",
     "english": "英语",
     "arabicLtrUi": "阿拉伯语（LTR UI）",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Git 工作树导航器",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "包含 Git 存储库和工作树的磁盘文件夹。",
     "extensionMenuBuilder": "扩展菜单构建器",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "以交互方式创建和编辑由菜单驱动的 Salamatrix 扩展。"
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "以交互方式创建和编辑由菜单驱动的 Salamatrix 扩展。",
+    "sameFiles": "相同文件",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "一个文件夹或两个面板；查找重复或匹配的文件，并可删除多余副本。",
+    "windowsScreensavers": "Windows 屏幕保护程序",
+    "installedWindowsScreenSaversPreviewAndSettings": "已安装的 Windows 屏幕保护程序；预览和设置。",
+    "windowsFonts": "Windows 字体",
+    "installedFontsInstallAndRemoveFontsForThe": "已安装的字体；为当前用户安装和删除字体。",
+    "networkScanner": "网络扫描器",
+    "localIpv4SubnetsAndDiscoveredDevices": "本地 IPv4 子网和已发现的设备。",
+    "shareLink": "共享链接",
+    "oneSelectedFileUploadedToAConfiguredHttps": "一个选定的文件，上传到已配置的 HTTPS 服务。",
+    "deliveryPackage": "交付包",
+    "aFolderCheckedAgainstASpecificationThenCopied": "按规格检查文件夹，然后复制并校验。",
+    "folderPlan": "文件夹计划",
+    "movesFromTheActivePanelIntoTheOtherPanel": "从活动面板移动到另一面板，执行前先复查。"
   },
   "consent": {
     "title": "隐私设置",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "文件管理 QQ 开放萨拉曼德: Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Samandarin 0.15 中的文件操作、路径、压缩包、已挂载卷和效率改进。",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Open Samandarin 中的文件操作、路径、压缩包、装入的卷以及效率改进。",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "界面和面板"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Samandarin 0.15 中的面板、标签页、外观、元数据、搜索和 Windows 集成。",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Open Samandarin 中的面板、选项卡、外观、元数据、搜索和 Windows 集成。",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "查看器和扩展名 QQ 开放萨拉曼德: Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Samandarin 0.15 中的集成查看器、PictView、Salamatrix 扩展和开发者工具。",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Open Samandarin 中的集成查看器、PictView、Salamatrix 扩展和开发人员工具。",
     "security": {
       "configurationAndSecurityOpenSamandarin": "配置与安全 QQ开放萨拉曼德:萨曼达林"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Samandarin 0.15 中的便携配置、本地化、签名和受信任的包安装。",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Open Samandarin 中的便携配置、本地化、签名和可信包安装。",
     "compare": {
       "compareOpenSamandarinVersions": "比较 Open Samandarin 版本"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "面向 Windows 11",
     "includedFeaturesOverview": "内置功能概览",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Open Samandarin 集合了现代文件操作、灵活面板、集成查看器、可扩展性，以及更强的配置和软件包信任模型。",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "路径、复制和移动计划、压缩包、挂载卷、目录、自动补全以及更安全的删除。",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "路径、复制和移动计划、压缩包、管理员访问、WSL 位置、装入的卷、目录、路径补全以及更安全的删除。",
     "exploreFileManagement": "了解文件管理",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "选项卡、分离窗口、历史记录、外观、元数据、搜索结果、图标和 Shell 集成。",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "选项卡、选项卡组、Branch View、分离的窗口、历史记录、外观、元数据、搜索和外壳集成。",
     "exploreInterfaceAndPanels": "了解界面与面板",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "内置、Prism、WebView2 和 PictView 查看器，以及 Salamatrix 工具和系统面板。",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Internal、Prism、WebView2 和 PictView 查看器，以及 Salamatrix 工具、系统面板和远程与设备插件。",
     "exploreViewersAndExtensions": "了解查看器与扩展",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "便携设置、配置管理、翻译、已签名二进制文件和受信任的安装。",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "便携设置、命名方案、翻译、已签名的二进制文件和可信安装。",
     "exploreConfigurationAndSecurity": "了解配置与安全",
     "unicodeAndLongPathsSupport": "Unicode 和长路径支持",
     "internalViewer": "内部查看器",
@@ -750,10 +783,18 @@
     "orLater": "或稍后。",
     "someIndividual": "一些个人",
     "filesAndLibraries": "文件和库",
-    "useDifferentButCompatibleLicenses": "使用不同但兼容的许可证。"
+    "useDifferentButCompatibleLicenses": "使用不同但兼容的许可证。",
+    "administratorAccess": "管理员访问",
+    "finishInterruptedOperations": "完成中断的操作",
+    "directoryNameTemplates": "创建目录的名称模板",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "命名配置方案",
+    "workflowExtensions": "工作流扩展",
+    "additionalBundledPlugIns": "其他附带插件"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "高效使用现代Windows路径,多个存储设备,档案,目录,以及更安全的文件操作对话框.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "借助新式 Windows 路径、多个存储位置、压缩包、目录、管理员访问和更安全的文件操作对话框高效工作。",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "处理名称使用不同语言字符、表情符号和其他 Unicode 符号的文件和文件夹。",
       "whenWindowsLongPathsAreEnabledLocalAnd": "当启用Windows长路径时，本地和UNC路径可以超越传统路径",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": "fork 源代码（作者",
       "refinedForOpenSamandarin": "）正在为 Samandarin 进行完善。",
       "unicodeFileAndFolderNamesInASamandarin": "在 Samandarin 面板中的 Unicode 文件和文件夹名称",
-      "longPathDisplayedInSamandarin": "在 Samandarin 中显示的长路径"
+      "longPathDisplayedInSamandarin": "在 Samandarin 中显示的长路径",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "ZIP、7-Zip 和 RAR 流程、Checksum、File Comparator 以及托管查看器也接受 Unicode 名称和长路径。"
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "存储意识同时复制和移动",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "复制和移动操作在使用独立的存储设备时可以同时运行,而竞争同一存储的操作则被序列化.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "为SSD和NVMe存储选择顺序或存储意识调度并配置并行文件限制.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "文件操作进度窗口在保存暂停,恢复,错误处理和队列控制的同时,会一起呈现多个活动传输."
+      "theFileOperationProgressWindowPresentsMultipleActive": "文件操作进度窗口在保存暂停,恢复,错误处理和队列控制的同时,会一起呈现多个活动传输.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "同一卷上的复制可以在支持此功能的 ReFS 卷上克隆块，而不必重写文件数据。"
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "在插件文件系统和档案之间直接移动数据——例如,在FTP和一个档案,两个FTP服务器或两个不同的档案之间移动.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "按内容打开档案",
       "toProbeTheSelectedFileAndOpenSupported": "以查找选定的文件并打开所支持的归档内容,即使扩展项缺失或不正确。",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "浏览自取档案和基于包的Office或OpenDocument文件而无需改变正常的Enter和双击行为."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "浏览自取档案和基于包的Office或OpenDocument文件而无需改变正常的Enter和双击行为.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "附带的 7-Zip 26.x 插件可以浏览更多压缩包、软件包、磁盘映像和文件系统映像格式。"
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "创建和浏览与 Total Commander DiskDir 兼容的目录，其中包含文件名、大小和时间戳，但不存储文件内容。",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "在删除前显示一个选定文件名的表格, 这样可以审查大选择 。",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "带有所选文件名的扩展删除确认对话框",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "带有多个所选文件的扩展删除确认对话框"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "受保护的本地操作的管理员访问",
+      "protectedLocalCopyMoveDeleteRenameView": "受保护的本地文件上的复制、移动、删除、重命名、查看、查找和 ZIP 操作可以通过短时管理员帮助程序继续，而 Open Samandarin 本身仍停留在普通用户级别。",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "网络共享、映射的驱动器以及插件的一般提权不在此帮助程序范围内。"
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "完成中断的复制、移动和删除",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "启用后，Open Samandarin 会记录中断的复制、移动或删除，并可以提议完成复制或移动。中断的删除会被记录，但不会自动完成。"
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "创建目录的名称模板",
+      "createDirectoryCanFillTheNewNameFrom": "创建目录可以用模板填写新名称，包括日期、时间和面板名称，并显示实时预览。",
+      "theHistoryStoresTheTemplateSoThe": "历史记录会保存模板，因此可以再次使用同一模式。"
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "文件操作期间文件被锁定时的恢复",
+      "whenCopyOverwriteOrDeleteCannotContinue": "当复制、覆盖或删除无法继续，因为另一个进程占用该文件时，Open Samandarin 可以识别该进程。",
+      "itCanOfferToCloseThatProcessAnd": "它可以提议关闭该进程并重试操作。"
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "更改驱动器和驱动器栏可以列出已安装的 WSL 发行版，并按 \\\\wsl.localhost\\<distribution> 打开它们。",
+      "theListStaysOffUntilItIsEnabled": "在启用之前，该列表保持关闭。"
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "自定义一个双层工作空间,该工作空间可跨显示并适应标签、元数据、工具和独立的窗口。",
+    "customizeADualPaneWorkspaceThatScalesAcross": "调整双面板工作区，使其适应显示器、选项卡、选项卡组、Branch View、元数据和独立窗口。",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "在单独的完整窗口中使用每个面板边 。",
       "detachAnIndividualTabFromItsContextMenu": "从上下文菜单中或拖动到主窗口外,将单个标签从上下文菜单中分离出来,保留到会话之间,并再次附在两侧.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "标签可以被锁定以保护其位置,并拆解为独立的窗口.",
       "tabbedPanelBar": "标签面板栏",
       "tabbedPanelsConfiguration": "标签面板配置",
-      "multipleTabsInSamandarinPanels": "Samandarin 面板中的多个标签"
+      "multipleTabsInSamandarinPanels": "Samandarin 面板中的多个标签",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "项目工作区选项卡保持固定根目录，将导航限制在该树内，并显示公文包标记。",
+      "tabsCanBeGatheredIntoPersistentGroups": "选项卡可以收集到持久组中，在组之间拖动并锁定，使组中的新选项卡继承工作区。"
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "选择面板和标签是共享文件夹历史还是独立维护 。",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "前后文件夹历史,包括插件和扩展位置,可以在重启后恢复.",
-      "sharedAndSeparatePanelHistorySettings": "共享和单独的面板历史设置"
+      "sharedAndSeparatePanelHistorySettings": "共享和单独的面板历史设置",
+      "workingDirectoryHistoryNamesTheTabIt": "工作目录历史会指出它来自的选项卡，并可以重新打开该选项卡。"
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "整个主应用程序、对话框、查看器和参加插件的全暗模式色彩方案支持。",
-      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows 黑暗模式颜色方案"
+      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows 黑暗模式颜色方案",
+      "darkModeUsesItsOwnToolbarAndPanel": "深色模式使用自己的工具栏和面板图标。"
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "在高 DPI 和混合 DPI 的 Windows 显示器上呈现更清晰的界面。",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "文件或目录见压缩摘要。",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "已知文件类型包括图像维度和颜色深度或音频持续时间和作者等有用的元数据.",
       "panelItemInfoTooltipWithFileDetails": "包含文件详细信息的面板项目提示",
-      "panelItemInfoTooltipWithMediaDetails": "包含媒体详细信息的面板项目提示"
+      "panelItemInfoTooltipWithMediaDetails": "包含媒体详细信息的面板项目提示",
+      "imageFilesCanShowAThumbnailInThe": "图像文件可以在工具提示中显示缩略图。"
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "选择动态发现的 Windows 终端配置或配置自定义 shell 和命令行 。",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "可排序结果窗口",
       "sortFindResultsRegistrySearchResultsAndBatch": "排序查找结果、 注册搜索结果和批次重命名器预览, 请点击列头 。",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "可选地将文件与目录或注册密钥混合,同时进行排序."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "可选地将文件与目录或注册密钥混合,同时进行排序.",
+      "nameSortingRespectsUnicodeCharacters": "名称排序会尊重 Unicode 字符。",
+      "registrySearchCanBeStoppedAndKeeps": "注册表搜索可以用停止、Esc 或关闭窗口来停止，已经收集的结果仍然可用。"
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "在一个面板中递归浏览一个磁盘文件夹下的每个文件。",
+      "bundledPlugInViewersOpenFilesFromThat": "附带的插件查看器会打开该列表中的文件。"
+    },
+    "panelIcons": {
+      "panelIcons": "面板图标",
+      "fileIconsMatchWindowsExplorerAndIco": "文件图标与 Windows 资源管理器一致，ICO 图像可以显示为缩略图。"
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "原生解码器覆盖了Windows成像组件不保证的格式,包括TGA,PCX,Netpbm,SVG,DDS/DX10,XCF,PDN,3DM,DWG,WMF/EMF,以及EPS,AI,PDF和MOV中的嵌入预览.",
       "stlFilesCanUseTheInstalledExplorer3d": "STL文件可以使用已安装的Explorer 3D预览处理器进行交互旋转和缩放.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "面板提供STL,CDR,文件夹,WebP,SVG等支持的缩略图. 见",
-      "formatSupportDetails": "格式支持细节"
+      "formatSupportDetails": "格式支持细节",
+      "cameraRawFilesExposeExifAndDng": "相机 RAW 文件会提供 EXIF，DNG 图像可以按全分辨率解码。",
+      "folderThumbnailsCanPreviewTheFirstAnd": "文件夹缩略图可以预览文件夹中的第一张和最后一张图像。"
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "构建具有命令,上下文菜单,查看器,面板文件系统,本土UI,设置,本地化,图标,以及专用扩展栏的持久,显示支持的扩展.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "JavaScript,Python,PowerShell,PHP,以及Lua runtimes都暴露了共享能力表面.",
-      "exploreSalamatrix": "探索萨拉马特里克斯"
+      "exploreSalamatrix": "探索萨拉马特里克斯",
+      "aLocalAiProviderCanUseOllamaOrAn": "本地 AI 提供程序可以使用 Ollama 或与 OpenAI 兼容的终结点，可选的本地 Llama 运行时可以单独安装。"
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "进程探索器、 硬件监视器和事件查看器",
       "processExplorerListsRunningProcessesWithCpuMemory": "Process Explorer列出了运行中的程序,包括CPU,内存,用户,终止,可执行文件位置,以及属性动作.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "硬件监视器呈现CPU,GPU,内存,母板,网络,存储,传感器,SMART/NVMe信息,利用率,以及设备管理器动作.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "事件查看器浏览具有本地化事件属性和XML细节的Windows日志."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "事件查看器浏览具有本地化事件属性和XML细节的Windows日志.",
+      "windowsScreensaversListsInstalledScreenSavers": "Windows 屏幕保护程序会列出已安装的屏幕保护程序，并可以预览或配置它们。",
+      "windowsFontsListsInstalledFontsAndCan": "Windows 字体会列出已安装的字体，并可以安装或删除用户字体。",
+      "networkScannerListsLocalSubnetsAndThe": "网络扫描器会列出本地子网和发现的设备。"
     },
     "salamatrixStudio": {
       "salamatrixStudio": "萨拉马特里克斯工作室",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "插件和扩展目录",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "发现,安装,并更新本地的插件,运行时间,以及扩展与其申报的依赖关系.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "目录条目可以提供图标和编译能力信息."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "工作流扩展",
+      "sameFilesFindsDuplicateFilesInOne": "相同文件会在一个文件夹树中查找重复文件，或在两个面板中查找匹配文件，并可以删除多余副本。内容使用 SHA-256 或 SHA-512 比较。",
+      "shareLinkUploadsOneSelectedFileAnd": "共享链接会上传一个选定文件并复制返回的链接。",
+      "deliveryPackageChecksAFolderAgainstA": "交付包会按规范检查文件夹，然后复制并验证结果。",
+      "folderPlanPreviewsMovesFromTheActive": "文件夹计划会预览从活动面板到另一面板的移动，并在复查后应用计划。",
+      "fileLockInspectorFindsProcessesThatLock": "文件锁检查器会找到锁定所选文件的进程，并可以终止它们。",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Git Worktree Navigator 可以浏览工作树，并打开、创建、删除它们以及提交更改。",
+      "extensionMenuBuilderCreatesAndEditsMenu": "扩展菜单生成器可以交互地创建和编辑由菜单驱动的扩展。"
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "其他附带插件",
+      "sftpScpConnectsToRemoteServersWith": "SFTP/SCP 使用密码、私钥或 keyboard-interactive 连接远程服务器，检查 known hosts，并支持续传、远程编辑、权限更改以及使用已保存密码重新连接。",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Hyper-V 可以浏览虚拟机，并创建、附加和分离 VHD 与 VHDX 磁盘。",
+      "windowsServiceExplorerListsServicesAndCan": "Windows 服务资源管理器会列出服务，并可以注册、启动、停止和删除它们。",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Windows Portable Devices 可以浏览已连接的设备。该插件中的文件操作尚未完成。"
+    },
+    "jsonViewers": {
+      "jsonViewers": "JSON 查看器",
+      "aNetJsonViewerShowsASearchableTree": ".NET JSON 查看器会显示可搜索的树。",
+      "aNodeJsJsonViewerIsAlsoIncluded": "其中也包括 Node.js JSON 查看器。"
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "在安装间安全移动配置,并了解已安装组件的信任和能力模型.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "在安装之间安全地移动配置，使命名方案彼此隔离，并了解已安装组件的信任模型。",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "将配置储存在文件中,而不是储存在登记册中,并使用无登记册条目的便携式安装。",
       "portableConfigurationStorageSettings": "便携式配置存储设置"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "使用欢迎对话框来选择配置存储 。",
       "importExportAndRestoreConfigurationsWithAGuided": "导入,导出,并使用导向向导恢复配置,并选择目标位置.",
-      "configurationManagementAndRestoreWizard": "配置管理和恢复向导"
+      "configurationManagementAndRestoreWizard": "配置管理和恢复向导",
+      "theConfigurationIsSavedAutomaticallyAndThe": "配置会自动保存并可以恢复，主窗口大小在睡眠后会保留。"
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "使用AI辅助本地化工作流程,以可审查候选文件维护应用程序和插件翻译.",
       "translationScriptsArePartiallyDerivedFromThe": "翻译脚本部分来自",
       "forkBy": "叉子为",
-      "samandarinTranslationConfiguration": "Samandarin 翻译配置"
+      "samandarinTranslationConfiguration": "Samandarin 翻译配置",
+      "theApplicationShipsTheLanguagesShownInThe": "应用程序包含版本比较中列出的语言，阿拉伯语和希伯来语使用从左到右的界面。"
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "信任的插件安装",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "所有分布的二进制文件,包括安装器,都是数字签名的.",
       "digitallySignedSamandarinBinary": "数字签名 Samandarin 二进制"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "命名配置方案",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "管理配置方案会使各个命名配置彼此隔离。",
+      "oneProfileIsActiveAtATimeAnd": "一次只有一个方案处于活动状态，其目录在重新启动后仍然可用。"
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "统一的文件关联",
+      "viewersEditorsAndArchiveHandlersShareOne": "查看器、编辑器和压缩包处理程序共用一套文件关联配置。"
     }
   }
 }

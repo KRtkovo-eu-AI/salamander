@@ -107,6 +107,7 @@
     "releaseInformation": "Informacije o izdaji",
     "released": "Izdano",
     "november2026": "november 2026",
+    "december2026": "december 2026",
     "unreleased": "Neizdano",
     "june2019": "junij 2019",
     "september2010": "september 2010",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "Množično kopiranje v vse izbrane ciljne mape (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "Zaporedni način prenosa ali način, ki upošteva shrambo, za operaciji Kopiraj/Premakni",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "Tekoče vzporedno kopiranje datotek z nastavljivimi omejitvami vzporednih datotek za SSD/NVMe",
+    "blockCloningForSameVolumeCopiesRefs": "Kloniranje blokov pri kopiranju na istem nosilcu (ReFS)",
     "integratedViewers": "Vgrajeni pregledovalniki",
     "internalViewerTextHexBinary": "Notranji pregledovalnik: besedilo / HEX (dvojiško)",
     "internalViewerUnicodeEncodings": "Notranji pregledovalnik: kodiranja Unicode",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "Izvorni dekoderji PictView za zapise, ki jih ne pokrivajo nameščeni kodeki WIC",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "Interaktivni predogled STL prek nameščenega upravljalnika 3D-predogleda Windows Explorer",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "Sličice STL, CDR in map z oznako nalaganja v vrstici imenika",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: EXIF iz RAW fotoaparata in slike DNG v polni ločljivosti",
     "multimediaViewer": "Večpredstavnostni pregledovalnik:",
     "audioAndVideoFormats": "Zapisi zvoka in videa",
     "audioFormatsOnly": "Samo zvočni zapisi",
@@ -186,6 +189,7 @@
     "basicCommands": "Osnovni ukazi",
     "renameViewEditCopyMoveDelete": "Preimenuj, Prikaži, Uredi, Kopiraj, Premakni, Izbriši",
     "createDirectory": "Ustvari imenik",
+    "createDirectoryNameTemplatesWithALivePreview": "Predloge imen za Ustvari imenik z neposrednim predogledom",
     "hotPathsCount": "Število priljubljenih poti",
     "compareDirectories": "Primerjava imenikov",
     "byContent": "Po vsebini",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "Pult Raziskovalec procesov: seznam procesov, končanje drevesa procesov, mesto datoteke in lastnosti",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "Pult Nadzor strojne opreme: strojna oprema, tipala, izkoriščenost in dejanja Upravitelja naprav",
     "windowsEventViewerPanelWithEventPropertiesAnd": "Pult Pregledovalnik dogodkov Windows z lastnostmi dogodkov in podrobnostmi XML",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "Enake datoteke: iskanje podvojenih ali ujemajočih se datotek in brisanje odvečnih kopij",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Ohranjevalniki zaslona Windows: seznam, predogled in nastavitev nameščenih ohranjevalnikov",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Pisave Windows: seznam nameščenih pisav ter namestitev ali odstranitev uporabniških pisav",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "Omrežni bralnik: lokalna podomrežja in odkrivanje naprav",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "Povezava za deljenje: pošiljanje ene datoteke in kopiranje vrnjene povezave",
+    "deliveryPackageCheckAFolderAgainstASpecification": "Dostavni paket: preverjanje mape glede na specifikacijo, nato kopiranje in preverjanje",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "Načrt mape: predogled in izvedba premikov v drugi pult",
     "iconsThumbnails": "Ikone in sličice",
     "readingIconsInSeparateThread": "Branje ikon v ločeni niti",
     "readingThumbnailsInSeparateThread": "Branje sličic v ločeni niti",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "Dodatni kazalniki poteka: vzporedni prenosi datotek",
     "optionsSkipAllOverwriteAll": "Možnosti: Preskoči [vse], Prepiši [vse]",
     "robustErrorStatesHandlingRetryOption": "Trdno obravnavanje stanj napak, možnost Ponovi",
+    "administratorAccessForProtectedLocalFileOperations": "Skrbniški dostop do zaščitenih lokalnih datotečnih operacij",
+    "offerToFinishInterruptedCopyMoveAndDelete": "Ponudba za dokončanje prekinjenega kopiranja, premikanja in brisanja",
     "userInterface": "Uporabniški vmesnik",
     "dragAndDropFromToDisks": "Vlečenje z diskov / na diske",
     "dragAndDropFromToArchives": "Vlečenje iz arhivov / v arhive",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "Ukaz Povečava za povečanje pulta",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "Pulti z zavihki, vključno z drsenjem zavihkov s koleščkom miške in preklapljanjem z desnim gumbom",
     "detachableTabsInIndependentWindowsSimpleWindow": "Odpenljivi zavihki v neodvisnih oknih (preprosto okno)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "Zavihki projektnega delovnega prostora s fiksno korensko mapo in omejeno navigacijo",
+    "persistentDraggableTabGroups": "Trajne, vlečljive skupine zavihkov",
     "dockedOrFloatingTreeViewForTheActive": "Zasidran ali plavajoč drevesni pogled dejavnega diska",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: rekurzivno brskanje po datotekah pod eno mapo, vključno s priloženimi pregledovalniki vstavkov",
     "windowsExplorerColumnsInDetailedView": "Stolpci Windows Explorer v podrobnem pogledu",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "Opisi z informacijami o elementu pulta in metapodatki vrste datoteke",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "Opisi z informacijami o elementu pulta, metapodatki vrste datoteke in sličico",
     "lockUnlockTabAndItsPanelKeepThe": "Zakleni/odkleni zavihek in njegov pult (mesto zavihka in pulta ostane nespremenjeno)",
     "find": "Najdi",
     "findFilesAndDirectories": "Iskanje datotek in imenikov",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "Podpora brisanju v Koš",
     "supportForUncPathsServerShare": "Podpora poti UNC (\\\\server\\share)",
     "volumesMountedInNtfsFolders": "Nosilci, priklopljeni v mape NTFS",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "Distribucije Windows Subsystem for Linux v meniju Zamenjaj pogon in v vrstici pogonov",
     "filesAndDirectoriesChangesDetection": "Zaznavanje sprememb datotek in imenikov",
     "environmentVariablesChangeDetection": "Zaznavanje sprememb spremenljivk okolja",
     "changeOfFileAssociationsDetection": "Zaznavanje sprememb povezav datotek",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "Zgodovina ustvarjanja imenika",
     "privacyOptionsToClearHistories": "Možnosti zasebnosti za brisanje zgodovin",
     "sharedOrSeparateHistoryForThePanelsAnd": "Skupna ali ločena zgodovina pultov in zavihkov",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "Zgodovina delovnih imenikov navede izvorni zavihek in ga lahko znova odpre",
     "persistentFolderHistoryListForwardAndBackwardAfter": "Trajna zgodovina map (seznam naprej in nazaj tudi po vnovičnem zagonu)",
     "keepPanelLocationAfterRestartEvenForPlugins": "Ohranitev mesta pulta po vnovičnem zagonu tudi za vtičnike in razširitve",
     "security": "Varnost",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "Število potrditev, ki jih je mogoče izklopiti",
     "importExportConfiguration": "Uvoz / izvoz konfiguracije",
     "configurationManagerAndRestoreWizard": "Upravitelj konfiguracije in čarovnik za obnovitev",
+    "isolatedNamedConfigurationProfiles": "Ločeni poimenovani profili konfiguracije",
     "languageTranslations": "Jezikovni prevodi",
     "english": "Angleščina",
     "arabicLtrUi": "Arabščina (LTR UI)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Navigator delovnih dreves Git",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Mape na disku, ki vsebujejo repozitorije Git in delovna drevesa.",
     "extensionMenuBuilder": "Graditelj menijev razširitev",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Interaktivno ustvarjanje in urejanje razširitev Salamatrix, ki jih vodijo meniji."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Interaktivno ustvarjanje in urejanje razširitev Salamatrix, ki jih vodijo meniji.",
+    "sameFiles": "Enake datoteke",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "Ena mapa ali dva pulta; najde podvojene ali ujemajoče se datoteke in lahko izbriše odvečne kopije.",
+    "windowsScreensavers": "Ohranjevalniki zaslona Windows",
+    "installedWindowsScreenSaversPreviewAndSettings": "Nameščeni ohranjevalniki zaslona Windows; predogled in nastavitve.",
+    "windowsFonts": "Pisave Windows",
+    "installedFontsInstallAndRemoveFontsForThe": "Nameščene pisave; namestitev in odstranitev pisav za trenutnega uporabnika.",
+    "networkScanner": "Omrežni bralnik",
+    "localIpv4SubnetsAndDiscoveredDevices": "Lokalna podomrežja IPv4 in odkrite naprave.",
+    "shareLink": "Povezava za deljenje",
+    "oneSelectedFileUploadedToAConfiguredHttps": "Ena izbrana datoteka, poslana v nastavljeno storitev HTTPS.",
+    "deliveryPackage": "Dostavni paket",
+    "aFolderCheckedAgainstASpecificationThenCopied": "Mapa, preverjena glede na specifikacijo, nato kopirana in preverjena.",
+    "folderPlan": "Načrt mape",
+    "movesFromTheActivePanelIntoTheOtherPanel": "Premiki iz aktivnega pulta v drugega, pregledani pred izvedbo."
   },
   "consent": {
     "title": "Nastavitve zasebnosti",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "Upravljanje datotek | Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Operacije z datotekami, poti, arhivi, priklopljeni nosilci in izboljšave produktivnosti v Samandarin 0.15.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Dejanja z datotekami, poti, arhivi, priklopljeni nosilci in izboljšave dela v Open Samandarinu.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "Vmesnik in pulti | Open Samandarin"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Pulti, zavihki, videz, metapodatki, iskanje in integracija z Windows v Samandarin 0.15.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Podokna, zavihki, videz, metapodatki, iskanje in integracija z Windows v Open Samandarinu.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "Pregledovalniki in razširitve | Open Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Vgrajeni pregledovalniki, PictView, razširitve Salamatrix in orodja za razvijalce v Samandarin 0.15.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Vgrajeni pregledovalniki, PictView, razširitve Salamatrix in orodja za razvijalce v Open Samandarinu.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "Konfiguracija in varnost | Open Samandarin"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Prenosna konfiguracija, lokalizacija, podpisovanje in namestitev zaupanja vrednih paketov v Samandarin 0.15.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Prenosna konfiguracija, lokalizacija, podpisovanje in zaupanja vredna namestitev paketov v Open Samandarinu.",
     "compare": {
       "compareOpenSamandarinVersions": "Primerjaj različice Open Samandarin"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Pripravljeno za Windows 11",
     "includedFeaturesOverview": "Pregled vključenih funkcij",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Open Samandarin združuje sodobne operacije z datotekami, prilagodljive pulte, vgrajene pregledovalnike, razširljivost in trdnejši model konfiguracije ter zaupanja v pakete.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Poti, razporejanje kopiranja in premikanja, arhivi, priklopljeni nosilci, katalogi, samodokončanje in varnejše brisanje.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Poti, načrtovanje kopiranja in premikanja, arhivi, skrbniški dostop, mesta WSL, priklopljeni nosilci, katalogi, dopolnjevanje poti in varnejše brisanje.",
     "exploreFileManagement": "Raziščite upravljanje datotek",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Zavihki, ločena okna, zgodovine, videz, metapodatki, rezultati iskanja, ikone in integracija z lupino.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Zavihki, skupine zavihkov, Branch View, ločena okna, zgodovine, videz, metapodatki, iskanje in integracija z lupino.",
     "exploreInterfaceAndPanels": "Raziščite vmesnik in pulte",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Notranji pregledovalnik, Prism, WebView2 in PictView ter orodja Salamatrix in sistemski pulti.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Pregledovalniki Internal, Prism, WebView2 in PictView, orodja Salamatrix, sistemska podokna ter vtičniki za oddaljene sisteme in naprave.",
     "exploreViewersAndExtensions": "Raziščite pregledovalnike in razširitve",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Prenosne nastavitve, upravljanje konfiguracije, prevodi, podpisane binarne datoteke in zaupanja vredna namestitev.",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Prenosne nastavitve, imenovani profili, prevodi, podpisane dvojiške datoteke in zaupanja vredna namestitev.",
     "exploreConfigurationAndSecurity": "Raziščite konfiguracijo in varnost",
     "unicodeAndLongPathsSupport": "Podpora za Unicode in dolge poti",
     "internalViewer": "Notranji pregledovalnik",
@@ -750,10 +783,18 @@
     "orLater": "ali novejšo.",
     "someIndividual": "Nekatere posamezne",
     "filesAndLibraries": "datoteke in knjižnice",
-    "useDifferentButCompatibleLicenses": "uporabljajo druge, a združljive licence."
+    "useDifferentButCompatibleLicenses": "uporabljajo druge, a združljive licence.",
+    "administratorAccess": "Skrbniški dostop",
+    "finishInterruptedOperations": "Dokončanje prekinjenih dejanj",
+    "directoryNameTemplates": "Predloge imen za Ustvari imenik",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "Imenovani profili konfiguracije",
+    "workflowExtensions": "Razširitve delovnih tokov",
+    "additionalBundledPlugIns": "Drugi priloženi vtičniki"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Delajte učinkovito s sodobnimi potmi Windows, več shrambami, arhivi, katalogi in varnejšimi pogovornimi okni operacij z datotekami.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Učinkovito delajte s sodobnimi potmi Windows, več shrambami, arhivi, katalogi, skrbniškim dostopom in varnejšimi pogovornimi okni dejanj.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "Delajte z datotekami in mapami, katerih imena uporabljajo znake iz različnih jezikov, emoji in druge simbole Unicode.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "Ko so v sistemu Windows omogočene dolge poti, lahko lokalne poti in poti UNC presežejo tradicionalno",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": ", izvorna koda (avtor",
       "refinedForOpenSamandarin": "), prilagojena za Open Samandarin.",
       "unicodeFileAndFolderNamesInASamandarin": "Imena datotek in map Unicode na pultu Samandarin",
-      "longPathDisplayedInSamandarin": "Dolga pot, prikazana v Samandarin"
+      "longPathDisplayedInSamandarin": "Dolga pot, prikazana v Samandarin",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "Tokovi ZIP, 7-Zip in RAR, Checksum, File Comparator ter upravljani pregledovalniki sprejemajo tudi imena Unicode in dolge poti."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "Sočasno kopiranje in premikanje z upoštevanjem shrambe",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "Operaciji Kopiraj in Premakni lahko tečeta sočasno, če uporabljata neodvisni shrambi, medtem ko operacije, ki bi tekmovale za isto shrambo, potekajo zaporedno.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "Izberite zaporedno razporejanje ali razporejanje z upoštevanjem shrambe in nastavite omejitve sočasnih datotek za shrambi SSD in NVMe.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "Okno Potek operacije z datotekami prikaže več dejavnih prenosov skupaj in ohrani upravljanje premora, nadaljevanja, obravnave napak in vrste."
+      "theFileOperationProgressWindowPresentsMultipleActive": "Okno Potek operacije z datotekami prikaže več dejavnih prenosov skupaj in ohrani upravljanje premora, nadaljevanja, obravnave napak in vrste.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "Kopije na istem nosilcu lahko na nosilcih ReFS, ki to podpirajo, klonirajo bloke namesto ponovnega zapisa podatkov datoteke."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "Premikajte podatke neposredno med datotečnimi sistemi vtičnikov in arhivi — na primer med FTP in arhivom, dvema strežnikoma FTP ali dvema različnima arhivoma.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "Odpiranje arhivov po vsebini",
       "toProbeTheSelectedFileAndOpenSupported": "za preverjanje izbrane datoteke in odpiranje podprte vsebine arhiva tudi takrat, ko pripona manjka ali je napačna.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "Brskajte po samorazširljivih arhivih ter datotekah Office ali OpenDocument, ki temeljijo na paketu, ne da bi se spremenilo običajno vedenje tipke Enter in dvojnega klika."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "Brskajte po samorazširljivih arhivih ter datotekah Office ali OpenDocument, ki temeljijo na paketu, ne da bi se spremenilo običajno vedenje tipke Enter in dvojnega klika.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "Priloženi vtičnik 7-Zip 26.x pregleduje dodatne oblike arhivov, paketov, slik diskov in slik datotečnih sistemov."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "Ustvarjajte in brskajte po katalogih, združljivih z DiskDir v Total Commander, ki vsebujejo imena datotek, velikosti in časovne žige, ne shranjujejo pa vsebine datotek.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "Pred brisanjem prikažite tabelo imen izbranih datotek, da je mogoče obsežen izbor pregledati.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "Pogovorno okno razširjene potrditve brisanja z imeni izbranih datotek",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "Pogovorno okno razširjene potrditve brisanja z več izbranimi datotekami"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "Skrbniški dostop do zaščitenih lokalnih dejanj",
+      "protectedLocalCopyMoveDeleteRenameView": "Kopiranje, premikanje, brisanje, preimenovanje, ogled, iskanje in dejanja ZIP nad zaščitenimi lokalnimi datotekami se lahko nadaljujejo prek kratkotrajnega skrbniškega pomočnika, medtem ko sam Open Samandarin ostane na običajni uporabniški ravni.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "Omrežne mape v skupni rabi, preslikani pogoni in splošno zvišanje pravic vtičnikov so zunaj tega pomočnika."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "Dokončanje prekinjenega kopiranja, premikanja in brisanja",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "Ko je vključeno, Open Samandarin zabeleži prekinjeno kopiranje, premikanje ali brisanje in lahko ponudi dokončanje kopiranja ali premikanja. Prekinjeno brisanje se zabeleži in se ne dokonča samodejno."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "Predloge imen za Ustvari imenik",
+      "createDirectoryCanFillTheNewNameFrom": "Ustvari imenik lahko novo ime izpolni iz predloge, vključno z datumom, uro in imeni podoknov, ter pokaže predogled v živo.",
+      "theHistoryStoresTheTemplateSoThe": "Zgodovina shrani predlogo, zato je mogoče isti vzorec uporabiti znova."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "Obnovitev, ko je datoteka zaklenjena med dejanjem",
+      "whenCopyOverwriteOrDeleteCannotContinue": "Ko kopiranje, prepis ali brisanje ne more nadaljevati, ker datoteko drži drug proces, lahko Open Samandarin prepozna ta proces.",
+      "itCanOfferToCloseThatProcessAnd": "Lahko ponudi zaprtje procesa in ponovitev dejanja."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "Menjava pogona in vrstica pogonov lahko navedeta nameščene distribucije WSL in jih odpreta kot \\\\wsl.localhost\\<distribution>.",
+      "theListStaysOffUntilItIsEnabled": "Seznam ostane izklopljen, dokler ga ne vključite."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "Prilagodite si dvopultni delovni prostor, ki se umeri čez zaslone ter prilagodi zavihkom, metapodatkom, orodjem in neodvisnim oknom.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "Prilagodite dvopodokenski delovni prostor, ki se prilagodi zaslonom, zavihkom, skupinam zavihkov, Branch View, metapodatkom in neodvisnim oknom.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "Uporabljajte vsako stran pultov v ločenem celotnem oknu.",
       "detachAnIndividualTabFromItsContextMenu": "Odpnite posamezen zavihek iz njegovega kontekstnega menija ali z vlečenjem zunaj glavnega okna, ohranite ga med sejami in ga znova pripnite na katero koli stran.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "Zavihke je mogoče zakleniti, da se zaščiti njihovo mesto, in odpeti v neodvisna okna.",
       "tabbedPanelBar": "Vrstica pultov z zavihki",
       "tabbedPanelsConfiguration": "Nastavitev pultov z zavihki",
-      "multipleTabsInSamandarinPanels": "Več zavihkov na pultih Samandarin"
+      "multipleTabsInSamandarinPanels": "Več zavihkov na pultih Samandarin",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "Zavihek projektnega delovnega prostora ohrani nespremenljiv koren, omeji premikanje na to drevo in pokaže oznako aktovke.",
+      "tabsCanBeGatheredIntoPersistentGroups": "Zavihke je mogoče zbrati v trajne skupine, vleči med skupinami in zakleniti, tako da novi zavihki v skupini podedujejo delovni prostor."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "Izberite, ali pulti in zavihki delijo zgodovino map ali jo vodijo ločeno.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "Zgodovino map naprej in nazaj, vključno z mesti vtičnikov in razširitev, je mogoče po vnovičnem zagonu obnoviti.",
-      "sharedAndSeparatePanelHistorySettings": "Nastavitve skupne in ločene zgodovine pultov"
+      "sharedAndSeparatePanelHistorySettings": "Nastavitve skupne in ločene zgodovine pultov",
+      "workingDirectoryHistoryNamesTheTabIt": "Zgodovina delovnih imenikov navede zavihek, iz katerega izvira, in ga lahko znova odpre."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "Popolna podpora barvne sheme temnega načina v glavni aplikaciji, pogovornih oknih, pregledovalnikih in sodelujočih vtičnikih.",
-      "samandarinWindowsDarkModeColorScheme": "Barvna shema temnega načina Windows v Samandarin"
+      "samandarinWindowsDarkModeColorScheme": "Barvna shema temnega načina Windows v Samandarin",
+      "darkModeUsesItsOwnToolbarAndPanel": "Temni način uporablja lastne ikone orodne vrstice in podoknov."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "Ostrejše upodabljanje vmesnika na zaslonih Windows z visokim DPI in z mešanim DPI.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "Oglejte si kratek povzetek datoteke ali imenika.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "Znane vrste datotek vsebujejo uporabne metapodatke, na primer mere slike in barvno globino ali trajanje zvoka in avtorja.",
       "panelItemInfoTooltipWithFileDetails": "Opis z informacijami o elementu pulta in podrobnostmi datoteke",
-      "panelItemInfoTooltipWithMediaDetails": "Opis z informacijami o elementu pulta in podrobnostmi predstavnosti"
+      "panelItemInfoTooltipWithMediaDetails": "Opis z informacijami o elementu pulta in podrobnostmi predstavnosti",
+      "imageFilesCanShowAThumbnailInThe": "Slikovne datoteke lahko v opisu pokažejo sličico."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "Izberite dinamično odkrite profile Windows Terminal ali nastavite lupino po meri in ukazno vrstico.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "Okna z razvrstljivimi rezultati",
       "sortFindResultsRegistrySearchResultsAndBatch": "Razvrščajte rezultate iskanja, iskanja v registru in predoglede paketnega preimenovanja v obe smeri s klikom na glavo stolpca.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Pri razvrščanju je mogoče izbirno mešati datoteke z imeniki ali ključe registra z vrednostmi."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Pri razvrščanju je mogoče izbirno mešati datoteke z imeniki ali ključe registra z vrednostmi.",
+      "nameSortingRespectsUnicodeCharacters": "Razvrščanje imen upošteva znake Unicode.",
+      "registrySearchCanBeStoppedAndKeeps": "Iskanje v registru je mogoče ustaviti z Ustavi, Esc ali z zaprtjem okna, zbrani rezultati pa ostanejo na voljo."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "Preglejte vse datoteke pod eno mapo na disku v enem podoknu, rekurzivno.",
+      "bundledPlugInViewersOpenFilesFromThat": "Priloženi pregledovalniki vtičnikov odprejo datoteke s tega seznama."
+    },
+    "panelIcons": {
+      "panelIcons": "Ikone podoken",
+      "fileIconsMatchWindowsExplorerAndIco": "Ikone datotek ustrezajo Raziskovalcu Windows, slike ICO pa je mogoče pokazati kot sličice."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "Izvirni dekoderji pokrivajo zapise, ki jih Windows Imaging Component ne zagotavlja, vključno s TGA, PCX, Netpbm, SVG, DDS/DX10, XCF, PDN, 3DM, DWG, WMF/EMF in vdelanimi predogledi v EPS, AI, PDF in MOV.",
       "stlFilesCanUseTheInstalledExplorer3d": "Datoteke STL lahko uporabijo nameščeni upravljalnik 3D-predogleda Windows Explorer za interaktivno vrtenje in povečavo.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "Pulti ponujajo sličice STL, CDR, map, WebP, SVG in druge podprte sličice. Glejte",
-      "formatSupportDetails": "podrobnosti podpore zapisom"
+      "formatSupportDetails": "podrobnosti podpore zapisom",
+      "cameraRawFilesExposeExifAndDng": "Datoteke RAW fotoaparata izpostavijo EXIF, slike DNG pa je mogoče dekodirati v polni ločljivosti.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "Sličice map lahko pokažejo prvo in zadnjo sliko v mapi."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "Ustvarjajte trajne razširitve, podprte z manifestom, z ukazi, kontekstnimi meniji, pregledovalniki, datotečnimi sistemi pultov, izvirnim UI, nastavitvami, lokalizacijo, ikonami in namensko vrstico razširitev.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "Izvajalna okolja JavaScript, Python, PowerShell, PHP in Lua izpostavijo skupno površino zmožnosti.",
-      "exploreSalamatrix": "Raziščite Salamatrix"
+      "exploreSalamatrix": "Raziščite Salamatrix",
+      "aLocalAiProviderCanUseOllamaOrAn": "Lokalni ponudnik umetne inteligence lahko uporablja Ollama ali končno točko, združljivo z OpenAI, izbirno lokalno okolje Llama pa je mogoče namestiti ločeno."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "Raziskovalec procesov, Nadzor strojne opreme in Pregledovalnik dogodkov",
       "processExplorerListsRunningProcessesWithCpuMemory": "Raziskovalec procesov navede zagnane procese z dejanji za CPU, pomnilnik, uporabnika, končanje, mesto izvedljive datoteke in lastnosti.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "Nadzor strojne opreme prikaže CPU, GPU, pomnilnik, matično ploščo, omrežje, shrambo, tipala, podatke SMART/NVMe, izkoriščenost in dejanja Upravitelja naprav.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Pregledovalnik dogodkov brska po dnevnikih Windows z lokaliziranimi lastnostmi dogodkov in podrobnostmi XML."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Pregledovalnik dogodkov brska po dnevnikih Windows z lokaliziranimi lastnostmi dogodkov in podrobnostmi XML.",
+      "windowsScreensaversListsInstalledScreenSavers": "Ohranjevalniki zaslona Windows navedejo nameščene ohranjevalnike in jih lahko predogledajo ali nastavijo.",
+      "windowsFontsListsInstalledFontsAndCan": "Pisave Windows navedejo nameščene pisave in lahko namestijo ali odstranijo uporabniške pisave.",
+      "networkScannerListsLocalSubnetsAndThe": "Omrežni pregledovalnik navede lokalna podomrežja in odkrite naprave."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "Katalog vtičnikov in razširitev",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "Odkrijte, namestite in posodobite izvirne vtičnike, izvajalna okolja in razširitve skupaj z njihovimi prijavljenimi odvisnostmi.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "Vnosi kataloga lahko ponudijo ikone in izbrane podatke o zmožnostih."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "Razširitve delovnih tokov",
+      "sameFilesFindsDuplicateFilesInOne": "Enake datoteke poiščejo dvojnike v enem drevesu map ali ujemajoče se datoteke v obeh podoknih in lahko izbrišejo odvečne kopije. Vsebino primerjajo s SHA-256 ali SHA-512.",
+      "shareLinkUploadsOneSelectedFileAnd": "Povezava za skupno rabo naloži eno izbrano datoteko in kopira vrnjeno povezavo.",
+      "deliveryPackageChecksAFolderAgainstA": "Paket dostave preveri mapo glede na specifikacijo, nato jo kopira in preveri rezultat.",
+      "folderPlanPreviewsMovesFromTheActive": "Načrt mape pokaže predogled premikov iz dejavnega podokna v drugo in po pregledu izvede načrt.",
+      "fileLockInspectorFindsProcessesThatLock": "Pregledovalnik zaklepanja datotek poišče procese, ki zaklepajo izbrano datoteko, in jih lahko konča.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Git Worktree Navigator pregleduje delovna drevesa in jih lahko odpre, ustvari, odstrani ter potrdi spremembe.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "Graditelj menijev razširitev interaktivno ustvarja in ureja razširitve, ki jih vodi meni."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "Drugi priloženi vtičniki",
+      "sftpScpConnectsToRemoteServersWith": "SFTP/SCP se poveže z oddaljenimi strežniki z geslom, zasebnim ključem ali keyboard-interactive, preveri known hosts ter podpira nadaljevanje, oddaljeno urejanje, spremembo dovoljenj in ponovno povezavo s shranjenim geslom.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Hyper-V pregleduje navidezne računalnike in lahko ustvari, priklopi ter odklopi diske VHD in VHDX.",
+      "windowsServiceExplorerListsServicesAndCan": "Raziskovalec storitev Windows navede storitve in jih lahko registrira, zažene, ustavi ter izbriše.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Windows Portable Devices pregleduje povezane naprave. Dejanja z datotekami v tem vtičniku še niso dokončana."
+    },
+    "jsonViewers": {
+      "jsonViewers": "Pregledovalniki JSON",
+      "aNetJsonViewerShowsASearchableTree": "Pregledovalnik JSON v .NET pokaže drevo, po katerem je mogoče iskati.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "Vključen je tudi pregledovalnik JSON v Node.js."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Konfiguracije varno prenašajte med namestitvami in spoznajte model zaupanja ter zmožnosti nameščenih sestavnih delov.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Konfiguracije varno prenašajte med namestitvami, imenovane profile ohranite ločene in razumite model zaupanja nameščenih sestavnih delov.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "Konfiguracijo shranjujte v datoteke namesto v register in uporabite prenosno namestitev brez vnosov v register.",
       "portableConfigurationStorageSettings": "Nastavitve shranjevanja prenosne konfiguracije"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "V pozdravnem pogovornem oknu izberite shrambo konfiguracije.",
       "importExportAndRestoreConfigurationsWithAGuided": "Uvažajte, izvažajte in obnavljajte konfiguracije s čarovnikom ter izberite ciljno mesto.",
-      "configurationManagementAndRestoreWizard": "Upravljanje konfiguracije in čarovnik za obnovitev"
+      "configurationManagementAndRestoreWizard": "Upravljanje konfiguracije in čarovnik za obnovitev",
+      "theConfigurationIsSavedAutomaticallyAndThe": "Konfiguracija se shrani samodejno in jo je mogoče obnoviti, velikost glavnega okna pa se ohrani po spanju."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "S potekom lokalizacije s pomočjo umetne inteligence vzdržujte prevode aplikacije in vtičnikov s kandidatnimi datotekami, ki jih je mogoče pregledati.",
       "translationScriptsArePartiallyDerivedFromThe": "Prevajalski skripti so delno izpeljani iz odcepa",
       "forkBy": "od avtorja",
-      "samandarinTranslationConfiguration": "Nastavitev prevoda Samandarin"
+      "samandarinTranslationConfiguration": "Nastavitev prevoda Samandarin",
+      "theApplicationShipsTheLanguagesShownInThe": "Program vsebuje jezike, prikazane v primerjavi različic, z vmesnikom od leve proti desni za arabščino in hebrejščino."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "Zaupanja vredna namestitev vtičnikov",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "Vse razdeljene binarne datoteke, vključno z namestitvenim programom, so digitalno podpisane.",
       "digitallySignedSamandarinBinary": "Digitalno podpisana binarna datoteka Samandarin"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "Imenovani profili konfiguracije",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "Upravljanje profilov ohranja imenovane konfiguracije ločene med seboj.",
+      "oneProfileIsActiveAtATimeAnd": "Dejaven je en profil, njegov katalog pa ostane na voljo po vnovičnem zagonu."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "Poenotene povezave datotek",
+      "viewersEditorsAndArchiveHandlersShareOne": "Pregledovalniki, urejevalniki in obdelovalniki arhivov si delijo eno konfiguracijo povezav datotek."
     }
   }
 }

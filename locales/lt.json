@@ -107,6 +107,7 @@
     "releaseInformation": "Leidimo informacija",
     "released": "Išleista",
     "november2026": "lapkritis 2026",
+    "december2026": "gruodis 2026",
     "unreleased": "Neišleista",
     "june2019": "birželis 2019",
     "september2010": "rugsėjis 2010",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "Masinis kopijavimas į visus pažymėtus paskirties aplankus (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "Nuoseklus arba į kaupiklį atsižvelgiantis perdavimo režimas kopijavimo ir perkėlimo operacijoms",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "Srautinis lygiagretus failų kopijavimas su konfigūruojamomis SSD/NVMe lygiagrečių failų ribomis",
+    "blockCloningForSameVolumeCopiesRefs": "Blokų klonavimas kopijuojant tame pačiame tome (ReFS)",
     "integratedViewers": "Integruotos žiūryklės",
     "internalViewerTextHexBinary": "Vidinė žiūryklė: tekstas / HEX (dvejetainis)",
     "internalViewerUnicodeEncodings": "Vidinė žiūryklė: Unicode koduotės",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "Savi PictView dekoderiai formatams, kurių neapima įdiegti WIC kodekai",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "Interaktyvi STL peržiūra per įdiegtą Windows Explorer trimatės peržiūros doroklį",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "STL, CDR ir aplankų miniatiūros su įkėlimo nuroda katalogo eilutėje",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: fotoaparato RAW EXIF ir visos skyros DNG vaizdai",
     "multimediaViewer": "Daugialypės terpės žiūryklė:",
     "audioAndVideoFormats": "Garso ir vaizdo formatai",
     "audioFormatsOnly": "Tik garso formatai",
@@ -186,6 +189,7 @@
     "basicCommands": "Pagrindinės komandos",
     "renameViewEditCopyMoveDelete": "Pervadinimas, peržiūra, redagavimas, kopijavimas, perkėlimas, naikinimas",
     "createDirectory": "Sukurti katalogą",
+    "createDirectoryNameTemplatesWithALivePreview": "Pavadinimo šablonai kuriant katalogą su tiesiogine peržiūra",
     "hotPathsCount": "Sparčiųjų kelių skaičius",
     "compareDirectories": "Katalogų palyginimas",
     "byContent": "Pagal turinį",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "Procesų naršyklės skydelis: procesų sąrašas, proceso medžio baigimas, failo vieta ir ypatybės",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "Aparatūros monitoriaus skydelis: aparatūra, jutikliai, panaudojimas ir Įrenginių tvarkytuvės veiksmai",
     "windowsEventViewerPanelWithEventPropertiesAnd": "Windows įvykių peržiūros skydelis su įvykio ypatybėmis ir XML išsamia informacija",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "Vienodi failai: rasti dublikatus arba sutampančius failus ir pašalinti perteklines kopijas",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Windows ekrano užsklandos: įdiegtų užsklandų sąrašas, peržiūra ir nustatymas",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Windows šriftai: įdiegtų šriftų sąrašas ir vartotojo šriftų diegimas arba šalinimas",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "Tinklo skaitytuvas: vietiniai potinkliai ir įrenginių aptikimas",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "Bendrinimo saitas: įkelti vieną failą ir nukopijuoti grąžintą saitą",
+    "deliveryPackageCheckAFolderAgainstASpecification": "Pristatymo paketas: patikrinti aplanką pagal specifikaciją, tada kopijuoti ir patvirtinti",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "Aplanko planas: peržiūrėti ir atlikti perkėlimus į kitą skydelį",
     "iconsThumbnails": "Piktogramos ir miniatiūros",
     "readingIconsInSeparateThread": "Piktogramų skaitymas atskiroje gijoje",
     "readingThumbnailsInSeparateThread": "Miniatiūrų skaitymas atskiroje gijoje",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "Papildomos eigos juostos: lygiagretūs failų perdavimai",
     "optionsSkipAllOverwriteAll": "Parinktys: Praleisti [visus], Perrašyti [visus]",
     "robustErrorStatesHandlingRetryOption": "Patikimas klaidų būsenų apdorojimas, parinktis «Kartoti»",
+    "administratorAccessForProtectedLocalFileOperations": "Administratoriaus prieiga prie apsaugotų vietinių failų operacijų",
+    "offerToFinishInterruptedCopyMoveAndDelete": "Pasiūlymas baigti nutrauktą kopijavimą, perkėlimą ir šalinimą",
     "userInterface": "Naudotojo sąsaja",
     "dragAndDropFromToDisks": "Vilkimas iš diskų ir į diskus",
     "dragAndDropFromToArchives": "Vilkimas iš archyvų ir į archyvus",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "Mastelio komanda skydeliui padidinti",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "Skydeliai su skirtukais, įskaitant slinkimą pelės ratuku ir perjungimą dešiniuoju mygtuku",
     "detachableTabsInIndependentWindowsSimpleWindow": "Atskiri skirtukai nepriklausomuose languose (paprastas langas)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "Projekto darbo srities skirtukai su fiksuota šaknimi ir ribota navigacija",
+    "persistentDraggableTabGroups": "Išliekančios, velkamos skirtukų grupės",
     "dockedOrFloatingTreeViewForTheActive": "Pritvirtintas arba plaukiojantis medis aktyviam disko skydeliui",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: rekursyviai naršyti failus po vienu aplanku, įskaitant pridėtas papildinių peržiūros programas",
     "windowsExplorerColumnsInDetailedView": "Windows Explorer stulpeliai išsamiame rodinyje",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "Skydelio elemento informacijos patarimai su failo tipo metaduomenimis",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "Skydelio elemento informacijos patarimai su failo tipo metaduomenimis ir vaizdo miniatiūra",
     "lockUnlockTabAndItsPanelKeepThe": "Užrakinti/atrakinti skirtuką ir jo skydelį (skirtuko ir skydelio vieta nesikeičia)",
     "find": "Ieška",
     "findFilesAndDirectories": "Failų ir katalogų paieška",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "Naikinimo į šiukšlinę palaikymas",
     "supportForUncPathsServerShare": "UNC kelių (\\\\server\\share) palaikymas",
     "volumesMountedInNtfsFolders": "Į NTFS aplankus prijungti tomai",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "Windows Subsystem for Linux distribucijos disko keitimo meniu ir disko juostoje",
     "filesAndDirectoriesChangesDetection": "Failų ir katalogų pakeitimų aptikimas",
     "environmentVariablesChangeDetection": "Aplinkos kintamųjų pakeitimo aptikimas",
     "changeOfFileAssociationsDetection": "Failų susiejimų pakeitimo aptikimas",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "Katalogo kūrimo istorija",
     "privacyOptionsToClearHistories": "Privatumo parinktys istorijoms išvalyti",
     "sharedOrSeparateHistoryForThePanelsAnd": "Bendra arba atskira skydelių ir skirtukų istorija",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "Darbo katalogų istorija nurodo šaltinio skirtuką ir gali jį vėl atidaryti",
     "persistentFolderHistoryListForwardAndBackwardAfter": "Išliekanti aplankų istorija (sąrašas pirmyn ir atgal po paleidimo iš naujo)",
     "keepPanelLocationAfterRestartEvenForPlugins": "Išsaugoti skydelio vietą po paleidimo iš naujo, taip pat papildiniams ir plėtiniams",
     "security": "Sauga",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "Išjungiamų patvirtinimų skaičius",
     "importExportConfiguration": "Konfigūracijos importas / eksportas",
     "configurationManagerAndRestoreWizard": "Konfigūracijos tvarkytuvė ir atkūrimo vedlys",
+    "isolatedNamedConfigurationProfiles": "Izoliuoti įvardyti konfigūracijos profiliai",
     "languageTranslations": "Kalbiniai vertimai",
     "english": "Anglų",
     "arabicLtrUi": "Arabų (LTR sąsaja)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Git darbinių medžių navigatorius",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Disko aplankai, kuriuose yra Git saugyklos ir darbiniai medžiai.",
     "extensionMenuBuilder": "Plėtinių meniu konstruktorius",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Interaktyvus meniu valdomų Salamatrix plėtinių kūrimas ir redagavimas."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Interaktyvus meniu valdomų Salamatrix plėtinių kūrimas ir redagavimas.",
+    "sameFiles": "Vienodi failai",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "Vienas aplankas arba du skydeliai; randa dublikatus arba sutampančius failus ir gali pašalinti perteklines kopijas.",
+    "windowsScreensavers": "Windows ekrano užsklandos",
+    "installedWindowsScreenSaversPreviewAndSettings": "Įdiegtos Windows ekrano užsklandos; peržiūra ir parametrai.",
+    "windowsFonts": "Windows šriftai",
+    "installedFontsInstallAndRemoveFontsForThe": "Įdiegti šriftai; dabartinio vartotojo šriftų diegimas ir šalinimas.",
+    "networkScanner": "Tinklo skaitytuvas",
+    "localIpv4SubnetsAndDiscoveredDevices": "Vietiniai IPv4 potinkliai ir aptikti įrenginiai.",
+    "shareLink": "Bendrinimo saitas",
+    "oneSelectedFileUploadedToAConfiguredHttps": "Vienas pažymėtas failas, įkeliamas į sukonfigūruotą HTTPS tarnybą.",
+    "deliveryPackage": "Pristatymo paketas",
+    "aFolderCheckedAgainstASpecificationThenCopied": "Aplankas, patikrintas pagal specifikaciją, tada nukopijuotas ir patvirtintas.",
+    "folderPlan": "Aplanko planas",
+    "movesFromTheActivePanelIntoTheOtherPanel": "Perkėlimai iš aktyvaus skydelio į kitą, peržiūrimi prieš vykdymą."
   },
   "consent": {
     "title": "Privatumo nuostatos",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "Failų tvarkymas | Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Failų operacijos, keliai, archyvai, prijungti tomai ir produktyvumo patobulinimai Samandarin 0.15.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Failų veiksmai, keliai, archyvai, prijungti tomai ir darbo patobulinimai Open Samandarin.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "Sąsaja ir skydeliai | Open Samandarin"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Skydeliai, skirtukai, išvaizda, metaduomenys, paieška ir Windows integracija Samandarin 0.15.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Skydai, kortelės, išvaizda, metaduomenys, paieška ir Windows integracija Open Samandarin.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "Žiūryklės ir plėtiniai | Open Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Integruotos žiūryklės, PictView, Salamatrix plėtiniai ir kūrėjų įrankiai Samandarin 0.15.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Integruotos peržiūros programos, PictView, Salamatrix plėtiniai ir kūrėjų įrankiai Open Samandarin.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "Konfigūracija ir sauga | Open Samandarin"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Nešiojamoji konfigūracija, lokalizacija, pasirašymas ir patikimų paketų diegimas Samandarin 0.15.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Nešiojama konfigūracija, lokalizavimas, pasirašymas ir patikimas paketų diegimas Open Samandarin.",
     "compare": {
       "compareOpenSamandarinVersions": "Open Samandarin versijų palyginimas"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Paruošta Windows 11",
     "includedFeaturesOverview": "Įtrauktų funkcijų apžvalga",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Open Samandarin sujungia šiuolaikines failų operacijas, lanksčius skydelius, integruotas žiūrykles, išplečiamumą ir griežtesnį konfigūracijos bei paketų pasitikėjimo modelį.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Keliai, kopijavimo ir perkėlimo planavimas, archyvai, prijungti tomai, katalogai, automatinis baigimas ir saugesnis naikinimas.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Keliai, kopijavimo ir perkėlimo planavimas, archyvai, administratoriaus prieiga, WSL vietos, prijungti tomai, katalogai, kelių baigimas ir saugesnis šalinimas.",
     "exploreFileManagement": "Nagrinėti failų tvarkymą",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Skirtukai, atskiri langai, istorijos, išvaizda, metaduomenys, paieškos rezultatai, piktogramos ir apvalkalo integracija.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Kortelės, kortelių grupės, Branch View, atskiri langai, istorijos, išvaizda, metaduomenys, paieška ir apvalkalo integracija.",
     "exploreInterfaceAndPanels": "Nagrinėti sąsają ir skydelius",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Vidinė, Prism, WebView2 ir PictView žiūryklės bei Salamatrix įrankiai ir sistemos skydeliai.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Internal, Prism, WebView2 ir PictView peržiūros programos, Salamatrix įrankiai, sistemos skydai ir nuotolinių sistemų bei įrenginių papildiniai.",
     "exploreViewersAndExtensions": "Nagrinėti žiūrykles ir plėtinius",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Nešiojamosios nuostatos, konfigūracijos tvarkymas, vertimai, pasirašyti dvejetainiai failai ir patikimas diegimas.",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Nešiojami parametrai, įvardyti profiliai, vertimai, pasirašyti dvejetainiai failai ir patikimas diegimas.",
     "exploreConfigurationAndSecurity": "Nagrinėti konfigūraciją ir saugą",
     "unicodeAndLongPathsSupport": "Unicode ir ilgų kelių palaikymas",
     "internalViewer": "Vidinė žiūryklė",
@@ -750,10 +783,18 @@
     "orLater": "arba vėlesnę.",
     "someIndividual": "Kai kurie atskiri",
     "filesAndLibraries": "failai ir bibliotekos",
-    "useDifferentButCompatibleLicenses": "naudoja kitokias, bet suderinamas licencijas."
+    "useDifferentButCompatibleLicenses": "naudoja kitokias, bet suderinamas licencijas.",
+    "administratorAccess": "Administratoriaus prieiga",
+    "finishInterruptedOperations": "Nutrauktų veiksmų užbaigimas",
+    "directoryNameTemplates": "Pavadinimų šablonai veiksmui Sukurti katalogą",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "Įvardyti konfigūracijos profiliai",
+    "workflowExtensions": "Darbo eigos plėtiniai",
+    "additionalBundledPlugIns": "Kiti pridėti papildiniai"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Efektyviai dirbkite su šiuolaikiniais Windows keliais, keliais kaupikliais, archyvais, katalogais ir saugesniais failų operacijų dialogais.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Dirbkite našiai su šiuolaikiniais Windows keliais, keliomis saugyklomis, archyvais, katalogais, administratoriaus prieiga ir saugesniais veiksmų langais.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "Dirbkite su failais ir aplankais, kurių pavadinimuose yra skirtingų kalbų ženklų, jaustukų ir kitų Unicode simbolių.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "Kai Windows įjungti ilgi keliai, vietiniai ir UNC keliai gali viršyti tradicinę",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": "šakos (šaltinio kodas, autorius",
       "refinedForOpenSamandarin": "), pritaikytas Open Samandarin.",
       "unicodeFileAndFolderNamesInASamandarin": "Unicode failų ir aplankų vardai Samandarin skydelyje",
-      "longPathDisplayedInSamandarin": "Ilgas kelias, rodomas Samandarin"
+      "longPathDisplayedInSamandarin": "Ilgas kelias, rodomas Samandarin",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "ZIP, 7-Zip ir RAR eigos, Checksum, File Comparator ir valdomos peržiūros programos taip pat priima Unicode pavadinimus ir ilgus kelius."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "Lygiagretus kopijavimas ir perkėlimas atsižvelgiant į kaupiklį",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "Kopijavimo ir perkėlimo operacijos gali vykti lygiagrečiai, kai naudoja nepriklausomus kaupiklius, o operacijos, kurios varžytųsi dėl to paties kaupiklio, vykdomos paeiliui.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "Pasirinkite nuoseklų arba į kaupiklį atsižvelgiantį planavimą ir nustatykite lygiagrečių failų ribas SSD ir NVMe kaupikliams.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "Failų operacijos eigos langas rodo kelis aktyvius perdavimus kartu ir išlaiko pristabdymo, tęsimo, klaidų ir eilės valdiklius."
+      "theFileOperationProgressWindowPresentsMultipleActive": "Failų operacijos eigos langas rodo kelis aktyvius perdavimus kartu ir išlaiko pristabdymo, tęsimo, klaidų ir eilės valdiklius.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "To paties tomo kopijos gali klonuoti blokus ReFS tomuose, kurie tai palaiko, užuot perrašiusios failo duomenis."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "Perkelkite duomenis tiesiogiai tarp papildinių failų sistemų ir archyvų — pavyzdžiui, tarp FTP ir archyvo, dviejų FTP serverių arba dviejų skirtingų archyvų.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "Atverti archyvus pagal turinį",
       "toProbeTheSelectedFileAndOpenSupported": ", kad patikrintumėte pažymėtą failą ir atvertumėte palaikomo archyvo turinį, net jei plėtinys nėra arba yra neteisingas.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "Naršykite savaime išsipakuojančius archyvus ir paketinius Office arba OpenDocument failus, nekeisdami įprastos Enter ir dukart spustelėjimo elgsenos."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "Naršykite savaime išsipakuojančius archyvus ir paketinius Office arba OpenDocument failus, nekeisdami įprastos Enter ir dukart spustelėjimo elgsenos.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "Pridėtas 7-Zip 26.x papildinys naršo papildomus archyvų, paketų, disko atvaizdų ir failų sistemos atvaizdų formatus."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "Kurkite ir naršykite su Total Commander DiskDir suderinamus katalogus, kuriuose yra failų vardai, dydžiai ir laiko žymos, nesaugant failų turinio.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "Prieš naikinimą rodykite pažymėtų failų vardų lentelę, kad dideles žymėjimus būtų galima peržiūrėti.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "Išplėsto naikinimo patvirtinimo dialogas su pažymėtų failų vardais",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "Išplėsto naikinimo patvirtinimo dialogas su keliais pažymėtais failais"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "Administratoriaus prieiga prie apsaugotų vietinių veiksmų",
+      "protectedLocalCopyMoveDeleteRenameView": "Apsaugotų vietinių failų kopijavimas, perkėlimas, šalinimas, pervardijimas, peržiūra, paieška ir ZIP veiksmai gali tęstis per trumpalaikį administratoriaus pagalbininką, o pats Open Samandarin lieka įprastame vartotojo lygyje.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "Tinklo bendriniai, prijungti diskai ir bendras papildinių teisių kėlimas yra už šio pagalbininko ribų."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "Nutraukto kopijavimo, perkėlimo ir šalinimo užbaigimas",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "Kai funkcija įjungta, Open Samandarin įrašo nutrauktą kopijavimą, perkėlimą arba šalinimą ir gali pasiūlyti užbaigti kopijavimą ar perkėlimą. Nutrauktas šalinimas įrašomas ir neužbaigiamas automatiškai."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "Pavadinimų šablonai veiksmui Sukurti katalogą",
+      "createDirectoryCanFillTheNewNameFrom": "Sukurti katalogą gali užpildyti naują pavadinimą iš šablono, įskaitant datą, laiką ir skydų pavadinimus, ir parodyti tiesioginę peržiūrą.",
+      "theHistoryStoresTheTemplateSoThe": "Istorija saugo šabloną, todėl tą patį šabloną galima naudoti dar kartą."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "Atkūrimas, kai failas užrakintas veiksmo metu",
+      "whenCopyOverwriteOrDeleteCannotContinue": "Kai kopijavimas, perrašymas arba šalinimas negali tęstis, nes failą laiko kitas procesas, Open Samandarin gali nustatyti tą procesą.",
+      "itCanOfferToCloseThatProcessAnd": "Jis gali pasiūlyti uždaryti procesą ir pakartoti veiksmą."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "Keisti diską ir diskų juosta gali išvardyti įdiegtus WSL platinimus ir atverti juos kaip \\\\wsl.localhost\\<distribution>.",
+      "theListStaysOffUntilItIsEnabled": "Sąrašas lieka išjungtas, kol jo neįjungiate."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "Pritaikykite dviejų skydelių darbo sritį, kuri keičia mastelį skirtinguose ekranuose ir prisitaiko prie skirtukų, metaduomenų, įrankių ir nepriklausomų langų.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "Pritaikykite dviejų skydų darbo sritį, kuri dera prie ekranų, kortelių, kortelių grupių, Branch View, metaduomenų ir nepriklausomų langų.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "Kiekvieną skydelio pusę naudokite atskirame visame lange.",
       "detachAnIndividualTabFromItsContextMenu": "Atskirkite atskirą skirtuką iš jo kontekstinio meniu arba nuvilkę jį už pagrindinio lango ribų, išsaugokite jį tarp seansų ir vėl prijunkite prie bet kurios pusės.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "Skirtukus galima užrakinti, kad būtų apsaugota jų vieta, ir atskirti į nepriklausomus langus.",
       "tabbedPanelBar": "Skydelių su skirtukais juosta",
       "tabbedPanelsConfiguration": "Skydelių su skirtukais konfigūracija",
-      "multipleTabsInSamandarinPanels": "Keli skirtukai Samandarin skydeliuose"
+      "multipleTabsInSamandarinPanels": "Keli skirtukai Samandarin skydeliuose",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "Projekto darbo srities kortelė išlaiko fiksuotą šaknį, riboja judėjimą tuo medžiu ir rodo portfelio ženklą.",
+      "tabsCanBeGatheredIntoPersistentGroups": "Korteles galima surinkti į pastovias grupes, vilkti tarp grupių ir užrakinti, kad naujos grupės kortelės paveldėtų darbo sritį."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "Pasirinkite, ar skydeliai ir skirtukai dalijasi aplankų istorija, ar ją saugo atskirai.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "Aplankų istoriją pirmyn ir atgal, įskaitant papildinių ir plėtinių vietas, galima atkurti po paleidimo iš naujo.",
-      "sharedAndSeparatePanelHistorySettings": "Bendros ir atskiros skydelių istorijos nuostatos"
+      "sharedAndSeparatePanelHistorySettings": "Bendros ir atskiros skydelių istorijos nuostatos",
+      "workingDirectoryHistoryNamesTheTabIt": "Darbo katalogų istorija nurodo kortelę, iš kurios ji kilusi, ir gali ją vėl atverti."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "Visas tamsiojo režimo spalvų schemos palaikymas pagrindinėje programoje, dialoguose, žiūryklėse ir dalyvaujančiuose papildiniuose.",
-      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows tamsiojo režimo spalvų schema"
+      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows tamsiojo režimo spalvų schema",
+      "darkModeUsesItsOwnToolbarAndPanel": "Tamsusis režimas naudoja savas įrankių juostos ir skydų piktogramas."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "Ryškesnis sąsajos vaizdavimas didelio DPI ir mišraus DPI Windows ekranuose.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "Matykite glaustą failo arba katalogo suvestinę.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "Žinomų tipų failai turi naudingų metaduomenų, pavyzdžiui vaizdo matmenis ir spalvų gylį arba garso trukmę ir autorių.",
       "panelItemInfoTooltipWithFileDetails": "Skydelio elemento patarimas su failo duomenimis",
-      "panelItemInfoTooltipWithMediaDetails": "Skydelio elemento patarimas su medijos duomenimis"
+      "panelItemInfoTooltipWithMediaDetails": "Skydelio elemento patarimas su medijos duomenimis",
+      "imageFilesCanShowAThumbnailInThe": "Vaizdo failai patarime gali parodyti miniatiūrą."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "Rinkitės dinamiškai aptiktus Windows Terminal profilius arba sukonfigūruokite pasirinktinį apvalkalą ir komandų eilutę.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "Rikiuojamų rezultatų langai",
       "sortFindResultsRegistrySearchResultsAndBatch": "Rikiuokite paieškos, registro paieškos ir grupinio pervadinimo peržiūros rezultatus bet kuria kryptimi spustelėdami stulpelio antraštę.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Rikiuojant pasirinktinai galima maišyti failus su katalogais arba registro raktus su reikšmėmis."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Rikiuojant pasirinktinai galima maišyti failus su katalogais arba registro raktus su reikšmėmis.",
+      "nameSortingRespectsUnicodeCharacters": "Pavadinimų rikiavimas paiso Unicode simbolių.",
+      "registrySearchCanBeStoppedAndKeeps": "Registro paiešką galima sustabdyti mygtuku Sustabdyti, klavišu Esc arba uždarant langą, o iki tol surinkti rezultatai lieka prieinami."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "Rekursyviai naršykite visus failus po vienu disko aplanku viename skyde.",
+      "bundledPlugInViewersOpenFilesFromThat": "Pridėtų papildinių peržiūros programos atveria failus iš šio sąrašo."
+    },
+    "panelIcons": {
+      "panelIcons": "Skydų piktogramos",
+      "fileIconsMatchWindowsExplorerAndIco": "Failų piktogramos atitinka Windows naršyklę, o ICO vaizdus galima rodyti kaip miniatiūras."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "Savi dekoderiai apima formatus, kurių negarantuoja Windows vaizdų komponentas, įskaitant TGA, PCX, Netpbm, SVG, DDS/DX10, XCF, PDN, 3DM, DWG, WMF/EMF ir įdėtas peržiūras EPS, AI, PDF ir MOV.",
       "stlFilesCanUseTheInstalledExplorer3d": "STL failai gali naudoti įdiegtą Explorer trimatės peržiūros doroklį interaktyviam sukimui ir masteliui.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "Skydeliai rodo STL, CDR, aplankų, WebP, SVG ir kitas palaikomas miniatiūras. Žr.",
-      "formatSupportDetails": "formatų palaikymo informaciją"
+      "formatSupportDetails": "formatų palaikymo informaciją",
+      "cameraRawFilesExposeExifAndDng": "Fotoaparato RAW failai pateikia EXIF, o DNG vaizdus galima iškoduoti visa raiška.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "Aplankų miniatiūros gali parodyti pirmą ir paskutinį aplanko vaizdą."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "Kurkite nuolatinius, manifestu paremtus plėtinius su komandomis, kontekstiniais meniu, žiūryklėmis, skydelių failų sistemomis, savąja UI, nuostatomis, lokalizacija, piktogramomis ir atskira plėtinių juosta.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "JavaScript, Python, PowerShell, PHP ir Lua vykdymo aplinkos atveria bendrą galimybių paviršių.",
-      "exploreSalamatrix": "Nagrinėti Salamatrix"
+      "exploreSalamatrix": "Nagrinėti Salamatrix",
+      "aLocalAiProviderCanUseOllamaOrAn": "Vietinis DI teikėjas gali naudoti Ollama arba su OpenAI suderinamą galinį tašką, o pasirenkamą vietinę Llama vykdymo aplinką galima įdiegti atskirai."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "Procesų naršyklė, aparatūros monitorius ir įvykių peržiūra",
       "processExplorerListsRunningProcessesWithCpuMemory": "Procesų naršyklė rodo vykdomus procesus su procesoriaus, atminties, naudotojo, baigimo, vykdomojo failo vietos ir ypatybių veiksmais.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "Aparatūros monitorius rodo procesorių, grafikos procesorių, atmintį, pagrindinę plokštę, tinklą, kaupiklius, jutiklius, SMART/NVMe informaciją, panaudojimą ir Įrenginių tvarkytuvės veiksmus.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Įvykių peržiūra naršo Windows žurnalus su lokalizuotomis įvykių ypatybėmis ir XML išsamia informacija."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Įvykių peržiūra naršo Windows žurnalus su lokalizuotomis įvykių ypatybėmis ir XML išsamia informacija.",
+      "windowsScreensaversListsInstalledScreenSavers": "Windows ekrano užsklandos išvardija įdiegtas užsklandas ir gali jas peržiūrėti arba nustatyti.",
+      "windowsFontsListsInstalledFontsAndCan": "Windows šriftai išvardija įdiegtus šriftus ir gali diegti arba šalinti vartotojo šriftus.",
+      "networkScannerListsLocalSubnetsAndThe": "Tinklo skaitytuvas išvardija vietinius potinklius ir aptiktus įrenginius."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "Papildinių ir plėtinių katalogas",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "Atraskite, diekite ir naujinkite savuosius papildinius, vykdymo aplinkas ir plėtinius kartu su jų deklaruotomis priklausomybėmis.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "Katalogo įrašai gali teikti piktogramas ir atrinktą informaciją apie galimybes."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "Darbo eigos plėtiniai",
+      "sameFilesFindsDuplicateFilesInOne": "Tie patys failai randa dublikatus viename aplankų medyje arba sutampančius failus dviejuose skyduose ir gali pašalinti perteklines kopijas. Turinys lyginamas naudojant SHA-256 arba SHA-512.",
+      "shareLinkUploadsOneSelectedFileAnd": "Bendrinimo saitas nusiunčia vieną pasirinktą failą ir nukopijuoja grąžintą saitą.",
+      "deliveryPackageChecksAFolderAgainstA": "Pristatymo paketas patikrina aplanką pagal specifikaciją, tada jį nukopijuoja ir patikrina rezultatą.",
+      "folderPlanPreviewsMovesFromTheActive": "Aplanko planas parodo perkėlimų iš aktyvaus skydo į kitą peržiūrą ir po patikros įvykdo planą.",
+      "fileLockInspectorFindsProcessesThatLock": "Failų užraktų tikrintuvas randa procesus, kurie užrakina pasirinktą failą, ir gali juos baigti.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Git Worktree Navigator naršo darbo medžius ir gali juos atverti, sukurti, pašalinti ir patvirtinti pakeitimus.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "Plėtinių meniu kūrėjas interaktyviai kuria ir redaguoja meniu valdomus plėtinius."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "Kiti pridėti papildiniai",
+      "sftpScpConnectsToRemoteServersWith": "SFTP/SCP jungiasi prie nuotolinių serverių slaptažodžiu, privačiuoju raktu arba keyboard-interactive, tikrina known hosts ir palaiko tęsimą, nuotolinį redagavimą, teisių keitimą ir pakartotinį prisijungimą su įrašytu slaptažodžiu.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Hyper-V naršo virtualiąsias mašinas ir gali kurti, prijungti bei atjungti VHD ir VHDX diskus.",
+      "windowsServiceExplorerListsServicesAndCan": "Windows paslaugų naršyklė išvardija paslaugas ir gali jas registruoti, paleisti, sustabdyti ir šalinti.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Windows Portable Devices naršo prijungtus įrenginius. Failų veiksmai šiame papildinyje dar nebaigti."
+    },
+    "jsonViewers": {
+      "jsonViewers": "JSON peržiūros programos",
+      "aNetJsonViewerShowsASearchableTree": ".NET JSON peržiūros programa rodo medį, kuriame galima ieškoti.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "Taip pat yra Node.js JSON peržiūros programa."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Saugiai perkelkite konfigūracijas tarp diegimų ir supraskite įdiegtų komponentų pasitikėjimo bei galimybių modelį.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Saugiai perkelkite konfigūracijas tarp diegimų, laikykite įvardytus profilius atskirai ir supraskite įdiegtų sudedamųjų dalių pasitikėjimo modelį.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "Saugokite konfigūraciją failuose, o ne registre, ir naudokite nešiojamąjį diegimą be registro įrašų.",
       "portableConfigurationStorageSettings": "Nešiojamojo konfigūracijos saugojimo nuostatos"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "Pasveikinimo dialoge pasirinkite konfigūracijos saugyklą.",
       "importExportAndRestoreConfigurationsWithAGuided": "Importuokite, eksportuokite ir atkurkite konfigūracijas vedliu ir pasirinkite paskirties vietą.",
-      "configurationManagementAndRestoreWizard": "Konfigūracijos tvarkymas ir atkūrimo vedlys"
+      "configurationManagementAndRestoreWizard": "Konfigūracijos tvarkymas ir atkūrimo vedlys",
+      "theConfigurationIsSavedAutomaticallyAndThe": "Konfigūracija įrašoma automatiškai ir ją galima atkurti, o pagrindinio lango dydis išlieka po miego būsenos."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "Naudokite DI paremtą lokalizavimo eigą programos ir papildinių vertimams prižiūrėti su peržiūrimais kandidatų failais.",
       "translationScriptsArePartiallyDerivedFromThe": "Vertimo scenarijai iš dalies paremti",
       "forkBy": "šaka, kurią sukūrė",
-      "samandarinTranslationConfiguration": "Samandarin vertimo konfigūracija"
+      "samandarinTranslationConfiguration": "Samandarin vertimo konfigūracija",
+      "theApplicationShipsTheLanguagesShownInThe": "Programa pateikia versijų palyginime parodytas kalbas, o arabų ir hebrajų sąsaja eina iš kairės į dešinę."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "Patikimas papildinių diegimas",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "Visi platinami dvejetainiai failai, įskaitant diegimo programą, yra skaitmeniniu būdu pasirašyti.",
       "digitallySignedSamandarinBinary": "Skaitmeniniu būdu pasirašytas Samandarin dvejetainis failas"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "Įvardyti konfigūracijos profiliai",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "Profilių tvarkymas laiko įvardytas konfigūracijas atskirai viena nuo kitos.",
+      "oneProfileIsActiveAtATimeAnd": "Vienu metu aktyvus vienas profilis, o jo katalogas lieka prieinamas po paleidimo iš naujo."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "Suvienodintos failų asociacijos",
+      "viewersEditorsAndArchiveHandlersShareOne": "Peržiūros programos, rengyklės ir archyvų dorokliai dalijasi viena failų asociacijų konfigūracija."
     }
   }
 }

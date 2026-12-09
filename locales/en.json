@@ -107,6 +107,7 @@
     "releaseInformation": "Release Information",
     "released": "Released",
     "november2026": "November 2026",
+    "december2026": "December 2026",
     "unreleased": "Unreleased",
     "june2019": "June 2019",
     "september2010": "September 2010",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "Bulk copy to all selected target folders (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "Sequential or storage-aware transfer mode for Copy/Move operations",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "Rolling parallel file copying with configurable SSD/NVMe parallel-file limits",
+    "blockCloningForSameVolumeCopiesRefs": "Block cloning for same-volume copies (ReFS)",
     "integratedViewers": "Integrated Viewers",
     "internalViewerTextHexBinary": "Internal viewer: Text / HEX (binary)",
     "internalViewerUnicodeEncodings": "Internal viewer: Unicode encodings",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "PictView native decoders for formats not covered by installed WIC codecs",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "Interactive STL preview through an installed Windows Explorer 3D preview handler",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "STL, CDR and folder thumbnails with loading indication in the Directory Line",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: camera RAW EXIF and full-resolution DNG images",
     "multimediaViewer": "Multimedia viewer:",
     "audioAndVideoFormats": "Audio and Video formats",
     "audioFormatsOnly": "Audio formats only",
@@ -186,6 +189,7 @@
     "basicCommands": "Basic Commands",
     "renameViewEditCopyMoveDelete": "Rename, View, Edit, Copy, Move, Delete",
     "createDirectory": "Create Directory",
+    "createDirectoryNameTemplatesWithALivePreview": "Create Directory name templates with a live preview",
     "hotPathsCount": "Hot paths count",
     "compareDirectories": "Compare directories",
     "byContent": "By content",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "Process Explorer panel: process list, process tree termination, file location and properties",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "Hardware Monitor panel: hardware, sensors, utilization and Device Manager actions",
     "windowsEventViewerPanelWithEventPropertiesAnd": "Windows Event Viewer panel with event properties and XML details",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "Same Files: find duplicate or matching files and delete extra copies",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Windows Screensavers: list, preview and configure installed screen savers",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Windows Fonts: list installed fonts and install or remove user fonts",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "Network Scanner: local subnets and device discovery",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "Share Link: upload one file and copy the returned link",
+    "deliveryPackageCheckAFolderAgainstASpecification": "Delivery Package: check a folder against a specification, then copy and verify",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "Folder Plan: preview and apply moves into the other panel",
     "iconsThumbnails": "Icons & Thumbnails",
     "readingIconsInSeparateThread": "Reading icons in separate thread",
     "readingThumbnailsInSeparateThread": "Reading thumbnails in separate thread",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "Additional progress bars: Concurrent file transfers",
     "optionsSkipAllOverwriteAll": "Options: Skip [All], Overwrite [All]",
     "robustErrorStatesHandlingRetryOption": "Robust error states handling, Retry option",
+    "administratorAccessForProtectedLocalFileOperations": "Administrator access for protected local file operations",
+    "offerToFinishInterruptedCopyMoveAndDelete": "Offer to finish interrupted Copy, Move and Delete operations",
     "userInterface": "User Interface",
     "dragAndDropFromToDisks": "Drag-and-drop from / to disks",
     "dragAndDropFromToArchives": "Drag-and-drop from / to archives",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "Zoom command to maximize panel",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "Tabbed panels, including mouse-wheel tab scrolling and right-button tab switching",
     "detachableTabsInIndependentWindowsSimpleWindow": "Detachable tabs in independent windows (simple window)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "Project workspace tabs with a fixed root and restricted navigation",
+    "persistentDraggableTabGroups": "Persistent, draggable tab groups",
     "dockedOrFloatingTreeViewForTheActive": "Docked or floating Tree View for the active disk panel",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: recursively browse files below one disk folder, including bundled plug-in viewers",
     "windowsExplorerColumnsInDetailedView": "Windows Explorer columns in Detailed view",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "Panel item information tooltips with file-type metadata",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "Panel item information tooltips with file-type metadata and an image thumbnail",
     "lockUnlockTabAndItsPanelKeepThe": "Lock/Unlock tab and its panel (keep the tab and panel location unchanged)",
     "find": "Find",
     "findFilesAndDirectories": "Find files and directories",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "Support for deleting to Recycle Bin",
     "supportForUncPathsServerShare": "Support for UNC paths (\\\\server\\share)",
     "volumesMountedInNtfsFolders": "Volumes mounted in NTFS folders",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "Windows Subsystem for Linux distributions in Change Drive and the Drive bar",
     "filesAndDirectoriesChangesDetection": "Files and directories changes detection",
     "environmentVariablesChangeDetection": "Environment variables change detection",
     "changeOfFileAssociationsDetection": "Change of file associations detection",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "Create Directory history",
     "privacyOptionsToClearHistories": "Privacy options to clear histories",
     "sharedOrSeparateHistoryForThePanelsAnd": "Shared or separate history for the panels and tabs",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "Working directory history names the source tab and can reopen it",
     "persistentFolderHistoryListForwardAndBackwardAfter": "Persistent folder history (list forward and backward after restart)",
     "keepPanelLocationAfterRestartEvenForPlugins": "Keep panel location after restart even for plugins and extensions",
     "security": "Security",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "Suppressible confirmation count",
     "importExportConfiguration": "Import / export configuration",
     "configurationManagerAndRestoreWizard": "Configuration manager and restore wizard",
+    "isolatedNamedConfigurationProfiles": "Isolated named configuration profiles",
     "languageTranslations": "Language Translations",
     "english": "English",
     "arabicLtrUi": "Arabic (LTR UI)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Git Worktree Navigator",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Disk folders that contain Git repositories and worktrees.",
     "extensionMenuBuilder": "Extension Menu Builder",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Interactive creation and editing of menu-driven Salamatrix extensions."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Interactive creation and editing of menu-driven Salamatrix extensions.",
+    "sameFiles": "Same Files",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "One folder or two panels; finds duplicate or matching files and can delete extra copies.",
+    "windowsScreensavers": "Windows Screensavers",
+    "installedWindowsScreenSaversPreviewAndSettings": "Installed Windows screen savers; preview and settings.",
+    "windowsFonts": "Windows Fonts",
+    "installedFontsInstallAndRemoveFontsForThe": "Installed fonts; install and remove fonts for the current user.",
+    "networkScanner": "Network Scanner",
+    "localIpv4SubnetsAndDiscoveredDevices": "Local IPv4 subnets and discovered devices.",
+    "shareLink": "Share Link",
+    "oneSelectedFileUploadedToAConfiguredHttps": "One selected file, uploaded to a configured HTTPS service.",
+    "deliveryPackage": "Delivery Package",
+    "aFolderCheckedAgainstASpecificationThenCopied": "A folder checked against a specification, then copied and verified.",
+    "folderPlan": "Folder Plan",
+    "movesFromTheActivePanelIntoTheOtherPanel": "Moves from the active panel into the other panel, reviewed before they run."
   },
   "consent": {
     "title": "Privacy settings",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "File management | Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "File operations, paths, archives, mounted volumes, and productivity improvements in Samandarin 0.15.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "File operations, paths, archives, mounted volumes, and productivity improvements in Open Samandarin.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "Interface and panels | Open Samandarin"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Panels, tabs, appearance, metadata, search, and Windows integration in Samandarin 0.15.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Panels, tabs, appearance, metadata, search, and Windows integration in Open Samandarin.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "Viewers and extensions | Open Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Integrated viewers, PictView, Salamatrix extensions, and developer tools in Samandarin 0.15.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Integrated viewers, PictView, Salamatrix extensions, and developer tools in Open Samandarin.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "Configuration and security | Open Samandarin"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Portable configuration, localization, signing, and trusted package installation in Samandarin 0.15.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Portable configuration, localization, signing, and trusted package installation in Open Samandarin.",
     "compare": {
       "compareOpenSamandarinVersions": "Compare Open Samandarin versions"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Windows 11 ready",
     "includedFeaturesOverview": "Included Features Overview",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Open Samandarin combines modern file operations, flexible panels, integrated viewers, extensibility, and a stronger configuration and package trust model.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Paths, Copy and Move scheduling, archives, mounted volumes, catalogs, autocomplete, and safer deletion.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Paths, Copy and Move scheduling, archives, administrator access, WSL locations, mounted volumes, catalogs, autocomplete, and safer deletion.",
     "exploreFileManagement": "Explore file management",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Tabs, detached windows, histories, appearance, metadata, search results, icons, and shell integration.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Tabs, tab groups, Branch View, detached windows, histories, appearance, metadata, search, and shell integration.",
     "exploreInterfaceAndPanels": "Explore interface and panels",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Internal, Prism, WebView2, and PictView viewers plus Salamatrix tools and system panels.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Internal, Prism, WebView2, and PictView viewers plus Salamatrix tools, system panels, and remote and device plug-ins.",
     "exploreViewersAndExtensions": "Explore viewers and extensions",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Portable settings, configuration management, translations, signed binaries, and trusted installation.",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Portable settings, named profiles, translations, signed binaries, and trusted installation.",
     "exploreConfigurationAndSecurity": "Explore configuration and security",
     "unicodeAndLongPathsSupport": "Unicode and long paths support",
     "internalViewer": "Internal Viewer",
@@ -750,10 +783,18 @@
     "orLater": "or later.",
     "someIndividual": "Some individual",
     "filesAndLibraries": "files and libraries",
-    "useDifferentButCompatibleLicenses": "use different but compatible licenses."
+    "useDifferentButCompatibleLicenses": "use different but compatible licenses.",
+    "administratorAccess": "Administrator access",
+    "finishInterruptedOperations": "Finish interrupted operations",
+    "directoryNameTemplates": "Create Directory name templates",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "Named configuration profiles",
+    "workflowExtensions": "Workflow extensions",
+    "additionalBundledPlugIns": "Additional bundled plug-ins"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Work efficiently with modern Windows paths, multiple storage devices, archives, catalogs, and safer file-operation dialogs.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Work efficiently with modern Windows paths, multiple storage devices, archives, catalogs, administrator access, and safer file-operation dialogs.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "Work with files and folders whose names use characters from different languages, emojis, and other Unicode symbols.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "When Windows long paths are enabled, local and UNC paths can go beyond the traditional",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": "fork source code (author",
       "refinedForOpenSamandarin": ") refined for Open Samandarin.",
       "unicodeFileAndFolderNamesInASamandarin": "Unicode file and folder names in a Samandarin panel",
-      "longPathDisplayedInSamandarin": "Long path displayed in Samandarin"
+      "longPathDisplayedInSamandarin": "Long path displayed in Samandarin",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "ZIP, 7-Zip, and RAR workflows, Checksum, File Comparator, and managed viewers also accept Unicode names and long paths."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "Storage-aware concurrent Copy and Move",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "Copy and Move operations can run concurrently when they use independent storage devices, while operations that would compete for the same storage are serialized.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "Choose sequential or storage-aware scheduling and configure parallel-file limits for SSD and NVMe storage.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "The File Operation Progress window presents multiple active transfers together while preserving pause, resume, error handling, and queue controls."
+      "theFileOperationProgressWindowPresentsMultipleActive": "The File Operation Progress window presents multiple active transfers together while preserving pause, resume, error handling, and queue controls.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "Same-volume copies can clone blocks on ReFS volumes that support it, instead of rewriting the file data."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "Move data directly between plug-in file systems and archives—for example, between FTP and an archive, two FTP servers, or two different archives.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "Open archives by content",
       "toProbeTheSelectedFileAndOpenSupported": "to probe the selected file and open supported archive content even when the extension is missing or incorrect.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "Browse self-extracting archives and package-based Office or OpenDocument files without changing normal Enter and double-click behavior."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "Browse self-extracting archives and package-based Office or OpenDocument files without changing normal Enter and double-click behavior.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "The bundled 7-Zip 26.x plug-in browses additional archive, package, disk-image, and file-system image formats."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "Create and browse Total Commander DiskDir-compatible catalogs containing file names, sizes, and timestamps without storing file contents.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "Display a table of selected file names before deletion so large selections can be reviewed.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "Extended Confirm Delete dialog with selected filenames",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "Extended Confirm Delete dialog with multiple selected files"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "Administrator access for protected local operations",
+      "protectedLocalCopyMoveDeleteRenameView": "Copy, move, delete, rename, view, find, and ZIP operations on protected local files can continue through a short-lived administrator helper while Open Samandarin itself stays at the normal user level.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "Network shares, mapped drives, and general plug-in elevation are outside this helper."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "Finish interrupted Copy, Move, and Delete",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "When enabled, Open Samandarin records an interrupted copy, move, or delete and can offer to finish the copy or move. Interrupted deletes are recorded and are not completed automatically."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "Create Directory name templates",
+      "createDirectoryCanFillTheNewNameFrom": "Create Directory can fill the new name from a template, including the date, time, and panel names, and show a live preview.",
+      "theHistoryStoresTheTemplateSoThe": "The history stores the template, so the same pattern can be reused."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "Locked-file recovery during file operations",
+      "whenCopyOverwriteOrDeleteCannotContinue": "When Copy, Overwrite, or Delete cannot continue because another process holds the file, Open Samandarin can identify that process.",
+      "itCanOfferToCloseThatProcessAnd": "It can offer to close the process and retry the operation."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "Change Drive and the Drive bar can list installed WSL distributions and open them as \\\\wsl.localhost\\<distribution>.",
+      "theListStaysOffUntilItIsEnabled": "The list stays off until it is enabled."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "Customize a dual-pane workspace that scales across displays and adapts to tabs, metadata, tools, and independent windows.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "Customize a dual-pane workspace that scales across displays and adapts to tabs, tab groups, Branch View, metadata, and independent windows.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "Use each panel side in a separate full window.",
       "detachAnIndividualTabFromItsContextMenu": "Detach an individual tab from its context menu or by dragging it outside the main window, keep it across sessions, and attach it again to either side.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "Tabs can be locked to protect their location and detached into independent windows.",
       "tabbedPanelBar": "Tabbed panel bar",
       "tabbedPanelsConfiguration": "Tabbed panels configuration",
-      "multipleTabsInSamandarinPanels": "Multiple tabs in Samandarin panels"
+      "multipleTabsInSamandarinPanels": "Multiple tabs in Samandarin panels",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "A project workspace tab keeps a fixed root, limits navigation to that tree, and shows a briefcase mark.",
+      "tabsCanBeGatheredIntoPersistentGroups": "Tabs can be gathered into persistent groups, dragged between groups, and locked so a workspace is inherited by new tabs in the group."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "Choose whether panels and tabs share folder history or maintain it independently.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "Forward and backward folder history, including plug-in and extension locations, can be restored after restart.",
-      "sharedAndSeparatePanelHistorySettings": "Shared and separate panel history settings"
+      "sharedAndSeparatePanelHistorySettings": "Shared and separate panel history settings",
+      "workingDirectoryHistoryNamesTheTabIt": "Working-directory history names the tab it came from and can reopen that tab."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "Complete dark-mode color-scheme support across the main application, dialogs, viewers, and participating plug-ins.",
-      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows Dark Mode color scheme"
+      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows Dark Mode color scheme",
+      "darkModeUsesItsOwnToolbarAndPanel": "Dark mode uses its own toolbar and panel icons."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "Sharper interface rendering on high-DPI and mixed-DPI Windows displays.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "See a compact summary for a file or directory.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "Known file types include useful metadata such as image dimensions and color depth or audio duration and author.",
       "panelItemInfoTooltipWithFileDetails": "Panel item info tooltip with file details",
-      "panelItemInfoTooltipWithMediaDetails": "Panel item info tooltip with media details"
+      "panelItemInfoTooltipWithMediaDetails": "Panel item info tooltip with media details",
+      "imageFilesCanShowAThumbnailInThe": "Image files can show a thumbnail in the tooltip."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "Select dynamically discovered Windows Terminal profiles or configure a custom shell and command line.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "Sortable result windows",
       "sortFindResultsRegistrySearchResultsAndBatch": "Sort Find results, Registry Search results, and Batch Renamer previews in either direction by clicking a column header.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Optionally mix files with directories or registry keys with values while sorting."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Optionally mix files with directories or registry keys with values while sorting.",
+      "nameSortingRespectsUnicodeCharacters": "Name sorting respects Unicode characters.",
+      "registrySearchCanBeStoppedAndKeeps": "Registry Search can be stopped with Stop, Esc, or by closing the window, and the results collected so far stay available."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "Browse every file below one disk folder in a single panel, recursively.",
+      "bundledPlugInViewersOpenFilesFromThat": "Bundled plug-in viewers open files from that listing."
+    },
+    "panelIcons": {
+      "panelIcons": "Panel icons",
+      "fileIconsMatchWindowsExplorerAndIco": "File icons match Windows Explorer, and ICO images can be shown as thumbnails."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "Native decoders cover formats not guaranteed by Windows Imaging Component, including TGA, PCX, Netpbm, SVG, DDS/DX10, XCF, PDN, 3DM, DWG, WMF/EMF, and embedded previews in EPS, AI, PDF, and MOV.",
       "stlFilesCanUseTheInstalledExplorer3d": "STL files can use the installed Explorer 3D preview handler for interactive rotate and zoom.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "Panels provide STL, CDR, folder, WebP, SVG, and other supported thumbnails. See the",
-      "formatSupportDetails": "format support details"
+      "formatSupportDetails": "format support details",
+      "cameraRawFilesExposeExifAndDng": "Camera RAW files expose EXIF, and DNG images can be decoded at full resolution.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "Folder thumbnails can preview the first and last image in the folder."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "Build persistent, manifest-backed extensions with commands, context menus, viewers, panel file systems, native UI, settings, localization, icons, and a dedicated Extension Bar.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "JavaScript, Python, PowerShell, PHP, and Lua runtimes expose a shared capability surface.",
-      "exploreSalamatrix": "Explore Salamatrix"
+      "exploreSalamatrix": "Explore Salamatrix",
+      "aLocalAiProviderCanUseOllamaOrAn": "A local AI provider can use Ollama or an OpenAI-compatible endpoint, and an optional local Llama runtime can be installed separately."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "Process Explorer, Hardware Monitor, and Event Viewer",
       "processExplorerListsRunningProcessesWithCpuMemory": "Process Explorer lists running processes with CPU, memory, user, termination, executable-location, and properties actions.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "Hardware Monitor presents CPU, GPU, memory, motherboard, network, storage, sensors, SMART/NVMe information, utilization, and Device Manager actions.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Event Viewer browses Windows logs with localized event properties and XML details."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Event Viewer browses Windows logs with localized event properties and XML details.",
+      "windowsScreensaversListsInstalledScreenSavers": "Windows Screensavers lists installed screen savers and can preview or configure them.",
+      "windowsFontsListsInstalledFontsAndCan": "Windows Fonts lists installed fonts and can install or remove user fonts.",
+      "networkScannerListsLocalSubnetsAndThe": "Network Scanner lists local subnets and the devices it discovers."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "Plug-in and extension catalog",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "Discover, install, and update native plug-ins, runtimes, and extensions together with their declared dependencies.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "Catalog entries can provide icons and curated capability information."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "Workflow extensions",
+      "sameFilesFindsDuplicateFilesInOne": "Same Files finds duplicate files in one folder tree or matching files across the two panels, and can delete the extra copies. It compares content with SHA-256 or SHA-512.",
+      "shareLinkUploadsOneSelectedFileAnd": "Share Link uploads one selected file and copies the returned link.",
+      "deliveryPackageChecksAFolderAgainstA": "Delivery Package checks a folder against a specification, then copies it and verifies the result.",
+      "folderPlanPreviewsMovesFromTheActive": "Folder Plan previews moves from the active panel into the other panel and applies the plan after review.",
+      "fileLockInspectorFindsProcessesThatLock": "File Lock Inspector finds processes that lock a selected file and can terminate them.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Git Worktree Navigator browses worktrees and can open, create, remove, and commit them.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "Extension Menu Builder creates and edits menu-driven extensions interactively."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "Additional bundled plug-ins",
+      "sftpScpConnectsToRemoteServersWith": "SFTP/SCP connects to remote servers with password, private-key, or keyboard-interactive authentication, checks known hosts, and supports resume, remote edit, permission changes, and saved-password reconnect.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Hyper-V browses virtual machines and can create, attach, and detach VHD and VHDX disks.",
+      "windowsServiceExplorerListsServicesAndCan": "Windows Service Explorer lists services and can register, start, stop, and delete them.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Windows Portable Devices browses connected devices. File operations in that plug-in are not finished yet."
+    },
+    "jsonViewers": {
+      "jsonViewers": "JSON viewers",
+      "aNetJsonViewerShowsASearchableTree": "A .NET JSON viewer shows a searchable tree.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "A Node.js JSON viewer is also included."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Move configurations safely between installations and understand the trust and capability model for installed components.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Move configurations safely between installations, keep named profiles separate, and understand the trust model for installed components.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "Store the configuration in files instead of the Registry and use a portable installation without Registry entries.",
       "portableConfigurationStorageSettings": "Portable configuration storage settings"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "Use the welcome dialog to select configuration storage.",
       "importExportAndRestoreConfigurationsWithAGuided": "Import, export, and restore configurations with a guided wizard and choose the target location.",
-      "configurationManagementAndRestoreWizard": "Configuration management and restore wizard"
+      "configurationManagementAndRestoreWizard": "Configuration management and restore wizard",
+      "theConfigurationIsSavedAutomaticallyAndThe": "The configuration is saved automatically and can be recovered, and the main window size is kept after sleep."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "Use the AI-assisted localization workflow to maintain application and plug-in translations with reviewable candidate files.",
       "translationScriptsArePartiallyDerivedFromThe": "Translation scripts are partially derived from the",
       "forkBy": "fork by",
-      "samandarinTranslationConfiguration": "Samandarin translation configuration"
+      "samandarinTranslationConfiguration": "Samandarin translation configuration",
+      "theApplicationShipsTheLanguagesShownInThe": "The application ships the languages shown in the version comparison, with a left-to-right interface for Arabic and Hebrew."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "Trusted plug-in installation",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "All distributed binary files, including the installer, are digitally signed.",
       "digitallySignedSamandarinBinary": "Digitally signed Samandarin binary"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "Named configuration profiles",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "Manage Profiles keeps named configurations separate from each other.",
+      "oneProfileIsActiveAtATimeAnd": "One profile is active at a time, and its catalog stays available across restarts."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "Unified file associations",
+      "viewersEditorsAndArchiveHandlersShareOne": "Viewers, editors, and archive handlers share one file-association configuration."
     }
   }
 }

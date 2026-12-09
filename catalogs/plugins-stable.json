@@ -1,7 +1,7 @@
 {
   "schemaVersion": 6,
   "catalogName": "Plugins Stable",
-  "generatedAt": "2026-11-16T03:56:36Z",
+  "generatedAt": "2026-12-09T01:16:15Z",
   "changelog": [
     {
       "date": "2026-11-14",
@@ -31,10 +31,10 @@
         "romanian": "Creaza, rasfoieste si extrage arhivele 7-Zip.",
         "spanish": "Crear, hojear y extraer archivos 7-Zip."
       },
-      "latestVersion": "1.37 (x64)",
+      "latestVersion": "1.38 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_7zip_1.37_x64/plugin_5.0_7zip_1.37_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_7zip_1.38_x64/plugin_5.0_7zip_1.38_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/7zip.png",
       "packageType": "plugin",
       "security": {
@@ -44,7 +44,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "8c96fe93ddebfee737c4adeb49ec1dd255290bce8c89e088fe37894155400524"
+      "packageSha256": "3b7807a892859a136500f37d37c77f8349f708e321fe2c4eb61578293746ccc2"
     },
     {
       "id": "automation",
@@ -75,10 +75,10 @@
         "romanian": "Face in mod automat tasks folosind scripturi.",
         "spanish": "Automatiza tareas comunes por medio de scripts."
       },
-      "latestVersion": "2.9 (x64)",
+      "latestVersion": "3.0 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_automation_2.9_x64/plugin_5.0_automation_2.9_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_automation_3.0_x64/plugin_5.0_automation_3.0_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/automation.png",
       "packageType": "plugin",
       "security": {
@@ -88,7 +88,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "4238b1f3b1291f17078bc0956c4fad72caf418fb0024b8b4bfdfbbdbbfcb2bb7"
+      "packageSha256": "db8f67525ef39caea310bf7dc09befcb55b49bab222542473e5e51e1686ebc7e"
     },
     {
       "id": "dbviewer",
@@ -119,10 +119,10 @@
         "romanian": "Afiseaza fisiere baza de date tip dBase, FoxPro si CSV.",
         "spanish": "Ficheros de bases de datos Display dBase, FoxPro y CSV."
       },
-      "latestVersion": "1.28 (x64)",
+      "latestVersion": "1.29 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_dbviewer_1.28_x64/plugin_5.0_dbviewer_1.28_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_dbviewer_1.29_x64/plugin_5.0_dbviewer_1.29_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/dbviewer.png",
       "packageType": "plugin",
       "security": {
@@ -132,7 +132,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "c635052e7ad51dcf40bcf605657bb6d053956728456ff8646c083ec26be1c8a1"
+      "packageSha256": "1f6be13f7e73735c0b2f0d59a5e7b8dc052646fef15e1d1c112c5da808f7b9c4"
     },
     {
       "id": "diskdir",
@@ -143,10 +143,10 @@
       "description": {
         "english": "DiskDir catalog support for Open Samandarin"
       },
-      "latestVersion": "1.1 (x64)",
+      "latestVersion": "1.2 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_diskdir_1.1_x64/plugin_5.0_diskdir_1.1_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_diskdir_1.2_x64/plugin_5.0_diskdir_1.2_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/plugin.png",
       "packageType": "plugin",
       "security": {
@@ -156,7 +156,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "133f5e110ef4319400d46ff44288068e0b9c3f993f06ccd9efb0215314d77c70"
+      "packageSha256": "a58ab960e1887242a45a4aa5a65e74ff212b6fa2a855bd9d5140cfa9bc856e4f"
     },
     {
       "id": "diskmap",
@@ -187,10 +187,10 @@
         "romanian": "Afiseaza o harta arborescenta a fisierelor de pe disk-ul dumneavoastra.",
         "spanish": "Muestra un mapa con los ficheros del disco."
       },
-      "latestVersion": "1.15 (x64)",
+      "latestVersion": "1.16 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_diskmap_1.15_x64/plugin_5.0_diskmap_1.15_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_diskmap_1.16_x64/plugin_5.0_diskmap_1.16_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/diskmap.png",
       "packageType": "plugin",
       "security": {
@@ -200,7 +200,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "8a072eda71aca693e7358650084679c0c6bd37775dee274b9107eff0ffbd70c1"
+      "packageSha256": "28183f57729ac1646deca938bbce92b3ddb1295bb3176a621e97c49a113e8e36"
     },
     {
       "id": "filecomp",
@@ -231,10 +231,10 @@
         "romanian": "Comparator de fișiere pentru Open Samandarin",
         "spanish": "Comparador de archivos para Open Samandarin"
       },
-      "latestVersion": "1.23 (x64)",
+      "latestVersion": "1.24 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_filecomp_1.23_x64/plugin_5.0_filecomp_1.23_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_filecomp_1.24_x64/plugin_5.0_filecomp_1.24_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/filecomp.png",
       "packageType": "plugin",
       "security": {
@@ -244,7 +244,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "b78f577e48450506335d87f857e2ee6871ee5f9583c8bab1699714d617aa8612"
+      "packageSha256": "bd6985422daa6649cdcbfbd77f87723c78da0b4c39fbf5fdd6ae6386a9c3f17d"
     },
     {
       "id": "folders",
@@ -319,10 +319,10 @@
         "romanian": "Transferul fisierelor si directoarelor prin FTP.",
         "spanish": "Transferencia de ficheros y directorios por FTP."
       },
-      "latestVersion": "1.39 (x64)",
+      "latestVersion": "1.40 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_ftp_1.39_x64/plugin_5.0_ftp_1.39_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_ftp_1.40_x64/plugin_5.0_ftp_1.40_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/ftp.png",
       "packageType": "plugin",
       "security": {
@@ -332,7 +332,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "94e7ef069ed878e81c6526b7904985ceb8c547a4b4c5f70abc970958559c2359"
+      "packageSha256": "cb0a157fa26fefa830c38ff1bfea2acebd5bef61e0bd19eefdd962090e3f12ae"
     },
     {
       "id": "hypervm",
@@ -363,10 +363,10 @@
         "romanian": "Afișează mașinile virtuale Hyper-V locale în panou.",
         "spanish": "Mostrar las máquinas virtuales locales de Hyper-V en el panel."
       },
-      "latestVersion": "1.11 (x64)",
+      "latestVersion": "1.12 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_hypervm_1.11_x64/plugin_5.0_hypervm_1.11_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_hypervm_1.12_x64/plugin_5.0_hypervm_1.12_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/hyperv.png",
       "packageType": "plugin",
       "security": {
@@ -376,7 +376,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "e758ac9168af410225dc5ee9172589b2c299ba61f9aaa5aaf5ee55473fbba1fd"
+      "packageSha256": "a97f254de07c85895ef4896d51579e532e613c190a5dce06bd94bfb994444fbc"
     },
     {
       "id": "checksum",
@@ -407,10 +407,10 @@
         "romanian": "SFV, MD5, SHA-1, SHA-256, si SHA-512 checksum verificator si calculator.",
         "spanish": "Verificador y calculador de sumas SFV, MD5, SHA-1, SHA-256 y SHA-512."
       },
-      "latestVersion": "2.5 (x64)",
+      "latestVersion": "2.6 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_checksum_2.5_x64/plugin_5.0_checksum_2.5_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_checksum_2.6_x64/plugin_5.0_checksum_2.6_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/checksum.png",
       "packageType": "plugin",
       "security": {
@@ -420,7 +420,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "e20b154ee17d083da5b6bb7bd7f25c26889b916762ef74d7ced411a2580a6b07"
+      "packageSha256": "8a835b350d7175a1a35d219f8297aceb76791635fbcac8f9c3820821adddb43b"
     },
     {
       "id": "ieviewer",
@@ -451,10 +451,10 @@
         "romanian": "Lightweight HTML si XML vizualizator bazate pe Internet Explorer.",
         "spanish": "Visor ligero para HTML y XML basado en Internet Explorer."
       },
-      "latestVersion": "1.14 (x64)",
+      "latestVersion": "1.15 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_ieviewer_1.14_x64/plugin_5.0_ieviewer_1.14_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_ieviewer_1.15_x64/plugin_5.0_ieviewer_1.15_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/ieviewer.png",
       "packageType": "plugin",
       "security": {
@@ -464,7 +464,7 @@
         "activeWebContent": "yes",
         "elevation": "never"
       },
-      "packageSha256": "08e5ae4df08c18e3091732da3a15f818822bacc31dec6f9edda301963ef4d594"
+      "packageSha256": "9ca3b4eee3b73d24850392ac2c51bbbdce23770d6760e1c6c844ee439320feeb"
     },
     {
       "id": "jsonviewer",
@@ -495,10 +495,10 @@
         "romanian": "Vizualizator intern care afișează documente JSON utilizând o interfață WinForms gestionată.",
         "spanish": "Visor interno que muestra documentos JSON mediante una interfaz de usuario de WinForms administrada."
       },
-      "latestVersion": "1.6 (x64)",
+      "latestVersion": "1.7 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_jsonviewer_1.6_x64/plugin_5.0_jsonviewer_1.6_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_jsonviewer_1.7_x64/plugin_5.0_jsonviewer_1.7_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/jsonviewer.png",
       "packageType": "plugin",
       "security": {
@@ -508,7 +508,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "69fcc676b644d5707dfdec1bebec8d97a8132d6d7c7db2ff7279dd98a7da8367"
+      "packageSha256": "0a2284786d8af4c63e9f09902373ceeab7c926cd2adac7276985792edaf92411"
     },
     {
       "id": "mmviewer",
@@ -539,10 +539,10 @@
         "romanian": "Arata informatii despre fisierele multimedia cum ar fi MP3, OGG, WAV, etc.",
         "spanish": "Presenta información sobre ficheros multimedia como MP3, OGG, WAV, etc."
       },
-      "latestVersion": "1.19 (x64)",
+      "latestVersion": "1.20 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_mmviewer_1.19_x64/plugin_5.0_mmviewer_1.19_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_mmviewer_1.20_x64/plugin_5.0_mmviewer_1.20_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/mmviewer.png",
       "packageType": "plugin",
       "security": {
@@ -552,7 +552,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "9d0950a9cfb979e3f292e7bbca8280dc0a9bb315abefb13ce6d3f1d0124ef3b1"
+      "packageSha256": "01ad333d38368753cfd06eef5ba2ce4a91bc2ab8cb16a2f72e679edecb77eddc"
     },
     {
       "id": "nethood",
@@ -583,10 +583,10 @@
         "romanian": "Da acces computerelor la retea.",
         "spanish": "Proporciona acceso a los ordenadores de la red."
       },
-      "latestVersion": "1.11 (x64)",
+      "latestVersion": "1.12 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_nethood_1.11_x64/plugin_5.0_nethood_1.11_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_nethood_1.12_x64/plugin_5.0_nethood_1.12_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/nethood.png",
       "packageType": "plugin",
       "security": {
@@ -596,7 +596,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "e09edd702a05c03a96014373b0f49d357878caeec6f0c39e1c899a3b68c16d43"
+      "packageSha256": "76e7ab6f9dde91e3e7572a6fc5f2c36092527dc25af9fde30c608df5543be52a"
     },
     {
       "id": "pak",
@@ -627,10 +627,10 @@
         "romanian": "Rasfoieste si extrage arhive Quake Pak.",
         "spanish": "Hojear y extraer archivos PAK de Quake."
       },
-      "latestVersion": "1.74 (x64)",
+      "latestVersion": "1.75 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_pak_1.74_x64/plugin_5.0_pak_1.74_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_pak_1.75_x64/plugin_5.0_pak_1.75_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/pak.png",
       "packageType": "plugin",
       "security": {
@@ -640,7 +640,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "bd0e933e5907d4eba0d2278e2fdb30aa9a46aa334e2c198d1d78745d5d2de0a0"
+      "packageSha256": "cdbb2f8292b3065734b852de583ad21af6ac8aa5b632609e21a434bd2a5fd2aa"
     },
     {
       "id": "peviewer",
@@ -671,10 +671,10 @@
         "romanian": "Afiseaza informatii despre fisiere Executabile Portabile cum ar fi EXE, DLL, etc.",
         "spanish": "Presenta información sobre ficheros ejecutables portátiles como EXE, DLL, etc."
       },
-      "latestVersion": "3.2 (x64)",
+      "latestVersion": "3.3 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_peviewer_3.2_x64/plugin_5.0_peviewer_3.2_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_peviewer_3.3_x64/plugin_5.0_peviewer_3.3_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/plugin.png",
       "packageType": "plugin",
       "security": {
@@ -684,7 +684,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "0d784502b92f37826a918c677924254f06e2ad89cc6add84331d77e520cb69e3"
+      "packageSha256": "3c91267d70fa8bdde6aea8fc9fb500b447c1aeadee8d29e84b24ca231eabe3e4"
     },
     {
       "id": "pictview",
@@ -715,10 +715,10 @@
         "romanian": "Vizualizator rapid de imagini si convertor.",
         "spanish": "Visor y consersor rápido de imágenes."
       },
-      "latestVersion": "2.28 (x64)",
+      "latestVersion": "2.29 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_pictview_2.28_x64/plugin_5.0_pictview_2.28_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_pictview_2.29_x64/plugin_5.0_pictview_2.29_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/pictview.png",
       "packageType": "plugin",
       "security": {
@@ -728,7 +728,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "1d4d54d4483bacd9030a331426f02c4a29cf84dce44bb4b0cc2a08354bff76a1"
+      "packageSha256": "a3ce9c619711d6904dd9df20141a1a2d7e769b9bf82f2ea42ea3c9de4d9ffe43"
     },
     {
       "id": "portables",
@@ -803,10 +803,10 @@
         "romanian": "Rasfoieste, vizualizeaza si modifica Registri Windows.",
         "spanish": "Hojear, ver y modificar el registro de Windows."
       },
-      "latestVersion": "1.18 (x64)",
+      "latestVersion": "1.19 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_regedt_1.18_x64/plugin_5.0_regedt_1.18_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_regedt_1.19_x64/plugin_5.0_regedt_1.19_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/regedit.png",
       "packageType": "plugin",
       "security": {
@@ -816,7 +816,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "9f020bd62f3cd63a12e34a234dafe6fe590127dc9b9f4eb70668cef59e08cdf5"
+      "packageSha256": "4ff448e5d896c003ae071554c1536bda45f748807cd7dca517f9f74b1e1fe0f8"
     },
     {
       "id": "renamer",
@@ -847,10 +847,10 @@
         "romanian": "Pentru redenumire in grup complexa, cu verificare in timp real.",
         "spanish": "Potente utilidad de cambio de nombre con previsualización real."
       },
-      "latestVersion": "1.17 (x64)",
+      "latestVersion": "1.18 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_renamer_1.17_x64/plugin_5.0_renamer_1.17_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_renamer_1.18_x64/plugin_5.0_renamer_1.18_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/renamer.png",
       "packageType": "plugin",
       "security": {
@@ -860,7 +860,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "10c2cadb6fb8867a079073ebb207e4b23682dc596ffdb712f0f996bdd8c8434e"
+      "packageSha256": "ff483eb6bfda2eacc33f31248cc88623a824b9a76063a2fb3ac0da20150b5e73"
     },
     {
       "id": "samandarin",
@@ -891,10 +891,10 @@
         "romanian": "Verifică lansările GitHub și oferă să deschidă cea mai recentă versiune Samandarin.",
         "spanish": "Comprueba las versiones de GitHub y ofrece abrir la última compilación de Samandarin."
       },
-      "latestVersion": "0.11 (x64)",
+      "latestVersion": "0.22 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_samandarin_0.11_x64/plugin_5.0_samandarin_0.11_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_samandarin_0.22_x64/plugin_5.0_samandarin_0.22_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/samandarin.png",
       "packageType": "plugin",
       "security": {
@@ -904,7 +904,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "85dd7deb9470b9297083ebcc8626ca7e57cdf9ba1ea8fb0af668475e63487273"
+      "packageSha256": "eb7268c9a3fbf65405f2c0d5db7e1baee6b9f9a69ebfaf705447c54725b5e86f"
     },
     {
       "id": "serviceexplorer",
@@ -979,10 +979,10 @@
         "slovak": "Plnohodnotný SFTP a SCP klient ako file-system doplnok pre Open Samandarin 5.0 (x64). Postavený nad libssh2 + OpenSSL, takže zvláda aj modernú kryptografiu, ktorú pôvodné riešenie nepodporovalo.",
         "spanish": "Un cliente SFTP y SCP completo como complemento de sistema de archivos para Open Samandarin 5.0 (x64). Basado en libssh2 + OpenSSL, puede manejar criptografía moderna que la solución original no podía soportar."
       },
-      "latestVersion": "1.4 beta (x64)",
+      "latestVersion": "1.6 beta (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://github.com/Dupl3xx/salamander-sftp-plugin",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_sftp_1.4_beta_x64/plugin_5.0_sftp_1.4_beta_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_sftp_1.6_beta_x64/plugin_5.0_sftp_1.6_beta_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/plugin.png",
       "packageType": "plugin",
       "security": {
@@ -992,7 +992,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "4e6fd9d8f9071571a857c6353c95629500031b8734229e3cfa9a57df496f9ece"
+      "packageSha256": "9c44d83b3536a1447208b92ea591deec282e627d78dba6ede1d39c7a3e4f48ef"
     },
     {
       "id": "splitcbn",
@@ -1023,10 +1023,10 @@
         "romanian": "Imparte si combina fisiere.",
         "spanish": "Dividir y combinar ficheros."
       },
-      "latestVersion": "1.13 (x64)",
+      "latestVersion": "1.14 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_splitcbn_1.13_x64/plugin_5.0_splitcbn_1.13_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_splitcbn_1.14_x64/plugin_5.0_splitcbn_1.14_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/split.png",
       "packageType": "plugin",
       "security": {
@@ -1036,7 +1036,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "6309c7b109d86cdd8e85f6411be2d1e512f3ec9bb184627fe741dcfad100aee4"
+      "packageSha256": "97f8c0900fa8fff7c57859152a906df6022c2d807bc60dd9b058575cd5057faa"
     },
     {
       "id": "tar",
@@ -1067,10 +1067,10 @@
         "romanian": "Rasfoieste si extrage arhive Unix.",
         "spanish": "Hojear y extraer archivos Unix."
       },
-      "latestVersion": "3.36 (x64)",
+      "latestVersion": "3.37 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_tar_3.36_x64/plugin_5.0_tar_3.36_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_tar_3.37_x64/plugin_5.0_tar_3.37_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/plugin.png",
       "packageType": "plugin",
       "security": {
@@ -1080,7 +1080,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "9a5d773b98a0e75bafa62ac94cbfd9bbc7d85d515ee925a38154e762f84902ce"
+      "packageSha256": "ee387cf0378a0d03a311b144ccc0d82e39d9ef4949792d26fb23df8bcc8c9314"
     },
     {
       "id": "textviewer",
@@ -1138,10 +1138,10 @@
       "description": {
         "english": "UnARJ plugin for Open Samandarin"
       },
-      "latestVersion": "1.24 (x64)",
+      "latestVersion": "1.25 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_unarj_1.24_x64/plugin_5.0_unarj_1.24_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_unarj_1.25_x64/plugin_5.0_unarj_1.25_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/plugin.png",
       "packageType": "plugin",
       "security": {
@@ -1151,7 +1151,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "a4bbdc52a704de6e1cf39cf0dfa0d2ef0ebf6cf1abe0a2f6e2940f49d1885d76"
+      "packageSha256": "c969801ab37078c1880d1a470aaca31c12f3a38c8398502cbd2ca04916382c76"
     },
     {
       "id": "uncab",
@@ -1162,10 +1162,10 @@
       "description": {
         "english": "UnCAB plugin for Open Samandarin"
       },
-      "latestVersion": "1.30 (x64)",
+      "latestVersion": "1.31 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_uncab_1.30_x64/plugin_5.0_uncab_1.30_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_uncab_1.31_x64/plugin_5.0_uncab_1.31_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/plugin.png",
       "packageType": "plugin",
       "security": {
@@ -1175,7 +1175,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "8ab9a0a72dd2b1a14249ac7e9732f47599dfaa212a73d8acac274f339eebb542"
+      "packageSha256": "3cf49026555cf79abe119226ce533167f82bf8645490f142561ff9f031c91f05"
     },
     {
       "id": "undelete",
@@ -1206,10 +1206,10 @@
         "romanian": "Recupereaza fisiere sterse de pe partitii FAT sau NTFS.",
         "spanish": "Recupera ficheros borrados desde particiones FAT o NTFS."
       },
-      "latestVersion": "1.14 (x64)",
+      "latestVersion": "1.15 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_undelete_1.14_x64/plugin_5.0_undelete_1.14_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_undelete_1.15_x64/plugin_5.0_undelete_1.15_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/undelete.png",
       "packageType": "plugin",
       "security": {
@@ -1219,7 +1219,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "27e073fe0829bed501c6ff5c1dcfe5a8869f9b9492b3ba486fa398869e5be848"
+      "packageSha256": "da9c928fba9ff9d73d888d0d95f553590be25bc3ac59fe8412e708f9797324f7"
     },
     {
       "id": "unfat",
@@ -1230,10 +1230,10 @@
       "description": {
         "english": "UnFAT plugin for Open Samandarin"
       },
-      "latestVersion": "1.4 (x64)",
+      "latestVersion": "1.5 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_unfat_1.4_x64/plugin_5.0_unfat_1.4_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_unfat_1.5_x64/plugin_5.0_unfat_1.5_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/plugin.png",
       "packageType": "plugin",
       "security": {
@@ -1243,7 +1243,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "1ab62725b19784f7d407f9804dd5e27e86348809f27842d0d07b28bd131df0b2"
+      "packageSha256": "4594308e2e96ea0a992fb7a168e187f27a461c007d01850e5af7d17588279ff7"
     },
     {
       "id": "unchm",
@@ -1254,10 +1254,10 @@
       "description": {
         "english": "UnCHM plugin for Open Samandarin"
       },
-      "latestVersion": "1.7 (x64)",
+      "latestVersion": "1.8 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_unchm_1.7_x64/plugin_5.0_unchm_1.7_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_unchm_1.8_x64/plugin_5.0_unchm_1.8_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/plugin.png",
       "packageType": "plugin",
       "security": {
@@ -1267,7 +1267,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "e18b7c02aa548e6adfe65707b513bc1e4799a3e4c97d46b08464447b25da6625"
+      "packageSha256": "6475d54680d3bbb5270c0df03e4d0f7e28f031f2a7adedec6bf1ef6835857b1e"
     },
     {
       "id": "uniso",
@@ -1278,10 +1278,10 @@
       "description": {
         "english": "UnISO plugin for Open Samandarin"
       },
-      "latestVersion": "1.40 (x64)",
+      "latestVersion": "1.41 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_uniso_1.40_x64/plugin_5.0_uniso_1.40_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_uniso_1.41_x64/plugin_5.0_uniso_1.41_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/plugin.png",
       "packageType": "plugin",
       "security": {
@@ -1291,7 +1291,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "7cf280f0e7b412a68f2a3fbd4f6942f3d23a501082769d19582748806aca7bfe"
+      "packageSha256": "9401007a05fb42078a0a9c51181a8903ce3c487b07f8b7f3a0ba57513d23b424"
     },
     {
       "id": "unlha",
@@ -1322,10 +1322,10 @@
         "romanian": "Rasfoieste si extrage arhivele LHA.",
         "spanish": "Hojear y extraer archivos LHA."
       },
-      "latestVersion": "1.16 (x64)",
+      "latestVersion": "1.17 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_unlha_1.16_x64/plugin_5.0_unlha_1.16_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_unlha_1.17_x64/plugin_5.0_unlha_1.17_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/plugin.png",
       "packageType": "plugin",
       "security": {
@@ -1335,7 +1335,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "7e3a9db44f6072092161995c6a20fa44c7b3439a1aa2df4ada4a65adeaf95a7e"
+      "packageSha256": "83e798604e3432c9bfebe3a03bb6a0a0fd8de445ee04e474aff9a87dbaa98339"
     },
     {
       "id": "unmime",
@@ -1366,10 +1366,10 @@
         "romanian": "Rasfoieste si extrage fisierele MIME/Base64, UU/XXEncode, yEncode si BinHex.",
         "spanish": "Hojear y extraer ficheros MIME/Base64, UU/XXEncode, yEncode y BinHex."
       },
-      "latestVersion": "1.17 (x64)",
+      "latestVersion": "1.18 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_unmime_1.17_x64/plugin_5.0_unmime_1.17_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_unmime_1.18_x64/plugin_5.0_unmime_1.18_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/plugin.png",
       "packageType": "plugin",
       "security": {
@@ -1379,7 +1379,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "5ba5970de3d13ce07b7181ccb696afbf85ca6e9493a60929fe51960625a948d2"
+      "packageSha256": "55ee13f65054fef79f2d588718a99ed3cc169bd8c5368425a75944287300b4e6"
     },
     {
       "id": "unole",
@@ -1414,10 +1414,10 @@
       "description": {
         "english": "UnRAR plugin for Open Samandarin"
       },
-      "latestVersion": "3.5 (x64)",
+      "latestVersion": "3.6 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_unrar_3.5_x64/plugin_5.0_unrar_3.5_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_unrar_3.6_x64/plugin_5.0_unrar_3.6_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/plugin.png",
       "packageType": "plugin",
       "security": {
@@ -1427,7 +1427,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "dad9cc68530273c89daeb8d723aaa04987fb87796d3b6c352c6842129cc29108"
+      "packageSha256": "0cb3dd7602ec209f9e9b6a2e05c3e94cedd54f5c9d6ae9ab811634e37dad7fc1"
     },
     {
       "id": "webview2renderviewer",
@@ -1505,10 +1505,10 @@
         "romanian": "Acceseaza fisierele pe dispozitivul dvs Windows Mobile.",
         "spanish": "Acceder a ficheros en dispositivo Windows Mobile."
       },
-      "latestVersion": "1.12 (x64)",
+      "latestVersion": "1.13 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_wmobile_1.12_x64/plugin_5.0_wmobile_1.12_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_wmobile_1.13_x64/plugin_5.0_wmobile_1.13_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/wmobile.png",
       "packageType": "plugin",
       "security": {
@@ -1518,7 +1518,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "8e7bda3696f844b0e83b56a2f8d281eba5c691b56b1c7a3daf4fb7b76e16aca2"
+      "packageSha256": "6b527c1644f3882243d8b8f597ce59417f1620f284817a7fd88d6a8f9156e7e5"
     },
     {
       "id": "zip",
@@ -1549,10 +1549,10 @@
         "romanian": "Creaza, rasfoieste, si extrage arhivele ZIP.",
         "spanish": "Crear, hojear y extraer archivos ZIP."
       },
-      "latestVersion": "1.9 (x64)",
+      "latestVersion": "2.0 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_zip_1.9_x64/plugin_5.0_zip_1.9_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_zip_2.0_x64/plugin_5.0_zip_2.0_x64.7z",
       "icon": "https://samandarin.net/catalogs/img/zip.png",
       "packageType": "plugin",
       "security": {
@@ -1562,7 +1562,7 @@
         "activeWebContent": "no",
         "elevation": "never"
       },
-      "packageSha256": "c494584161cf669128dc43681ab10b3fa24733f31936325277c0364a184948c2"
+      "packageSha256": "34f0712c9b9cf88bb242b58c2f9ecee203958da69a1fb6b4522a7c092d09f904"
     }
   ]
 }

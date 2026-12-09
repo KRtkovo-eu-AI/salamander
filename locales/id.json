@@ -107,6 +107,7 @@
     "releaseInformation": "Informasi rilis",
     "released": "Dirilis",
     "november2026": "November 2026",
+    "december2026": "Desember 2026",
     "unreleased": "Belum dirilis",
     "june2019": "Juni 2019",
     "september2010": "September 2010",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "Salin massal ke semua folder tujuan yang dipilih (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "Mode transfer berurutan atau sadar-penyimpanan untuk operasi Salin/Pindahkan",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "Penyalinan berkas paralel bergulir dengan batas berkas paralel SSD/NVMe yang dapat dikonfigurasi",
+    "blockCloningForSameVolumeCopiesRefs": "Kloning blok untuk penyalinan pada volume yang sama (ReFS)",
     "integratedViewers": "Penampil terpadu",
     "internalViewerTextHexBinary": "Penampil internal: Teks / HEX (biner)",
     "internalViewerUnicodeEncodings": "Penampil internal: pengodean Unicode",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "Dekoder asli PictView untuk format yang tidak dicakup oleh kodek WIC yang terpasang",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "Pratinjau STL interaktif melalui penangan pratinjau 3D Windows Explorer yang terpasang",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "Gambar mini STL, CDR, dan folder dengan indikasi pemuatan di Baris Direktori",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: EXIF RAW kamera dan gambar DNG resolusi penuh",
     "multimediaViewer": "Penampil multimedia:",
     "audioAndVideoFormats": "Format audio dan video",
     "audioFormatsOnly": "Hanya format audio",
@@ -186,6 +189,7 @@
     "basicCommands": "Perintah dasar",
     "renameViewEditCopyMoveDelete": "Ubah nama, Lihat, Sunting, Salin, Pindahkan, Hapus",
     "createDirectory": "Buat Direktori",
+    "createDirectoryNameTemplatesWithALivePreview": "Templat nama untuk Buat Direktori dengan pratinjau langsung",
     "hotPathsCount": "Jumlah jalur cepat",
     "compareDirectories": "Bandingkan direktori",
     "byContent": "Menurut isi",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "Panel Penjelajah Proses: daftar proses, penghentian pohon proses, lokasi berkas, dan properti",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "Panel Pemantau Perangkat Keras: perangkat keras, sensor, utilisasi, dan tindakan Pengelola Perangkat",
     "windowsEventViewerPanelWithEventPropertiesAnd": "Panel Penampil Peristiwa Windows dengan properti peristiwa dan detail XML",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "Berkas sama: temukan berkas duplikat atau cocok dan hapus salinan berlebih",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Pengaman layar Windows: daftar, pratinjau, dan konfigurasi pengaman layar yang terpasang",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Font Windows: daftar font terpasang serta pasang atau hapus font pengguna",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "Pemindai jaringan: subnet lokal dan penemuan perangkat",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "Tautan berbagi: unggah satu berkas dan salin tautan yang dikembalikan",
+    "deliveryPackageCheckAFolderAgainstASpecification": "Paket pengiriman: periksa folder terhadap spesifikasi, lalu salin dan verifikasi",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "Rencana folder: pratinjau dan terapkan pemindahan ke panel lain",
     "iconsThumbnails": "Ikon & gambar mini",
     "readingIconsInSeparateThread": "Membaca ikon di utas terpisah",
     "readingThumbnailsInSeparateThread": "Membaca gambar mini di utas terpisah",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "Bilah kemajuan tambahan: transfer berkas bersamaan",
     "optionsSkipAllOverwriteAll": "Opsi: Lewati [Semua], Timpa [Semua]",
     "robustErrorStatesHandlingRetryOption": "Penanganan status kesalahan yang kokoh, opsi Coba lagi",
+    "administratorAccessForProtectedLocalFileOperations": "Akses administrator untuk operasi berkas lokal yang terlindungi",
+    "offerToFinishInterruptedCopyMoveAndDelete": "Tawaran untuk menyelesaikan salin, pindah, dan hapus yang terputus",
     "userInterface": "Antarmuka pengguna",
     "dragAndDropFromToDisks": "Seret dan lepas dari / ke disk",
     "dragAndDropFromToArchives": "Seret dan lepas dari / ke arsip",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "Perintah perbesar untuk memaksimalkan panel",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "Panel bertab, termasuk pengguliran tab dengan roda mouse dan peralihan tab dengan tombol kanan",
     "detachableTabsInIndependentWindowsSimpleWindow": "Tab yang dapat dilepas di jendela independen (jendela sederhana)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "Tab ruang kerja proyek dengan akar tetap dan navigasi terbatas",
+    "persistentDraggableTabGroups": "Grup tab yang tersimpan dan dapat diseret",
     "dockedOrFloatingTreeViewForTheActive": "Tampilan Pohon yang ditambatkan atau mengambang untuk panel disk aktif",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: menelusuri berkas di bawah satu folder secara rekursif, termasuk penampil plugin yang disertakan",
     "windowsExplorerColumnsInDetailedView": "Kolom Windows Explorer dalam tampilan Terperinci",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "Tips informasi item panel dengan metadata jenis berkas",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "Tips informasi item panel dengan metadata jenis berkas dan gambar mini",
     "lockUnlockTabAndItsPanelKeepThe": "Kunci/Buka tab dan panelnya (pertahankan lokasi tab dan panel tidak berubah)",
     "find": "Cari",
     "findFilesAndDirectories": "Cari berkas dan direktori",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "Dukungan penghapusan ke Tempat Sampah",
     "supportForUncPathsServerShare": "Dukungan jalur UNC (\\\\server\\share)",
     "volumesMountedInNtfsFolders": "Volume yang dipasang di folder NTFS",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "Distribusi Windows Subsystem for Linux di Ubah Drive dan Bilah Drive",
     "filesAndDirectoriesChangesDetection": "Deteksi perubahan berkas dan direktori",
     "environmentVariablesChangeDetection": "Deteksi perubahan variabel lingkungan",
     "changeOfFileAssociationsDetection": "Deteksi perubahan asosiasi berkas",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "Riwayat Buat Direktori",
     "privacyOptionsToClearHistories": "Opsi privasi untuk menghapus riwayat",
     "sharedOrSeparateHistoryForThePanelsAnd": "Riwayat bersama atau terpisah untuk panel dan tab",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "Riwayat direktori kerja menyebutkan tab sumber dan dapat membukanya lagi",
     "persistentFolderHistoryListForwardAndBackwardAfter": "Riwayat folder persisten (daftar maju dan mundur setelah mulai ulang)",
     "keepPanelLocationAfterRestartEvenForPlugins": "Pertahankan lokasi panel setelah mulai ulang bahkan untuk pengaya dan ekstensi",
     "security": "Keamanan",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "Jumlah konfirmasi yang dapat disembunyikan",
     "importExportConfiguration": "Impor / ekspor konfigurasi",
     "configurationManagerAndRestoreWizard": "Pengelola konfigurasi dan panduan pemulihan",
+    "isolatedNamedConfigurationProfiles": "Profil konfigurasi bernama yang terisolasi",
     "languageTranslations": "Terjemahan bahasa",
     "english": "Inggris",
     "arabicLtrUi": "Arab (LTR UI)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Navigator worktree Git",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Folder disk yang berisi repositori Git dan worktree.",
     "extensionMenuBuilder": "Pembangun Menu Ekstensi",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Pembuatan dan penyuntingan interaktif ekstensi Salamatrix yang digerakkan menu."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Pembuatan dan penyuntingan interaktif ekstensi Salamatrix yang digerakkan menu.",
+    "sameFiles": "Berkas sama",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "Satu folder atau dua panel; menemukan berkas duplikat atau cocok dan dapat menghapus salinan berlebih.",
+    "windowsScreensavers": "Pengaman layar Windows",
+    "installedWindowsScreenSaversPreviewAndSettings": "Pengaman layar Windows yang terpasang; pratinjau dan pengaturan.",
+    "windowsFonts": "Font Windows",
+    "installedFontsInstallAndRemoveFontsForThe": "Font terpasang; pasang dan hapus font untuk pengguna saat ini.",
+    "networkScanner": "Pemindai jaringan",
+    "localIpv4SubnetsAndDiscoveredDevices": "Subnet IPv4 lokal dan perangkat yang ditemukan.",
+    "shareLink": "Tautan berbagi",
+    "oneSelectedFileUploadedToAConfiguredHttps": "Satu berkas terpilih, diunggah ke layanan HTTPS yang dikonfigurasi.",
+    "deliveryPackage": "Paket pengiriman",
+    "aFolderCheckedAgainstASpecificationThenCopied": "Folder yang diperiksa terhadap spesifikasi, lalu disalin dan diverifikasi.",
+    "folderPlan": "Rencana folder",
+    "movesFromTheActivePanelIntoTheOtherPanel": "Pemindahan dari panel aktif ke panel lain, ditinjau sebelum dijalankan."
   },
   "consent": {
     "title": "Pengaturan privasi",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "Manajemen berkas | Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Operasi berkas, jalur, arsip, volume terpasang, dan peningkatan produktivitas di Samandarin 0.15.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Operasi berkas, jalur, arsip, volume yang dipasang, dan peningkatan produktivitas di Open Samandarin.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "Antarmuka dan panel | Open Samandarin"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Panel, tab, tampilan, metadata, pencarian, dan integrasi Windows di Samandarin 0.15.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Panel, tab, tampilan, metadata, pencarian, dan integrasi Windows di Open Samandarin.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "Penampil dan ekstensi | Open Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Penampil terpadu, PictView, ekstensi Salamatrix, dan alat pengembang di Samandarin 0.15.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Penampil terpadu, PictView, ekstensi Salamatrix, dan alat pengembang di Open Samandarin.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "Konfigurasi dan keamanan | Open Samandarin"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Konfigurasi portabel, pelokalan, penandatanganan, dan instalasi paket tepercaya di Samandarin 0.15.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Konfigurasi portabel, pelokalan, penandatanganan, dan pemasangan paket tepercaya di Open Samandarin.",
     "compare": {
       "compareOpenSamandarinVersions": "Bandingkan versi Open Samandarin"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Siap untuk Windows 11",
     "includedFeaturesOverview": "Ikhtisar Fitur yang Disertakan",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Open Samandarin memadukan operasi berkas modern, panel yang fleksibel, penampil terpadu, ekstensibilitas, dan model kepercayaan konfigurasi serta paket yang lebih kuat.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Jalur, penjadwalan Salin dan Pindahkan, arsip, volume terpasang, katalog, pelengkapan otomatis, dan penghapusan yang lebih aman.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Jalur, penjadwalan salin dan pindah, arsip, akses administrator, lokasi WSL, volume yang dipasang, katalog, pelengkapan jalur, dan penghapusan yang lebih aman.",
     "exploreFileManagement": "Jelajahi manajemen berkas",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Tab, jendela terlepas, riwayat, tampilan, metadata, hasil pencarian, ikon, dan integrasi shell.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Tab, grup tab, Branch View, jendela terpisah, riwayat, tampilan, metadata, pencarian, dan integrasi shell.",
     "exploreInterfaceAndPanels": "Jelajahi antarmuka dan panel",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Penampil internal, Prism, WebView2, dan PictView serta alat Salamatrix dan panel sistem.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Penampil Internal, Prism, WebView2, dan PictView serta alat Salamatrix, panel sistem, dan plugin jarak jauh serta perangkat.",
     "exploreViewersAndExtensions": "Jelajahi penampil dan ekstensi",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Pengaturan portabel, pengelolaan konfigurasi, terjemahan, biner bertanda tangan, dan instalasi tepercaya.",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Pengaturan portabel, profil bernama, terjemahan, biner bertanda tangan, dan pemasangan tepercaya.",
     "exploreConfigurationAndSecurity": "Jelajahi konfigurasi dan keamanan",
     "unicodeAndLongPathsSupport": "Dukungan Unicode dan jalur panjang",
     "internalViewer": "Penampil Internal",
@@ -750,10 +783,18 @@
     "orLater": "atau yang lebih baru.",
     "someIndividual": "Beberapa",
     "filesAndLibraries": "berkas dan pustaka",
-    "useDifferentButCompatibleLicenses": "menggunakan lisensi yang berbeda tetapi kompatibel."
+    "useDifferentButCompatibleLicenses": "menggunakan lisensi yang berbeda tetapi kompatibel.",
+    "administratorAccess": "Akses administrator",
+    "finishInterruptedOperations": "Menyelesaikan operasi yang terputus",
+    "directoryNameTemplates": "Templat nama untuk Buat direktori",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "Profil konfigurasi bernama",
+    "workflowExtensions": "Ekstensi alur kerja",
+    "additionalBundledPlugIns": "Plugin lain yang disertakan"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Bekerja secara efisien dengan jalur Windows modern, beberapa perangkat penyimpanan, arsip, katalog, dan dialog operasi berkas yang lebih aman.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Bekerja secara efisien dengan jalur Windows modern, beberapa penyimpanan, arsip, katalog, akses administrator, dan dialog operasi yang lebih aman.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "Bekerja dengan berkas dan folder yang namanya memakai karakter dari bahasa yang berbeda, emoji, dan simbol Unicode lain.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "Saat jalur panjang Windows diaktifkan, jalur lokal dan jalur UNC dapat melampaui batas",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": "kode sumber turunan (penulis",
       "refinedForOpenSamandarin": ") yang disempurnakan untuk Open Samandarin.",
       "unicodeFileAndFolderNamesInASamandarin": "Nama berkas dan folder Unicode di panel Samandarin",
-      "longPathDisplayedInSamandarin": "Jalur panjang yang ditampilkan di Samandarin"
+      "longPathDisplayedInSamandarin": "Jalur panjang yang ditampilkan di Samandarin",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "Alur ZIP, 7-Zip, dan RAR, Checksum, File Comparator, serta penampil terkelola juga menerima nama Unicode dan jalur panjang."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "Salin dan Pindahkan bersamaan yang sadar penyimpanan",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "Operasi Salin dan Pindahkan dapat berjalan bersamaan ketika memakai perangkat penyimpanan yang independen, sementara operasi yang akan berebut penyimpanan yang sama dijalankan berurutan.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "Pilih penjadwalan berurutan atau sadar-penyimpanan dan konfigurasikan batas berkas paralel untuk penyimpanan SSD dan NVMe.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "Jendela Kemajuan Operasi Berkas menampilkan beberapa transfer aktif bersama-sama sambil mempertahankan kontrol jeda, lanjutkan, penanganan kesalahan, dan antrean."
+      "theFileOperationProgressWindowPresentsMultipleActive": "Jendela Kemajuan Operasi Berkas menampilkan beberapa transfer aktif bersama-sama sambil mempertahankan kontrol jeda, lanjutkan, penanganan kesalahan, dan antrean.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "Salinan pada volume yang sama dapat mengklon blok pada volume ReFS yang mendukungnya, alih-alih menulis ulang data berkas."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "Pindahkan data secara langsung antara sistem berkas pengaya dan arsip, misalnya antara FTP dan sebuah arsip, dua server FTP, atau dua arsip yang berbeda.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "Buka arsip menurut isi",
       "toProbeTheSelectedFileAndOpenSupported": "untuk memeriksa berkas terpilih dan membuka isi arsip yang didukung bahkan ketika ekstensi hilang atau salah.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "Telusuri arsip ekstrak mandiri dan berkas berbasis paket Office atau OpenDocument tanpa mengubah perilaku Enter dan klik ganda yang biasa."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "Telusuri arsip ekstrak mandiri dan berkas berbasis paket Office atau OpenDocument tanpa mengubah perilaku Enter dan klik ganda yang biasa.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "Plugin 7-Zip 26.x yang disertakan menelusuri format arsip, paket, citra disk, dan citra sistem berkas tambahan."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "Buat dan telusuri katalog kompatibel DiskDir dari Total Commander yang berisi nama berkas, ukuran, dan stempel waktu tanpa menyimpan isi berkas.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "Tampilkan tabel nama berkas terpilih sebelum penghapusan agar pilihan yang besar dapat ditinjau.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "Dialog Konfirmasi Hapus yang diperluas dengan nama berkas terpilih",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "Dialog Konfirmasi Hapus yang diperluas dengan beberapa berkas terpilih"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "Akses administrator untuk operasi lokal yang dilindungi",
+      "protectedLocalCopyMoveDeleteRenameView": "Salin, pindahkan, hapus, ganti nama, lihat, cari, dan operasi ZIP pada berkas lokal yang dilindungi dapat dilanjutkan melalui pembantu administrator yang singkat, sementara Open Samandarin sendiri tetap pada tingkat pengguna biasa.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "Berbagi jaringan, drive yang dipetakan, dan peningkatan umum plugin berada di luar pembantu ini."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "Menyelesaikan salin, pindah, dan hapus yang terputus",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "Saat diaktifkan, Open Samandarin mencatat salinan, pemindahan, atau penghapusan yang terputus dan dapat menawarkan untuk menyelesaikan salinan atau pemindahan. Penghapusan yang terputus dicatat dan tidak diselesaikan secara otomatis."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "Templat nama untuk Buat direktori",
+      "createDirectoryCanFillTheNewNameFrom": "Buat direktori dapat mengisi nama baru dari templat, termasuk tanggal, waktu, dan nama panel, serta menampilkan pratinjau langsung.",
+      "theHistoryStoresTheTemplateSoThe": "Riwayat menyimpan templat, sehingga pola yang sama dapat dipakai lagi."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "Pemulihan saat berkas terkunci selama operasi",
+      "whenCopyOverwriteOrDeleteCannotContinue": "Saat Salin, Timpa, atau Hapus tidak dapat dilanjutkan karena proses lain memegang berkas, Open Samandarin dapat mengenali proses itu.",
+      "itCanOfferToCloseThatProcessAnd": "Ia dapat menawarkan untuk menutup proses dan mencoba operasi lagi."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "Ubah drive dan bilah drive dapat mencantumkan distribusi WSL yang terpasang dan membukanya sebagai \\\\wsl.localhost\\<distribution>.",
+      "theListStaysOffUntilItIsEnabled": "Daftar tetap nonaktif sampai diaktifkan."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "Sesuaikan ruang kerja dua panel yang menyesuaikan diri di antara layar dan beradaptasi dengan tab, metadata, alat, dan jendela independen.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "Sesuaikan ruang kerja dua panel yang mengikuti layar, tab, grup tab, Branch View, metadata, dan jendela independen.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "Gunakan setiap sisi panel di jendela penuh yang terpisah.",
       "detachAnIndividualTabFromItsContextMenu": "Lepaskan satu tab dari menu konteksnya atau dengan menyeretnya ke luar jendela utama, pertahankan antar sesi, dan pasang kembali ke salah satu sisi.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "Tab dapat dikunci untuk melindungi lokasinya dan dilepas ke jendela independen.",
       "tabbedPanelBar": "Bilah panel bertab",
       "tabbedPanelsConfiguration": "Konfigurasi panel bertab",
-      "multipleTabsInSamandarinPanels": "Beberapa tab di panel Samandarin"
+      "multipleTabsInSamandarinPanels": "Beberapa tab di panel Samandarin",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "Tab ruang kerja proyek mempertahankan akar tetap, membatasi navigasi pada pohon itu, dan menampilkan tanda tas kerja.",
+      "tabsCanBeGatheredIntoPersistentGroups": "Tab dapat dikumpulkan ke grup yang menetap, diseret antarkelompok, dan dikunci sehingga tab baru dalam grup mewarisi ruang kerja."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "Pilih apakah panel dan tab berbagi riwayat folder atau memeliharanya secara independen.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "Riwayat folder maju dan mundur, termasuk lokasi pengaya dan ekstensi, dapat dipulihkan setelah mulai ulang.",
-      "sharedAndSeparatePanelHistorySettings": "Pengaturan riwayat panel bersama dan terpisah"
+      "sharedAndSeparatePanelHistorySettings": "Pengaturan riwayat panel bersama dan terpisah",
+      "workingDirectoryHistoryNamesTheTabIt": "Riwayat direktori kerja menyebutkan tab asalnya dan dapat membuka tab itu lagi."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "Dukungan skema warna mode gelap yang lengkap di aplikasi utama, dialog, penampil, dan pengaya yang berpartisipasi.",
-      "samandarinWindowsDarkModeColorScheme": "Skema warna Mode Gelap Windows di Samandarin"
+      "samandarinWindowsDarkModeColorScheme": "Skema warna Mode Gelap Windows di Samandarin",
+      "darkModeUsesItsOwnToolbarAndPanel": "Mode gelap memakai ikon sendiri untuk bilah alat dan panel."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "Perenderan antarmuka yang lebih tajam pada tampilan Windows ber-DPI tinggi dan DPI campuran.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "Lihat ringkasan ringkas untuk berkas atau direktori.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "Jenis berkas yang dikenal menyertakan metadata yang berguna seperti dimensi gambar dan kedalaman warna atau durasi audio dan penulis.",
       "panelItemInfoTooltipWithFileDetails": "Tips info item panel dengan detail berkas",
-      "panelItemInfoTooltipWithMediaDetails": "Tips info item panel dengan detail media"
+      "panelItemInfoTooltipWithMediaDetails": "Tips info item panel dengan detail media",
+      "imageFilesCanShowAThumbnailInThe": "Berkas gambar dapat menampilkan gambar mini pada tooltip."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "Pilih profil Windows Terminal yang ditemukan secara dinamis atau konfigurasikan shell dan baris perintah kustom.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "Jendela hasil yang dapat diurutkan",
       "sortFindResultsRegistrySearchResultsAndBatch": "Urutkan hasil Cari, hasil Pencarian Registri, dan pratinjau Pengubah Nama Kelompok ke salah satu arah dengan mengklik header kolom.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Secara opsional campurkan berkas dengan direktori atau kunci registri dengan nilai saat mengurutkan."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Secara opsional campurkan berkas dengan direktori atau kunci registri dengan nilai saat mengurutkan.",
+      "nameSortingRespectsUnicodeCharacters": "Pengurutan nama menghormati karakter Unicode.",
+      "registrySearchCanBeStoppedAndKeeps": "Pencarian registri dapat dihentikan dengan Hentikan, Esc, atau menutup jendela, dan hasil yang sudah terkumpul tetap tersedia."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "Telusuri setiap berkas di bawah satu folder disk dalam satu panel, secara rekursif.",
+      "bundledPlugInViewersOpenFilesFromThat": "Penampil plugin yang disertakan membuka berkas dari daftar itu."
+    },
+    "panelIcons": {
+      "panelIcons": "Ikon panel",
+      "fileIconsMatchWindowsExplorerAndIco": "Ikon berkas sesuai dengan File Explorer Windows, dan gambar ICO dapat ditampilkan sebagai gambar mini."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "Dekoder asli mencakup format yang tidak dijamin oleh Windows Imaging Component, termasuk TGA, PCX, Netpbm, SVG, DDS/DX10, XCF, PDN, 3DM, DWG, WMF/EMF, dan pratinjau tertanam di EPS, AI, PDF, dan MOV.",
       "stlFilesCanUseTheInstalledExplorer3d": "Berkas STL dapat memakai penangan pratinjau 3D Explorer yang terpasang untuk putar dan perbesar secara interaktif.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "Panel menyediakan gambar mini STL, CDR, folder, WebP, SVG, dan gambar mini lain yang didukung. Lihat",
-      "formatSupportDetails": "detail dukungan format"
+      "formatSupportDetails": "detail dukungan format",
+      "cameraRawFilesExposeExifAndDng": "Berkas RAW kamera menampilkan EXIF, dan gambar DNG dapat didekode pada resolusi penuh.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "Gambar mini folder dapat menampilkan gambar pertama dan terakhir dalam folder."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "Bangun ekstensi persisten yang didukung manifes, dengan perintah, menu konteks, penampil, sistem berkas panel, UI asli, pengaturan, pelokalan, ikon, dan Bilah Ekstensi khusus.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "Runtime JavaScript, Python, PowerShell, PHP, dan Lua memaparkan permukaan kemampuan yang bersama.",
-      "exploreSalamatrix": "Jelajahi Salamatrix"
+      "exploreSalamatrix": "Jelajahi Salamatrix",
+      "aLocalAiProviderCanUseOllamaOrAn": "Penyedia AI lokal dapat memakai Ollama atau titik akhir yang kompatibel dengan OpenAI, dan runtime Llama lokal opsional dapat dipasang terpisah."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "Penjelajah Proses, Pemantau Perangkat Keras, dan Penampil Peristiwa",
       "processExplorerListsRunningProcessesWithCpuMemory": "Penjelajah Proses mencantumkan proses yang berjalan dengan tindakan CPU, memori, pengguna, penghentian, lokasi executable, dan properti.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "Pemantau Perangkat Keras menyajikan CPU, GPU, memori, papan induk, jaringan, penyimpanan, sensor, informasi SMART/NVMe, utilisasi, dan tindakan Pengelola Perangkat.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Penampil Peristiwa menelusuri log Windows dengan properti peristiwa yang dilokalkan dan detail XML."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Penampil Peristiwa menelusuri log Windows dengan properti peristiwa yang dilokalkan dan detail XML.",
+      "windowsScreensaversListsInstalledScreenSavers": "Pengaman layar Windows mencantumkan pengaman layar yang terpasang dan dapat mempratinjau atau mengaturnya.",
+      "windowsFontsListsInstalledFontsAndCan": "Font Windows mencantumkan font yang terpasang dan dapat memasang atau menghapus font pengguna.",
+      "networkScannerListsLocalSubnetsAndThe": "Pemindai jaringan mencantumkan subnet lokal dan perangkat yang ditemukan."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "Katalog pengaya dan ekstensi",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "Temukan, instal, dan perbarui pengaya asli, runtime, dan ekstensi bersama dengan ketergantungan yang dinyatakan.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "Entri katalog dapat menyediakan ikon dan informasi kemampuan yang dikurasi."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "Ekstensi alur kerja",
+      "sameFilesFindsDuplicateFilesInOne": "File yang sama menemukan duplikat dalam satu pohon folder atau berkas yang cocok di kedua panel, dan dapat menghapus salinan yang berlebih. Isi dibandingkan dengan SHA-256 atau SHA-512.",
+      "shareLinkUploadsOneSelectedFileAnd": "Tautan berbagi mengunggah satu berkas yang dipilih dan menyalin tautan yang dikembalikan.",
+      "deliveryPackageChecksAFolderAgainstA": "Paket pengiriman memeriksa folder terhadap spesifikasi, lalu menyalinnya dan memverifikasi hasilnya.",
+      "folderPlanPreviewsMovesFromTheActive": "Rencana folder menampilkan pratinjau pemindahan dari panel aktif ke panel lain dan menerapkan rencana setelah ditinjau.",
+      "fileLockInspectorFindsProcessesThatLock": "Pemeriksa kunci berkas menemukan proses yang mengunci berkas yang dipilih dan dapat mengakhirinya.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Git Worktree Navigator menelusuri worktree dan dapat membuka, membuat, menghapus, serta melakukan commit.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "Pembuat menu ekstensi membuat dan menyunting ekstensi yang digerakkan menu secara interaktif."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "Plugin lain yang disertakan",
+      "sftpScpConnectsToRemoteServersWith": "SFTP/SCP tersambung ke server jarak jauh dengan kata sandi, kunci privat, atau keyboard-interactive, memeriksa known hosts, serta mendukung pelanjutan, suntingan jarak jauh, perubahan izin, dan sambungan ulang dengan kata sandi yang tersimpan.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Hyper-V menelusuri mesin virtual dan dapat membuat, memasang, serta melepaskan disk VHD dan VHDX.",
+      "windowsServiceExplorerListsServicesAndCan": "Penjelajah layanan Windows mencantumkan layanan dan dapat mendaftarkan, memulai, menghentikan, serta menghapusnya.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Windows Portable Devices menelusuri perangkat yang tersambung. Operasi berkas pada plugin itu belum selesai."
+    },
+    "jsonViewers": {
+      "jsonViewers": "Penampil JSON",
+      "aNetJsonViewerShowsASearchableTree": "Penampil JSON .NET menampilkan pohon yang dapat dicari.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "Penampil JSON Node.js juga disertakan."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Pindahkan konfigurasi dengan aman di antara instalasi dan pahami model kepercayaan serta kemampuan untuk komponen yang terpasang.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Pindahkan konfigurasi dengan aman antarinstalasi, jaga profil bernama tetap terpisah, dan pahami model kepercayaan komponen yang terpasang.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "Simpan konfigurasi dalam berkas alih-alih Registri dan gunakan instalasi portabel tanpa entri Registri.",
       "portableConfigurationStorageSettings": "Pengaturan penyimpanan konfigurasi portabel"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "Gunakan dialog selamat datang untuk memilih penyimpanan konfigurasi.",
       "importExportAndRestoreConfigurationsWithAGuided": "Impor, ekspor, dan pulihkan konfigurasi dengan panduan terarah dan pilih lokasi tujuan.",
-      "configurationManagementAndRestoreWizard": "Panduan pengelolaan dan pemulihan konfigurasi"
+      "configurationManagementAndRestoreWizard": "Panduan pengelolaan dan pemulihan konfigurasi",
+      "theConfigurationIsSavedAutomaticallyAndThe": "Konfigurasi disimpan otomatis dan dapat dipulihkan, serta ukuran jendela utama dipertahankan setelah tidur."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "Gunakan alur kerja pelokalan berbantuan AI untuk memelihara terjemahan aplikasi dan pengaya dengan berkas kandidat yang dapat ditinjau.",
       "translationScriptsArePartiallyDerivedFromThe": "Skrip terjemahan sebagian diturunkan dari",
       "forkBy": "turunan oleh",
-      "samandarinTranslationConfiguration": "Konfigurasi terjemahan Samandarin"
+      "samandarinTranslationConfiguration": "Konfigurasi terjemahan Samandarin",
+      "theApplicationShipsTheLanguagesShownInThe": "Aplikasi memuat bahasa yang ditampilkan pada perbandingan versi, dengan antarmuka dari kiri ke kanan untuk bahasa Arab dan Ibrani."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "Instalasi pengaya tepercaya",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "Semua berkas biner yang didistribusikan, termasuk penginstal, ditandatangani secara digital.",
       "digitallySignedSamandarinBinary": "Biner Samandarin yang ditandatangani secara digital"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "Profil konfigurasi bernama",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "Kelola profil menjaga konfigurasi bernama terpisah satu sama lain.",
+      "oneProfileIsActiveAtATimeAnd": "Satu profil aktif pada satu waktu, dan katalognya tetap tersedia setelah mulai ulang."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "Asosiasi berkas terpadu",
+      "viewersEditorsAndArchiveHandlersShareOne": "Penampil, editor, dan penangan arsip memakai satu konfigurasi asosiasi berkas."
     }
   }
 }

@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-09 | Describe features already listed in the comparison, including earlier omissions. | The feature guides and Salamatrix pages had not kept up with the product. | | Grok 4.7 |
 | 2026-11-04 | Rename the website to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
 -->
 <!DOCTYPE html>
@@ -12,7 +13,7 @@
   <link rel="stylesheet" href="../consent.css">
   <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
   <meta name="description" content="Salamatrix is the modern extension framework for Open Samandarin: shared services, virtual file-system panels, persistent extensions, runtime providers, native UI and AI-ready automation.">
-  <meta name="keywords" content="Salamatrix, Open Samandarin, extension framework, virtual file-system panels, Event Viewer, Process Explorer, Hardware Monitor, Automation, plugins, Python, PowerShell, PHP, Node, Lua, Extension Bar, AI">
+  <meta name="keywords" content="Salamatrix, Open Samandarin, extension framework, virtual file-system panels, Event Viewer, Process Explorer, Hardware Monitor, Same Files, Windows Screensavers, Windows Fonts, Network Scanner, Share Link, Delivery Package, Folder Plan, Automation, plugins, Python, PowerShell, PHP, Node, Lua, Extension Bar, AI">
   <meta name="author" content="Open Samandarin community">
   <meta name="robots" content="index, follow">
   <meta property="og:title" content="Salamatrix Extension Framework for Open Samandarin">
@@ -114,7 +115,7 @@
       <p>Salamatrix keeps the useful simplicity of Automation while adding the pieces needed for real, long-lived extensions. The public surface is service-oriented and versioned, so providers can evolve through append-only contracts instead of coupling every extension to Salamander internals.</p>
       <div class="card-grid">
         <article class="info-card"><h3>Native foundation</h3><p><code>SALAMATRIX.SPL</code> is the framework provider. It registers the shared service registry, host adapters and the common object model used by native and scripted callers.</p></article>
-        <article class="info-card"><h3>Common object model</h3><p>Extensions can reason about <code>Salamander.Sides</code>, <code>Tabs</code>, <code>Commands</code>, <code>File Operations</code>, <code>Dialogs</code>, <code>Events</code>, <code>Storage</code>, the clipboard and the host language in a consistent way across runtimes.</p></article>
+        <article class="info-card"><h3>Common object model</h3><p>Extensions can reason about <code>Salamander.Sides</code>, <code>Tabs</code>, <code>Commands</code>, <code>File Operations</code>, <code>Dialogs</code>, <code>Events</code>, <code>Storage</code>, the clipboard, checksums, icons and the host language in a consistent way across runtimes.</p></article>
         <article class="info-card"><h3>Process boundary when useful</h3><p>The <code>SMX1</code> worker protocol provides a bounded JSON line transport with typed messages, request IDs, events, shutdown and error handling.</p></article>
       </div>
 
@@ -123,7 +124,7 @@
 
       <div class="service-list">
         <article class="service-card" id="service-sides"><span class="service-icon">◫</span><div><h3>Sides &amp; tabs</h3><p><code>Salamatrix.Sides</code> exposes snapshots of the left and right sides, their active tabs, paths and selection context. Extensions can activate tabs, change paths, refresh sides, select or focus items, and create, close, reorder, move or detach tabs.</p></div></article>
-        <article class="service-card" id="service-commands"><span class="service-icon">⌘</span><div><h3>Commands &amp; file operations</h3><p><code>Salamatrix.Commands</code> maps public names such as <code>QuickRename</code>, <code>Copy</code> and <code>Move</code> to existing Salamander command handlers. <code>FileOperations</code> adds interactive copy, move, rename, delete, folder creation, refresh and properties operations.</p></div></article>
+        <article class="service-card" id="service-commands"><span class="service-icon">⌘</span><div><h3>Commands &amp; file operations</h3><p><code>Salamatrix.Commands</code> maps public names such as <code>QuickRename</code>, <code>Copy</code> and <code>Move</code> to existing Salamander command handlers. <code>FileOperations</code> adds interactive copy, move, rename, delete, folder creation, refresh and properties operations.</p></div></article><article class="service-card" id="service-checksum"><span class="service-icon">#</span><div><h3>Checksum</h3><p><code>Salamander.checksum</code> hashes a file in one read. SHA-256 and SHA-512 are always available; CRC-32, MD5, and SHA-1 are available when the Checksum plug-in is loaded. A hasher can be reused across files. The call requires the <code>files.read</code> capability.</p></div></article>
         <article class="service-card" id="service-events"><span class="service-icon">◉</span><div><h3>Events</h3><p><code>Salamatrix.Events</code> provides versioned subscriptions with safe unsubscribe handles. Extensions can receive lifecycle, settings, color, panel, path, selection, tab and filesystem-change notifications through the same event bridge.</p></div></article>
         <article class="service-card" id="service-storage"><span class="service-icon">▣</span><div><h3>Persistent storage</h3><p><code>Salamatrix.Storage</code> gives every manifest extension its own validated namespace for strings, integers, booleans and key enumeration. Declared defaults and bounded settings migrations keep state compatible across package updates.</p></div></article>
         <article class="service-card" id="service-ui"><span class="service-icon">▤</span><div><h3>UI and dialogs</h3><p><code>Salamatrix.UI</code> supplies native dialogs, controls, progress, notifications and clipboard support. Workers can use the complete DemoPlug control gallery—including host static text with bold, underline and ellipsis styles, hyperlinks, progress bars, arrow/color buttons and toolbar headers—while Salamander owns dark mode, DPI scaling and the actual windows. <a href="salamatrix-ui.html">Explore the UI framework →</a></p></div></article>
@@ -173,7 +174,7 @@
   }]
 }</code></pre>
       <h3>Native menu and toolbar integration</h3>
-      <p>Every declared command can contribute to the Plugins menu, panel context menus and the dedicated, configurable Extension Bar. Multi-command packages are grouped under their localized package name, toolbar buttons can open package-local command menus, and command-specific light/dark SVG icons follow Salamander's theme and DPI.</p>
+      <p>Every declared command can contribute to the Plugins menu, the Extensions menu, panel context menus and the dedicated, configurable Extension Bar. Multi-command packages are grouped under their localized package name, toolbar buttons can open package-local command menus, and command-specific light/dark SVG icons follow Salamander's theme and DPI.</p>
       <p>Plugin Manager shows ordinary plugins and manifest extensions together. Users can activate or deactivate an extension, edit its declared settings, and inspect runtime or dependency status. The Samandarin Plugin Updates window installs catalog packages together with their required plugin dependencies.</p>
       <blockquote><p><strong>Design boundary:</strong> Salamatrix is not intended to replace the complete native Plugin SDK. Native plugins remain the right choice for deep integration, maximum performance and ownership of complex UI.</p></blockquote>
 
@@ -207,11 +208,16 @@ commands.setState("watch", true, true)</code></pre>
         <article class="info-card"><h3>Extension Menu Builder</h3><p>Create and edit simple menu-driven Salamatrix extension packages interactively, including commands, context-menu placement, Extension Bar buttons and toolbar menus.</p></article>
       </div>
       <div class="card-grid">
+        <article class="info-card"><h3>Share Link</h3><p>Upload one selected file and copy the returned link.</p></article>
+        <article class="info-card"><h3>Delivery Package</h3><p>Check a folder against a specification, then copy it and verify the result.</p></article>
+        <article class="info-card"><h3>Folder Plan</h3><p>Preview moves from the active panel into the other panel and apply the plan after review.</p></article>
+      </div>
+      <div class="card-grid">
         <article class="info-card"><h3>Event Viewer</h3><p>Browse Windows event-log categories with level, date/time, source, event ID and task columns, plus Event Properties.</p></article>
         <article class="info-card"><h3>Process Explorer</h3><p>Monitor running processes with five-second refresh, CPU and memory columns, process locations, properties, End task and End process tree.</p></article>
-        <article class="info-card"><h3>Hardware Monitor</h3><p>Explore CPU, GPU, memory, motherboard, network, sensors, storage and Device Manager with live readings and device actions.</p></article>
+        <article class="info-card"><h3>Hardware Monitor</h3><p>Explore CPU, GPU, memory, motherboard, network, sensors, storage and Device Manager with live readings and device actions.</p></article><article class="info-card"><h3>Same Files</h3><p>Find duplicate files in one folder tree or matching files across the two panels, and delete the extra copies. Content is compared with SHA-256 or SHA-512.</p></article><article class="info-card"><h3>Windows Screensavers</h3><p>List installed screen savers and preview or configure them from the panel.</p></article><article class="info-card"><h3>Windows Fonts</h3><p>List installed fonts and install or remove user fonts.</p></article><article class="info-card"><h3>Network Scanner</h3><p>List local subnets and the devices discovered on them.</p></article>
       </div>
-      <p>All six official packages include localized metadata and UI resources for the languages shipped by Samandarin. The three command-oriented packages are joined by the three file-system panel extensions above.</p>
+      <p>All thirteen official packages include localized metadata and UI resources for the languages shipped by Samandarin. Command and workflow packages are joined by the file-system panel extensions above.</p>
 
       <h2 id="ai">Salamatrix AI (experimental)</h2>
       <p><code>SalamatrixAI.SPL</code> is a separate native provider and the sole owner of the local assistant workflow. It can use the same service registry and focused events without making AI or Automation a prerequisite for the runtime providers.</p>
@@ -226,7 +232,7 @@ commands.setState("watch", true, true)</code></pre>
       <div class="status-grid">
         <div class="status-item status-item--done"><strong>Implemented</strong><span>Service registry, versioned contracts, package discovery, Plugin Manager integration, localized manifests, lifecycle, typed settings and migrations, dependencies, storage, events, Sides, UI, Commands and FileOperations.</span></div>
         <div class="status-item status-item--done"><strong>Implemented</strong><span>Standalone Python, PowerShell, PHP, Node and Lua providers with the shared worker protocol, native pickers, command state, notifications and host-language access.</span></div>
-        <div class="status-item status-item--done"><strong>Integrated</strong><span>Extension Bar, Plugins and context menus, package-local toolbar menus, light/dark command icons, catalog installation with dependency resolution, and six bundled extension packages, including Event Viewer, Process Explorer and Hardware Monitor file-system panels.</span></div>
+        <div class="status-item status-item--done"><strong>Integrated</strong><span>Extension Bar, Plugins and context menus, package-local toolbar menus, light/dark command icons, catalog installation with dependency resolution, and thirteen bundled extension packages, including file-system panels for Event Viewer, Process Explorer, Hardware Monitor, Same Files, Windows Screensavers, Windows Fonts, and Network Scanner.</span></div>
         <div class="status-item status-item--next"><strong>Next layers</strong><span>Richer diagnostics and permission UX, broader value bindings, package removal, debugger integration and continued end-to-end compatibility testing.</span></div>
         <div class="status-item status-item--next"><strong>Guiding rule</strong><span>Extend contracts append-only, preserve legacy Automation, and keep runtime providers independent from Automation dependencies.</span></div>
       </div>

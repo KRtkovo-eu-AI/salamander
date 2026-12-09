@@ -107,6 +107,7 @@
     "releaseInformation": "Informació de la versió",
     "released": "Publicat",
     "november2026": "novembre de 2026",
+    "december2026": "desembre de 2026",
     "unreleased": "No publicat",
     "june2019": "juny de 2019",
     "september2010": "setembre de 2010",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "Còpia massiva a totes les carpetes de destinació seleccionades (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "Mode de transferència seqüencial o conscient de l'emmagatzematge per a operacions de còpia i moviment",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "Còpia de fitxers paral·lela rotativa amb límits configurables de fitxers paral·lels per a SSD i NVMe",
+    "blockCloningForSameVolumeCopiesRefs": "Clonació de blocs per a còpies al mateix volum (ReFS)",
     "integratedViewers": "Visors integrats",
     "internalViewerTextHexBinary": "Visor intern: text / HEX (binari)",
     "internalViewerUnicodeEncodings": "Visor intern: codificacions Unicode",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "Descodificadors nadius de PictView per a formats que no cobreixen els còdecs WIC instal·lats",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "Previsualització STL interactiva mitjançant un controlador de previsualització 3D de Windows Explorer instal·lat",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "Miniatures STL, CDR i de carpeta amb indicació de càrrega a la línia de directori",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: EXIF RAW de càmera i imatges DNG a resolució completa",
     "multimediaViewer": "Visor multimèdia:",
     "audioAndVideoFormats": "Formats d'àudio i de vídeo",
     "audioFormatsOnly": "Només formats d'àudio",
@@ -186,6 +189,7 @@
     "basicCommands": "Ordres bàsiques",
     "renameViewEditCopyMoveDelete": "Canvia el nom, visualitza, edita, copia, mou, suprimeix",
     "createDirectory": "Crea un directori",
+    "createDirectoryNameTemplatesWithALivePreview": "Plantilles de nom per a Crea un directori, amb vista prèvia en directe",
     "hotPathsCount": "Nombre de camins ràpids",
     "compareDirectories": "Compara directoris",
     "byContent": "Per contingut",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "Plafó de l'Explorador de processos: llista de processos, finalització de l'arbre de processos, ubicació del fitxer i propietats",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "Plafó del Monitor de maquinari: maquinari, sensors, utilització i accions de l'Administrador de dispositius",
     "windowsEventViewerPanelWithEventPropertiesAnd": "Plafó del Visor d'esdeveniments de Windows amb propietats d'esdeveniment i detalls XML",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "Fitxers iguals: trobar fitxers duplicats o coincidents i suprimir les còpies de més",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Estalvis de pantalla de Windows: llista, vista prèvia i configuració dels estalvis instal·lats",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Tipus de lletra de Windows: llista dels tipus instal·lats i instal·lació o eliminació dels tipus de l'usuari",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "Escàner de xarxa: subxarxes locals i descobriment de dispositius",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "Enllaç de compartició: penjar un fitxer i copiar l'enllaç retornat",
+    "deliveryPackageCheckAFolderAgainstASpecification": "Paquet de lliurament: comprovar una carpeta segons una especificació i després copiar i verificar",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "Pla de carpeta: previsualitzar i aplicar moviments cap a l'altre plafó",
     "iconsThumbnails": "Icones i miniatures",
     "readingIconsInSeparateThread": "Lectura d'icones en un fil separat",
     "readingThumbnailsInSeparateThread": "Lectura de miniatures en un fil separat",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "Barres de progrés addicionals: transferències de fitxers simultànies",
     "optionsSkipAllOverwriteAll": "Opcions: Omet [tots], Sobreescriu [tots]",
     "robustErrorStatesHandlingRetryOption": "Gestió robusta dels estats d'error, opció Torna-ho a provar",
+    "administratorAccessForProtectedLocalFileOperations": "Accés d'administrador per a operacions locals de fitxers protegides",
+    "offerToFinishInterruptedCopyMoveAndDelete": "Oferiment de finalitzar les operacions interrompudes de còpia, moviment i supressió",
     "userInterface": "Interfície d'usuari",
     "dragAndDropFromToDisks": "Arrossegar i deixar anar des de discos i cap a discos",
     "dragAndDropFromToArchives": "Arrossegar i deixar anar des d'arxius i cap a arxius",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "Ordre de zoom per maximitzar el plafó",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "Plafons amb pestanyes, inclòs el desplaçament de pestanyes amb la roda del ratolí i el canvi amb el botó dret",
     "detachableTabsInIndependentWindowsSimpleWindow": "Pestanyes separables en finestres independents (finestra senzilla)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "Pestanyes d'espai de treball de projecte amb una arrel fixa i navegació restringida",
+    "persistentDraggableTabGroups": "Grups de pestanyes persistents i arrossegables",
     "dockedOrFloatingTreeViewForTheActive": "Vista en arbre acoblada o flotant per al plafó de disc actiu",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: navegació recursiva pels fitxers sota una carpeta, inclosos els visualitzadors dels connectors inclosos",
     "windowsExplorerColumnsInDetailedView": "Columnes de Windows Explorer a la vista detallada",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "Indicadors d'informació de l'element del plafó amb metadades del tipus de fitxer",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "Indicadors d'informació de l'element del plafó amb metadades del tipus de fitxer i una miniatura",
     "lockUnlockTabAndItsPanelKeepThe": "Bloqueja o desbloqueja la pestanya i el seu plafó (manté la ubicació de la pestanya i del plafó sense canvis)",
     "find": "Cerca",
     "findFilesAndDirectories": "Cerca fitxers i directoris",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "Compatibilitat amb la supressió a la paperera de reciclatge",
     "supportForUncPathsServerShare": "Compatibilitat amb camins UNC (\\\\server\\share)",
     "volumesMountedInNtfsFolders": "Volums muntats en carpetes NTFS",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "Distribucions del Windows Subsystem for Linux a Canvia d'unitat i a la barra d'unitats",
     "filesAndDirectoriesChangesDetection": "Detecció de canvis en fitxers i directoris",
     "environmentVariablesChangeDetection": "Detecció de canvis en les variables d'entorn",
     "changeOfFileAssociationsDetection": "Detecció de canvis en les associacions de fitxers",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "Historial de crea un directori",
     "privacyOptionsToClearHistories": "Opcions de privadesa per esborrar els historials",
     "sharedOrSeparateHistoryForThePanelsAnd": "Historial compartit o separat per als plafons i les pestanyes",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "L'historial de directoris de treball indica la pestanya d'origen i pot tornar-la a obrir",
     "persistentFolderHistoryListForwardAndBackwardAfter": "Historial persistent de carpetes (llista endavant i endarrere després de reiniciar)",
     "keepPanelLocationAfterRestartEvenForPlugins": "Conserva la ubicació del plafó després de reiniciar, també per a connectors i extensions",
     "security": "Seguretat",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "Nombre de confirmacions que es poden ometre",
     "importExportConfiguration": "Importa / exporta la configuració",
     "configurationManagerAndRestoreWizard": "Gestor de configuració i assistent de restauració",
+    "isolatedNamedConfigurationProfiles": "Perfils de configuració amb nom i aïllats",
     "languageTranslations": "Traduccions de llengua",
     "english": "Anglès",
     "arabicLtrUi": "Àrab (LTR UI)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Navegador d'arbres de treball de Git",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Carpetes de disc que contenen repositoris i arbres de treball de Git.",
     "extensionMenuBuilder": "Constructor de menús d'extensions",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Creació i edició interactives d'extensions de Salamatrix basades en menús."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Creació i edició interactives d'extensions de Salamatrix basades en menús.",
+    "sameFiles": "Fitxers iguals",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "Una carpeta o dos plafons; troba fitxers duplicats o coincidents i pot suprimir les còpies de més.",
+    "windowsScreensavers": "Estalvis de pantalla de Windows",
+    "installedWindowsScreenSaversPreviewAndSettings": "Estalvis de pantalla de Windows instal·lats; vista prèvia i configuració.",
+    "windowsFonts": "Tipus de lletra de Windows",
+    "installedFontsInstallAndRemoveFontsForThe": "Tipus de lletra instal·lats; instal·lació i eliminació de tipus de lletra per a l'usuari actual.",
+    "networkScanner": "Escàner de xarxa",
+    "localIpv4SubnetsAndDiscoveredDevices": "Subxarxes IPv4 locals i dispositius descoberts.",
+    "shareLink": "Enllaç de compartició",
+    "oneSelectedFileUploadedToAConfiguredHttps": "Un fitxer seleccionat, penjat a un servei HTTPS configurat.",
+    "deliveryPackage": "Paquet de lliurament",
+    "aFolderCheckedAgainstASpecificationThenCopied": "Una carpeta comprovada segons una especificació i després copiada i verificada.",
+    "folderPlan": "Pla de carpeta",
+    "movesFromTheActivePanelIntoTheOtherPanel": "Moviments del plafó actiu cap a l'altre, revisats abans d'executar-los."
   },
   "consent": {
     "title": "Paràmetres de privadesa",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "Gestió de fitxers | Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Operacions de fitxers, camins, arxius, volums muntats i millores de productivitat a Samandarin 0.15.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Operacions de fitxers, camins, arxius, volums muntats i millores de productivitat a Open Samandarin.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "Interfície i plafons | Open Samandarin"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Plafons, pestanyes, aparença, metadades, cerca i integració amb Windows a Samandarin 0.15.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Plafons, pestanyes, aparença, metadades, cerca i integració amb Windows a Open Samandarin.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "Visors i extensions | Open Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Visors integrats, PictView, extensions de Salamatrix i eines de desenvolupament a Samandarin 0.15.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Visualitzadors integrats, PictView, extensions Salamatrix i eines per a desenvolupadors a Open Samandarin.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "Configuració i seguretat | Open Samandarin"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Configuració portable, localització, signatura i instal·lació de paquets de confiança a Samandarin 0.15.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Configuració portàtil, localització, signatura i instal·lació de confiança de paquets a Open Samandarin.",
     "compare": {
       "compareOpenSamandarinVersions": "Compareu les versions d'Open Samandarin"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Preparat per a Windows 11",
     "includedFeaturesOverview": "Visió general de les característiques incloses",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "L'Open Samandarin combina operacions de fitxers modernes, plafons flexibles, visors integrats, extensibilitat i un model més sòlid de confiança de la configuració i dels paquets.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Camins, planificació de còpia i moviment, arxius, volums muntats, catàlegs, compleció automàtica i supressió més segura.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Camins, planificació de copiar i moure, arxius, accés d’administrador, ubicacions WSL, volums muntats, catàlegs, completament de camins i supressió més segura.",
     "exploreFileManagement": "Exploreu la gestió de fitxers",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Pestanyes, finestres separades, historials, aparença, metadades, resultats de cerca, icones i integració amb l'intèrpret d'ordres.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Pestanyes, grups de pestanyes, Branch View, finestres separades, historials, aparença, metadades, cerca i integració amb l’intèrpret d’ordres.",
     "exploreInterfaceAndPanels": "Exploreu la interfície i els plafons",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Visors intern, Prism, WebView2 i PictView, a més d'eines de Salamatrix i plafons del sistema.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Visualitzadors Internal, Prism, WebView2 i PictView, a més d’eines Salamatrix, plafons del sistema i connectors remots i de dispositius.",
     "exploreViewersAndExtensions": "Exploreu els visors i les extensions",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Paràmetres portables, gestió de la configuració, traduccions, binaris signats i instal·lació de confiança.",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Paràmetres portàtils, perfils amb nom, traduccions, binaris signats i instal·lació de confiança.",
     "exploreConfigurationAndSecurity": "Exploreu la configuració i la seguretat",
     "unicodeAndLongPathsSupport": "Compatibilitat amb Unicode i camins llargs",
     "internalViewer": "Visor intern",
@@ -750,10 +783,18 @@
     "orLater": "o posterior.",
     "someIndividual": "Alguns",
     "filesAndLibraries": "fitxers i biblioteques",
-    "useDifferentButCompatibleLicenses": "concrets fan servir llicències diferents però compatibles."
+    "useDifferentButCompatibleLicenses": "concrets fan servir llicències diferents però compatibles.",
+    "administratorAccess": "Accés d’administrador",
+    "finishInterruptedOperations": "Acabar les operacions interrompudes",
+    "directoryNameTemplates": "Plantilles de nom per a Crea un directori",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "Perfils de configuració amb nom",
+    "workflowExtensions": "Extensions de flux de treball",
+    "additionalBundledPlugIns": "Altres connectors inclosos"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Treballeu amb eficàcia amb els camins moderns de Windows, diversos dispositius d'emmagatzematge, arxius, catàlegs i diàlegs d'operacions de fitxers més segurs.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Treballeu amb eficàcia amb els camins moderns de Windows, diversos emmagatzematges, arxius, catàlegs, accés d’administrador i diàlegs d’operació més segurs.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "Treballeu amb fitxers i carpetes els noms dels quals fan servir caràcters de llengües diferents, emojis i altres símbols Unicode.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "Quan els camins llargs de Windows estan activats, els camins locals i UNC poden superar el tradicional",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": ", codi font de la bifurcació (autor",
       "refinedForOpenSamandarin": ") i refinat per a Open Samandarin.",
       "unicodeFileAndFolderNamesInASamandarin": "Noms de fitxer i de carpeta Unicode en un plafó de Samandarin",
-      "longPathDisplayedInSamandarin": "Camí llarg mostrat a Samandarin"
+      "longPathDisplayedInSamandarin": "Camí llarg mostrat a Samandarin",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "Els fluxos ZIP, 7-Zip i RAR, Checksum, File Comparator i els visualitzadors gestionats també accepten noms Unicode i camins llargs."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "Còpia i moviment simultanis conscients de l'emmagatzematge",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "Les operacions de còpia i de moviment es poden executar alhora quan fan servir dispositius d'emmagatzematge independents, mentre que les operacions que competirien pel mateix emmagatzematge es serialitzen.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "Trieu una planificació seqüencial o conscient de l'emmagatzematge i configureu els límits de fitxers paral·lels per a l'emmagatzematge SSD i NVMe.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "La finestra de progrés de l'operació de fitxers presenta diverses transferències actives alhora i conserva la pausa, la represa, la gestió d'errors i els controls de la cua."
+      "theFileOperationProgressWindowPresentsMultipleActive": "La finestra de progrés de l'operació de fitxers presenta diverses transferències actives alhora i conserva la pausa, la represa, la gestió d'errors i els controls de la cua.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "Les còpies al mateix volum poden clonar blocs als volums ReFS que ho admeten, en lloc de reescriure les dades del fitxer."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "Moveu dades directament entre sistemes de fitxers de connectors i arxius; per exemple, entre FTP i un arxiu, dos servidors FTP o dos arxius diferents.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "Obre arxius pel contingut",
       "toProbeTheSelectedFileAndOpenSupported": "per examinar el fitxer seleccionat i obrir el contingut d'arxiu compatible encara que l'extensió falti o sigui incorrecta.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "Navegueu per arxius autoextraïbles i per fitxers Office o OpenDocument basats en paquets sense canviar el comportament habitual d'Enter i del doble clic."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "Navegueu per arxius autoextraïbles i per fitxers Office o OpenDocument basats en paquets sense canviar el comportament habitual d'Enter i del doble clic.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "El connector 7-Zip 26.x inclòs recorre altres formats d’arxiu, de paquet, d’imatge de disc i d’imatge de sistema de fitxers."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "Creeu i navegueu per catàlegs compatibles amb DiskDir de Total Commander que contenen noms de fitxer, mides i marques de temps, sense emmagatzemar el contingut dels fitxers.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "Mostra una taula dels noms de fitxer seleccionats abans de la supressió perquè les seleccions grans es puguin revisar.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "Diàleg de confirmació de supressió ampliada amb els noms de fitxer seleccionats",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "Diàleg de confirmació de supressió ampliada amb diversos fitxers seleccionats"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "Accés d’administrador per a operacions locals protegides",
+      "protectedLocalCopyMoveDeleteRenameView": "Copiar, moure, suprimir, canviar el nom, visualitzar, cercar i les operacions ZIP sobre fitxers locals protegits poden continuar mitjançant un auxiliar d’administrador de curta durada, mentre Open Samandarin es queda al nivell d’usuari normal.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "Els recursos compartits de xarxa, les unitats assignades i l’elevació general dels connectors queden fora d’aquest auxiliar."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "Acabar una còpia, un moviment o una supressió interromputs",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "Quan està activat, Open Samandarin registra una còpia, un moviment o una supressió interromputs i pot oferir acabar la còpia o el moviment. Una supressió interrompuda es registra i no s’acaba automàticament."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "Plantilles de nom per a Crea un directori",
+      "createDirectoryCanFillTheNewNameFrom": "Crea un directori pot omplir el nom nou des d’una plantilla, incloent-hi la data, l’hora i els noms dels plafons, i mostrar una vista prèvia en directe.",
+      "theHistoryStoresTheTemplateSoThe": "L’historial desa la plantilla, de manera que es pot reutilitzar el mateix patró."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "Recuperació quan un fitxer està blocat durant una operació",
+      "whenCopyOverwriteOrDeleteCannotContinue": "Quan Copia, Sobreescriu o Suprimeix no pot continuar perquè un altre procés reté el fitxer, Open Samandarin pot identificar aquest procés.",
+      "itCanOfferToCloseThatProcessAnd": "Pot oferir tancar el procés i tornar a provar l’operació."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "Canvia la unitat i la barra d’unitats poden enumerar les distribucions WSL instal·lades i obrir-les com a \\\\wsl.localhost\\<distribution>.",
+      "theListStaysOffUntilItIsEnabled": "La llista resta desactivada fins que s’activa."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "Personalitzeu un espai de treball de dos plafons que s'adapta a les pantalles i a les pestanyes, les metadades, les eines i les finestres independents.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "Adapteu un espai de dos plafons que s’ajusta a les pantalles, les pestanyes, els grups de pestanyes, Branch View, les metadades i les finestres independents.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "Feu servir cada costat del plafó en una finestra completa separada.",
       "detachAnIndividualTabFromItsContextMenu": "Separeu una pestanya individual des del menú contextual o arrossegant-la fora de la finestra principal, conserveu-la entre sessions i torneu-la a acoblar a qualsevol dels dos costats.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "Les pestanyes es poden bloquejar per protegir-ne la ubicació i separar en finestres independents.",
       "tabbedPanelBar": "Barra de plafons amb pestanyes",
       "tabbedPanelsConfiguration": "Configuració dels plafons amb pestanyes",
-      "multipleTabsInSamandarinPanels": "Diverses pestanyes als plafons de Samandarin"
+      "multipleTabsInSamandarinPanels": "Diverses pestanyes als plafons de Samandarin",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "Una pestanya d’espai de treball de projecte manté una arrel fixa, limita la navegació a aquest arbre i mostra una marca de maletí.",
+      "tabsCanBeGatheredIntoPersistentGroups": "Les pestanyes es poden aplegar en grups persistents, arrossegar entre grups i blocar, de manera que les pestanyes noves del grup heretin l’espai de treball."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "Trieu si els plafons i les pestanyes comparteixen l'historial de carpetes o el mantenen per separat.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "L'historial de carpetes endavant i endarrere, incloses les ubicacions de connectors i d'extensions, es pot restaurar després de reiniciar.",
-      "sharedAndSeparatePanelHistorySettings": "Paràmetres d'historial de plafó compartit i separat"
+      "sharedAndSeparatePanelHistorySettings": "Paràmetres d'historial de plafó compartit i separat",
+      "workingDirectoryHistoryNamesTheTabIt": "L’historial de directoris de treball indica la pestanya d’origen i la pot tornar a obrir."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "Compatibilitat completa amb l'esquema de colors del mode fosc a l'aplicació principal, els diàlegs, els visors i els connectors participants.",
-      "samandarinWindowsDarkModeColorScheme": "Esquema de colors del mode fosc de Windows de Samandarin"
+      "samandarinWindowsDarkModeColorScheme": "Esquema de colors del mode fosc de Windows de Samandarin",
+      "darkModeUsesItsOwnToolbarAndPanel": "El mode fosc fa servir icones pròpies de la barra d’eines i dels plafons."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "Representació més nítida de la interfície a les pantalles de Windows amb DPI alt i DPI mixt.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "Vegeu un resum compacte d'un fitxer o d'un directori.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "Els tipus de fitxer coneguts inclouen metadades útils, com les dimensions i la profunditat de color d'una imatge o la durada i l'autor d'un àudio.",
       "panelItemInfoTooltipWithFileDetails": "Indicador d'informació de l'element del plafó amb detalls del fitxer",
-      "panelItemInfoTooltipWithMediaDetails": "Indicador d'informació de l'element del plafó amb detalls multimèdia"
+      "panelItemInfoTooltipWithMediaDetails": "Indicador d'informació de l'element del plafó amb detalls multimèdia",
+      "imageFilesCanShowAThumbnailInThe": "Els fitxers d’imatge poden mostrar una miniatura a la informació sobre eines."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "Seleccioneu perfils de Windows Terminal descoberts dinàmicament o configureu un intèrpret d'ordres i una línia d'ordres personalitzats.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "Finestres de resultats ordenables",
       "sortFindResultsRegistrySearchResultsAndBatch": "Ordeneu els resultats de Cerca, de la cerca al Registre i les previsualitzacions del canvi de nom per lots en qualsevol direcció fent clic a la capçalera d'una columna.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Opcionalment, mescleu fitxers amb directoris o claus del registre amb valors mentre ordeneu."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Opcionalment, mescleu fitxers amb directoris o claus del registre amb valors mentre ordeneu.",
+      "nameSortingRespectsUnicodeCharacters": "L’ordenació de noms respecta els caràcters Unicode.",
+      "registrySearchCanBeStoppedAndKeeps": "La cerca al Registre es pot aturar amb Atura, Esc o en tancar la finestra, i els resultats recollits fins aleshores continuen disponibles."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "Recorreu tots els fitxers sota una carpeta de disc en un sol plafó, de manera recursiva.",
+      "bundledPlugInViewersOpenFilesFromThat": "Els visualitzadors dels connectors inclosos obren fitxers d’aquesta llista."
+    },
+    "panelIcons": {
+      "panelIcons": "Icones dels plafons",
+      "fileIconsMatchWindowsExplorerAndIco": "Les icones de fitxer coincideixen amb l’Explorador de Windows, i les imatges ICO es poden mostrar com a miniatures."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "Els descodificadors nadius cobreixen formats que el Windows Imaging Component no garanteix, inclosos TGA, PCX, Netpbm, SVG, DDS/DX10, XCF, PDN, 3DM, DWG, WMF/EMF i previsualitzacions incrustades en EPS, AI, PDF i MOV.",
       "stlFilesCanUseTheInstalledExplorer3d": "Els fitxers STL poden fer servir el controlador de previsualització 3D de Windows Explorer instal·lat per girar i ampliar de manera interactiva.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "Els plafons ofereixen miniatures STL, CDR, de carpeta, WebP, SVG i altres de compatibles. Vegeu els",
-      "formatSupportDetails": "detalls de compatibilitat de formats"
+      "formatSupportDetails": "detalls de compatibilitat de formats",
+      "cameraRawFilesExposeExifAndDng": "Els fitxers RAW de càmera exposen EXIF, i les imatges DNG es poden descodificar a resolució completa.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "Les miniatures de carpeta poden mostrar la primera i l’última imatge de la carpeta."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "Creeu extensions persistents basades en un manifest, amb ordres, menús contextuals, visors, sistemes de fitxers de plafó, UI nadiua, paràmetres, localització, icones i una barra d'extensions dedicada.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "Els entorns d'execució JavaScript, Python, PowerShell, PHP i Lua exposen una superfície de capacitats compartida.",
-      "exploreSalamatrix": "Exploreu Salamatrix"
+      "exploreSalamatrix": "Exploreu Salamatrix",
+      "aLocalAiProviderCanUseOllamaOrAn": "Un proveïdor d’IA local pot fer servir Ollama o un extrem compatible amb OpenAI, i un entorn Llama local opcional es pot instal·lar a part."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "Explorador de processos, Monitor de maquinari i Visor d'esdeveniments",
       "processExplorerListsRunningProcessesWithCpuMemory": "L'Explorador de processos llista els processos en execució amb accions de CPU, memòria, usuari, finalització, ubicació de l'executable i propietats.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "El Monitor de maquinari presenta CPU, GPU, memòria, placa base, xarxa, emmagatzematge, sensors, informació SMART/NVMe, utilització i accions de l'Administrador de dispositius.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "El Visor d'esdeveniments recorre els registres de Windows amb propietats d'esdeveniment localitzades i detalls XML."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "El Visor d'esdeveniments recorre els registres de Windows amb propietats d'esdeveniment localitzades i detalls XML.",
+      "windowsScreensaversListsInstalledScreenSavers": "Estalvis de pantalla de Windows enumera els estalvis instal·lats i els pot previsualitzar o configurar.",
+      "windowsFontsListsInstalledFontsAndCan": "Tipus de lletra de Windows enumera els tipus instal·lats i pot instal·lar o treure tipus d’usuari.",
+      "networkScannerListsLocalSubnetsAndThe": "Escàner de xarxa enumera les subxarxes locals i els dispositius que descobreix."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "Catàleg de connectors i d'extensions",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "Descobriu, instal·leu i actualitzeu connectors nadius, entorns d'execució i extensions juntament amb les dependències declarades.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "Les entrades del catàleg poden aportar icones i informació sobre les capacitats."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "Extensions de flux de treball",
+      "sameFilesFindsDuplicateFilesInOne": "Fitxers iguals troba fitxers duplicats en un arbre de carpetes o fitxers coincidents als dos plafons, i pot suprimir les còpies de més. Compara el contingut amb SHA-256 o SHA-512.",
+      "shareLinkUploadsOneSelectedFileAnd": "Enllaç de compartició penja un fitxer seleccionat i copia l’enllaç retornat.",
+      "deliveryPackageChecksAFolderAgainstA": "Paquet de lliurament comprova una carpeta segons una especificació, després la copia i verifica el resultat.",
+      "folderPlanPreviewsMovesFromTheActive": "Pla de carpeta previsualitza els moviments del plafó actiu a l’altre i aplica el pla després de la revisió.",
+      "fileLockInspectorFindsProcessesThatLock": "Inspector de bloquejos de fitxers troba els processos que bloquen un fitxer seleccionat i els pot acabar.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Git Worktree Navigator recorre els arbres de treball i els pot obrir, crear, treure i confirmar canvis.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "El constructor de menús d’extensió crea i edita de manera interactiva extensions guiades per menú."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "Altres connectors inclosos",
+      "sftpScpConnectsToRemoteServersWith": "SFTP/SCP es connecta a servidors remots amb contrasenya, clau privada o keyboard-interactive, comprova known hosts i admet la represa, l’edició remota, el canvi de permisos i la reconnexió amb una contrasenya desada.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Hyper-V recorre màquines virtuals i pot crear, connectar i desconnectar discos VHD i VHDX.",
+      "windowsServiceExplorerListsServicesAndCan": "Explorador de serveis de Windows enumera els serveis i els pot registrar, iniciar, aturar i suprimir.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Windows Portable Devices recorre els dispositius connectats. Les operacions de fitxers d’aquest connector encara no estan acabades."
+    },
+    "jsonViewers": {
+      "jsonViewers": "Visualitzadors JSON",
+      "aNetJsonViewerShowsASearchableTree": "Un visualitzador JSON de .NET mostra un arbre on es pot cercar.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "També s’hi inclou un visualitzador JSON de Node.js."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Moveu configuracions de manera segura entre instal·lacions i enteneu el model de confiança i de capacitats dels components instal·lats.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Moveu configuracions amb seguretat entre instal·lacions, manteniu separats els perfils amb nom i enteneu el model de confiança dels components instal·lats.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "Deseu la configuració en fitxers en lloc del Registre i feu servir una instal·lació portable sense entrades al Registre.",
       "portableConfigurationStorageSettings": "Paràmetres d'emmagatzematge de la configuració portable"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "Feu servir el diàleg de benvinguda per triar l'emmagatzematge de la configuració.",
       "importExportAndRestoreConfigurationsWithAGuided": "Importeu, exporteu i restaureu configuracions amb un assistent guiat i trieu la ubicació de destinació.",
-      "configurationManagementAndRestoreWizard": "Gestió de la configuració i assistent de restauració"
+      "configurationManagementAndRestoreWizard": "Gestió de la configuració i assistent de restauració",
+      "theConfigurationIsSavedAutomaticallyAndThe": "La configuració es desa automàticament i es pot recuperar, i la mida de la finestra principal es conserva després de la suspensió."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "Feu servir el flux de treball de localització assistit per IA per mantenir les traduccions de l'aplicació i dels connectors amb fitxers candidats que es poden revisar.",
       "translationScriptsArePartiallyDerivedFromThe": "Els guions de traducció deriven parcialment de",
       "forkBy": ", bifurcació de",
-      "samandarinTranslationConfiguration": "Configuració de traducció de Samandarin"
+      "samandarinTranslationConfiguration": "Configuració de traducció de Samandarin",
+      "theApplicationShipsTheLanguagesShownInThe": "L’aplicació inclou les llengües que es mostren a la comparació de versions, amb una interfície d’esquerra a dreta per a l’àrab i l’hebreu."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "Instal·lació de connectors de confiança",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "Tots els fitxers binaris distribuïts, inclòs l'instal·lador, estan signats digitalment.",
       "digitallySignedSamandarinBinary": "Binari de Samandarin signat digitalment"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "Perfils de configuració amb nom",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "Gestiona els perfils manté separades les configuracions amb nom.",
+      "oneProfileIsActiveAtATimeAnd": "Hi ha un perfil actiu cada vegada i el seu catàleg continua disponible després de reiniciar."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "Associacions de fitxers unificades",
+      "viewersEditorsAndArchiveHandlersShareOne": "Els visualitzadors, els editors i els gestors d’arxius comparteixen una configuració d’associacions de fitxers."
     }
   }
 }

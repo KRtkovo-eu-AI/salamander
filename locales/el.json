@@ -107,6 +107,7 @@
     "releaseInformation": "Πληροφορίες κυκλοφορίας",
     "released": "Κυκλοφορία",
     "november2026": "Νοέμβριος 2026",
+    "december2026": "Δεκέμβριος 2026",
     "unreleased": "Ακυκλοφόρητο",
     "june2019": "Ιούνιος 2019",
     "september2010": "Σεπτέμβριος 2010",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "Μαζική αντιγραφή σε όλους τους επιλεγμένους φακέλους προορισμού (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "Διαδοχική ή με επίγνωση αποθήκευσης λειτουργία μεταφοράς για αντιγραφή και μετακίνηση",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "Κυλιόμενη παράλληλη αντιγραφή αρχείων με ρυθμιζόμενα όρια παράλληλων αρχείων για SSD και NVMe",
+    "blockCloningForSameVolumeCopiesRefs": "Κλωνοποίηση μπλοκ για αντιγραφή στον ίδιο τόμο (ReFS)",
     "integratedViewers": "Ενσωματωμένα προγράμματα προβολής",
     "internalViewerTextHexBinary": "Εσωτερικό πρόγραμμα προβολής: κείμενο / HEX (δυαδικό)",
     "internalViewerUnicodeEncodings": "Εσωτερικό πρόγραμμα προβολής: κωδικοποιήσεις Unicode",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "Εγγενείς αποκωδικοποιητές PictView για μορφές που δεν καλύπτουν οι εγκατεστημένοι κωδικοποιητές WIC",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "Διαδραστική προεπισκόπηση STL μέσω εγκατεστημένου χειριστή προεπισκόπησης 3D του Windows Explorer",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "Μικρογραφίες STL, CDR και φακέλων με ένδειξη φόρτωσης στη γραμμή καταλόγου",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: EXIF RAW φωτογραφικής μηχανής και εικόνες DNG σε πλήρη ανάλυση",
     "multimediaViewer": "Πρόγραμμα προβολής πολυμέσων:",
     "audioAndVideoFormats": "Μορφές ήχου και βίντεο",
     "audioFormatsOnly": "Μόνο μορφές ήχου",
@@ -186,6 +189,7 @@
     "basicCommands": "Βασικές εντολές",
     "renameViewEditCopyMoveDelete": "Μετονομασία, Προβολή, Επεξεργασία, Αντιγραφή, Μετακίνηση, Διαγραφή",
     "createDirectory": "Δημιουργία φακέλου",
+    "createDirectoryNameTemplatesWithALivePreview": "Πρότυπα ονόματος για τη Δημιουργία φακέλου με ζωντανή προεπισκόπηση",
     "hotPathsCount": "Πλήθος γρήγορων διαδρομών",
     "compareDirectories": "Σύγκριση φακέλων",
     "byContent": "Κατά περιεχόμενο",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "Πίνακας εξερεύνησης διεργασιών: λίστα διεργασιών, τερματισμός δέντρου διεργασιών, θέση αρχείου και ιδιότητες",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "Πίνακας παρακολούθησης υλικού: υλικό, αισθητήρες, χρήση και ενέργειες της Διαχείρισης Συσκευών",
     "windowsEventViewerPanelWithEventPropertiesAnd": "Πίνακας προβολής συμβάντων των Windows με ιδιότητες συμβάντος και λεπτομέρειες XML",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "Ίδια αρχεία: εύρεση διπλότυπων ή όμοιων αρχείων και διαγραφή των επιπλέον αντιγράφων",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Προφυλάξεις οθόνης των Windows: λίστα, προεπισκόπηση και ρύθμιση των εγκατεστημένων",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Γραμματοσειρές των Windows: λίστα των εγκατεστημένων και εγκατάσταση ή κατάργηση γραμματοσειρών του χρήστη",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "Σαρωτής δικτύου: τοπικά υποδίκτυα και εντοπισμός συσκευών",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "Σύνδεσμος κοινής χρήσης: αποστολή ενός αρχείου και αντιγραφή του συνδέσμου που επιστρέφεται",
+    "deliveryPackageCheckAFolderAgainstASpecification": "Πακέτο παράδοσης: έλεγχος φακέλου σύμφωνα με προδιαγραφή και κατόπιν αντιγραφή και επαλήθευση",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "Σχέδιο φακέλου: προεπισκόπηση και εφαρμογή μετακινήσεων στον άλλο πίνακα",
     "iconsThumbnails": "Εικονίδια και μικρογραφίες",
     "readingIconsInSeparateThread": "Ανάγνωση εικονιδίων σε ξεχωριστό νήμα",
     "readingThumbnailsInSeparateThread": "Ανάγνωση μικρογραφιών σε ξεχωριστό νήμα",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "Πρόσθετες γραμμές προόδου: ταυτόχρονες μεταφορές αρχείων",
     "optionsSkipAllOverwriteAll": "Επιλογές: Παράλειψη [όλων], Αντικατάσταση [όλων]",
     "robustErrorStatesHandlingRetryOption": "Στιβαρός χειρισμός καταστάσεων σφάλματος και επιλογή επανάληψης",
+    "administratorAccessForProtectedLocalFileOperations": "Πρόσβαση διαχειριστή για προστατευμένες τοπικές λειτουργίες αρχείων",
+    "offerToFinishInterruptedCopyMoveAndDelete": "Πρόταση ολοκλήρωσης διακοπείσας αντιγραφής, μετακίνησης και διαγραφής",
     "userInterface": "Περιβάλλον χρήστη",
     "dragAndDropFromToDisks": "Μεταφορά και απόθεση από και προς δίσκους",
     "dragAndDropFromToArchives": "Μεταφορά και απόθεση από και προς συμπιεσμένα αρχεία",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "Εντολή μεγέθυνσης για μεγιστοποίηση πίνακα",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "Πίνακες με καρτέλες, συμπεριλαμβανομένης κύλισης καρτελών με τον τροχό και εναλλαγής με το δεξί κουμπί",
     "detachableTabsInIndependentWindowsSimpleWindow": "Αποσπώμενες καρτέλες σε ανεξάρτητα παράθυρα (απλό παράθυρο)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "Καρτέλες χώρου εργασίας έργου με σταθερή ρίζα και περιορισμένη πλοήγηση",
+    "persistentDraggableTabGroups": "Μόνιμες, συρόμενες ομάδες καρτελών",
     "dockedOrFloatingTreeViewForTheActive": "Αγκυρωμένη ή αιωρούμενη προβολή δέντρου για τον ενεργό πίνακα δίσκου",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: αναδρομική περιήγηση στα αρχεία κάτω από έναν φάκελο, μαζί με τις προβολές των παρεχόμενων προσθέτων",
     "windowsExplorerColumnsInDetailedView": "Στήλες του Windows Explorer στη λεπτομερή προβολή",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "Συμβουλές πληροφοριών στοιχείου πίνακα με μεταδεδομένα τύπου αρχείου",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "Συμβουλές πληροφοριών στοιχείου πίνακα με μεταδεδομένα τύπου αρχείου και μια μικρογραφία",
     "lockUnlockTabAndItsPanelKeepThe": "Κλείδωμα ή ξεκλείδωμα καρτέλας και του πίνακά της (η θέση καρτέλας και πίνακα μένει αμετάβλητη)",
     "find": "Εύρεση",
     "findFilesAndDirectories": "Εύρεση αρχείων και φακέλων",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "Υποστήριξη διαγραφής στον Κάδο Ανακύκλωσης",
     "supportForUncPathsServerShare": "Υποστήριξη διαδρομών UNC (\\\\server\\share)",
     "volumesMountedInNtfsFolders": "Τόμοι προσαρτημένοι σε φακέλους NTFS",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "Διανομές του Windows Subsystem for Linux στην Αλλαγή μονάδας και στη γραμμή μονάδων",
     "filesAndDirectoriesChangesDetection": "Εντοπισμός αλλαγών αρχείων και φακέλων",
     "environmentVariablesChangeDetection": "Εντοπισμός αλλαγών μεταβλητών περιβάλλοντος",
     "changeOfFileAssociationsDetection": "Εντοπισμός αλλαγής συσχετίσεων αρχείων",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "Ιστορικό δημιουργίας φακέλου",
     "privacyOptionsToClearHistories": "Επιλογές απορρήτου για εκκαθάριση ιστορικών",
     "sharedOrSeparateHistoryForThePanelsAnd": "Κοινό ή ξεχωριστό ιστορικό για τους πίνακες και τις καρτέλες",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "Το ιστορικό καταλόγων εργασίας αναφέρει την καρτέλα προέλευσης και μπορεί να την ξανανοίξει",
     "persistentFolderHistoryListForwardAndBackwardAfter": "Μόνιμο ιστορικό φακέλων (εμπρός και πίσω μετά την επανεκκίνηση)",
     "keepPanelLocationAfterRestartEvenForPlugins": "Διατήρηση της θέσης πίνακα μετά την επανεκκίνηση, ακόμη και για πρόσθετα και επεκτάσεις",
     "security": "Ασφάλεια",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "Πλήθος επιβεβαιώσεων που μπορούν να αποκρυφθούν",
     "importExportConfiguration": "Εισαγωγή / εξαγωγή ρυθμίσεων",
     "configurationManagerAndRestoreWizard": "Διαχείριση ρυθμίσεων και οδηγός επαναφοράς",
+    "isolatedNamedConfigurationProfiles": "Απομονωμένα ονομασμένα προφίλ ρυθμίσεων",
     "languageTranslations": "Μεταφράσεις γλωσσών",
     "english": "Αγγλικά",
     "arabicLtrUi": "Αραβικά (LTR UI)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Πλοήγηση δέντρων εργασίας Git",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Φάκελοι δίσκου που περιέχουν αποθετήρια Git και δέντρα εργασίας.",
     "extensionMenuBuilder": "Πρόγραμμα δημιουργίας μενού επέκτασης",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Διαδραστική δημιουργία και επεξεργασία επεκτάσεων Salamatrix που βασίζονται σε μενού."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Διαδραστική δημιουργία και επεξεργασία επεκτάσεων Salamatrix που βασίζονται σε μενού.",
+    "sameFiles": "Ίδια αρχεία",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "Ένας φάκελος ή δύο πίνακες· βρίσκει διπλότυπα ή όμοια αρχεία και μπορεί να διαγράψει τα επιπλέον αντίγραφα.",
+    "windowsScreensavers": "Προφυλάξεις οθόνης των Windows",
+    "installedWindowsScreenSaversPreviewAndSettings": "Εγκατεστημένες προφυλάξεις οθόνης των Windows· προεπισκόπηση και ρυθμίσεις.",
+    "windowsFonts": "Γραμματοσειρές των Windows",
+    "installedFontsInstallAndRemoveFontsForThe": "Εγκατεστημένες γραμματοσειρές· εγκατάσταση και κατάργηση γραμματοσειρών για τον τρέχοντα χρήστη.",
+    "networkScanner": "Σαρωτής δικτύου",
+    "localIpv4SubnetsAndDiscoveredDevices": "Τοπικά υποδίκτυα IPv4 και συσκευές που εντοπίστηκαν.",
+    "shareLink": "Σύνδεσμος κοινής χρήσης",
+    "oneSelectedFileUploadedToAConfiguredHttps": "Ένα επιλεγμένο αρχείο, που αποστέλλεται σε ρυθμισμένη υπηρεσία HTTPS.",
+    "deliveryPackage": "Πακέτο παράδοσης",
+    "aFolderCheckedAgainstASpecificationThenCopied": "Ένας φάκελος που ελέγχεται σύμφωνα με προδιαγραφή και κατόπιν αντιγράφεται και επαληθεύεται.",
+    "folderPlan": "Σχέδιο φακέλου",
+    "movesFromTheActivePanelIntoTheOtherPanel": "Μετακινήσεις από τον ενεργό πίνακα στον άλλο, που εξετάζονται πριν εκτελεστούν."
   },
   "consent": {
     "title": "Ρυθμίσεις απορρήτου",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "Διαχείριση αρχείων | Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Λειτουργίες αρχείων, διαδρομές, συμπιεσμένα αρχεία, προσαρτημένοι τόμοι και βελτιώσεις παραγωγικότητας στο Samandarin 0.15.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Ενέργειες αρχείων, διαδρομές, αρχειοθήκες, προσαρτημένοι τόμοι και βελτιώσεις παραγωγικότητας στο Open Samandarin.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "Διεπαφή και πίνακες | Open Samandarin"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Πίνακες, καρτέλες, εμφάνιση, μεταδεδομένα, αναζήτηση και ενσωμάτωση με τα Windows στο Samandarin 0.15.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Πίνακες, καρτέλες, εμφάνιση, μεταδεδομένα, αναζήτηση και ενσωμάτωση με τα Windows στο Open Samandarin.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "Προγράμματα προβολής και επεκτάσεις | Open Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Ενσωματωμένα προγράμματα προβολής, PictView, επεκτάσεις Salamatrix και εργαλεία προγραμματιστή στο Samandarin 0.15.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Ενσωματωμένοι προβολείς, PictView, επεκτάσεις Salamatrix και εργαλεία προγραμματιστών στο Open Samandarin.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "Ρυθμίσεις και ασφάλεια | Open Samandarin"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Φορητές ρυθμίσεις, τοπική προσαρμογή, υπογραφή και αξιόπιστη εγκατάσταση πακέτων στο Samandarin 0.15.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Φορητή ρύθμιση, τοπική προσαρμογή, υπογραφή και αξιόπιστη εγκατάσταση πακέτων στο Open Samandarin.",
     "compare": {
       "compareOpenSamandarinVersions": "Σύγκριση εκδόσεων του Open Samandarin"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Έτοιμο για Windows 11",
     "includedFeaturesOverview": "Επισκόπηση συμπεριλαμβανόμενων δυνατοτήτων",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Το Open Samandarin συνδυάζει σύγχρονες λειτουργίες αρχείων, ευέλικτους πίνακες, ενσωματωμένα προγράμματα προβολής, επεκτασιμότητα και ισχυρότερο μοντέλο εμπιστοσύνης ρυθμίσεων και πακέτων.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Διαδρομές, χρονοπρογραμματισμός αντιγραφής και μετακίνησης, συμπιεσμένα αρχεία, προσαρτημένοι τόμοι, κατάλογοι, αυτόματη συμπλήρωση και ασφαλέστερη διαγραφή.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Διαδρομές, προγραμματισμός αντιγραφής και μετακίνησης, αρχειοθήκες, πρόσβαση διαχειριστή, θέσεις WSL, προσαρτημένοι τόμοι, κατάλογοι, συμπλήρωση διαδρομών και ασφαλέστερη διαγραφή.",
     "exploreFileManagement": "Εξερευνήστε τη διαχείριση αρχείων",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Καρτέλες, αποσπασμένα παράθυρα, ιστορικά, εμφάνιση, μεταδεδομένα, αποτελέσματα αναζήτησης, εικονίδια και ενσωμάτωση κελύφους.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Καρτέλες, ομάδες καρτελών, Branch View, αποσπασμένα παράθυρα, ιστορικά, εμφάνιση, μεταδεδομένα, αναζήτηση και ενσωμάτωση κελύφους.",
     "exploreInterfaceAndPanels": "Εξερευνήστε τη διεπαφή και τους πίνακες",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Εσωτερικά προγράμματα προβολής καθώς και Prism, WebView2 και PictView, μαζί με εργαλεία Salamatrix και πίνακες συστήματος.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Προβολείς Internal, Prism, WebView2 και PictView, εργαλεία Salamatrix, πίνακες συστήματος και πρόσθετα για απομακρυσμένα συστήματα και συσκευές.",
     "exploreViewersAndExtensions": "Εξερευνήστε τα προγράμματα προβολής και τις επεκτάσεις",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Φορητές ρυθμίσεις, διαχείριση ρυθμίσεων, μεταφράσεις, υπογεγραμμένα δυαδικά αρχεία και αξιόπιστη εγκατάσταση.",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Φορητές ρυθμίσεις, ονοματισμένα προφίλ, μεταφράσεις, υπογεγραμμένα δυαδικά αρχεία και αξιόπιστη εγκατάσταση.",
     "exploreConfigurationAndSecurity": "Εξερευνήστε τις ρυθμίσεις και την ασφάλεια",
     "unicodeAndLongPathsSupport": "Υποστήριξη Unicode και μεγάλων διαδρομών",
     "internalViewer": "Εσωτερικό πρόγραμμα προβολής",
@@ -750,10 +783,18 @@
     "orLater": "ή νεότερη.",
     "someIndividual": "Ορισμένα μεμονωμένα",
     "filesAndLibraries": "αρχεία και βιβλιοθήκες",
-    "useDifferentButCompatibleLicenses": "χρησιμοποιούν διαφορετικές αλλά συμβατές άδειες."
+    "useDifferentButCompatibleLicenses": "χρησιμοποιούν διαφορετικές αλλά συμβατές άδειες.",
+    "administratorAccess": "Πρόσβαση διαχειριστή",
+    "finishInterruptedOperations": "Ολοκλήρωση ενεργειών που διακόπηκαν",
+    "directoryNameTemplates": "Πρότυπα ονόματος για τη Δημιουργία καταλόγου",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "Ονοματισμένα προφίλ ρύθμισης",
+    "workflowExtensions": "Επεκτάσεις ροής εργασίας",
+    "additionalBundledPlugIns": "Άλλα συνοδευτικά πρόσθετα"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Εργαστείτε αποδοτικά με σύγχρονες διαδρομές των Windows, πολλές συσκευές αποθήκευσης, συμπιεσμένα αρχεία, καταλόγους και ασφαλέστερα παράθυρα λειτουργιών αρχείων.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Εργαστείτε αποδοτικά με σύγχρονες διαδρομές των Windows, πολλούς χώρους αποθήκευσης, αρχειοθήκες, καταλόγους, πρόσβαση διαχειριστή και ασφαλέστερα παράθυρα ενεργειών.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "Εργαστείτε με αρχεία και φακέλους των οποίων τα ονόματα χρησιμοποιούν χαρακτήρες από διαφορετικές γλώσσες, emoji και άλλα σύμβολα Unicode.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "Όταν οι μεγάλες διαδρομές των Windows είναι ενεργές, οι τοπικές διαδρομές και οι διαδρομές UNC μπορούν να υπερβούν το παραδοσιακό",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": "διακλάδωση, πηγαίος κώδικας (συντάκτης",
       "refinedForOpenSamandarin": ") και βελτιωμένος για το Open Samandarin.",
       "unicodeFileAndFolderNamesInASamandarin": "Ονόματα αρχείων και φακέλων Unicode σε πίνακα του Samandarin",
-      "longPathDisplayedInSamandarin": "Μεγάλη διαδρομή που εμφανίζεται στο Samandarin"
+      "longPathDisplayedInSamandarin": "Μεγάλη διαδρομή που εμφανίζεται στο Samandarin",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "Οι ροές ZIP, 7-Zip και RAR, το Checksum, το File Comparator και οι διαχειριζόμενοι προβολείς δέχονται επίσης ονόματα Unicode και μεγάλες διαδρομές."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "Ταυτόχρονη αντιγραφή και μετακίνηση με επίγνωση αποθήκευσης",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "Η αντιγραφή και η μετακίνηση μπορούν να εκτελούνται ταυτόχρονα όταν χρησιμοποιούν ανεξάρτητες συσκευές αποθήκευσης, ενώ οι λειτουργίες που θα ανταγωνίζονταν την ίδια αποθήκευση εκτελούνται διαδοχικά.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "Επιλέξτε διαδοχικό χρονοπρογραμματισμό ή χρονοπρογραμματισμό με επίγνωση αποθήκευσης και ρυθμίστε όρια παράλληλων αρχείων για αποθήκευση SSD και NVMe.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "Το παράθυρο προόδου λειτουργίας αρχείων παρουσιάζει μαζί πολλές ενεργές μεταφορές και διατηρεί τα στοιχεία ελέγχου παύσης, συνέχισης, χειρισμού σφαλμάτων και ουράς."
+      "theFileOperationProgressWindowPresentsMultipleActive": "Το παράθυρο προόδου λειτουργίας αρχείων παρουσιάζει μαζί πολλές ενεργές μεταφορές και διατηρεί τα στοιχεία ελέγχου παύσης, συνέχισης, χειρισμού σφαλμάτων και ουράς.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "Τα αντίγραφα στον ίδιο τόμο μπορούν να κλωνοποιούν μπλοκ σε τόμους ReFS που το υποστηρίζουν, αντί να ξαναγράφουν τα δεδομένα του αρχείου."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "Μετακινήστε δεδομένα απευθείας μεταξύ συστημάτων αρχείων προσθέτων και συμπιεσμένων αρχείων, για παράδειγμα μεταξύ FTP και ενός συμπιεσμένου αρχείου, δύο διακομιστών FTP ή δύο διαφορετικών συμπιεσμένων αρχείων.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "Άνοιγμα συμπιεσμένων αρχείων κατά περιεχόμενο",
       "toProbeTheSelectedFileAndOpenSupported": "για να εξετάσετε το επιλεγμένο αρχείο και να ανοίξετε υποστηριζόμενο περιεχόμενο συμπιεσμένου αρχείου ακόμη και όταν η επέκταση λείπει ή είναι εσφαλμένη.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "Περιηγηθείτε σε αυτοεξαγόμενα συμπιεσμένα αρχεία και σε αρχεία Office ή OpenDocument που βασίζονται σε πακέτο, χωρίς να αλλάξει η συνηθισμένη συμπεριφορά του Enter και του διπλού κλικ."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "Περιηγηθείτε σε αυτοεξαγόμενα συμπιεσμένα αρχεία και σε αρχεία Office ή OpenDocument που βασίζονται σε πακέτο, χωρίς να αλλάξει η συνηθισμένη συμπεριφορά του Enter και του διπλού κλικ.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "Το συνοδευτικό πρόσθετο 7-Zip 26.x περιηγείται σε πρόσθετες μορφές αρχειοθηκών, πακέτων, ειδώλων δίσκου και ειδώλων συστήματος αρχείων."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "Δημιουργήστε και περιηγηθείτε σε καταλόγους DiskDir συμβατούς με το Total Commander, με ονόματα αρχείων, μεγέθη και χρονικές σημάνσεις, χωρίς αποθήκευση του περιεχομένου των αρχείων.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "Εμφανίστε έναν πίνακα επιλεγμένων ονομάτων αρχείων πριν από τη διαγραφή, ώστε οι μεγάλες επιλογές να μπορούν να ελεγχθούν.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "Εκτεταμένη επιβεβαίωση διαγραφής με επιλεγμένα ονόματα αρχείων",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "Εκτεταμένη επιβεβαίωση διαγραφής με πολλά επιλεγμένα αρχεία"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "Πρόσβαση διαχειριστή για προστατευμένες τοπικές ενέργειες",
+      "protectedLocalCopyMoveDeleteRenameView": "Η αντιγραφή, η μετακίνηση, η διαγραφή, η μετονομασία, η προβολή, η αναζήτηση και οι ενέργειες ZIP σε προστατευμένα τοπικά αρχεία μπορούν να συνεχιστούν μέσω ενός βραχύβιου βοηθού διαχειριστή, ενώ το ίδιο το Open Samandarin μένει στο κανονικό επίπεδο χρήστη.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "Τα κοινόχρηστα δίκτυα, οι αντιστοιχισμένες μονάδες και η γενική ανύψωση των προσθέτων είναι εκτός αυτού του βοηθού."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "Ολοκλήρωση διακοπείσας αντιγραφής, μετακίνησης και διαγραφής",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "Όταν είναι ενεργό, το Open Samandarin καταγράφει μια διακοπείσα αντιγραφή, μετακίνηση ή διαγραφή και μπορεί να προσφέρει την ολοκλήρωση της αντιγραφής ή της μετακίνησης. Η διακοπείσα διαγραφή καταγράφεται και δεν ολοκληρώνεται αυτόματα."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "Πρότυπα ονόματος για τη Δημιουργία καταλόγου",
+      "createDirectoryCanFillTheNewNameFrom": "Η Δημιουργία καταλόγου μπορεί να συμπληρώσει το νέο όνομα από πρότυπο, συμπεριλαμβανομένης της ημερομηνίας, της ώρας και των ονομάτων των πινάκων, και να δείξει ζωντανή προεπισκόπηση.",
+      "theHistoryStoresTheTemplateSoThe": "Το ιστορικό αποθηκεύει το πρότυπο, ώστε το ίδιο μοτίβο να μπορεί να ξαναχρησιμοποιηθεί."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "Ανάκτηση όταν ένα αρχείο είναι κλειδωμένο κατά τη διάρκεια ενέργειας",
+      "whenCopyOverwriteOrDeleteCannotContinue": "Όταν η Αντιγραφή, η Αντικατάσταση ή η Διαγραφή δεν μπορεί να συνεχιστεί επειδή άλλη διεργασία κρατά το αρχείο, το Open Samandarin μπορεί να εντοπίσει αυτή τη διεργασία.",
+      "itCanOfferToCloseThatProcessAnd": "Μπορεί να προσφέρει να κλείσει τη διεργασία και να ξαναδοκιμάσει την ενέργεια."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "Η Αλλαγή μονάδας και η γραμμή μονάδων μπορούν να απαριθμήσουν τις εγκατεστημένες διανομές WSL και να τις ανοίξουν ως \\\\wsl.localhost\\<distribution>.",
+      "theListStaysOffUntilItIsEnabled": "Η λίστα μένει ανενεργή ώσπου να ενεργοποιηθεί."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "Προσαρμόστε έναν χώρο εργασίας δύο πινάκων που κλιμακώνεται σε οθόνες και προσαρμόζεται σε καρτέλες, μεταδεδομένα, εργαλεία και ανεξάρτητα παράθυρα.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "Προσαρμόστε έναν χώρο δύο πινάκων που ακολουθεί τις οθόνες, τις καρτέλες, τις ομάδες καρτελών, το Branch View, τα μεταδεδομένα και τα ανεξάρτητα παράθυρα.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "Χρησιμοποιήστε κάθε πλευρά πίνακα σε ξεχωριστό πλήρες παράθυρο.",
       "detachAnIndividualTabFromItsContextMenu": "Αποσπάστε μια καρτέλα από το μενού περιβάλλοντος ή σύροντάς την έξω από το κύριο παράθυρο, διατηρήστε την μεταξύ συνεδριών και προσαρτήστε την ξανά σε οποιαδήποτε πλευρά.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "Οι καρτέλες μπορούν να κλειδωθούν για να προστατευτεί η θέση τους και να αποσπαστούν σε ανεξάρτητα παράθυρα.",
       "tabbedPanelBar": "Γραμμή καρτελών πίνακα",
       "tabbedPanelsConfiguration": "Ρύθμιση πινάκων με καρτέλες",
-      "multipleTabsInSamandarinPanels": "Πολλές καρτέλες σε πίνακες του Samandarin"
+      "multipleTabsInSamandarinPanels": "Πολλές καρτέλες σε πίνακες του Samandarin",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "Μια καρτέλα χώρου εργασίας έργου κρατά σταθερή ρίζα, περιορίζει τη μετακίνηση σε αυτό το δέντρο και δείχνει σήμα χαρτοφύλακα.",
+      "tabsCanBeGatheredIntoPersistentGroups": "Οι καρτέλες μπορούν να συγκεντρωθούν σε μόνιμες ομάδες, να συρθούν ανάμεσα σε ομάδες και να κλειδωθούν, ώστε οι νέες καρτέλες της ομάδας να κληρονομούν τον χώρο εργασίας."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "Επιλέξτε αν οι πίνακες και οι καρτέλες μοιράζονται το ιστορικό φακέλων ή το διατηρούν χωριστά.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "Το ιστορικό φακέλων εμπρός και πίσω, συμπεριλαμβανομένων θέσεων προσθέτων και επεκτάσεων, μπορεί να αποκατασταθεί μετά την επανεκκίνηση.",
-      "sharedAndSeparatePanelHistorySettings": "Ρυθμίσεις κοινού και ξεχωριστού ιστορικού πίνακα"
+      "sharedAndSeparatePanelHistorySettings": "Ρυθμίσεις κοινού και ξεχωριστού ιστορικού πίνακα",
+      "workingDirectoryHistoryNamesTheTabIt": "Το ιστορικό καταλόγων εργασίας ονομάζει την καρτέλα από την οποία προήλθε και μπορεί να την ξανανοίξει."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "Πλήρης υποστήριξη συνδυασμού χρωμάτων σκοτεινής λειτουργίας στην κύρια εφαρμογή, στα παράθυρα διαλόγου, στα προγράμματα προβολής και στα συμμετέχοντα πρόσθετα.",
-      "samandarinWindowsDarkModeColorScheme": "Συνδυασμός χρωμάτων σκοτεινής λειτουργίας των Windows για το Samandarin"
+      "samandarinWindowsDarkModeColorScheme": "Συνδυασμός χρωμάτων σκοτεινής λειτουργίας των Windows για το Samandarin",
+      "darkModeUsesItsOwnToolbarAndPanel": "Η σκοτεινή λειτουργία χρησιμοποιεί δικά της εικονίδια γραμμής εργαλείων και πινάκων."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "Πιο ευκρινής απόδοση της διεπαφής σε οθόνες Windows υψηλού DPI και μεικτού DPI.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "Δείτε μια σύντομη σύνοψη για ένα αρχείο ή έναν φάκελο.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "Οι γνωστοί τύποι αρχείων περιλαμβάνουν χρήσιμα μεταδεδομένα, όπως διαστάσεις εικόνας και βάθος χρώματος ή διάρκεια ήχου και δημιουργό.",
       "panelItemInfoTooltipWithFileDetails": "Συμβουλή πληροφοριών στοιχείου πίνακα με λεπτομέρειες αρχείου",
-      "panelItemInfoTooltipWithMediaDetails": "Συμβουλή πληροφοριών στοιχείου πίνακα με λεπτομέρειες πολυμέσων"
+      "panelItemInfoTooltipWithMediaDetails": "Συμβουλή πληροφοριών στοιχείου πίνακα με λεπτομέρειες πολυμέσων",
+      "imageFilesCanShowAThumbnailInThe": "Τα αρχεία εικόνας μπορούν να δείχνουν μικρογραφία στην επεξήγηση."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "Επιλέξτε προφίλ του Windows Terminal που εντοπίζονται δυναμικά ή ρυθμίστε ένα προσαρμοσμένο κέλυφος και γραμμή εντολών.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "Παράθυρα αποτελεσμάτων με ταξινόμηση",
       "sortFindResultsRegistrySearchResultsAndBatch": "Ταξινομήστε αποτελέσματα Εύρεσης, αναζήτησης μητρώου και προεπισκοπήσεις μαζικής μετονομασίας προς οποιαδήποτε κατεύθυνση κάνοντας κλικ στην κεφαλίδα στήλης.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Αναμείξτε προαιρετικά αρχεία με φακέλους ή κλειδιά μητρώου με τιμές κατά την ταξινόμηση."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Αναμείξτε προαιρετικά αρχεία με φακέλους ή κλειδιά μητρώου με τιμές κατά την ταξινόμηση.",
+      "nameSortingRespectsUnicodeCharacters": "Η ταξινόμηση ονομάτων σέβεται τους χαρακτήρες Unicode.",
+      "registrySearchCanBeStoppedAndKeeps": "Η αναζήτηση στο μητρώο μπορεί να σταματήσει με Διακοπή, Esc ή με κλείσιμο του παραθύρου, και τα αποτελέσματα που έχουν ήδη συγκεντρωθεί μένουν διαθέσιμα."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "Περιηγηθείτε αναδρομικά σε κάθε αρχείο κάτω από έναν φάκελο δίσκου σε έναν πίνακα.",
+      "bundledPlugInViewersOpenFilesFromThat": "Οι προβολείς των συνοδευτικών προσθέτων ανοίγουν αρχεία από αυτή τη λίστα."
+    },
+    "panelIcons": {
+      "panelIcons": "Εικονίδια πινάκων",
+      "fileIconsMatchWindowsExplorerAndIco": "Τα εικονίδια αρχείων ταιριάζουν με την Εξερεύνηση των Windows και οι εικόνες ICO μπορούν να εμφανίζονται ως μικρογραφίες."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "Οι εγγενείς αποκωδικοποιητές καλύπτουν μορφές που δεν εγγυάται το Windows Imaging Component, συμπεριλαμβανομένων των TGA, PCX, Netpbm, SVG, DDS/DX10, XCF, PDN, 3DM, DWG, WMF/EMF και ενσωματωμένων προεπισκοπήσεων σε EPS, AI, PDF και MOV.",
       "stlFilesCanUseTheInstalledExplorer3d": "Τα αρχεία STL μπορούν να χρησιμοποιήσουν τον εγκατεστημένο χειριστή προεπισκόπησης 3D του Windows Explorer για διαδραστική περιστροφή και μεγέθυνση.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "Οι πίνακες παρέχουν μικρογραφίες STL, CDR, φακέλων, WebP, SVG και άλλες υποστηριζόμενες. Δείτε τις",
-      "formatSupportDetails": "λεπτομέρειες υποστήριξης μορφών"
+      "formatSupportDetails": "λεπτομέρειες υποστήριξης μορφών",
+      "cameraRawFilesExposeExifAndDng": "Τα αρχεία RAW κάμερας εκθέτουν EXIF και οι εικόνες DNG μπορούν να αποκωδικοποιηθούν σε πλήρη ανάλυση.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "Οι μικρογραφίες φακέλων μπορούν να δείξουν την πρώτη και την τελευταία εικόνα του φακέλου."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "Δημιουργήστε μόνιμες επεκτάσεις με δήλωση, με εντολές, μενού περιβάλλοντος, προγράμματα προβολής, συστήματα αρχείων πίνακα, εγγενές UI, ρυθμίσεις, τοπική προσαρμογή, εικονίδια και ειδική γραμμή επεκτάσεων.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "Τα περιβάλλοντα εκτέλεσης JavaScript, Python, PowerShell, PHP και Lua εκθέτουν μια κοινή επιφάνεια δυνατοτήτων.",
-      "exploreSalamatrix": "Εξερευνήστε το Salamatrix"
+      "exploreSalamatrix": "Εξερευνήστε το Salamatrix",
+      "aLocalAiProviderCanUseOllamaOrAn": "Ένας τοπικός πάροχος τεχνητής νοημοσύνης μπορεί να χρησιμοποιήσει το Ollama ή ένα τελικό σημείο συμβατό με το OpenAI, και ένα προαιρετικό τοπικό περιβάλλον Llama μπορεί να εγκατασταθεί ξεχωριστά."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "Εξερεύνηση διεργασιών, Παρακολούθηση υλικού και Προβολή συμβάντων",
       "processExplorerListsRunningProcessesWithCpuMemory": "Η Εξερεύνηση διεργασιών εμφανίζει τις εκτελούμενες διεργασίες με ενέργειες επεξεργαστή, μνήμης, χρήστη, τερματισμού, θέσης εκτελέσιμου και ιδιοτήτων.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "Η Παρακολούθηση υλικού παρουσιάζει επεξεργαστή, επεξεργαστή γραφικών, μνήμη, μητρική, δίκτυο, αποθήκευση, αισθητήρες, πληροφορίες SMART/NVMe, χρήση και ενέργειες της Διαχείρισης Συσκευών.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Η Προβολή συμβάντων περιηγείται στα αρχεία καταγραφής των Windows με τοπικά προσαρμοσμένες ιδιότητες συμβάντος και λεπτομέρειες XML."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Η Προβολή συμβάντων περιηγείται στα αρχεία καταγραφής των Windows με τοπικά προσαρμοσμένες ιδιότητες συμβάντος και λεπτομέρειες XML.",
+      "windowsScreensaversListsInstalledScreenSavers": "Οι προφυλάξεις οθόνης των Windows απαριθμούν τις εγκατεστημένες προφυλάξεις και μπορούν να τις προεπισκοπήσουν ή να τις ρυθμίσουν.",
+      "windowsFontsListsInstalledFontsAndCan": "Οι γραμματοσειρές των Windows απαριθμούν τις εγκατεστημένες γραμματοσειρές και μπορούν να εγκαταστήσουν ή να αφαιρέσουν γραμματοσειρές χρήστη.",
+      "networkScannerListsLocalSubnetsAndThe": "Ο σαρωτής δικτύου απαριθμεί τα τοπικά υποδίκτυα και τις συσκευές που εντοπίζει."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "Κατάλογος προσθέτων και επεκτάσεων",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "Ανακαλύψτε, εγκαταστήστε και ενημερώστε εγγενή πρόσθετα, περιβάλλοντα εκτέλεσης και επεκτάσεις μαζί με τις δηλωμένες εξαρτήσεις τους.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "Οι καταχωρίσεις καταλόγου μπορούν να παρέχουν εικονίδια και επιλεγμένες πληροφορίες δυνατοτήτων."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "Επεκτάσεις ροής εργασίας",
+      "sameFilesFindsDuplicateFilesInOne": "Τα ίδια αρχεία βρίσκουν διπλότυπα σε ένα δέντρο φακέλων ή αρχεία που ταιριάζουν στους δύο πίνακες και μπορούν να διαγράψουν τα επιπλέον αντίγραφα. Το περιεχόμενο συγκρίνεται με SHA-256 ή SHA-512.",
+      "shareLinkUploadsOneSelectedFileAnd": "Ο σύνδεσμος κοινής χρήσης αποστέλλει ένα επιλεγμένο αρχείο και αντιγράφει τον σύνδεσμο που επιστρέφεται.",
+      "deliveryPackageChecksAFolderAgainstA": "Το πακέτο παράδοσης ελέγχει έναν φάκελο σύμφωνα με μια προδιαγραφή, έπειτα τον αντιγράφει και επαληθεύει το αποτέλεσμα.",
+      "folderPlanPreviewsMovesFromTheActive": "Το σχέδιο φακέλου προεπισκοπεί τις μετακινήσεις από τον ενεργό πίνακα στον άλλο και εφαρμόζει το σχέδιο μετά τον έλεγχο.",
+      "fileLockInspectorFindsProcessesThatLock": "Ο επιθεωρητής κλειδωμάτων αρχείων βρίσκει τις διεργασίες που κλειδώνουν ένα επιλεγμένο αρχείο και μπορεί να τις τερματίσει.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Ο Git Worktree Navigator περιηγείται σε δέντρα εργασίας και μπορεί να τα ανοίξει, να τα δημιουργήσει, να τα αφαιρέσει και να καταχωρίσει αλλαγές.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "Ο δημιουργός μενού επεκτάσεων δημιουργεί και επεξεργάζεται διαδραστικά επεκτάσεις που οδηγούνται από μενού."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "Άλλα συνοδευτικά πρόσθετα",
+      "sftpScpConnectsToRemoteServersWith": "Το SFTP/SCP συνδέεται σε απομακρυσμένους διακομιστές με κωδικό, ιδιωτικό κλειδί ή keyboard-interactive, ελέγχει τα known hosts και υποστηρίζει συνέχιση, απομακρυσμένη επεξεργασία, αλλαγή δικαιωμάτων και επανασύνδεση με αποθηκευμένο κωδικό.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Το Hyper-V περιηγείται σε εικονικές μηχανές και μπορεί να δημιουργήσει, να συνδέσει και να αποσυνδέσει δίσκους VHD και VHDX.",
+      "windowsServiceExplorerListsServicesAndCan": "Η εξερεύνηση υπηρεσιών των Windows απαριθμεί τις υπηρεσίες και μπορεί να τις καταχωρίσει, να τις ξεκινήσει, να τις σταματήσει και να τις διαγράψει.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Το Windows Portable Devices περιηγείται στις συνδεδεμένες συσκευές. Οι ενέργειες αρχείων σε αυτό το πρόσθετο δεν έχουν ολοκληρωθεί ακόμη."
+    },
+    "jsonViewers": {
+      "jsonViewers": "Προβολείς JSON",
+      "aNetJsonViewerShowsASearchableTree": "Ένας προβολέας JSON του .NET δείχνει ένα δέντρο στο οποίο μπορείτε να αναζητήσετε.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "Περιλαμβάνεται επίσης προβολέας JSON του Node.js."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Μεταφέρετε ρυθμίσεις με ασφάλεια μεταξύ εγκαταστάσεων και κατανοήστε το μοντέλο εμπιστοσύνης και δυνατοτήτων των εγκατεστημένων στοιχείων.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Μεταφέρετε ρυθμίσεις με ασφάλεια ανάμεσα σε εγκαταστάσεις, κρατήστε τα ονοματισμένα προφίλ χωριστά και κατανοήστε το μοντέλο εμπιστοσύνης των εγκατεστημένων στοιχείων.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "Αποθηκεύστε τις ρυθμίσεις σε αρχεία αντί για το μητρώο και χρησιμοποιήστε φορητή εγκατάσταση χωρίς καταχωρίσεις μητρώου.",
       "portableConfigurationStorageSettings": "Ρυθμίσεις φορητής αποθήκευσης ρυθμίσεων"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "Χρησιμοποιήστε το παράθυρο καλωσορίσματος για να επιλέξετε πού αποθηκεύονται οι ρυθμίσεις.",
       "importExportAndRestoreConfigurationsWithAGuided": "Εισαγάγετε, εξαγάγετε και επαναφέρετε ρυθμίσεις με καθοδηγούμενο οδηγό και επιλέξτε τη θέση προορισμού.",
-      "configurationManagementAndRestoreWizard": "Διαχείριση ρυθμίσεων και οδηγός επαναφοράς"
+      "configurationManagementAndRestoreWizard": "Διαχείριση ρυθμίσεων και οδηγός επαναφοράς",
+      "theConfigurationIsSavedAutomaticallyAndThe": "Η ρύθμιση αποθηκεύεται αυτόματα και μπορεί να ανακτηθεί, και το μέγεθος του κύριου παραθύρου διατηρείται μετά την αναστολή."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "Χρησιμοποιήστε τη ροή τοπικής προσαρμογής με βοήθεια τεχνητής νοημοσύνης για να συντηρείτε μεταφράσεις της εφαρμογής και των προσθέτων με αρχεία υποψηφίων που μπορούν να ελεγχθούν.",
       "translationScriptsArePartiallyDerivedFromThe": "Τα σενάρια μετάφρασης προέρχονται εν μέρει από τη",
       "forkBy": "διακλάδωση από",
-      "samandarinTranslationConfiguration": "Ρύθμιση μετάφρασης του Samandarin"
+      "samandarinTranslationConfiguration": "Ρύθμιση μετάφρασης του Samandarin",
+      "theApplicationShipsTheLanguagesShownInThe": "Η εφαρμογή περιλαμβάνει τις γλώσσες που εμφανίζονται στη σύγκριση εκδόσεων, με διεπαφή από αριστερά προς τα δεξιά για τα αραβικά και τα εβραϊκά."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "Αξιόπιστη εγκατάσταση προσθέτου",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "Όλα τα διανεμόμενα δυαδικά αρχεία, συμπεριλαμβανομένου του προγράμματος εγκατάστασης, είναι ψηφιακά υπογεγραμμένα.",
       "digitallySignedSamandarinBinary": "Ψηφιακά υπογεγραμμένο δυαδικό αρχείο του Samandarin"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "Ονοματισμένα προφίλ ρύθμισης",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "Η διαχείριση προφίλ κρατά τις ονοματισμένες ρυθμίσεις χωριστά τη μία από την άλλη.",
+      "oneProfileIsActiveAtATimeAnd": "Ένα προφίλ είναι ενεργό κάθε φορά και ο κατάλογός του μένει διαθέσιμος μετά την επανεκκίνηση."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "Ενιαίες συσχετίσεις αρχείων",
+      "viewersEditorsAndArchiveHandlersShareOne": "Οι προβολείς, οι επεξεργαστές και οι χειριστές αρχειοθηκών μοιράζονται μία ρύθμιση συσχετίσεων αρχείων."
     }
   }
 }

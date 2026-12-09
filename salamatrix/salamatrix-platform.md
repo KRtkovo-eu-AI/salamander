@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-09 | Describe features already listed in the comparison, including earlier omissions. | The feature guides and Salamatrix pages had not kept up with the product. | | Grok 4.7 |
 | 2026-11-04 | Rename the website to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
 -->
 # Salamatrix Platform Foundation
@@ -15,7 +16,7 @@ This document captures the initial platform foundation for the first MVP.
 
 ## Current Salamatrix surface
 
-The implemented platform includes schema-2 manifest-backed `fileSystems[]` providers in addition to commands, Viewers, dialogs, events, storage, runtime workers, and panel-side context. A provider exposes a `salamatrix:` namespace with bounded rows, typed columns, icons, refresh behavior, and selection actions in the native file panels. Event Viewer, Process Explorer, and Hardware Monitor are bundled examples; Git Worktree Navigator, File Lock Inspector, and Extension Menu Builder complete the current six-package extension set.
+The implemented platform includes schema-2 manifest-backed `fileSystems[]` providers in addition to commands, Viewers, dialogs, events, storage, runtime workers, and panel-side context. A provider exposes a `salamatrix:` namespace with bounded rows, typed columns, icons, refresh behavior, and selection actions in the native file panels. Event Viewer, Process Explorer, Hardware Monitor, Same Files, Windows Screensavers, Windows Fonts, and Network Scanner are bundled file-system examples. Git Worktree Navigator, File Lock Inspector, Extension Menu Builder, Share Link, Delivery Package, and Folder Plan complete the thirteen-package extension set. Runtimes can hash files through `Salamander.checksum` and look up file icons through `Salamander.icons`.
 
 Salamatrix Studio for Visual Studio Code is the source-first authoring surface for these manifests and dialogs. Its current Windows x64 release includes the native preview host, with editor and native dialog previews sharing the documented font metrics and static-text styling behavior.
 

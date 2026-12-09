@@ -107,6 +107,7 @@
     "releaseInformation": "Thông tin phát hành",
     "released": "Đã phát hành",
     "november2026": "Tháng 11 năm 2026",
+    "december2026": "Tháng 12 năm 2026",
     "unreleased": "Chưa phát hành",
     "june2019": "Tháng 6 năm 2019",
     "september2010": "Tháng 9 năm 2010",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "Sao chép hàng loạt vào mọi thư mục đích đã chọn (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "Chế độ truyền tuần tự hoặc nhận biết bộ nhớ cho thao tác Sao chép/Di chuyển",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "Sao chép tệp song song cuốn chiếu với giới hạn tệp song song SSD/NVMe có thể cấu hình",
+    "blockCloningForSameVolumeCopiesRefs": "Nhân bản khối khi sao chép trên cùng một ổ (ReFS)",
     "integratedViewers": "Trình xem tích hợp",
     "internalViewerTextHexBinary": "Trình xem nội bộ: Văn bản / HEX (nhị phân)",
     "internalViewerUnicodeEncodings": "Trình xem nội bộ: bảng mã Unicode",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "Bộ giải mã gốc của PictView cho các định dạng không được codec WIC đã cài bao phủ",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "Xem trước STL tương tác qua bộ xử lý xem trước 3D đã cài của Windows Explorer",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "Hình thu nhỏ STL, CDR và thư mục với chỉ báo đang tải trên Dòng thư mục",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: EXIF RAW của máy ảnh và ảnh DNG ở độ phân giải đầy đủ",
     "multimediaViewer": "Trình xem đa phương tiện:",
     "audioAndVideoFormats": "Định dạng âm thanh và video",
     "audioFormatsOnly": "Chỉ định dạng âm thanh",
@@ -186,6 +189,7 @@
     "basicCommands": "Lệnh cơ bản",
     "renameViewEditCopyMoveDelete": "Đổi tên, Xem, Sửa, Sao chép, Di chuyển, Xóa",
     "createDirectory": "Tạo thư mục",
+    "createDirectoryNameTemplatesWithALivePreview": "Mẫu tên cho Tạo thư mục với bản xem trước trực tiếp",
     "hotPathsCount": "Số đường dẫn nóng",
     "compareDirectories": "So sánh thư mục",
     "byContent": "Theo nội dung",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "Bảng Trình khám phá tiến trình: danh sách tiến trình, kết thúc cây tiến trình, vị trí tệp và thuộc tính",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "Bảng Trình theo dõi phần cứng: phần cứng, cảm biến, mức sử dụng và hành động của Trình quản lý Thiết bị",
     "windowsEventViewerPanelWithEventPropertiesAnd": "Bảng Trình xem sự kiện Windows với thuộc tính sự kiện và chi tiết XML",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "Tệp trùng: tìm tệp trùng lặp hoặc khớp nhau và xóa các bản sao thừa",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Trình bảo vệ màn hình Windows: liệt kê, xem trước và cấu hình trình bảo vệ đã cài",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Phông chữ Windows: liệt kê phông đã cài và cài hoặc gỡ phông của người dùng",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "Trình quét mạng: mạng con cục bộ và phát hiện thiết bị",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "Liên kết chia sẻ: tải lên một tệp và sao chép liên kết trả về",
+    "deliveryPackageCheckAFolderAgainstASpecification": "Gói bàn giao: kiểm tra thư mục theo đặc tả, rồi sao chép và xác minh",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "Kế hoạch thư mục: xem trước và thực hiện các lần di chuyển sang bảng còn lại",
     "iconsThumbnails": "Biểu tượng và hình thu nhỏ",
     "readingIconsInSeparateThread": "Đọc biểu tượng trong luồng riêng",
     "readingThumbnailsInSeparateThread": "Đọc hình thu nhỏ trong luồng riêng",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "Thanh tiến trình bổ sung: truyền tệp đồng thời",
     "optionsSkipAllOverwriteAll": "Tùy chọn: Bỏ qua [Tất cả], Ghi đè [Tất cả]",
     "robustErrorStatesHandlingRetryOption": "Xử lý trạng thái lỗi vững chắc, tùy chọn Thử lại",
+    "administratorAccessForProtectedLocalFileOperations": "Quyền quản trị cho các thao tác tệp cục bộ được bảo vệ",
+    "offerToFinishInterruptedCopyMoveAndDelete": "Đề nghị hoàn tất thao tác sao chép, di chuyển và xóa bị gián đoạn",
     "userInterface": "Giao diện người dùng",
     "dragAndDropFromToDisks": "Kéo và thả từ / đến đĩa",
     "dragAndDropFromToArchives": "Kéo và thả từ / đến kho lưu trữ",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "Lệnh thu phóng để phóng to bảng",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "Bảng có tab, gồm cuộn tab bằng bánh xe chuột và chuyển tab bằng nút phải",
     "detachableTabsInIndependentWindowsSimpleWindow": "Tab có thể tách trong cửa sổ độc lập (cửa sổ đơn giản)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "Tab không gian làm việc dự án với gốc cố định và điều hướng bị giới hạn",
+    "persistentDraggableTabGroups": "Nhóm tab được lưu và có thể kéo",
     "dockedOrFloatingTreeViewForTheActive": "Dạng xem cây neo hoặc nổi cho bảng đĩa đang hoạt động",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: duyệt đệ quy các tệp bên dưới một thư mục, gồm cả trình xem của plugin đi kèm",
     "windowsExplorerColumnsInDetailedView": "Cột Windows Explorer trong dạng xem Chi tiết",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "Chú giải thông tin mục trên bảng kèm siêu dữ liệu loại tệp",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "Chú giải thông tin mục trên bảng kèm siêu dữ liệu loại tệp và hình thu nhỏ",
     "lockUnlockTabAndItsPanelKeepThe": "Khóa/Mở khóa tab và bảng của tab (giữ nguyên vị trí tab và bảng)",
     "find": "Tìm",
     "findFilesAndDirectories": "Tìm tệp và thư mục",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "Hỗ trợ xóa vào Thùng rác",
     "supportForUncPathsServerShare": "Hỗ trợ đường dẫn UNC (\\\\server\\share)",
     "volumesMountedInNtfsFolders": "Ổ đĩa được gắn trong thư mục NTFS",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "Bản phân phối Windows Subsystem for Linux trong Đổi ổ đĩa và trên Thanh ổ đĩa",
     "filesAndDirectoriesChangesDetection": "Phát hiện thay đổi tệp và thư mục",
     "environmentVariablesChangeDetection": "Phát hiện thay đổi biến môi trường",
     "changeOfFileAssociationsDetection": "Phát hiện thay đổi liên kết tệp",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "Lịch sử Tạo thư mục",
     "privacyOptionsToClearHistories": "Tùy chọn riêng tư để xóa lịch sử",
     "sharedOrSeparateHistoryForThePanelsAnd": "Lịch sử dùng chung hoặc riêng cho bảng và tab",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "Lịch sử thư mục làm việc nêu tab nguồn và có thể mở lại tab đó",
     "persistentFolderHistoryListForwardAndBackwardAfter": "Lịch sử thư mục bền vững (liệt kê tiến và lùi sau khi khởi động lại)",
     "keepPanelLocationAfterRestartEvenForPlugins": "Giữ vị trí bảng sau khi khởi động lại, kể cả với phần bổ trợ và tiện ích mở rộng",
     "security": "Bảo mật",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "Số xác nhận có thể tắt",
     "importExportConfiguration": "Nhập / xuất cấu hình",
     "configurationManagerAndRestoreWizard": "Trình quản lý cấu hình và trình hướng dẫn khôi phục",
+    "isolatedNamedConfigurationProfiles": "Hồ sơ cấu hình có tên và tách biệt",
     "languageTranslations": "Bản dịch ngôn ngữ",
     "english": "Tiếng Anh",
     "arabicLtrUi": "Tiếng Ả Rập (LTR UI)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Trình điều hướng worktree Git",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Thư mục đĩa chứa kho Git và worktree.",
     "extensionMenuBuilder": "Trình dựng menu tiện ích mở rộng",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Tạo và sửa tương tác các tiện ích mở rộng Salamatrix điều khiển bằng menu."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Tạo và sửa tương tác các tiện ích mở rộng Salamatrix điều khiển bằng menu.",
+    "sameFiles": "Tệp trùng",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "Một thư mục hoặc hai bảng; tìm tệp trùng lặp hoặc khớp nhau và có thể xóa các bản sao thừa.",
+    "windowsScreensavers": "Trình bảo vệ màn hình Windows",
+    "installedWindowsScreenSaversPreviewAndSettings": "Trình bảo vệ màn hình Windows đã cài; xem trước và thiết đặt.",
+    "windowsFonts": "Phông chữ Windows",
+    "installedFontsInstallAndRemoveFontsForThe": "Phông đã cài; cài và gỡ phông cho người dùng hiện tại.",
+    "networkScanner": "Trình quét mạng",
+    "localIpv4SubnetsAndDiscoveredDevices": "Mạng con IPv4 cục bộ và thiết bị đã phát hiện.",
+    "shareLink": "Liên kết chia sẻ",
+    "oneSelectedFileUploadedToAConfiguredHttps": "Một tệp được chọn, tải lên dịch vụ HTTPS đã cấu hình.",
+    "deliveryPackage": "Gói bàn giao",
+    "aFolderCheckedAgainstASpecificationThenCopied": "Thư mục được kiểm tra theo đặc tả, rồi sao chép và xác minh.",
+    "folderPlan": "Kế hoạch thư mục",
+    "movesFromTheActivePanelIntoTheOtherPanel": "Các lần di chuyển từ bảng đang dùng sang bảng còn lại, được xem lại trước khi chạy."
   },
   "consent": {
     "title": "Thiết đặt quyền riêng tư",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "Quản lý tệp | Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Thao tác tệp, đường dẫn, kho lưu trữ, ổ đĩa được gắn và cải tiến năng suất trong Samandarin 0.15.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Thao tác tệp, đường dẫn, kho lưu trữ, ổ đĩa đã gắn và cải thiện năng suất trong Open Samandarin.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "Giao diện và bảng | Open Samandarin"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Bảng, tab, diện mạo, siêu dữ liệu, tìm kiếm và tích hợp Windows trong Samandarin 0.15.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Bảng, tab, diện mạo, siêu dữ liệu, tìm kiếm và tích hợp Windows trong Open Samandarin.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "Trình xem và tiện ích mở rộng | Open Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Trình xem tích hợp, PictView, tiện ích mở rộng Salamatrix và công cụ cho nhà phát triển trong Samandarin 0.15.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Trình xem tích hợp, PictView, phần mở rộng Salamatrix và công cụ cho nhà phát triển trong Open Samandarin.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "Cấu hình và bảo mật | Open Samandarin"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Cấu hình di động, bản địa hóa, ký và cài đặt gói tin cậy trong Samandarin 0.15.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Cấu hình di động, bản địa hóa, ký và cài đặt gói đáng tin cậy trong Open Samandarin.",
     "compare": {
       "compareOpenSamandarinVersions": "So sánh các phiên bản Open Samandarin"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Sẵn sàng cho Windows 11",
     "includedFeaturesOverview": "Tổng quan các tính năng đi kèm",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Open Samandarin kết hợp thao tác tệp hiện đại, bảng linh hoạt, trình xem tích hợp, khả năng mở rộng và mô hình tin cậy cấu hình cùng gói mạnh hơn.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Đường dẫn, lập lịch Sao chép và Di chuyển, kho lưu trữ, ổ đĩa được gắn, danh mục, tự động hoàn thành và xóa an toàn hơn.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Đường dẫn, lịch sao chép và di chuyển, kho lưu trữ, quyền quản trị, vị trí WSL, ổ đĩa đã gắn, danh mục, hoàn tất đường dẫn và xóa an toàn hơn.",
     "exploreFileManagement": "Khám phá quản lý tệp",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Tab, cửa sổ tách rời, lịch sử, diện mạo, siêu dữ liệu, kết quả tìm kiếm, biểu tượng và tích hợp shell.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Tab, nhóm tab, Branch View, cửa sổ tách rời, lịch sử, diện mạo, siêu dữ liệu, tìm kiếm và tích hợp shell.",
     "exploreInterfaceAndPanels": "Khám phá giao diện và bảng",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Trình xem nội bộ, Prism, WebView2 và PictView cùng công cụ Salamatrix và bảng hệ thống.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Trình xem Internal, Prism, WebView2 và PictView cùng công cụ Salamatrix, bảng hệ thống và phần bổ trợ từ xa cũng như thiết bị.",
     "exploreViewersAndExtensions": "Khám phá trình xem và tiện ích mở rộng",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Thiết đặt di động, quản lý cấu hình, bản dịch, tệp nhị phân đã ký và cài đặt tin cậy.",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Thiết đặt di động, hồ sơ có tên, bản dịch, tệp nhị phân đã ký và cài đặt đáng tin cậy.",
     "exploreConfigurationAndSecurity": "Khám phá cấu hình và bảo mật",
     "unicodeAndLongPathsSupport": "Hỗ trợ Unicode và đường dẫn dài",
     "internalViewer": "Trình xem nội bộ",
@@ -750,10 +783,18 @@
     "orLater": "hoặc mới hơn.",
     "someIndividual": "Một số",
     "filesAndLibraries": "tệp và thư viện",
-    "useDifferentButCompatibleLicenses": "dùng các giấy phép khác nhau nhưng tương thích."
+    "useDifferentButCompatibleLicenses": "dùng các giấy phép khác nhau nhưng tương thích.",
+    "administratorAccess": "Quyền quản trị",
+    "finishInterruptedOperations": "Hoàn tất thao tác bị gián đoạn",
+    "directoryNameTemplates": "Mẫu tên cho Tạo thư mục",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "Hồ sơ cấu hình có tên",
+    "workflowExtensions": "Phần mở rộng quy trình làm việc",
+    "additionalBundledPlugIns": "Các phần bổ trợ đi kèm khác"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Làm việc hiệu quả với đường dẫn Windows hiện đại, nhiều thiết bị lưu trữ, kho lưu trữ, danh mục và hộp thoại thao tác tệp an toàn hơn.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Làm việc hiệu quả với đường dẫn Windows hiện đại, nhiều kho lưu trữ, kho nén, danh mục, quyền quản trị và hộp thoại thao tác an toàn hơn.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "Làm việc với tệp và thư mục có tên dùng ký tự từ các ngôn ngữ khác nhau, emoji và các ký hiệu Unicode khác.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "Khi bật đường dẫn dài của Windows, đường dẫn cục bộ và đường dẫn UNC có thể vượt quá giới hạn",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": "mã nguồn nhánh (tác giả",
       "refinedForOpenSamandarin": ") đã được tinh chỉnh cho Open Samandarin.",
       "unicodeFileAndFolderNamesInASamandarin": "Tên tệp và thư mục Unicode trong bảng Samandarin",
-      "longPathDisplayedInSamandarin": "Đường dẫn dài được hiển thị trong Samandarin"
+      "longPathDisplayedInSamandarin": "Đường dẫn dài được hiển thị trong Samandarin",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "Quy trình ZIP, 7-Zip và RAR, Checksum, File Comparator cùng các trình xem được quản lý cũng chấp nhận tên Unicode và đường dẫn dài."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "Sao chép và Di chuyển đồng thời có nhận biết bộ nhớ",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "Các thao tác Sao chép và Di chuyển có thể chạy đồng thời khi dùng các thiết bị lưu trữ độc lập, trong khi các thao tác tranh chấp cùng một bộ nhớ được xếp tuần tự.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "Chọn lập lịch tuần tự hoặc nhận biết bộ nhớ và cấu hình giới hạn tệp song song cho bộ nhớ SSD và NVMe.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "Cửa sổ Tiến trình thao tác tệp trình bày nhiều lượt truyền đang hoạt động cùng lúc trong khi vẫn giữ điều khiển tạm dừng, tiếp tục, xử lý lỗi và hàng đợi."
+      "theFileOperationProgressWindowPresentsMultipleActive": "Cửa sổ Tiến trình thao tác tệp trình bày nhiều lượt truyền đang hoạt động cùng lúc trong khi vẫn giữ điều khiển tạm dừng, tiếp tục, xử lý lỗi và hàng đợi.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "Bản sao trên cùng một ổ đĩa có thể nhân bản khối trên ổ ReFS hỗ trợ việc này, thay vì ghi lại dữ liệu tệp."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "Di chuyển dữ liệu trực tiếp giữa hệ thống tệp phần bổ trợ và kho lưu trữ, chẳng hạn giữa FTP và một kho, hai máy chủ FTP hoặc hai kho khác nhau.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "Mở kho lưu trữ theo nội dung",
       "toProbeTheSelectedFileAndOpenSupported": "để thăm dò tệp đã chọn và mở nội dung kho được hỗ trợ ngay cả khi phần mở rộng bị thiếu hoặc không đúng.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "Duyệt kho tự giải nén và tệp dạng gói Office hoặc OpenDocument mà không đổi hành vi Enter và bấm đúp thông thường."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "Duyệt kho tự giải nén và tệp dạng gói Office hoặc OpenDocument mà không đổi hành vi Enter và bấm đúp thông thường.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "Phần bổ trợ 7-Zip 26.x đi kèm duyệt thêm các định dạng kho lưu trữ, gói, ảnh đĩa và ảnh hệ thống tệp."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "Tạo và duyệt các danh mục tương thích DiskDir của Total Commander chứa tên tệp, kích thước và dấu thời gian mà không lưu nội dung tệp.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "Hiển thị bảng tên tệp đã chọn trước khi xóa để có thể xem lại các vùng chọn lớn.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "Hộp thoại Xác nhận Xóa mở rộng với tên tệp đã chọn",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "Hộp thoại Xác nhận Xóa mở rộng với nhiều tệp đã chọn"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "Quyền quản trị cho các thao tác cục bộ được bảo vệ",
+      "protectedLocalCopyMoveDeleteRenameView": "Sao chép, di chuyển, xóa, đổi tên, xem, tìm và thao tác ZIP trên tệp cục bộ được bảo vệ có thể tiếp tục qua trình trợ giúp quản trị ngắn hạn, trong khi chính Open Samandarin vẫn ở mức người dùng thông thường.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "Chia sẻ mạng, ổ đĩa được ánh xạ và việc nâng quyền chung của phần bổ trợ nằm ngoài trình trợ giúp này."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "Hoàn tất sao chép, di chuyển và xóa bị gián đoạn",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "Khi được bật, Open Samandarin ghi lại thao tác sao chép, di chuyển hoặc xóa bị gián đoạn và có thể đề nghị hoàn tất việc sao chép hoặc di chuyển. Việc xóa bị gián đoạn được ghi lại và không được hoàn tất tự động."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "Mẫu tên cho Tạo thư mục",
+      "createDirectoryCanFillTheNewNameFrom": "Tạo thư mục có thể điền tên mới từ một mẫu, gồm ngày, giờ và tên của các bảng, rồi hiện bản xem trước trực tiếp.",
+      "theHistoryStoresTheTemplateSoThe": "Lịch sử lưu mẫu, nên có thể dùng lại cùng một khuôn mẫu."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "Khôi phục khi tệp bị khóa trong lúc thao tác",
+      "whenCopyOverwriteOrDeleteCannotContinue": "Khi Sao chép, Ghi đè hoặc Xóa không thể tiếp tục vì một tiến trình khác đang giữ tệp, Open Samandarin có thể xác định tiến trình đó.",
+      "itCanOfferToCloseThatProcessAnd": "Nó có thể đề nghị đóng tiến trình và thử lại thao tác."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "Đổi ổ đĩa và thanh ổ đĩa có thể liệt kê các bản phân phối WSL đã cài và mở chúng dưới dạng \\\\wsl.localhost\\<distribution>.",
+      "theListStaysOffUntilItIsEnabled": "Danh sách vẫn tắt cho đến khi được bật."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "Tùy chỉnh không gian làm việc hai bảng co giãn trên các màn hình và thích ứng với tab, siêu dữ liệu, công cụ và cửa sổ độc lập.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "Tùy chỉnh không gian hai bảng thích ứng với màn hình, tab, nhóm tab, Branch View, siêu dữ liệu và cửa sổ độc lập.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "Dùng mỗi cạnh bảng trong một cửa sổ đầy đủ riêng.",
       "detachAnIndividualTabFromItsContextMenu": "Tách một tab riêng từ menu ngữ cảnh của nó hoặc bằng cách kéo ra ngoài cửa sổ chính, giữ nó qua các phiên và gắn lại vào một trong hai cạnh.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "Tab có thể được khóa để bảo vệ vị trí và được tách thành các cửa sổ độc lập.",
       "tabbedPanelBar": "Thanh bảng có tab",
       "tabbedPanelsConfiguration": "Cấu hình bảng có tab",
-      "multipleTabsInSamandarinPanels": "Nhiều tab trong bảng Samandarin"
+      "multipleTabsInSamandarinPanels": "Nhiều tab trong bảng Samandarin",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "Một tab không gian làm việc dự án giữ gốc cố định, giới hạn di chuyển trong cây đó và hiện dấu cặp tài liệu.",
+      "tabsCanBeGatheredIntoPersistentGroups": "Các tab có thể gom vào nhóm bền vững, kéo giữa các nhóm và khóa để tab mới trong nhóm kế thừa không gian làm việc."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "Chọn xem bảng và tab dùng chung lịch sử thư mục hay duy trì riêng.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "Lịch sử thư mục tiến và lùi, gồm vị trí phần bổ trợ và tiện ích mở rộng, có thể được khôi phục sau khi khởi động lại.",
-      "sharedAndSeparatePanelHistorySettings": "Thiết đặt lịch sử bảng dùng chung và riêng"
+      "sharedAndSeparatePanelHistorySettings": "Thiết đặt lịch sử bảng dùng chung và riêng",
+      "workingDirectoryHistoryNamesTheTabIt": "Lịch sử thư mục làm việc nêu tab nguồn và có thể mở lại tab đó."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "Hỗ trợ đầy đủ bảng màu chế độ tối trên ứng dụng chính, hộp thoại, trình xem và các phần bổ trợ tham gia.",
-      "samandarinWindowsDarkModeColorScheme": "Bảng màu Chế độ tối Windows của Samandarin"
+      "samandarinWindowsDarkModeColorScheme": "Bảng màu Chế độ tối Windows của Samandarin",
+      "darkModeUsesItsOwnToolbarAndPanel": "Chế độ tối dùng biểu tượng riêng cho thanh công cụ và các bảng."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "Kết xuất giao diện sắc nét hơn trên màn hình Windows DPI cao và DPI hỗn hợp.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "Xem tóm tắt gọn cho tệp hoặc thư mục.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "Các loại tệp đã biết gồm siêu dữ liệu hữu ích như kích thước ảnh và độ sâu màu hoặc thời lượng âm thanh và tác giả.",
       "panelItemInfoTooltipWithFileDetails": "Chú giải thông tin mục trên bảng với chi tiết tệp",
-      "panelItemInfoTooltipWithMediaDetails": "Chú giải thông tin mục trên bảng với chi tiết phương tiện"
+      "panelItemInfoTooltipWithMediaDetails": "Chú giải thông tin mục trên bảng với chi tiết phương tiện",
+      "imageFilesCanShowAThumbnailInThe": "Tệp ảnh có thể hiện hình thu nhỏ trong chú thích."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "Chọn hồ sơ Windows Terminal được phát hiện động hoặc cấu hình shell và dòng lệnh tùy chỉnh.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "Cửa sổ kết quả có thể sắp xếp",
       "sortFindResultsRegistrySearchResultsAndBatch": "Sắp xếp kết quả Tìm, kết quả Tìm trong Sổ đăng ký và bản xem trước Đổi tên hàng loạt theo một trong hai chiều bằng cách bấm tiêu đề cột.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Tùy chọn trộn tệp với thư mục hoặc khóa sổ đăng ký với giá trị khi sắp xếp."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Tùy chọn trộn tệp với thư mục hoặc khóa sổ đăng ký với giá trị khi sắp xếp.",
+      "nameSortingRespectsUnicodeCharacters": "Sắp xếp tên tôn trọng ký tự Unicode.",
+      "registrySearchCanBeStoppedAndKeeps": "Tìm kiếm sổ đăng ký có thể dừng bằng Dừng, Esc hoặc đóng cửa sổ, và kết quả đã thu thập vẫn còn."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "Duyệt mọi tệp bên dưới một thư mục đĩa trong một bảng, theo cách đệ quy.",
+      "bundledPlugInViewersOpenFilesFromThat": "Trình xem của phần bổ trợ đi kèm mở tệp từ danh sách đó."
+    },
+    "panelIcons": {
+      "panelIcons": "Biểu tượng bảng",
+      "fileIconsMatchWindowsExplorerAndIco": "Biểu tượng tệp khớp với File Explorer của Windows, và ảnh ICO có thể hiện dưới dạng hình thu nhỏ."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "Bộ giải mã gốc bao gồm các định dạng không được Windows Imaging Component đảm bảo, gồm TGA, PCX, Netpbm, SVG, DDS/DX10, XCF, PDN, 3DM, DWG, WMF/EMF và bản xem trước nhúng trong EPS, AI, PDF và MOV.",
       "stlFilesCanUseTheInstalledExplorer3d": "Tệp STL có thể dùng bộ xử lý xem trước 3D đã cài của Explorer để xoay và thu phóng tương tác.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "Các bảng cung cấp hình thu nhỏ STL, CDR, thư mục, WebP, SVG và các hình thu nhỏ được hỗ trợ khác. Xem",
-      "formatSupportDetails": "chi tiết hỗ trợ định dạng"
+      "formatSupportDetails": "chi tiết hỗ trợ định dạng",
+      "cameraRawFilesExposeExifAndDng": "Tệp RAW của máy ảnh đưa ra EXIF, và ảnh DNG có thể được giải mã ở độ phân giải đầy đủ.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "Hình thu nhỏ của thư mục có thể xem trước ảnh đầu tiên và ảnh cuối cùng trong thư mục."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "Xây dựng các tiện ích mở rộng bền vững có bản kê, với lệnh, menu ngữ cảnh, trình xem, hệ thống tệp bảng, UI gốc, thiết đặt, bản địa hóa, biểu tượng và Thanh tiện ích mở rộng riêng.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "Runtime JavaScript, Python, PowerShell, PHP và Lua đưa ra một bề mặt khả năng dùng chung.",
-      "exploreSalamatrix": "Khám phá Salamatrix"
+      "exploreSalamatrix": "Khám phá Salamatrix",
+      "aLocalAiProviderCanUseOllamaOrAn": "Nhà cung cấp AI cục bộ có thể dùng Ollama hoặc điểm cuối tương thích OpenAI, và môi trường Llama cục bộ tùy chọn có thể được cài riêng."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "Trình khám phá tiến trình, Trình theo dõi phần cứng và Trình xem sự kiện",
       "processExplorerListsRunningProcessesWithCpuMemory": "Trình khám phá tiến trình liệt kê các tiến trình đang chạy với các hành động CPU, bộ nhớ, người dùng, kết thúc, vị trí tệp thực thi và thuộc tính.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "Trình theo dõi phần cứng trình bày CPU, GPU, bộ nhớ, bo mạch chủ, mạng, bộ nhớ lưu trữ, cảm biến, thông tin SMART/NVMe, mức sử dụng và hành động của Trình quản lý Thiết bị.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Trình xem sự kiện duyệt nhật ký Windows với thuộc tính sự kiện đã bản địa hóa và chi tiết XML."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Trình xem sự kiện duyệt nhật ký Windows với thuộc tính sự kiện đã bản địa hóa và chi tiết XML.",
+      "windowsScreensaversListsInstalledScreenSavers": "Trình bảo vệ màn hình Windows liệt kê các trình bảo vệ đã cài và có thể xem trước hoặc cấu hình chúng.",
+      "windowsFontsListsInstalledFontsAndCan": "Phông chữ Windows liệt kê phông chữ đã cài và có thể cài hoặc gỡ phông chữ của người dùng.",
+      "networkScannerListsLocalSubnetsAndThe": "Trình quét mạng liệt kê mạng con cục bộ và thiết bị đã phát hiện."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "Danh mục phần bổ trợ và tiện ích mở rộng",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "Khám phá, cài đặt và cập nhật phần bổ trợ gốc, runtime và tiện ích mở rộng cùng với các phần phụ thuộc đã khai báo.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "Mục danh mục có thể cung cấp biểu tượng và thông tin khả năng đã được chọn lọc."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "Phần mở rộng quy trình làm việc",
+      "sameFilesFindsDuplicateFilesInOne": "Tệp giống nhau tìm tệp trùng trong một cây thư mục hoặc tệp khớp giữa hai bảng, và có thể xóa các bản sao thừa. Nội dung được so sánh bằng SHA-256 hoặc SHA-512.",
+      "shareLinkUploadsOneSelectedFileAnd": "Liên kết chia sẻ tải lên một tệp đã chọn và sao chép liên kết được trả về.",
+      "deliveryPackageChecksAFolderAgainstA": "Gói giao nhận kiểm tra một thư mục theo đặc tả, rồi sao chép và xác minh kết quả.",
+      "folderPlanPreviewsMovesFromTheActive": "Kế hoạch thư mục xem trước các lần di chuyển từ bảng đang hoạt động sang bảng kia và áp dụng kế hoạch sau khi rà soát.",
+      "fileLockInspectorFindsProcessesThatLock": "Trình kiểm tra khóa tệp tìm các tiến trình đang khóa tệp đã chọn và có thể kết thúc chúng.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Git Worktree Navigator duyệt các cây làm việc và có thể mở, tạo, gỡ chúng cũng như lưu thay đổi.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "Trình tạo menu phần mở rộng tạo và sửa theo cách tương tác các phần mở rộng do menu điều khiển."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "Các phần bổ trợ đi kèm khác",
+      "sftpScpConnectsToRemoteServersWith": "SFTP/SCP kết nối tới máy chủ từ xa bằng mật khẩu, khóa riêng hoặc keyboard-interactive, kiểm tra known hosts và hỗ trợ tiếp tục, sửa từ xa, đổi quyền cùng kết nối lại bằng mật khẩu đã lưu.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Hyper-V duyệt máy ảo và có thể tạo, gắn cũng như tháo đĩa VHD và VHDX.",
+      "windowsServiceExplorerListsServicesAndCan": "Trình khám phá dịch vụ Windows liệt kê dịch vụ và có thể đăng ký, khởi động, dừng cũng như xóa chúng.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Windows Portable Devices duyệt các thiết bị đã kết nối. Thao tác tệp trong phần bổ trợ này chưa hoàn tất."
+    },
+    "jsonViewers": {
+      "jsonViewers": "Trình xem JSON",
+      "aNetJsonViewerShowsASearchableTree": "Trình xem JSON của .NET hiện một cây có thể tìm kiếm.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "Một trình xem JSON của Node.js cũng được bao gồm."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Di chuyển cấu hình an toàn giữa các bản cài đặt và hiểu mô hình tin cậy cùng khả năng của các thành phần đã cài.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Chuyển cấu hình an toàn giữa các bản cài, giữ hồ sơ có tên tách biệt và hiểu mô hình tin cậy của các thành phần đã cài.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "Lưu cấu hình trong tệp thay vì Sổ đăng ký và dùng bản cài đặt di động không có mục Sổ đăng ký.",
       "portableConfigurationStorageSettings": "Thiết đặt lưu trữ cấu hình di động"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "Dùng hộp thoại chào mừng để chọn nơi lưu cấu hình.",
       "importExportAndRestoreConfigurationsWithAGuided": "Nhập, xuất và khôi phục cấu hình bằng trình hướng dẫn có hướng dẫn và chọn vị trí đích.",
-      "configurationManagementAndRestoreWizard": "Trình hướng dẫn quản lý và khôi phục cấu hình"
+      "configurationManagementAndRestoreWizard": "Trình hướng dẫn quản lý và khôi phục cấu hình",
+      "theConfigurationIsSavedAutomaticallyAndThe": "Cấu hình được lưu tự động và có thể khôi phục, kích thước cửa sổ chính được giữ sau khi ngủ."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "Dùng quy trình bản địa hóa có sự hỗ trợ của AI để duy trì bản dịch ứng dụng và phần bổ trợ với các tệp ứng viên có thể rà soát.",
       "translationScriptsArePartiallyDerivedFromThe": "Tập lệnh dịch một phần bắt nguồn từ",
       "forkBy": "nhánh của",
-      "samandarinTranslationConfiguration": "Cấu hình dịch Samandarin"
+      "samandarinTranslationConfiguration": "Cấu hình dịch Samandarin",
+      "theApplicationShipsTheLanguagesShownInThe": "Ứng dụng gồm các ngôn ngữ được nêu trong so sánh phiên bản, với giao diện từ trái sang phải cho tiếng Ả Rập và tiếng Do Thái."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "Cài đặt phần bổ trợ tin cậy",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "Mọi tệp nhị phân được phân phối, kể cả trình cài đặt, đều được ký số.",
       "digitallySignedSamandarinBinary": "Tệp nhị phân Samandarin được ký số"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "Hồ sơ cấu hình có tên",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "Quản lý hồ sơ giữ các cấu hình có tên tách biệt với nhau.",
+      "oneProfileIsActiveAtATimeAnd": "Mỗi lần chỉ một hồ sơ hoạt động, và danh mục của nó vẫn còn sau khi khởi động lại."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "Liên kết tệp thống nhất",
+      "viewersEditorsAndArchiveHandlersShareOne": "Trình xem, trình sửa và bộ xử lý kho lưu trữ dùng chung một cấu hình liên kết tệp."
     }
   }
 }

@@ -107,6 +107,7 @@
     "releaseInformation": "Informații despre lansare",
     "released": "Lansat",
     "november2026": "noiembrie 2026",
+    "december2026": "decembrie 2026",
     "unreleased": "Nelansat",
     "june2019": "iunie 2019",
     "september2010": "septembrie 2010",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "Copiere în masă în toate dosarele destinație selectate (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "Mod de transfer secvențial sau conștient de stocare pentru operațiunile de copiere/mutare",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "Copiere paralelă continuă a fișierelor, cu limite configurabile de fișiere paralele pentru SSD/NVMe",
+    "blockCloningForSameVolumeCopiesRefs": "Clonarea blocurilor pentru copierea pe același volum (ReFS)",
     "integratedViewers": "Vizualizatoare integrate",
     "internalViewerTextHexBinary": "Vizualizator intern: text / HEX (binar)",
     "internalViewerUnicodeEncodings": "Vizualizator intern: codări Unicode",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "Decodoare native PictView pentru formate neacoperite de codecurile WIC instalate",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "Previzualizare STL interactivă prin componenta de previzualizare 3D instalată din Windows Explorer",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "Miniaturi STL, CDR și de dosare, cu indicare a încărcării în linia directorului",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: EXIF RAW de la cameră și imagini DNG la rezoluție completă",
     "multimediaViewer": "Vizualizator multimedia:",
     "audioAndVideoFormats": "Formate audio și video",
     "audioFormatsOnly": "Doar formate audio",
@@ -186,6 +189,7 @@
     "basicCommands": "Comenzi de bază",
     "renameViewEditCopyMoveDelete": "Redenumire, Vizualizare, Editare, Copiere, Mutare, Ștergere",
     "createDirectory": "Creare director",
+    "createDirectoryNameTemplatesWithALivePreview": "Șabloane de nume pentru Creare director, cu previzualizare live",
     "hotPathsCount": "Număr de căi rapide",
     "compareDirectories": "Comparare directoare",
     "byContent": "După conținut",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "Panou Explorator de procese: lista proceselor, închiderea arborelui de procese, locația fișierului și proprietăți",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "Panou Monitor hardware: hardware, senzori, utilizare și acțiuni Manager dispozitive",
     "windowsEventViewerPanelWithEventPropertiesAnd": "Panou Vizualizator de evenimente Windows, cu proprietățile evenimentului și detalii XML",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "Fișiere identice: găsirea fișierelor duplicate sau potrivite și ștergerea copiilor în plus",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Protectori de ecran Windows: listarea, previzualizarea și configurarea celor instalați",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Fonturi Windows: listarea fonturilor instalate și instalarea sau eliminarea fonturilor utilizatorului",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "Scanner de rețea: subrețele locale și descoperirea dispozitivelor",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "Link de partajare: încărcarea unui fișier și copierea linkului returnat",
+    "deliveryPackageCheckAFolderAgainstASpecification": "Pachet de livrare: verificarea unui folder după o specificație, apoi copierea și verificarea",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "Plan de folder: previzualizarea și aplicarea mutărilor în celălalt panou",
     "iconsThumbnails": "Pictograme și miniaturi",
     "readingIconsInSeparateThread": "Citirea pictogramelor într-un fir separat",
     "readingThumbnailsInSeparateThread": "Citirea miniaturilor într-un fir separat",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "Bare de progres suplimentare: transferuri simultane de fișiere",
     "optionsSkipAllOverwriteAll": "Opțiuni: Omitere [Toate], Suprascriere [Toate]",
     "robustErrorStatesHandlingRetryOption": "Tratare robustă a stărilor de eroare, opțiune Reîncearcă",
+    "administratorAccessForProtectedLocalFileOperations": "Acces de administrator pentru operațiile locale protejate cu fișiere",
+    "offerToFinishInterruptedCopyMoveAndDelete": "Ofertă de a termina copierea, mutarea și ștergerea întrerupte",
     "userInterface": "Interfață cu utilizatorul",
     "dragAndDropFromToDisks": "Tragere și plasare de pe / pe discuri",
     "dragAndDropFromToArchives": "Tragere și plasare din / în arhive",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "Comandă de zoom pentru maximizarea panoului",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "Panouri cu file, inclusiv derularea filelor cu rotița mouse-ului și comutarea cu butonul din dreapta",
     "detachableTabsInIndependentWindowsSimpleWindow": "File detașabile în ferestre independente (fereastră simplă)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "File de spațiu de lucru de proiect cu rădăcină fixă și navigare restricționată",
+    "persistentDraggableTabGroups": "Grupuri de file persistente, care pot fi trase",
     "dockedOrFloatingTreeViewForTheActive": "Vizualizare arborescentă andocată sau flotantă pentru panoul de disc activ",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: răsfoire recursivă a fișierelor de sub un folder, inclusiv vizualizatoarele modulelor incluse",
     "windowsExplorerColumnsInDetailedView": "Coloane Windows Explorer în vizualizarea Detaliat",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "Indicii cu informații despre elementul din panou, cu metadate ale tipului de fișier",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "Indicii cu informații despre elementul din panou, cu metadate ale tipului de fișier și o miniatură",
     "lockUnlockTabAndItsPanelKeepThe": "Blocare/Deblocare filă și panoul ei (păstrează neschimbate locația filei și a panoului)",
     "find": "Căutare",
     "findFilesAndDirectories": "Căutare fișiere și directoare",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "Suport pentru ștergerea în Coșul de reciclare",
     "supportForUncPathsServerShare": "Suport pentru căi UNC (\\\\server\\share)",
     "volumesMountedInNtfsFolders": "Volume montate în dosare NTFS",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "Distribuții Windows Subsystem for Linux în Schimbare unitate și în bara de unități",
     "filesAndDirectoriesChangesDetection": "Detectarea modificărilor fișierelor și directoarelor",
     "environmentVariablesChangeDetection": "Detectarea modificării variabilelor de mediu",
     "changeOfFileAssociationsDetection": "Detectarea schimbării asocierilor de fișiere",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "Istoric Creare director",
     "privacyOptionsToClearHistories": "Opțiuni de confidențialitate pentru golirea istoricurilor",
     "sharedOrSeparateHistoryForThePanelsAnd": "Istoric partajat sau separat pentru panouri și file",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "Istoricul directoarelor de lucru numește fila sursă și o poate redeschide",
     "persistentFolderHistoryListForwardAndBackwardAfter": "Istoric persistent al dosarelor (listă înainte și înapoi după repornire)",
     "keepPanelLocationAfterRestartEvenForPlugins": "Păstrarea locației panoului după repornire, inclusiv pentru pluginuri și extensii",
     "security": "Securitate",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "Număr de confirmări care pot fi suprimate",
     "importExportConfiguration": "Import / export configurare",
     "configurationManagerAndRestoreWizard": "Manager de configurare și expert de restaurare",
+    "isolatedNamedConfigurationProfiles": "Profiluri de configurare denumite și izolate",
     "languageTranslations": "Traduceri lingvistice",
     "english": "Engleză",
     "arabicLtrUi": "Arabă (LTR UI)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Navigator de arbori de lucru Git",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Dosare de pe disc care conțin depozite Git și arbori de lucru.",
     "extensionMenuBuilder": "Constructor de meniuri pentru extensii",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Crearea și editarea interactivă a extensiilor Salamatrix bazate pe meniuri."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Crearea și editarea interactivă a extensiilor Salamatrix bazate pe meniuri.",
+    "sameFiles": "Fișiere identice",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "Un folder sau două panouri; găsește fișiere duplicate sau potrivite și poate șterge copiile în plus.",
+    "windowsScreensavers": "Protectori de ecran Windows",
+    "installedWindowsScreenSaversPreviewAndSettings": "Protectori de ecran Windows instalați; previzualizare și setări.",
+    "windowsFonts": "Fonturi Windows",
+    "installedFontsInstallAndRemoveFontsForThe": "Fonturi instalate; instalarea și eliminarea fonturilor pentru utilizatorul curent.",
+    "networkScanner": "Scanner de rețea",
+    "localIpv4SubnetsAndDiscoveredDevices": "Subrețele IPv4 locale și dispozitivele descoperite.",
+    "shareLink": "Link de partajare",
+    "oneSelectedFileUploadedToAConfiguredHttps": "Un fișier selectat, încărcat într-un serviciu HTTPS configurat.",
+    "deliveryPackage": "Pachet de livrare",
+    "aFolderCheckedAgainstASpecificationThenCopied": "Un folder verificat după o specificație, apoi copiat și verificat.",
+    "folderPlan": "Plan de folder",
+    "movesFromTheActivePanelIntoTheOtherPanel": "Mutări din panoul activ în celălalt, revizuite înainte de executare."
   },
   "consent": {
     "title": "Setări de confidențialitate",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "Managementul fișierelor "
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Operațiuni cu fișiere, căi, arhive, volume montate și îmbunătățiri de productivitate în Samandarin 0.15.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Operații pe fișiere, căi, arhive, volume montate și îmbunătățiri de productivitate în Open Samandarin.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "Interfață și panouri "
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Panouri, file, aspect, metadate, căutare și integrare Windows în Samandarin 0.15.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Panouri, file, aspect, metadate, căutare și integrare cu Windows în Open Samandarin.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "Vizualizatoare și extensii "
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Vizualizatoare integrate, PictView, extensii Salamatrix și instrumente pentru dezvoltatori în Samandarin 0.15.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Vizualizatoare integrate, PictView, extensii Salamatrix și instrumente pentru dezvoltatori în Open Samandarin.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "Configuraţie şi securitate "
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Configurare portabilă, localizare, semnare și instalare de încredere a pachetelor în Samandarin 0.15.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Configurare portabilă, localizare, semnare și instalare de încredere a pachetelor în Open Samandarin.",
     "compare": {
       "compareOpenSamandarinVersions": "Comparați versiunile Open Samandarin"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Pregătit pentru Windows 11",
     "includedFeaturesOverview": "Prezentare funcții incluse",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Open Samandarin combină operațiuni moderne cu fișiere, panouri flexibile, vizualizatoare integrate, extensibilitate și un model mai solid de încredere pentru configurație și pachete.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Căi, programarea copierii și mutării, arhive, volume montate, cataloage, completare automată și ștergere mai sigură.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Căi, planificarea copierii și mutării, arhive, acces de administrator, locații WSL, volume montate, cataloage, completarea căilor și ștergere mai sigură.",
     "exploreFileManagement": "Explorați gestionarea fișierelor",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "File, ferestre detașate, istorice, aspect, metadate, rezultate de căutare, pictograme și integrare cu shell-ul.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "File, grupuri de file, Branch View, ferestre detașate, istorice, aspect, metadate, căutare și integrare cu shellul.",
     "exploreInterfaceAndPanels": "Explorați interfața și panourile",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Vizualizatoare interne, Prism, WebView2 și PictView, plus instrumente Salamatrix și panouri de sistem.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Vizualizatoarele Internal, Prism, WebView2 și PictView, plus instrumente Salamatrix, panouri de sistem și module pentru sisteme la distanță și dispozitive.",
     "exploreViewersAndExtensions": "Explorați vizualizatoarele și extensiile",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Setări portabile, gestionarea configurării, traduceri, binare semnate și instalare de încredere.",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Setări portabile, profiluri numite, traduceri, binare semnate și instalare de încredere.",
     "exploreConfigurationAndSecurity": "Explorați configurarea și securitatea",
     "unicodeAndLongPathsSupport": "Suport Unicode și căi lungi",
     "internalViewer": "Vizualizator intern",
@@ -750,10 +783,18 @@
     "orLater": "sau mai târziu.",
     "someIndividual": "Un individ",
     "filesAndLibraries": "fișiere și biblioteci",
-    "useDifferentButCompatibleLicenses": "utilizați licențe diferite, dar compatibile."
+    "useDifferentButCompatibleLicenses": "utilizați licențe diferite, dar compatibile.",
+    "administratorAccess": "Acces de administrator",
+    "finishInterruptedOperations": "Terminarea operațiilor întrerupte",
+    "directoryNameTemplates": "Șabloane de nume pentru Creare director",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "Profiluri de configurare numite",
+    "workflowExtensions": "Extensii pentru fluxuri de lucru",
+    "additionalBundledPlugIns": "Alte module incluse"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Lucrați eficient cu căi moderne Windows, dispozitive de stocare multiple, arhive, cataloage și dialoguri mai sigure de operare a fișierelor.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Lucrați eficient cu căile moderne Windows, mai multe spații de stocare, arhive, cataloage, acces de administrator și ferestre de operații mai sigure.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "Lucrați cu fișiere și foldere ale căror nume folosesc caractere din diferite limbi, emoji și alte simboluri Unicode.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "Când căile lungi Windows sunt activate, căile locale și UNC pot depăși cele tradiționale",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": "cod sursă furk (autor",
       "refinedForOpenSamandarin": ") care este în curs de rafinare pentru Samandarin.",
       "unicodeFileAndFolderNamesInASamandarin": "Nume unicode și fișiere într-un panou Samandarin",
-      "longPathDisplayedInSamandarin": "Cale lungă afișată în Samandarin"
+      "longPathDisplayedInSamandarin": "Cale lungă afișată în Samandarin",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "Fluxurile ZIP, 7-Zip și RAR, Checksum, File Comparator și vizualizatoarele gestionate acceptă și nume Unicode și căi lungi."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "Conștient de stocare concomitentă Copiere și mutare",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "Operaţiunile de copiere şi mutare pot funcţiona concomitent atunci când folosesc dispozitive de stocare independente, în timp ce operaţiunile care ar concura pentru aceeaşi stocare sunt serializate.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "Alegeți programarea secvențială sau de stocare și configurați limitele fișierelor paralele pentru stocarea SSD și NVMe.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "Fereastra File Operation Progress prezintă multiple transferuri active împreună, păstrând în același timp pauza, reluarea, manipularea erorilor și controalele cozii."
+      "theFileOperationProgressWindowPresentsMultipleActive": "Fereastra File Operation Progress prezintă multiple transferuri active împreună, păstrând în același timp pauza, reluarea, manipularea erorilor și controalele cozii.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "Copiile pe același volum pot clona blocuri pe volumele ReFS care acceptă acest lucru, în loc să rescrie datele fișierului."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "Mutați datele direct între sistemele de fișiere plug-in și arhivele de arhivă, de exemplu, între FTP și o arhivă, două servere FTP sau două arhive diferite.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "Deschide arhive după conținut",
       "toProbeTheSelectedFileAndOpenSupported": "pentru a examina fișierul selectat și a deschide conținutul de arhivă acceptat chiar și atunci când extensia lipsește sau este incorectă.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "Navighează arhivele autoextractante și fișierele Office sau OpenDocument bazate pe pachete fără a schimba comportamentul normal Enter și dublu click."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "Navighează arhivele autoextractante și fișierele Office sau OpenDocument bazate pe pachete fără a schimba comportamentul normal Enter și dublu click.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "Modulul 7-Zip 26.x inclus răsfoiește formate suplimentare de arhive, pachete, imagini de disc și imagini de sistem de fișiere."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "Creați și răsfoiți cataloage compatibile cu Total Commander DiskDir care conțin nume, dimensiuni și marcaje temporale fără a stoca conținutul fișierelor.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "Afișează un tabel de nume de fișiere selectate înainte de ștergere, astfel încât selecțiile mari să poată fi revizuite.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "Dialog de confirmare extinsă pentru ștergere cu nume de fișiere selectate",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "Dialog de confirmare extinsă pentru ștergere cu mai multe fișiere selectate"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "Acces de administrator pentru operațiile locale protejate",
+      "protectedLocalCopyMoveDeleteRenameView": "Copierea, mutarea, ștergerea, redenumirea, vizualizarea, căutarea și operațiile ZIP asupra fișierelor locale protejate pot continua printr-un ajutor de administrator de scurtă durată, în timp ce Open Samandarin rămâne la nivelul utilizatorului obișnuit.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "Partajările de rețea, unitățile mapate și elevarea generală a modulelor sunt în afara acestui ajutor."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "Terminarea copierii, mutării și ștergerii întrerupte",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "Când este activată, Open Samandarin înregistrează o copiere, o mutare sau o ștergere întreruptă și poate oferi să termine copierea sau mutarea. O ștergere întreruptă este înregistrată și nu este terminată automat."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "Șabloane de nume pentru Creare director",
+      "createDirectoryCanFillTheNewNameFrom": "Creare director poate completa noul nume dintr-un șablon, inclusiv data, ora și numele panourilor, și poate arăta o previzualizare live.",
+      "theHistoryStoresTheTemplateSoThe": "Istoricul păstrează șablonul, astfel încât același model să poată fi folosit din nou."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "Reluare când un fișier este blocat în timpul unei operații",
+      "whenCopyOverwriteOrDeleteCannotContinue": "Când Copiere, Suprascriere sau Ștergere nu poate continua deoarece un alt proces ține fișierul, Open Samandarin poate identifica acel proces.",
+      "itCanOfferToCloseThatProcessAnd": "Poate oferi să închidă procesul și să repete operația."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "Schimbarea unității și bara de unități pot enumera distribuțiile WSL instalate și le pot deschide ca \\\\wsl.localhost\\<distribution>.",
+      "theListStaysOffUntilItIsEnabled": "Lista rămâne oprită până când este activată."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "Personaliza un spațiu de lucru dual-pane care scale pe ecrane și se adaptează la file, metadate, instrumente, și ferestre independente.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "Adaptați un spațiu cu două panouri care se potrivește ecranelor, filelor, grupurilor de file, Branch View, metadatelor și ferestrelor independente.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "Utilizați fiecare parte a panoului într-o fereastră completă separată.",
       "detachAnIndividualTabFromItsContextMenu": "Detaşaţi o filă individuală din meniul contextual sau târându-l în afara ferestrei principale, păstraţi-l peste sesiuni, şi ataşaţi-l din nou de fiecare parte.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "Taburile pot fi blocate pentru a proteja locația lor și detașate în ferestre independente.",
       "tabbedPanelBar": "Bară de panou tabată",
       "tabbedPanelsConfiguration": "Configurare panouri tabate",
-      "multipleTabsInSamandarinPanels": "File multiple în panouri Samandarin"
+      "multipleTabsInSamandarinPanels": "File multiple în panouri Samandarin",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "O filă de spațiu de lucru de proiect păstrează o rădăcină fixă, limitează navigarea la acel arbore și arată un semn de servietă.",
+      "tabsCanBeGatheredIntoPersistentGroups": "Filele pot fi adunate în grupuri persistente, trase între grupuri și blocate, astfel încât filele noi din grup să moștenească spațiul de lucru."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "Alegeți dacă panourile și filele partajează istoricul dosarului sau îl mențin independent.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "Istoricul dosarului înainte și înapoi, inclusiv locațiile plug-in și extensie, pot fi restaurate după repornire.",
-      "sharedAndSeparatePanelHistorySettings": "Configurări de istorie a panoului partajate și separate"
+      "sharedAndSeparatePanelHistorySettings": "Configurări de istorie a panoului partajate și separate",
+      "workingDirectoryHistoryNamesTheTabIt": "Istoricul directoarelor de lucru numește fila din care provine și o poate redeschide."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "Suport complet modul închis de culoare-sistem în aplicația principală, dialoguri, telespectatori, și plugin-uri participante.",
-      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows Dark Mode"
+      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows Dark Mode",
+      "darkModeUsesItsOwnToolbarAndPanel": "Modul întunecat folosește pictograme proprii pentru bara de instrumente și panouri."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "Redare mai clară a interfeței pe afișaje Windows cu DPI ridicat și DPI mixt.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "A se vedea un rezumat compact pentru un fișier sau un dosar.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "Tipurile de fișiere cunoscute includ metadate utile, cum ar fi dimensiunile imaginii și adâncimea culorii sau durata audio și autor.",
       "panelItemInfoTooltipWithFileDetails": "Tooltip informativ pentru elementul din panou cu detalii despre fișier",
-      "panelItemInfoTooltipWithMediaDetails": "Tooltip informativ pentru elementul din panou cu detalii media"
+      "panelItemInfoTooltipWithMediaDetails": "Tooltip informativ pentru elementul din panou cu detalii media",
+      "imageFilesCanShowAThumbnailInThe": "Fișierele imagine pot arăta o miniatură în indicație."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "Selectaţi profilele Windows Terminal descoperite dinamic sau configuraţi o coajă personalizată şi linie de comandă.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "Ferestre cu rezultat sortare",
       "sortFindResultsRegistrySearchResultsAndBatch": "Sortează Găsește rezultate, Registry Rezultate căutare, și Batch Renamer previews în ambele direcții, făcând clic pe un antet coloană.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Combinați opțional fișierele cu directoarele sau tastele de registru cu valorile în timp ce sortați."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Combinați opțional fișierele cu directoarele sau tastele de registru cu valorile în timp ce sortați.",
+      "nameSortingRespectsUnicodeCharacters": "Sortarea numelor respectă caracterele Unicode.",
+      "registrySearchCanBeStoppedAndKeeps": "Căutarea în registry poate fi oprită cu Stop, Esc sau prin închiderea ferestrei, iar rezultatele strânse până atunci rămân disponibile."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "Răsfoiți toate fișierele de sub un folder de pe disc într-un singur panou, recursiv.",
+      "bundledPlugInViewersOpenFilesFromThat": "Vizualizatoarele modulelor incluse deschid fișiere din această listă."
+    },
+    "panelIcons": {
+      "panelIcons": "Pictogramele panourilor",
+      "fileIconsMatchWindowsExplorerAndIco": "Pictogramele fișierelor corespund Explorerului Windows, iar imaginile ICO pot fi arătate ca miniaturi."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "Decodoarele native acoperă formate care nu sunt garantate de Windows Imaging Component, inclusiv TGA, PCX, Netpbm, SVG, DDS/DX10, XCF, PDN, 3DM, DWG, WMF/EMF și previzualizări integrate în EPS, AI, PDF și MOV.",
       "stlFilesCanUseTheInstalledExplorer3d": "Fișierele STL pot utiliza handler-ul de previzualizare 3D instalat Explorer pentru rotire interactivă și zoom.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "Panourile oferă STL, CDR, folder, WebP, SVG și alte miniaturi acceptate. Vezi",
-      "formatSupportDetails": "detalii suport format"
+      "formatSupportDetails": "detalii suport format",
+      "cameraRawFilesExposeExifAndDng": "Fișierele RAW de cameră expun EXIF, iar imaginile DNG pot fi decodate la rezoluție completă.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "Miniaturile folderelor pot arăta prima și ultima imagine din folder."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "Construi extensii persistente, susținute de manifest cu comenzi, meniuri de context, telespectatori, sisteme de fișiere panel, UI nativ, setări, localizare, icoane, și un Bar Extension dedicat.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "JavaScript, Python, PowerShell, PHP, și Lua runtimes expune o suprafață de capacitate comună.",
-      "exploreSalamatrix": "Explorează Salamatrix"
+      "exploreSalamatrix": "Explorează Salamatrix",
+      "aLocalAiProviderCanUseOllamaOrAn": "Un furnizor local de IA poate folosi Ollama sau un punct final compatibil OpenAI, iar un mediu Llama local opțional poate fi instalat separat."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "Process Explorer, Hardware Monitor și Vizualizator de evenimente",
       "processExplorerListsRunningProcessesWithCpuMemory": "Process Explorer liste care rulează procese cu CPU, memorie, utilizator, terminarea, executabil-locație, și acțiuni de proprietăți.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "Hardware Monitor prezinta CPU, GPU, memorie, placa de baza, retea, stocare, senzori, informatii SMART/NVMe, utilizare, si actiuni Device Manager.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Event Viewer browses Windows busteni cu proprietăți de eveniment localizate și detalii XML."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Event Viewer browses Windows busteni cu proprietăți de eveniment localizate și detalii XML.",
+      "windowsScreensaversListsInstalledScreenSavers": "Economizoarele de ecran Windows enumeră economizoarele instalate și le pot previzualiza sau configura.",
+      "windowsFontsListsInstalledFontsAndCan": "Fonturile Windows enumeră fonturile instalate și pot instala sau elimina fonturi de utilizator.",
+      "networkScannerListsLocalSubnetsAndThe": "Scannerul de rețea enumeră subrețelele locale și dispozitivele descoperite."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "Catalog plug-in și extensie",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "Descoperiți, instalați și actualizați plug-in-uri native, runtimes, și extensii împreună cu dependențele lor declarate.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "Inregistrarile catalogului pot furniza icoane si informatii despre capacitatea curatata."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "Extensii pentru fluxuri de lucru",
+      "sameFilesFindsDuplicateFilesInOne": "Fișiere identice găsește fișiere duplicate într-un arbore de foldere sau fișiere care se potrivesc în cele două panouri și poate șterge copiile în plus. Compară conținutul cu SHA-256 sau SHA-512.",
+      "shareLinkUploadsOneSelectedFileAnd": "Linkul de partajare încarcă un fișier selectat și copiază linkul returnat.",
+      "deliveryPackageChecksAFolderAgainstA": "Pachetul de livrare verifică un folder după o specificație, apoi îl copiază și verifică rezultatul.",
+      "folderPlanPreviewsMovesFromTheActive": "Planul de folder previzualizează mutările din panoul activ în celălalt și aplică planul după verificare.",
+      "fileLockInspectorFindsProcessesThatLock": "Inspectorul de blocări de fișiere găsește procesele care blochează un fișier selectat și le poate închide.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Git Worktree Navigator răsfoiește arborii de lucru și îi poate deschide, crea, elimina și valida modificările.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "Constructorul de meniuri de extensie creează și editează interactiv extensii conduse de meniu."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "Alte module incluse",
+      "sftpScpConnectsToRemoteServersWith": "SFTP/SCP se conectează la servere la distanță cu parolă, cheie privată sau keyboard-interactive, verifică known hosts și acceptă reluarea, editarea la distanță, schimbarea permisiunilor și reconectarea cu o parolă salvată.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Hyper-V răsfoiește mașini virtuale și poate crea, atașa și detașa discuri VHD și VHDX.",
+      "windowsServiceExplorerListsServicesAndCan": "Exploratorul de servicii Windows enumeră serviciile și le poate înregistra, porni, opri și șterge.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Windows Portable Devices răsfoiește dispozitivele conectate. Operațiile pe fișiere din acest modul nu sunt încă terminate."
+    },
+    "jsonViewers": {
+      "jsonViewers": "Vizualizatoare JSON",
+      "aNetJsonViewerShowsASearchableTree": "Un vizualizator JSON .NET arată un arbore în care se poate căuta.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "Este inclus și un vizualizator JSON Node.js."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Mutaţi configuraţiile în siguranţă între instalaţii şi înţelegeţi modelul de încredere şi capacitate pentru componentele instalate.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Mutați configurațiile în siguranță între instalări, păstrați profilurile numite separate și înțelegeți modelul de încredere al componentelor instalate.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "Păstrați configurația în fișiere în loc de registru și utilizați o instalație portabilă fără intrări în registru.",
       "portableConfigurationStorageSettings": "Setări de stocare a configuraţiei portabile"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "Utilizaţi dialogul de bun venit pentru a selecta stocarea configuraţiei.",
       "importExportAndRestoreConfigurationsWithAGuided": "Importă, exportă şi restaurează configuraţiile cu un vrăjitor ghidat şi alege locaţia ţintă.",
-      "configurationManagementAndRestoreWizard": "Managementul configuraţiei şi restaurarea vrăjitorului"
+      "configurationManagementAndRestoreWizard": "Managementul configuraţiei şi restaurarea vrăjitorului",
+      "theConfigurationIsSavedAutomaticallyAndThe": "Configurarea este salvată automat și poate fi recuperată, iar dimensiunea ferestrei principale este păstrată după repaus."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "Utilizați fluxul de lucru de localizare asistat AI pentru a menține aplicații și traduceri plug-in cu fișiere candidate reviewable.",
       "translationScriptsArePartiallyDerivedFromThe": "Scenarii de traducere sunt parțial derivate din",
       "forkBy": "furculiță de",
-      "samandarinTranslationConfiguration": "Configurare traducere Samandarin"
+      "samandarinTranslationConfiguration": "Configurare traducere Samandarin",
+      "theApplicationShipsTheLanguagesShownInThe": "Aplicația include limbile arătate în comparația versiunilor, cu o interfață de la stânga la dreapta pentru arabă și ebraică."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "Instalare plug-in sigură",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "Toate fișierele binare distribuite, inclusiv instalatorul, sunt semnate digital.",
       "digitallySignedSamandarinBinary": "Semnat digital binar Samandarin"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "Profiluri de configurare numite",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "Gestionarea profilurilor ține configurațiile numite separate unele de altele.",
+      "oneProfileIsActiveAtATimeAnd": "Un singur profil este activ o dată, iar catalogul lui rămâne disponibil după repornire."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "Asocieri de fișiere unificate",
+      "viewersEditorsAndArchiveHandlersShareOne": "Vizualizatoarele, editoarele și gestionarele de arhive folosesc o singură configurare a asocierilor de fișiere."
     }
   }
 }

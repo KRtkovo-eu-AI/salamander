@@ -107,6 +107,7 @@
     "releaseInformation": "릴리스 정보",
     "released": "출시",
     "november2026": "2026년 11월",
+    "december2026": "2026년 12월",
     "unreleased": "미출시",
     "june2019": "2019년 6월",
     "september2010": "2010년 9월",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "선택한 모든 대상 폴더로 대량 복사 (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "복사/이동 작업의 순차 또는 저장소 인식 전송 모드",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "구성 가능한 SSD/NVMe 병렬 파일 한도를 둔 롤링 병렬 파일 복사",
+    "blockCloningForSameVolumeCopiesRefs": "같은 볼륨으로 복사할 때 블록 복제 (ReFS)",
     "integratedViewers": "통합 뷰어",
     "internalViewerTextHexBinary": "내부 뷰어: 텍스트 / HEX (바이너리)",
     "internalViewerUnicodeEncodings": "내부 뷰어: Unicode 인코딩",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "설치된 WIC 코덱이 다루지 않는 형식용 PictView 네이티브 디코더",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "설치된 Windows Explorer 3D 미리 보기 처리기를 통한 대화형 STL 미리 보기",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "디렉터리 줄에 불러오기 표시가 있는 STL, CDR, 폴더 축소판",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: 카메라 RAW EXIF와 전체 해상도 DNG 이미지",
     "multimediaViewer": "멀티미디어 뷰어:",
     "audioAndVideoFormats": "오디오 및 비디오 형식",
     "audioFormatsOnly": "오디오 형식만",
@@ -186,6 +189,7 @@
     "basicCommands": "기본 명령",
     "renameViewEditCopyMoveDelete": "이름 바꾸기, 보기, 편집, 복사, 이동, 삭제",
     "createDirectory": "디렉터리 만들기",
+    "createDirectoryNameTemplatesWithALivePreview": "디렉터리 만들기의 이름 서식과 실시간 미리 보기",
     "hotPathsCount": "핫 경로 수",
     "compareDirectories": "디렉터리 비교",
     "byContent": "내용 기준",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "프로세스 탐색기 패널: 프로세스 목록, 프로세스 트리 종료, 파일 위치, 속성",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "하드웨어 모니터 패널: 하드웨어, 센서, 사용률, 장치 관리자 동작",
     "windowsEventViewerPanelWithEventPropertiesAnd": "이벤트 속성과 XML 세부 정보가 있는 Windows 이벤트 뷰어 패널",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "동일 파일: 중복되거나 일치하는 파일을 찾고 남는 사본을 삭제",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Windows 화면 보호기: 설치된 화면 보호기를 나열하고 미리 보고 구성",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Windows 글꼴: 설치된 글꼴을 나열하고 사용자 글꼴을 설치하거나 제거",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "네트워크 스캐너: 로컬 서브넷과 장치 검색",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "공유 링크: 파일 하나를 올리고 반환된 링크를 복사",
+    "deliveryPackageCheckAFolderAgainstASpecification": "전달 패키지: 명세에 맞춰 폴더를 검사한 뒤 복사하고 검증",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "폴더 계획: 다른 패널로의 이동을 미리 보고 적용",
     "iconsThumbnails": "아이콘과 축소판",
     "readingIconsInSeparateThread": "별도 스레드에서 아이콘 읽기",
     "readingThumbnailsInSeparateThread": "별도 스레드에서 축소판 읽기",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "추가 진행률 표시줄: 동시 파일 전송",
     "optionsSkipAllOverwriteAll": "옵션: 건너뛰기 [모두], 덮어쓰기 [모두]",
     "robustErrorStatesHandlingRetryOption": "견고한 오류 상태 처리, 다시 시도 옵션",
+    "administratorAccessForProtectedLocalFileOperations": "보호된 로컬 파일 작업에 대한 관리자 권한",
+    "offerToFinishInterruptedCopyMoveAndDelete": "중단된 복사, 이동, 삭제 작업을 마치도록 제안",
     "userInterface": "사용자 인터페이스",
     "dragAndDropFromToDisks": "디스크와 끌어서 놓기",
     "dragAndDropFromToArchives": "아카이브와 끌어서 놓기",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "패널을 최대화하는 확대 명령",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "탭 패널, 마우스 휠 탭 스크롤과 오른쪽 단추 탭 전환 포함",
     "detachableTabsInIndependentWindowsSimpleWindow": "독립 창으로 분리할 수 있는 탭 (단순한 창)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "고정된 루트와 제한된 탐색이 있는 프로젝트 작업 영역 탭",
+    "persistentDraggableTabGroups": "유지되고 끌어 옮길 수 있는 탭 그룹",
     "dockedOrFloatingTreeViewForTheActive": "활성 디스크 패널용 고정 또는 떠 있는 트리 보기",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: 한 폴더 아래의 파일을 재귀적으로 살펴보며, 포함된 플러그인 뷰어도 사용",
     "windowsExplorerColumnsInDetailedView": "자세히 보기의 Windows Explorer 열",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "파일 형식 메타데이터가 있는 패널 항목 정보 도구 설명",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "파일 형식 메타데이터와 이미지 축소판이 있는 패널 항목 정보 도구 설명",
     "lockUnlockTabAndItsPanelKeepThe": "탭과 해당 패널 잠금/잠금 해제 (탭과 패널 위치를 바꾸지 않음)",
     "find": "찾기",
     "findFilesAndDirectories": "파일과 디렉터리 찾기",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "휴지통으로 삭제 지원",
     "supportForUncPathsServerShare": "UNC 경로 (\\\\server\\share) 지원",
     "volumesMountedInNtfsFolders": "NTFS 폴더에 탑재된 볼륨",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "드라이브 변경 메뉴와 드라이브 막대의 Windows Subsystem for Linux 배포판",
     "filesAndDirectoriesChangesDetection": "파일과 디렉터리 변경 감지",
     "environmentVariablesChangeDetection": "환경 변수 변경 감지",
     "changeOfFileAssociationsDetection": "파일 연결 변경 감지",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "디렉터리 만들기 기록",
     "privacyOptionsToClearHistories": "기록을 지우는 개인 정보 옵션",
     "sharedOrSeparateHistoryForThePanelsAnd": "패널과 탭의 기록을 공유하거나 따로 유지",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "작업 디렉터리 기록에 원본 탭이 표시되며 그 탭을 다시 열 수 있음",
     "persistentFolderHistoryListForwardAndBackwardAfter": "지속되는 폴더 기록 (다시 시작한 뒤에도 앞뒤 목록)",
     "keepPanelLocationAfterRestartEvenForPlugins": "다시 시작한 뒤에도 패널 위치 유지, 플러그인과 확장 기능 포함",
     "security": "보안",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "숨길 수 있는 확인 수",
     "importExportConfiguration": "구성 가져오기 / 내보내기",
     "configurationManagerAndRestoreWizard": "구성 관리자와 복원 마법사",
+    "isolatedNamedConfigurationProfiles": "격리된 이름의 구성 프로필",
     "languageTranslations": "언어 번역",
     "english": "영어",
     "arabicLtrUi": "아랍어 (LTR UI)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Git 작업 트리 탐색기",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Git 리포지토리와 작업 트리가 있는 디스크 폴더.",
     "extensionMenuBuilder": "확장 메뉴 작성기",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "메뉴로 움직이는 Salamatrix 확장 기능을 대화형으로 만들고 편집합니다."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "메뉴로 움직이는 Salamatrix 확장 기능을 대화형으로 만들고 편집합니다.",
+    "sameFiles": "동일 파일",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "폴더 하나 또는 패널 두 개. 중복되거나 일치하는 파일을 찾고 남는 사본을 삭제할 수 있음.",
+    "windowsScreensavers": "Windows 화면 보호기",
+    "installedWindowsScreenSaversPreviewAndSettings": "설치된 Windows 화면 보호기. 미리 보기와 설정.",
+    "windowsFonts": "Windows 글꼴",
+    "installedFontsInstallAndRemoveFontsForThe": "설치된 글꼴. 현재 사용자의 글꼴을 설치하거나 제거.",
+    "networkScanner": "네트워크 스캐너",
+    "localIpv4SubnetsAndDiscoveredDevices": "로컬 IPv4 서브넷과 검색된 장치.",
+    "shareLink": "공유 링크",
+    "oneSelectedFileUploadedToAConfiguredHttps": "선택한 파일 하나를 구성된 HTTPS 서비스에 올림.",
+    "deliveryPackage": "전달 패키지",
+    "aFolderCheckedAgainstASpecificationThenCopied": "명세에 맞춰 검사한 뒤 복사하고 검증하는 폴더.",
+    "folderPlan": "폴더 계획",
+    "movesFromTheActivePanelIntoTheOtherPanel": "활성 패널에서 다른 패널로의 이동. 실행 전에 검토함."
   },
   "consent": {
     "title": "개인 정보 설정",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "파일 관리 | Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Samandarin 0.15의 파일 작업, 경로, 아카이브, 탑재된 볼륨, 생산성 개선.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Open Samandarin의 파일 작업, 경로, 압축 파일, 탑재된 볼륨, 생산성 개선.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "인터페이스와 패널 | Open Samandarin"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Samandarin 0.15의 패널, 탭, 모양, 메타데이터, 검색, Windows 통합.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Open Samandarin의 패널, 탭, 모양, 메타데이터, 검색, Windows 통합.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "뷰어와 확장 기능 | Open Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Samandarin 0.15의 통합 뷰어, PictView, Salamatrix 확장 기능, 개발자 도구.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Open Samandarin의 통합 뷰어, PictView, Salamatrix 확장, 개발자 도구.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "구성과 보안 | Open Samandarin"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Samandarin 0.15의 휴대용 구성, 지역화, 서명, 신뢰할 수 있는 패키지 설치.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Open Samandarin의 휴대용 구성, 지역화, 서명, 신뢰할 수 있는 패키지 설치.",
     "compare": {
       "compareOpenSamandarinVersions": "Open Samandarin 버전 비교"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Windows 11 대응",
     "includedFeaturesOverview": "포함된 기능 개요",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Open Samandarin은 현대적 파일 작업, 유연한 패널, 통합 뷰어, 확장성, 그리고 더 튼튼한 구성과 패키지 신뢰 모델을 결합합니다.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "경로, 복사와 이동 일정, 아카이브, 탑재된 볼륨, 카탈로그, 자동 완성, 더 안전한 삭제.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "경로, 복사와 이동 일정, 압축 파일, 관리자 액세스, WSL 위치, 탑재된 볼륨, 카탈로그, 경로 자동 완성, 더 안전한 삭제.",
     "exploreFileManagement": "파일 관리 살펴보기",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "탭, 분리된 창, 기록, 모양, 메타데이터, 검색 결과, 아이콘, 셸 통합.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "탭, 탭 그룹, Branch View, 분리된 창, 기록, 모양, 메타데이터, 검색, 셸 통합.",
     "exploreInterfaceAndPanels": "인터페이스와 패널 살펴보기",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "내부, Prism, WebView2, PictView 뷰어와 Salamatrix 도구, 시스템 패널.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Internal, Prism, WebView2, PictView 뷰어와 Salamatrix 도구, 시스템 패널, 원격 및 장치 플러그인.",
     "exploreViewersAndExtensions": "뷰어와 확장 기능 살펴보기",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "휴대용 설정, 구성 관리, 번역, 서명한 바이너리, 신뢰할 수 있는 설치.",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "휴대용 설정, 이름이 있는 프로필, 번역, 서명된 이진 파일, 신뢰할 수 있는 설치.",
     "exploreConfigurationAndSecurity": "구성과 보안 살펴보기",
     "unicodeAndLongPathsSupport": "Unicode와 긴 경로 지원",
     "internalViewer": "내부 뷰어",
@@ -750,10 +783,18 @@
     "orLater": "또는 그 이후 버전입니다.",
     "someIndividual": "일부 개별",
     "filesAndLibraries": "파일과 라이브러리",
-    "useDifferentButCompatibleLicenses": "는 다르지만 호환되는 라이선스를 사용합니다."
+    "useDifferentButCompatibleLicenses": "는 다르지만 호환되는 라이선스를 사용합니다.",
+    "administratorAccess": "관리자 액세스",
+    "finishInterruptedOperations": "중단된 작업 마치기",
+    "directoryNameTemplates": "디렉터리 만들기의 이름 서식",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "이름이 있는 구성 프로필",
+    "workflowExtensions": "작업 흐름 확장",
+    "additionalBundledPlugIns": "그 밖의 포함된 플러그인"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "현대적 Windows 경로, 여러 저장 장치, 아카이브, 카탈로그, 더 안전한 파일 작업 대화 상자를 효율적으로 다룹니다.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "최신 Windows 경로, 여러 저장소, 압축 파일, 카탈로그, 관리자 액세스, 더 안전한 파일 작업 대화 상자로 효율적으로 작업합니다.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "여러 언어의 문자, 이모지, 그 밖의 Unicode 기호를 이름에 쓰는 파일과 폴더를 다룹니다.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "Windows 긴 경로를 사용하도록 설정하면 로컬 경로와 UNC 경로는 기존의",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": " 포크의 소스 코드(작성자",
       "refinedForOpenSamandarin": ")를 Open Samandarin에 맞게 다듬은 것입니다.",
       "unicodeFileAndFolderNamesInASamandarin": "Samandarin 패널의 Unicode 파일 이름과 폴더 이름",
-      "longPathDisplayedInSamandarin": "Samandarin에 표시된 긴 경로"
+      "longPathDisplayedInSamandarin": "Samandarin에 표시된 긴 경로",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "ZIP, 7-Zip, RAR 작업과 Checksum, File Comparator, 관리되는 뷰어도 유니코드 이름과 긴 경로를 받습니다."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "저장소를 고려한 동시 복사와 이동",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "복사와 이동은 서로 다른 저장 장치를 쓸 때 동시에 실행할 수 있고, 같은 저장 장치를 두고 경쟁하는 작업은 차례로 실행됩니다.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "순차 또는 저장소 인식 일정을 고르고 SSD와 NVMe의 병렬 파일 한도를 구성할 수 있습니다.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "파일 작업 진행 창은 일시 중지, 다시 시작, 오류 처리, 큐 컨트롤을 유지한 채 여러 활성 전송을 함께 보여 줍니다."
+      "theFileOperationProgressWindowPresentsMultipleActive": "파일 작업 진행 창은 일시 중지, 다시 시작, 오류 처리, 큐 컨트롤을 유지한 채 여러 활성 전송을 함께 보여 줍니다.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "같은 볼륨의 복사는 이를 지원하는 ReFS 볼륨에서 파일 데이터를 다시 쓰지 않고 블록을 복제할 수 있습니다."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "플러그인 파일 시스템과 아카이브 사이에서 데이터를 직접 옮길 수 있습니다. 예를 들어 FTP와 아카이브 사이, FTP 서버 두 대 사이, 또는 서로 다른 아카이브 두 개 사이입니다.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "내용으로 아카이브 열기",
       "toProbeTheSelectedFileAndOpenSupported": "로 선택한 파일을 검사하고, 확장자가 없거나 잘못되어도 지원되는 아카이브 내용을 엽니다.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "일반적인 Enter와 두 번 클릭 동작은 바꾸지 않고, 자동 압축 풀기 아카이브와 패키지 기반 Office 또는 OpenDocument 파일을 찾아봅니다."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "일반적인 Enter와 두 번 클릭 동작은 바꾸지 않고, 자동 압축 풀기 아카이브와 패키지 기반 Office 또는 OpenDocument 파일을 찾아봅니다.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "포함된 7-Zip 26.x 플러그인은 추가 압축 파일, 패키지, 디스크 이미지, 파일 시스템 이미지 형식을 탐색합니다."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "파일 내용은 저장하지 않고 파일 이름, 크기, 타임스탬프를 담은 Total Commander DiskDir 호환 카탈로그를 만들고 찾아봅니다.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "삭제 전에 선택한 파일 이름 표를 표시하여 많은 선택을 검토할 수 있습니다.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "선택한 파일 이름이 있는 확장 삭제 확인 대화 상자",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "선택한 파일이 여러 개인 확장 삭제 확인 대화 상자"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "보호된 로컬 작업에 대한 관리자 액세스",
+      "protectedLocalCopyMoveDeleteRenameView": "보호된 로컬 파일의 복사, 이동, 삭제, 이름 바꾸기, 보기, 찾기, ZIP 작업은 짧은 수명의 관리자 도우미를 통해 계속할 수 있으며 Open Samandarin 자체는 일반 사용자 수준에 남습니다.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "네트워크 공유, 매핑된 드라이브, 플러그인의 일반적인 권한 상승은 이 도우미의 범위 밖입니다."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "중단된 복사, 이동, 삭제 마치기",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "켜면 Open Samandarin은 중단된 복사, 이동 또는 삭제를 기록하고 복사나 이동을 마치도록 제안할 수 있습니다. 중단된 삭제는 기록되며 자동으로 완료되지 않습니다."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "디렉터리 만들기의 이름 서식",
+      "createDirectoryCanFillTheNewNameFrom": "디렉터리 만들기는 날짜, 시간, 패널 이름을 포함한 서식으로 새 이름을 채우고 실시간 미리 보기를 보여줄 수 있습니다.",
+      "theHistoryStoresTheTemplateSoThe": "기록은 서식을 저장하므로 같은 패턴을 다시 쓸 수 있습니다."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "파일 작업 중 파일이 잠겼을 때의 복구",
+      "whenCopyOverwriteOrDeleteCannotContinue": "다른 프로세스가 파일을 잡고 있어 복사, 덮어쓰기 또는 삭제를 계속할 수 없을 때 Open Samandarin은 그 프로세스를 찾을 수 있습니다.",
+      "itCanOfferToCloseThatProcessAnd": "프로세스를 닫고 작업을 다시 시도하도록 제안할 수 있습니다."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "드라이브 변경과 드라이브 막대는 설치된 WSL 배포를 나열하고 \\\\wsl.localhost\\<distribution>으로 열 수 있습니다.",
+      "theListStaysOffUntilItIsEnabled": "목록은 켤 때까지 꺼져 있습니다."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "디스플레이에 맞춰 확대되고 탭, 메타데이터, 도구, 독립 창에 적응하는 2창 작업 공간을 사용자 지정합니다.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "화면, 탭, 탭 그룹, Branch View, 메타데이터, 독립 창에 맞추는 두 패널 작업 영역을 조정합니다.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "각 패널 쪽을 별도의 전체 창에서 사용합니다.",
       "detachAnIndividualTabFromItsContextMenu": "상황에 맞는 메뉴에서, 또는 주 창 밖으로 끌어 개별 탭을 분리하고, 세션 사이에 유지한 뒤 어느 쪽이든 다시 붙일 수 있습니다.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "탭은 위치를 보호하도록 잠글 수 있고 독립 창으로 분리할 수 있습니다.",
       "tabbedPanelBar": "탭 패널 막대",
       "tabbedPanelsConfiguration": "탭 패널 구성",
-      "multipleTabsInSamandarinPanels": "Samandarin 패널의 여러 탭"
+      "multipleTabsInSamandarinPanels": "Samandarin 패널의 여러 탭",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "프로젝트 작업 영역 탭은 고정된 루트를 유지하고 이동을 그 트리로 제한하며 서류 가방 표시를 보여 줍니다.",
+      "tabsCanBeGatheredIntoPersistentGroups": "탭은 지속되는 그룹으로 모으고 그룹 사이로 끌며 잠글 수 있어, 그룹의 새 탭이 작업 영역을 상속합니다."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "패널과 탭이 폴더 기록을 공유할지, 따로 유지할지 고릅니다.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "플러그인과 확장 기능 위치를 포함한 앞뒤 폴더 기록을 다시 시작한 뒤에 복원할 수 있습니다.",
-      "sharedAndSeparatePanelHistorySettings": "공유 및 개별 패널 기록 설정"
+      "sharedAndSeparatePanelHistorySettings": "공유 및 개별 패널 기록 설정",
+      "workingDirectoryHistoryNamesTheTabIt": "작업 디렉터리 기록은 나온 탭의 이름을 밝히고 그 탭을 다시 열 수 있습니다."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "주 응용 프로그램, 대화 상자, 뷰어, 참여 플러그인 전반의 완전한 다크 모드 색 구성표 지원.",
-      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows 다크 모드 색 구성표"
+      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows 다크 모드 색 구성표",
+      "darkModeUsesItsOwnToolbarAndPanel": "어두운 모드는 도구 모음과 패널에 자체 아이콘을 사용합니다."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "높은 DPI와 혼합 DPI Windows 디스플레이에서 더 선명한 인터페이스 렌더링.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "파일 또는 디렉터리의 짧은 요약을 봅니다.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "알려진 파일 형식에는 이미지 크기와 색 깊이, 또는 오디오 길이와 작성자 같은 유용한 메타데이터가 포함됩니다.",
       "panelItemInfoTooltipWithFileDetails": "파일 세부 정보가 있는 패널 항목 정보 도구 설명",
-      "panelItemInfoTooltipWithMediaDetails": "미디어 세부 정보가 있는 패널 항목 정보 도구 설명"
+      "panelItemInfoTooltipWithMediaDetails": "미디어 세부 정보가 있는 패널 항목 정보 도구 설명",
+      "imageFilesCanShowAThumbnailInThe": "이미지 파일은 도구 설명에 축소판을 보여줄 수 있습니다."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "동적으로 발견된 Windows Terminal 프로필을 고르거나 사용자 지정 셸과 명령줄을 구성합니다.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "정렬 가능한 결과 창",
       "sortFindResultsRegistrySearchResultsAndBatch": "열 머리글을 클릭하면 찾기 결과, 레지스트리 검색 결과, 일괄 이름 바꾸기 미리 보기를 어느 방향으로든 정렬합니다.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "정렬할 때 파일과 디렉터리, 또는 레지스트리 키와 값을 선택적으로 섞을 수 있습니다."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "정렬할 때 파일과 디렉터리, 또는 레지스트리 키와 값을 선택적으로 섞을 수 있습니다.",
+      "nameSortingRespectsUnicodeCharacters": "이름 정렬은 유니코드 문자를 존중합니다.",
+      "registrySearchCanBeStoppedAndKeeps": "레지스트리 검색은 중지, Esc 또는 창을 닫아 멈출 수 있으며 그때까지 모은 결과는 그대로 둡니다."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "디스크 폴더 하나의 아래 모든 파일을 한 패널에서 재귀적으로 살펴봅니다.",
+      "bundledPlugInViewersOpenFilesFromThat": "포함된 플러그인 뷰어는 그 목록에서 파일을 엽니다."
+    },
+    "panelIcons": {
+      "panelIcons": "패널 아이콘",
+      "fileIconsMatchWindowsExplorerAndIco": "파일 아이콘은 Windows 탐색기와 일치하며 ICO 이미지는 축소판으로 보여줄 수 있습니다."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "네이티브 디코더는 Windows Imaging Component가 보장하지 않는 형식을 다룹니다. TGA, PCX, Netpbm, SVG, DDS/DX10, XCF, PDN, 3DM, DWG, WMF/EMF와 EPS, AI, PDF, MOV에 포함된 미리 보기가 들어 있습니다.",
       "stlFilesCanUseTheInstalledExplorer3d": "STL 파일은 설치된 Explorer 3D 미리 보기 처리기로 대화형 회전과 확대/축소를 할 수 있습니다.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "패널은 STL, CDR, 폴더, WebP, SVG 및 그 밖의 지원되는 축소판을 제공합니다. 다음을 참조하세요.",
-      "formatSupportDetails": "형식 지원 세부 정보"
+      "formatSupportDetails": "형식 지원 세부 정보",
+      "cameraRawFilesExposeExifAndDng": "카메라 RAW 파일은 EXIF를 드러내고 DNG 이미지는 전체 해상도로 디코딩할 수 있습니다.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "폴더 축소판은 폴더의 첫 이미지와 마지막 이미지를 미리 볼 수 있습니다."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "명령, 상황에 맞는 메뉴, 뷰어, 패널 파일 시스템, 네이티브 UI, 설정, 지역화, 아이콘, 전용 확장 막대가 있는, 매니페스트 기반의 지속 확장 기능을 만듭니다.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "JavaScript, Python, PowerShell, PHP, Lua 런타임은 공유 기능 표면을 제공합니다.",
-      "exploreSalamatrix": "Salamatrix 살펴보기"
+      "exploreSalamatrix": "Salamatrix 살펴보기",
+      "aLocalAiProviderCanUseOllamaOrAn": "로컬 AI 공급자는 Ollama 또는 OpenAI 호환 끝점을 쓸 수 있고, 선택적 로컬 Llama 런타임은 따로 설치할 수 있습니다."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "프로세스 탐색기, 하드웨어 모니터, 이벤트 뷰어",
       "processExplorerListsRunningProcessesWithCpuMemory": "프로세스 탐색기는 실행 중인 프로세스를 CPU, 메모리, 사용자, 종료, 실행 파일 위치, 속성 동작과 함께 나열합니다.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "하드웨어 모니터는 CPU, GPU, 메모리, 메인보드, 네트워크, 저장소, 센서, SMART/NVMe 정보, 사용률, 장치 관리자 동작을 보여 줍니다.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "이벤트 뷰어는 지역화된 이벤트 속성과 XML 세부 정보로 Windows 로그를 찾아봅니다."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "이벤트 뷰어는 지역화된 이벤트 속성과 XML 세부 정보로 Windows 로그를 찾아봅니다.",
+      "windowsScreensaversListsInstalledScreenSavers": "Windows 화면 보호기는 설치된 화면 보호기를 나열하고 미리 보거나 설정할 수 있습니다.",
+      "windowsFontsListsInstalledFontsAndCan": "Windows 글꼴은 설치된 글꼴을 나열하고 사용자 글꼴을 설치하거나 제거할 수 있습니다.",
+      "networkScannerListsLocalSubnetsAndThe": "네트워크 스캐너는 로컬 서브넷과 발견한 장치를 나열합니다."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "플러그인과 확장 기능 카탈로그",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "선언된 종속성과 함께 네이티브 플러그인, 런타임, 확장 기능을 찾고, 설치하고, 업데이트합니다.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "카탈로그 항목은 아이콘과 선별된 기능 정보를 제공할 수 있습니다."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "작업 흐름 확장",
+      "sameFilesFindsDuplicateFilesInOne": "같은 파일은 한 폴더 트리의 중복이나 두 패널에서 일치하는 파일을 찾고 남은 복사본을 삭제할 수 있습니다. 내용은 SHA-256 또는 SHA-512로 비교합니다.",
+      "shareLinkUploadsOneSelectedFileAnd": "공유 링크는 선택한 파일 하나를 올리고 반환된 링크를 복사합니다.",
+      "deliveryPackageChecksAFolderAgainstA": "배달 패키지는 명세에 따라 폴더를 확인한 다음 복사하고 결과를 검증합니다.",
+      "folderPlanPreviewsMovesFromTheActive": "폴더 계획은 활성 패널에서 다른 패널로의 이동을 미리 보고 검토 후 계획을 적용합니다.",
+      "fileLockInspectorFindsProcessesThatLock": "파일 잠금 검사기는 선택한 파일을 잠근 프로세스를 찾아 끝낼 수 있습니다.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Git Worktree Navigator는 작업 트리를 살펴보고 열고, 만들고, 제거하고, 커밋할 수 있습니다.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "확장 메뉴 작성기는 메뉴로 움직이는 확장을 대화형으로 만들고 편집합니다."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "그 밖의 포함된 플러그인",
+      "sftpScpConnectsToRemoteServersWith": "SFTP/SCP는 암호, 개인 키 또는 keyboard-interactive로 원격 서버에 연결하고 known hosts를 확인하며 다시 시작, 원격 편집, 권한 변경, 저장된 암호로 다시 연결을 지원합니다.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Hyper-V는 가상 컴퓨터를 살펴보고 VHD 및 VHDX 디스크를 만들고, 연결하고, 분리할 수 있습니다.",
+      "windowsServiceExplorerListsServicesAndCan": "Windows 서비스 탐색기는 서비스를 나열하고 등록, 시작, 중지, 삭제할 수 있습니다.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Windows Portable Devices는 연결된 장치를 살펴봅니다. 이 플러그인의 파일 작업은 아직 끝나지 않았습니다."
+    },
+    "jsonViewers": {
+      "jsonViewers": "JSON 뷰어",
+      "aNetJsonViewerShowsASearchableTree": ".NET JSON 뷰어는 검색할 수 있는 트리를 보여 줍니다.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "Node.js JSON 뷰어도 포함되어 있습니다."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "설치 사이에 구성을 안전하게 옮기고, 설치된 구성 요소의 신뢰와 기능 모델을 이해합니다.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "설치 사이에 구성을 안전하게 옮기고, 이름이 있는 프로필을 분리하며, 설치된 구성 요소의 신뢰 모델을 이해합니다.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "구성을 레지스트리 대신 파일에 저장하고, 레지스트리 항목이 없는 휴대용 설치를 사용합니다.",
       "portableConfigurationStorageSettings": "휴대용 구성 저장 설정"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "환영 대화 상자에서 구성 저장소를 선택합니다.",
       "importExportAndRestoreConfigurationsWithAGuided": "안내 마법사로 구성을 가져오고, 내보내고, 복원하며 대상 위치를 고릅니다.",
-      "configurationManagementAndRestoreWizard": "구성 관리와 복원 마법사"
+      "configurationManagementAndRestoreWizard": "구성 관리와 복원 마법사",
+      "theConfigurationIsSavedAutomaticallyAndThe": "구성은 자동으로 저장되고 복구할 수 있으며, 주 창 크기는 절전 후에도 유지됩니다."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "AI 지원 지역화 작업 흐름으로, 검토할 수 있는 후보 파일을 두고 응용 프로그램과 플러그인 번역을 유지합니다.",
       "translationScriptsArePartiallyDerivedFromThe": "번역 스크립트의 일부는",
       "forkBy": "의 포크에서 유래했습니다. 작성자:",
-      "samandarinTranslationConfiguration": "Samandarin 번역 구성"
+      "samandarinTranslationConfiguration": "Samandarin 번역 구성",
+      "theApplicationShipsTheLanguagesShownInThe": "응용 프로그램은 버전 비교에 나온 언어를 포함하며, 아랍어와 히브리어는 왼쪽에서 오른쪽으로 가는 인터페이스입니다."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "신뢰할 수 있는 플러그인 설치",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "설치 프로그램을 포함한 배포되는 모든 바이너리 파일은 디지털 서명되어 있습니다.",
       "digitallySignedSamandarinBinary": "디지털 서명한 Samandarin 바이너리"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "이름이 있는 구성 프로필",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "프로필 관리는 이름이 있는 구성을 서로 분리해 둡니다.",
+      "oneProfileIsActiveAtATimeAnd": "한 번에 하나의 프로필이 활성이고 그 카탈로그는 다시 시작한 뒤에도 남습니다."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "통합된 파일 연결",
+      "viewersEditorsAndArchiveHandlersShareOne": "뷰어, 편집기, 압축 파일 처리기는 하나의 파일 연결 구성을 공유합니다."
     }
   }
 }

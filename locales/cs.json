@@ -107,6 +107,7 @@
     "releaseInformation": "Informace o vydání",
     "released": "Vydáno",
     "november2026": "listopad 2026",
+    "december2026": "prosinec 2026",
     "unreleased": "Nevydáno",
     "june2019": "červen 2019",
     "september2010": "září 2010",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "Hromadné kopírování do všech vybraných cílových složek (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "Sekvenční režim přenosu, nebo režim zohledňující úložiště, pro operace Kopírovat/Přesunout",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "Průběžné paralelní kopírování souborů s nastavitelnými limity souběžných souborů pro SSD/NVMe",
+    "blockCloningForSameVolumeCopiesRefs": "Klonování bloků při kopírování na stejném svazku (ReFS)",
     "integratedViewers": "Integrované prohlížeče",
     "internalViewerTextHexBinary": "Interní prohlížeč: text / HEX (binární)",
     "internalViewerUnicodeEncodings": "Interní prohlížeč: kódování Unicode",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "Nativní dekodéry PictView pro formáty, které nepokrývají nainstalované kodeky WIC",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "Interaktivní náhled STL prostřednictvím nainstalovaného obslužného programu 3D náhledu Windows Explorer",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "Miniatury STL, CDR a složek s indikací načítání na řádku adresáře",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: EXIF z RAW fotoaparátů a DNG v plném rozlišení",
     "multimediaViewer": "Multimediální prohlížeč:",
     "audioAndVideoFormats": "Formáty zvuku a videa",
     "audioFormatsOnly": "Pouze zvukové formáty",
@@ -186,6 +189,7 @@
     "basicCommands": "Základní příkazy",
     "renameViewEditCopyMoveDelete": "Přejmenovat, Zobrazit, Upravit, Kopírovat, Přesunout, Smazat",
     "createDirectory": "Vytvořit adresář",
+    "createDirectoryNameTemplatesWithALivePreview": "Šablony názvů pro Vytvořit adresář s živým náhledem",
     "hotPathsCount": "Počet oblíbených cest",
     "compareDirectories": "Porovnání adresářů",
     "byContent": "Podle obsahu",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "Panel Průzkumník procesů: seznam procesů, ukončení stromu procesů, umístění souboru a vlastnosti",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "Panel Monitor hardwaru: hardware, senzory, využití a akce Správce zařízení",
     "windowsEventViewerPanelWithEventPropertiesAnd": "Panel Prohlížeč událostí Windows s vlastnostmi událostí a podrobnostmi XML",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "Stejné soubory: vyhledání duplicitních nebo shodných souborů a smazání nadbytečných kopií",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Spořiče Windows: výpis, náhled a nastavení nainstalovaných spořičů obrazovky",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Písma Windows: výpis nainstalovaných písem a instalace nebo odebrání uživatelských písem",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "Síťový skener: místní podsítě a vyhledávání zařízení",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "Sdílený odkaz: odeslání jednoho souboru a zkopírování vráceného odkazu",
+    "deliveryPackageCheckAFolderAgainstASpecification": "Doručovací balíček: kontrola složky podle specifikace, pak kopírování a ověření",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "Plán složky: náhled a provedení přesunů do druhého panelu",
     "iconsThumbnails": "Ikony a miniatury",
     "readingIconsInSeparateThread": "Čtení ikon v samostatném vlákně",
     "readingThumbnailsInSeparateThread": "Čtení miniatur v samostatném vlákně",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "Další ukazatele průběhu: souběžné přenosy souborů",
     "optionsSkipAllOverwriteAll": "Možnosti: Přeskočit [vše], Přepsat [vše]",
     "robustErrorStatesHandlingRetryOption": "Odolné zpracování chybových stavů, možnost Opakovat",
+    "administratorAccessForProtectedLocalFileOperations": "Přístup správce k chráněným místním souborovým operacím",
+    "offerToFinishInterruptedCopyMoveAndDelete": "Nabídka dokončení přerušeného kopírování, přesunu a mazání",
     "userInterface": "Uživatelské rozhraní",
     "dragAndDropFromToDisks": "Přetažení z disků / na disky",
     "dragAndDropFromToArchives": "Přetažení z archivů / do archivů",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "Příkaz Lupa pro maximalizaci panelu",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "Panely se záložkami včetně posouvání záložek kolečkem myši a přepínání pravým tlačítkem",
     "detachableTabsInIndependentWindowsSimpleWindow": "Odpojitelné záložky v samostatných oknech (jednoduché okno)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "Záložky projektového pracovního prostoru s pevným kořenem a omezenou navigací",
+    "persistentDraggableTabGroups": "Trvalé, přetahovatelné skupiny záložek",
     "dockedOrFloatingTreeViewForTheActive": "Ukotvené nebo plovoucí stromové zobrazení aktivního diskového panelu",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: rekurzivní procházení souborů pod jednou složkou včetně přibalených prohlížečů zásuvných modulů",
     "windowsExplorerColumnsInDetailedView": "Sloupce Windows Explorer v podrobném zobrazení",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "Popisky s údaji o položce panelu a metadaty typu souboru",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "Popisky s údaji o položce panelu, metadaty typu souboru a miniaturou obrázku",
     "lockUnlockTabAndItsPanelKeepThe": "Uzamknout/odemknout záložku a její panel (umístění záložky a panelu zůstane beze změny)",
     "find": "Hledat",
     "findFilesAndDirectories": "Hledání souborů a adresářů",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "Podpora mazání do koše",
     "supportForUncPathsServerShare": "Podpora cest UNC (\\\\server\\share)",
     "volumesMountedInNtfsFolders": "Svazky připojené do složek NTFS",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "Distribuce Windows Subsystem for Linux v nabídce Změnit jednotku a na panelu jednotek",
     "filesAndDirectoriesChangesDetection": "Zjišťování změn souborů a adresářů",
     "environmentVariablesChangeDetection": "Zjišťování změn proměnných prostředí",
     "changeOfFileAssociationsDetection": "Zjišťování změn asociací souborů",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "Historie vytvoření adresáře",
     "privacyOptionsToClearHistories": "Možnosti soukromí pro vymazání historií",
     "sharedOrSeparateHistoryForThePanelsAnd": "Sdílená nebo oddělená historie panelů a záložek",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "Historie pracovních adresářů uvádí zdrojovou záložku a umí ji znovu otevřít",
     "persistentFolderHistoryListForwardAndBackwardAfter": "Trvalá historie složek (seznam vpřed a zpět i po restartu)",
     "keepPanelLocationAfterRestartEvenForPlugins": "Zachování umístění panelu po restartu i u zásuvných modulů a rozšíření",
     "security": "Zabezpečení",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "Počet potlačitelných potvrzení",
     "importExportConfiguration": "Import / export konfigurace",
     "configurationManagerAndRestoreWizard": "Správce konfigurace a průvodce obnovením",
+    "isolatedNamedConfigurationProfiles": "Oddělené pojmenované profily konfigurace",
     "languageTranslations": "Jazykové překlady",
     "english": "Angličtina",
     "arabicLtrUi": "Arabština (LTR UI)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Navigátor pracovních stromů Git",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Složky na disku, které obsahují repozitáře Git a pracovní stromy.",
     "extensionMenuBuilder": "Tvůrce nabídek rozšíření",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Interaktivní vytváření a úpravy rozšíření Salamatrix řízených nabídkou."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Interaktivní vytváření a úpravy rozšíření Salamatrix řízených nabídkou.",
+    "sameFiles": "Stejné soubory",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "Jedna složka nebo dva panely; najde duplicitní nebo shodné soubory a umí smazat nadbytečné kopie.",
+    "windowsScreensavers": "Spořiče Windows",
+    "installedWindowsScreenSaversPreviewAndSettings": "Nainstalované spořiče obrazovky Windows; náhled a nastavení.",
+    "windowsFonts": "Písma Windows",
+    "installedFontsInstallAndRemoveFontsForThe": "Nainstalovaná písma; instalace a odebrání písem pro aktuálního uživatele.",
+    "networkScanner": "Síťový skener",
+    "localIpv4SubnetsAndDiscoveredDevices": "Místní podsítě IPv4 a nalezená zařízení.",
+    "shareLink": "Sdílený odkaz",
+    "oneSelectedFileUploadedToAConfiguredHttps": "Jeden vybraný soubor odeslaný na nastavenou službu HTTPS.",
+    "deliveryPackage": "Doručovací balíček",
+    "aFolderCheckedAgainstASpecificationThenCopied": "Složka zkontrolovaná podle specifikace, poté zkopírovaná a ověřená.",
+    "folderPlan": "Plán složky",
+    "movesFromTheActivePanelIntoTheOtherPanel": "Přesuny z aktivního panelu do druhého, posouzené před provedením."
   },
   "consent": {
     "title": "Nastavení soukromí",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "Správa souborů CARL 124; Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Souborové operace, cesty, archivy, připojené svazky a vylepšení produktivity v Samandarin 0.15.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Souborové operace, cesty, archivy, připojené svazky a vylepšení produktivity v Open Samandarin.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "Rozhraní a panely: 124Open Samandarin"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Panely, záložky, vzhled, metadata, hledání a integrace s Windows v Samandarin 0.15.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Panely, karty, vzhled, metadata, hledání a integrace s Windows v Open Samandarin.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "Viewers and extension CLANE124; Open Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Integrované prohlížeče, PictView, rozšíření Salamatrix a nástroje pro vývojáře v Samandarin 0.15.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Integrované prohlížeče, PictView, rozšíření Salamatrix a nástroje pro vývojáře v Open Samandarin.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "Konfigurace a zabezpečení 124; Open Samandarin"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Přenosná konfigurace, lokalizace, podepisování a důvěryhodná instalace balíčků v Samandarin 0.15.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Přenosná konfigurace, lokalizace, podepisování a důvěryhodná instalace balíčků v Open Samandarin.",
     "compare": {
       "compareOpenSamandarinVersions": "Porovnat verze Open Samandarin"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Připraveno pro Windows 11",
     "includedFeaturesOverview": "Přehled zahrnutých funkcí",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Open Samandarin kombinuje moderní souborové operace, flexibilní panely, integrované prohlížeče, rozšiřitelnost a silnější model konfigurace a důvěry k balíčkům.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Cesty, plánování kopírování a přesouvání, archivy, připojené svazky, katalogy, automatické doplňování a bezpečnější mazání.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Cesty, plánování kopírování a přesunu, archivy, přístup správce, umístění WSL, připojené svazky, katalogy, doplňování cest a bezpečnější mazání.",
     "exploreFileManagement": "Prozkoumat správu souborů",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Karty, oddělená okna, historie, vzhled, metadata, výsledky hledání, ikony a integrace shellu.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Karty, skupiny karet, Branch View, oddělená okna, historie, vzhled, metadata, hledání a integrace shellu.",
     "exploreInterfaceAndPanels": "Prozkoumat rozhraní a panely",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Interní prohlížeč, Prism, WebView2 a PictView plus nástroje Salamatrix a systémové panely.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Interní prohlížeč, Prism, WebView2 a PictView, nástroje Salamatrix, systémové panely a zásuvné moduly pro vzdálený přístup a zařízení.",
     "exploreViewersAndExtensions": "Prozkoumat prohlížeče a rozšíření",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Přenosné nastavení, správa konfigurace, překlady, podepsané binární soubory a důvěryhodná instalace.",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Přenosné nastavení, pojmenované profily, překlady, podepsané binární soubory a důvěryhodná instalace.",
     "exploreConfigurationAndSecurity": "Prozkoumat konfiguraci a zabezpečení",
     "unicodeAndLongPathsSupport": "Podpora Unicode a dlouhých cest",
     "internalViewer": "Interní prohlížeč",
@@ -750,10 +783,18 @@
     "orLater": "nebo později.",
     "someIndividual": "Nějaký jednotlivec",
     "filesAndLibraries": "soubory a knihovny",
-    "useDifferentButCompatibleLicenses": "používat různé, ale kompatibilní licence."
+    "useDifferentButCompatibleLicenses": "používat různé, ale kompatibilní licence.",
+    "administratorAccess": "Přístup správce",
+    "finishInterruptedOperations": "Dokončení přerušených operací",
+    "directoryNameTemplates": "Šablony názvů pro Vytvořit adresář",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "Pojmenované profily konfigurace",
+    "workflowExtensions": "Rozšíření pro pracovní postupy",
+    "additionalBundledPlugIns": "Další přibalené zásuvné moduly"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Pracujte efektivně s moderními cestami Windows, více úložišti, archivy, katalogy a bezpečnějšími dialogy souborových operací.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Pracujte efektivně s moderními cestami Windows, více úložišti, archivy, katalogy, přístupem správce a bezpečnějšími dialogy souborových operací.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "Pracujte se soubory a složkami, jejichž názvy používají znaky různých jazyků, emoji a další symboly Unicode.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "Když jsou povoleny dlouhé cesty systému Windows, místní cesty a cesty UNC mohou jít nad rámec tradičního",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": "fork zdrojového kódu (autor",
       "refinedForOpenSamandarin": "), který jsme zdokonalili pro Open Samandarin.",
       "unicodeFileAndFolderNamesInASamandarin": "Unicode soubor a názvy složek v panelu Samandarin",
-      "longPathDisplayedInSamandarin": "Dlouhá cesta zobrazená v Samandarin"
+      "longPathDisplayedInSamandarin": "Dlouhá cesta zobrazená v Samandarin",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "Pracovní postupy ZIP, 7-Zip a RAR, Checksum, File Comparator a spravované prohlížeče také přijímají názvy v Unicode a dlouhé cesty."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "Souběžné kopírování a přesun s ohledem na úložiště",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "Operace kopírování a přesunu mohou běžet souběžně, pokud používají nezávislá úložiště; operace soupeřící o stejné úložiště se provádějí postupně.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "Zvolte sekvenční plánování nebo plánování podle úložišť a nastavte limity paralelních souborů pro SSD a NVMe.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "Okno průběhu souborových operací zobrazuje více aktivních přenosů a zachovává pozastavení, pokračování, zpracování chyb i řízení fronty."
+      "theFileOperationProgressWindowPresentsMultipleActive": "Okno průběhu souborových operací zobrazuje více aktivních přenosů a zachovává pozastavení, pokračování, zpracování chyb i řízení fronty.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "Kopie na stejném svazku mohou na svazcích ReFS, které to podporují, klonovat bloky místo přepisování dat souboru."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "Přenášejte data přímo mezi souborovými systémy pluginů a archivy, například mezi FTP a archivem, dvěma FTP servery nebo dvěma archivy.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "Otevírání archivů podle obsahu",
       "toProbeTheSelectedFileAndOpenSupported": "prohledat vybraný soubor a otevřít podporovaný obsah archivu, i když rozšíření chybí nebo je nesprávné.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "Procházejte samorozbalovací archivy a balíčkové soubory Office či OpenDocument bez změny běžného chování klávesy Enter a dvojkliku."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "Procházejte samorozbalovací archivy a balíčkové soubory Office či OpenDocument bez změny běžného chování klávesy Enter a dvojkliku.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "Přibalený zásuvný modul 7-Zip 26.x prochází další formáty archivů, balíčků, obrazů disků a obrazů souborových systémů."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "Vytvářejte a procházejte katalogy kompatibilní s Total Commander DiskDir, které obsahují názvy, velikosti a časová razítka souborů bez ukládání jejich obsahu.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "Před odstraněním zobrazte tabulku vybraných názvů, abyste mohli zkontrolovat rozsáhlý výběr.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "Dialog rozšířeného potvrzení smazání s názvy vybraných souborů",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "Dialog rozšířeného potvrzení smazání s více vybranými soubory"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "Přístup správce k chráněným místním operacím",
+      "protectedLocalCopyMoveDeleteRenameView": "Kopírování, přesun, mazání, přejmenování, prohlížení, hledání a operace ZIP s chráněnými místními soubory mohou pokračovat přes krátkodobého pomocníka správce, zatímco samotný Open Samandarin zůstává na běžné úrovni uživatele.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "Síťové sdílené složky, namapované jednotky a obecné zvýšení oprávnění zásuvných modulů tento pomocník nepokrývá."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "Dokončení přerušeného kopírování, přesunu a mazání",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "Je-li funkce zapnutá, Open Samandarin zaznamená přerušené kopírování, přesun nebo mazání a může nabídnout dokončení kopírování nebo přesunu. Přerušené mazání se zaznamená a nedokončuje se automaticky."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "Šablony názvů pro Vytvořit adresář",
+      "createDirectoryCanFillTheNewNameFrom": "Vytvořit adresář může nový název doplnit ze šablony, včetně data, času a názvů panelů, a ukázat živý náhled.",
+      "theHistoryStoresTheTemplateSoThe": "Historie ukládá šablonu, takže stejný vzor lze použít znovu."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "Obnova při zamčeném souboru během souborových operací",
+      "whenCopyOverwriteOrDeleteCannotContinue": "Když kopírování, přepsání nebo mazání nemůže pokračovat, protože soubor drží jiný proces, Open Samandarin umí tento proces zjistit.",
+      "itCanOfferToCloseThatProcessAnd": "Může nabídnout proces ukončit a operaci zopakovat."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "Nabídka Změnit jednotku a panel jednotek mohou vypsat nainstalované distribuce WSL a otevřít je jako \\\\wsl.localhost\\<distribution>.",
+      "theListStaysOffUntilItIsEnabled": "Seznam zůstává vypnutý, dokud se nezapne."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "Přizpůsobte dvoupanelové prostředí, které se škáluje mezi displeji a podporuje karty, metadata, nástroje i samostatná okna.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "Upravte si dvoupanelový pracovní prostor, který se přizpůsobí displejům, kartám, skupinám karet, Branch View, metadatům a samostatným oknům.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "Používejte každou stranu panelu v samostatném plnohodnotném okně.",
       "detachAnIndividualTabFromItsContextMenu": "Odpojte jednotlivou kartu z místní nabídky nebo přetažením mimo hlavní okno, zachovejte ji mezi relacemi a znovu ji připojte na libovolnou stranu.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "Karty lze zamknout proti změně umístění a odpojit do samostatných oken.",
       "tabbedPanelBar": "Panel tabule",
       "tabbedPanelsConfiguration": "Nastavení tabulkových panelů",
-      "multipleTabsInSamandarinPanels": "Vícenásobné karty v panelech Samandarin"
+      "multipleTabsInSamandarinPanels": "Vícenásobné karty v panelech Samandarin",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "Karta projektového pracovního prostoru drží pevný kořen, omezuje pohyb na tento strom a ukazuje značku aktovky.",
+      "tabsCanBeGatheredIntoPersistentGroups": "Karty lze sdružovat do trvalých skupin, přetahovat mezi skupinami a skupinu zamknout, aby nové karty zdědily pracovní prostor."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "Zvolte, zda panely a karty sdílejí historii složek, nebo ji vedou samostatně.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "Historii složek vpřed a zpět, včetně umístění pluginů a rozšíření, lze obnovit po restartu.",
-      "sharedAndSeparatePanelHistorySettings": "Sdílené a oddělené nastavení historie obrazu"
+      "sharedAndSeparatePanelHistorySettings": "Sdílené a oddělené nastavení historie obrazu",
+      "workingDirectoryHistoryNamesTheTabIt": "Historie pracovních adresářů uvádí kartu, ze které pochází, a umí ji znovu otevřít."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "Kompletní podpora tmavě-mode color- schema v rámci hlavní aplikace, dialogů, diváků a zúčastněných plug- inů.",
-      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows Dark Mode barevné schéma"
+      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows Dark Mode barevné schéma",
+      "darkModeUsesItsOwnToolbarAndPanel": "Tmavý režim používá vlastní ikony panelu nástrojů a panelů."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "Ostřejší vykreslování rozhraní na Windows displejích s vysokým DPI a kombinovaným DPI.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "Viz kompaktní shrnutí pro soubor nebo adresář.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "Známé typy souborů zahrnují užitečná metadata, jako jsou rozměry obrazu a hloubka barev nebo délka trvání zvuku a autor.",
       "panelItemInfoTooltipWithFileDetails": "Informační tooltip položky panelu s detaily souboru",
-      "panelItemInfoTooltipWithMediaDetails": "Informační tooltip položky panelu s detaily médií"
+      "panelItemInfoTooltipWithMediaDetails": "Informační tooltip položky panelu s detaily médií",
+      "imageFilesCanShowAThumbnailInThe": "U obrázků může popisek ukázat miniaturu."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "Vyberte dynamicky objevené profily Windows Terminal nebo nastavte vlastní shell a příkazový řádek.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "Řaditelná okna výsledků",
       "sortFindResultsRegistrySearchResultsAndBatch": "Kliknutím na záhlaví sloupce řaďte oběma směry výsledky hledání, hledání v registru a náhledy dávkového přejmenování.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Při řazení lze volitelně promíchat soubory s adresáři nebo klíče registru s hodnotami."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Při řazení lze volitelně promíchat soubory s adresáři nebo klíče registru s hodnotami.",
+      "nameSortingRespectsUnicodeCharacters": "Řazení názvů bere ohled na znaky Unicode.",
+      "registrySearchCanBeStoppedAndKeeps": "Hledání v registru lze zastavit tlačítkem Stop, klávesou Esc nebo zavřením okna a dosud nalezené výsledky zůstanou k dispozici."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "Procházejte všechny soubory pod jednou složkou na disku v jednom panelu, rekurzivně.",
+      "bundledPlugInViewersOpenFilesFromThat": "Přibalené prohlížeče zásuvných modulů otevírají soubory z tohoto výpisu."
+    },
+    "panelIcons": {
+      "panelIcons": "Ikony v panelech",
+      "fileIconsMatchWindowsExplorerAndIco": "Ikony souborů odpovídají Průzkumníkovi Windows a obrázky ICO lze zobrazit jako miniatury."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "Původní dekodéry zahrnují formáty, které nejsou zaručeny zobrazovací komponentou Windows, včetně TGA, PCX, Netpbm, SVG, DDS / DX10, XCF, PDN, 3DM, DWG, WMF / EMF, a vložených předpokladů v EPS, AI, PDF a MOV.",
       "stlFilesCanUseTheInstalledExplorer3d": "Soubory STL mohou používat nainstalovaný 3D náhled Průzkumníka pro interaktivní otáčení a přiblížení.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "Panely poskytují STL, CDR, složku, WebP, SVG a další podporované náhledy. Viz",
-      "formatSupportDetails": "Formát údajů o podpoře"
+      "formatSupportDetails": "Formát údajů o podpoře",
+      "cameraRawFilesExposeExifAndDng": "Soubory RAW z fotoaparátu vystavují EXIF a obrázky DNG lze dekódovat v plném rozlišení.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "Miniatury složek mohou ukázat první a poslední obrázek ve složce."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "Vybudovat perzistentní, manifest- podporované rozšíření s příkazy, kontextové menu, diváci, panelové souborové systémy, nativní UI, nastavení, lokalizace, ikony, a vyhrazené Extension Bar.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "JavaScript, Python, PowerShell, PHP a Lua runtimes odhalují sdílenou plochu schopností.",
-      "exploreSalamatrix": "Prozkoumejte Salamarix"
+      "exploreSalamatrix": "Prozkoumejte Salamarix",
+      "aLocalAiProviderCanUseOllamaOrAn": "Místní poskytovatel AI může používat Ollama nebo koncový bod kompatibilní s OpenAI a volitelný místní běh Llama lze nainstalovat samostatně."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "Process Explorer, Hardware Monitor a Event Viewer",
       "processExplorerListsRunningProcessesWithCpuMemory": "Process Explorer uvádí běžící procesy s CPU, pamětí, uživatelem, ukončením, spustitelným umístěním a funkcemi.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "Hardware Monitor představuje CPU, GPU, paměť, základní deska, síť, úložiště, senzory, SMART / NVMe informace, využití, a zařízení Manager akce.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Prohlížeč událostí prohlíží záznamy Windows s lokalizovanými vlastnostmi událostí a XML detaily."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Prohlížeč událostí prohlíží záznamy Windows s lokalizovanými vlastnostmi událostí a XML detaily.",
+      "windowsScreensaversListsInstalledScreenSavers": "Spořiče Windows vypíší nainstalované spořiče obrazovky a umožní je zobrazit nebo nastavit.",
+      "windowsFontsListsInstalledFontsAndCan": "Písma Windows vypíší nainstalovaná písma a umožní instalovat nebo odebrat uživatelská písma.",
+      "networkScannerListsLocalSubnetsAndThe": "Síťový skener vypíše místní podsítě a zařízení, která najde."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "Katalog pluginů a rozšíření",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "Objevte, nainstalujte, a aktualizovat nativní pluginy, runtimes a rozšíření spolu s jejich deklarované závislosti.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "Katalogové položky mohou poskytovat ikony a kurované informace o schopnostech."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "Rozšíření pro pracovní postupy",
+      "sameFilesFindsDuplicateFilesInOne": "Stejné soubory najdou duplicitní soubory v jednom stromu složek nebo shodné soubory ve dvou panelech a umí smazat nadbytečné kopie. Obsah porovnávají pomocí SHA-256 nebo SHA-512.",
+      "shareLinkUploadsOneSelectedFileAnd": "Sdílený odkaz nahraje jeden vybraný soubor a zkopíruje vrácený odkaz.",
+      "deliveryPackageChecksAFolderAgainstA": "Doručovací balíček zkontroluje složku podle specifikace, pak ji zkopíruje a výsledek ověří.",
+      "folderPlanPreviewsMovesFromTheActive": "Plán složky zobrazí náhled přesunů z aktivního panelu do druhého panelu a po kontrole plán provede.",
+      "fileLockInspectorFindsProcessesThatLock": "Inspektor zámků souborů najde procesy, které drží vybraný soubor, a umí je ukončit.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Git Worktree Navigator prochází pracovní stromy a umí je otevřít, vytvořit, odebrat a zapsat revizi.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "Tvůrce nabídek rozšíření interaktivně vytváří a upravuje rozšíření řízená nabídkou."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "Další přibalené zásuvné moduly",
+      "sftpScpConnectsToRemoteServersWith": "SFTP/SCP se připojuje ke vzdáleným serverům heslem, soukromým klíčem nebo interaktivní klávesnicí, kontroluje known hosts a podporuje pokračování, vzdálenou úpravu, změnu oprávnění a opětovné připojení s uloženým heslem.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Hyper-V prochází virtuální počítače a umí vytvářet, připojovat a odpojovat disky VHD a VHDX.",
+      "windowsServiceExplorerListsServicesAndCan": "Průzkumník služeb Windows vypíše služby a umí je registrovat, spouštět, zastavovat a mazat.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Windows Portable Devices prochází připojená zařízení. Souborové operace v tomto zásuvném modulu ještě nejsou dokončené."
+    },
+    "jsonViewers": {
+      "jsonViewers": "Prohlížeče JSON",
+      "aNetJsonViewerShowsASearchableTree": "Prohlížeč JSON v .NET ukazuje prohledatelný strom.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "Součástí je také prohlížeč JSON v Node.js."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Bezpečně přenášejte konfigurace mezi instalacemi a seznamte se s modelem důvěryhodnosti a oprávnění instalovaných komponent.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Přenášejte konfigurace bezpečně mezi instalacemi, držte pojmenované profily odděleně a rozumějte modelu důvěry nainstalovaných součástí.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "Uložit konfiguraci do souborů namísto registru a použít přenosnou instalaci bez záznamů registru.",
       "portableConfigurationStorageSettings": "Name"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "Pro výběr úložiště konfigurace použijte uvítací dialog.",
       "importExportAndRestoreConfigurationsWithAGuided": "Importovat, exportovat a obnovit konfigurace s průvodcem a vybrat cílovou polohu.",
-      "configurationManagementAndRestoreWizard": "Správa konfigurace a obnovení průvodce"
+      "configurationManagementAndRestoreWizard": "Správa konfigurace a obnovení průvodce",
+      "theConfigurationIsSavedAutomaticallyAndThe": "Konfigurace se ukládá automaticky a lze ji obnovit a velikost hlavního okna se zachová i po uspání."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "Pomocí AI- asistované lokalizace workflow pro udržení aplikace a plug- v překladech s revided kandidátských souborů.",
       "translationScriptsArePartiallyDerivedFromThe": "Překladatelské skripty jsou částečně odvozeny z",
       "forkBy": "vidlička",
-      "samandarinTranslationConfiguration": "Samandarin konfigurace překladu"
+      "samandarinTranslationConfiguration": "Samandarin konfigurace překladu",
+      "theApplicationShipsTheLanguagesShownInThe": "Aplikace obsahuje jazyky uvedené ve srovnání verzí a pro arabštinu a hebrejštinu používá rozhraní zleva doprava."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "Důvěryhodná instalace pluginů",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "Všechny distribuované binární soubory včetně instalátoru jsou digitálně podepsány.",
       "digitallySignedSamandarinBinary": "Digitally signed Samandarin binárně"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "Pojmenované profily konfigurace",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "Správa profilů drží pojmenované konfigurace odděleně od sebe.",
+      "oneProfileIsActiveAtATimeAnd": "Aktivní je vždy jeden profil a jeho katalog zůstává k dispozici i po restartu."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "Jednotné asociace souborů",
+      "viewersEditorsAndArchiveHandlersShareOne": "Prohlížeče, editory a obsluhy archivů sdílejí jednu konfiguraci asociací souborů."
     }
   }
 }

@@ -107,6 +107,7 @@
     "releaseInformation": "リリース情報",
     "released": "公開",
     "november2026": "2026年11月",
+    "december2026": "2026年12月",
     "unreleased": "未公開",
     "june2019": "2019年6月",
     "september2010": "2010年9月",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "選択したすべての対象フォルダーへの一括コピー（Shift+F5）",
     "sequentialOrStorageAwareTransferModeForCopy": "コピー／移動操作の順次またはストレージ認識転送モード",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "設定可能な SSD/NVMe 並列ファイル数の上限によるローリング並列ファイルコピー",
+    "blockCloningForSameVolumeCopiesRefs": "同一ボリューム上のコピーにおけるブロッククローン (ReFS)",
     "integratedViewers": "統合ビューアー",
     "internalViewerTextHexBinary": "内部ビューアー：テキスト／HEX（バイナリ）",
     "internalViewerUnicodeEncodings": "内部ビューアー：Unicode エンコーディング",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "インストール済みの WIC コーデックが対応しない形式向けの PictView ネイティブデコーダー",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "インストール済みの Windows Explorer 3D プレビューハンドラーによる対話的な STL プレビュー",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "ディレクトリ行に読み込み表示がある STL、CDR、フォルダーのサムネイル",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: カメラ RAW の EXIF とフル解像度の DNG 画像",
     "multimediaViewer": "マルチメディアビューアー：",
     "audioAndVideoFormats": "オーディオおよびビデオ形式",
     "audioFormatsOnly": "オーディオ形式のみ",
@@ -186,6 +189,7 @@
     "basicCommands": "基本コマンド",
     "renameViewEditCopyMoveDelete": "名前の変更、表示、編集、コピー、移動、削除",
     "createDirectory": "ディレクトリの作成",
+    "createDirectoryNameTemplatesWithALivePreview": "ディレクトリの作成向けの名前テンプレートとライブプレビュー",
     "hotPathsCount": "ホットパスの数",
     "compareDirectories": "ディレクトリの比較",
     "byContent": "内容で",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "プロセスエクスプローラーパネル：プロセス一覧、プロセスツリーの終了、ファイルの場所、プロパティ",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "ハードウェアモニターパネル：ハードウェア、センサー、使用率、デバイスマネージャーの操作",
     "windowsEventViewerPanelWithEventPropertiesAnd": "イベントのプロパティと XML の詳細がある Windows イベントビューアーパネル",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "同一ファイル: 重複または一致するファイルを探し、余分なコピーを削除する",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Windows スクリーンセーバー: インストール済みスクリーンセーバーの一覧、プレビュー、設定",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Windows フォント: インストール済みフォントの一覧と、ユーザーフォントのインストールまたは削除",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "ネットワークスキャナー: ローカルサブネットとデバイスの検出",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "共有リンク: ファイルを 1 つアップロードし、返されたリンクをコピーする",
+    "deliveryPackageCheckAFolderAgainstASpecification": "納品パッケージ: 仕様に対してフォルダーを確認してからコピーし、検証する",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "フォルダープラン: もう一方のパネルへの移動をプレビューして実行する",
     "iconsThumbnails": "アイコンとサムネイル",
     "readingIconsInSeparateThread": "別スレッドでアイコンを読み取り",
     "readingThumbnailsInSeparateThread": "別スレッドでサムネイルを読み取り",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "追加の進行状況バー：同時ファイル転送",
     "optionsSkipAllOverwriteAll": "オプション：スキップ [すべて]、上書き [すべて]",
     "robustErrorStatesHandlingRetryOption": "堅牢なエラー状態の処理、再試行オプション",
+    "administratorAccessForProtectedLocalFileOperations": "保護されたローカルのファイル操作に対する管理者アクセス",
+    "offerToFinishInterruptedCopyMoveAndDelete": "中断したコピー、移動、削除を完了する提案",
     "userInterface": "ユーザーインターフェイス",
     "dragAndDropFromToDisks": "ディスクとの間のドラッグアンドドロップ",
     "dragAndDropFromToArchives": "アーカイブとの間のドラッグアンドドロップ",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "パネルを最大化するズームコマンド",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "タブ付きパネル（マウスホイールでのタブスクロールと右ボタンでのタブ切り替えを含む）",
     "detachableTabsInIndependentWindowsSimpleWindow": "独立したウィンドウに分離できるタブ（シンプルなウィンドウ）",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "固定ルートと制限付き移動を持つプロジェクトワークスペースのタブ",
+    "persistentDraggableTabGroups": "保持される、ドラッグできるタブグループ",
     "dockedOrFloatingTreeViewForTheActive": "アクティブなディスクパネル用のドッキングまたはフローティングのツリービュー",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: 1 つのフォルダー以下のファイルを再帰的に参照し、付属プラグインのビューアーも使う",
     "windowsExplorerColumnsInDetailedView": "詳細表示の Windows Explorer の列",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "ファイルの種類のメタデータがあるパネル項目の情報ツールチップ",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "ファイルの種類のメタデータと画像のサムネイルがあるパネル項目の情報ツールチップ",
     "lockUnlockTabAndItsPanelKeepThe": "タブとそのパネルのロック／ロック解除（タブとパネルの場所を変えない）",
     "find": "検索",
     "findFilesAndDirectories": "ファイルとディレクトリの検索",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "ごみ箱への削除に対応",
     "supportForUncPathsServerShare": "UNC パス（\\\\server\\share）に対応",
     "volumesMountedInNtfsFolders": "NTFS フォルダーにマウントされたボリューム",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "ドライブの変更メニューとドライブバーの Windows Subsystem for Linux ディストリビューション",
     "filesAndDirectoriesChangesDetection": "ファイルとディレクトリの変更の検出",
     "environmentVariablesChangeDetection": "環境変数の変更の検出",
     "changeOfFileAssociationsDetection": "ファイルの関連付けの変更の検出",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "ディレクトリ作成の履歴",
     "privacyOptionsToClearHistories": "履歴を消去するプライバシーオプション",
     "sharedOrSeparateHistoryForThePanelsAnd": "パネルとタブの履歴を共有または個別に保持",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "作業ディレクトリの履歴は元のタブを示し、そのタブを開き直せる",
     "persistentFolderHistoryListForwardAndBackwardAfter": "永続的なフォルダー履歴（再起動後も前後の一覧）",
     "keepPanelLocationAfterRestartEvenForPlugins": "再起動後もパネルの場所を保持（プラグインと拡張機能も含む）",
     "security": "セキュリティ",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "抑制できる確認の数",
     "importExportConfiguration": "設定のインポート／エクスポート",
     "configurationManagerAndRestoreWizard": "設定マネージャーと復元ウィザード",
+    "isolatedNamedConfigurationProfiles": "分離された名前付き構成プロファイル",
     "languageTranslations": "言語の翻訳",
     "english": "英語",
     "arabicLtrUi": "アラビア語（LTR UI）",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Git ワークツリーナビゲーター",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Git リポジトリとワークツリーを含むディスクフォルダー。",
     "extensionMenuBuilder": "拡張機能メニュービルダー",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "メニュー駆動の Salamatrix 拡張機能を対話的に作成および編集します。"
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "メニュー駆動の Salamatrix 拡張機能を対話的に作成および編集します。",
+    "sameFiles": "同一ファイル",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "1 つのフォルダーまたは 2 つのパネル。重複または一致するファイルを探し、余分なコピーを削除できる。",
+    "windowsScreensavers": "Windows スクリーンセーバー",
+    "installedWindowsScreenSaversPreviewAndSettings": "インストール済みの Windows スクリーンセーバー。プレビューと設定。",
+    "windowsFonts": "Windows フォント",
+    "installedFontsInstallAndRemoveFontsForThe": "インストール済みフォント。現在のユーザー向けにフォントをインストールまたは削除する。",
+    "networkScanner": "ネットワークスキャナー",
+    "localIpv4SubnetsAndDiscoveredDevices": "ローカルの IPv4 サブネットと検出されたデバイス。",
+    "shareLink": "共有リンク",
+    "oneSelectedFileUploadedToAConfiguredHttps": "選択した 1 つのファイルを、設定済みの HTTPS サービスへアップロードする。",
+    "deliveryPackage": "納品パッケージ",
+    "aFolderCheckedAgainstASpecificationThenCopied": "仕様に対して確認してからコピーし、検証するフォルダー。",
+    "folderPlan": "フォルダープラン",
+    "movesFromTheActivePanelIntoTheOtherPanel": "アクティブなパネルからもう一方への移動。実行前に確認する。"
   },
   "consent": {
     "title": "プライバシー設定",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "ファイル管理 | Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Samandarin 0.15 のファイル操作、パス、アーカイブ、マウントされたボリューム、生産性の改善。",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Open Samandarin のファイル操作、パス、書庫、マウントされたボリューム、生産性の向上。",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "インターフェイスとパネル | Open Samandarin"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Samandarin 0.15 のパネル、タブ、外観、メタデータ、検索、Windows 統合。",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Open Samandarin のパネル、タブ、外観、メタデータ、検索、Windows 統合。",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "ビューアーと拡張機能 | Open Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Samandarin 0.15 の統合ビューアー、PictView、Salamatrix 拡張機能、開発者ツール。",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Open Samandarin の統合ビューアー、PictView、Salamatrix 拡張、開発者ツール。",
     "security": {
       "configurationAndSecurityOpenSamandarin": "設定とセキュリティ | Open Samandarin"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Samandarin 0.15 のポータブルな設定、ローカライズ、署名、信頼できるパッケージのインストール。",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Open Samandarin のポータブル構成、ローカライズ、署名、信頼できるパッケージのインストール。",
     "compare": {
       "compareOpenSamandarinVersions": "Open Samandarin のバージョンを比較"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Windows 11 対応",
     "includedFeaturesOverview": "含まれる機能の概要",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Open Samandarin は、現代的なファイル操作、柔軟なパネル、統合ビューアー、拡張性、そしてより強固な設定とパッケージの信頼モデルを組み合わせています。",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "パス、コピーと移動のスケジューリング、アーカイブ、マウントされたボリューム、カタログ、オートコンプリート、より安全な削除。",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "パス、コピーと移動のスケジュール、書庫、管理者アクセス、WSL の場所、マウントされたボリューム、カタログ、パス補完、より安全な削除。",
     "exploreFileManagement": "ファイル管理を見る",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "タブ、分離ウィンドウ、履歴、外観、メタデータ、検索結果、アイコン、シェル統合。",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "タブ、タブ グループ、Branch View、切り離したウィンドウ、履歴、外観、メタデータ、検索、シェル統合。",
     "exploreInterfaceAndPanels": "インターフェイスとパネルを見る",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "内部、Prism、WebView2、PictView の各ビューアーに加え、Salamatrix ツールとシステムパネル。",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Internal、Prism、WebView2、PictView のビューアーに加え、Salamatrix ツール、システム パネル、リモートおよびデバイスのプラグイン。",
     "exploreViewersAndExtensions": "ビューアーと拡張機能を見る",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "ポータブルな設定、設定の管理、翻訳、署名されたバイナリ、信頼できるインストール。",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "ポータブル設定、名前付きプロファイル、翻訳、署名済みバイナリ、信頼できるインストール。",
     "exploreConfigurationAndSecurity": "設定とセキュリティを見る",
     "unicodeAndLongPathsSupport": "Unicode と長いパスへの対応",
     "internalViewer": "内部ビューアー",
@@ -750,10 +783,18 @@
     "orLater": "またはそれ以降です。",
     "someIndividual": "一部の個別の",
     "filesAndLibraries": "ファイルとライブラリ",
-    "useDifferentButCompatibleLicenses": "は、別の互換性のあるライセンスを使用しています。"
+    "useDifferentButCompatibleLicenses": "は、別の互換性のあるライセンスを使用しています。",
+    "administratorAccess": "管理者アクセス",
+    "finishInterruptedOperations": "中断した操作を終える",
+    "directoryNameTemplates": "ディレクトリの作成の名前テンプレート",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "名前付き構成プロファイル",
+    "workflowExtensions": "ワークフロー拡張",
+    "additionalBundledPlugIns": "その他の付属プラグイン"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "現代的な Windows のパス、複数の記憶装置、アーカイブ、カタログ、そしてより安全なファイル操作ダイアログを効率よく扱えます。",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "最新の Windows パス、複数の記憶域、書庫、カタログ、管理者アクセス、より安全なファイル操作ダイアログで効率よく作業します。",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "さまざまな言語の文字、絵文字、その他の Unicode 記号を名前に使ったファイルとフォルダーを扱えます。",
       "whenWindowsLongPathsAreEnabledLocalAnd": "Windows の長いパスを有効にすると、ローカルパスと UNC パスは従来の",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": "のフォークのソースコード（作者",
       "refinedForOpenSamandarin": ") を Open Samandarin 向けに洗練したものです。",
       "unicodeFileAndFolderNamesInASamandarin": "Samandarin のパネルに表示された Unicode のファイル名とフォルダー名",
-      "longPathDisplayedInSamandarin": "Samandarin に表示された長いパス"
+      "longPathDisplayedInSamandarin": "Samandarin に表示された長いパス",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "ZIP、7-Zip、RAR の処理、Checksum、File Comparator、管理ビューアーも Unicode 名と長いパスを受け付けます。"
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "ストレージを考慮した同時のコピーと移動",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "コピーと移動は、独立した記憶装置を使うときは同時に実行でき、同じ記憶装置を奪い合う操作は直列化されます。",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "順次またはストレージ認識のスケジューリングを選び、SSD と NVMe の並列ファイル数の上限を設定できます。",
-      "theFileOperationProgressWindowPresentsMultipleActive": "ファイル操作の進行状況ウィンドウは、一時停止、再開、エラー処理、キューの操作を保ったまま、複数の進行中の転送をまとめて表示します。"
+      "theFileOperationProgressWindowPresentsMultipleActive": "ファイル操作の進行状況ウィンドウは、一時停止、再開、エラー処理、キューの操作を保ったまま、複数の進行中の転送をまとめて表示します。",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "同じボリュームへのコピーでは、対応している ReFS ボリュームでファイル データを書き直す代わりにブロックを複製できます。"
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "プラグインファイルシステムとアーカイブの間でデータを直接移動できます。たとえば FTP とアーカイブの間、2 台の FTP サーバーの間、または 2 つの異なるアーカイブの間です。",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "内容でアーカイブを開く",
       "toProbeTheSelectedFileAndOpenSupported": "で、選択したファイルを調べ、拡張子がない、または誤っていても、対応するアーカイブの内容を開きます。",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "通常の Enter とダブルクリックの動作は変えずに、自己展開アーカイブや、パッケージ形式の Office または OpenDocument ファイルを参照できます。"
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "通常の Enter とダブルクリックの動作は変えずに、自己展開アーカイブや、パッケージ形式の Office または OpenDocument ファイルを参照できます。",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "付属する 7-Zip 26.x プラグインは、追加の書庫、パッケージ、ディスク イメージ、ファイル システム イメージの形式を参照します。"
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "ファイルの内容は保存せず、ファイル名、サイズ、タイムスタンプを含む、Total Commander の DiskDir 互換カタログを作成して参照できます。",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "削除の前に、選択したファイル名の表を表示し、大量の選択内容を確認できます。",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "選択したファイル名を示す、拡張された削除確認ダイアログ",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "複数の選択ファイルを示す、拡張された削除確認ダイアログ"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "保護されたローカル操作への管理者アクセス",
+      "protectedLocalCopyMoveDeleteRenameView": "保護されたローカル ファイルのコピー、移動、削除、名前変更、表示、検索、ZIP 操作は、短時間の管理者ヘルパーを通じて続行でき、Open Samandarin 自体は通常のユーザー権限のままです。",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "ネットワーク共有、割り当てられたドライブ、プラグイン全般の昇格はこのヘルパーの対象外です。"
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "中断したコピー、移動、削除を終える",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "有効にすると、Open Samandarin は中断したコピー、移動、削除を記録し、コピーまたは移動を終えるよう提案できます。中断した削除は記録されますが、自動では完了しません。"
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "ディレクトリの作成の名前テンプレート",
+      "createDirectoryCanFillTheNewNameFrom": "ディレクトリの作成は、日付、時刻、パネル名を含むテンプレートから新しい名前を入れ、その場でプレビューできます。",
+      "theHistoryStoresTheTemplateSoThe": "履歴はテンプレートを保存するので、同じパターンを再利用できます。"
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "ファイル操作中にファイルがロックされているときの回復",
+      "whenCopyOverwriteOrDeleteCannotContinue": "別のプロセスがファイルを保持しているためコピー、上書き、削除を続けられないとき、Open Samandarin はそのプロセスを特定できます。",
+      "itCanOfferToCloseThatProcessAnd": "プロセスを終了して操作をやり直すよう提案できます。"
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "ドライブの変更とドライブ バーは、インストール済みの WSL ディストリビューションを一覧し、\\\\wsl.localhost\\<distribution> として開けます。",
+      "theListStaysOffUntilItIsEnabled": "一覧は有効にするまでオフのままです。"
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "ディスプレイをまたいで拡大縮小し、タブ、メタデータ、ツール、独立したウィンドウに適応する、2 ペインの作業空間をカスタマイズできます。",
+    "customizeADualPaneWorkspaceThatScalesAcross": "画面、タブ、タブ グループ、Branch View、メタデータ、独立したウィンドウに合わせられる 2 ペインのワークスペースを整えます。",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "各パネル側を、別々の完全なウィンドウで使えます。",
       "detachAnIndividualTabFromItsContextMenu": "コンテキストメニューから、またはメインウィンドウの外へドラッグして、個別のタブを分離できます。セッションをまたいで保持し、どちらの側にも再び取り付けられます。",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "タブは場所を守るためにロックでき、独立したウィンドウへ分離できます。",
       "tabbedPanelBar": "タブ付きパネルバー",
       "tabbedPanelsConfiguration": "タブ付きパネルの設定",
-      "multipleTabsInSamandarinPanels": "Samandarin のパネルにある複数のタブ"
+      "multipleTabsInSamandarinPanels": "Samandarin のパネルにある複数のタブ",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "プロジェクト ワークスペースのタブは固定のルートを保ち、移動をそのツリーに制限し、かばんの印を表示します。",
+      "tabsCanBeGatheredIntoPersistentGroups": "タブは永続的なグループにまとめ、グループ間でドラッグし、ロックできるので、グループ内の新しいタブはワークスペースを継承します。"
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "パネルとタブがフォルダー履歴を共有するか、個別に保持するかを選べます。",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "プラグインと拡張機能の場所を含む、前後のフォルダー履歴を、再起動後に復元できます。",
-      "sharedAndSeparatePanelHistorySettings": "共有および個別のパネル履歴の設定"
+      "sharedAndSeparatePanelHistorySettings": "共有および個別のパネル履歴の設定",
+      "workingDirectoryHistoryNamesTheTabIt": "作業ディレクトリの履歴は元のタブを示し、そのタブを開き直せます。"
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "メインアプリケーション、ダイアログ、ビューアー、対応プラグインにわたる、完全なダークモードの配色への対応。",
-      "samandarinWindowsDarkModeColorScheme": "Samandarin の Windows ダークモードの配色"
+      "samandarinWindowsDarkModeColorScheme": "Samandarin の Windows ダークモードの配色",
+      "darkModeUsesItsOwnToolbarAndPanel": "ダーク モードはツール バーとパネルに専用のアイコンを使います。"
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "高 DPI および混合 DPI の Windows ディスプレイで、より鮮明にインターフェイスを描画します。",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "ファイルまたはディレクトリの簡潔な概要を表示します。",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "既知のファイルの種類には、画像の寸法と色深度、または音声の長さと作成者などの有用なメタデータが含まれます。",
       "panelItemInfoTooltipWithFileDetails": "ファイルの詳細を示すパネル項目の情報ツールチップ",
-      "panelItemInfoTooltipWithMediaDetails": "メディアの詳細を示すパネル項目の情報ツールチップ"
+      "panelItemInfoTooltipWithMediaDetails": "メディアの詳細を示すパネル項目の情報ツールチップ",
+      "imageFilesCanShowAThumbnailInThe": "画像ファイルはツールヒントにサムネイルを表示できます。"
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "動的に検出された Windows Terminal のプロファイルを選ぶか、カスタムのシェルとコマンドラインを設定できます。",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "並べ替えできる結果ウィンドウ",
       "sortFindResultsRegistrySearchResultsAndBatch": "列見出しをクリックすると、検索結果、レジストリ検索の結果、一括名前変更のプレビューを、どちらの方向にも並べ替えできます。",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "並べ替えのとき、ファイルとディレクトリ、またはレジストリキーと値を、任意で混ぜられます。"
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "並べ替えのとき、ファイルとディレクトリ、またはレジストリキーと値を、任意で混ぜられます。",
+      "nameSortingRespectsUnicodeCharacters": "名前の並べ替えは Unicode 文字を考慮します。",
+      "registrySearchCanBeStoppedAndKeeps": "レジストリ検索は停止、Esc、またはウィンドウを閉じることで止められ、それまでに集めた結果は残ります。"
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "1 つのディスク フォルダー以下のすべてのファイルを、1 つのパネルで再帰的に参照します。",
+      "bundledPlugInViewersOpenFilesFromThat": "付属プラグインのビューアーは、その一覧からファイルを開きます。"
+    },
+    "panelIcons": {
+      "panelIcons": "パネルのアイコン",
+      "fileIconsMatchWindowsExplorerAndIco": "ファイル アイコンは Windows エクスプローラーと一致し、ICO 画像はサムネイルとして表示できます。"
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "ネイティブデコーダーは、Windows Imaging Component が保証しない形式を扱います。TGA、PCX、Netpbm、SVG、DDS/DX10、XCF、PDN、3DM、DWG、WMF/EMF、および EPS、AI、PDF、MOV に埋め込まれたプレビューを含みます。",
       "stlFilesCanUseTheInstalledExplorer3d": "STL ファイルは、インストール済みの Explorer の 3D プレビューハンドラーを使い、対話的に回転およびズームできます。",
       "panelsProvideStlCdrFolderWebpSvgAnd": "パネルでは STL、CDR、フォルダー、WebP、SVG、およびその他の対応サムネイルを表示します。参照：",
-      "formatSupportDetails": "形式対応の詳細"
+      "formatSupportDetails": "形式対応の詳細",
+      "cameraRawFilesExposeExifAndDng": "カメラの RAW ファイルは EXIF を示し、DNG 画像はフル解像度でデコードできます。",
+      "folderThumbnailsCanPreviewTheFirstAnd": "フォルダーのサムネイルは、フォルダー内の最初と最後の画像をプレビューできます。"
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "コマンド、コンテキストメニュー、ビューアー、パネルファイルシステム、ネイティブ UI、設定、ローカライズ、アイコン、専用の拡張機能バーを備えた、マニフェストに基づく永続的な拡張機能を構築できます。",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "JavaScript、Python、PowerShell、PHP、Lua の各ランタイムは、共通の機能面を公開します。",
-      "exploreSalamatrix": "Salamatrix を見る"
+      "exploreSalamatrix": "Salamatrix を見る",
+      "aLocalAiProviderCanUseOllamaOrAn": "ローカル AI プロバイダーは Ollama または OpenAI 互換のエンドポイントを使え、任意のローカル Llama ランタイムは別にインストールできます。"
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "プロセスエクスプローラー、ハードウェアモニター、イベントビューアー",
       "processExplorerListsRunningProcessesWithCpuMemory": "プロセスエクスプローラーは、実行中のプロセスを、CPU、メモリ、ユーザー、終了、実行ファイルの場所、プロパティの各操作とともに一覧表示します。",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "ハードウェアモニターは、CPU、GPU、メモリ、マザーボード、ネットワーク、ストレージ、センサー、SMART/NVMe の情報、使用率、デバイスマネージャーの操作を表示します。",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "イベントビューアーは、ローカライズされたイベントのプロパティと XML の詳細とともに、Windows のログを参照します。"
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "イベントビューアーは、ローカライズされたイベントのプロパティと XML の詳細とともに、Windows のログを参照します。",
+      "windowsScreensaversListsInstalledScreenSavers": "Windows スクリーンセーバーはインストール済みのスクリーンセーバーを一覧し、プレビューまたは設定できます。",
+      "windowsFontsListsInstalledFontsAndCan": "Windows フォントはインストール済みのフォントを一覧し、ユーザー フォントをインストールまたは削除できます。",
+      "networkScannerListsLocalSubnetsAndThe": "ネットワーク スキャナーはローカル サブネットと検出したデバイスを一覧します。"
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "プラグインと拡張機能のカタログ",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "宣言された依存関係とともに、ネイティブプラグイン、ランタイム、拡張機能を見つけて、インストールし、更新できます。",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "カタログの項目は、アイコンと厳選された機能情報を提供できます。"
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "ワークフロー拡張",
+      "sameFilesFindsDuplicateFilesInOne": "同一ファイルは、1 つのフォルダー ツリー内の重複、または 2 つのパネル間で一致するファイルを見つけ、余分なコピーを削除できます。内容は SHA-256 または SHA-512 で比較します。",
+      "shareLinkUploadsOneSelectedFileAnd": "共有リンクは選択した 1 つのファイルをアップロードし、返されたリンクをコピーします。",
+      "deliveryPackageChecksAFolderAgainstA": "配信パッケージは仕様に照らしてフォルダーを確認し、その後コピーして結果を検証します。",
+      "folderPlanPreviewsMovesFromTheActive": "フォルダー計画はアクティブ パネルからもう一方への移動をプレビューし、確認後に計画を適用します。",
+      "fileLockInspectorFindsProcessesThatLock": "ファイル ロック インスペクターは選択したファイルをロックしているプロセスを見つけ、終了できます。",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Git Worktree Navigator は worktree を参照し、開く、作成する、削除する、コミットできます。",
+      "extensionMenuBuilderCreatesAndEditsMenu": "拡張メニュー ビルダーは、メニューで動く拡張を対話的に作成および編集します。"
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "その他の付属プラグイン",
+      "sftpScpConnectsToRemoteServersWith": "SFTP/SCP はパスワード、秘密鍵、または keyboard-interactive でリモート サーバーに接続し、known hosts を確認し、再開、リモート編集、アクセス許可の変更、保存したパスワードでの再接続に対応します。",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Hyper-V は仮想マシンを参照し、VHD および VHDX ディスクを作成、接続、切断できます。",
+      "windowsServiceExplorerListsServicesAndCan": "Windows サービス エクスプローラーはサービスを一覧し、登録、開始、停止、削除できます。",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Windows Portable Devices は接続されたデバイスを参照します。このプラグインのファイル操作はまだ完成していません。"
+    },
+    "jsonViewers": {
+      "jsonViewers": "JSON ビューアー",
+      "aNetJsonViewerShowsASearchableTree": ".NET の JSON ビューアーは検索できるツリーを表示します。",
+      "aNodeJsJsonViewerIsAlsoIncluded": "Node.js の JSON ビューアーも含まれます。"
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "インストールの間で設定を安全に移し、インストールされたコンポーネントの信頼と機能のモデルを理解できます。",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "構成をインストール間で安全に移し、名前付きプロファイルを分け、インストールされたコンポーネントの信頼モデルを理解します。",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "設定をレジストリではなくファイルに保存し、レジストリエントリのないポータブルインストールを使えます。",
       "portableConfigurationStorageSettings": "ポータブルな設定の保存の設定"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "ウェルカムダイアログで、設定の保存先を選べます。",
       "importExportAndRestoreConfigurationsWithAGuided": "ガイド付きウィザードで設定をインポート、エクスポート、復元し、対象の場所を選べます。",
-      "configurationManagementAndRestoreWizard": "設定の管理と復元ウィザード"
+      "configurationManagementAndRestoreWizard": "設定の管理と復元ウィザード",
+      "theConfigurationIsSavedAutomaticallyAndThe": "構成は自動的に保存されて回復でき、メイン ウィンドウのサイズはスリープ後も保たれます。"
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "AI 支援のローカライズ手順を使い、確認できる候補ファイルで、アプリケーションとプラグインの翻訳を保守できます。",
       "translationScriptsArePartiallyDerivedFromThe": "翻訳スクリプトの一部は",
       "forkBy": "のフォークに由来します。作者：",
-      "samandarinTranslationConfiguration": "Samandarin の翻訳設定"
+      "samandarinTranslationConfiguration": "Samandarin の翻訳設定",
+      "theApplicationShipsTheLanguagesShownInThe": "アプリケーションにはバージョン比較に示された言語が含まれ、アラビア語とヘブライ語ではインターフェイスが左から右です。"
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "信頼できるプラグインのインストール",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "インストーラーを含む、配布されるすべてのバイナリファイルはデジタル署名されています。",
       "digitallySignedSamandarinBinary": "デジタル署名された Samandarin のバイナリ"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "名前付き構成プロファイル",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "プロファイルの管理は、名前付き構成を互いに分けて保ちます。",
+      "oneProfileIsActiveAtATimeAnd": "一度に有効なプロファイルは 1 つで、そのカタログは再起動後も残ります。"
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "統一されたファイルの関連付け",
+      "viewersEditorsAndArchiveHandlersShareOne": "ビューアー、エディター、書庫ハンドラーは 1 つのファイル関連付け構成を共有します。"
     }
   }
 }

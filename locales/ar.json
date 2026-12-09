@@ -107,6 +107,7 @@
     "releaseInformation": "معلومات الإصدار",
     "released": "مُصدَر",
     "november2026": "نوفمبر 2026",
+    "december2026": "ديسمبر 2026",
     "unreleased": "غير مُصدَر",
     "june2019": "يونيو 2019",
     "september2010": "سبتمبر 2010",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "نسخ جماعي إلى كل المجلدات الهدف المحددة (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "وضع نقل تسلسلي أو واعٍ بالتخزين لعمليات النسخ/النقل",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "نسخ ملفات متوازٍ متتابع بحدود قابلة للضبط لعدد الملفات المتوازية على SSD/NVMe",
+    "blockCloningForSameVolumeCopiesRefs": "استنساخ الكتل للنسخ على نفس وحدة التخزين (ReFS)",
     "integratedViewers": "عوارض مدمجة",
     "internalViewerTextHexBinary": "العارض الداخلي: نص / HEX (ثنائي)",
     "internalViewerUnicodeEncodings": "العارض الداخلي: ترميزات Unicode",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "مفككات PictView الأصلية للتنسيقات التي لا تغطيها مرمّزات WIC المثبتة",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "معاينة STL تفاعلية عبر معالج المعاينة ثلاثية الأبعاد المثبت في Windows Explorer",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "صور مصغرة لـ STL وCDR والمجلدات مع مؤشر تحميل في سطر الدليل",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: بيانات EXIF لصور RAW من الكاميرا وصور DNG بالدقة الكاملة",
     "multimediaViewer": "عارض الوسائط المتعددة:",
     "audioAndVideoFormats": "تنسيقات الصوت والفيديو",
     "audioFormatsOnly": "تنسيقات الصوت فقط",
@@ -186,6 +189,7 @@
     "basicCommands": "الأوامر الأساسية",
     "renameViewEditCopyMoveDelete": "إعادة التسمية، العرض، التحرير، النسخ، النقل، الحذف",
     "createDirectory": "إنشاء مجلد",
+    "createDirectoryNameTemplatesWithALivePreview": "قوالب أسماء لإنشاء مجلد مع معاينة مباشرة",
     "hotPathsCount": "عدد المسارات السريعة",
     "compareDirectories": "مقارنة المجلدات",
     "byContent": "حسب المحتوى",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "لوحة مستكشف العمليات: قائمة العمليات وإنهاء شجرة العمليات وموقع الملف والخصائص",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "لوحة مراقب العتاد: العتاد والمستشعرات والاستخدام وإجراءات إدارة الأجهزة",
     "windowsEventViewerPanelWithEventPropertiesAnd": "لوحة عارض أحداث Windows مع خصائص الحدث وتفاصيل XML",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "الملفات المتطابقة: العثور على الملفات المكررة أو المتطابقة وحذف النسخ الزائدة",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "حافظات شاشة Windows: عرض حافظات الشاشة المثبتة ومعاينتها وإعدادها",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "خطوط Windows: عرض الخطوط المثبتة وتثبيت خطوط المستخدم أو إزالتها",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "ماسح الشبكة: الشبكات الفرعية المحلية واكتشاف الأجهزة",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "رابط المشاركة: رفع ملف واحد ونسخ الرابط المُعاد",
+    "deliveryPackageCheckAFolderAgainstASpecification": "حزمة التسليم: فحص مجلد وفق مواصفة، ثم النسخ والتحقق",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "خطة المجلد: معاينة عمليات النقل إلى اللوحة الأخرى وتطبيقها",
     "iconsThumbnails": "الأيقونات والصور المصغرة",
     "readingIconsInSeparateThread": "قراءة الأيقونات في خيط منفصل",
     "readingThumbnailsInSeparateThread": "قراءة الصور المصغرة في خيط منفصل",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "أشرطة تقدم إضافية: عمليات نقل الملفات المتزامنة",
     "optionsSkipAllOverwriteAll": "خيارات: تخطي [الكل]، استبدال [الكل]",
     "robustErrorStatesHandlingRetryOption": "معالجة متينة لحالات الخطأ، وخيار إعادة المحاولة",
+    "administratorAccessForProtectedLocalFileOperations": "وصول المسؤول لعمليات الملفات المحلية المحمية",
+    "offerToFinishInterruptedCopyMoveAndDelete": "عرض إكمال عمليات النسخ والنقل والحذف التي انقطعت",
     "userInterface": "واجهة المستخدم",
     "dragAndDropFromToDisks": "سحب وإفلات من / إلى الأقراص",
     "dragAndDropFromToArchives": "سحب وإفلات من / إلى الأرشيفات",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "أمر التكبير لملء اللوحة",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "لوحات بعلامات تبويب، بما في ذلك تمرير علامات التبويب بعجلة الماوس والتبديل بزر الماوس الأيمن",
     "detachableTabsInIndependentWindowsSimpleWindow": "علامات تبويب قابلة للفصل في نوافذ مستقلة (نافذة بسيطة)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "ألسنة مساحة عمل المشروع بجذر ثابت وتنقل مقيد",
+    "persistentDraggableTabGroups": "مجموعات ألسنة دائمة قابلة للسحب",
     "dockedOrFloatingTreeViewForTheActive": "عرض شجرة مُثبَّت أو عائم للوحة القرص النشطة",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: استعراض الملفات أسفل مجلد واحد تكراريًا، بما في ذلك عارضات الملحقات المرفقة",
     "windowsExplorerColumnsInDetailedView": "أعمدة Windows Explorer في العرض المفصّل",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "تلميحات معلومات عنصر اللوحة مع بيانات وصفية لنوع الملف",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "تلميحات معلومات عنصر اللوحة مع بيانات وصفية لنوع الملف وصورة مصغرة",
     "lockUnlockTabAndItsPanelKeepThe": "قفل/إلغاء قفل علامة التبويب ولوحتها (الإبقاء على موقع علامة التبويب واللوحة دون تغيير)",
     "find": "بحث",
     "findFilesAndDirectories": "البحث عن الملفات والمجلدات",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "دعم الحذف إلى سلة المحذوفات",
     "supportForUncPathsServerShare": "دعم مسارات UNC (\\\\server\\share)",
     "volumesMountedInNtfsFolders": "وحدات تخزين مُركَّبة في مجلدات NTFS",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "توزيعات Windows Subsystem for Linux في تغيير المحرك وشريط المحركات",
     "filesAndDirectoriesChangesDetection": "اكتشاف تغييرات الملفات والمجلدات",
     "environmentVariablesChangeDetection": "اكتشاف تغيير متغيرات البيئة",
     "changeOfFileAssociationsDetection": "اكتشاف تغيير اقترانات الملفات",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "محفوظات إنشاء مجلد",
     "privacyOptionsToClearHistories": "خيارات الخصوصية لمسح المحفوظات",
     "sharedOrSeparateHistoryForThePanelsAnd": "محفوظات مشتركة أو منفصلة للوحات وعلامات التبويب",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "يذكر سجل مجلدات العمل اللسان المصدر ويمكنه إعادة فتحه",
     "persistentFolderHistoryListForwardAndBackwardAfter": "محفوظات مجلدات دائمة (السرد للأمام والخلف بعد إعادة التشغيل)",
     "keepPanelLocationAfterRestartEvenForPlugins": "الإبقاء على موقع اللوحة بعد إعادة التشغيل حتى للإضافات والامتدادات",
     "security": "الأمان",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "عدد التأكيدات القابلة للإخفاء",
     "importExportConfiguration": "استيراد / تصدير التكوين",
     "configurationManagerAndRestoreWizard": "مدير التكوين ومعالج الاستعادة",
+    "isolatedNamedConfigurationProfiles": "ملفات إعداد مسماة ومعزولة",
     "languageTranslations": "ترجمات اللغات",
     "english": "الإنجليزية",
     "arabicLtrUi": "العربية (LTR UI)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "متصفح شجرات عمل Git",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "مجلدات الأقراص التي تحتوي على مستودعات Git وworktrees.",
     "extensionMenuBuilder": "بنّاء قوائم الامتدادات",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "إنشاء امتدادات Salamatrix القائمة على القوائم وتحريرها بشكل تفاعلي."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "إنشاء امتدادات Salamatrix القائمة على القوائم وتحريرها بشكل تفاعلي.",
+    "sameFiles": "الملفات المتطابقة",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "مجلد واحد أو لوحتان؛ يعثر على الملفات المكررة أو المتطابقة ويمكنه حذف النسخ الزائدة.",
+    "windowsScreensavers": "حافظات شاشة Windows",
+    "installedWindowsScreenSaversPreviewAndSettings": "حافظات الشاشة المثبتة في Windows؛ المعاينة والإعدادات.",
+    "windowsFonts": "خطوط Windows",
+    "installedFontsInstallAndRemoveFontsForThe": "الخطوط المثبتة؛ تثبيت الخطوط وإزالتها للمستخدم الحالي.",
+    "networkScanner": "ماسح الشبكة",
+    "localIpv4SubnetsAndDiscoveredDevices": "الشبكات الفرعية المحلية IPv4 والأجهزة المكتشفة.",
+    "shareLink": "رابط المشاركة",
+    "oneSelectedFileUploadedToAConfiguredHttps": "ملف واحد محدد، يُرفع إلى خدمة HTTPS مُعدّة.",
+    "deliveryPackage": "حزمة التسليم",
+    "aFolderCheckedAgainstASpecificationThenCopied": "مجلد يُفحص وفق مواصفة، ثم يُنسخ ويُتحقق منه.",
+    "folderPlan": "خطة المجلد",
+    "movesFromTheActivePanelIntoTheOtherPanel": "عمليات نقل من اللوحة النشطة إلى اللوحة الأخرى، تُراجع قبل تنفيذها."
   },
   "consent": {
     "title": "إعدادات الخصوصية",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "إدارة الملفات | Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "عمليات الملفات والمسارات والأرشيفات ووحدات التخزين المُركَّبة وتحسينات الإنتاجية في Samandarin 0.15.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "عمليات الملفات والمسارات والأرشيفات ووحدات التخزين المثبتة وتحسينات الإنتاجية في Open Samandarin.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "الواجهة واللوحات | Open Samandarin"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "اللوحات وعلامات التبويب والمظهر والبيانات الوصفية والبحث والتكامل مع Windows في Samandarin 0.15.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "اللوحات وعلامات التبويب والمظهر والبيانات الوصفية والبحث والتكامل مع Windows في Open Samandarin.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "العوارض والامتدادات | Open Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "العوارض المدمجة وPictView وامتدادات Salamatrix وأدوات المطوّرين في Samandarin 0.15.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "العارضات المدمجة وPictView وملحقات Salamatrix وأدوات المطورين في Open Samandarin.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "التكوين والأمان | Open Samandarin"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "التكوين المحمول والتوطين والتوقيع وتثبيت الحزم الموثوقة في Samandarin 0.15.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "إعداد قابل للنقل وتعريب وتوقيع وتثبيت موثوق للحزم في Open Samandarin.",
     "compare": {
       "compareOpenSamandarinVersions": "قارن إصدارات Open Samandarin"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "جاهز لـ Windows 11",
     "includedFeaturesOverview": "نظرة عامة على الميزات المضمّنة",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "يجمع Open Samandarin عمليات ملفات حديثة ولوحات مرنة وعوارض مدمجة وقابلية توسعة ونموذجًا أقوى لثقة التكوين والحزم.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "المسارات وجدولة النسخ والنقل والأرشيفات ووحدات التخزين المُركَّبة والفهارس والإكمال التلقائي والحذف الأكثر أمانًا.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "المسارات وجدولة النسخ والنقل والأرشيفات ووصول المسؤول ومواقع WSL ووحدات التخزين المثبتة والفهارس وإكمال المسارات وحذف أكثر أمانًا.",
     "exploreFileManagement": "استكشف إدارة الملفات",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "علامات التبويب والنوافذ المنفصلة والمحفوظات والمظهر والبيانات الوصفية ونتائج البحث والأيقونات والتكامل مع الغلاف.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "علامات التبويب ومجموعاتها وBranch View والنوافذ المنفصلة والسجلات والمظهر والبيانات الوصفية والبحث وتكامل الصدفة.",
     "exploreInterfaceAndPanels": "استكشف الواجهة واللوحات",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "عوارض داخلية وPrism وWebView2 وPictView بالإضافة إلى أدوات Salamatrix ولوحات النظام.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "عارضات Internal وPrism وWebView2 وPictView إضافة إلى أدوات Salamatrix ولوحات النظام ومكوّنات الأنظمة البعيدة والأجهزة.",
     "exploreViewersAndExtensions": "استكشف العوارض والامتدادات",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "إعدادات محمولة وإدارة التكوين والترجمات والثنائيات الموقعة والتثبيت الموثوق.",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "إعدادات قابلة للنقل وملفات تعريف مسماة وترجمات وملفات ثنائية موقّعة وتثبيت موثوق.",
     "exploreConfigurationAndSecurity": "استكشف التكوين والأمان",
     "unicodeAndLongPathsSupport": "دعم Unicode والمسارات الطويلة",
     "internalViewer": "العارض الداخلي",
@@ -750,10 +783,18 @@
     "orLater": "أو أحدث.",
     "someIndividual": "بعض",
     "filesAndLibraries": "الملفات والمكتبات",
-    "useDifferentButCompatibleLicenses": "تستخدم تراخيص مختلفة لكنها متوافقة."
+    "useDifferentButCompatibleLicenses": "تستخدم تراخيص مختلفة لكنها متوافقة.",
+    "administratorAccess": "وصول المسؤول",
+    "finishInterruptedOperations": "إنهاء العمليات المتوقفة",
+    "directoryNameTemplates": "قوالب الأسماء لأمر إنشاء دليل",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "ملفات تعريف إعداد مسماة",
+    "workflowExtensions": "ملحقات سير العمل",
+    "additionalBundledPlugIns": "مكوّنات إضافية مرفقة أخرى"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "اعمل بكفاءة مع مسارات Windows الحديثة وأجهزة التخزين المتعددة والأرشيفات والفهارس ومربعات حوار عمليات الملفات الأكثر أمانًا.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "اعمل بكفاءة مع مسارات Windows الحديثة وعدة مخازن والأرشيفات والفهارس ووصول المسؤول ونوافذ عمليات أكثر أمانًا.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "اعمل مع الملفات والمجلدات التي تستخدم أسماؤها محارف من لغات مختلفة ورموزًا تعبيرية ورموز Unicode أخرى.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "عند تفعيل المسارات الطويلة في Windows، يمكن للمسارات المحلية ومسارات UNC أن تتجاوز حد",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": "شفرة مصدر التفرع (المؤلف",
       "refinedForOpenSamandarin": ") بعد تنقيحها لـ Open Samandarin.",
       "unicodeFileAndFolderNamesInASamandarin": "أسماء ملفات ومجلدات Unicode في لوحة Samandarin",
-      "longPathDisplayedInSamandarin": "مسار طويل معروض في Samandarin"
+      "longPathDisplayedInSamandarin": "مسار طويل معروض في Samandarin",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "تقبل مسارات ZIP و7-Zip وRAR وChecksum وFile Comparator والعارضات المُدارة أيضًا أسماء Unicode والمسارات الطويلة."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "نسخ ونقل متزامنان واعيان بالتخزين",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "يمكن لعمليات النسخ والنقل أن تعمل بالتزامن عندما تستخدم أجهزة تخزين مستقلة، بينما تُسلسل العمليات التي تتنافس على التخزين نفسه.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "اختر الجدولة التسلسلية أو الواعية بالتخزين واضبط حدود الملفات المتوازية لتخزين SSD وNVMe.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "تعرض نافذة تقدم عملية الملفات عدة عمليات نقل نشطة معًا مع الإبقاء على عناصر الإيقاف المؤقت والاستئناف ومعالجة الأخطاء وقائمة الانتظار."
+      "theFileOperationProgressWindowPresentsMultipleActive": "تعرض نافذة تقدم عملية الملفات عدة عمليات نقل نشطة معًا مع الإبقاء على عناصر الإيقاف المؤقت والاستئناف ومعالجة الأخطاء وقائمة الانتظار.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "يمكن للنسخ على وحدة التخزين نفسها استنساخ الكتل على وحدات ReFS التي تدعم ذلك، بدل إعادة كتابة بيانات الملف."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "انقل البيانات مباشرة بين أنظمة ملفات الإضافات والأرشيفات، مثلًا بين FTP وأرشيف أو خادمي FTP أو أرشيفين مختلفين.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "فتح الأرشيفات حسب المحتوى",
       "toProbeTheSelectedFileAndOpenSupported": "لفحص الملف المحدد وفتح محتوى الأرشيف المدعوم حتى عندما يكون الامتداد مفقودًا أو غير صحيح.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "استعرض الأرشيفات ذاتية الاستخراج والملفات الحزمية من Office أو OpenDocument دون تغيير سلوك Enter والنقر المزدوج المعتاد."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "استعرض الأرشيفات ذاتية الاستخراج والملفات الحزمية من Office أو OpenDocument دون تغيير سلوك Enter والنقر المزدوج المعتاد.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "يستعرض المكوّن المرفق 7-Zip 26.x تنسيقات إضافية للأرشيفات والحزم وصور الأقراص وصور أنظمة الملفات."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "أنشئ واستعرض فهارس متوافقة مع DiskDir في Total Commander تحتوي على أسماء الملفات والأحجام والطوابع الزمنية دون تخزين محتوى الملفات.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "اعرض جدولًا بأسماء الملفات المحددة قبل الحذف حتى يمكن مراجعة التحديدات الكبيرة.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "مربع حوار تأكيد الحذف الموسّع مع أسماء الملفات المحددة",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "مربع حوار تأكيد الحذف الموسّع مع عدة ملفات محددة"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "وصول المسؤول إلى العمليات المحلية المحمية",
+      "protectedLocalCopyMoveDeleteRenameView": "يمكن أن تستمر عمليات النسخ والنقل والحذف وإعادة التسمية والعرض والبحث وZIP على الملفات المحلية المحمية عبر مساعد مسؤول قصير العمر، بينما يبقى Open Samandarin نفسه عند مستوى المستخدم العادي.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "مشاركات الشبكة ومحركات الأقراص المعيّنة ورفع صلاحيات المكوّنات الإضافية عمومًا خارج هذا المساعد."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "إنهاء النسخ والنقل والحذف المتوقف",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "عند التفعيل يسجّل Open Samandarin نسخًا أو نقلًا أو حذفًا متوقفًا ويمكنه عرض إنهاء النسخ أو النقل. يُسجَّل الحذف المتوقف ولا يُستكمل تلقائيًا."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "قوالب الأسماء لأمر إنشاء دليل",
+      "createDirectoryCanFillTheNewNameFrom": "يمكن لأمر إنشاء دليل ملء الاسم الجديد من قالب يشمل التاريخ والوقت وأسماء اللوحات، وإظهار معاينة مباشرة.",
+      "theHistoryStoresTheTemplateSoThe": "يحفظ السجل القالب حتى يمكن إعادة استخدام النمط نفسه."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "الاستعادة عندما يكون الملف مقفلًا أثناء عملية",
+      "whenCopyOverwriteOrDeleteCannotContinue": "عندما يتعذر استمرار النسخ أو الاستبدال أو الحذف لأن عملية أخرى تمسك الملف، يستطيع Open Samandarin تحديد تلك العملية.",
+      "itCanOfferToCloseThatProcessAnd": "يمكنه عرض إغلاق العملية وإعادة محاولة الإجراء."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "يمكن لقائمة تغيير محرك الأقراص وشريط محركات الأقراص سرد توزيعات WSL المثبتة وفتحها بالشكل \\\\wsl.localhost\\<distribution>.",
+      "theListStaysOffUntilItIsEnabled": "تبقى القائمة متوقفة إلى أن تُفعَّل."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "خصّص مساحة عمل ثنائية الألواح تتسع عبر الشاشات وتتكيف مع علامات التبويب والبيانات الوصفية والأدوات والنوافذ المستقلة.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "خصّص مساحة عمل بلوحتين تتكيف مع الشاشات وعلامات التبويب ومجموعاتها وBranch View والبيانات الوصفية والنوافذ المستقلة.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "استخدم كل جانب من اللوحة في نافذة كاملة منفصلة.",
       "detachAnIndividualTabFromItsContextMenu": "افصل علامة تبويب من قائمة سياقها أو بسحبها خارج النافذة الرئيسية، وأبقها عبر الجلسات، وأعد إرفاقها بأي جانب.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "يمكن قفل علامات التبويب لحماية موقعها وفصلها إلى نوافذ مستقلة.",
       "tabbedPanelBar": "شريط اللوحة المبوبة",
       "tabbedPanelsConfiguration": "تكوين اللوحات المبوبة",
-      "multipleTabsInSamandarinPanels": "علامات تبويب متعددة في لوحات Samandarin"
+      "multipleTabsInSamandarinPanels": "علامات تبويب متعددة في لوحات Samandarin",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "تحافظ علامة تبويب مساحة عمل المشروع على جذر ثابت وتقيّد التنقل بذلك الشجر وتعرض علامة حقيبة.",
+      "tabsCanBeGatheredIntoPersistentGroups": "يمكن جمع علامات التبويب في مجموعات دائمة وسحبها بين المجموعات وقفلهما حتى ترث العلامات الجديدة في المجموعة مساحة العمل."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "اختر ما إذا كانت اللوحات وعلامات التبويب تشارك محفوظات المجلدات أو تحتفظ بها بشكل مستقل.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "يمكن استعادة محفوظات المجلدات للأمام والخلف، بما في ذلك مواقع الإضافات والامتدادات، بعد إعادة التشغيل.",
-      "sharedAndSeparatePanelHistorySettings": "إعدادات محفوظات اللوحة المشتركة والمنفصلة"
+      "sharedAndSeparatePanelHistorySettings": "إعدادات محفوظات اللوحة المشتركة والمنفصلة",
+      "workingDirectoryHistoryNamesTheTabIt": "يسمّي سجل أدلة العمل علامة التبويب التي جاء منها ويمكنه إعادة فتحها."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "دعم كامل لمخطط ألوان الوضع الداكن عبر التطبيق الرئيسي ومربعات الحوار والعوارض والإضافات المشاركة.",
-      "samandarinWindowsDarkModeColorScheme": "مخطط ألوان الوضع الداكن لـ Windows في Samandarin"
+      "samandarinWindowsDarkModeColorScheme": "مخطط ألوان الوضع الداكن لـ Windows في Samandarin",
+      "darkModeUsesItsOwnToolbarAndPanel": "يستخدم الوضع الداكن أيقونات خاصة به لشريط الأدوات واللوحات."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "تصيير أوضح للواجهة على شاشات Windows ذات DPI العالي وDPI المختلط.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "اطلع على ملخص موجز لملف أو مجلد.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "تتضمن أنواع الملفات المعروفة بيانات وصفية مفيدة مثل أبعاد الصورة وعمق اللون أو مدة الصوت والمؤلف.",
       "panelItemInfoTooltipWithFileDetails": "تلميح معلومات عنصر اللوحة مع تفاصيل الملف",
-      "panelItemInfoTooltipWithMediaDetails": "تلميح معلومات عنصر اللوحة مع تفاصيل الوسائط"
+      "panelItemInfoTooltipWithMediaDetails": "تلميح معلومات عنصر اللوحة مع تفاصيل الوسائط",
+      "imageFilesCanShowAThumbnailInThe": "يمكن لملفات الصور إظهار صورة مصغرة في التلميح."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "اختر ملفات تعريف Windows Terminal المكتشفة ديناميكيًا أو كوّن صدفة وسطر أوامر مخصصين.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "نوافذ نتائج قابلة للفرز",
       "sortFindResultsRegistrySearchResultsAndBatch": "افرز نتائج البحث ونتائج بحث السجل ومعاينات إعادة التسمية بالدفعة في أي اتجاه بالنقر على رأس العمود.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "امزج اختياريًا الملفات مع المجلدات أو مفاتيح السجل مع القيم أثناء الفرز."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "امزج اختياريًا الملفات مع المجلدات أو مفاتيح السجل مع القيم أثناء الفرز.",
+      "nameSortingRespectsUnicodeCharacters": "يراعي فرز الأسماء محارف Unicode.",
+      "registrySearchCanBeStoppedAndKeeps": "يمكن إيقاف البحث في السجل بزر إيقاف أو Esc أو بإغلاق النافذة، وتبقى النتائج التي جُمعت متاحة."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "استعرض كل الملفات تحت مجلد قرص واحد في لوحة واحدة، بشكل متكرر.",
+      "bundledPlugInViewersOpenFilesFromThat": "تفتح عارضات المكوّنات المرفقة الملفات من هذه القائمة."
+    },
+    "panelIcons": {
+      "panelIcons": "أيقونات اللوحات",
+      "fileIconsMatchWindowsExplorerAndIco": "تطابق أيقونات الملفات مستكشف Windows، ويمكن عرض صور ICO كصور مصغرة."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "تغطي المفككات الأصلية تنسيقات لا يضمنها Windows Imaging Component، بما فيها TGA وPCX وNetpbm وSVG وDDS/DX10 وXCF وPDN و3DM وDWG وWMF/EMF والمعاينات المضمّنة في EPS وAI وPDF وMOV.",
       "stlFilesCanUseTheInstalledExplorer3d": "يمكن لملفات STL استخدام معالج المعاينة ثلاثية الأبعاد المثبت في Explorer للتدوير والتكبير التفاعليين.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "توفر اللوحات صورًا مصغرة لـ STL وCDR والمجلدات وWebP وSVG وغيرها من الصور المدعومة. انظر",
-      "formatSupportDetails": "تفاصيل دعم التنسيقات"
+      "formatSupportDetails": "تفاصيل دعم التنسيقات",
+      "cameraRawFilesExposeExifAndDng": "تكشف ملفات RAW الخاصة بالكاميرا بيانات EXIF، ويمكن فك ترميز صور DNG بالدقة الكاملة.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "يمكن لصور المجلدات المصغرة إظهار أول صورة وآخر صورة في المجلد."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "ابنِ امتدادات دائمة مدعومة ببيان، مع أوامر وقوائم سياق وعوارض وأنظمة ملفات للوحات وواجهة UI أصلية وإعدادات وتوطين وأيقونات وشريط امتدادات مخصص.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "تكشف بيئات تشغيل JavaScript وPython وPowerShell وPHP وLua سطح قدرات مشتركًا.",
-      "exploreSalamatrix": "استكشف Salamatrix"
+      "exploreSalamatrix": "استكشف Salamatrix",
+      "aLocalAiProviderCanUseOllamaOrAn": "يمكن لموفر ذكاء اصطناعي محلي استخدام Ollama أو نقطة نهاية متوافقة مع OpenAI، ويمكن تثبيت بيئة Llama محلية اختيارية بشكل منفصل."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "مستكشف العمليات ومراقب العتاد وعارض الأحداث",
       "processExplorerListsRunningProcessesWithCpuMemory": "يسرد مستكشف العمليات العمليات قيد التشغيل مع إجراءات المعالج والذاكرة والمستخدم والإنهاء وموقع التنفيذي والخصائص.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "يعرض مراقب العتاد المعالج وبطاقة الرسوم والذاكرة واللوحة الأم والشبكة والتخزين والمستشعرات ومعلومات SMART/NVMe والاستخدام وإجراءات إدارة الأجهزة.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "يستعرض عارض الأحداث سجلات Windows مع خصائص حدث مترجمة وتفاصيل XML."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "يستعرض عارض الأحداث سجلات Windows مع خصائص حدث مترجمة وتفاصيل XML.",
+      "windowsScreensaversListsInstalledScreenSavers": "تسرد حافظات شاشة Windows الحافظات المثبتة ويمكنها معاينتها أو ضبطها.",
+      "windowsFontsListsInstalledFontsAndCan": "تسرد خطوط Windows الخطوط المثبتة ويمكنها تثبيت خطوط المستخدم أو إزالتها.",
+      "networkScannerListsLocalSubnetsAndThe": "يسرد ماسح الشبكة الشبكات الفرعية المحلية والأجهزة التي يكتشفها."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "فهرس الإضافات والامتدادات",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "اكتشف وثبّت وحدّث الإضافات الأصلية وبيئات التشغيل والامتدادات مع تبعياتها المعلنة.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "يمكن لإدخالات الفهرس توفير أيقونات ومعلومات قدرات منتقاة."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "ملحقات سير العمل",
+      "sameFilesFindsDuplicateFilesInOne": "يعثر الملفات المتطابقة على الملفات المكررة في شجرة مجلدات واحدة أو الملفات المطابقة في اللوحتين، ويمكنه حذف النسخ الزائدة. يقارن المحتوى باستخدام SHA-256 أو SHA-512.",
+      "shareLinkUploadsOneSelectedFileAnd": "يرفع رابط المشاركة ملفًا واحدًا محددًا وينسخ الرابط المعاد.",
+      "deliveryPackageChecksAFolderAgainstA": "تتحقق حزمة التسليم من مجلد وفق مواصفة، ثم تنسخه وتتحقق من النتيجة.",
+      "folderPlanPreviewsMovesFromTheActive": "يعرض خطة المجلد معاينة لعمليات النقل من اللوحة النشطة إلى الأخرى ويطبّق الخطة بعد المراجعة.",
+      "fileLockInspectorFindsProcessesThatLock": "يعثر مفتش أقفال الملفات على العمليات التي تقفل ملفًا محددًا ويمكنه إنهاءها.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "يتصفح Git Worktree Navigator أشجار العمل ويمكنه فتحها وإنشاءها وإزالتها وتثبيت التغييرات.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "ينشئ منشئ قوائم الملحقات ملحقات تقودها القوائم ويحررها بشكل تفاعلي."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "مكوّنات إضافية مرفقة أخرى",
+      "sftpScpConnectsToRemoteServersWith": "يتصل SFTP/SCP بالخوادم البعيدة بكلمة مرور أو مفتاح خاص أو keyboard-interactive، ويتحقق من known hosts، ويدعم الاستئناف والتحرير البعيد وتغيير الأذونات وإعادة الاتصال بكلمة مرور محفوظة.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "يتصفح Hyper-V الأجهزة الظاهرية ويمكنه إنشاء أقراص VHD وVHDX وإرفاقها وفصلها.",
+      "windowsServiceExplorerListsServicesAndCan": "يسرد مستكشف خدمات Windows الخدمات ويمكنه تسجيلها وبدء تشغيلها وإيقافها وحذفها.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "يتصفح Windows Portable Devices الأجهزة المتصلة. عمليات الملفات في هذا المكوّن لم تكتمل بعد."
+    },
+    "jsonViewers": {
+      "jsonViewers": "عارضات JSON",
+      "aNetJsonViewerShowsASearchableTree": "يعرض عارض JSON في ‎.NET شجرة يمكن البحث فيها.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "يتضمن أيضًا عارض JSON في Node.js."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "انقل التكوينات بأمان بين التثبيتات وافهم نموذج الثقة والقدرات للمكوّنات المثبتة.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "انقل الإعدادات بأمان بين التثبيتات، وأبقِ ملفات التعريف المسماة منفصلة، وافهم نموذج الثقة للمكوّنات المثبتة.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "خزّن التكوين في ملفات بدل السجل واستخدم تثبيتًا محمولًا دون إدخالات في السجل.",
       "portableConfigurationStorageSettings": "إعدادات تخزين التكوين المحمول"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "استخدم مربع حوار الترحيب لاختيار تخزين التكوين.",
       "importExportAndRestoreConfigurationsWithAGuided": "استورد التكوينات وصدّرها واستعدها بمعالج موجّه واختر الموقع الهدف.",
-      "configurationManagementAndRestoreWizard": "معالج إدارة التكوين والاستعادة"
+      "configurationManagementAndRestoreWizard": "معالج إدارة التكوين والاستعادة",
+      "theConfigurationIsSavedAutomaticallyAndThe": "يُحفظ الإعداد تلقائيًا ويمكن استرداده، ويُحفظ حجم النافذة الرئيسية بعد السكون."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "استخدم سير عمل التوطين بمساعدة AI لصيانة ترجمات التطبيق والإضافات بملفات مرشحة قابلة للمراجعة.",
       "translationScriptsArePartiallyDerivedFromThe": "نصوص الترجمة مشتقة جزئيًا من",
       "forkBy": "تفرع أعدّه",
-      "samandarinTranslationConfiguration": "تكوين ترجمة Samandarin"
+      "samandarinTranslationConfiguration": "تكوين ترجمة Samandarin",
+      "theApplicationShipsTheLanguagesShownInThe": "يتضمن التطبيق اللغات الظاهرة في مقارنة الإصدارات، مع واجهة من اليسار إلى اليمين للعربية والعبرية."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "تثبيت إضافة موثوق",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "كل الملفات الثنائية الموزَّعة، بما فيها المثبّت، موقعة رقميًا.",
       "digitallySignedSamandarinBinary": "ثنائي Samandarin موقّع رقميًا"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "ملفات تعريف إعداد مسماة",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "تبقي إدارة ملفات التعريف الإعدادات المسماة منفصلة عن بعضها.",
+      "oneProfileIsActiveAtATimeAnd": "يكون ملف تعريف واحد نشطًا في كل مرة، ويبقى فهرسه متاحًا بعد إعادة التشغيل."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "ارتباطات ملفات موحّدة",
+      "viewersEditorsAndArchiveHandlersShareOne": "تشترك العارضات والمحررات ومعالجات الأرشيف في إعداد واحد لارتباطات الملفات."
     }
   }
 }

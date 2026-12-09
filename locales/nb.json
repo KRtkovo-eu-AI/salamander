@@ -107,6 +107,7 @@
     "releaseInformation": "Utgivelsesinformasjon",
     "released": "Utgitt",
     "november2026": "november 2026",
+    "december2026": "desember 2026",
     "unreleased": "Ikke utgitt",
     "june2019": "juni 2019",
     "september2010": "september 2010",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "Massekopiering til alle valgte målmapper (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "Sekvensiell eller lagringsbevisst overføringsmodus for kopiering og flytting",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "Rullerende parallell filkopiering med konfigurerbare grenser for parallelle filer på SSD og NVMe",
+    "blockCloningForSameVolumeCopiesRefs": "Blokkloning for kopiering på samme volum (ReFS)",
     "integratedViewers": "Integrerte visningsprogrammer",
     "internalViewerTextHexBinary": "Internt visningsprogram: tekst / HEX (binær)",
     "internalViewerUnicodeEncodings": "Internt visningsprogram: Unicode-kodinger",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "Innebygde PictView-dekodere for formater som installerte WIC-kodeker ikke dekker",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "Interaktiv STL-forhåndsvisning gjennom en installert 3D-forhåndsvisning i Windows Explorer",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "Miniatyrbilder for STL, CDR og mapper med lasteindikasjon på kataloglinjen",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: EXIF fra kamera-RAW og DNG-bilder i full oppløsning",
     "multimediaViewer": "Multimediaviser:",
     "audioAndVideoFormats": "Lyd- og videoformater",
     "audioFormatsOnly": "Bare lydformater",
@@ -186,6 +189,7 @@
     "basicCommands": "Grunnleggende kommandoer",
     "renameViewEditCopyMoveDelete": "Gi nytt navn, Vis, Rediger, Kopier, Flytt, Slett",
     "createDirectory": "Opprett mappe",
+    "createDirectoryNameTemplatesWithALivePreview": "Navnemaler for Opprett mappe med direkte forhåndsvisning",
     "hotPathsCount": "Antall hurtigstier",
     "compareDirectories": "Sammenlign mapper",
     "byContent": "Etter innhold",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "Prosesspanel: prosessliste, avslutning av prosesstre, filplassering og egenskaper",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "Maskinvareovervåking: maskinvare, sensorer, utnyttelse og handlinger i Enhetsbehandling",
     "windowsEventViewerPanelWithEventPropertiesAnd": "Hendelsesvisning i Windows med hendelsesegenskaper og XML-detaljer",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "Samme filer: finn duplikater eller samsvarende filer og slett overflødige kopier",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Windows-skjermsparere: vis, forhåndsvis og konfigurer installerte skjermsparere",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Windows-skrifter: vis installerte skrifter og installer eller fjern brukerskrifter",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "Nettverksskanner: lokale delnett og enhetsoppdaging",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "Delingslenke: last opp én fil og kopier lenken som returneres",
+    "deliveryPackageCheckAFolderAgainstASpecification": "Leveringspakke: kontroller en mappe mot en spesifikasjon, og kopier og verifiser deretter",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "Mappeplan: forhåndsvis og utfør flyttinger til det andre panelet",
     "iconsThumbnails": "Ikoner og miniatyrbilder",
     "readingIconsInSeparateThread": "Lesing av ikoner i egen tråd",
     "readingThumbnailsInSeparateThread": "Lesing av miniatyrbilder i egen tråd",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "Flere fremdriftslinjer: samtidige filoverføringer",
     "optionsSkipAllOverwriteAll": "Valg: Hopp over [alle], Overskriv [alle]",
     "robustErrorStatesHandlingRetryOption": "Robust håndtering av feiltilstander og valg om å prøve på nytt",
+    "administratorAccessForProtectedLocalFileOperations": "Administratorrettighet for beskyttede lokale filoperasjoner",
+    "offerToFinishInterruptedCopyMoveAndDelete": "Tilbud om å fullføre avbrutt kopiering, flytting og sletting",
     "userInterface": "Brukergrensesnitt",
     "dragAndDropFromToDisks": "Dra og slipp fra og til disker",
     "dragAndDropFromToArchives": "Dra og slipp fra og til arkiver",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "Zoomkommando for å maksimere panelet",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "Paneler med faner, inkludert rulling av faner med musehjulet og bytte med høyre museknapp",
     "detachableTabsInIndependentWindowsSimpleWindow": "Løsbare faner i egne vinduer (enkelt vindu)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "Faner for prosjektarbeidsområde med fast rot og begrenset navigasjon",
+    "persistentDraggableTabGroups": "Varige, flyttbare fanegrupper",
     "dockedOrFloatingTreeViewForTheActive": "Dokket eller flytende trevisning for det aktive diskpanelet",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: bla rekursivt gjennom filer under én mappe, inkludert de medfølgende programtilleggsviserne",
     "windowsExplorerColumnsInDetailedView": "Windows Explorer-kolonner i detaljert visning",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "Informasjonstips for panelelementer med metadata for filtype",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "Informasjonstips for panelelementer med metadata for filtype og et miniatyrbilde",
     "lockUnlockTabAndItsPanelKeepThe": "Lås eller lås opp fane og panelet (behold plasseringen til fanen og panelet)",
     "find": "Finn",
     "findFilesAndDirectories": "Finn filer og mapper",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "Støtte for sletting til papirkurven",
     "supportForUncPathsServerShare": "Støtte for UNC-stier (\\\\server\\share)",
     "volumesMountedInNtfsFolders": "Volumer montert i NTFS-mapper",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "Distribusjoner av Windows Subsystem for Linux i Bytt stasjon og på stasjonslinjen",
     "filesAndDirectoriesChangesDetection": "Oppdagelse av endringer i filer og mapper",
     "environmentVariablesChangeDetection": "Oppdagelse av endringer i miljøvariabler",
     "changeOfFileAssociationsDetection": "Oppdagelse av endrede filtilknytninger",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "Historikk for opprett mappe",
     "privacyOptionsToClearHistories": "Personvernalternativer for å tømme historikk",
     "sharedOrSeparateHistoryForThePanelsAnd": "Delt eller egen historikk for paneler og faner",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "Historikken for arbeidsmapper navngir kildefanen og kan åpne den igjen",
     "persistentFolderHistoryListForwardAndBackwardAfter": "Vedvarende mappehistorikk (frem og tilbake etter omstart)",
     "keepPanelLocationAfterRestartEvenForPlugins": "Behold panelplasseringen etter omstart, også for programtillegg og utvidelser",
     "security": "Sikkerhet",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "Antall bekreftelser som kan skjules",
     "importExportConfiguration": "Importer / eksporter konfigurasjon",
     "configurationManagerAndRestoreWizard": "Konfigurasjonsbehandling og gjenopprettingsveiviser",
+    "isolatedNamedConfigurationProfiles": "Isolerte navngitte konfigurasjonsprofiler",
     "languageTranslations": "Språkoversettelser",
     "english": "Engelsk",
     "arabicLtrUi": "Arabisk (LTR UI)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Git-arbeidstrenavigering",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Mapper på disken som inneholder Git-lagre og arbeidstrær.",
     "extensionMenuBuilder": "Menybygger for utvidelser",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Interaktiv oppretting og redigering av menybaserte Salamatrix-utvidelser."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Interaktiv oppretting og redigering av menybaserte Salamatrix-utvidelser.",
+    "sameFiles": "Samme filer",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "Én mappe eller to paneler; finner duplikater eller samsvarende filer og kan slette overflødige kopier.",
+    "windowsScreensavers": "Windows-skjermsparere",
+    "installedWindowsScreenSaversPreviewAndSettings": "Installerte Windows-skjermsparere; forhåndsvisning og innstillinger.",
+    "windowsFonts": "Windows-skrifter",
+    "installedFontsInstallAndRemoveFontsForThe": "Installerte skrifter; installer og fjern skrifter for gjeldende bruker.",
+    "networkScanner": "Nettverksskanner",
+    "localIpv4SubnetsAndDiscoveredDevices": "Lokale IPv4-delnett og oppdagede enheter.",
+    "shareLink": "Delingslenke",
+    "oneSelectedFileUploadedToAConfiguredHttps": "Én valgt fil, lastet opp til en konfigurert HTTPS-tjeneste.",
+    "deliveryPackage": "Leveringspakke",
+    "aFolderCheckedAgainstASpecificationThenCopied": "En mappe kontrollert mot en spesifikasjon og deretter kopiert og verifisert.",
+    "folderPlan": "Mappeplan",
+    "movesFromTheActivePanelIntoTheOtherPanel": "Flyttinger fra det aktive panelet til det andre, gjennomgått før de kjøres."
   },
   "consent": {
     "title": "Personverninnstillinger",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "Filbehandling | Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Filoperasjoner, stier, arkiver, monterte volumer og produktivitetsforbedringer i Samandarin 0.15.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Filhandlinger, stier, arkiver, monterte volumer og produktivitetsforbedringer i Open Samandarin.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "Grensesnitt og paneler | Open Samandarin"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Paneler, faner, utseende, metadata, søk og Windows-integrasjon i Samandarin 0.15.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Paneler, faner, utseende, metadata, søk og Windows-integrasjon i Open Samandarin.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "Visningsprogrammer og utvidelser | Open Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Integrerte visningsprogrammer, PictView, Salamatrix-utvidelser og utviklerverktøy i Samandarin 0.15.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Integrerte visere, PictView, Salamatrix-utvidelser og utviklerverktøy i Open Samandarin.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "Konfigurasjon og sikkerhet | Open Samandarin"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Bærbar konfigurasjon, lokalisering, signering og pålitelig pakkeinstallasjon i Samandarin 0.15.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Bærbar konfigurasjon, lokalisering, signering og pålitelig pakkeinstallasjon i Open Samandarin.",
     "compare": {
       "compareOpenSamandarinVersions": "Sammenlign versjoner av Open Samandarin"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Klar for Windows 11",
     "includedFeaturesOverview": "Oversikt over inkluderte funksjoner",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Open Samandarin kombinerer moderne filoperasjoner, fleksible paneler, integrerte visningsprogrammer, utvidbarhet og en sterkere modell for tillit til konfigurasjon og pakker.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Stier, planlegging av kopiering og flytting, arkiver, monterte volumer, kataloger, automatisk utfylling og tryggere sletting.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Stier, planlegging av kopiering og flytting, arkiver, administratorstilgang, WSL-plasseringer, monterte volumer, kataloger, stifullføring og tryggere sletting.",
     "exploreFileManagement": "Utforsk filbehandling",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Faner, frakoblede vinduer, historikk, utseende, metadata, søkeresultater, ikoner og skallintegrasjon.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Faner, fanegrupper, Branch View, fristilte vinduer, historikk, utseende, metadata, søk og skallintegrasjon.",
     "exploreInterfaceAndPanels": "Utforsk grensesnitt og paneler",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Interne visningsprogrammer samt Prism, WebView2 og PictView, pluss Salamatrix-verktøy og systempaneler.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Internal-, Prism-, WebView2- og PictView-visere samt Salamatrix-verktøy, systempaneler og tillegg for eksterne systemer og enheter.",
     "exploreViewersAndExtensions": "Utforsk visningsprogrammer og utvidelser",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Bærbare innstillinger, konfigurasjonsbehandling, oversettelser, signerte binærfiler og pålitelig installasjon.",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Bærbare innstillinger, navngitte profiler, oversettelser, signerte binærfiler og pålitelig installasjon.",
     "exploreConfigurationAndSecurity": "Utforsk konfigurasjon og sikkerhet",
     "unicodeAndLongPathsSupport": "Støtte for Unicode og lange stier",
     "internalViewer": "Internt visningsprogram",
@@ -750,10 +783,18 @@
     "orLater": "eller senere.",
     "someIndividual": "Noen enkelte",
     "filesAndLibraries": "filer og biblioteker",
-    "useDifferentButCompatibleLicenses": "bruker andre, men kompatible lisenser."
+    "useDifferentButCompatibleLicenses": "bruker andre, men kompatible lisenser.",
+    "administratorAccess": "Administratorstilgang",
+    "finishInterruptedOperations": "Fullfør avbrutte handlinger",
+    "directoryNameTemplates": "Navnemaler for Opprett mappe",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "Navngitte konfigurasjonsprofiler",
+    "workflowExtensions": "Arbeidsflytutvidelser",
+    "additionalBundledPlugIns": "Andre medfølgende tillegg"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Arbeid effektivt med moderne Windows-stier, flere lagringsenheter, arkiver, kataloger og tryggere dialoger for filoperasjoner.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Arbeid effektivt med moderne Windows-stier, flere lagre, arkiver, kataloger, administratorstilgang og tryggere dialoger for filhandlinger.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "Arbeid med filer og mapper der navnene bruker tegn fra ulike språk, emoji og andre Unicode-symboler.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "Når lange stier i Windows er aktivert, kan lokale stier og UNC-stier gå utover den tradisjonelle",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": "forgreningskildekoden (forfatter",
       "refinedForOpenSamandarin": ") og finpusset for Open Samandarin.",
       "unicodeFileAndFolderNamesInASamandarin": "Unicode-navn på filer og mapper i et Samandarin-panel",
-      "longPathDisplayedInSamandarin": "Lang sti vist i Samandarin"
+      "longPathDisplayedInSamandarin": "Lang sti vist i Samandarin",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "ZIP-, 7-Zip- og RAR-flyter, Checksum, File Comparator og styrte visere godtar også Unicode-navn og lange stier."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "Lagringsbevisst samtidig kopiering og flytting",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "Kopiering og flytting kan kjøre samtidig når de bruker uavhengige lagringsenheter, mens operasjoner som ville konkurrert om samme lagring, kjøres etter hverandre.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "Velg sekvensiell eller lagringsbevisst planlegging, og konfigurer grenser for parallelle filer på SSD- og NVMe-lagring.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "Fremdriftsvinduet for filoperasjoner viser flere aktive overføringer samlet og beholder kontrollene for pause, gjenopptakelse, feilhåndtering og kø."
+      "theFileOperationProgressWindowPresentsMultipleActive": "Fremdriftsvinduet for filoperasjoner viser flere aktive overføringer samlet og beholder kontrollene for pause, gjenopptakelse, feilhåndtering og kø.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "Kopier på samme volum kan klone blokker på ReFS-volumer som støtter det, i stedet for å skrive fildataene på nytt."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "Flytt data direkte mellom filsystemer i programtillegg og arkiver, for eksempel mellom FTP og et arkiv, to FTP-servere eller to ulike arkiver.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "Åpne arkiver etter innhold",
       "toProbeTheSelectedFileAndOpenSupported": "for å undersøke den valgte filen og åpne støttet arkivinnhold selv når filendelsen mangler eller er feil.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "Bla i selvutpakkende arkiver og pakkebaserte Office- eller OpenDocument-filer uten å endre vanlig Enter- og dobbeltklikkoppførsel."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "Bla i selvutpakkende arkiver og pakkebaserte Office- eller OpenDocument-filer uten å endre vanlig Enter- og dobbeltklikkoppførsel.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "Det medfølgende 7-Zip 26.x-tillegget blar gjennom flere arkiv-, pakke-, diskbilde- og filsystembildeformater."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "Opprett og bla i DiskDir-kataloger som er kompatible med Total Commander, med filnavn, størrelser og tidsstempler, uten å lagre filinnhold.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "Vis en tabell over valgte filnavn før sletting, slik at store utvalg kan gjennomgås.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "Utvidet slettebekreftelse med valgte filnavn",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "Utvidet slettebekreftelse med flere valgte filer"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "Administratorstilgang for beskyttede lokale handlinger",
+      "protectedLocalCopyMoveDeleteRenameView": "Kopiering, flytting, sletting, navneendring, visning, søk og ZIP-handlinger på beskyttede lokale filer kan fortsette gjennom en kortvarig administratorhjelper, mens selve Open Samandarin blir på det vanlige brukernivået.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "Nettverksdelinger, tilkoblede stasjoner og generell heving av tillegg ligger utenfor denne hjelperen."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "Fullfør avbrutt kopiering, flytting og sletting",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "Når funksjonen er på, registrerer Open Samandarin en avbrutt kopiering, flytting eller sletting og kan tilby å fullføre kopieringen eller flyttingen. En avbrutt sletting registreres og fullføres ikke automatisk."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "Navnemaler for Opprett mappe",
+      "createDirectoryCanFillTheNewNameFrom": "Opprett mappe kan fylle det nye navnet fra en mal, inkludert dato, klokkeslett og panelnavn, og vise en direkte forhåndsvisning.",
+      "theHistoryStoresTheTemplateSoThe": "Historikken lagrer malen, slik at det samme mønsteret kan brukes igjen."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "Gjenopptak når en fil er låst under en handling",
+      "whenCopyOverwriteOrDeleteCannotContinue": "Når Kopier, Overskriv eller Slett ikke kan fortsette fordi en annen prosess holder filen, kan Open Samandarin peke ut den prosessen.",
+      "itCanOfferToCloseThatProcessAnd": "Det kan tilby å lukke prosessen og prøve handlingen på nytt."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "Bytt stasjon og stasjonslinjen kan vise installerte WSL-distribusjoner og åpne dem som \\\\wsl.localhost\\<distribution>.",
+      "theListStaysOffUntilItIsEnabled": "Listen forblir av til den slås på."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "Tilpass et arbeidsområde med to paneler som skaleres på tvers av skjermer og tilpasses faner, metadata, verktøy og egne vinduer.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "Tilpass et arbeidsområde med to paneler som følger skjermer, faner, fanegrupper, Branch View, metadata og uavhengige vinduer.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "Bruk hver panelside i et eget fullt vindu.",
       "detachAnIndividualTabFromItsContextMenu": "Koble fra en enkelt fane fra hurtigmenyen eller ved å dra den utenfor hovedvinduet, behold den mellom økter, og fest den igjen til en av sidene.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "Faner kan låses for å beskytte plasseringen og kobles fra til egne vinduer.",
       "tabbedPanelBar": "Fanelinje for paneler",
       "tabbedPanelsConfiguration": "Konfigurasjon av paneler med faner",
-      "multipleTabsInSamandarinPanels": "Flere faner i Samandarin-paneler"
+      "multipleTabsInSamandarinPanels": "Flere faner i Samandarin-paneler",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "En fane for et prosjektarbeidsområde beholder en fast rot, begrenser navigasjonen til det treet og viser et dokumentmappe-merke.",
+      "tabsCanBeGatheredIntoPersistentGroups": "Faner kan samles i varige grupper, dras mellom grupper og låses, slik at nye faner i gruppen arver arbeidsområdet."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "Velg om paneler og faner deler mappehistorikk eller holder den hver for seg.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "Mappehistorikk fremover og bakover, inkludert plasseringer i programtillegg og utvidelser, kan gjenopprettes etter omstart.",
-      "sharedAndSeparatePanelHistorySettings": "Innstillinger for delt og egen panelhistorikk"
+      "sharedAndSeparatePanelHistorySettings": "Innstillinger for delt og egen panelhistorikk",
+      "workingDirectoryHistoryNamesTheTabIt": "Historikken for arbeidsmapper navngir fanen den kommer fra, og kan åpne den igjen."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "Full støtte for fargeoppsett i mørk modus i hovedprogrammet, dialoger, visningsprogrammer og deltakende programtillegg.",
-      "samandarinWindowsDarkModeColorScheme": "Fargeoppsett for mørk modus i Windows for Samandarin"
+      "samandarinWindowsDarkModeColorScheme": "Fargeoppsett for mørk modus i Windows for Samandarin",
+      "darkModeUsesItsOwnToolbarAndPanel": "Mørk modus bruker egne ikoner for verktøylinjen og panelene."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "Skarpere gjengivelse av grensesnittet på Windows-skjermer med høy DPI og blandet DPI.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "Se et kort sammendrag for en fil eller mappe.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "Kjente filtyper har nyttige metadata, for eksempel bildemål og fargedybde eller lydlengde og opphavsperson.",
       "panelItemInfoTooltipWithFileDetails": "Informasjonstips for panelelement med fildetaljer",
-      "panelItemInfoTooltipWithMediaDetails": "Informasjonstips for panelelement med mediedetaljer"
+      "panelItemInfoTooltipWithMediaDetails": "Informasjonstips for panelelement med mediedetaljer",
+      "imageFilesCanShowAThumbnailInThe": "Bildefiler kan vise et miniatyrbilde i verktøytipset."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "Velg Windows Terminal-profiler som oppdages automatisk, eller konfigurer et eget skall og en kommandolinje.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "Sorterbare resultatvinduer",
       "sortFindResultsRegistrySearchResultsAndBatch": "Sorter resultater fra Finn, registersøk og forhåndsvisning av masseendring av navn i begge retninger ved å klikke en kolonneoverskrift.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Bland valgfritt filer med mapper eller registernøkler med verdier under sortering."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Bland valgfritt filer med mapper eller registernøkler med verdier under sortering.",
+      "nameSortingRespectsUnicodeCharacters": "Navnesortering tar hensyn til Unicode-tegn.",
+      "registrySearchCanBeStoppedAndKeeps": "Registersøk kan stoppes med Stopp, Esc eller ved å lukke vinduet, og resultatene som allerede er samlet, blir værende."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "Bla gjennom alle filer under én mappe på disken i ett panel, rekursivt.",
+      "bundledPlugInViewersOpenFilesFromThat": "De medfølgende tilleggsviserne åpner filer fra den listen."
+    },
+    "panelIcons": {
+      "panelIcons": "Panelikoner",
+      "fileIconsMatchWindowsExplorerAndIco": "Filikoner samsvarer med Windows Utforsker, og ICO-bilder kan vises som miniatyrbilder."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "Innebygde dekodere dekker formater som Windows Imaging Component ikke garanterer, inkludert TGA, PCX, Netpbm, SVG, DDS/DX10, XCF, PDN, 3DM, DWG, WMF/EMF og innebygde forhåndsvisninger i EPS, AI, PDF og MOV.",
       "stlFilesCanUseTheInstalledExplorer3d": "STL-filer kan bruke den installerte 3D-forhåndsvisningen i Windows Explorer til interaktiv rotasjon og zoom.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "Paneler gir miniatyrbilder for STL, CDR, mapper, WebP, SVG og annet som støttes. Se",
-      "formatSupportDetails": "detaljer om formatstøtte"
+      "formatSupportDetails": "detaljer om formatstøtte",
+      "cameraRawFilesExposeExifAndDng": "RAW-filer fra kameraer viser EXIF, og DNG-bilder kan dekodes i full oppløsning.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "Mappeminiatyrer kan vise det første og det siste bildet i mappen."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "Bygg varige, manifestbaserte utvidelser med kommandoer, hurtigmenyer, visningsprogrammer, panelfilsystemer, innebygd UI, innstillinger, lokalisering, ikoner og en egen utvidelseslinje.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "Kjøretidene JavaScript, Python, PowerShell, PHP og Lua gir en felles flate for muligheter.",
-      "exploreSalamatrix": "Utforsk Salamatrix"
+      "exploreSalamatrix": "Utforsk Salamatrix",
+      "aLocalAiProviderCanUseOllamaOrAn": "En lokal KI-leverandør kan bruke Ollama eller et OpenAI-kompatibelt endepunkt, og en valgfri lokal Llama-kjøring kan installeres separat."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "Prosessutforsker, Maskinvareovervåking og Hendelsesvisning",
       "processExplorerListsRunningProcessesWithCpuMemory": "Prosessutforsker lister kjørende prosesser med handlinger for prosessor, minne, bruker, avslutning, plassering av kjørbar fil og egenskaper.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "Maskinvareovervåking viser prosessor, grafikkprosessor, minne, hovedkort, nettverk, lagring, sensorer, SMART/NVMe-informasjon, utnyttelse og handlinger i Enhetsbehandling.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Hendelsesvisning blar i Windows-logger med lokaliserte hendelsesegenskaper og XML-detaljer."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Hendelsesvisning blar i Windows-logger med lokaliserte hendelsesegenskaper og XML-detaljer.",
+      "windowsScreensaversListsInstalledScreenSavers": "Windows-skjermsparere viser installerte skjermsparere og kan forhåndsvise eller stille dem inn.",
+      "windowsFontsListsInstalledFontsAndCan": "Windows-skrifter viser installerte skrifter og kan installere eller fjerne brukerskrifter.",
+      "networkScannerListsLocalSubnetsAndThe": "Nettverksskanner viser lokale delnett og enhetene den finner."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "Katalog for programtillegg og utvidelser",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "Oppdag, installer og oppdater innebygde programtillegg, kjøretider og utvidelser sammen med de erklærte avhengighetene.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "Katalogoppføringer kan ha ikoner og utvalgt informasjon om muligheter."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "Arbeidsflytutvidelser",
+      "sameFilesFindsDuplicateFilesInOne": "Like filer finner duplikater i ett mappetre eller samsvarende filer i de to panelene og kan slette de ekstra kopiene. Innholdet sammenlignes med SHA-256 eller SHA-512.",
+      "shareLinkUploadsOneSelectedFileAnd": "Delingslenke laster opp én valgt fil og kopierer den returnerte lenken.",
+      "deliveryPackageChecksAFolderAgainstA": "Leveringspakke kontrollerer en mappe mot en spesifikasjon, kopierer den deretter og kontrollerer resultatet.",
+      "folderPlanPreviewsMovesFromTheActive": "Mappeplan forhåndsviser flyttinger fra det aktive panelet til det andre og utfører planen etter gjennomgang.",
+      "fileLockInspectorFindsProcessesThatLock": "Fillåskontroll finner prosesser som låser en valgt fil, og kan avslutte dem.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Git Worktree Navigator blar gjennom worktrees og kan åpne, opprette, fjerne og bekrefte dem.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "Utvidelsesmenybyggeren oppretter og redigerer menystyrte utvidelser interaktivt."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "Andre medfølgende tillegg",
+      "sftpScpConnectsToRemoteServersWith": "SFTP/SCP kobler til eksterne servere med passord, privat nøkkel eller keyboard-interactive, kontrollerer known hosts og støtter gjenopptakelse, ekstern redigering, endring av rettigheter og ny tilkobling med et lagret passord.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Hyper-V blar gjennom virtuelle maskiner og kan opprette, koble til og koble fra VHD- og VHDX-disker.",
+      "windowsServiceExplorerListsServicesAndCan": "Windows-tjenesteutforsker viser tjenester og kan registrere, starte, stoppe og slette dem.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Windows Portable Devices blar gjennom tilkoblede enheter. Filhandlinger i dette tillegget er ikke ferdige ennå."
+    },
+    "jsonViewers": {
+      "jsonViewers": "JSON-visere",
+      "aNetJsonViewerShowsASearchableTree": "En .NET-JSON-viser viser et tre det kan søkes i.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "En Node.js-JSON-viser er også inkludert."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Flytt konfigurasjoner trygt mellom installasjoner, og forstå modellen for tillit og muligheter for installerte komponenter.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Flytt konfigurasjoner trygt mellom installasjoner, hold navngitte profiler atskilt, og forstå tillitsmodellen for de installerte komponentene.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "Lagre konfigurasjonen i filer i stedet for i registeret, og bruk en bærbar installasjon uten registeroppføringer.",
       "portableConfigurationStorageSettings": "Innstillinger for bærbar lagring av konfigurasjon"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "Bruk velkomstdialogen til å velge hvor konfigurasjonen lagres.",
       "importExportAndRestoreConfigurationsWithAGuided": "Importer, eksporter og gjenopprett konfigurasjoner med en veiledet veiviser, og velg målet.",
-      "configurationManagementAndRestoreWizard": "Konfigurasjonsbehandling og gjenopprettingsveiviser"
+      "configurationManagementAndRestoreWizard": "Konfigurasjonsbehandling og gjenopprettingsveiviser",
+      "theConfigurationIsSavedAutomaticallyAndThe": "Konfigurasjonen lagres automatisk og kan gjenopprettes, og hovedvinduets størrelse beholdes etter dvalemodus."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "Bruk den KI-assisterte lokaliseringsflyten til å vedlikeholde oversettelser av programmet og programtillegg med kandidatfiler som kan gjennomgås.",
       "translationScriptsArePartiallyDerivedFromThe": "Oversettelsesskriptene er delvis avledet fra",
       "forkBy": "forgrening av",
-      "samandarinTranslationConfiguration": "Oversettelseskonfigurasjon i Samandarin"
+      "samandarinTranslationConfiguration": "Oversettelseskonfigurasjon i Samandarin",
+      "theApplicationShipsTheLanguagesShownInThe": "Programmet inneholder språkene som vises i versjonssammenligningen, med et grensesnitt fra venstre mot høyre for arabisk og hebraisk."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "Pålitelig installasjon av programtillegg",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "Alle distribuerte binærfiler, inkludert installasjonsprogrammet, er digitalt signert.",
       "digitallySignedSamandarinBinary": "Digitalt signert binærfil for Samandarin"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "Navngitte konfigurasjonsprofiler",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "Behandle profiler holder navngitte konfigurasjoner atskilt fra hverandre.",
+      "oneProfileIsActiveAtATimeAnd": "Én profil er aktiv om gangen, og katalogen blir værende etter omstart."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "Enhetlige filtilknytninger",
+      "viewersEditorsAndArchiveHandlersShareOne": "Visere, redigeringsprogrammer og arkivbehandling deler én konfigurasjon for filtilknytninger."
     }
   }
 }

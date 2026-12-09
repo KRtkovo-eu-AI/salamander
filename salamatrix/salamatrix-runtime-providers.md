@@ -110,7 +110,7 @@ No provider should be made a dependency of Automation.
 
 ## Runtime-backed file-system providers
 
-The same worker boundary can back a manifest `fileSystems[]` provider. Node.js, Python, PowerShell, PHP, and Lua packages can publish virtual-panel rows, custom columns, icons, refresh snapshots, and selection actions through their language facades; the host keeps the panel integration native and runtime-independent. The bundled Event Viewer, Process Explorer, and Hardware Monitor packages demonstrate this shared capability alongside command and Viewer contributions.
+The same worker boundary can back a manifest `fileSystems[]` provider. Node.js, Python, PowerShell, PHP, and Lua packages can publish virtual-panel rows, custom columns, icons, refresh snapshots, and selection actions through their language facades; the host keeps the panel integration native and runtime-independent. The bundled Event Viewer, Process Explorer, Hardware Monitor, Same Files, Windows Screensavers, Windows Fonts, and Network Scanner packages demonstrate this shared capability alongside command and Viewer contributions.
 
 
 

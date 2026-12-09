@@ -1,7 +1,7 @@
 {
   "schemaVersion": 6,
   "catalogName": "Unofficial 3rd party",
-  "generatedAt": "2026-12-01T23:26:24Z",
+  "generatedAt": "2026-12-09T02:19:24Z",
   "plugins": [
     {
       "id": "certview",
@@ -334,6 +334,35 @@
         "activeWebContent": "no",
         "elevation": "never"
       }
+    },
+    {
+      "id": "TabuleSprZel",
+      "packageType": "extension",
+      "name": {
+        "english": "Tabule SprŽel",
+        "czech": "Tabule SprŽel"
+      },
+      "author": "Ondřej Kotas (KRtekTM)",
+      "description": {
+        "english": "Scrapes railway departures from Správa Železnic website and displays them in an Open Samandarin file-system panel.",
+        "czech": "Získává údaje o odjezdech vlaků z webu Správy železnic a zobrazuje je v panelu souborového systému."
+      },
+      "latestVersion": "1.6.0 (x64)",
+      "versionScheme": "fileversion",
+      "homepageUrl": "https://krtkovo.eu/sprzel/",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_tabuleSprZel_1.6.0_x64/plugin_5.0_tabuleSprZel_1.6.0_x64.7z",
+      "dependencies": [
+        "javascriptruntime"
+      ],
+      "icon": "https://github.com/user-attachments/assets/276cfc35-8ef9-48a1-b233-8b04ddb0bd1a",
+      "security": {
+        "networkAccess": "yes",
+        "externalProcesses": "yes",
+        "scriptExecution": "yes",
+        "activeWebContent": "yes",
+        "elevation": "never"
+      },
+      "packageSha256": "83E77A7EB252D21B3B2651FAD21F3D7B74531F2CD191D6CAD0828C4F57A65271"
     }
   ]
 }

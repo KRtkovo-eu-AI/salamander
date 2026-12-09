@@ -107,6 +107,7 @@
     "releaseInformation": "Kiadási információk",
     "released": "Kiadva",
     "november2026": "2026. november",
+    "december2026": "2026. december",
     "unreleased": "Kiadatlan",
     "june2019": "2019. június",
     "september2010": "2010. szeptember",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "Tömeges másolás az összes kijelölt célmappába (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "Szekvenciális vagy tárolóérzékeny átviteli mód a másoláshoz és áthelyezéshez",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "Gördülő párhuzamos fájlmásolás állítható SSD/NVMe párhuzamosfájl-korlátokkal",
+    "blockCloningForSameVolumeCopiesRefs": "Blokkklónozás azonos köteten belüli másoláskor (ReFS)",
     "integratedViewers": "Integrált megjelenítők",
     "internalViewerTextHexBinary": "Belső megjelenítő: szöveg / HEX (bináris)",
     "internalViewerUnicodeEncodings": "Belső megjelenítő: Unicode kódolások",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "Natív PictView-dekódolók a telepített WIC-kodekek által nem kezelt formátumokhoz",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "Interaktív STL-előnézet a telepített Windows Explorer 3D-előnézet-kezelőn keresztül",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "STL-, CDR- és mappabélyegképek betöltésjelzéssel a könyvtársorban",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: fényképezőgép RAW EXIF-adatai és teljes felbontású DNG-képek",
     "multimediaViewer": "Multimédia-megjelenítő:",
     "audioAndVideoFormats": "Hang- és videoformátumok",
     "audioFormatsOnly": "Csak hangformátumok",
@@ -186,6 +189,7 @@
     "basicCommands": "Alapparancsok",
     "renameViewEditCopyMoveDelete": "Átnevezés, Megtekintés, Szerkesztés, Másolás, Áthelyezés, Törlés",
     "createDirectory": "Könyvtár létrehozása",
+    "createDirectoryNameTemplatesWithALivePreview": "Névsablonok a Könyvtár létrehozásához élő előnézettel",
     "hotPathsCount": "Gyors útvonalak száma",
     "compareDirectories": "Könyvtárak összehasonlítása",
     "byContent": "Tartalom szerint",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "Folyamatkezelő panel: folyamatlista, folyamatfa leállítása, fájl helye és tulajdonságok",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "Hardverfigyelő panel: hardver, érzékelők, kihasználtság és Eszközkezelő-műveletek",
     "windowsEventViewerPanelWithEventPropertiesAnd": "Windows Eseménynapló panel eseménytulajdonságokkal és XML-részletekkel",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "Azonos fájlok: ismétlődő vagy egyező fájlok keresése és a felesleges másolatok törlése",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Windows képernyővédők: a telepített képernyővédők listázása, előnézete és beállítása",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Windows-betűtípusok: a telepített betűtípusok listázása, valamint felhasználói betűtípusok telepítése vagy eltávolítása",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "Hálózati szkenner: helyi alhálózatok és eszközfelderítés",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "Megosztási hivatkozás: egy fájl feltöltése és a visszakapott hivatkozás másolása",
+    "deliveryPackageCheckAFolderAgainstASpecification": "Kézbesítési csomag: egy mappa ellenőrzése leírás alapján, majd másolás és ellenőrzés",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "Mappaterv: áthelyezések előnézete és végrehajtása a másik panelre",
     "iconsThumbnails": "Ikonok és bélyegképek",
     "readingIconsInSeparateThread": "Ikonok olvasása külön szálon",
     "readingThumbnailsInSeparateThread": "Bélyegképek olvasása külön szálon",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "További folyamatjelzők: egyidejű fájlátvitelek",
     "optionsSkipAllOverwriteAll": "Beállítások: Kihagyás [mind], Felülírás [mind]",
     "robustErrorStatesHandlingRetryOption": "Robusztus hibakezelés, Újra lehetőség",
+    "administratorAccessForProtectedLocalFileOperations": "Rendszergazdai hozzáférés védett helyi fájlműveletekhez",
+    "offerToFinishInterruptedCopyMoveAndDelete": "Felajánlás a megszakított másolás, áthelyezés és törlés befejezésére",
     "userInterface": "Felhasználói felület",
     "dragAndDropFromToDisks": "Húzás lemezekről / lemezekre",
     "dragAndDropFromToArchives": "Húzás archívumokból / archívumokba",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "Nagyítás parancs a panel maximalizálásához",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "Lapozott panelek, egérgörgős lapgörgetéssel és jobb gombos lapváltással",
     "detachableTabsInIndependentWindowsSimpleWindow": "Leválasztható lapok független ablakokban (egyszerű ablak)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "Projekt-munkaterület lapjai rögzített gyökérrel és korlátozott navigációval",
+    "persistentDraggableTabGroups": "Tartós, húzható lapcsoportok",
     "dockedOrFloatingTreeViewForTheActive": "Dokkolt vagy lebegő fanézet az aktív lemezpanelhez",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: fájlok rekurzív böngészése egy mappa alatt, a mellékelt bővítmény-megjelenítőkkel együtt",
     "windowsExplorerColumnsInDetailedView": "Windows Explorer oszlopok Részletes nézetben",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "Panelelem-információs súgók fájltípus-metaadatokkal",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "Panelelem-információs súgók fájltípus-metaadatokkal és egy képminiatűrrel",
     "lockUnlockTabAndItsPanelKeepThe": "Lap és panelje zárolása/feloldása (a lap és a panel helye változatlan marad)",
     "find": "Keresés",
     "findFilesAndDirectories": "Fájlok és könyvtárak keresése",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "Törlés a Lomtárba",
     "supportForUncPathsServerShare": "UNC elérési utak támogatása (\\\\server\\share)",
     "volumesMountedInNtfsFolders": "NTFS-mappákba felcsatolt kötetek",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "A Windows Subsystem for Linux disztribúciói a Meghajtóváltás menüben és a meghajtósávon",
     "filesAndDirectoriesChangesDetection": "Fájl- és könyvtárváltozások észlelése",
     "environmentVariablesChangeDetection": "Környezeti változók változásának észlelése",
     "changeOfFileAssociationsDetection": "Fájltársítások változásának észlelése",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "Könyvtár létrehozása előzményei",
     "privacyOptionsToClearHistories": "Adatvédelmi beállítások az előzmények törléséhez",
     "sharedOrSeparateHistoryForThePanelsAnd": "Közös vagy külön előzmények a panelekhez és a lapokhoz",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "A munkakönyvtárak előzménye megnevezi a forráslapot, és újra meg tudja nyitni",
     "persistentFolderHistoryListForwardAndBackwardAfter": "Állandó mappaelőzmények (előre- és visszafelé lista újraindítás után)",
     "keepPanelLocationAfterRestartEvenForPlugins": "A panel helyének megőrzése újraindítás után, bővítményeknél és kiterjesztéseknél is",
     "security": "Biztonság",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "Elnyomható megerősítések száma",
     "importExportConfiguration": "Konfiguráció importálása / exportálása",
     "configurationManagerAndRestoreWizard": "Konfigurációkezelő és visszaállító varázsló",
+    "isolatedNamedConfigurationProfiles": "Elkülönített, elnevezett konfigurációs profilok",
     "languageTranslations": "Nyelvi fordítások",
     "english": "Angol",
     "arabicLtrUi": "Arab (LTR UI)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Git-munkafa navigátor",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Git-adattárakat és munkafákat tartalmazó lemezmappák.",
     "extensionMenuBuilder": "Kiterjesztésmenü-szerkesztő",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Menüvezérelt Salamatrix-kiterjesztések interaktív létrehozása és szerkesztése."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Menüvezérelt Salamatrix-kiterjesztések interaktív létrehozása és szerkesztése.",
+    "sameFiles": "Azonos fájlok",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "Egy mappa vagy két panel; ismétlődő vagy egyező fájlokat keres, és törölheti a felesleges másolatokat.",
+    "windowsScreensavers": "Windows képernyővédők",
+    "installedWindowsScreenSaversPreviewAndSettings": "Telepített Windows-képernyővédők; előnézet és beállítások.",
+    "windowsFonts": "Windows-betűtípusok",
+    "installedFontsInstallAndRemoveFontsForThe": "Telepített betűtípusok; betűtípusok telepítése és eltávolítása az aktuális felhasználónak.",
+    "networkScanner": "Hálózati szkenner",
+    "localIpv4SubnetsAndDiscoveredDevices": "Helyi IPv4-alhálózatok és felderített eszközök.",
+    "shareLink": "Megosztási hivatkozás",
+    "oneSelectedFileUploadedToAConfiguredHttps": "Egy kijelölt fájl, feltöltve egy beállított HTTPS szolgáltatásra.",
+    "deliveryPackage": "Kézbesítési csomag",
+    "aFolderCheckedAgainstASpecificationThenCopied": "Egy mappa, amelyet egy leírás alapján ellenőriznek, majd másolnak és ellenőriznek.",
+    "folderPlan": "Mappaterv",
+    "movesFromTheActivePanelIntoTheOtherPanel": "Áthelyezések az aktív panelről a másikra, végrehajtás előtt átnézve."
   },
   "consent": {
     "title": "Adatvédelmi beállítások",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "Fájl menedzsment, 124; Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Fájlműveletek, elérési utak, archívumok, felcsatolt kötetek és termelékenységi fejlesztések a Samandarin 0.15-ben.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Fájlműveletek, elérési utak, archívumok, csatolt kötetek és termelékenységi fejlesztések az Open Samandarinban.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "Interfészek és panelek 124; Nyílt szalamander: Samandarin"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Panelek, lapok, megjelenés, metaadatok, keresés és Windows-integráció a Samandarin 0.15-ben.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Panelek, lapok, megjelenés, metaadatok, keresés és Windows-integráció az Open Samandarinban.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "Kereső és pótló termékek: 124; Nyílt szalamander: Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Integrált megjelenítők, PictView, Salamatrix-kiterjesztések és fejlesztői eszközök a Samandarin 0.15-ben.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Beépített megjelenítők, PictView, Salamatrix-bővítmények és fejlesztői eszközök az Open Samandarinban.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "Configuration and security, 124; Open Samandarin"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Hordozható konfiguráció, honosítás, aláírás és megbízható csomagtelepítés a Samandarin 0.15-ben.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Hordozható konfiguráció, honosítás, aláírás és megbízható csomagtelepítés az Open Samandarinban.",
     "compare": {
       "compareOpenSamandarinVersions": "Az Open Samandarin verzióinak összehasonlítása"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Felkészítve Windows 11 rendszerre",
     "includedFeaturesOverview": "Beépített funkciók áttekintése",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Az Open Samandarin modern fájlműveleteket, rugalmas paneleket, integrált megjelenítőket, bővíthetőséget, valamint erősebb konfigurációs és csomagmegbízhatósági modellt egyesít.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Elérési utak, a másolás és áthelyezés ütemezése, archívumok, csatolt kötetek, katalógusok, automatikus kiegészítés és biztonságosabb törlés.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Elérési utak, a másolás és áthelyezés ütemezése, archívumok, rendszergazdai hozzáférés, WSL-helyek, csatolt kötetek, katalógusok, útkiegészítés és biztonságosabb törlés.",
     "exploreFileManagement": "A fájlkezelés megismerése",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Lapok, leválasztott ablakok, előzmények, megjelenés, metaadatok, keresési eredmények, ikonok és shell-integráció.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Lapok, lapcsoportok, Branch View, leválasztott ablakok, előzmények, megjelenés, metaadatok, keresés és parancsértelmező-integráció.",
     "exploreInterfaceAndPanels": "A felület és a panelek megismerése",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Belső, Prism, WebView2 és PictView megjelenítők, valamint Salamatrix-eszközök és rendszerpanelek.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Internal, Prism, WebView2 és PictView megjelenítők, Salamatrix-eszközök, rendszerpanelek, valamint távoli és eszköz-beépülők.",
     "exploreViewersAndExtensions": "A megjelenítők és a kiterjesztések megismerése",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Hordozható beállítások, konfigurációkezelés, fordítások, aláírt binárisok és megbízható telepítés.",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Hordozható beállítások, elnevezett profilok, fordítások, aláírt bináris fájlok és megbízható telepítés.",
     "exploreConfigurationAndSecurity": "A konfiguráció és a biztonság megismerése",
     "unicodeAndLongPathsSupport": "Unicode és hosszú elérési utak támogatása",
     "internalViewer": "Belső megjelenítő",
@@ -750,10 +783,18 @@
     "orLater": "vagy később.",
     "someIndividual": "Valami egyén",
     "filesAndLibraries": "fájlok és könyvtárak",
-    "useDifferentButCompatibleLicenses": "különböző, de kompatibilis licenceket használjon."
+    "useDifferentButCompatibleLicenses": "különböző, de kompatibilis licenceket használjon.",
+    "administratorAccess": "Rendszergazdai hozzáférés",
+    "finishInterruptedOperations": "A megszakított műveletek befejezése",
+    "directoryNameTemplates": "Név sablonok a Könyvtár létrehozásához",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "Elnevezett konfigurációs profilok",
+    "workflowExtensions": "Munkafolyamat-bővítmények",
+    "additionalBundledPlugIns": "További mellékelt beépülő modulok"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Hatékonyan dolgozz a modern Windows útvonalakkal, több tárolóeszközzel, archívumokkal, katalógusokkal és biztonságosabb fájloperációs párbeszédekkel.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Dolgozzon hatékonyan a modern Windows-elérési utakkal, több tárolóval, archívumokkal, katalógusokkal, rendszergazdai hozzáféréssel és biztonságosabb műveleti párbeszédablakokkal.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "Dolgozzon olyan fájlokkal és mappákkal, amelyek neve különböző nyelvű karaktereket, hangulatjeleket és egyéb Unicode-szimbólumokat tartalmaz.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "Ha a Windows hosszú elérési utak engedélyezve vannak, a helyi és az UNC elérési utak túlmutathatnak a hagyományoson",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": "fork forráskód (szerző",
       "refinedForOpenSamandarin": "), amelyet a Samandarin számára finomítanak.",
       "unicodeFileAndFolderNamesInASamandarin": "Unicode fájl és mappa nevek egy Samandarin panelben",
-      "longPathDisplayedInSamandarin": "Hosszú út jelenik meg Samandarin"
+      "longPathDisplayedInSamandarin": "Hosszú út jelenik meg Samandarin",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "A ZIP-, 7-Zip- és RAR-munkafolyamatok, a Checksum, a File Comparator és a felügyelt megjelenítők is elfogadják a Unicode-neveket és a hosszú elérési utakat."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "Storage-aware egyidejű másolása és mozgatása",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "A másolási és mozgatási műveletek egyidejűleg futhatnak független tárolóeszközök használatakor, míg az ugyanazon tárolóért versengő műveletek sorozatba kerülnek.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "Válassza ki a szekvenciális vagy történetfelismerő ütemezést, és állítsa be a parallel- file limiteket az SSD és NVMe tárolására.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "A File Operation Progress ablak több aktív transzfert mutat be együtt, miközben megtartja a szünetet, az újraindítást, a hibakezelést és a sorvezérlést."
+      "theFileOperationProgressWindowPresentsMultipleActive": "A File Operation Progress ablak több aktív transzfert mutat be együtt, miközben megtartja a szünetet, az újraindítást, a hibakezelést és a sorvezérlést.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "Az azonos köteten végzett másolás a támogatott ReFS-köteteken blokkokat klónozhat a fájladatok újraírása helyett."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "Az adatokat közvetlenül a plugin-in fájlrendszerek és archívumok - például az FTP és egy archívum, két FTP szerver, vagy két különböző archívum között kell mozgatni.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "Archívum megnyitása tartalom szerint",
       "toProbeTheSelectedFileAndOpenSupported": "szondázza a kijelölt fájlt, és nyissa meg a támogatott archív tartalmat akkor is, ha a kiterjesztés hiányzik vagy hibás.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "Böngésszen az archívumok és a csomagalapú Office vagy OpenDocument fájlokba anélkül, hogy megváltoztatná a normál Enter és dupla kattintással."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "Böngésszen az archívumok és a csomagalapú Office vagy OpenDocument fájlokba anélkül, hogy megváltoztatná a normál Enter és dupla kattintással.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "A mellékelt 7-Zip 26.x beépülő modul további archívum-, csomag-, lemezkép- és fájlrendszerkép-formátumokat jár be."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "Hozzon létre és böngésszen Total Commander DiskDir-kompatibilis katalógusokat, amelyek a fájlneveket, méreteket és időbélyegeket tartalmazzák a fájltartalom tárolása nélkül.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "A kiválasztott fájlnevek táblázatának megjelenítése a törlés előtt, így a nagy kijelölések felülvizsgálhatók.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "Bővített törlésmegerősítő párbeszédablak kijelölt fájlnevekkel",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "Bővített törlésmegerősítő párbeszédablak több kijelölt fájllal"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "Rendszergazdai hozzáférés a védett helyi műveletekhez",
+      "protectedLocalCopyMoveDeleteRenameView": "A védett helyi fájlok másolása, áthelyezése, törlése, átnevezése, megtekintése, keresése és ZIP-műveletei egy rövid életű rendszergazdai segédprogrammal folytatódhatnak, miközben maga az Open Samandarin a normál felhasználói szinten marad.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "A hálózati megosztások, a csatlakoztatott meghajtók és a beépülő modulok általános felemelése kívül esik ezen a segédprogramon."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "A megszakított másolás, áthelyezés és törlés befejezése",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "Ha be van kapcsolva, az Open Samandarin feljegyzi a megszakított másolást, áthelyezést vagy törlést, és felajánlhatja a másolás vagy az áthelyezés befejezését. A megszakított törlés feljegyzésre kerül, és nem fejeződik be automatikusan."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "Név sablonok a Könyvtár létrehozásához",
+      "createDirectoryCanFillTheNewNameFrom": "A Könyvtár létrehozása sablonból töltheti ki az új nevet, a dátummal, az idővel és a panelek neveivel együtt, és élő előnézetet mutathat.",
+      "theHistoryStoresTheTemplateSoThe": "Az előzmények megőrzik a sablont, így ugyanaz a minta újra felhasználható."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "Helyreállítás, ha egy fájl zárolva van egy művelet közben",
+      "whenCopyOverwriteOrDeleteCannotContinue": "Ha a másolás, a felülírás vagy a törlés nem folytatható, mert egy másik folyamat tartja a fájlt, az Open Samandarin azonosíthatja azt a folyamatot.",
+      "itCanOfferToCloseThatProcessAnd": "Felajánlhatja a folyamat bezárását és a művelet újrapróbálását."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "A Meghajtó váltása és a meghajtósáv felsorolhatja a telepített WSL-disztribúciókat, és megnyithatja őket így: \\\\wsl.localhost\\<distribution>.",
+      "theListStaysOffUntilItIsEnabled": "A lista kikapcsolva marad, amíg be nem kapcsolják."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "Testreszabása dualpane munkaterület, amely mérlegeli a kijelzőket és alkalmazkodik fülek, metaadatok, eszközök, és független ablakok.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "Alakítson ki kétpaneles munkaterületet, amely igazodik a kijelzőkhöz, a lapokhoz, a lapcsoportokhoz, a Branch Viewhoz, a metaadatokhoz és a független ablakokhoz.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "Használjon minden panelt külön, teljes ablakban.",
       "detachAnIndividualTabFromItsContextMenu": "Válassza ki az egyes lapot a kontextus menüből, vagy húzza ki a főablakon, tartsa végig az üléseket, és csatlakoztassa mindkét oldalra.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "A tartókat le lehet zárni, hogy megvédjék a helyüket, és független ablakokba kell kapcsolni.",
       "tabbedPanelBar": "Rögzített panel sáv",
       "tabbedPanelsConfiguration": "Rögzített panelek konfigurációja",
-      "multipleTabsInSamandarinPanels": "Több lap Samandarin panelek"
+      "multipleTabsInSamandarinPanels": "Több lap Samandarin panelek",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "A projekt-munkaterület lapja rögzített gyökeret tart, a mozgást arra a fára korlátozza, és aktatáska jelet mutat.",
+      "tabsCanBeGatheredIntoPersistentGroups": "A lapok tartós csoportokba gyűjthetők, csoportok között húzhatók és zárolhatók, így a csoport új lapjai öröklik a munkaterületet."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "Válassza ki, hogy a panelek és fülek megosztják-e a mappa előzményeit, vagy fenntartják-e azt függetlenül.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "Az újraindítás után visszaállítható az elő- és a hátrameneti mappa előzménye, beleértve a bővítést és a kiterjesztést.",
-      "sharedAndSeparatePanelHistorySettings": "Megosztott és különálló panel történeti beállítások"
+      "sharedAndSeparatePanelHistorySettings": "Megosztott és különálló panel történeti beállítások",
+      "workingDirectoryHistoryNamesTheTabIt": "A munkakönyvtárak előzménye megnevezi a forráslapot, és újra meg tudja nyitni."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "Teljes sötétmódú színrendszer támogatás a fő alkalmazás, párbeszédek, nézők, és részt vevő bővítmények.",
-      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows Sötét Mode színséma"
+      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows Sötét Mode színséma",
+      "darkModeUsesItsOwnToolbarAndPanel": "A sötét mód saját eszköztár- és panelikonokat használ."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "Élesebb felületmegjelenítés nagy DPI-s és vegyes DPI-s Windows-kijelzőkön.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "Lásd a fájl vagy könyvtár kompakt összefoglalóját.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "Az ismert fájltípusok közé tartoznak a hasznos metaadatok, például a képméretek, a színmélység vagy az audió időtartama és a szerző.",
       "panelItemInfoTooltipWithFileDetails": "Panelelem információs tooltipje fájlrészletekkel",
-      "panelItemInfoTooltipWithMediaDetails": "Panelelem információs tooltipje médiarészletekkel"
+      "panelItemInfoTooltipWithMediaDetails": "Panelelem információs tooltipje médiarészletekkel",
+      "imageFilesCanShowAThumbnailInThe": "A képfájlok miniatűrt mutathatnak az elemleírásban."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "Válassza ki a dinamikusan felfedezett Windows terminál profilokat vagy konfiguráljon egy egyedi shell és parancssort.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "Válogatható eredményablakok",
       "sortFindResultsRegistrySearchResultsAndBatch": "Rendezés Keresse eredmények, Registry Search eredmények, és Batch Renamer previews bármelyik irányba kattintva oszlopfejléc.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Opcionálisan keverjük össze a fájlokat könyvtárakkal vagy regiszterbillentyűkkel az értékekkel a válogatás során."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Opcionálisan keverjük össze a fájlokat könyvtárakkal vagy regiszterbillentyűkkel az értékekkel a válogatás során.",
+      "nameSortingRespectsUnicodeCharacters": "A névrendezés figyelembe veszi a Unicode-karaktereket.",
+      "registrySearchCanBeStoppedAndKeeps": "A beállításjegyzék keresése leállítható a Leállítás gombbal, az Esc billentyűvel vagy az ablak bezárásával, és az addig összegyűjtött találatok elérhetők maradnak."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "Egy lemezmappa alatti összes fájl egy panelen, rekurzívan böngészhető.",
+      "bundledPlugInViewersOpenFilesFromThat": "A mellékelt beépülő modulok megjelenítői megnyitják a fájlokat ebből a listából."
+    },
+    "panelIcons": {
+      "panelIcons": "Panelikonok",
+      "fileIconsMatchWindowsExplorerAndIco": "A fájlikonok megegyeznek a Windows Intézőével, az ICO-képek pedig miniatűrként jeleníthetők meg."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "Az őslakos dekóderek olyan formátumokat foglalnak magukban, amelyeket a Windows Imaging Component nem garantál, beleértve a TGA, PCX, Netpbm, SVG, DDS / DX10, XCF, PDN, 3DM, DWG, WMF / EMF és beágyazott előnézeteket az EPS, AI, PDF és MOV-ban.",
       "stlFilesCanUseTheInstalledExplorer3d": "STL fájlok segítségével a telepített Explorer 3D előnézeti kezelő interaktív rotációs és zoom.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "Panelek STL, CDR, mappa, WebP, SVG, és más támogatott fotóalbumok. Lásd a",
-      "formatSupportDetails": "A támogatás formájának részletei"
+      "formatSupportDetails": "A támogatás formájának részletei",
+      "cameraRawFilesExposeExifAndDng": "A fényképezőgép RAW-fájljai EXIF-adatokat adnak, a DNG-képek pedig teljes felbontásban dekódolhatók.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "A mappaminiatűrök megmutathatják a mappa első és utolsó képét."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "Állandó, manifesztalapú kiterjesztések építése parancsokkal, kontextus menük, nézők, panel fájlrendszerek, natív UI, beállítások, lokalizáció, ikonok, és egy dedikált Extension Bar.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "JavaScript, Python, PowerShell, PHP, és Lua runtimes felfedi a megosztott képesség felület.",
-      "exploreSalamatrix": "Salamatrix felfedezése"
+      "exploreSalamatrix": "Salamatrix felfedezése",
+      "aLocalAiProviderCanUseOllamaOrAn": "A helyi MI-szolgáltató használhatja az Ollamát vagy egy OpenAI-kompatibilis végpontot, az opcionális helyi Llama-futtatókörnyezet pedig külön telepíthető."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "Process Explorer, Hardware Monitor és Event Viewer",
       "processExplorerListsRunningProcessesWithCpuMemory": "Process Explorer listák futó folyamatok CPU, memória, felhasználó, terminál, végrehajtható-location, és tulajdonságok akciók.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "Hardware Monitor bemutatja CPU, GPU, memória, alaplap, hálózat, tárolás, érzékelők, SMART / NVMe információ, hasznosítás, és eszközkezelő akciók.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Event Viewer Windows naplók lokalizált esemény tulajdonságokkal és XML részleteket."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Event Viewer Windows naplók lokalizált esemény tulajdonságokkal és XML részleteket.",
+      "windowsScreensaversListsInstalledScreenSavers": "A Windows képernyővédők felsorolja a telepített képernyővédőket, és megtekintheti vagy beállíthatja őket.",
+      "windowsFontsListsInstalledFontsAndCan": "A Windows betűtípusok felsorolja a telepített betűtípusokat, és telepíthet vagy eltávolíthat felhasználói betűtípusokat.",
+      "networkScannerListsLocalSubnetsAndThe": "A hálózati szkenner felsorolja a helyi alhálózatokat és a felfedezett eszközöket."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "Bővítő- és bővítőkatalógus",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "Fedezze fel, telepítse, és frissítse a natív bővítmények, futások, és kiterjesztések együtt kinyilvánított függések.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "Katalógus bejegyzések lehet ikonok és kurált képesség információ."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "Munkafolyamat-bővítmények",
+      "sameFilesFindsDuplicateFilesInOne": "Az Azonos fájlok megkeresi az ismétlődő fájlokat egy mappafában vagy az egyező fájlokat a két panelen, és törölheti a fölösleges másolatokat. A tartalmat SHA-256 vagy SHA-512 algoritmussal hasonlítja össze.",
+      "shareLinkUploadsOneSelectedFileAnd": "A megosztási hivatkozás feltölt egy kijelölt fájlt, és lemásolja a kapott hivatkozást.",
+      "deliveryPackageChecksAFolderAgainstA": "A kézbesítési csomag egy leírás alapján ellenőrzi a mappát, majd másolja, és ellenőrzi az eredményt.",
+      "folderPlanPreviewsMovesFromTheActive": "A mappaterv előnézetben mutatja az aktív panelből a másikba irányuló áthelyezéseket, és ellenőrzés után végrehajtja a tervet.",
+      "fileLockInspectorFindsProcessesThatLock": "A fájlzárolás-vizsgáló megkeresi a kijelölt fájlt zároló folyamatokat, és leállíthatja őket.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "A Git Worktree Navigator böngészi a munkafákat, és megnyithatja, létrehozhatja, eltávolíthatja őket, valamint véglegesíthet módosításokat.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "A bővítménymenü-készítő interaktívan hoz létre és szerkeszt menüvezérelt bővítményeket."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "További mellékelt beépülő modulok",
+      "sftpScpConnectsToRemoteServersWith": "Az SFTP/SCP jelszóval, titkos kulccsal vagy keyboard-interactive móddal csatlakozik távoli kiszolgálókhoz, ellenőrzi a known hosts listát, és támogatja a folytatást, a távoli szerkesztést, a jogosultságok módosítását és az újrakapcsolódást mentett jelszóval.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "A Hyper-V virtuális gépeket böngész, és létrehozhat, csatolhat és leválaszthat VHD- és VHDX-lemezeket.",
+      "windowsServiceExplorerListsServicesAndCan": "A Windows-szolgáltatásböngésző felsorolja a szolgáltatásokat, és regisztrálhatja, elindíthatja, leállíthatja és törölheti őket.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "A Windows Portable Devices a csatlakoztatott eszközöket böngészi. A fájlműveletek ebben a beépülő modulban még nincsenek készen."
+    },
+    "jsonViewers": {
+      "jsonViewers": "JSON-megjelenítők",
+      "aNetJsonViewerShowsASearchableTree": "A .NET JSON-megjelenítő kereshető fát mutat.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "Node.js JSON-megjelenítő is tartozik hozzá."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "A konfigurációk biztonságos mozgatása a létesítmények között, valamint a telepített alkatrészek megbízhatósági és alkalmassági modelljének megértése.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Vigye át biztonságosan a konfigurációkat a telepítések között, tartsa külön az elnevezett profilokat, és értse a telepített összetevők megbízhatósági modelljét.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "Tárolja a konfigurációt fájlokban a Registry helyett, és használja a hordozható telepítés nélkül Registry bejegyzések.",
       "portableConfigurationStorageSettings": "Hordozható konfigurációs tárolási beállítások"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "Használja az üdvözlő párbeszédablakot a konfigurációs tárhely kiválasztásához.",
       "importExportAndRestoreConfigurationsWithAGuided": "Import, export, és helyreállítani konfigurációk egy irányított varázsló, és válassza ki a cél helyét.",
-      "configurationManagementAndRestoreWizard": "Beállítás kezelése és visszaállítása varázsló"
+      "configurationManagementAndRestoreWizard": "Beállítás kezelése és visszaállítása varázsló",
+      "theConfigurationIsSavedAutomaticallyAndThe": "A konfiguráció automatikusan mentésre kerül és helyreállítható, a főablak mérete pedig alvás után is megmarad."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "Használja az AI- asszisztált lokalizációs munkafolyamat fenntartása alkalmazás és plug- fordítások megváltoztatható jelölt fájlokat.",
       "translationScriptsArePartiallyDerivedFromThe": "A fordítási szkriptek részben a",
       "forkBy": "villa",
-      "samandarinTranslationConfiguration": "Samandarin fordítási konfiguráció"
+      "samandarinTranslationConfiguration": "Samandarin fordítási konfiguráció",
+      "theApplicationShipsTheLanguagesShownInThe": "Az alkalmazás tartalmazza a verzió-összehasonlításban látható nyelveket, az arabhoz és a héberhez balról jobbra haladó felülettel."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "Megbízható bővítmény beépítése",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "Minden megosztott bináris fájl, beleértve a telepítőt, digitálisan van aláírva.",
       "digitallySignedSamandarinBinary": "Digitálisan aláírt Samandarin bináris"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "Elnevezett konfigurációs profilok",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "A profilok kezelése egymástól elkülönítve tartja az elnevezett konfigurációkat.",
+      "oneProfileIsActiveAtATimeAnd": "Egyszerre egy profil aktív, és a katalógusa újraindítás után is elérhető marad."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "Egységes fájltársítások",
+      "viewersEditorsAndArchiveHandlersShareOne": "A megjelenítők, a szerkesztők és az archívumkezelők egyetlen fájltársítási konfiguráción osztoznak."
     }
   }
 }

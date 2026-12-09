@@ -107,6 +107,7 @@
     "releaseInformation": "Julkaisutiedot",
     "released": "Julkaistu",
     "november2026": "marraskuu 2026",
+    "december2026": "joulukuu 2026",
     "unreleased": "Julkaisematon",
     "june2019": "kesäkuu 2019",
     "september2010": "syyskuu 2010",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "Joukkokopiointi kaikkiin valittuihin kohdekansioihin (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "Peräkkäinen tai tallennustietoinen siirtotila kopiointi- ja siirtotoiminnoille",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "Jatkuvasti etenevä rinnakkainen tiedostokopiointi, jossa SSD- ja NVMe-rinnakkaisrajoja voi säätää",
+    "blockCloningForSameVolumeCopiesRefs": "Lohkojen kloonaus saman taltion kopioinnissa (ReFS)",
     "integratedViewers": "Integroidut katseluohjelmat",
     "internalViewerTextHexBinary": "Sisäinen katseluohjelma: teksti / HEX (binääri)",
     "internalViewerUnicodeEncodings": "Sisäinen katseluohjelma: Unicode-koodaukset",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "PictView-natiivipurkajat muodoille, joita asennetut WIC-koodekit eivät kata",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "Vuorovaikutteinen STL-esikatselu asennetun Windows Explorer -3D-esikatselukäsittelijän kautta",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "STL-, CDR- ja kansiopikkukuvat sekä latausilmaisin kansiorivillä",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: kameran RAW-tiedostojen EXIF ja täyden tarkkuuden DNG-kuvat",
     "multimediaViewer": "Multimediakatseluohjelma:",
     "audioAndVideoFormats": "Ääni- ja videomuodot",
     "audioFormatsOnly": "Vain äänimuodot",
@@ -186,6 +189,7 @@
     "basicCommands": "Peruskomennot",
     "renameViewEditCopyMoveDelete": "Nimeä uudelleen, Näytä, Muokkaa, Kopioi, Siirrä, Poista",
     "createDirectory": "Luo kansio",
+    "createDirectoryNameTemplatesWithALivePreview": "Nimimallit kansiolle Luo kansio ja esikatselu livenä",
     "hotPathsCount": "Pikapolkujen määrä",
     "compareDirectories": "Vertaa kansioita",
     "byContent": "Sisällön mukaan",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "Prosessinhallintapaneeli: prosessiluettelo, prosessipuun lopetus, tiedoston sijainti ja ominaisuudet",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "Laitteiston valvontapaneeli: laitteisto, anturit, käyttöaste ja Laitehallinnan toiminnot",
     "windowsEventViewerPanelWithEventPropertiesAnd": "Windows-tapahtumienvalvontapaneeli tapahtuman ominaisuuksilla ja XML-tiedoilla",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "Samat tiedostot: etsi kaksoiskappaleet tai vastaavat tiedostot ja poista ylimääräiset kopiot",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Windowsin näytönsäästäjät: luettele, esikatsele ja määritä asennetut näytönsäästäjät",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Windowsin fontit: luettele asennetut fontit ja asenna tai poista käyttäjän fontteja",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "Verkkoskanneri: paikalliset aliverkot ja laitteiden haku",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "Jakolinkki: lataa yksi tiedosto ja kopioi palautettu linkki",
+    "deliveryPackageCheckAFolderAgainstASpecification": "Toimituspaketti: tarkista kansio määrityksen mukaan ja kopioi ja vahvista sitten",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "Kansiosuunnitelma: esikatsele ja tee siirrot toiseen paneeliin",
     "iconsThumbnails": "Kuvakkeet ja pikkukuvat",
     "readingIconsInSeparateThread": "Kuvakkeiden luku erillisessä säikeessä",
     "readingThumbnailsInSeparateThread": "Pikkukuvien luku erillisessä säikeessä",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "Lisäedistymispalkit: rinnakkaiset tiedostosiirrot",
     "optionsSkipAllOverwriteAll": "Valinnat: Ohita [kaikki], Korvaa [kaikki]",
     "robustErrorStatesHandlingRetryOption": "Vankka virhetilojen käsittely ja Yritä uudelleen -valinta",
+    "administratorAccessForProtectedLocalFileOperations": "Järjestelmänvalvojan oikeus suojattuihin paikallisiin tiedostotoimintoihin",
+    "offerToFinishInterruptedCopyMoveAndDelete": "Tarjous keskeytyneen kopioinnin, siirron ja poiston viimeistelemisestä",
     "userInterface": "Käyttöliittymä",
     "dragAndDropFromToDisks": "Vetäminen ja pudottaminen levyiltä ja levyille",
     "dragAndDropFromToArchives": "Vetäminen ja pudottaminen arkistoista ja arkistoihin",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "Zoomauskomento paneelin suurentamiseen",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "Välilehtipaneelit, mukaan lukien välilehtien vieritys hiiren rullalla ja vaihto oikealla painikkeella",
     "detachableTabsInIndependentWindowsSimpleWindow": "Irrotettavat välilehdet erillisissä ikkunoissa (yksinkertainen ikkuna)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "Projektityötilan välilehdet, joilla on kiinteä juuri ja rajattu navigointi",
+    "persistentDraggableTabGroups": "Pysyvät, vedettävät välilehtiryhmät",
     "dockedOrFloatingTreeViewForTheActive": "Telakoitu tai kelluva puunäkymä aktiiviselle levypaneelille",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: selaa yhden kansion alla olevia tiedostoja rekursiivisesti, mukana tulevat liitännäisnäyttimet mukaan lukien",
     "windowsExplorerColumnsInDetailedView": "Windows Explorer -sarakkeet yksityiskohtaisessa näkymässä",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "Paneelikohteen tietovihjeet tiedostotyypin metatiedoilla",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "Paneelikohteen tietovihjeet tiedostotyypin metatiedoilla ja kuvan pienoiskuvalla",
     "lockUnlockTabAndItsPanelKeepThe": "Lukitse tai avaa välilehti ja sen paneeli (säilytä välilehden ja paneelin sijainti)",
     "find": "Etsi",
     "findFilesAndDirectories": "Etsi tiedostoja ja kansioita",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "Tuki poistamiselle roskakoriin",
     "supportForUncPathsServerShare": "Tuki UNC-poluille (\\\\server\\share)",
     "volumesMountedInNtfsFolders": "NTFS-kansioihin liitetyt taltiot",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "Windows Subsystem for Linux -jakelut Vaihda asema -valikossa ja asemarivillä",
     "filesAndDirectoriesChangesDetection": "Tiedostojen ja kansioiden muutosten tunnistus",
     "environmentVariablesChangeDetection": "Ympäristömuuttujien muutosten tunnistus",
     "changeOfFileAssociationsDetection": "Tiedostokytkentöjen muutosten tunnistus",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "Kansion luonnin historia",
     "privacyOptionsToClearHistories": "Tietosuojavalinnat historioiden tyhjentämiseen",
     "sharedOrSeparateHistoryForThePanelsAnd": "Jaettu tai erillinen historia paneeleille ja välilehdille",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "Työkansiohistoria kertoo lähdevälilehden ja voi avata sen uudelleen",
     "persistentFolderHistoryListForwardAndBackwardAfter": "Pysyvä kansionhistoria (eteen- ja taaksepäin käynti uudelleenkäynnistyksen jälkeen)",
     "keepPanelLocationAfterRestartEvenForPlugins": "Säilytä paneelin sijainti uudelleenkäynnistyksen jälkeen myös liitännäisille ja laajennuksille",
     "security": "Suojaus",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "Ohitettavien vahvistusten määrä",
     "importExportConfiguration": "Tuo tai vie määritys",
     "configurationManagerAndRestoreWizard": "Määritysten hallinta ja palautustoiminto",
+    "isolatedNamedConfigurationProfiles": "Eristetyt nimetyt määritysprofiilit",
     "languageTranslations": "Kielikäännökset",
     "english": "Englanti",
     "arabicLtrUi": "Arabia (LTR UI)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Git-työpuunavigaattori",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Levyn kansiot, jotka sisältävät Git-säilöjä ja työpuita.",
     "extensionMenuBuilder": "Laajennusvalikon rakennin",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Valikkopohjaisten Salamatrix-laajennusten vuorovaikutteinen luonti ja muokkaus."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Valikkopohjaisten Salamatrix-laajennusten vuorovaikutteinen luonti ja muokkaus.",
+    "sameFiles": "Samat tiedostot",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "Yksi kansio tai kaksi paneelia; etsii kaksoiskappaleet tai vastaavat tiedostot ja voi poistaa ylimääräiset kopiot.",
+    "windowsScreensavers": "Windowsin näytönsäästäjät",
+    "installedWindowsScreenSaversPreviewAndSettings": "Asennetut Windowsin näytönsäästäjät; esikatselu ja asetukset.",
+    "windowsFonts": "Windowsin fontit",
+    "installedFontsInstallAndRemoveFontsForThe": "Asennetut fontit; asenna ja poista fontteja nykyiselle käyttäjälle.",
+    "networkScanner": "Verkkoskanneri",
+    "localIpv4SubnetsAndDiscoveredDevices": "Paikalliset IPv4-aliverkot ja löydetyt laitteet.",
+    "shareLink": "Jakolinkki",
+    "oneSelectedFileUploadedToAConfiguredHttps": "Yksi valittu tiedosto, joka ladataan määritettyyn HTTPS-palveluun.",
+    "deliveryPackage": "Toimituspaketti",
+    "aFolderCheckedAgainstASpecificationThenCopied": "Kansio, joka tarkistetaan määrityksen mukaan ja sitten kopioidaan ja vahvistetaan.",
+    "folderPlan": "Kansiosuunnitelma",
+    "movesFromTheActivePanelIntoTheOtherPanel": "Siirrot aktiivisesta paneelista toiseen, tarkistettuina ennen suoritusta."
   },
   "consent": {
     "title": "Tietosuoja-asetukset",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "Tiedostonhallinta | Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Tiedostotoiminnot, polut, arkistot, liitetyt taltiot ja tuottavuusparannukset Samandarin versiossa 0.15.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Tiedostotoimet, polut, arkistot, liitetyt taltiot ja tuottavuuden parannukset Open Samandarinissa.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "Käyttöliittymä ja paneelit | Open Samandarin"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Paneelit, välilehdet, ulkoasu, metatiedot, haku ja Windows-integrointi Samandarin versiossa 0.15.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Paneelit, välilehdet, ulkoasu, metatiedot, haku ja Windows-integrointi Open Samandarinissa.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "Katseluohjelmat ja laajennukset | Open Samandarin"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Integroidut katseluohjelmat, PictView, Salamatrix-laajennukset ja kehittäjätyökalut Samandarin versiossa 0.15.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Integroidut katseluohjelmat, PictView, Salamatrix-laajennukset ja kehittäjän työkalut Open Samandarinissa.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "Määritykset ja suojaus | Open Samandarin"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Kannettava määritys, kotoistus, allekirjoitus ja luotettu paketin asennus Samandarin versiossa 0.15.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Siirrettävä määritys, lokalisointi, allekirjoitus ja luotettava pakettien asennus Open Samandarinissa.",
     "compare": {
       "compareOpenSamandarinVersions": "Vertaa Open Samandarin -versioita"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Valmis Windows 11:lle",
     "includedFeaturesOverview": "Mukana olevien ominaisuuksien yleiskatsaus",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Open Samandarin yhdistää nykyaikaiset tiedostotoiminnot, joustavat paneelit, integroidut katseluohjelmat, laajennettavuuden sekä vahvemman määritysten ja pakettien luottamusmallin.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Polut, kopioinnin ja siirron ajoitus, arkistot, liitetyt taltiot, luettelot, automaattinen täydennys ja turvallisempi poisto.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Polut, kopioinnin ja siirron ajoitus, arkistot, järjestelmänvalvojan käyttö, WSL-sijainnit, liitetyt taltiot, luettelot, polun täydennys ja turvallisempi poisto.",
     "exploreFileManagement": "Tutustu tiedostonhallintaan",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Välilehdet, irrotetut ikkunat, historiat, ulkoasu, metatiedot, hakutulokset, kuvakkeet ja kuori-integraatio.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Välilehdet, välilehtiryhmät, Branch View, irrotetut ikkunat, historiat, ulkoasu, metatiedot, haku ja komentotulkin integrointi.",
     "exploreInterfaceAndPanels": "Tutustu käyttöliittymään ja paneeleihin",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Sisäinen sekä Prism-, WebView2- ja PictView-katseluohjelmat sekä Salamatrix-työkalut ja järjestelmäpaneelit.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Internal-, Prism-, WebView2- ja PictView-katseluohjelmat sekä Salamatrix-työkalut, järjestelmäpaneelit ja etä- ja laitelisäosat.",
     "exploreViewersAndExtensions": "Tutustu katseluohjelmiin ja laajennuksiin",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Kannettavat asetukset, määritysten hallinta, käännökset, allekirjoitetut binäärit ja luotettu asennus.",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Siirrettävät asetukset, nimetyt profiilit, käännökset, allekirjoitetut binaarit ja luotettava asennus.",
     "exploreConfigurationAndSecurity": "Tutustu määrityksiin ja suojaukseen",
     "unicodeAndLongPathsSupport": "Unicode- ja pitkien polkujen tuki",
     "internalViewer": "Sisäinen katseluohjelma",
@@ -750,10 +783,18 @@
     "orLater": "tai uudempi.",
     "someIndividual": "Jotkin yksittäiset",
     "filesAndLibraries": "tiedostot ja kirjastot",
-    "useDifferentButCompatibleLicenses": "käyttävät eri mutta yhteensopivia lisenssejä."
+    "useDifferentButCompatibleLicenses": "käyttävät eri mutta yhteensopivia lisenssejä.",
+    "administratorAccess": "Järjestelmänvalvojan käyttö",
+    "finishInterruptedOperations": "Keskeytettyjen toimien viimeistely",
+    "directoryNameTemplates": "Nimimallit Luo kansio -toiminnolle",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "Nimetyt määritysprofiilit",
+    "workflowExtensions": "Työnkulun laajennukset",
+    "additionalBundledPlugIns": "Muut mukana tulevat laajennukset"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Työskentele tehokkaasti nykyaikaisilla Windows-poluilla, useilla tallennuslaitteilla, arkistoilla, luetteloilla ja turvallisemmilla tiedostotoimintojen valintaikkunoilla.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Työskentele tehokkaasti nykyaikaisilla Windows-poluilla, useilla tallennuspaikoilla, arkistoilla, luetteloilla, järjestelmänvalvojan käytöllä ja turvallisemmilla toimintovalintaikkunoilla.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "Käsittele tiedostoja ja kansioita, joiden nimissä on eri kielten merkkejä, emojeja ja muita Unicode-symboleja.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "Kun pitkät Windows-polut ovat käytössä, paikalliset ja UNC-polut voivat ylittää perinteisen",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": "haarakkeen lähdekoodista (tekijä",
       "refinedForOpenSamandarin": ") ja viimeistelty sovellusta Open Samandarin varten.",
       "unicodeFileAndFolderNamesInASamandarin": "Unicode-tiedosto- ja kansionimet Samandarin paneelissa",
-      "longPathDisplayedInSamandarin": "Pitkä polku Samandarin näkymässä"
+      "longPathDisplayedInSamandarin": "Pitkä polku Samandarin näkymässä",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "ZIP-, 7-Zip- ja RAR-työnkulut, Checksum, File Comparator ja hallitut katseluohjelmat hyväksyvät myös Unicode-nimet ja pitkät polut."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "Tallennustietoinen rinnakkainen kopiointi ja siirto",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "Kopiointi ja siirto voivat edetä rinnakkain, kun ne käyttävät erillisiä tallennuslaitteita. Samaa tallennusta kuormittavat toiminnot sarjallistetaan.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "Valitse peräkkäinen tai tallennustietoinen ajoitus ja määritä rinnakkaisten tiedostojen rajat SSD- ja NVMe-tallennukselle.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "Tiedostotoiminnon edistymisikkuna näyttää useat käynnissä olevat siirrot yhdessä ja säilyttää keskeytyksen, jatkamisen, virheenkäsittelyn ja jonon ohjaimet."
+      "theFileOperationProgressWindowPresentsMultipleActive": "Tiedostotoiminnon edistymisikkuna näyttää useat käynnissä olevat siirrot yhdessä ja säilyttää keskeytyksen, jatkamisen, virheenkäsittelyn ja jonon ohjaimet.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "Saman taltion kopiot voivat kloonata lohkoja ReFS-taltioilla, jotka tukevat sitä, sen sijaan että tiedoston tiedot kirjoitettaisiin uudelleen."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "Siirrä tietoja suoraan liitännäisten tiedostojärjestelmien ja arkistojen välillä, esimerkiksi FTP:n ja arkiston, kahden FTP-palvelimen tai kahden eri arkiston välillä.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "Avaa arkistot sisällön mukaan",
       "toProbeTheSelectedFileAndOpenSupported": "tutkiaksesi valitun tiedoston ja avataksesi tuetun arkistosisällön, vaikka tunniste puuttuisi tai olisi väärä.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "Selaa itsepurkautuvia arkistoja sekä pakettipohjaisia Office- tai OpenDocument-tiedostoja muuttamatta tavallista Enter- ja kaksoisnapsautustoimintaa."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "Selaa itsepurkautuvia arkistoja sekä pakettipohjaisia Office- tai OpenDocument-tiedostoja muuttamatta tavallista Enter- ja kaksoisnapsautustoimintaa.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "Mukana tuleva 7-Zip 26.x -laajennus selaa lisää arkisto-, paketti-, levykuvatiedosto- ja tiedostojärjestelmäkuvamuotoja."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "Luo ja selaa Total Commander DiskDir -yhteensopivia luetteloita, joissa on tiedostonimet, koot ja aikaleimat ilman tiedostojen sisältöä.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "Näytä taulukko valituista tiedostonimistä ennen poistoa, jotta suuret valinnat voi tarkistaa.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "Laajennettu poistovahvistus valituilla tiedostonimillä",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "Laajennettu poistovahvistus useilla valituilla tiedostoilla"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "Järjestelmänvalvojan käyttö suojattuihin paikallisiin toimiin",
+      "protectedLocalCopyMoveDeleteRenameView": "Suojattujen paikallisten tiedostojen kopiointi, siirto, poisto, uudelleennimeäminen, katselu, haku ja ZIP-toimet voivat jatkua lyhytikäisen järjestelmänvalvojan apuohjelman kautta, kun Open Samandarin itse pysyy tavallisella käyttäjätasolla.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "Verkkojaot, yhdistetyt asemat ja laajennusten yleinen korotus jäävät tämän apuohjelman ulkopuolelle."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "Keskeytetyn kopioinnin, siirron ja poiston viimeistely",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "Kun toiminto on käytössä, Open Samandarin kirjaa keskeytetyn kopioinnin, siirron tai poiston ja voi tarjota kopioinnin tai siirron viimeistelyä. Keskeytetty poisto kirjataan, eikä sitä viimeistellä automaattisesti."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "Nimimallit Luo kansio -toiminnolle",
+      "createDirectoryCanFillTheNewNameFrom": "Luo kansio voi täyttää uuden nimen mallista, mukaan lukien päivämäärä, kellonaika ja paneelien nimet, ja näyttää live-esikatselun.",
+      "theHistoryStoresTheTemplateSoThe": "Historia tallentaa mallin, joten samaa kaavaa voi käyttää uudelleen."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "Palautus, kun tiedosto on lukittu toiminnon aikana",
+      "whenCopyOverwriteOrDeleteCannotContinue": "Kun Kopioi, Korvaa tai Poista ei voi jatkua, koska toinen prosessi pitää tiedostoa, Open Samandarin voi tunnistaa sen prosessin.",
+      "itCanOfferToCloseThatProcessAnd": "Se voi tarjota prosessin sulkemista ja toiminnon yrittämistä uudelleen."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "Vaihda asema ja asemapalkki voivat luetella asennetut WSL-jakelut ja avata ne muodossa \\\\wsl.localhost\\<distribution>.",
+      "theListStaysOffUntilItIsEnabled": "Luettelo pysyy poissa käytöstä, kunnes se otetaan käyttöön."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "Mukauta kaksipaneelinen työtila, joka skaalautuu näytöille ja mukautuu välilehtiin, metatietoihin, työkaluihin ja erillisiin ikkunoihin.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "Mukauta kaksipaneelinen työtila, joka mukautuu näyttöihin, välilehtiin, välilehtiryhmiin, Branch Viewiin, metatietoihin ja itsenäisiin ikkunoihin.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "Käytä kumpaakin paneelin puolta omassa täydessä ikkunassaan.",
       "detachAnIndividualTabFromItsContextMenu": "Irrota yksittäinen välilehti pikavalikosta tai vetämällä se pääikkunan ulkopuolelle, säilytä se istuntojen välillä ja kiinnitä se uudelleen kummalle tahansa puolelle.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "Välilehdet voi lukita sijainnin suojaamiseksi ja irrottaa erillisiin ikkunoihin.",
       "tabbedPanelBar": "Välilehtipaneelin rivi",
       "tabbedPanelsConfiguration": "Välilehtipaneelien määritys",
-      "multipleTabsInSamandarinPanels": "Useita välilehtiä Samandarin paneeleissa"
+      "multipleTabsInSamandarinPanels": "Useita välilehtiä Samandarin paneeleissa",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "Projektityötilan välilehti säilyttää kiinteän juuren, rajoittaa siirtymisen siihen puuhun ja näyttää salkkumerkin.",
+      "tabsCanBeGatheredIntoPersistentGroups": "Välilehdet voidaan koota pysyviin ryhmiin, vetää ryhmien välillä ja lukita, jotta ryhmän uudet välilehdet perivät työtilan."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "Valitse, jakavatko paneelit ja välilehdet kansionhistorian vai ylläpitävätkö ne sitä erikseen.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "Eteen- ja taaksepäin kulkeva kansionhistoria, myös liitännäisten ja laajennusten sijainnit, voidaan palauttaa uudelleenkäynnistyksen jälkeen.",
-      "sharedAndSeparatePanelHistorySettings": "Jaetun ja erillisen paneelihistorian asetukset"
+      "sharedAndSeparatePanelHistorySettings": "Jaetun ja erillisen paneelihistorian asetukset",
+      "workingDirectoryHistoryNamesTheTabIt": "Työhakemistojen historia nimeää välilehden, josta se on peräisin, ja voi avata sen uudelleen."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "Täysi tumman tilan väriteeman tuki pääsovelluksessa, valintaikkunoissa, katseluohjelmissa ja mukana olevissa liitännäisissä.",
-      "samandarinWindowsDarkModeColorScheme": "Samandarin-sovelluksen Windows-tumman tilan väriteema"
+      "samandarinWindowsDarkModeColorScheme": "Samandarin-sovelluksen Windows-tumman tilan väriteema",
+      "darkModeUsesItsOwnToolbarAndPanel": "Tumma tila käyttää omia työkalurivin ja paneelien kuvakkeita."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "Terävämpi käyttöliittymän piirto korkean DPI-tarkkuuden ja sekoitetun DPI-tarkkuuden Windows-näytöillä.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "Näe tiivis yhteenveto tiedostosta tai kansiosta.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "Tunnetuissa tiedostotyypeissä on hyödyllisiä metatietoja, kuten kuvan mitat ja värisyvyys tai äänen kesto ja tekijä.",
       "panelItemInfoTooltipWithFileDetails": "Paneelikohteen tietovihje tiedoston tiedoilla",
-      "panelItemInfoTooltipWithMediaDetails": "Paneelikohteen tietovihje median tiedoilla"
+      "panelItemInfoTooltipWithMediaDetails": "Paneelikohteen tietovihje median tiedoilla",
+      "imageFilesCanShowAThumbnailInThe": "Kuvatiedostot voivat näyttää pienoiskuvan työkaluvihjeessä."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "Valitse automaattisesti löydetyt Windows Terminal -profiilit tai määritä oma komentotulkki ja komentorivi.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "Lajiteltavat tulosikkunat",
       "sortFindResultsRegistrySearchResultsAndBatch": "Lajittele Etsi-tulokset, rekisterihaun tulokset ja joukkouudelleennimeämisen esikatselut kumpaankin suuntaan napsauttamalla sarakkeen otsikkoa.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Sekoita halutessasi tiedostot ja kansiot tai rekisteriavaimet ja arvot lajittelun aikana."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Sekoita halutessasi tiedostot ja kansiot tai rekisteriavaimet ja arvot lajittelun aikana.",
+      "nameSortingRespectsUnicodeCharacters": "Nimien lajittelu ottaa Unicode-merkit huomioon.",
+      "registrySearchCanBeStoppedAndKeeps": "Rekisterihaun voi pysäyttää Pysäytä-painikkeella, Esc-näppäimellä tai sulkemalla ikkunan, ja siihen mennessä kerätyt tulokset jäävät käyttöön."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "Selaa kaikkia tiedostoja yhden levykansion alla yhdessä paneelissa, rekursiivisesti.",
+      "bundledPlugInViewersOpenFilesFromThat": "Mukana tulevien laajennusten katseluohjelmat avaavat tiedostoja tästä luettelosta."
+    },
+    "panelIcons": {
+      "panelIcons": "Paneelien kuvakkeet",
+      "fileIconsMatchWindowsExplorerAndIco": "Tiedostokuvakkeet vastaavat Windowsin Resurssienhallintaa, ja ICO-kuvat voidaan näyttää pienoiskuvina."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "Natiivipurkajat kattavat muodot, joita Windows Imaging Component ei takaa, mukaan lukien TGA, PCX, Netpbm, SVG, DDS/DX10, XCF, PDN, 3DM, DWG, WMF/EMF sekä upotetut esikatselut EPS-, AI-, PDF- ja MOV-tiedostoissa.",
       "stlFilesCanUseTheInstalledExplorer3d": "STL-tiedostot voivat käyttää asennettua Windows Explorer -3D-esikatselukäsittelijää vuorovaikutteiseen kiertoon ja zoomaukseen.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "Paneelit tarjoavat STL-, CDR-, kansio-, WebP-, SVG- ja muita tuettuja pikkukuvia. Katso",
-      "formatSupportDetails": "muototuen tiedot"
+      "formatSupportDetails": "muototuen tiedot",
+      "cameraRawFilesExposeExifAndDng": "Kameran RAW-tiedostot tuovat esiin EXIF-tiedot, ja DNG-kuvat voidaan purkaa täydellä tarkkuudella.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "Kansion pienoiskuvat voivat näyttää kansion ensimmäisen ja viimeisen kuvan."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "Rakenna pysyviä, luettelotiedostoon perustuvia laajennuksia komennoilla, pikavalikoilla, katseluohjelmilla, paneelien tiedostojärjestelmillä, natiivilla UI:lla, asetuksilla, kotoistuksella, kuvakkeilla ja omalla laajennusrivillä.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "JavaScript-, Python-, PowerShell-, PHP- ja Lua-ajoympäristöt tarjoavat yhteisen ominaisuuspinnan.",
-      "exploreSalamatrix": "Tutustu Salamatrix-ympäristöön"
+      "exploreSalamatrix": "Tutustu Salamatrix-ympäristöön",
+      "aLocalAiProviderCanUseOllamaOrAn": "Paikallinen tekoälypalvelu voi käyttää Ollamaa tai OpenAI-yhteensopivaa päätepistettä, ja valinnainen paikallinen Llama-ajoympäristö voidaan asentaa erikseen."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "Prosessinhallinta, Laitteiston valvonta ja Tapahtumienvalvonta",
       "processExplorerListsRunningProcessesWithCpuMemory": "Prosessinhallinta listaa käynnissä olevat prosessit sekä suorittimen, muistin, käyttäjän, lopetuksen, suoritettavan tiedoston sijainnin ja ominaisuudet.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "Laitteiston valvonta näyttää suorittimen, näytönohjaimen, muistin, emolevyn, verkon, tallennuksen, anturit, SMART- ja NVMe-tiedot, käyttöasteen ja Laitehallinnan toiminnot.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Tapahtumienvalvonta selaa Windows-lokeja paikallistetuilla tapahtuman ominaisuuksilla ja XML-tiedoilla."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Tapahtumienvalvonta selaa Windows-lokeja paikallistetuilla tapahtuman ominaisuuksilla ja XML-tiedoilla.",
+      "windowsScreensaversListsInstalledScreenSavers": "Windowsin näytönsäästäjät luettelee asennetut näytönsäästäjät ja voi esikatsella tai määrittää ne.",
+      "windowsFontsListsInstalledFontsAndCan": "Windowsin fontit luettelee asennetut fontit ja voi asentaa tai poistaa käyttäjän fontteja.",
+      "networkScannerListsLocalSubnetsAndThe": "Verkkoskanneri luettelee paikalliset aliverkot ja löytämänsä laitteet."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Salamatrix Studio",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "Liitännäisten ja laajennusten luettelo",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "Löydä, asenna ja päivitä natiiviliitännäisiä, ajoympäristöjä ja laajennuksia yhdessä niiden ilmoitettujen riippuvuuksien kanssa.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "Luettelokohteet voivat tarjota kuvakkeita ja valikoituja ominaisuustietoja."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "Työnkulun laajennukset",
+      "sameFilesFindsDuplicateFilesInOne": "Samat tiedostot etsii kaksoiskappaleet yhdestä kansiopuusta tai vastaavat tiedostot kahdesta paneelista ja voi poistaa ylimääräiset kopiot. Sisältöä verrataan SHA-256- tai SHA-512-tiivisteellä.",
+      "shareLinkUploadsOneSelectedFileAnd": "Jakolinkki lähettää yhden valitun tiedoston ja kopioi palautetun linkin.",
+      "deliveryPackageChecksAFolderAgainstA": "Toimituspaketti tarkistaa kansion määritystä vasten, kopioi sen sitten ja varmistaa tuloksen.",
+      "folderPlanPreviewsMovesFromTheActive": "Kansiosuunnitelma esikatselee siirrot aktiivisesta paneelista toiseen ja toteuttaa suunnitelman tarkistuksen jälkeen.",
+      "fileLockInspectorFindsProcessesThatLock": "Tiedostolukon tarkastaja etsii prosessit, jotka lukitsevat valitun tiedoston, ja voi lopettaa ne.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Git Worktree Navigator selaa työhakemistopuita ja voi avata, luoda ja poistaa niitä sekä tehdä vahvistuksen.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "Laajennusvalikon rakentaja luo ja muokkaa valikko-ohjattuja laajennuksia vuorovaikutteisesti."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "Muut mukana tulevat laajennukset",
+      "sftpScpConnectsToRemoteServersWith": "SFTP/SCP yhdistää etäpalvelimiin salasanalla, yksityisellä avaimella tai keyboard-interactive-tavalla, tarkistaa known hosts -luettelon ja tukee jatkamista, etämuokkausta, oikeuksien muutosta ja uudelleenyhdistämistä tallennetulla salasanalla.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Hyper-V selaa virtuaalikoneita ja voi luoda, liittää ja irrottaa VHD- ja VHDX-levyjä.",
+      "windowsServiceExplorerListsServicesAndCan": "Windowsin palveluiden selain luettelee palvelut ja voi rekisteröidä, käynnistää, pysäyttää ja poistaa ne.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Windows Portable Devices selaa liitettyjä laitteita. Tiedostotoimet tässä laajennuksessa eivät ole vielä valmiit."
+    },
+    "jsonViewers": {
+      "jsonViewers": "JSON-katseluohjelmat",
+      "aNetJsonViewerShowsASearchableTree": ".NET-JSON-katseluohjelma näyttää haettavan puun.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "Mukana on myös Node.js-JSON-katseluohjelma."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Siirrä määritykset turvallisesti asennusten välillä ja ymmärrä asennettujen osien luottamus- ja ominaisuusmalli.",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Siirrä määritykset turvallisesti asennusten välillä, pidä nimetyt profiilit erillään ja ymmärrä asennettujen osien luottamusmalli.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "Tallenna määritys tiedostoihin rekisterin sijaan ja käytä kannettavaa asennusta ilman rekisterimerkintöjä.",
       "portableConfigurationStorageSettings": "Kannettavan määritystietojen tallennuksen asetukset"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "Valitse määritysten tallennuspaikka tervetulovalintaikkunassa.",
       "importExportAndRestoreConfigurationsWithAGuided": "Tuo, vie ja palauta määritykset ohjatulla toiminnolla ja valitse kohdesijainti.",
-      "configurationManagementAndRestoreWizard": "Määritysten hallinta ja palautustoiminto"
+      "configurationManagementAndRestoreWizard": "Määritysten hallinta ja palautustoiminto",
+      "theConfigurationIsSavedAutomaticallyAndThe": "Määritys tallennetaan automaattisesti ja se voidaan palauttaa, ja pääikkunan koko säilyy lepotilan jälkeen."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "Ylläpidä sovelluksen ja liitännäisten käännöksiä tekoälyavusteisella kotoistustyönkululla, jonka ehdokastiedostot voi tarkistaa.",
       "translationScriptsArePartiallyDerivedFromThe": "Käännösskriptit on osittain johdettu projektista",
       "forkBy": "haara tekijältä",
-      "samandarinTranslationConfiguration": "Samandarin-käännösasetukset"
+      "samandarinTranslationConfiguration": "Samandarin-käännösasetukset",
+      "theApplicationShipsTheLanguagesShownInThe": "Sovellus sisältää versiovertailussa näkyvät kielet, ja arabian ja heprean käyttöliittymä etenee vasemmalta oikealle."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "Luotettu liitännäisen asennus",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "Kaikki jaetut binaaritiedostot, myös asennusohjelma, on allekirjoitettu digitaalisesti.",
       "digitallySignedSamandarinBinary": "Digitaalisesti allekirjoitettu Samandarin binääri"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "Nimetyt määritysprofiilit",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "Profiilien hallinta pitää nimetyt määritykset erillään toisistaan.",
+      "oneProfileIsActiveAtATimeAnd": "Yksi profiili on kerrallaan aktiivinen, ja sen luettelo säilyy uudelleenkäynnistyksen jälkeen."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "Yhtenäiset tiedostokytkennät",
+      "viewersEditorsAndArchiveHandlersShareOne": "Katseluohjelmat, muokkaimet ja arkiston käsittelijät jakavat yhden tiedostokytkentöjen määrityksen."
     }
   }
 }

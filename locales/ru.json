@@ -107,6 +107,7 @@
     "releaseInformation": "Сведения о выпуске",
     "released": "Выпущено",
     "november2026": "ноябрь 2026",
+    "december2026": "декабрь 2026",
     "unreleased": "Не выпущено",
     "june2019": "июнь 2019",
     "september2010": "сентябрь 2010",
@@ -140,6 +141,7 @@
     "bulkCopyToAllSelectedTargetFoldersShift": "Массовое копирование во все выбранные целевые папки (Shift+F5)",
     "sequentialOrStorageAwareTransferModeForCopy": "Последовательный режим передачи или режим с учётом накопителя для операций копирования и перемещения",
     "rollingParallelFileCopyingWithConfigurableSsdNvme": "Конвейерное параллельное копирование файлов с настраиваемыми пределами параллелизма для SSD/NVMe",
+    "blockCloningForSameVolumeCopiesRefs": "Клонирование блоков при копировании на том же томе (ReFS)",
     "integratedViewers": "Встроенные просмотрщики",
     "internalViewerTextHexBinary": "Внутренний просмотрщик: текст / HEX (двоичный)",
     "internalViewerUnicodeEncodings": "Внутренний просмотрщик: кодировки Unicode",
@@ -154,6 +156,7 @@
     "pictviewNativeDecodersForFormatsNotCoveredBy": "Собственные декодеры PictView для форматов, которые не покрывают установленные кодеки WIC",
     "interactiveStlPreviewThroughAnInstalledWindowsExplorer": "Интерактивный предпросмотр STL через установленный обработчик трёхмерного просмотра Windows Explorer",
     "stlCdrAndFolderThumbnailsWithLoadingIndication": "Эскизы STL, CDR и папок с индикацией загрузки в строке каталога",
+    "pictviewCameraRawExifAndFullResolutionDng": "PictView: EXIF камерного RAW и изображения DNG в полном разрешении",
     "multimediaViewer": "Мультимедийный просмотрщик:",
     "audioAndVideoFormats": "Форматы звука и видео",
     "audioFormatsOnly": "Только форматы звука",
@@ -186,6 +189,7 @@
     "basicCommands": "Основные команды",
     "renameViewEditCopyMoveDelete": "Переименование, просмотр, правка, копирование, перемещение, удаление",
     "createDirectory": "Создать каталог",
+    "createDirectoryNameTemplatesWithALivePreview": "Шаблоны имени для Создать каталог с живым предпросмотром",
     "hotPathsCount": "Число избранных путей",
     "compareDirectories": "Сравнение каталогов",
     "byContent": "По содержимому",
@@ -259,6 +263,13 @@
     "processExplorerPanelProcessListProcessTreeTermination": "Панель обозревателя процессов: список процессов, завершение дерева процессов, расположение файла и свойства",
     "hardwareMonitorPanelHardwareSensorsUtilizationAndDevice": "Панель монитора оборудования: оборудование, датчики, загрузка и действия диспетчера устройств",
     "windowsEventViewerPanelWithEventPropertiesAnd": "Панель просмотра событий Windows со свойствами события и сведениями XML",
+    "sameFilesFindDuplicateOrMatchingFilesAndDelete": "Одинаковые файлы: поиск дубликатов или совпадающих файлов и удаление лишних копий",
+    "windowsScreensaversListPreviewAndConfigureInstalled": "Экранные заставки Windows: список, просмотр и настройка установленных заставок",
+    "windowsFontsListInstalledFontsAndInstallOrRemove": "Шрифты Windows: список установленных шрифтов и установка или удаление шрифтов пользователя",
+    "networkScannerLocalSubnetsAndDeviceDiscovery": "Сетевой сканер: локальные подсети и обнаружение устройств",
+    "shareLinkUploadOneFileAndCopyTheReturnedLink": "Ссылка для доступа: отправка одного файла и копирование возвращённой ссылки",
+    "deliveryPackageCheckAFolderAgainstASpecification": "Пакет поставки: проверка папки по спецификации, затем копирование и проверка",
+    "folderPlanPreviewAndApplyMovesIntoTheOtherPanel": "План папки: предпросмотр и выполнение перемещений в другую панель",
     "iconsThumbnails": "Значки и эскизы",
     "readingIconsInSeparateThread": "Чтение значков в отдельном потоке",
     "readingThumbnailsInSeparateThread": "Чтение эскизов в отдельном потоке",
@@ -283,6 +294,8 @@
     "additionalProgressBarsConcurrentFileTransfers": "Дополнительные индикаторы хода: параллельные передачи файлов",
     "optionsSkipAllOverwriteAll": "Параметры: Пропустить [все], Перезаписать [все]",
     "robustErrorStatesHandlingRetryOption": "Надёжная обработка состояний ошибок, параметр «Повторить»",
+    "administratorAccessForProtectedLocalFileOperations": "Доступ администратора к защищённым локальным файловым операциям",
+    "offerToFinishInterruptedCopyMoveAndDelete": "Предложение завершить прерванное копирование, перемещение и удаление",
     "userInterface": "Пользовательский интерфейс",
     "dragAndDropFromToDisks": "Перетаскивание с дисков и на диски",
     "dragAndDropFromToArchives": "Перетаскивание из архивов и в архивы",
@@ -331,9 +344,12 @@
     "zoomCommandToMaximizePanel": "Команда масштабирования для разворачивания панели",
     "tabbedPanelsIncludingMouseWheelTabScrollingAnd": "Панели с вкладками, включая прокрутку вкладок колесом мыши и переключение вкладок правой кнопкой",
     "detachableTabsInIndependentWindowsSimpleWindow": "Отделяемые вкладки в независимых окнах (простое окно)",
+    "projectWorkspaceTabsWithAFixedRootAndRestricted": "Вкладки рабочей области проекта с фиксированным корнем и ограниченной навигацией",
+    "persistentDraggableTabGroups": "Постоянные перетаскиваемые группы вкладок",
     "dockedOrFloatingTreeViewForTheActive": "Закреплённое или плавающее дерево для активной панели диска",
+    "branchViewRecursivelyBrowseFilesBelowOneDisk": "Branch View: рекурсивный просмотр файлов под одной папкой, включая встроенные просмотрщики подключаемых модулей",
     "windowsExplorerColumnsInDetailedView": "Столбцы Windows Explorer в подробном виде",
-    "panelItemInformationTooltipsWithFileTypeMetadata": "Подсказки с информацией об элементе панели и метаданными типа файла",
+    "panelItemInformationTooltipsWithFileTypeMetadata": "Подсказки с информацией об элементе панели, метаданными типа файла и миниатюрой изображения",
     "lockUnlockTabAndItsPanelKeepThe": "Заблокировать/разблокировать вкладку и её панель (сохранять расположение вкладки и панели)",
     "find": "Поиск",
     "findFilesAndDirectories": "Поиск файлов и каталогов",
@@ -372,6 +388,7 @@
     "supportForDeletingToRecycleBin": "Поддержка удаления в корзину",
     "supportForUncPathsServerShare": "Поддержка путей UNC (\\\\server\\share)",
     "volumesMountedInNtfsFolders": "Тома, подключённые в папки NTFS",
+    "windowsSubsystemForLinuxDistributionsInChangeDrive": "Дистрибутивы Windows Subsystem for Linux в меню смены диска и на панели дисков",
     "filesAndDirectoriesChangesDetection": "Обнаружение изменений файлов и каталогов",
     "environmentVariablesChangeDetection": "Обнаружение изменения переменных среды",
     "changeOfFileAssociationsDetection": "Обнаружение изменения сопоставлений файлов",
@@ -396,6 +413,7 @@
     "createDirectoryHistory": "История создания каталога",
     "privacyOptionsToClearHistories": "Параметры конфиденциальности для очистки историй",
     "sharedOrSeparateHistoryForThePanelsAnd": "Общая или раздельная история для панелей и вкладок",
+    "workingDirectoryHistoryNamesTheSourceTabAndCan": "История рабочих каталогов указывает исходную вкладку и может открыть её снова",
     "persistentFolderHistoryListForwardAndBackwardAfter": "Постоянная история папок (список вперёд и назад после перезапуска)",
     "keepPanelLocationAfterRestartEvenForPlugins": "Сохранять расположение панели после перезапуска, в том числе для плагинов и расширений",
     "security": "Безопасность",
@@ -427,6 +445,7 @@
     "suppressibleConfirmationCount": "Число отключаемых подтверждений",
     "importExportConfiguration": "Импорт / экспорт конфигурации",
     "configurationManagerAndRestoreWizard": "Диспетчер конфигурации и мастер восстановления",
+    "isolatedNamedConfigurationProfiles": "Изолированные именованные профили конфигурации",
     "languageTranslations": "Переводы интерфейса",
     "english": "Английский",
     "arabicLtrUi": "Арабский (интерфейс LTR)",
@@ -627,7 +646,21 @@
     "gitWorktreeNavigator": "Навигатор рабочих деревьев Git",
     "diskFoldersThatContainGitRepositoriesAndWorktrees": "Папки на диске, которые содержат репозитории и рабочие деревья Git.",
     "extensionMenuBuilder": "Конструктор меню расширений",
-    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Интерактивное создание и правка расширений Salamatrix, управляемых меню."
+    "interactiveCreationAndEditingOfMenuDrivenSalamatrix": "Интерактивное создание и правка расширений Salamatrix, управляемых меню.",
+    "sameFiles": "Одинаковые файлы",
+    "oneFolderOrTwoPanelsFindsDuplicateOrMatching": "Одна папка или две панели; находит дубликаты или совпадающие файлы и может удалить лишние копии.",
+    "windowsScreensavers": "Экранные заставки Windows",
+    "installedWindowsScreenSaversPreviewAndSettings": "Установленные экранные заставки Windows; просмотр и параметры.",
+    "windowsFonts": "Шрифты Windows",
+    "installedFontsInstallAndRemoveFontsForThe": "Установленные шрифты; установка и удаление шрифтов текущего пользователя.",
+    "networkScanner": "Сетевой сканер",
+    "localIpv4SubnetsAndDiscoveredDevices": "Локальные подсети IPv4 и обнаруженные устройства.",
+    "shareLink": "Ссылка для доступа",
+    "oneSelectedFileUploadedToAConfiguredHttps": "Один выбранный файл, отправляемый в настроенную службу HTTPS.",
+    "deliveryPackage": "Пакет поставки",
+    "aFolderCheckedAgainstASpecificationThenCopied": "Папка, проверенная по спецификации, затем скопированная и проверенная.",
+    "folderPlan": "План папки",
+    "movesFromTheActivePanelIntoTheOtherPanel": "Перемещения из активной панели в другую, просматриваемые перед выполнением."
   },
   "consent": {
     "title": "Параметры конфиденциальности",
@@ -641,19 +674,19 @@
     "files": {
       "fileManagementOpenSamandarin": "Оригинальное название: Open Samandarin"
     },
-    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Файловые операции, пути, архивы, подключённые тома и улучшения производительности в Samandarin 0.15.",
+    "fileOperationsPathsArchivesMountedVolumesAndProductivity": "Файловые операции, пути, архивы, подключённые тома и улучшения работы в Open Samandarin.",
     "interface": {
       "interfaceAndPanelsOpenSamandarin": "Интерфейс и панели | Открытая саламандра: Самандарин"
     },
-    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Панели, вкладки, оформление, метаданные, поиск и интеграция с Windows в Samandarin 0.15.",
+    "panelsTabsAppearanceMetadataSearchAndWindowsIntegration": "Панели, вкладки, оформление, метаданные, поиск и интеграция с Windows в Open Samandarin.",
     "viewers": {
       "viewersAndExtensionsOpenSamandarin": "Зрители и расширения | Открытая Саламандра: Самандарин"
     },
-    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Встроенные просмотрщики, PictView, расширения Salamatrix и инструменты разработчика в Samandarin 0.15.",
+    "integratedViewersPictviewSalamatrixExtensionsAndDeveloperTools": "Встроенные просмотрщики, PictView, расширения Salamatrix и инструменты разработчика в Open Samandarin.",
     "security": {
       "configurationAndSecurityOpenSamandarin": "Конфигурация и безопасность | Открытая Саламандра: Самандарин"
     },
-    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Портативная конфигурация, локализация, подпись и установка доверенных пакетов в Samandarin 0.15.",
+    "portableConfigurationLocalizationSigningAndTrustedPackageInstallation": "Переносимая конфигурация, локализация, подпись и доверенная установка пакетов в Open Samandarin.",
     "compare": {
       "compareOpenSamandarinVersions": "Сравнение версий Open Samandarin"
     },
@@ -671,13 +704,13 @@
     "windows11Ready": "Готово для Windows 11",
     "includedFeaturesOverview": "Обзор включенных функций",
     "openSamandarinCombinesModernFileOperationsFlexiblePanels": "Open Samandarin объединяет современные операции с файлами, гибкие панели, интегрированные средства просмотра, расширяемость и более надёжную модель доверия к конфигурации и пакетам.",
-    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Пути, планирование копирования и перемещения, архивы, подключённые тома, каталоги, автодополнение и более безопасное удаление.",
+    "pathsCopyAndMoveSchedulingArchivesMountedVolumes": "Пути, планирование копирования и перемещения, архивы, доступ администратора, расположения WSL, подключённые тома, каталоги, дополнение путей и более безопасное удаление.",
     "exploreFileManagement": "Изучить управление файлами",
-    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Вкладки, отдельные окна, история, оформление, метаданные, результаты поиска, значки и интеграция с оболочкой.",
+    "tabsDetachedWindowsHistoriesAppearanceMetadataSearchResults": "Вкладки, группы вкладок, Branch View, отдельные окна, истории, оформление, метаданные, поиск и интеграция с оболочкой.",
     "exploreInterfaceAndPanels": "Изучить интерфейс и панели",
-    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Встроенные средства просмотра, Prism, WebView2 и PictView, а также инструменты Salamatrix и системные панели.",
+    "internalPrismWebview2AndPictviewViewersPlusSalamatrix": "Просмотрщики Internal, Prism, WebView2 и PictView, инструменты Salamatrix, системные панели и модули для удалённых систем и устройств.",
     "exploreViewersAndExtensions": "Изучить просмотрщики и расширения",
-    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Портативные параметры, управление конфигурацией, переводы, подписанные двоичные файлы и доверенная установка.",
+    "portableSettingsConfigurationManagementTranslationsSignedBinariesAnd": "Переносимые параметры, именованные профили, переводы, подписанные двоичные файлы и доверенная установка.",
     "exploreConfigurationAndSecurity": "Изучить конфигурацию и безопасность",
     "unicodeAndLongPathsSupport": "Поддержка Unicode и длинных путей",
     "internalViewer": "Внутренний просмотрщик",
@@ -750,10 +783,18 @@
     "orLater": "или позже.",
     "someIndividual": "Некоторые отдельные",
     "filesAndLibraries": "файлы и библиотеки",
-    "useDifferentButCompatibleLicenses": "используйте разные, но совместимые лицензии."
+    "useDifferentButCompatibleLicenses": "используйте разные, но совместимые лицензии.",
+    "administratorAccess": "Доступ администратора",
+    "finishInterruptedOperations": "Завершение прерванных операций",
+    "directoryNameTemplates": "Шаблоны имён для Создать каталог",
+    "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+    "branchView": "Branch View",
+    "namedConfigurationProfiles": "Именованные профили конфигурации",
+    "workflowExtensions": "Расширения рабочих процессов",
+    "additionalBundledPlugIns": "Другие входящие модули"
   },
   "files": {
-    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Эффективно работайте с современными путями Windows, несколькими устройствами хранения, архивами, каталогами и более безопасными диалогами по работе с файлами.",
+    "workEfficientlyWithModernWindowsPathsMultipleStorage": "Работайте эффективно с современными путями Windows, несколькими хранилищами, архивами, каталогами, доступом администратора и более безопасными окнами файловых операций.",
     "unicodeLongPaths": {
       "workWithFilesAndFoldersWhoseNamesUse": "Работайте с файлами и папками, в именах которых используются символы разных языков, смайлики и другие символы Юникода.",
       "whenWindowsLongPathsAreEnabledLocalAnd": "Когда включены длинные пути Windows, локальные пути и пути UNC могут выходить за рамки традиционных",
@@ -765,13 +806,15 @@
       "forkSourceCodeAuthor": "исходный код форка (автор",
       "refinedForOpenSamandarin": "), который дорабатывается для Самандарина.",
       "unicodeFileAndFolderNamesInASamandarin": "Имена файлов и папок Unicode в панели Samandarin",
-      "longPathDisplayedInSamandarin": "Длинный путь в Самандарине"
+      "longPathDisplayedInSamandarin": "Длинный путь в Самандарине",
+      "zip7ZipAndRarWorkflowsChecksumFileComparator": "Сценарии ZIP, 7-Zip и RAR, Checksum, File Comparator и управляемые просмотрщики также принимают имена Unicode и длинные пути."
     },
     "storageAwareOperations": {
       "storageAwareConcurrentCopyAndMove": "Совместная копия и перемещение",
       "copyAndMoveOperationsCanRunConcurrentlyWhen": "Операции копирования и перемещения могут выполняться одновременно, когда они используют независимые устройства хранения, в то время как операции, которые будут конкурировать за одно и то же хранилище, сериализуются.",
       "chooseSequentialOrStorageAwareSchedulingAndConfigure": "Выберите последовательное или запоминающее планирование и настройте параллельные файлы для хранения SSD и NVMe.",
-      "theFileOperationProgressWindowPresentsMultipleActive": "Окно File Operation Progress представляет несколько активных передач вместе, сохраняя паузу, резюме, обработку ошибок и элементы управления очередями."
+      "theFileOperationProgressWindowPresentsMultipleActive": "Окно File Operation Progress представляет несколько активных передач вместе, сохраняя паузу, резюме, обработку ошибок и элементы управления очередями.",
+      "sameVolumeCopiesCanCloneBlocksOnRefs": "Копии на том же томе могут клонировать блоки на томах ReFS, которые это поддерживают, вместо повторной записи данных файла."
     },
     "pluginArchives": {
       "moveDataDirectlyBetweenPlugInFileSystems": "Перемещайте данные непосредственно между файловыми системами и архивами, например, между FTP и архивом, двумя FTP-серверами или двумя различными архивами.",
@@ -785,7 +828,8 @@
     "openArchiveContent": {
       "openArchivesByContent": "Открытые архивы по содержанию",
       "toProbeTheSelectedFileAndOpenSupported": "Проверять выбранный файл и открывать поддерживаемый архивный контент, даже если расширение отсутствует или некорректно.",
-      "browseSelfExtractingArchivesAndPackageBasedOffice": "Просматривайте самоизвлекающиеся архивы и пакетные файлы Office или OpenDocument без изменения нормального поведения ввода и двойного клика."
+      "browseSelfExtractingArchivesAndPackageBasedOffice": "Просматривайте самоизвлекающиеся архивы и пакетные файлы Office или OpenDocument без изменения нормального поведения ввода и двойного клика.",
+      "theBundled7ZipPlugInBrowsesAdditionalArchive": "Входящий модуль 7-Zip 26.x просматривает дополнительные форматы архивов, пакетов, образов дисков и образов файловых систем."
     },
     "diskCatalogs": {
       "createAndBrowseTotalCommanderDiskdirCompatibleCatalogs": "Создавайте и просматривайте совместимые с Total Commander DiskDir каталоги, содержащие имена, размеры и метки времени файлов без хранения их содержимого.",
@@ -809,10 +853,34 @@
       "displayATableOfSelectedFileNamesBefore": "Отобразите таблицу выбранных имен файлов перед удалением, чтобы можно было просмотреть большие выборки.",
       "extendedConfirmDeleteDialogWithSelectedFilenames": "Диалог расширенного подтверждения удаления с именами выбранных файлов",
       "extendedConfirmDeleteDialogWithMultipleSelectedFiles": "Диалог расширенного подтверждения удаления с несколькими выбранными файлами"
+    },
+    "administratorAccess": {
+      "administratorAccessForProtectedLocalOperations": "Доступ администратора к защищённым локальным операциям",
+      "protectedLocalCopyMoveDeleteRenameView": "Копирование, перемещение, удаление, переименование, просмотр, поиск и операции ZIP с защищёнными локальными файлами могут продолжаться через кратковременный помощник администратора, а сам Open Samandarin остаётся на обычном уровне пользователя.",
+      "networkSharesMappedDrivesAndGeneralPlugIn": "Сетевые общие папки, подключённые диски и общее повышение прав модулей этот помощник не охватывает."
+    },
+    "interruptedOperations": {
+      "finishInterruptedCopyMoveAndDelete": "Завершение прерванного копирования, перемещения и удаления",
+      "whenEnabledAnInterruptedCopyMoveOrDelete": "Если функция включена, Open Samandarin записывает прерванное копирование, перемещение или удаление и может предложить завершить копирование или перемещение. Прерванное удаление записывается и не завершается автоматически."
+    },
+    "directoryTemplates": {
+      "createDirectoryNameTemplates": "Шаблоны имён для Создать каталог",
+      "createDirectoryCanFillTheNewNameFrom": "Создать каталог может заполнить новое имя по шаблону, включая дату, время и имена панелей, и показать живой предварительный просмотр.",
+      "theHistoryStoresTheTemplateSoThe": "История хранит шаблон, поэтому тот же образец можно использовать снова."
+    },
+    "lockedFileRecovery": {
+      "lockedFileRecoveryDuringFileOperations": "Восстановление, когда файл заблокирован во время операции",
+      "whenCopyOverwriteOrDeleteCannotContinue": "Когда копирование, перезапись или удаление не может продолжиться, потому что файл удерживает другой процесс, Open Samandarin может определить этот процесс.",
+      "itCanOfferToCloseThatProcessAnd": "Он может предложить закрыть процесс и повторить операцию."
+    },
+    "wsl": {
+      "windowsSubsystemForLinux": "Windows Subsystem for Linux",
+      "changeDriveAndTheDriveBarCanList": "Смена диска и панель дисков могут показать установленные дистрибутивы WSL и открыть их как \\\\wsl.localhost\\<distribution>.",
+      "theListStaysOffUntilItIsEnabled": "Список остаётся выключенным, пока его не включат."
     }
   },
   "interface": {
-    "customizeADualPaneWorkspaceThatScalesAcross": "Настройте двухпанельное рабочее пространство, которое масштабируется по дисплеям и адаптируется к вкладкам, метаданным, инструментам и независимым окнам.",
+    "customizeADualPaneWorkspaceThatScalesAcross": "Настройте двухпанельное рабочее пространство, которое подстраивается под экраны, вкладки, группы вкладок, Branch View, метаданные и независимые окна.",
     "detachedPanels": {
       "useEachPanelSideInASeparateFull": "Используйте каждую сторону панели в отдельном полном окне.",
       "detachAnIndividualTabFromItsContextMenu": "Отсоедините отдельную вкладку из контекстного меню или перетащите ее за пределы главного окна, сохраните ее в сеансах и снова прикрепите к любой из сторон.",
@@ -824,16 +892,20 @@
       "tabsCanBeLockedToProtectTheirLocation": "Вкладки могут быть заблокированы для защиты их местоположения и отделены в независимые окна.",
       "tabbedPanelBar": "Панельная панель Tabbed",
       "tabbedPanelsConfiguration": "Конфигурация панели Tabbed",
-      "multipleTabsInSamandarinPanels": "Несколько вкладок в панели Самандарина"
+      "multipleTabsInSamandarinPanels": "Несколько вкладок в панели Самандарина",
+      "aProjectWorkspaceTabKeepsAFixedRoot": "Вкладка рабочего пространства проекта сохраняет фиксированный корень, ограничивает переход этим деревом и показывает значок портфеля.",
+      "tabsCanBeGatheredIntoPersistentGroups": "Вкладки можно собирать в постоянные группы, перетаскивать между группами и блокировать, чтобы новые вкладки группы наследовали рабочее пространство."
     },
     "history": {
       "chooseWhetherPanelsAndTabsShareFolderHistory": "Выберите, разделяют ли панели и вкладки историю папок или поддерживают ее независимо.",
       "forwardAndBackwardFolderHistoryIncludingPlugIn": "Передняя и обратная история папок, включая места подключения и расширения, могут быть восстановлены после перезагрузки.",
-      "sharedAndSeparatePanelHistorySettings": "Общие и отдельные настройки истории панели"
+      "sharedAndSeparatePanelHistorySettings": "Общие и отдельные настройки истории панели",
+      "workingDirectoryHistoryNamesTheTabIt": "История рабочих каталогов называет вкладку, из которой она взята, и может открыть её снова."
     },
     "darkMode": {
       "completeDarkModeColorSchemeSupportAcrossThe": "Полная поддержка темной схемы цвета в основном приложении, диалогах, зрителях и участвующих плагинах.",
-      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows Dark Mode цветовая схема"
+      "samandarinWindowsDarkModeColorScheme": "Samandarin Windows Dark Mode цветовая схема",
+      "darkModeUsesItsOwnToolbarAndPanel": "Тёмный режим использует собственные значки панели инструментов и панелей."
     },
     "dpiAwareness": {
       "sharperInterfaceRenderingOnHighDpiAndMixed": "Более четкая отрисовка интерфейса на дисплеях Windows с высоким и смешанным DPI.",
@@ -863,7 +935,8 @@
       "seeACompactSummaryForAFileOr": "См. компактное резюме для файла или каталога.",
       "knownFileTypesIncludeUsefulMetadataSuchAs": "Известные типы файлов включают полезные метаданные, такие как размеры изображения и глубина цвета или продолжительность звука и автора.",
       "panelItemInfoTooltipWithFileDetails": "Информационная подсказка элемента панели с деталями файла",
-      "panelItemInfoTooltipWithMediaDetails": "Информационная подсказка элемента панели с деталями медиа"
+      "panelItemInfoTooltipWithMediaDetails": "Информационная подсказка элемента панели с деталями медиа",
+      "imageFilesCanShowAThumbnailInThe": "Файлы изображений могут показывать миниатюру во всплывающей подсказке."
     },
     "commandShell": {
       "selectDynamicallyDiscoveredWindowsTerminalProfilesOrConfigure": "Выберите динамически обнаруженные профили Windows Terminal или настройте пользовательскую оболочку и командную строку.",
@@ -874,7 +947,18 @@
     "sortableResults": {
       "sortableResultWindows": "Сортируемые окна результата",
       "sortFindResultsRegistrySearchResultsAndBatch": "Найдите результаты, результаты поиска в реестре и предварительные просмотры пакета Renamer в любом направлении, нажав заголовок колонки.",
-      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Необязательно смешивать файлы с каталогами или ключами реестра со значениями при сортировке."
+      "optionallyMixFilesWithDirectoriesOrRegistryKeys": "Необязательно смешивать файлы с каталогами или ключами реестра со значениями при сортировке.",
+      "nameSortingRespectsUnicodeCharacters": "Сортировка имён учитывает символы Unicode.",
+      "registrySearchCanBeStoppedAndKeeps": "Поиск в реестре можно остановить кнопкой Стоп, клавишей Esc или закрытием окна, а уже собранные результаты остаются доступны."
+    },
+    "branchView": {
+      "branchView": "Branch View",
+      "browseEveryFileBelowOneDiskFolderIn": "Просматривайте все файлы ниже одной папки на диске в одной панели, рекурсивно.",
+      "bundledPlugInViewersOpenFilesFromThat": "Входящие просмотрщики модулей открывают файлы из этого списка."
+    },
+    "panelIcons": {
+      "panelIcons": "Значки панелей",
+      "fileIconsMatchWindowsExplorerAndIco": "Значки файлов совпадают с Проводником Windows, а изображения ICO можно показывать как миниатюры."
     }
   },
   "viewers": {
@@ -901,18 +985,24 @@
       "nativeDecodersCoverFormatsNotGuaranteedByWindows": "Нативные декодеры охватывают форматы, не гарантированные компонентом визуализации Windows, включая TGA, PCX, Netpbm, SVG, DDS/DX10, XCF, PDN, 3DM, DWG, WMF/EMF и встроенные предварительные просмотры в EPS, AI, PDF и MOV.",
       "stlFilesCanUseTheInstalledExplorer3d": "Файлы STL могут использовать установленный обработчик предварительного просмотра Explorer 3D для интерактивного вращения и масштабирования.",
       "panelsProvideStlCdrFolderWebpSvgAnd": "Панели предоставляют STL, CDR, папку, WebP, SVG и другие поддерживаемые миниатюры. Видишь?",
-      "formatSupportDetails": "Формат поддержки Подробнее"
+      "formatSupportDetails": "Формат поддержки Подробнее",
+      "cameraRawFilesExposeExifAndDng": "Файлы RAW камеры предоставляют EXIF, а изображения DNG можно декодировать в полном разрешении.",
+      "folderThumbnailsCanPreviewTheFirstAnd": "Миниатюры папок могут показывать первое и последнее изображение в папке."
     },
     "salamatrix": {
       "buildPersistentManifestBackedExtensionsWithCommandsContext": "Создавайте постоянные, поддерживаемые манифестами расширения с командами, контекстными меню, зрителями, файловыми системами панели, нативным пользовательским интерфейсом, настройками, локализацией, значками и выделенной панелью расширений.",
       "javascriptPythonPowershellPhpAndLuaRuntimesExpose": "JavaScript, Python, PowerShell, PHP и Lua runtimes открывают общую поверхность возможностей.",
-      "exploreSalamatrix": "Исследуйте Саламатрикс"
+      "exploreSalamatrix": "Исследуйте Саламатрикс",
+      "aLocalAiProviderCanUseOllamaOrAn": "Локальный поставщик ИИ может использовать Ollama или конечную точку, совместимую с OpenAI, а необязательную локальную среду Llama можно установить отдельно."
     },
     "systemExtensions": {
       "processExplorerHardwareMonitorAndEventViewer": "Process Explorer, Hardware Monitor и Event Viewer",
       "processExplorerListsRunningProcessesWithCpuMemory": "Process Explorer перечисляет запущенные процессы с процессором, памятью, пользователем, терминацией, исполняемым местоположением и действиями свойств.",
       "hardwareMonitorPresentsCpuGpuMemoryMotherboardNetwork": "Hardware Monitor представляет CPU, GPU, память, материнскую плату, сеть, хранилище, датчики, информацию SMART / NVMe, использование и действия диспетчера устройств.",
-      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Event Viewer просматривает журналы Windows с локализованными свойствами событий и деталями XML."
+      "eventViewerBrowsesWindowsLogsWithLocalizedEvent": "Event Viewer просматривает журналы Windows с локализованными свойствами событий и деталями XML.",
+      "windowsScreensaversListsInstalledScreenSavers": "Экранные заставки Windows перечисляют установленные заставки и позволяют просмотреть или настроить их.",
+      "windowsFontsListsInstalledFontsAndCan": "Шрифты Windows перечисляют установленные шрифты и позволяют устанавливать или удалять шрифты пользователя.",
+      "networkScannerListsLocalSubnetsAndThe": "Сетевой сканер перечисляет локальные подсети и обнаруженные устройства."
     },
     "salamatrixStudio": {
       "salamatrixStudio": "Студия Salamatrix",
@@ -923,10 +1013,32 @@
       "plugInAndExtensionCatalog": "Каталог плагинов и расширений",
       "discoverInstallAndUpdateNativePlugInsRuntimes": "Откройте, установите и обновите собственные плагины, среды выполнения и расширения вместе с их объявленными зависимостями.",
       "catalogEntriesCanProvideIconsAndCuratedCapability": "Каталоговые записи могут предоставлять иконки и курируемую информацию о возможностях."
+    },
+    "workflowExtensions": {
+      "workflowExtensions": "Расширения рабочих процессов",
+      "sameFilesFindsDuplicateFilesInOne": "Одинаковые файлы находят дубликаты в одном дереве папок или совпадающие файлы на двух панелях и могут удалить лишние копии. Содержимое сравнивается с помощью SHA-256 или SHA-512.",
+      "shareLinkUploadsOneSelectedFileAnd": "Ссылка для доступа отправляет один выбранный файл и копирует возвращённую ссылку.",
+      "deliveryPackageChecksAFolderAgainstA": "Пакет поставки проверяет папку по спецификации, затем копирует её и проверяет результат.",
+      "folderPlanPreviewsMovesFromTheActive": "План папки показывает предварительный просмотр перемещений из активной панели в другую и выполняет план после проверки.",
+      "fileLockInspectorFindsProcessesThatLock": "Инспектор блокировок файлов находит процессы, которые блокируют выбранный файл, и может завершить их.",
+      "gitWorktreeNavigatorBrowsesWorktreesAndCan": "Git Worktree Navigator просматривает рабочие деревья и может открывать, создавать, удалять их и фиксировать изменения.",
+      "extensionMenuBuilderCreatesAndEditsMenu": "Конструктор меню расширений интерактивно создаёт и изменяет расширения, управляемые меню."
+    },
+    "additionalPlugins": {
+      "additionalBundledPlugIns": "Другие входящие модули",
+      "sftpScpConnectsToRemoteServersWith": "SFTP/SCP подключается к удалённым серверам по паролю, закрытому ключу или keyboard-interactive, проверяет known hosts и поддерживает возобновление, удалённое редактирование, смену прав и повторное подключение с сохранённым паролем.",
+      "hyperVBrowsesVirtualMachinesAndCanCreate": "Hyper-V просматривает виртуальные машины и может создавать, подключать и отключать диски VHD и VHDX.",
+      "windowsServiceExplorerListsServicesAndCan": "Обозреватель служб Windows перечисляет службы и может регистрировать, запускать, останавливать и удалять их.",
+      "windowsPortableDevicesBrowsesConnectedDevicesFile": "Windows Portable Devices просматривает подключённые устройства. Файловые операции в этом модуле ещё не закончены."
+    },
+    "jsonViewers": {
+      "jsonViewers": "Просмотрщики JSON",
+      "aNetJsonViewerShowsASearchableTree": "Просмотрщик JSON на .NET показывает дерево с поиском.",
+      "aNodeJsJsonViewerIsAlsoIncluded": "Также включён просмотрщик JSON на Node.js."
     }
   },
   "security": {
-    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "безопасно перемещать конфигурации между установками и понимать модель доверия и возможностей для установленных компонентов;",
+    "moveConfigurationsSafelyBetweenInstallationsAndUnderstandThe": "Переносите конфигурации безопасно между установками, держите именованные профили раздельно и понимайте модель доверия установленных компонентов.",
     "portability": {
       "storeTheConfigurationInFilesInsteadOfThe": "Храните конфигурацию в файлах вместо реестра и используйте переносную установку без записей реестра.",
       "portableConfigurationStorageSettings": "Портативные настройки хранения"
@@ -934,13 +1046,15 @@
     "manageConfigurations": {
       "useTheWelcomeDialogToSelectConfigurationStorage": "Используйте приветственный диалог для выбора хранилища конфигурации.",
       "importExportAndRestoreConfigurationsWithAGuided": "Импорт, экспорт и восстановление конфигураций с помощью мастера и выбрать целевое местоположение.",
-      "configurationManagementAndRestoreWizard": "Управление конфигурацией и восстановление мастера"
+      "configurationManagementAndRestoreWizard": "Управление конфигурацией и восстановление мастера",
+      "theConfigurationIsSavedAutomaticallyAndThe": "Конфигурация сохраняется автоматически и может быть восстановлена, а размер главного окна сохраняется после спящего режима."
     },
     "translations": {
       "useTheAiAssistedLocalizationWorkflowToMaintain": "Используйте рабочий процесс локализации с помощью ИИ для поддержки переводов приложений и плагинов с просматриваемыми файлами-кандидатами.",
       "translationScriptsArePartiallyDerivedFromThe": "Сценарий перевода частично получен из",
       "forkBy": "вилка",
-      "samandarinTranslationConfiguration": "Структура перевода Самандарина"
+      "samandarinTranslationConfiguration": "Структура перевода Самандарина",
+      "theApplicationShipsTheLanguagesShownInThe": "Приложение содержит языки, показанные в сравнении версий, с интерфейсом слева направо для арабского и иврита."
     },
     "trustedPlugins": {
       "trustedPlugInInstallation": "Доверенная установка плагинов",
@@ -950,6 +1064,15 @@
     "digitallySigned": {
       "allDistributedBinaryFilesIncludingTheInstallerAre": "Все распределенные двоичные файлы, включая установщик, имеют цифровую подпись.",
       "digitallySignedSamandarinBinary": "Цифровая подпись Samandarin binary"
+    },
+    "configurationProfiles": {
+      "namedConfigurationProfiles": "Именованные профили конфигурации",
+      "manageProfilesKeepsNamedConfigurationsSeparate": "Управление профилями хранит именованные конфигурации отдельно друг от друга.",
+      "oneProfileIsActiveAtATimeAnd": "Активен один профиль, и его каталог остаётся доступен после перезапуска."
+    },
+    "fileAssociations": {
+      "unifiedFileAssociations": "Единые сопоставления файлов",
+      "viewersEditorsAndArchiveHandlersShareOne": "Просмотрщики, редакторы и обработчики архивов используют одну конфигурацию сопоставлений файлов."
     }
   }
 }

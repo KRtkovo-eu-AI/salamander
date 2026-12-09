@@ -124,9 +124,9 @@ Schema 2 adds two optional native roles while schema 1 remains accepted:
   format and time zone.
   The list handler calls `Salamander.fileSystem.addItems` /
   `file_system.add_items` once for a snapshot (or `addItem` / `add_item` for a
-  small incremental list). The batch call returns the number of accepted items
+  small incremental list). `updateItems` / `update_items` inserts or replaces rows by id, and `removeItems` / `remove_items` drops ids. Refreshing the same path updates matching rows and adds or removes only the difference. The batch call returns the number of accepted items
   and avoids one synchronous worker/host round-trip per row. Item records contain
-  `id`, `name`, optional `compactName` used outside Detailed view, optional package-relative SVG `icon`/`iconDark`, optional
+  `id`, `name`, optional `compactName` used outside Detailed view, optional package-relative SVG `icon`/`iconDark`, optional `iconPng` (a base64 PNG, usually from `Salamander.icons.lookup`), optional
   `fileIcon` containing the fully qualified Unicode path of a file whose embedded
   icon resource should be displayed, `directory`, and `enabled`, and an optional
   `columns` object mapping declared column ids to display strings. File icons are
@@ -156,7 +156,7 @@ Schema 2 adds two optional native roles while schema 1 remains accepted:
 
 Schema-2 extensions can contribute a flat virtual file system through `fileSystems[]`. Salamander exposes these providers under `salamatrix:<extension-id>!<file-system-id>` paths and opens them in the ordinary file panels; the provider supplies roots, rows, typed detailed-view columns, package icons, refresh policy, and selection actions while the host owns navigation, rendering, sorting, context menus, and dark-mode behavior.
 
-The distributed Event Viewer, Process Explorer, and Hardware Monitor extensions use this role for native-feeling diagnostic panels. This surface is distinct from `Salamatrix.Sides`, which reads the ordinary panel selection, and from `Salamatrix.FileOperations`, which operates on regular files.
+The distributed Event Viewer, Process Explorer, Hardware Monitor, Same Files, Windows Screensavers, Windows Fonts, and Network Scanner extensions use this role for native-feeling panels. This surface is distinct from `Salamatrix.Sides`, which reads the ordinary panel selection, and from `Salamatrix.FileOperations`, which operates on regular files.
 
 
 
@@ -169,7 +169,7 @@ these manifest contributions: `commands[]` is shown as **Menu Extension**,
 
 An extension must declare every applicable gated framework surface it calls.
 Public capability names are `panels.read`, `panels.write`, `ui.dialogs`, `commands`,
-`file-operations`, `file-system`, `storage`, `events`, `ai`, `clipboard`, and `runtimes`.
+`file-operations`, `icons`, `files.read`, `file-system`, `storage`, `events`, `ai`, `clipboard`, and `runtimes`.
 For backward compatibility, omitting `capabilities` keeps the legacy unrestricted
 behavior. An explicitly empty `capabilities: []` is deny-all, and any non-empty
 list grants only the named surfaces (or `*`).
@@ -331,12 +331,14 @@ numbers. Tab objects contain `id`, `index`, `side`, `pathType`, `flags`, and
 ## File contents versus Salamander file operations
 
 The runtime language may read or write a path returned by `sides.context` using
-its standard filesystem APIs. This is the correct approach for hashing,
-parsing, creating sidecar files, or transforming contents.
+its standard filesystem APIs. This is the correct approach for parsing,
+creating sidecar files, or transforming contents. Hashing can use the same
+path, or `Salamander.checksum` below.
 
 `Salamander.fileOperations` is different: its methods invoke Salamander's
-interactive commands for the current panel selection. They do not accept
-arbitrary source and destination paths.
+interactive commands for the current panel selection. Those methods do not
+take source paths. Separate path methods copy, move, delete, rename, or
+create a directory at explicit paths.
 
 | Method | Parameters | Result |
 | --- | --- | --- |
@@ -347,6 +349,8 @@ arbitrary source and destination paths.
 | `createDirectory()` | none | textual command result |
 | `refresh()` | none | textual command result |
 | `properties()` | none | textual command result |
+
+`copyPaths(paths, destination)` and `movePaths(paths, destination)` start the native operation and do not wait for it to finish. `deletePaths(paths)` accepts optional `permanent`, `panelDelete`, and `invertRecycleBin`; panel delete waits for the file-progress dialog. `renamePath(path, newName)` and `createDirectoryPath(path)` take one path. A call accepts up to 1,024 UTF-8 paths. Python uses snake case, such as `copy_paths`.
 
 Python uses `file_operations.create_directory()`. PowerShell uses
 `$Salamander.FileOperations.CreateDirectory()`. PHP uses
@@ -411,6 +415,26 @@ integer, and boolean.
 | `clear` | none | boolean/host result |
 | `schema` | none | declared settings records |
 | `keys` | none | records containing `key` and `type` |
+
+## Checksum
+
+`Salamander.checksum` hashes a file through the host. `algorithms()` reports the
+active provider. `hashFile(path, algorithms=["SHA256"])` reads the file once and
+can return every requested hash. `createHasher`, `hashFileWithSession`, and
+`destroyHasher` reuse one hasher across files. SHA-256 and SHA-512 work without
+the Checksum plug-in; CRC-32, MD5, and SHA-1 are available when that plug-in is
+loaded. The call requires `files.read`. Optional progress fields are `operation`,
+`status`, `target`, `totalDone`, `totalSize`, `cancelPath`, and
+`cancelStorageKey`. A storage cancellation key also requires `storage`. Python
+uses `checksum.hash_file`, `create_hasher`, `hash_file_with_session`, and
+`destroy_hasher`.
+
+## Icons
+
+`Salamander.icons.lookup(paths, size=16, fallback=true)` returns a base64 PNG for
+one path or a batch, at 16, 32, or 48 pixels. It requires the `icons` capability.
+A file-system row can display that PNG by setting `iconPng`. Python uses
+`icons.lookup`.
 
 ## Clipboard
 
@@ -585,7 +609,7 @@ Allowed capability names are exactly:
 
 ```text
 panels.read, panels.write, ui.dialogs, commands, file-operations,
-storage, events, ai, clipboard, runtimes
+icons, files.read, file-system, storage, events, ai, clipboard, runtimes
 ```
 
 All eight effect keys are mandatory booleans. `capabilities` says which
@@ -622,6 +646,8 @@ selected file path and process it with its runtime is implementable.
 | Write a sidecar or transformed file | capability for how paths were obtained | `modifyContents` |
 | Start another process | none unless Salamander API is also used | `executeExternal` |
 | Access HTTP or another network service | none unless Salamander API is also used | `network` |
+| Hash a file through Salamander.checksum | `files.read` | no separate effect flag |
+| Look up a file icon | `icons` | none, unless the script also reads or writes files |
 
 Conservative declaration is required, but setting every effect and every
 capability to true is incorrect. The preview is useful only when it describes
@@ -635,6 +661,6 @@ it does not expose arbitrary columns for disk/archive panels, panel thumbnail
 providers, overlay icons, archive internals, or dockable panes to scripts.
 Those are legitimate `missingCapabilities`.
 
-By contrast, hashing files, parsing formats, creating sidecars, calling an
+By contrast, hashing files through Salamander.checksum or a runtime library, parsing formats, creating sidecars, calling an
 installed command-line tool, or using a language package is not automatically
 a framework GAP once the script can obtain the required paths.
