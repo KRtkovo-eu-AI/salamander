@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-09 | Accept the indexed runtime walk before the proxy skip. | One runtime row still drops unresolved Total Commander wrappers. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
 # | 2026-12-09 | Check the Inno installer for the shipped runtime DLL. | The legacy setup manifest is gone, and the contract still opened it. | | Grok 4.7 |
 # | 2026-12-09 | Require uacbroker.exe in the application payload. | The host launches the broker from the application directory, and setup must install that image. | | Grok 4.7 |
 # | 2026-12-09 | Require the published Network Scanner package hash. | The stable catalog now records the released archive, and the old absence check failed the build. |  | Grok 4.7 |
@@ -788,7 +789,8 @@ def main() -> int:
     catalog_fetch = cpp_function(samandarin_catalog, "bool FetchPluginCatalog(")
     require(
         catalog_fetch,
-        r"for \(const InstalledPackage& package : installed\).*?"
+        r"for \(size_t index = 0; index < installed\.size\(\); \+\+index\).*?"
+        r"const InstalledPackage& package = installed\[index\];.*?"
         r"IsUnresolvedTotalCommanderProxy\(package\.Id, package\.Name\)\) continue;.*?"
         r"BuildNotInCatalogRow\(package\)",
         "generic TC proxy wrapper registrations must not create malformed installed-name rows")

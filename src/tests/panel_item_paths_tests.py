@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-09 | Pin the broker directory copy on the current general interface. | The appended method keeps the released plug-in vtable prefix. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
 # | 2026-12-03 | Verify the appended operation-progress status method in the current SDK body. | The ABI fixture now pins the current extension of the reviewed virtual prefix. | https://github.com/KRtkovo-eu-AI/salamander/pull/912 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Pin current append-only host API methods separately from the reviewed SDK body. | Keep CI passing while retaining exact released-prefix and current-class checks. | https://github.com/KRtkovo-eu-AI/salamander/pull/912 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-01 | Compile the FS viewer row enumerator in the native harness. | Exercise navigation after a failed image open. | https://github.com/KRtkovo-eu-AI/salamander/issues/895 | GPT-6 |
