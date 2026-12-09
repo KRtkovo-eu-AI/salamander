@@ -1,4 +1,5 @@
 ; | Date | Summary | Reason | Ticket | Model |
+; | 2026-12-09 | Install uacbroker.exe next to salamand.exe. | Protected operations launch the broker from the application directory. | | Grok 4.7 |
 ; | 2026-12-09 | Match the installer payload to the current x64 release. | Ship Automation workers, the 32-bit shell extension, new docs and icons, and stop requiring removed Samandarin managed assemblies. | | Grok 4.7 |
 ; | 2026-12-05 | Install Same Files, Windows Fonts, and Windows Screensavers. | Include the remaining first-party extension payloads and dependencies. | | openai/gpt-6-luna-pro |
 ; | 2026-12-05 | Offer Tabule SprŽel in the web installer. | Expose the existing catalog package to online setup. | | openai/gpt-6-luna-pro |
@@ -1975,6 +1976,7 @@ Source: "{#PayloadDir}\plugins\extension-runtimes\pythonruntime\runtime\salamatr
 #endif
 Source: "{#PayloadDir}\plugins\plugins.ver"; DestDir: "{app}\plugins"; Flags: ignoreversion
 Source: "{#PayloadDir}\salamand.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PayloadDir}\uacbroker.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\salamand.exe.config"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\configstorage.ini"; DestDir: "{app}"; Flags: ignoreversion; Permissions: users-modify; Check: ShouldInstallConfigStorage
 Source: "{#SourcePath}plugin-receipts.json"; DestDir: "{app}"; Flags: ignoreversion onlyifdoesntexist uninsneveruninstall; Permissions: users-modify
