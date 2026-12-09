@@ -347,10 +347,10 @@
         "english": "Scrapes railway departures from Správa Železnic website and displays them in an Open Samandarin file-system panel.",
         "czech": "Získává údaje o odjezdech vlaků z webu Správy železnic a zobrazuje je v panelu souborového systému."
       },
-      "latestVersion": "1.7.0 (x64)",
+      "latestVersion": "1.8.0 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://krtkovo.eu/sprzel/",
-      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_tabuleSprZel_1.7.0_x64/plugin_5.0_tabuleSprZel_1.7.0_x64.7z",
+      "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_tabuleSprZel_1.8.0_x64/plugin_5.0_tabuleSprZel_1.8.0_x64.7z",
       "dependencies": [
         "javascriptruntime"
       ],
@@ -362,7 +362,7 @@
         "activeWebContent": "yes",
         "elevation": "never"
       },
-      "packageSha256": "DA1FB52B089233857623F88A9C3562FAE9A899402C587F8FD3AC121BA42C2505"
+      "packageSha256": "65E5D3286DA104526270C45D09824BACF0B7BCD39112629BBD7FC7BBC11F3E4E"
     }
   ]
 }
