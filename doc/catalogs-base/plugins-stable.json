@@ -1,7 +1,7 @@
 {
   "schemaVersion": 6,
   "catalogName": "Plugins Stable",
-  "generatedAt": "2026-12-05T20:15:57Z",
+  "generatedAt": "2026-12-09T01:16:15Z",
   "changelog": [
     {
       "date": "2026-11-14",
@@ -75,7 +75,7 @@
         "romanian": "Face in mod automat tasks folosind scripturi.",
         "spanish": "Automatiza tareas comunes por medio de scripts."
       },
-      "latestVersion": "2.10 (x64)",
+      "latestVersion": "3.0 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net",
       "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_automation_2.9_x64/plugin_5.0_automation_2.9_x64.7z",
@@ -143,7 +143,7 @@
       "description": {
         "english": "DiskDir catalog support for Open Samandarin"
       },
-      "latestVersion": "1.1 (x64)",
+      "latestVersion": "1.2 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://github.com/KRtkovo-eu-AI/salamander/releases",
       "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_diskdir_1.1_x64/plugin_5.0_diskdir_1.1_x64.7z",
@@ -979,7 +979,7 @@
         "slovak": "Plnohodnotný SFTP a SCP klient ako file-system doplnok pre Open Samandarin 5.0 (x64). Postavený nad libssh2 + OpenSSL, takže zvláda aj modernú kryptografiu, ktorú pôvodné riešenie nepodporovalo.",
         "spanish": "Un cliente SFTP y SCP completo como complemento de sistema de archivos para Open Samandarin 5.0 (x64). Basado en libssh2 + OpenSSL, puede manejar criptografía moderna que la solución original no podía soportar."
       },
-      "latestVersion": "1.5 beta (x64)",
+      "latestVersion": "1.6 beta (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://github.com/Dupl3xx/salamander-sftp-plugin",
       "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_sftp_1.4_beta_x64/plugin_5.0_sftp_1.4_beta_x64.7z",
@@ -1549,7 +1549,7 @@
         "romanian": "Creaza, rasfoieste, si extrage arhivele ZIP.",
         "spanish": "Crear, hojear y extraer archivos ZIP."
       },
-      "latestVersion": "1.10 (x64)",
+      "latestVersion": "2.0 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://samandarin.net/",
       "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_zip_1.9_x64/plugin_5.0_zip_1.9_x64.7z",

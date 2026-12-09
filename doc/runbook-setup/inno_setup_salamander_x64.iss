@@ -1,4 +1,5 @@
 ; | Date | Summary | Reason | Ticket | Model |
+; | 2026-12-09 | Match the installer payload to the current x64 release. | Ship Automation workers, the 32-bit shell extension, new docs and icons, and stop requiring removed Samandarin managed assemblies. | | Grok 4.7 |
 ; | 2026-12-05 | Install Same Files, Windows Fonts, and Windows Screensavers. | Include the remaining first-party extension payloads and dependencies. | | openai/gpt-6-luna-pro |
 ; | 2026-12-05 | Offer Tabule SprŽel in the web installer. | Expose the existing catalog package to online setup. | | openai/gpt-6-luna-pro |
 ; | 2026-12-05 | Persist portable profile mode and pass installer language as a Welcome hint. | Store portable catalogs beside binaries without overriding an existing profile's language on update. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
@@ -1565,6 +1566,7 @@ Name: "{app}\plugins\automation"
 Name: "{app}\plugins\automation\lang"
 Name: "{app}\plugins\automation\scripts"
 Name: "{app}\plugins\automation\scripts\Salamatrix Progress Demo"
+Name: "{app}\plugins\automation\runtime"
 Name: "{app}\plugins\dbviewer"
 Name: "{app}\plugins\dbviewer\lang"
 Name: "{app}\plugins\demoplug"
@@ -1694,6 +1696,18 @@ Type: files; Name: "{app}\plugins\textviewer\WebView2Loader.dll"
 Type: filesandordirs; Name: "{app}\plugins\textviewer\prism"
 Type: files; Name: "{app}\plugins\webview2renderviewer\WebView2Loader.dll"
 Type: files; Name: "{app}\plugins\webview2renderviewer\MarkdigRenderer.exe"
+Type: files; Name: "{app}\plugins\samandarin\Samandarin.Managed.dll"
+Type: files; Name: "{app}\plugins\samandarin\Samandarin.Managed.pdb"
+Type: files; Name: "{app}\plugins\samandarin\OpenSalamander.ManagedBootstrap.dll"
+Type: files; Name: "{app}\plugins\samandarin\SharpCompress.dll"
+Type: files; Name: "{app}\plugins\samandarin\Microsoft.Bcl.AsyncInterfaces.dll"
+Type: files; Name: "{app}\plugins\samandarin\System.Buffers.dll"
+Type: files; Name: "{app}\plugins\samandarin\System.Memory.dll"
+Type: files; Name: "{app}\plugins\samandarin\System.Numerics.Vectors.dll"
+Type: files; Name: "{app}\plugins\samandarin\System.Runtime.CompilerServices.Unsafe.dll"
+Type: files; Name: "{app}\plugins\samandarin\System.Text.Encoding.CodePages.dll"
+Type: files; Name: "{app}\plugins\samandarin\System.Threading.Tasks.Extensions.dll"
+Type: files; Name: "{app}\plugins\samandarin\install.ps1"
 
 [UninstallDelete]
 Type: files; Name: "{app}\managed-plugin-files.txt"
@@ -1776,6 +1790,7 @@ Source: "{#PayloadDir}\convert\westeuro\iso11252.tab"; DestDir: "{app}\convert\w
 Source: "{#PayloadDir}\convert\westeuro\iso1asci.tab"; DestDir: "{app}\convert\westeuro"; Flags: ignoreversion
 Source: "{#PayloadDir}\convert\westeuro\macr1252.tab"; DestDir: "{app}\convert\westeuro"; Flags: ignoreversion
 Source: "{#PayloadDir}\convert\westeuro\macrasci.tab"; DestDir: "{app}\convert\westeuro"; Flags: ignoreversion
+Source: "{#PayloadDir}\doc\command-line-parameters.md"; DestDir: "{app}\doc"; Flags: ignoreversion
 Source: "{#PayloadDir}\doc\license.txt"; DestDir: "{app}\doc"; Flags: ignoreversion
 Source: "{#PayloadDir}\doc\license_gpl.txt"; DestDir: "{app}\doc"; Flags: ignoreversion
 Source: "{#PayloadDir}\doc\third_party.md"; DestDir: "{app}\doc"; Flags: ignoreversion
@@ -1830,6 +1845,9 @@ Source: "{#PayloadDir}\plugins\7zip\7za.dll"; DestDir: "{app}\plugins\7zip"; Fla
 Source: "{#PayloadDir}\plugins\7zip\7zip.spl"; DestDir: "{app}\plugins\7zip"; Flags: ignoreversion; Check: IsPluginSelected('7zip')
 Source: "{#PayloadDir}\plugins\7zip\7zwrapper.dll"; DestDir: "{app}\plugins\7zip"; Flags: ignoreversion; Check: IsPluginSelected('7zip')
 Source: "{#PayloadDir}\plugins\automation\automation.spl"; DestDir: "{app}\plugins\automation"; Flags: ignoreversion; Check: IsPluginSelected('automation')
+Source: "{#PayloadDir}\plugins\automation\runtime\salamatrix_worker.py"; DestDir: "{app}\plugins\automation\runtime"; Flags: ignoreversion; Check: IsPluginSelected('automation')
+Source: "{#PayloadDir}\plugins\automation\runtime\salamatrix_worker.ps1"; DestDir: "{app}\plugins\automation\runtime"; Flags: ignoreversion; Check: IsPluginSelected('automation')
+Source: "{#PayloadDir}\plugins\automation\runtime\salamatrix_worker.php"; DestDir: "{app}\plugins\automation\runtime"; Flags: ignoreversion; Check: IsPluginSelected('automation')
 Source: "{#PayloadDir}\plugins\automation\scripts\Convert Images.js"; DestDir: "{app}\plugins\automation\scripts"; Flags: ignoreversion; Check: IsPluginSelected('automation')
 Source: "{#PayloadDir}\plugins\automation\scripts\Count Lines.js"; DestDir: "{app}\plugins\automation\scripts"; Flags: ignoreversion; Check: IsPluginSelected('automation')
 Source: "{#PayloadDir}\plugins\automation\scripts\Launch Elevated Command Prompt.vbs"; DestDir: "{app}\plugins\automation\scripts"; Flags: ignoreversion; Check: IsPluginSelected('automation')
@@ -1870,17 +1888,7 @@ Source: "{#PayloadDir}\plugins\pictview\pictview.spl"; DestDir: "{app}\plugins\p
 Source: "{#PayloadDir}\plugins\portables\portables.spl"; DestDir: "{app}\plugins\portables"; Flags: ignoreversion; Check: IsPluginSelected('portables')
 Source: "{#PayloadDir}\plugins\regedt\regedt.spl"; DestDir: "{app}\plugins\regedt"; Flags: ignoreversion; Check: IsPluginSelected('regedt')
 Source: "{#PayloadDir}\plugins\renamer\renamer.spl"; DestDir: "{app}\plugins\renamer"; Flags: ignoreversion; Check: IsPluginSelected('renamer')
-Source: "{#PayloadDir}\plugins\samandarin\Samandarin.Managed.dll"; DestDir: "{app}\plugins\samandarin"; Flags: ignoreversion; Check: IsPluginSelected('samandarin')
 Source: "{#PayloadDir}\plugins\samandarin\samandarin.spl"; DestDir: "{app}\plugins\samandarin"; Flags: ignoreversion; Check: IsPluginSelected('samandarin')
-Source: "{#PayloadDir}\plugins\samandarin\OpenSalamander.ManagedBootstrap.dll"; DestDir: "{app}\plugins\samandarin"; Flags: ignoreversion; Check: IsPluginSelected('samandarin')
-Source: "{#PayloadDir}\plugins\samandarin\SharpCompress.dll"; DestDir: "{app}\plugins\samandarin"; Flags: ignoreversion; Check: IsPluginSelected('samandarin')
-Source: "{#PayloadDir}\plugins\samandarin\Microsoft.Bcl.AsyncInterfaces.dll"; DestDir: "{app}\plugins\samandarin"; Flags: ignoreversion; Check: IsPluginSelected('samandarin')
-Source: "{#PayloadDir}\plugins\samandarin\System.Buffers.dll"; DestDir: "{app}\plugins\samandarin"; Flags: ignoreversion; Check: IsPluginSelected('samandarin')
-Source: "{#PayloadDir}\plugins\samandarin\System.Memory.dll"; DestDir: "{app}\plugins\samandarin"; Flags: ignoreversion; Check: IsPluginSelected('samandarin')
-Source: "{#PayloadDir}\plugins\samandarin\System.Numerics.Vectors.dll"; DestDir: "{app}\plugins\samandarin"; Flags: ignoreversion; Check: IsPluginSelected('samandarin')
-Source: "{#PayloadDir}\plugins\samandarin\System.Runtime.CompilerServices.Unsafe.dll"; DestDir: "{app}\plugins\samandarin"; Flags: ignoreversion; Check: IsPluginSelected('samandarin')
-Source: "{#PayloadDir}\plugins\samandarin\System.Text.Encoding.CodePages.dll"; DestDir: "{app}\plugins\samandarin"; Flags: ignoreversion; Check: IsPluginSelected('samandarin')
-Source: "{#PayloadDir}\plugins\samandarin\System.Threading.Tasks.Extensions.dll"; DestDir: "{app}\plugins\samandarin"; Flags: ignoreversion; Check: IsPluginSelected('samandarin')
 Source: "{#PayloadDir}\plugins\serviceexplorer\serviceexplorer.spl"; DestDir: "{app}\plugins\serviceexplorer"; Flags: ignoreversion; Check: IsPluginSelected('serviceexplorer')
 Source: "{#PayloadDir}\plugins\splitcbn\splitcbn.spl"; DestDir: "{app}\plugins\splitcbn"; Flags: ignoreversion; Check: IsPluginSelected('splitcbn')
 Source: "{#PayloadDir}\plugins\tar\tar.spl"; DestDir: "{app}\plugins\tar"; Flags: ignoreversion; Check: IsPluginSelected('tar')
@@ -2035,6 +2043,7 @@ Source: "{#PayloadDir}\toolbars\QuickRename.svg"; DestDir: "{app}\toolbars"; Fla
 Source: "{#PayloadDir}\toolbars\Refresh.svg"; DestDir: "{app}\toolbars"; Flags: ignoreversion
 Source: "{#PayloadDir}\toolbars\RootDirectory.svg"; DestDir: "{app}\toolbars"; Flags: ignoreversion
 Source: "{#PayloadDir}\toolbars\Salamand.svg"; DestDir: "{app}\toolbars"; Flags: ignoreversion
+Source: "{#PayloadDir}\toolbars\Salamand_small.svg"; DestDir: "{app}\toolbars"; Flags: ignoreversion
 Source: "{#PayloadDir}\toolbars\Salamander_hand.svg"; DestDir: "{app}\toolbars"; Flags: ignoreversion
 Source: "{#PayloadDir}\toolbars\Security.svg"; DestDir: "{app}\toolbars"; Flags: ignoreversion
 Source: "{#PayloadDir}\toolbars\SharedDirectories.svg"; DestDir: "{app}\toolbars"; Flags: ignoreversion
@@ -2176,6 +2185,7 @@ Source: "{#PayloadDir}\toolbars\darkmode\Refresh.svg"; DestDir: "{app}\toolbars\
 Source: "{#PayloadDir}\toolbars\darkmode\RootDirectory.svg"; DestDir: "{app}\toolbars\darkmode"; Flags: ignoreversion
 Source: "{#PayloadDir}\toolbars\darkmode\LoadSelection.svg"; DestDir: "{app}\toolbars\darkmode"; Flags: ignoreversion
 Source: "{#PayloadDir}\toolbars\darkmode\Salamand.svg"; DestDir: "{app}\toolbars\darkmode"; Flags: ignoreversion
+Source: "{#PayloadDir}\toolbars\darkmode\Salamand_small.svg"; DestDir: "{app}\toolbars\darkmode"; Flags: ignoreversion
 Source: "{#PayloadDir}\toolbars\darkmode\Salamander_hand.svg"; DestDir: "{app}\toolbars\darkmode"; Flags: ignoreversion
 Source: "{#PayloadDir}\toolbars\darkmode\SaveSelection.svg"; DestDir: "{app}\toolbars\darkmode"; Flags: ignoreversion
 Source: "{#PayloadDir}\toolbars\darkmode\Security.svg"; DestDir: "{app}\toolbars\darkmode"; Flags: ignoreversion
@@ -2428,9 +2438,6 @@ begin
   AddPluginDependency('windowsfonts', 'powershellruntime');
   AddPluginDependency('windowsscreensavers', 'powershellruntime');
 
-  { Tabule SprŽel uses the JavaScript runtime. }
-  AddPluginDependency('tabulesprzel', 'javascriptruntime');
-
   { The demo package contains one Automation extension and five runtime demos. }
   AddPluginDependency('salamatrixdemos', 'automation');
   AddPluginDependency('salamatrixdemos', 'javascriptruntime');
@@ -2626,7 +2633,6 @@ begin
   else if CompareText(PluginId, 'samefiles') = 0 then ExpectedPath := 'extensions/same-files/'
   else if CompareText(PluginId, 'windowsfonts') = 0 then ExpectedPath := 'extensions/windows-fonts/'
   else if CompareText(PluginId, 'windowsscreensavers') = 0 then ExpectedPath := 'extensions/windows-screensavers/'
-  else if CompareText(PluginId, 'tabulesprzel') = 0 then ExpectedPath := 'extensions/TabuleSprZel/'
   else if CompareText(PluginId, 'salamatrixdemos') = 0 then ExpectedPath := 'plugins/automation/scripts/Salamatrix Progress Demo/'
   else Exit;
   Count := StrToIntDef(GetIniString('InstalledPlugins', 'Count', '0', ExpandConstant('{app}\configstorage.ini')), 0);
@@ -2657,7 +2663,7 @@ begin
      (CompareText(PluginId, 'networkscanner') = 0) or
      (CompareText(PluginId, 'deliverypackage') = 0) or (CompareText(PluginId, 'folderplan') = 0) or
      (CompareText(PluginId, 'samefiles') = 0) or (CompareText(PluginId, 'windowsfonts') = 0) or
-     (CompareText(PluginId, 'windowsscreensavers') = 0) or (CompareText(PluginId, 'tabulesprzel') = 0) or
+     (CompareText(PluginId, 'windowsscreensavers') = 0) or
      (CompareText(PluginId, 'salamatrixdemos') = 0) then
   begin
     Result := GetInstalledExtensionVersion(PluginId);
@@ -3015,8 +3021,6 @@ begin
     ExpectedRoot := 'extensions\windows-fonts\'
   else if CompareText(PluginId, 'windowsscreensavers') = 0 then
     ExpectedRoot := 'extensions\windows-screensavers\'
-  else if CompareText(PluginId, 'tabulesprzel') = 0 then
-    ExpectedRoot := 'extensions\TabuleSprZel\'
   else if IsExtensionRuntimePlugin(PluginId) then
     ExpectedRoot := 'plugins\extension-runtimes\' + PluginId + '\'
   else
@@ -3896,11 +3900,11 @@ begin
   UpgradeInstall := False;
 
   AddPlugin('7zip', '7-Zip', '1.38 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('automation', 'Automation', '2.10 (x64)', 'advanced,expert');
+  AddPlugin('automation', 'Automation', '3.0 (x64)', 'advanced,expert');
   AddPlugin('checksum', 'Checksum', '2.6 (x64)', 'base,standard,advanced,expert');
   AddPlugin('dbviewer', 'Database Viewer', '1.29 (x64)', 'base,standard,advanced,expert');
   AddPlugin('demoplug', 'Demo Plugin', '2.2 (x64)', 'expert');
-  AddPlugin('diskdir', 'DiskDir', '1.1 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('diskdir', 'DiskDir', '1.2 (x64)', 'base,standard,advanced,expert');
   AddPlugin('diskmap', 'DiskMap', '1.16 (x64)', 'advanced,expert');
   AddPlugin('extensionmenubuilder', 'Extension Menu Builder', '1.1.3 (x64)', 'advanced,expert');
   AddPlugin('filecomp', 'File Comparator', '1.24 (x64)', 'base,standard,advanced,expert');
@@ -3909,14 +3913,11 @@ begin
   AddPlugin('hardwaremonitor', 'Hardware Monitor', '1.0.0 (x64)', 'advanced,expert');
   AddPlugin('eventviewer', 'Event Viewer', '1.0.0 (x64)', 'advanced,expert');
   AddPlugin('networkscanner', 'Network Scanner', '1.0.0 (x64)', 'advanced,expert');
-  AddPlugin('samefiles', 'Same Files', '1.0.0 (x64)', 'advanced,expert');
+  AddPlugin('samefiles', 'Same Files', '1.1.0 (x64)', 'advanced,expert');
   AddPlugin('jsonwebviewer', 'JSON Viewer (nodeJS)', '1.2.5 (x64)', 'advanced,expert');
   AddPlugin('sharelink', 'Share Link', '1.0.0 (x64)', 'advanced,expert');
   AddPlugin('deliverypackage', 'Delivery Package', '1.0.0 (x64)', 'advanced,expert');
   AddPlugin('folderplan', 'Folder Plan', '1.0.0 (x64)', 'advanced,expert');
-#if WebInstaller
-  AddPlugin('tabulesprzel', 'Tabule SprŽel', '1.6.0 (x64)', 'advanced,expert');
-#endif
   AddPlugin('folders', 'Folders', '0.4 (x64)', 'advanced,expert');
   AddPlugin('ftp', 'FTP Client', '1.40 (x64)', 'standard,advanced,expert');
   AddPlugin('gitworktreenavigator', 'Git Worktree Navigator', '1.0.2 (x64)', 'advanced,expert');
@@ -3937,10 +3938,10 @@ begin
   AddPlugin('regedt', 'Registry Editor', '1.19 (x64)', 'base,standard,advanced,expert');
   AddPlugin('renamer', 'Renamer', '1.18 (x64)', 'base,standard,advanced,expert');
   AddPlugin('salamatrix', 'Salamatrix Framework', '0.7.16 (x64)', 'base,standard,advanced,expert');
-  AddPlugin('salamatrixai', 'Salamatrix AI', '0.3 (x64)', 'expert');
+  AddPlugin('salamatrixai', 'Salamatrix AI', '0.4 (x64)', 'expert');
   AddPlugin('salamatrixailocalllama', 'Salamatrix AI Local LLaMA', '0.2 (x64)', 'expert');
   AddPlugin('salamatrixdemos', 'Salamatrix Demo Sample Scripts', '1.4.2 (x64)', 'expert');
-  AddPlugin('sftp', 'SFTP/SCP Client', '1.5 beta (x64)', 'advanced,expert');
+  AddPlugin('sftp', 'SFTP/SCP Client', '1.6 beta (x64)', 'advanced,expert');
   AddPlugin('powershellruntime', 'PowerShell Runtime', '0.5 (x64)', 'expert');
   AddPlugin('samandarin', 'Samandarin Update Notifier', '0.22 (x64)', 'standard,advanced,expert');
   AddPlugin('serviceexplorer', 'Service Explorer', '0.16 (x64)', 'advanced,expert');
@@ -3960,7 +3961,7 @@ begin
   AddPlugin('windowsfonts', 'Windows Fonts', '1.0.0 (x64)', 'advanced,expert');
   AddPlugin('windowsscreensavers', 'Windows Screensavers', '1.0.0 (x64)', 'advanced,expert');
   AddPlugin('wmobile', 'Windows Mobile', '1.13 (x64)', 'expert');
-  AddPlugin('zip', 'ZIP', '1.10 (x64)', 'base,standard,advanced,expert');
+  AddPlugin('zip', 'ZIP', '2.0 (x64)', 'base,standard,advanced,expert');
   PopulatePluginRemovalList;
   SelectAllPluginDependencies;
   if (SilentPluginSelection = '') and (SilentPluginConfiguration <> '') then

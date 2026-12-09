@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-05T20:15:57Z",
+  "generatedAt": "2026-12-09T01:16:15Z",
   "changelog": [
     {
-      "date": "2026-12-05",
+      "date": "2026-12-09",
       "summary": "Refresh the shipped package security capability inventory.",
       "reason": "Keep the bundled trust metadata synchronized with installer packages.",
       "ticket": "",
@@ -485,6 +485,17 @@
       }
     },
     {
+      "id": "same-files",
+      "packageType": "extension",
+      "security": {
+        "networkAccess": "no",
+        "externalProcesses": "yes",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
+        "elevation": "never"
+      }
+    },
+    {
       "id": "serviceexplorer",
       "packageType": "plugin",
       "security": {
@@ -679,6 +690,28 @@
         "externalProcesses": "no",
         "scriptExecution": "no",
         "activeWebContent": "yes",
+        "elevation": "never"
+      }
+    },
+    {
+      "id": "windows-fonts",
+      "packageType": "extension",
+      "security": {
+        "networkAccess": "no",
+        "externalProcesses": "yes",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
+        "elevation": "never"
+      }
+    },
+    {
+      "id": "windows-screensavers",
+      "packageType": "extension",
+      "security": {
+        "networkAccess": "no",
+        "externalProcesses": "yes",
+        "scriptExecution": "yes",
+        "activeWebContent": "no",
         "elevation": "never"
       }
     },

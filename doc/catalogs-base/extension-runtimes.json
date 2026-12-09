@@ -1,7 +1,7 @@
 {
   "schemaVersion": 6,
   "catalogName": "Extension Runtimes",
-  "generatedAt": "2026-12-05T20:15:57Z",
+  "generatedAt": "2026-12-09T01:16:15Z",
   "changelog": [
     {
       "date": "2026-11-14",
@@ -65,7 +65,7 @@
       "description": {
         "english": "Salamatrix AI is native provider and the sole owner of the local AI assistant workflow."
       },
-      "latestVersion": "0.3 (x64)",
+      "latestVersion": "0.4 (x64)",
       "versionScheme": "fileversion",
       "homepageUrl": "https://salamatrix.samandarin.net/",
       "downloadPageUrl": "https://github.com/KRtkovo-eu-AI/salamander-plugins/releases/download/plugin_5.0_salamatrixai_0.3_x64/plugin_5.0_salamatrixai_0.3_x64.7z",
