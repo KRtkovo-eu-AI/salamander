@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Add alphabetical ordering for managed extensions. | The Plugins and Extensions Manager sort button must order extensions as well as plug-ins. | https://github.com/KRtkovo-eu-AI/salamander/issues/979 | Grok 4.7 |
 // | 2026-12-07 | Add extension-specific configuration requests. | Plugin Manager can route its Configuration button to a package handler. | | OpenAI GPT-6 Luna Pro |
 
 /*
@@ -27,6 +29,7 @@ namespace Extensions
 #define SALAMATRIX_EXTENSIONS_VERSION_1_3 0x00010003
 #define SALAMATRIX_EXTENSIONS_VERSION_1_4 0x00010004
 #define SALAMATRIX_EXTENSIONS_VERSION_1_5 0x00010005
+#define SALAMATRIX_EXTENSIONS_VERSION_1_6 0x00010006
 
 enum ExtensionState
 {
@@ -180,8 +183,27 @@ enum ExtensionManagementAction
     ExtensionManagementInstallManifest = 1,
     ExtensionManagementRemove = 2,
     ExtensionManagementMove = 3,
-    ExtensionManagementConfigure = 4
+    ExtensionManagementConfigure = 4,
+    ExtensionManagementSortByName = 5
 };
+
+// Byte order shared with the plug-in list name sort. Equal display names fall
+// back to the extension id so the result does not depend on the previous row.
+inline int CompareExtensionDisplayOrder(
+    const char* leftName,
+    const char* leftId,
+    const char* rightName,
+    const char* rightId)
+{
+    const char* safeLeftName = leftName != NULL ? leftName : "";
+    const char* safeRightName = rightName != NULL ? rightName : "";
+    const int nameOrder = strcmp(safeLeftName, safeRightName);
+    if (nameOrder != 0)
+        return nameOrder;
+    const char* safeLeftId = leftId != NULL ? leftId : "";
+    const char* safeRightId = rightId != NULL ? rightId : "";
+    return strcmp(safeLeftId, safeRightId);
+}
 
 typedef BOOL(WINAPI* ExtensionManagementCallback)(
     void* context,
@@ -344,6 +366,14 @@ public:
     virtual BOOL WINAPI ConfigureExtension(const char* extensionId)
     {
         (void)extensionId;
+        return FALSE;
+    }
+
+    /// Appended in 1.6. Asks the package manager to order every registered
+    /// extension by display name and to persist that order. Older services
+    /// keep the previous vtable prefix and do not expose this slot.
+    virtual BOOL WINAPI SortManagedExtensions()
+    {
         return FALSE;
     }
 };
@@ -547,7 +577,7 @@ public:
 
     virtual DWORD WINAPI GetVersion() const
     {
-        return SALAMATRIX_EXTENSIONS_VERSION_1_5;
+        return SALAMATRIX_EXTENSIONS_VERSION_1_6;
     }
 
     virtual BOOL WINAPI SetRefreshCallback(
@@ -638,6 +668,12 @@ public:
             ExtensionManagementConfigure, extensionId, NULL, 0);
     }
 
+    virtual BOOL WINAPI SortManagedExtensions()
+    {
+        return RequestManagement(
+            ExtensionManagementSortByName, NULL, NULL, 0);
+    }
+
     virtual BOOL WINAPI ApplyExtensionOrder(
         const char* const* extensionIds,
         int extensionCount)
@@ -675,7 +711,7 @@ public:
 
     const char* GetApiSchema() const
     {
-        return "{\"methods\":[\"register\",\"unregister\",\"activate\",\"deactivate\",\"setDisabled\",\"setSettingsSchema\",\"getSettingsSchema\",\"list\",\"find\",\"installManifest\",\"removeManaged\",\"moveManaged\",\"configure\"],\"states\":[\"discovered\",\"activating\",\"active\",\"deactivating\",\"inactive\",\"failed\",\"waitingForRuntime\",\"waitingForDependency\",\"disabled\"]}";
+        return "{\"methods\":[\"register\",\"unregister\",\"activate\",\"deactivate\",\"setDisabled\",\"setSettingsSchema\",\"getSettingsSchema\",\"list\",\"find\",\"installManifest\",\"removeManaged\",\"moveManaged\",\"configure\",\"sortManaged\"],\"states\":[\"discovered\",\"activating\",\"active\",\"deactivating\",\"inactive\",\"failed\",\"waitingForRuntime\",\"waitingForDependency\",\"disabled\"]}";
     }
 
     virtual BOOL WINAPI RegisterExtension(

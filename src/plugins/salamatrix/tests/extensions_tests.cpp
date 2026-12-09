@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Cover alphabetical extension ordering. | The manager sort request must use the same display-name order and reach the package manager. | https://github.com/KRtkovo-eu-AI/salamander/issues/979 | Grok 4.7 |
 // | 2026-12-07 | Test custom extension configuration requests. | Plugin Manager configuration must reach only a declared handler. | | OpenAI GPT-6 Luna Pro |
 
 #include <cstdio>
@@ -367,8 +368,8 @@ void TestManagementAndOrdering()
 {
     Salamatrix::Extensions::ExtensionsService* extensions =
         new Salamatrix::Extensions::ExtensionsService();
-    Check(extensions->GetVersion() == SALAMATRIX_EXTENSIONS_VERSION_1_5,
-          "publish extension service v1.5");
+    Check(extensions->GetVersion() == SALAMATRIX_EXTENSIONS_VERSION_1_6,
+          "publish extension service v1.6");
     CallbackState owners[3];
     Salamatrix::Extensions::ExtensionDescriptor descriptor =
         MakeDescriptor("first.extension");
@@ -429,7 +430,75 @@ void TestManagementAndOrdering()
           "forward custom extension configuration");
     Check(extensions->ConfigureExtension("first.extension") == FALSE,
           "reject configuration for an extension without a handler");
+    Check(extensions->SortManagedExtensions() != FALSE &&
+              management.Action ==
+                  Salamatrix::Extensions::ExtensionManagementSortByName &&
+              management.ExtensionId.empty(),
+          "forward alphabetical extension ordering");
+    Salamatrix::Extensions::ExtensionInfo afterSort;
+    Check(extensions->GetExtensionInfo(0, &afterSort) != FALSE &&
+              strcmp(afterSort.Descriptor.Id, "third.extension") == 0,
+          "sort request leaves registry order to the package manager");
     delete extensions;
+}
+
+void TestExtensionDisplayOrder()
+{
+    struct Row
+    {
+        const char* Name;
+        const char* Id;
+    };
+    Row rows[] = {
+        {"Windows Screensavers", "windows-screensavers"},
+        {"Network Scanner", "network-scanner"},
+        {"File Lock Inspector", "file-lock-inspector"},
+        {"Same Files", "same-files"},
+        {"Hardware Monitor", "hardware-monitor"},
+        {"JSON Viewer (nodeJS)", "json-viewer-nodejs"},
+        {"Same Files", "same-files-copy"},
+    };
+    for (int index = 1; index < static_cast<int>(_countof(rows)); ++index)
+    {
+        Row value = rows[index];
+        int target = index;
+        while (target > 0 &&
+               Salamatrix::Extensions::CompareExtensionDisplayOrder(
+                   rows[target - 1].Name, rows[target - 1].Id,
+                   value.Name, value.Id) > 0)
+        {
+            rows[target] = rows[target - 1];
+            --target;
+        }
+        rows[target] = value;
+    }
+    const char* expected[] = {
+        "File Lock Inspector",
+        "Hardware Monitor",
+        "JSON Viewer (nodeJS)",
+        "Network Scanner",
+        "Same Files",
+        "Same Files",
+        "Windows Screensavers",
+    };
+    const char* expectedIds[] = {
+        "file-lock-inspector",
+        "hardware-monitor",
+        "json-viewer-nodejs",
+        "network-scanner",
+        "same-files",
+        "same-files-copy",
+        "windows-screensavers",
+    };
+    for (int index = 0; index < static_cast<int>(_countof(expected)); ++index)
+    {
+        Check(strcmp(rows[index].Name, expected[index]) == 0 &&
+                  strcmp(rows[index].Id, expectedIds[index]) == 0,
+              "extension display names sort alphabetically");
+    }
+    Check(Salamatrix::Extensions::CompareExtensionDisplayOrder(
+              NULL, "m.extension", "Alpha", "a.extension") < 0,
+          "missing display names sort before named extensions");
 }
 } // namespace
 
@@ -443,6 +512,7 @@ int main()
     TestDisabledState();
     TestSettingsSchema();
     TestManagementAndOrdering();
+    TestExtensionDisplayOrder();
     if (Failures != 0)
     {
         std::fprintf(stderr, "%d Salamatrix extension test(s) failed.\n", Failures);

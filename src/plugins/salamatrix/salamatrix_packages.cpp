@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Sort managed extensions by display name. | Alphabetical order in Plugin Manager has to include extensions and survive discovery. | https://github.com/KRtkovo-eu-AI/salamander/issues/979 | Grok 4.7 |
 // | 2026-12-08 | Read script storage with the expanded service limits. | Key lists and string values must round-trip up to the limits the service stores. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-08 | Pass Shift+Delete into the panel file operation. | Same Files delete uses the file progress dialog and the recycle setting. | | Grok 4.7 |
 // | 2026-12-07 | Preserve algorithms for reusable checksum sessions. | Session results must serialize every hash that was requested when the session was created. | | OpenAI GPT-6 Luna Pro |
@@ -5493,6 +5494,8 @@ BOOL WINAPI PackageManager::ManagementCallback(
         return manager->MoveExtension(extensionId, moveDelta);
     case Extensions::ExtensionManagementConfigure:
         return manager->QueueExtensionConfiguration(extensionId);
+    case Extensions::ExtensionManagementSortByName:
+        return manager->SortExtensionsByName();
     }
     return FALSE;
 }
@@ -5504,6 +5507,52 @@ bool PackageManager::IsRemoved(const std::string& extensionId) const
                 RemovedExtensions[index].c_str(), extensionId.c_str()) == 0)
             return true;
     return false;
+}
+
+BOOL PackageManager::SortExtensionsByName()
+{
+    if (Extensions == NULL)
+        return FALSE;
+    const int count = Extensions->GetExtensionCount();
+    if (count <= 0)
+        return TRUE;
+
+    struct SortKey
+    {
+        std::string Id;
+        std::string Name;
+    };
+    std::vector<SortKey> keys;
+    keys.reserve(static_cast<size_t>(count));
+    for (int index = 0; index < count; ++index)
+    {
+        Extensions::ExtensionInfo info;
+        if (!Extensions->GetExtensionInfo(index, &info))
+            return FALSE;
+        SortKey key;
+        key.Id = info.Descriptor.Id;
+        key.Name = info.Descriptor.Name;
+        keys.push_back(key);
+    }
+    std::stable_sort(
+        keys.begin(), keys.end(),
+        [](const SortKey& left, const SortKey& right) {
+            return Extensions::CompareExtensionDisplayOrder(
+                       left.Name.c_str(), left.Id.c_str(),
+                       right.Name.c_str(), right.Id.c_str()) < 0;
+        });
+
+    ExtensionOrder.clear();
+    ExtensionOrder.reserve(keys.size());
+    for (size_t index = 0; index < keys.size(); ++index)
+        ExtensionOrder.push_back(keys[index].Id);
+
+    UnregisterToolbarButtons();
+    ApplyUserOrder();
+    RegisterToolbarButtons();
+    if (General != NULL)
+        General->PostPluginMenuChanged();
+    return TRUE;
 }
 
 void PackageManager::ApplyUserOrder()
@@ -5543,11 +5592,15 @@ void PackageManager::ApplyUserOrder()
             return leftOrder < rightOrder;
         });
 
-    if (Extensions != NULL && !Packages.empty())
+    // Keep every saved id, including extensions that are not packages.
+    // Passing only package ids would move those packages ahead of the other
+    // rows and undo an alphabetical mix.
+    if (Extensions != NULL && !ExtensionOrder.empty())
     {
         std::vector<const char*> ids;
-        for (size_t index = 0; index < Packages.size(); ++index)
-            ids.push_back(Packages[index]->Id.c_str());
+        ids.reserve(ExtensionOrder.size());
+        for (size_t index = 0; index < ExtensionOrder.size(); ++index)
+            ids.push_back(ExtensionOrder[index].c_str());
         Extensions->ApplyExtensionOrder(
             &ids[0], static_cast<int>(ids.size()));
     }

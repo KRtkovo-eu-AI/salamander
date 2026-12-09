@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-09 | Require alphabetical ordering for extensions. | The manager sort button must order extension rows and persist that order. | https://github.com/KRtkovo-eu-AI/salamander/issues/979 | Grok 4.7 |
 # | 2026-12-09 | Check the Inno installer for the shipped runtime DLL. | The legacy setup manifest is gone, and the contract still opened it. | | Grok 4.7 |
 # | 2026-12-09 | Require uacbroker.exe in the application payload. | The host launches the broker from the application directory, and setup must install that image. | | Grok 4.7 |
 # | 2026-12-09 | Require the published Network Scanner package hash. | The stable catalog now records the released archive, and the old absence check failed the build. |  | Grok 4.7 |
@@ -1548,9 +1549,12 @@ def main() -> int:
         r'SALAMATRIX_EXTENSIONS_VERSION_1_5.*?'
         r'ExtensionFlagMenuExtension.*?ExtensionFlagViewer.*?'
         r'ExtensionFlagFileSystem.*?ExtensionFlagConfiguration.*?'
+        r'return SALAMATRIX_EXTENSIONS_VERSION_1_6.*?'
+        r'virtual BOOL WINAPI SortManagedExtensions\(\).*?'
+        r'ExtensionManagementSortByName.*?'
         r'RegisterServiceOwned\(SALAMATRIX_SERVICE_EXTENSIONS,\s*'
-        r'SALAMATRIX_EXTENSIONS_VERSION_1_5',
-        "Extensions 1.5 does not publish contribution metadata")
+        r'SALAMATRIX_EXTENSIONS_VERSION_1_6',
+        "Extensions 1.6 does not append alphabetical ordering after the 1.5 contract")
     require(
         packages,
         r'!manifest\.Commands\.empty\(\).*?ExtensionFlagMenuExtension.*?'
@@ -2375,6 +2379,33 @@ def main() -> int:
         r"case TLBHDR_TOP:.*?OnMove\(TRUE, TRUE\).*?"
         r"case TLBHDR_BOTTOM:.*?OnMove\(FALSE, TRUE\)",
         "Plugin Manager header does not expose boundary move commands")
+    require(
+        dialogs,
+        r"case TLBHDR_SORT:.*?"
+        r"if \(!Configuration\.KeepPluginsSorted\).*?"
+        r"OnSort\(\).*?"
+        r"ApplyAlphabeticalOrder\(\)",
+        "Plugin Manager sort button does not alphabetize when sorting is already on")
+    require(
+        dialogs,
+        r"void CPluginsDlg::ApplyAlphabeticalOrder\(\).*?"
+        r"Plugins\.UpdatePluginsOrder\(TRUE\).*?"
+        r"GetVersion\(\) >=\s*SALAMATRIX_EXTENSIONS_VERSION_1_6.*?"
+        r"SortManagedExtensions\(\)",
+        "Plugin Manager alphabetical order does not include extensions")
+    require(
+        packages,
+        r"case Extensions::ExtensionManagementSortByName:.*?"
+        r"return manager->SortExtensionsByName\(\).*?"
+        r"BOOL PackageManager::SortExtensionsByName\(\).*?"
+        r"CompareExtensionDisplayOrder\(.*?"
+        r"ExtensionOrder\.clear\(\).*?"
+        r"ExtensionOrder\.push_back\(keys\[index\]\.Id\).*?"
+        r"ApplyUserOrder\(\).*?"
+        r"if \(Extensions != NULL && !ExtensionOrder\.empty\(\)\).*?"
+        r"ids\.push_back\(ExtensionOrder\[index\]\.c_str\(\)\).*?"
+        r"Extensions->ApplyExtensionOrder\(",
+        "alphabetical extension order is not persisted across discovery")
     require(
         dialog_resources,
         r'IDD_PLUGINS DIALOGEX.*?CAPTION "Plugins and Extensions Manager".*?'
