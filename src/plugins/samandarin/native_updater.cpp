@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Give the package installer the updates window. | Broker consent uses that window, and a locked module still waits until exit. | | Grok 4.7 |
 // | 2026-12-02 | Capture installed packages on the UI thread for manual and scheduled checks. | Match the former C# scanner's host-thread behavior and retain every TC proxy instance. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Snapshot UI settings for periodic checks and refreshes. | Avoid host configuration calls from the native updater worker. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Keep Salamander configuration callbacks on the UI thread. | The host rejects configuration reads and writes from the updater worker. | | openrouter/openai/gpt-6-luna-pro |
@@ -600,7 +601,7 @@ void ProcessInstall(const WorkItem& work)
         }
         std::wstring status;
         std::wstring error;
-        if (!StageAndSchedulePackage(package, GetCurrentProcessId(), &gStopRequested, &status, &error))
+        if (!StageAndSchedulePackage(work.Target, package, GetCurrentProcessId(), &gStopRequested, &status, &error))
         {
             completion->Success = false;
             completion->Error = error;

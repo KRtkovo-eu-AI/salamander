@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Extract archive entries under the payload root. | The payload directory already includes the package folder, so joining it again nested every file one level too deep. | | Grok 4.7 |
 // | 2026-11-28 | Resolve the bundled 7-Zip library relative to the plugin module. | The post-exit helper runs under rundll32, not the Salamander executable. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Extract official packages through the bundled 7-Zip SDK with path and link validation. | Remove the managed SharpCompress dependency and reject unsafe archive entries. | | openrouter/openai/gpt-6-luna-pro |
 
@@ -285,7 +286,9 @@ public:
         if (askMode != NArchive::NExtract::NAskMode::kExtract) return S_OK;
         if (index >= Items.size()) return E_INVALIDARG;
         const ArchiveItem& item = Items[index];
-        const std::wstring path = CombinePath(PackageRoot, item.RelativePath);
+        // RelativePath already starts with the archive's top-level directory.
+        // PackageRoot is that directory, so join the payload root instead.
+        const std::wstring path = CombinePath(OutputRoot, item.RelativePath);
         if (!IsPathInside(path, OutputRoot)) return E_ACCESSDENIED;
         if (item.IsDirectory)
         {

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Forward broker-backed directory copy to plug-ins. | Package updates reuse one UAC tree consent instead of a second installer process. | | Grok 4.7 |
 // | 2026-12-08 | Forward panel-progress delete to the native worker. | Plug-ins keep the shell delete and can request the file progress dialog. | | Grok 4.7 |
 // | 2026-12-04 | Keep complete archive path components | Store and match names above the cached byte length | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 // | 2026-12-03 | Close an elevated read when the plug-in host goes away. | A broker session must not outlive the plug-in that asked for it. | | Grok 4.7 |
@@ -3724,6 +3725,13 @@ void CSalamanderGeneral::DeletePathsWithPanelProgress(const wchar_t* const* path
 {
     CALL_STACK_MESSAGE1("CSalamanderGeneral::DeletePathsWithPanelProgress()");
     SalDeletePaths(paths, pathCount, FALSE, result, TRUE, invertRecycleBin);
+}
+
+DWORD CSalamanderGeneral::CopyDirectoryTreeElevated(HWND owner, const wchar_t* sourceDirectory,
+                                                   const wchar_t* targetDirectory)
+{
+    CALL_STACK_MESSAGE1("CSalamanderGeneral::CopyDirectoryTreeElevated()");
+    return SalCopyDirectoryTreeElevated(owner, sourceDirectory, targetDirectory);
 }
 
 void CSalamanderGeneral::RenamePath(const wchar_t* path, const wchar_t* newName,

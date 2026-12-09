@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Append a broker-backed directory copy for plug-ins. | The update notifier can replace a protected package with one consent. | | Grok 4.7 |
 // | 2026-12-08 | Append panel-progress delete for plug-ins. | Extensions can wait for the file-operation dialog without moving older slots. | | Grok 4.7 |
 // | 2026-12-04 | Give the provider main-thread bridge a private message id. | WM_APP+421 is already Explorer-sort completion inside Salamander. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Append per-session progress status visibility. | Extensions can hide transfer-only text while the existing progress API keeps its behavior. | | openrouter/openai/gpt-6-luna-pro |
@@ -3983,6 +3984,14 @@ public:
     virtual void WINAPI DeletePathsWithPanelProgress(const wchar_t* const* paths, int pathCount,
                                                      BOOL invertRecycleBin,
                                                      CSalamanderPathOperationResult* result) = 0;
+
+    // Copies the contents of an existing source directory into an existing
+    // target directory through the UAC broker. One consent covers the tree.
+    // Returns a Win32 error. ERROR_SUCCESS means every file was copied.
+    // ERROR_SHARING_VIOLATION means at least one destination stayed locked.
+    // Appended so older plug-ins keep the preceding vtable slots.
+    virtual DWORD WINAPI CopyDirectoryTreeElevated(HWND owner, const wchar_t* sourceDirectory,
+                                                   const wchar_t* targetDirectory) = 0;
 };
 
 #ifdef _MSC_VER

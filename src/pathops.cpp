@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Copy a package directory through one broker tree consent. | A protected extension or plugin update should not ask again for every file. | | Grok 4.7 |
 // | 2026-12-08 | Enumerate delete directories without the handle monitor. | FindFirstFileExW is not a monitored call, so the debug build can compile. | | Grok 4.7 |
 // | 2026-12-08 | Delete explicit paths through the file progress dialog. | Panel delete waits for the native worker and honors Shift+Delete. | | Grok 4.7 |
 // | 2026-12-02 | Open Tree View file commands from the node menu. | Copy, move, delete, rename, a new folder, and properties use the selected path. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -22,9 +23,12 @@
 #include "operationrecycle.h"
 #include "salamand.h"
 #include "shellib.h"
+#include "uacbroker/uacoperations.h"
 
 #include <shlobj.h>
 
+#include <algorithm>
+#include <new>
 #include <vector>
 
 namespace
@@ -1180,6 +1184,154 @@ void SalCreateDirectoryPath(const wchar_t* path, CSalamanderPathOperationResult*
     ClearResult(result, SAL_PATHOP_OK);
     if (result != NULL)
         result->Accepted = 1;
+}
+
+namespace
+{
+struct ElevatedTreeItem
+{
+    std::wstring Source;
+    std::wstring Relative;
+    bool Directory;
+    ULONGLONG Size;
+};
+
+bool IsElevatedDotEntry(const wchar_t* name)
+{
+    return name[0] == L'.' && (name[1] == 0 || (name[1] == L'.' && name[2] == 0));
+}
+
+DWORD CollectElevatedTree(const std::wstring& root, const std::wstring& relative,
+                          std::vector<ElevatedTreeItem>& items)
+{
+    const std::wstring directory = relative.empty() ? root : root + L"\\" + relative;
+    const std::wstring pattern = SalPathAddExtendedPrefixW((directory + L"\\*").c_str());
+    WIN32_FIND_DATAW found;
+    HANDLE search = FindFirstFileExW(pattern.c_str(), FindExInfoBasic, &found, FindExSearchNameMatch,
+                                     NULL, FIND_FIRST_EX_LARGE_FETCH);
+    if (search == INVALID_HANDLE_VALUE && GetLastError() == ERROR_INVALID_PARAMETER)
+        search = FindFirstFileExW(pattern.c_str(), FindExInfoStandard, &found, FindExSearchNameMatch, NULL, 0);
+    if (search == INVALID_HANDLE_VALUE)
+    {
+        const DWORD error = GetLastError();
+        return error == ERROR_FILE_NOT_FOUND || error == ERROR_NO_MORE_FILES ? ERROR_SUCCESS : error;
+    }
+    DWORD error = ERROR_SUCCESS;
+    do
+    {
+        if (IsElevatedDotEntry(found.cFileName)) continue;
+        if ((found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+        {
+            error = ERROR_INVALID_PARAMETER;
+            break;
+        }
+        ElevatedTreeItem item;
+        item.Source = directory + L"\\" + found.cFileName;
+        item.Relative = relative.empty() ? found.cFileName : relative + L"\\" + found.cFileName;
+        item.Directory = (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        item.Size = item.Directory ? 0
+                                   : (static_cast<ULONGLONG>(found.nFileSizeHigh) << 32) | found.nFileSizeLow;
+        items.push_back(item);
+        if (item.Directory)
+            error = CollectElevatedTree(root, item.Relative, items);
+    } while (error == ERROR_SUCCESS && FindNextFileW(search, &found));
+    if (error == ERROR_SUCCESS)
+    {
+        const DWORD nextError = GetLastError();
+        if (nextError != ERROR_NO_MORE_FILES && nextError != ERROR_SUCCESS)
+            error = nextError;
+    }
+    FindClose(search);
+    return error;
+}
+
+DWORD ExecuteElevatedTreeEntry(HWND owner, Uac::PreparedTransfer& request, Uac::TransferJobSession& session)
+{
+    if (!session.IsOpen() || !request.IsInJob(session)) return ERROR_NOT_SUPPORTED;
+    const Uac::Result result = request.Execute(owner, nullptr, &session);
+    if (result.unknown) return ERROR_GEN_FAILURE;
+    return result.error;
+}
+}
+
+DWORD SalCopyDirectoryTreeElevated(HWND owner, const wchar_t* sourceDirectory, const wchar_t* targetDirectory)
+{
+    if (sourceDirectory == nullptr || sourceDirectory[0] == 0 ||
+        targetDirectory == nullptr || targetDirectory[0] == 0)
+        return ERROR_INVALID_PARAMETER;
+    if (owner == nullptr && MainWindow != nullptr) owner = MainWindow->HWindow;
+    try
+    {
+        const std::wstring source = sourceDirectory;
+        const std::wstring target = targetDirectory;
+        const std::wstring sourceExtended = SalPathAddExtendedPrefixW(source.c_str());
+        const std::wstring targetExtended = SalPathAddExtendedPrefixW(target.c_str());
+        const DWORD sourceAttributes = GetFileAttributesW(sourceExtended.c_str());
+        const DWORD targetAttributes = GetFileAttributesW(targetExtended.c_str());
+        if (sourceAttributes == INVALID_FILE_ATTRIBUTES ||
+            (sourceAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0 ||
+            (sourceAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 ||
+            targetAttributes == INVALID_FILE_ATTRIBUTES ||
+            (targetAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0 ||
+            (targetAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+            return ERROR_PATH_NOT_FOUND;
+
+        std::vector<ElevatedTreeItem> items;
+        const DWORD collected = CollectElevatedTree(source, L"", items);
+        if (collected != ERROR_SUCCESS) return collected;
+
+        Uac::PreparedTransfer merge;
+        if (!merge.PrepareTreeMerge(source, target)) return ERROR_ACCESS_DENIED;
+        Uac::TransferJobSession session;
+        const Uac::Result opened = merge.Execute(owner, nullptr, &session);
+        if (opened.unknown) return ERROR_GEN_FAILURE;
+        if (opened.error != ERROR_SUCCESS || !session.IsOpen())
+            return opened.error != ERROR_SUCCESS ? opened.error : ERROR_ACCESS_DENIED;
+
+        std::sort(items.begin(), items.end(), [](const ElevatedTreeItem& left, const ElevatedTreeItem& right)
+                  {
+                      if (left.Directory != right.Directory) return left.Directory;
+                      return left.Relative.size() < right.Relative.size();
+                  });
+        DWORD sharingViolation = ERROR_SUCCESS;
+        for (const ElevatedTreeItem& item : items)
+        {
+            const std::wstring destination = target + L"\\" + item.Relative;
+            const DWORD attributes = GetFileAttributesW(SalPathAddExtendedPrefixW(destination.c_str()).c_str());
+            const bool exists = attributes != INVALID_FILE_ATTRIBUTES;
+            if (exists && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) return ERROR_INVALID_PARAMETER;
+            if (item.Directory)
+            {
+                if (exists && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) continue;
+                if (exists) return ERROR_ALREADY_EXISTS;
+                Uac::PreparedTransfer request;
+                if (!request.Prepare(item.Source, destination, 0, Uac::Operation::CopyDirectoryEntry))
+                    return ERROR_ACCESS_DENIED;
+                const DWORD error = ExecuteElevatedTreeEntry(owner, request, session);
+                if (error == ERROR_ALREADY_EXISTS || error == ERROR_FILE_EXISTS) continue;
+                if (error != ERROR_SUCCESS) return error;
+                continue;
+            }
+            if (exists && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) return ERROR_ALREADY_EXISTS;
+            Uac::PreparedTransfer request;
+            const bool prepared = exists
+                                      ? request.PrepareOverwrite(item.Source, destination, item.Size)
+                                      : request.Prepare(item.Source, destination, item.Size, Uac::Operation::Copy);
+            if (!prepared) return ERROR_ACCESS_DENIED;
+            const DWORD error = ExecuteElevatedTreeEntry(owner, request, session);
+            if (error == ERROR_SHARING_VIOLATION)
+            {
+                sharingViolation = error;
+                continue;
+            }
+            if (error != ERROR_SUCCESS) return error;
+        }
+        return sharingViolation;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return ERROR_NOT_ENOUGH_MEMORY;
+    }
 }
 
 BOOL SalTryTreeViewFileCommand(UINT command)
