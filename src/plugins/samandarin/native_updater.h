@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Queue newsletter annotation downloads on the updater worker. | Help reads the cached title without opening its own connection. | | Grok 4.7 |
 // | 2026-12-02 | Route automatic checks through the UI thread for installed-package snapshots. | Preserve host enumeration and one-row-per-proxy behavior without worker-thread host calls. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Carry settings from the UI thread through native check completion. | Salamander configuration callbacks are main-thread-only. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-01 | Carry the caller's result-dialog policy through asynchronous checks. | Configuration checks update stored release state without opening success dialogs. | | openrouter/openai/gpt-6-luna-pro |
@@ -78,4 +79,5 @@ void NativeUpdater_RequestCatalogIcons(HWND target, const std::vector<PluginUpda
 void NativeUpdater_CancelCatalogIcons(HWND target);
 void NativeUpdater_QueueInstallPlan(HWND target, std::vector<PluginUpdateRow> packages,
                                     std::vector<std::wstring> webUrls);
+void NativeUpdater_QueueNewsletterFetch();
 }

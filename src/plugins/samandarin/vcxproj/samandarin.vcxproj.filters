@@ -1,5 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <!-- | Date | Summary | Reason | Ticket | Model |
+     | 2026-12-10 | Show the newsletter reader beside the other native updater sources. | Keep the annotation download with the update notifier project. | | Grok 4.7 |
      | 2026-12-02 | Organize the package-policy helper with native catalog headers. | Keep package kind and proxy matching rules discoverable in the project. | | openrouter/openai/gpt-6-luna-pro |
      | 2026-11-28 | Organize the native image-list renderer in the C++ project. | Keep the icon decoder visible with the rest of the updater code. | | openrouter/openai/gpt-6-luna-pro |
      | 2026-11-28 | Organize native updater sources in the Samandarin project. | Keep the C++ project view aligned with its new files. | | openrouter/openai/gpt-6-luna-pro | -->
@@ -38,6 +39,9 @@
       <Filter>cpp</Filter>
     </ClCompile>
     <ClCompile Include="..\native_json.cpp">
+      <Filter>cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\native_newsletter.cpp">
       <Filter>cpp</Filter>
     </ClCompile>
     <ClCompile Include="..\native_icons.cpp">
@@ -88,6 +92,12 @@
       <Filter>h</Filter>
     </ClInclude>
     <ClInclude Include="..\native_json.h">
+      <Filter>h</Filter>
+    </ClInclude>
+    <ClInclude Include="..\native_newsletter.h">
+      <Filter>h</Filter>
+    </ClInclude>
+    <ClInclude Include="..\native_newsletter_policy.h">
       <Filter>h</Filter>
     </ClInclude>
     <ClInclude Include="..\native_icons.h">
