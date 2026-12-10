@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Verify live native folder copies into protected targets. | Record approved clipboard and drag batches, scope and refusal outcomes. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record the live native-copy prompt from the paired protected build. | Distinguish the observed UAC prompt and empty target from a verified protected write. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record the first native protected folder-copy implementation. | Document the shared F5 session, test results and remaining acceptance. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Consolidate protected-transfer status and acceptance cases. | Track each observed symptom, evidence level and remaining fix separately. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -694,13 +695,13 @@ Přehled platí pro místní větev `fix/uac-protected-folder-copy` nad vývojov
 | **F5 v 0.17, běžný zdroj → chráněný cíl, chyba 5 po souhlasu.** | Cílová složka vznikla, otevření souboru selhalo. Chybí důkaz, zda selhala příprava identit, členství položky ve schváleném rozsahu nebo samotné privilegované otevření. | Kandidát 0.18 v ověřeném stromu napojuje privilegovaná otevření na `DoCopyFile`. Sestavení a neinteraktivní testy prošly. Ověřit celý zápis do nového cíle s odpovídajícím hostem a brokerem. |
 | **F5 v 0.17, více složek bez štítu.** | Vydání omezovalo náhled chráněné stromové kopie na jednu složku. Dávka dvou složek byla zrušena v dialogu. | Větvi 0.18 přibyl manifest vybraných dvojic v jedné relaci. Testovací transport ověřil dva kořeny včetně odmítnutí třetího. Ověřit skutečnou výzvu a dokončení jedné i více složek. Podporovaný režim používá vybrané sourozenecké složky, existující cíl a výchozí volby. |
 | **Původní F5 z Koše.** | Uživatelská chyba 5 bez štítu. Přesné cesty a ACL chybí, příčina je otevřená. | Případ vyhodnotit samostatně, pokud budou dostupné anonymizované vlastnosti zdroje, cíle a fáze selhání. Srovnávací zkoušky dělat na oddělených datech. |
-| **Nativní Ctrl+C → Ctrl+V.** | Běžný cíl prošel. U chráněného cíle selhalo vytvoření složky chybou 5 bez nabídky souhlasu. `DropCopyMove` a `BuildScriptMain2` nepřebírají stromový plán a relaci F5. | Kandidát 0.18 sdílí přípravu přesných dvojic a živé relace s F5 pro jednu i více podporovaných složek. Sestavení a cílené kontroly stromu prošly. Čeká běhové ověření se systémovým souhlasem a odpovídajícím brokerem. |
+| **Nativní Ctrl+C → Ctrl+V.** | Běžný cíl prošel. Původní přenosný build selhal při vytvoření složky v chráněném cíli chybou 5 bez nabídky souhlasu. Opravený build 089b0e502 zkopíroval jednu i dvě vybrané složky, vždy po jedné výzvě Windows. | Nativní vložení sdílí přípravu přesných dvojic a živé relace s F5. Běhová zkouška níže ověřuje i odmítnutí souhlasu, nezahrnutí sourozence a kontrolu dat. |
 | **Systémové Ctrl+C → Ctrl+V.** | Virtuální složka z testovacího ZIPu bez `CF_HDROP` prošla systémovou cestou do běžného cíle i do chráněného cíle po ručním potvrzení. V chráněném cíli souhlasí všech 2 200 SHA-256. | Systémové potvrzení a přenos zajišťuje Windows Shell. Výsledek platí pro adresář otevřený v panelu. |
 | **Systémové kontextové vložení a obsluha zkratky.** | Kontextové vložení do označené podsložky nebylo ověřeno. Při jednom dřívějším Ctrl+V se žádná operace neprojevila. | Ověřit výslednou cestu v kontextovém vložení, protože systémová větev používá `GetPath()`. Při opakování Ctrl+V bez reakce zaznamenat fokus, doručení zkratky a výsledek příkazu paste. |
 | **F6, soubory a složky na stejném svazku.** | Na běžném cíli prošel jeden soubor, složka i smíšená dávka. Dispatcher ověřil 64 souborů a 64 složek ve dvou samostatných relacích. Seskupení podle typu a rodičů nevyjadřuje přesný smíšený výběr. | Svázat vybrané dvojice a typy přesunu v jedné relaci a pokrýt ověřené identity obou rodičů. Zachovat nativní přejmenování. Ověřit počet systémových výzev u jednoho objektu, velké homogenní i smíšené dávky. |
 | **F6, chráněný zdroj nebo rekurzivní přesun.** | F6 pro složku z nedostupného chráněného výpisu končí v současném kódu chybou 50. Přesun přes kopii při sloučení nebo mezi svazky nemá pro celý strom ověřenou relaci. | Doplnit ověřený zdroj, vytvoření cíle a privilegovaná otevření. Odstranit jen odpovídající zdroj po potvrzeném dokončení cíle. Zkoušky pokryjí různé svazky, odmítnutí, Skip a Cancel. |
 | **Nativní Ctrl+X → Ctrl+V.** | Neprázdná složka se přesunula do běžného cíle. Chráněný cíl a dávka zatím nemají běhové ověření. | Sdílet rozsah s F6. Vyprázdnit původní schránku až po přijetí operace a ověření, že její obsah mezitím nikdo nezměnil. Ověřit odmítnutí a stav zdroje, cíle i schránky. |
-| **Přetažení.** | Přesun neprázdné složky mezi panely do běžného cíle prošel po úpravě prodlevy v testovacím profilu. Kopie, chráněný cíl a přenosy vůči Průzkumníku zůstávají neověřené. | Nativní Copy už v podporovaném režimu sdílí přípravu s F5. Pro Move zbývá napojení na F6. Zopakovat obě operace mezi panely a vůči Průzkumníku oběma směry. Zaznamenat, kdo operaci provedl a jaký efekt byl skutečně použit. |
+| **Přetažení.** | Přesun neprázdné složky mezi panely do běžného cíle prošel v testovacím profilu s vypnutou prodlevou. Opravený build ověřil Copy Here pro jednu i dvě složky do chráněného cíle po jediné výzvě. | Nativní Copy používá stejnou přípravu jako F5. Pro chráněný Move zbývá napojení na F6. Přenosy vůči Průzkumníku jsou samostatné scénáře. |
 
 U chráněných zkoušek má jedna schválená relace pokrýt přesný výběr. Samandarin má vyvolat nejvýše jednu výzvu Windows, pokud operace potřebuje zvýšení oprávnění. V testech ověřit obsah a SHA-256, stav zdroje i nevybraného sourozence a chování při odmítnutí, zrušení a ztrátě relace. Jediná pozorovaná výzva u jedné složky ze ZIPu nevypovídá o počtu výzev u více vybraných kořenů. Dříve zablokovaná zkouška přepisu v elevované relaci zůstává neověřená.
 
@@ -790,13 +791,28 @@ U chráněných zkoušek má jedna schválená relace pokrýt přesný výběr. 
 - **Sestavení.** MSBuild dokončil kompilaci a linkování hosta i brokera v Release x64 s protokolem 56. Izolovaný výstup je v C:\Samandarin\builds\uac-native-protected-copy-6e63a580\salamander\Release_x64. Host SHA-256 3932F5D5773C0F2435DB1336230D2357FF39706EACD8AA6DD7B5423498D9AE4A, broker SHA-256 65BAB18FD78E1201B0322001499E8160C9CC292F9EA8BDC96D9ABF4E198DFA1D.
 - **Statické kontroly.** Prošlo 32 kontrol kopírovací cesty, kontrakt OLE schránky a 30 kontrol přechodů Branch View. Zdrojová regrese kontroluje použití jedné společné relace před průchodem vybranými stromy a zastavení nativního plánování při chybě otevření relace.
 - **Neinteraktivní provedení.** Test identity cíle prošel 538 kontrolami v Debug i Release. Integrační kontroly jádra prošly 98 kontrolami v každé ze tří konfigurací kódové stránky v Debug i Release. Nové případy dispatcheru prošly v obou konfiguracích. Ověřují jednoho schváleného člena, vytvoření kořene, zápis a opětovné otevření nativními handly a odmítnutí nevybraného sourozence. Stávající případy více kořenů také prošly. V každé konfiguraci celého dispatcheru vyšlo 90 kontrol úspěšně a jedna selhala při F6 s nesprávným ID cíle. Stejné selhání se reprodukovalo v Debug i Release na nezměněném základu 3190c1070 v oddělené kopii.
-- **Čeká běhové ověření.** Na odpovídajícím páru hosta a brokera ověřit nativní Ctrl+V a přetažení s Copy do prázdného chráněného cíle, jednu i více složek, počet skutečných výzev, odmítnutí, SHA-256 a stav nevybraného sourozence. Testy výše nepoužívaly systémové UAC. Zablokovaná zkouška přepisu nebyla opakována.
+- **Běhové ověření.** Následující záznam pokrývá nativní Ctrl+V a přetažení s Copy do prázdného chráněného cíle, jeden a dva vybrané kořeny, počet výzev, odmítnutí, SHA-256 a stav nevybraného sourozence. Dříve zablokovaná zkouška přepisu nebyla opakována.
 
 
 #### Computer Use — chráněný build 089b0e502
 
 - **Prostředí.** Ověřený Release x64 host a broker s protokolem 56 byly po ručním potvrzení uživatelem zkopírovány do nové testovací podsložky C:\Program Files\Samandarin-UacLab\NativeCopy-089b0e502-372aac. Oba SHA-256 souhlasily se sestavením. Vlastníkem testovacího adresáře i obou binárek byla skupina Administrators. Host použil samostatnou souborovou konfiguraci. V každém z pěti nových dočasných cílů byl předem odepřen pokus běžného účtu o vytvoření souboru.
-- **První Ctrl+V, jedna složka.** Po Ctrl+C na A-copy a Ctrl+V do 01-paste-one se objevil systémový proces výzvy ke zvýšení oprávnění. Výzva skončila bez doloženého souhlasu. Prázdný cíl zůstal bez souborů a SHA-256 všech 54 zdrojových souborů souhlasily s výchozím manifestem. Z tohoto pokusu plyne aktivace systémové výzvy a zastavení bez zápisu, zatímco dokončení kopie po potvrzení čeká na další běh.
+- **První Ctrl+V, jedna složka.** Po Ctrl+C na A-copy a Ctrl+V do 01-paste-one se objevil systémový proces výzvy ke zvýšení oprávnění. Výzva skončila bez doloženého souhlasu. Prázdný cíl zůstal bez souborů a SHA-256 všech 54 zdrojových souborů souhlasily s výchozím manifestem. Z tohoto pokusu plyne aktivace systémové výzvy a zastavení bez zápisu. Dokončené kopie z navazujícího běhu jsou uvedeny níže.
+
+
+##### Dokončené zkoušky ve stejném buildu
+
+Každá operace měla nový prázdný chráněný cíl v C:\Samandarin\builds\uac-native-protected-live-089b0e502-372aac\destinations. Oba zdrojové kořeny byly běžně čitelné. Uživatel obsloužil systémové výzvy ručně a potvrdil jejich počet. Computer Use vybral přesné zdrojové složky a spustil operace v panelech Samandarinu.
+
+| Varianta | Složky v cíli | Výzvy Windows | Ověřené soubory v cíli |
+| --- | --- | --- | --- |
+| Ctrl+C → Ctrl+V, jedna složka (01-paste-one) | A-copy | 1, schváleno | 18 |
+| Ctrl+C → Ctrl+V, dvě složky (02-paste-many) | A-copy, B-copy | 1, schváleno pro dávku | 36 |
+| Přetažení, Copy Here, dvě složky (03-drag-many) | A-copy, B-copy | 1, schváleno pro dávku | 36 |
+| Ctrl+C → Ctrl+V, odmítnutí dávky (04-decline) | Prázdný cíl | 1, odmítnuto, bez další výzvy | 0 |
+| Přetažení, Copy Here, jedna složka (05-drag-one) | B-copy | 1, schváleno | 18 |
+
+Neinteraktivní kontrola výsledků potvrdila shodu relativních cest a SHA-256 všech 108 cílových souborů včetně vnořených souborů s Unicode názvy. Nevybraný Z-unselected nevznikl v žádném cíli a všech 54 původních zdrojových souborů zůstalo se shodnými otisky. Testovací instance a okna Průzkumníku byla zavřena. F5, chráněné zdroje, Ctrl+X, F6, přesun přetažením a přepis zůstávají mimo rozsah tohoto běhu.
 
 
 ## Potvrzení chráněného F3 — issue #900, 2. prosince 2026
