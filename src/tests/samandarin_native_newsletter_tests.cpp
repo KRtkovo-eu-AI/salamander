@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Keep the surrogate-pair title check inside the 128-character limit. | The Win32 test placed the pair after the limit and expected it to remain. | | Grok 4.7 |
 // | 2026-12-10 | Check newsletter validity, language fallback and https links. | The Help item must follow the annotation window and the active language. | | Grok 4.7 |
 
 #include "../plugins/samandarin/native_newsletter_policy.h"
@@ -127,12 +128,12 @@ int main()
           "title truncation does not keep a surrogate pair past the limit");
     if (sizeof(wchar_t) == 2)
     {
-        std::wstring pair(159, L'A');
+        std::wstring pair(127, L'A');
         pair.push_back(static_cast<wchar_t>(0xD83D));
         pair.push_back(static_cast<wchar_t>(0xDE00));
         const std::wstring kept = SanitizeNewsletterTitle(pair);
-        Check(kept.size() == 161 && SamandarinNative::IsUtf16HighSurrogate(kept[159]) &&
-                  SamandarinNative::IsUtf16LowSurrogate(kept[160]),
+        Check(kept.size() == 129 && SamandarinNative::IsUtf16HighSurrogate(kept[127]) &&
+                  SamandarinNative::IsUtf16LowSurrogate(kept[128]),
               "a surrogate pair inside the title limit stays together");
         std::wstring broken = L"A";
         broken.push_back(static_cast<wchar_t>(0xD83D));
