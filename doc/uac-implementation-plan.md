@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Verify both clipboard progress dialogs in the UI. | Distinguish native HDROP handling from the Windows Shell paste route. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record isolated GUI transfer and sharing-violation checks. | Separate observed F6, clipboard and drag behavior from untested elevated consent. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record move and alternate-entry verification after F5. | Track transfer-job reuse, native clipboard/drop routing, and remaining UAC coverage. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record verified F5 batch transport and native handle integration. | Describe the implemented selection, build evidence and remaining Windows acceptance. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -728,6 +729,13 @@
 - **Schránka.** Ctrl+C a Ctrl+V mezi panely přidalo kopii neprázdné složky a zachovalo zdroj. Ctrl+X a Ctrl+V přesunulo jinou neprázdnou složku. Obě operace proběhly bez výzev po jednotlivých položkách.
 - **Drag-and-drop.** Krátké automatizované gesto se při výchozí prodlevě 500 ms neprovedlo. Po vypnutí prodlevy pouze v přenosném testovacím profilu se přetažením úspěšně přesunula neprázdná složka mezi panely. Kopírovací varianta tažení zůstává otevřená.
 - **Kontrola dat.** U všech 30 původních testovacích souborů odpovídaly očekávanému výsledku SHA-256 a přítomnost na zdroji i cíli. Nevybraný sourozenec zůstal ve zdroji. Testy zatím neověřily počet systémových výzev UAC, chráněný cíl, jiný zapisovatelný svazek ani přenos vůči Průzkumníku. Dříve zablokovaný elevovaný přepis nebyl opakován.
+
+
+#### Nativní a systémový průběh při Ctrl+C a Ctrl+V
+
+- **Nativní dialog.** V přenosném Samandarinu 0.18 Release x64 ze stejného buildu zkopírovalo Ctrl+C a Ctrl+V mezi diskovými panely složku s 2 200 soubory. Computer Use zachytil dialog `Copy - Storage-aware` se samostatnými indikátory souboru a celku a s tlačítky Pause a Cancel.
+- **Systémový dialog z panelu Samandarinu.** Ctrl+C na složce uvnitř testovacího ZIPu v Průzkumníku poskytlo ve schránce `Shell IDList Array`, `FileGroupDescriptorW` a `FileContents` bez `CF_HDROP`. To odpovídá předání příkazu `paste` do Windows Shellu v `ClipboardPaste`. První stisk Ctrl+V v Samandarinu nevedl k pozorované operaci a příčina nebyla určena. Paket následně prošel příkazem `Edit → Paste` i samostatnou zkouškou Ctrl+V s focusem v seznamu jiného prázdného cíle. Computer Use zachytil systémový dialog Windows `10% complete` s textem `Copying 2 201 items from VirtualShellSource.zip to shortcut-target`. Průzkumník zobrazil stejný typ dialogu i při nezávislém kontrolním vložení.
+- **Kontrola dat.** Všechny čtyři dokončené kopie měly po 2 200 souborech a jejich SHA-256 odpovídaly zdrojovým datům. Systémový dialog počítal navíc samotnou složku. Testy proběhly v `C:\Samandarin\builds\uac-018-ui-transfers-ca791a83\paste-dialogs` na běžném zapisovatelném cíli, bez UAC. Chování chráněného cíle zůstává samostatnou akceptační zkouškou.
 
 
 ## Potvrzení chráněného F3 — issue #900, 2. prosince 2026
