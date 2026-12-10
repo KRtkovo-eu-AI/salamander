@@ -35,7 +35,12 @@ def controller_contract():
     dialog = controller.index('CCopyMoveMoreDialog dialog(')
     parser = controller.index('const bool parsedProtectedDefault =')
     assert controller[dialog:parser].count('if (!validateDiskTarget())') >= 2
-    assert 'if (localTransfer && filesOnly && target->ProtectedListing &&' in controller[:dialog]
+    assert 'if (((localTransfer && filesOnly) || copyTree) && target->ProtectedListing &&' in controller[:dialog]
+    assert 'target->ProtectedListing->IsOpen() && target->ProtectedListing->Contains(targetRoot)' in controller[:dialog]
+    assert 'target->ProtectedListing->CaptureTransferTarget(targetRoot, captured) == ERROR_SUCCESS' in controller[:dialog]
+    assert 'captured.directory == targetRoot' in controller[:dialog]
+    assert 'ProtectedListing->PrepareTransferSource(treeSource, f->Attr,' in controller[:dialog]
+    assert 'Uac::Operation::CopyDirectoryEntry, *listedTreeSource)' in controller[:dialog]
     parsed = controller.index('if ((IsBranchView() || protectedTransferSource) && pathType != PATH_TYPE_WINDOWS)')
     assert 'if (!validateDiskTarget())' in controller[parser:parsed]
     late = controller.index('if (!validateDiskTarget()) cancel = TRUE;')
@@ -43,10 +48,10 @@ def controller_contract():
     classify = controller.index('const bool useDefaultDiskTarget =')
     normalize = controller.index('if (!IsPluginFSPath(path)')
     recheck = controller[classify:normalize]
-    for required in ('(type == atCopy || type == atMove) && useDefaultDiskTarget && shieldedTransferTarget',
+    for required in ('(useDefaultDiskTarget || listedEditedTarget) && shieldedTransferTarget',
                      'diskTarget.IsCurrent(MainWindow)', 'target->ProtectedListing->IsOpen()',
-                     'target->ProtectedListing->Contains(targetRoot)',
-                     'target->ProtectedListing->CaptureTransferTarget(targetRoot, current) == ERROR_SUCCESS',
+                     'target->ProtectedListing->Contains(reviewedRoot)',
+                     'target->ProtectedListing->CaptureTransferTarget(reviewedRoot, current) == ERROR_SUCCESS',
                      'current.directory == listedTransferTarget->directory',
                      'current.volume == listedTransferTarget->volume',
                      'current.relative == listedTransferTarget->relative',
@@ -54,6 +59,8 @@ def controller_contract():
                      'std::memcmp(current.identity.id, listedTransferTarget->identity.id',
                      'shieldedTransferTarget->serial == current.identity.serial',
                      'std::memcmp(shieldedTransferTarget->id, current.identity.id',
+                     'if (copyTree && (useDefaultDiskTarget || listedEditedTarget))',
+                     'shieldedTransferTarget.reset()',
                      'listedTransferTarget.reset()'):
         assert required in recheck, required
     preflight = controller.index('!diskTarget.MatchesParsedDefault(')

@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Validate ordinary source directory attributes for scoped copies. | Preserve basic flags without allowing links or special storage. | | GPT-6 |
 | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-12-02 | Clarify the protected copy security comment. | Describe the current access policy without a pilot label. | | GPT-6 |
 | 2026-11-15 | Clarify protected copy stream validation. | Document bounded inventory and verified stage writes. | #731 | GPT-6 |
@@ -108,6 +109,15 @@ inline DWORD ReadPlainMetadata(HANDLE file, FILE_BASIC_INFO& basic, bool directo
     if (directory ? basic.FileAttributes != FILE_ATTRIBUTE_DIRECTORY : !validFile)
         return ERROR_NOT_SUPPORTED;
     return CheckPlainStreamsAndEa(file, directory, policy, checkEa);
+}
+
+// Directory-entry copies preserve basic flags without admitting reparse points,
+// compression, encryption, or alternate data streams to this operation.
+inline DWORD ReadCopyDirectoryMetadata(HANDLE file, FILE_BASIC_INFO& basic)
+{
+    if (!GetFileInformationByHandleEx(file, FileBasicInfo, &basic, sizeof(basic))) return GetLastError();
+    if (!Uac::IsNativeCopyDirectory(basic.FileAttributes)) return ERROR_NOT_SUPPORTED;
+    return CheckPlainStreamsAndEa(file, true, StreamPolicy::RequireDefault, true);
 }
 
 inline bool SameBasicMetadata(const FILE_BASIC_INFO& first, const FILE_BASIC_INFO& second)

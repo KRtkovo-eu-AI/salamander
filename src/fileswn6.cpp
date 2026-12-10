@@ -5,6 +5,7 @@
 // | 2026-12-02 | Return whether DropCopyMove started, was cancelled, or failed. | Explicit path copy and move can report a result before the worker finishes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-08 | Stop execution and editing of entries from a listing-only archive. | Require a future authorized extraction path. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Reuse the confirmed tree scope throughout F5 planning. | Keep protected source and target entries within one authenticated job. | | GPT-6 (Codex) |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Keep size scan cancellation available during broker progress. | Preserve normal wait-window behavior for large protected trees. | #731 | GPT-6 |
 // | 2026-11-15 | Check large protected size totals before merging. | Preserve the original worker's signed counters without overflow. | #731 | GPT-6 |
@@ -2231,16 +2232,43 @@ static int ReadProtectedCopyDirectory(HWND owner, COperations& script, const std
             return IDRETRY;
         const auto target = SalPathAddExtendedPrefixIfNeededW(plan.Destination);
         const DWORD attributes = GetFileAttributesW(target.c_str());
-        const bool missing = attributes == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND;
-        const bool preparedScope = missing ? opening.PrepareTreePlan(plan.Root, plan.Destination) :
-                                             opening.PrepareTreeMerge(plan.Root, plan.Destination);
+        const DWORD targetError = attributes == INVALID_FILE_ATTRIBUTES ? GetLastError() : ERROR_SUCCESS;
+        const auto* rootSource = reviewed ? reviewed->Request.get() : prepared.get();
+        bool preparedScope = false;
+        // A live target listing distinguishes a verified merge from an absent
+        // child even when ordinary path queries cannot traverse the parent.
+        if (script.ListedTransferTarget)
+        {
+            if (script.ListedTreeTargetAbsent)
+                preparedScope = opening.PrepareTreePlan(plan.Root, plan.Destination, rootSource,
+                                                       &*script.ListedTransferTarget);
+            else if (script.ListedTreeMergeTarget)
+                preparedScope = opening.PrepareTreeMerge(plan.Root, plan.Destination, rootSource,
+                                                        &*script.ListedTreeMergeTarget);
+        }
+        else if (attributes == INVALID_FILE_ATTRIBUTES && targetError == ERROR_FILE_NOT_FOUND)
+            preparedScope = opening.PrepareTreePlan(plan.Root, plan.Destination, rootSource);
+        else if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) &&
+                 !(attributes & FILE_ATTRIBUTE_REPARSE_POINT))
+            preparedScope = opening.PrepareTreeMerge(plan.Root, plan.Destination, rootSource);
         if (!preparedScope)
             return IDRETRY;
         auto job = std::make_unique<Uac::TransferJobSession>();
         int choice = IDOK;
         DWORD consentError = ERROR_SUCCESS;
         ShowSafeWaitWindow(FALSE);
-        if (script.ShieldedTransferTarget && opening.MatchesTargetDirectory(*script.ShieldedTransferTarget))
+        // Merge pins the selected child rather than its parent. Revalidate both
+        // identities before treating the shielded OK as this job's consent.
+        bool shieldedScope = script.ShieldedTransferTarget && opening.MatchesTargetDirectory(*script.ShieldedTransferTarget);
+        if (!shieldedScope && script.ShieldedTransferTarget && script.ListedTransferTarget && script.ListedTreeMergeTarget)
+        {
+            const auto& parent = script.ListedTransferTarget->identity;
+            const auto& accepted = *script.ShieldedTransferTarget;
+            shieldedScope = parent.serial == accepted.serial &&
+                std::memcmp(parent.id, accepted.id, sizeof(parent.id)) == 0 &&
+                opening.MatchesTargetDirectory(script.ListedTreeMergeTarget->identity);
+        }
+        if (shieldedScope)
         {
             script.ShieldedTransferTarget.reset();
             const auto opened = opening.Execute(owner, nullptr, job.get());
@@ -2859,7 +2887,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
             }
             // Carry exact wide paths and listing provenance for eligible tree
             // entries; the broker validates them before creating a directory.
-            if (copyTreeEntry && sourceDirAttr == FILE_ATTRIBUTE_DIRECTORY && !(op.OpFlags & OPFL_AS_ENCRYPTED))
+            if (copyTreeEntry && Uac::IsNativeCopyDirectory(sourceDirAttr) && !(op.OpFlags & OPFL_AS_ENCRYPTED))
             {
                 const auto source = SalMultiByteToWidePath(sourcePath, CP_UTF8);
                 const auto target = SalMultiByteToWidePath(targetPath, CP_UTF8);
@@ -3008,8 +3036,12 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
         DWORD copyListError = listError;
         // A denied tree enumeration can use its prepared protected listing.
         // Preserve the worker's normal skip and cancel decisions.
-        if (copyTreeEntry && !ErrListDirSkipAll && sourceDirAttr == FILE_ATTRIBUTE_DIRECTORY &&
-            (reviewedCopySource || (search == INVALID_HANDLE_VALUE && listError == ERROR_ACCESS_DENIED)))
+        // Open the scoped tree job before planning entries when the confirmed
+        // protected target also requires the same authorization for descendants.
+        const bool needsTargetJob = firstLevelDir && script->ShieldedTransferTarget &&
+                                    script->CopySource && !script->CopySource->Session;
+        if (copyTreeEntry && !ErrListDirSkipAll && Uac::IsNativeCopyDirectory(sourceDirAttr) &&
+            (needsTargetJob || reviewedCopySource || (search == INVALID_HANDLE_VALUE && listError == ERROR_ACCESS_DENIED)))
         {
             if (search != INVALID_HANDLE_VALUE)
             {

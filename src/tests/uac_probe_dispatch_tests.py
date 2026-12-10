@@ -19,8 +19,9 @@ def main():
     compiler = shutil.which("cl", path=env.get("PATH"))
     flags = ("/MTd", "/Od", "/D_DEBUG") if args.configuration == "Debug" else ("/MT", "/O2", "/DNDEBUG")
     original = (ROOT / "src/uacbroker/uacbroker_job_tests.cpp").read_text(encoding="utf-8-sig")
-    assert original.count("int wmain()") == 1
-    original = original.replace("int wmain()", "int UnusedOriginalFixtureMain()")
+    assert original.count("int wmain(int argc, wchar_t** argv)") == 1
+    original = original.replace("int wmain(int argc, wchar_t** argv)",
+                                "int UnusedOriginalFixtureMain(int argc, wchar_t** argv)")
     start = original.index("class JobPipe\n")
     end = original.index("\n};", start)
     job = original[start:end]

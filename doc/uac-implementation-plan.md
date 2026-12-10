@@ -1,5 +1,8 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Record noninteractive compilation of the F5 host. | Keep compile evidence separate from runtime verification of the incomplete fix. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6 (Codex) |
+| 2026-12-10 | Record the F5 folder-copy issue and noninteractive checks. | Track the reproduced regression and distinguish partial checks from a completed fix. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6 (Codex) |
+| 2026-12-10 | Record protected directory F5 failures and work in progress. | Separate released behavior, controlled reproduction and pending verification. | | GPT-6 (Codex) |
 | 2026-12-03 | Update the F3 consent fix against current upstream. | Preserve new translations and distinguish renewed verification from earlier evidence. | #900 | GPT-6 |
 | 2026-12-02 | Correct protected F3 consent wording. | Remove an obsolete size claim without changing viewer access checks. | #900 | GPT-6 (Codex) |
 | 2026-12-03 | Record the UAC naming merge against current upstream. | Preserve new upstream worker behavior and distinguish renewed verification. | | GPT-6 |
@@ -661,6 +664,28 @@
 -->
 
 # Plán implementace podpory UAC v Open Samandarin
+
+## Neinteraktivní kontroly odmítnutého přístupu — 10. prosince 2026
+
+- **Nové regresní případy:** Find po chybě 5 na další stránce zachová předchozí výsledky bez duplicit a prohledá přístupnou sousední větev; storno výpisu po spuštění relace ponechá původní panel a neohlásí chybně odepření správce; smíšený výpočet po odmítnutí zachová dostupný součet, označí neúplnost a neptá se znovu.
+- **Automaticky ověřeno:** každý nový případ prošel v Debug i Release v existujících fixture: Find 37/37, navigace 50/50 a řízení velikostí 88/88 kontrol na konfiguraci. Dále prošly existující neinteraktivní testy zrušení výpočtu (Debug a Release po 362/362), fronty Findu (Debug a Release po 716/716), výběru rozsahu (5/5), plánování hledání a identity F3 (Debug a Release po 25/25).
+- **Praktické ověření 0.17:** po uživatelem schváleném UAC pro otevření chráněného testovacího kořene prošel vstup do vnořené složky a F3 zobrazilo očekávaný obsah vlastního testovacího souboru bez další výzvy. Toto ověřuje konkrétní čtecí scénář, nikoli všechny operace či rozpracovanou opravu F5.
+- **Zjištěné omezení:** chráněná větev Findu se při hloubce větší než 32 od daného kořene neprohledá; výsledek se označí jako neúplný a chyba se zapíše do protokolu. Existující simulovaný test tuto hranici kontroluje. Nejde o novou opravu a limit zatím zůstává.
+- **Omezení důkazů:** nové testy používají skutečné vybrané rozhodovací větve a simulované výsledky relací. Neověřují systémový dialog UAC ani celý broker; smíšený test velikostí používá dostupné soubory a simulovaně odepřené složky. Find a jeho nezměněné zdrojové soubory odpovídají vydání 0.17. Výsledky nejsou ověřením rozpracované opravy F5 uvedené níže.
+## F5 chráněných složek — 10. prosince 2026
+
+- **Hlášení uživatele:** při kopírování složky v `C:\$Recycle.bin` do chráněného cíle se u OK nezobrazil štít a operace skončila chybou 5 bez nabídky UAC. Přesná zdrojová a cílová cesta ani konkrétní příčina tohoto původního pokusu nejsou potvrzené.
+- **Samostatné ověření vydání 0.17:** na vlastních testovacích složkách ve spuštěném Samandarinu 0.17 vyšel chráněný zdroj → chráněný cíl bez štítu a po F5 s chybou 50. U běžného zdroje → chráněného cíle se po štítu a schváleném UAC vytvořila cílová složka, ale kopírování testovacího souboru se zastavilo na chybě 5. Skutečný Koš ani jeho obsah nebyly měněny. Zdrojový audit se vztahuje k release tagu `5.0-samandarin-0.17`, commit `6a7a73c293f8974ef06b825267ebe416cecb4111`.
+- **Další praktické ověření 0.17:** běžná F5 kopie jedné testovací složky se dvěma soubory včetně Unicode do běžného cíle proběhla bez UAC; oba SHA-256 souhlasily. Srovnávací kopie dvou vybraných složek do jiného běžného cíle také proběhla bez UAC a všechny tři SHA-256 souhlasily. V dialogu F5 pro jednu vybranou testovací složku a cíl `C:\Program Files\*.*` byl štít na OK vidět, pro dvě vybrané složky a stejný cíl nikoli. Oba dialogy pro chráněný cíl byly zrušeny bez spuštění kopie, takže zjištění neprokazuje, zda by se UAC nabídlo později. Skutečný Koš ani systémový cíl nebyly měněny.
+- **Doplnění analýzy více složek:** ve vydání 0.17 se při více vybraných složkách neaktivuje stromová cesta F5 pro chráněný cíl; podmínka je navázána na jediný výběr také v rozpracované větvi 0.18. Chybějící štít proto nelze samostatně opravit bez rizika, že dialog slíbí podporu nezajištěné operace. Skutečné dokončení vyžaduje návaznou podporu celé dávky; běh kopie do chráněného cíle při více složkách dosud nebyl prakticky ověřen.
+- **Opakované neinteraktivní ověření:** test chráněného Findu prošel 37/37 kontrolami v Debug i Release; statická kontrola kopírovací cesty workeru prošla 29/29. Nepředstavují ověření aktuálních rozpracovaných změn F5 v elevované relaci. Limit hloubky chráněného Findu souvisí se současným držením nejvýše 33 kurzorů; odstranění podmínky bez úpravy jejich životnosti nestačí.
+- **Rozpracováno pro 0.18:** návaznost F5 na ověřené identity obou panelů a jednu relaci stromové operace s původním plánovačem/workerem. Změny dosud nejsou označeny za dokončené ani finálně ověřené; zejména je nutné ověřit správný objekt, nepřekryv zdroje a cíle a funkční přenos souborů i atributů.
+- **Rozsah a omezení:** rozpracovaná cesta míří na jednu vybranou běžnou složku a výchozí podporované volby. Vícenásobný výběr, rozšířené volby a speciální položky včetně reparse bodů nejsou tímto blokem potvrzeny. Přesné finální testy a jejich výsledky budou doplněny po běhu.
+- **Čeká:** uživatelské ověření opravy na novém buildu; dosavadní pozorování uživatele a oddělené reprodukce vydání nejsou důkazem opravy.
+- **Upstream evidence:** issue [#988](https://github.com/KRtkovo-eu-AI/salamander/issues/988) records the separately reproduced 0.17 folder-copy failures and the missing shield for multiple selected folders; the latter copy was not executed. The existing Copy/Move dialog test passed 61 checks per run for four code-page configurations in both Debug and Release. The disk target identity test passed 538 checks in each configuration and its controller placement contract passed. These tests do not establish that the unfinished protected F5 copy succeeds.
+- **Částečné sestavení:** rozpracovaný broker Release x64 se neinteraktivně sestavil do `C:\Samandarin\builds\uac-f5-issue988-compile\salamander\Release_x64\uacbroker.exe`. Nebyl spuštěn ani nasazen; samotné sestavení brokeru není ověřením celé aplikace ani dokončení F5.
+- **Kompilace hosta:** cíl `ClCompile` pro všechny zdroje hosta prošel v Release x64 se samostatným výstupem `C:\Samandarin\builds\uac-f5-issue988-host-compile`. Neproběhlo linkování ani spuštění celého hosta a nejde o ověření kopie. Následná revize nepotvrdila samostatnou opravu volby více složek bez odpovídajícího rozsahu ve workeru a sdílené relaci; existující statický test zatím výslovně předepisuje omezení na jednu složku.
+- **Stav 10. prosince:** automatická bezpečnostní kontrola zablokovala část práce na ověření přepisu v elevované relaci pro možné kybernetické riziko. Změny zůstávají rozpracované a necommitované; mezibuild ani dílčí testy neprokazují finální opravu. Pozitivní test přepisu v běžném tokenu skončil chybou 1300 (chybějící privilegia).
 
 ## Potvrzení chráněného F3 — issue #900, 2. prosince 2026
 

@@ -701,6 +701,71 @@ public:
         return !TransferRequest(server.get(), &result, sizeof(result), false, deadline);
     }
 
+
+
+    bool TreeOverwrite(const Directory& source, const Directory& target, std::wstring_view leaf,
+                       DWORD& status, Uac::OverwriteProbeReply& reply,
+                       const GUID* nonce = nullptr, const Uac::ArchiveRevision* revision = nullptr)
+    {
+        if (!server || (!!nonce != !!revision)) return false;
+        const auto file = Adopt(CreateFileW(source.File(leaf).c_str(), FILE_READ_ATTRIBUTES,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+            FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+        FILE_ID_INFO sourceId{};
+        if (!file || !GetFileInformationByHandleEx(file.get(), FileIdInfo, &sourceId, sizeof(sourceId)))
+            return false;
+        RequestHeader header{};
+        header.operation = nonce ? Operation::CopyOverwrite : Operation::ProbeOverwrite;
+        header.serial = source.identity.file.VolumeSerialNumber;
+        header.parentId = source.identity.file.FileId;
+        header.sourceId = sourceId.FileId;
+        header.relativeLength = static_cast<DWORD>(source.relative.size());
+        header.leafLength = static_cast<DWORD>(leaf.size());
+        header.targetSerial = target.identity.file.VolumeSerialNumber;
+        header.targetParentId = target.identity.file.FileId;
+        header.targetRelativeLength = static_cast<DWORD>(target.relative.size());
+        header.targetLeafLength = static_cast<DWORD>(leaf.size());
+        header.copySize = 1;
+        std::wstring payload = source.identity.volume + source.relative + std::wstring(leaf) +
+                               target.identity.volume + target.relative + std::wstring(leaf);
+        const auto deadline = GetTickCount64() + timeoutMs;
+        return !TransferRequest(server.get(), &header, sizeof(header), true, deadline) &&
+               !TransferRequest(server.get(), payload.data(), static_cast<DWORD>(payload.size() * sizeof(wchar_t)), true, deadline) &&
+               (!revision || !TransferRequest(server.get(), const_cast<Uac::ArchiveRevision*>(revision), sizeof(*revision), true, deadline)) &&
+               (!nonce || !TransferRequest(server.get(), const_cast<GUID*>(nonce), sizeof(*nonce), true, deadline)) &&
+               !TransferRequest(server.get(), &status, sizeof(status), false, deadline) &&
+               !TransferRequest(server.get(), &reply, sizeof(reply), false, deadline);
+    }
+
+    bool SkipTreeOverwrite(const GUID& nonce)
+    {
+        if (!server) return false;
+        RequestHeader header{};
+        header.operation = Operation::AbortOverwriteProbe;
+        DWORD status = ERROR_GEN_FAILURE;
+        const auto deadline = GetTickCount64() + timeoutMs;
+        return !TransferRequest(server.get(), &header, sizeof(header), true, deadline) &&
+               !TransferRequest(server.get(), const_cast<GUID*>(&nonce), sizeof(nonce), true, deadline) &&
+               !TransferRequest(server.get(), &status, sizeof(status), false, deadline) && !status;
+    }
+
+    bool CaptureTreeTarget(const Directory& target, std::wstring_view relative, Uac::TreeTargetReply& reply)
+    {
+        if (!server) return false;
+        RequestHeader header{};
+        header.operation = Operation::CaptureCopyTreeTarget;
+        header.serial = target.identity.file.VolumeSerialNumber;
+        header.relativeLength = static_cast<DWORD>(relative.size());
+        header.leafLength = ARRAYSIZE(UacListing::marker) - 1;
+        std::wstring payload = target.identity.volume;
+        payload.append(relative);
+        payload.append(UacListing::marker);
+        const auto deadline = GetTickCount64() + timeoutMs;
+        return !TransferRequest(server.get(), &header, sizeof(header), true, deadline) &&
+               !TransferRequest(server.get(), payload.data(), static_cast<DWORD>(payload.size() * sizeof(wchar_t)), true, deadline) &&
+               !TransferRequest(server.get(), &reply, sizeof(reply), false, deadline);
+    }
+
     bool ListTreeSource(const Directory& root, std::wstring_view relative, const FILE_ID_INFO& expected,
                         ListingReply& reply, std::vector<Uac::TreeCopySourceEntry>& rows)
     {
@@ -3063,7 +3128,8 @@ void CheckTreeMergeJob(const Directory& source, const Directory& target)
     if (!from.Open(source.File(root).c_str()) || !into.Open(target.File(root).c_str()) ||
         !CreateDirectoryW(from.File(branch).c_str(), nullptr) ||
         !WriteByte(from.File(fresh), 1) || !WriteByte(from.File(replace), 2) ||
-        !WriteByte(into.File(keep), 3) || !WriteByte(into.File(replace), 4))
+        !WriteByte(into.File(keep), 3) || !WriteByte(into.File(replace), 4) ||
+        !SetFileAttributesW(into.File(replace).c_str(), FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM))
     {
         Check(false, "prepare an existing Unicode destination tree with a conflict");
         return;
@@ -3124,6 +3190,69 @@ void CheckTreeMergeJob(const Directory& source, const Directory& target)
           "refuse a source file substituted after the elevated listing and keep the completed copy");
     targetBranch.handle.reset();
 
+
+    Check(job.Request(Operation::Copy, from, replace, result, &into) &&
+              (result == ERROR_ALREADY_EXISTS || result == ERROR_FILE_EXISTS) &&
+              HasByte(from.File(replace), 2) && HasByte(into.File(replace), 4) &&
+              HasByte(into.File(keep), 3),
+          "merge copy collision preserves the existing file before approval");
+    Uac::OverwriteProbeReply firstReview{}, approvedReview{}, commitReply{};
+    Check(job.TreeOverwrite(from, into, replace, result, firstReview) && !result && firstReview.present &&
+              (firstReview.target.attributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) ==
+                  (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM) &&
+              HasByte(from.File(replace), 2) && HasByte(into.File(replace), 4) &&
+              job.SkipTreeOverwrite(firstReview.nonce) && HasByte(into.File(replace), 4),
+          "skip of a merge overwrite preserves the original and keeps the scoped pipe");
+    Check(job.TreeOverwrite(from, into, replace, result, approvedReview) && !result && approvedReview.present &&
+              !IsEqualGUID(firstReview.nonce, approvedReview.nonce) &&
+              HasByte(into.File(replace), 4),
+          "merge overwrite probe leaves the original intact until a fresh decision");
+    const bool mergeCommitted = job.TreeOverwrite(from, into, replace, result, commitReply,
+                                                  &approvedReview.nonce, &approvedReview.target);
+    std::printf("DETAIL: merge commit replied=%d status=%lu target-new=%d target-old=%d\n",
+                mergeCommitted, result, HasByte(into.File(replace), 2), HasByte(into.File(replace), 4));
+    Check(mergeCommitted && !result && HasByte(from.File(replace), 2) && HasByte(into.File(replace), 2) &&
+              HasByte(into.File(keep), 3) && HasByte(into.File(fresh), 1),
+          "explicitly approved merge overwrite copies the file on the same scoped pipe");
+
+
+
+    constexpr wchar_t readonlyLeaf[] = L"readonly-overwrite.bin";
+    Uac::OverwriteProbeReply readonlyReview{};
+    const auto readonlyPath = into.File(readonlyLeaf);
+    const bool readonlyPrepared = WriteByte(from.File(readonlyLeaf), 13) && WriteByte(readonlyPath, 23) &&
+                                 SetFileAttributesW(readonlyPath.c_str(), FILE_ATTRIBUTE_READONLY);
+    const bool readonlyProbed = readonlyPrepared &&
+        job.TreeOverwrite(from, into, readonlyLeaf, result, readonlyReview) && !result &&
+        readonlyReview.present && (readonlyReview.target.attributes & FILE_ATTRIBUTE_READONLY);
+    std::printf("DETAIL: readonly tree overwrite probe status=%lu present=%lu attributes=0x%08lx\n",
+                result, readonlyReview.present, readonlyReview.target.attributes);
+    Check(readonlyProbed && HasByte(readonlyPath, 23) && job.SkipTreeOverwrite(readonlyReview.nonce) &&
+              HasByte(readonlyPath, 23) && (GetFileAttributesW(readonlyPath.c_str()) & FILE_ATTRIBUTE_READONLY),
+          "readonly target remains unchanged when tree overwrite is not approved");
+    Check(SetFileAttributesW(readonlyPath.c_str(), FILE_ATTRIBUTE_NORMAL) != FALSE,
+          "restore the disposable readonly target fixture");
+
+    JobPipe cancelledOverwrite;
+    Uac::OverwriteProbeReply cancelReview{};
+    Check(cancelledOverwrite.Open() &&
+              cancelledOverwrite.Request(Operation::MergeCopyTree, source, root, result, &into,
+                                         nullptr, nullptr, false, nullptr, nullptr, 0) && !result &&
+              cancelledOverwrite.TreeOverwrite(from, into, replace, result, cancelReview) && !result && cancelReview.present &&
+              cancelledOverwrite.CancelIdle() == ERROR_SUCCESS && HasByte(into.File(replace), 2) &&
+              HasByte(from.File(replace), 2),
+          "cancelling a pending merge overwrite preserves source and destination");
+
+    JobPipe outsideOverwrite;
+    Uac::OverwriteProbeReply outsideReview{};
+    Check(outsideOverwrite.Open() &&
+              outsideOverwrite.Request(Operation::MergeCopyTree, source, root, result, &into,
+                                       nullptr, nullptr, false, nullptr, nullptr, 0) && !result &&
+              !outsideOverwrite.TreeOverwrite(from, target, replace, result, outsideReview) &&
+              outsideOverwrite.Finish() == ERROR_ACCESS_DENIED &&
+              HasByte(into.File(replace), 2) && HasByte(into.File(keep), 3),
+          "merge overwrite probe cannot escape the approved target tree");
+
     Uac::ArchiveRevision approval{};
     auto old = Adopt(CreateFileW(into.File(replace).c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
                                 nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
@@ -3133,7 +3262,7 @@ void CheckTreeMergeJob(const Directory& source, const Directory& target)
               WriteByte(into.File(replace), 5) &&
               job.Request(Operation::CopyOverwrite, from, replace, result, &into,
                           nullptr, nullptr, false, nullptr, &approval) &&
-              result == ERROR_FILE_INVALID && HasByte(into.File(replace), 5) && HasByte(into.File(L"prior.bin"), 4),
+              result == ERROR_FILE_INVALID && HasByte(into.File(replace), 5) && HasByte(into.File(L"prior.bin"), 2),
           "tree consent does not authorize overwriting a substituted file revision");
     Check(!job.Request(Operation::MergeCopyTree, source, root, result, &into, nullptr,
                        nullptr, false, nullptr, nullptr, 0) && job.Finish() == ERROR_ACCESS_DENIED &&
@@ -3171,6 +3300,386 @@ void CheckTreeMergeJob(const Directory& source, const Directory& target)
               !stale.Request(Operation::Copy, from, fresh, result, &substitute) &&
               stale.Finish() == ERROR_ACCESS_DENIED,
           "refuse a same-name replacement of the confirmed root without granting a copy session");
+}
+
+
+void CheckTreeTargetCaptureJob(const Directory& source, const Directory& target, const Directory& outside)
+{
+    constexpr wchar_t root[] = L"capture-target-root-\u6771";
+    constexpr wchar_t branch[] = L"branch-\u65e5";
+    constexpr wchar_t payload[] = L"payload.txt";
+    Directory from, sourceBranch;
+    if (!from.Open(source.File(root).c_str()) || !sourceBranch.Open(from.File(branch).c_str()) ||
+        !WriteByte(sourceBranch.File(payload), 0x5a))
+    {
+        Check(false, "prepare scoped target-identity fixtures");
+        return;
+    }
+    DWORD status = ERROR_GEN_FAILURE;
+    auto plan = [&](JobPipe& job) {
+        return job.Open() && job.Request(Operation::PlanCopyTree, source, root, status, &target,
+                                         nullptr, nullptr, false, nullptr, nullptr, 0) && !status;
+    };
+    Uac::TreeTargetReply reply{};
+    JobPipe premature;
+    Check(plan(premature) && !premature.CaptureTreeTarget(target, {}, reply) &&
+              premature.Finish() == ERROR_ACCESS_DENIED && IsAbsent(target.File(root)),
+          "target identity is unavailable before the approved root is created");
+
+    JobPipe job;
+    if (!plan(job) || !job.Request(Operation::CopyDirectoryEntry, source, root, status, &target,
+                                   nullptr, nullptr, false, nullptr, nullptr, 0) || status)
+    {
+        Check(false, "create the approved root for target identity");
+        return;
+    }
+    Directory into;
+    if (!into.Open(target.File(root).c_str(), false))
+    {
+        Check(false, "open the approved target root");
+        return;
+    }
+    reply = {};
+    Check(job.CaptureTreeTarget(target, {}, reply) && !reply.error && !reply.reserved &&
+              reply.identity.serial == into.identity.file.VolumeSerialNumber &&
+              !std::memcmp(reply.identity.id, into.identity.file.FileId.Identifier, sizeof(reply.identity.id)),
+          "capture only the exact pinned target root identity");
+    if (!job.Request(Operation::CopyDirectoryEntry, from, branch, status, &into,
+                     nullptr, nullptr, false, nullptr, nullptr, 0) || status)
+    {
+        Check(false, "create nested target in the approved scope");
+        return;
+    }
+    Directory nested;
+    if (!nested.Open(into.File(branch).c_str(), false))
+    {
+        Check(false, "open the nested target identity");
+        return;
+    }
+    reply = {};
+    Check(job.CaptureTreeTarget(target, branch, reply) && !reply.error && !reply.reserved &&
+              reply.identity.serial == nested.identity.file.VolumeSerialNumber &&
+              !std::memcmp(reply.identity.id, nested.identity.file.FileId.Identifier, sizeof(reply.identity.id)),
+          "capture exact nested Unicode target parent identity");
+    Directory stale;
+    stale.path = nested.path;
+    stale.relative = nested.relative;
+    stale.identity = nested.identity;
+    nested.handle.reset();
+    const auto retired = into.File(L"retired-nested");
+    if (!MoveFileW(stale.path.c_str(), retired.c_str()))
+    {
+        Check(false, "retire captured target parent for substitution");
+        return;
+    }
+    Directory replacement;
+    if (!replacement.Open(stale.path.c_str()))
+    {
+        Check(false, "create replacement target parent");
+        return;
+    }
+    Check(job.Request(Operation::Copy, sourceBranch, payload, status, &stale) &&
+              status == ERROR_FILE_INVALID && IsAbsent(replacement.File(payload)) &&
+              IsAbsent(retired + L"\\" + payload) && HasByte(sourceBranch.File(payload), 0x5a),
+          "stale captured parent cannot authorize a substituted destination");
+    Check(job.CancelIdle() == ERROR_SUCCESS && !job.CaptureTreeTarget(target, {}, reply),
+          "closed transfer job cannot capture a target identity");
+
+    const std::wstring_view bad[] = {L"..", L"..\\outside", L"\\absolute", L"child\\..",
+                                     L"child\\\\other", L"child:stream"};
+    for (size_t i = 0; i < ARRAYSIZE(bad); ++i)
+    {
+        const auto item = std::wstring(L"capture-bad-") + std::to_wstring(i);
+        Directory badSource;
+        JobPipe badJob;
+        Uac::TreeTargetReply denied{};
+        const bool ok = badSource.Open(source.File(item).c_str()) && badJob.Open() &&
+            badJob.Request(Operation::PlanCopyTree, source, item, status, &target,
+                           nullptr, nullptr, false, nullptr, nullptr, 0) && !status &&
+            badJob.Request(Operation::CopyDirectoryEntry, source, item, status, &target,
+                           nullptr, nullptr, false, nullptr, nullptr, 0) && !status &&
+            !badJob.CaptureTreeTarget(target, bad[i], denied) && badJob.Finish() == ERROR_ACCESS_DENIED;
+        Check(ok, "invalid target-relative path cannot escape its approved root");
+    }
+
+
+    const auto junction = into.File(L"outside-junction");
+    const auto setJunction = [&](const std::wstring& name, const std::wstring& destination) {
+        struct MountHeader
+        {
+            DWORD tag;
+            USHORT dataLength, reserved, substituteOffset, substituteLength, printOffset, printLength;
+        };
+        if (destination.compare(0, 4, LR"(\\?\)") != 0 || !CreateDirectoryW(name.c_str(), nullptr))
+            return false;
+        const auto directory = Adopt(CreateFileW(name.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+                                                  FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+        if (!directory) return false;
+        const std::wstring substitute = L"\\??\\" + destination.substr(4);
+        const size_t substituteBytes = substitute.size() * sizeof(wchar_t);
+        const size_t printBytes = destination.size() * sizeof(wchar_t);
+        std::vector<BYTE> buffer(sizeof(MountHeader) + substituteBytes + sizeof(wchar_t) + printBytes + sizeof(wchar_t));
+        auto* header = reinterpret_cast<MountHeader*>(buffer.data());
+        header->tag = IO_REPARSE_TAG_MOUNT_POINT;
+        header->dataLength = static_cast<USHORT>(buffer.size() - 8);
+        header->substituteLength = static_cast<USHORT>(substituteBytes);
+        header->printOffset = static_cast<USHORT>(substituteBytes + sizeof(wchar_t));
+        header->printLength = static_cast<USHORT>(printBytes);
+        auto* path = buffer.data() + sizeof(MountHeader);
+        std::memcpy(path, substitute.data(), substituteBytes);
+        std::memcpy(path + header->printOffset, destination.data(), printBytes);
+        DWORD returned = 0;
+        return DeviceIoControl(directory.get(), FSCTL_SET_REPARSE_POINT, buffer.data(),
+                               static_cast<DWORD>(buffer.size()), nullptr, 0, &returned, nullptr) != FALSE;
+    };
+    if (setJunction(junction, outside.path))
+    {
+        const auto junctionSourceName = std::wstring(L"capture-junction-root");
+        Directory junctionSource;
+        JobPipe junctionJob;
+        Uac::TreeTargetReply denied{}, nestedDenied{};
+        const bool prepared = junctionSource.Open(source.File(junctionSourceName).c_str()) &&
+            junctionJob.Open() && junctionJob.Request(Operation::MergeCopyTree, source, junctionSourceName,
+                                                      status, &into, nullptr, nullptr, false, nullptr, nullptr, 0) && !status;
+        Check(prepared && junctionJob.CaptureTreeTarget(target, L"outside-junction", denied) && denied.error &&
+                  junctionJob.CaptureTreeTarget(target, L"outside-junction\\child", nestedDenied) && nestedDenied.error,
+              "target identity capture refuses junctions at the leaf and in the path");
+        junctionJob.Finish();
+        Check(RemoveDirectoryW(junction.c_str()) != FALSE, "remove the disposable target junction");
+    }
+    else
+    {
+        Check(false, "create the disposable target junction");
+        RemoveDirectoryW(junction.c_str());
+    }
+
+    const auto link = into.File(L"outside-link");
+    if (CreateSymbolicLinkW(link.c_str(), outside.path.c_str(),
+                            SYMBOLIC_LINK_FLAG_DIRECTORY | SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE))
+    {
+        Uac::TreeTargetReply denied{};
+        JobPipe linkJob;
+        const auto linkSourceName = std::wstring(L"capture-link-root");
+        Directory linkSource;
+        const bool prepared = linkSource.Open(source.File(linkSourceName).c_str()) &&
+            linkJob.Open() && linkJob.Request(Operation::MergeCopyTree, source, linkSourceName, status, &into,
+                                              nullptr, nullptr, false, nullptr, nullptr, 0) && !status;
+        const bool refused = prepared && linkJob.CaptureTreeTarget(target, L"outside-link", denied) && denied.error != ERROR_SUCCESS;
+        Check(refused, "target identity capture refuses a directory reparse point");
+        linkJob.Finish();
+        Check(RemoveDirectoryW(link.c_str()) != FALSE, "remove the disposable directory symlink");
+    }
+    else
+        std::puts("SKIP: directory symlink fixture requires Developer Mode or SeCreateSymbolicLinkPrivilege");
+}
+
+
+void CheckTreeDirectoryAttributes(const Directory& source, const Directory& target)
+{
+    constexpr wchar_t root[] = L"capture-attrs-root";
+    constexpr wchar_t branch[] = L"capture-attrs-branch";
+    constexpr wchar_t payload[] = L"payload.txt";
+    constexpr DWORD protectedFlags = FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM;
+    Directory from, sourceBranch;
+    if (!from.Open(source.File(root).c_str()) || !sourceBranch.Open(from.File(branch).c_str()) ||
+        !WriteByte(sourceBranch.File(payload), 0x4d) ||
+        !SetFileAttributesW(from.path.c_str(), protectedFlags) ||
+        !SetFileAttributesW(sourceBranch.path.c_str(), protectedFlags))
+    {
+        Check(false, "prepare hidden system directory tree");
+        return;
+    }
+    const DWORD sourceRootAttrs = GetFileAttributesW(from.path.c_str());
+    const DWORD sourceBranchAttrs = GetFileAttributesW(sourceBranch.path.c_str());
+    if (sourceRootAttrs == INVALID_FILE_ATTRIBUTES || sourceBranchAttrs == INVALID_FILE_ATTRIBUTES ||
+        (sourceRootAttrs & protectedFlags) != protectedFlags || (sourceBranchAttrs & protectedFlags) != protectedFlags)
+    {
+        Check(false, "set and verify hidden system source flags");
+        return;
+    }
+    DWORD status = ERROR_GEN_FAILURE;
+    JobPipe job;
+    if (!job.Open() || !job.Request(Operation::PlanCopyTree, source, root, status, &target,
+                                    nullptr, nullptr, false, nullptr, nullptr, 0) || status ||
+        !job.Request(Operation::CopyDirectoryEntry, source, root, status, &target,
+                     nullptr, nullptr, false, nullptr, nullptr, 0) || status)
+    {
+        Check(false, "copy the hidden system tree root");
+        return;
+    }
+    Directory into;
+    if (!into.Open(target.File(root).c_str(), false))
+    {
+        Check(false, "open the copied hidden system root");
+        return;
+    }
+    const DWORD rootAttrs = GetFileAttributesW(into.path.c_str());
+    std::printf("DETAIL: directory root attributes source=0x%08lx target=0x%08lx\n", sourceRootAttrs, rootAttrs);
+    Check(rootAttrs != INVALID_FILE_ATTRIBUTES && (rootAttrs & protectedFlags) == (sourceRootAttrs & protectedFlags),
+          "copy tree root preserves hidden and system attributes");
+    if (!job.Request(Operation::CopyDirectoryEntry, from, branch, status, &into,
+                     nullptr, nullptr, false, nullptr, nullptr, 0) || status)
+    {
+        Check(false, "copy the hidden system nested directory");
+        return;
+    }
+    Directory branchTarget;
+    if (!branchTarget.Open(into.File(branch).c_str(), false))
+    {
+        Check(false, "open the copied hidden system nested directory");
+        return;
+    }
+    const DWORD branchAttrs = GetFileAttributesW(branchTarget.path.c_str());
+    std::printf("DETAIL: directory nested attributes source=0x%08lx target=0x%08lx\n", sourceBranchAttrs, branchAttrs);
+    Check(branchAttrs != INVALID_FILE_ATTRIBUTES && (branchAttrs & protectedFlags) == (sourceBranchAttrs & protectedFlags),
+          "copy tree nested directory preserves hidden and system attributes");
+    Check(job.Request(Operation::Copy, sourceBranch, payload, status, &branchTarget) && !status &&
+              HasByte(branchTarget.File(payload), 0x4d) && HasByte(sourceBranch.File(payload), 0x4d),
+          "copy data under hidden system directories in the same scope");
+}
+
+
+void CheckTreeDirectoryAttributeDenial(const Directory& source, const Directory& target)
+{
+    constexpr wchar_t parentName[] = L"capture-attrs-denied-parent";
+    constexpr wchar_t root[] = L"capture-attrs-denied-root";
+    constexpr wchar_t collision[] = L"capture-attrs-denied-collision";
+    constexpr wchar_t payload[] = L"sentinel.txt";
+    Directory parent, from, other;
+    if (!parent.Open(target.File(parentName).c_str()) || !from.Open(source.File(root).c_str()) ||
+        !other.Open(source.File(collision).c_str()) || !WriteByte(from.File(payload), 0x44) ||
+        !CreateDirectoryW(parent.File(collision).c_str(), nullptr) ||
+        !WriteByte(parent.File(collision) + L"\\" + payload, 0x66) ||
+        !SetFileAttributesW(from.path.c_str(), FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM))
+    {
+        Check(false, "prepare attribute-denial tree fixture");
+        return;
+    }
+    const auto control = Adopt(CreateFileW(parent.path.c_str(), READ_CONTROL | WRITE_DAC,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    PSECURITY_DESCRIPTOR original = nullptr, denied = nullptr;
+    PACL originalDacl = nullptr, deniedDacl = nullptr;
+    SECURITY_DESCRIPTOR_CONTROL flags{};
+    DWORD revision = 0;
+    BOOL present = FALSE, defaulted = FALSE;
+    if (!control || GetSecurityInfo(control.get(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION,
+                                    nullptr, nullptr, &originalDacl, nullptr, &original) ||
+        !GetSecurityDescriptorControl(original, &flags, &revision) ||
+        !ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            L"D:P(D;OICIIO;0x100;;;WD)(A;OICI;FA;;;WD)", SDDL_REVISION_1, &denied, nullptr) ||
+        !GetSecurityDescriptorDacl(denied, &present, &deniedDacl, &defaulted) || !present)
+    {
+        if (original) LocalFree(original);
+        if (denied) LocalFree(denied);
+        Check(false, "capture and construct the inherited attribute-denial DACL");
+        return;
+    }
+    const std::unique_ptr<void, decltype(&LocalFree)> oldDescriptor(original, LocalFree), newDescriptor(denied, LocalFree);
+    struct RestoreDacl
+    {
+        HANDLE control;
+        PACL old;
+        SECURITY_DESCRIPTOR_CONTROL flags;
+        ~RestoreDacl()
+        {
+            const DWORD error = SetSecurityInfo(control, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION |
+                ((flags & SE_DACL_PROTECTED) ? PROTECTED_DACL_SECURITY_INFORMATION : UNPROTECTED_DACL_SECURITY_INFORMATION),
+                nullptr, nullptr, old, nullptr);
+            Check(!error, "restore the disposable fixture parent DACL");
+        }
+    };
+    if (SetSecurityInfo(control.get(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+                        nullptr, nullptr, deniedDacl, nullptr))
+    {
+        Check(false, "apply the inherited attribute-denial DACL");
+        return;
+    }
+    const RestoreDacl restore{control.get(), originalDacl, flags};
+    DWORD status = ERROR_GEN_FAILURE;
+    JobPipe job;
+    const bool copied = job.Open() &&
+        job.Request(Operation::PlanCopyTree, source, root, status, &parent, nullptr, nullptr, false, nullptr, nullptr, 0) && !status &&
+        job.Request(Operation::CopyDirectoryEntry, source, root, status, &parent, nullptr, nullptr, false, nullptr, nullptr, 0) && !status;
+    const auto copiedPath = parent.File(root);
+    const auto deniedAttributes = Adopt(CreateFileW(copiedPath.c_str(), FILE_WRITE_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    const DWORD deniedError = deniedAttributes ? ERROR_SUCCESS : GetLastError();
+    Check(copied && deniedError == ERROR_ACCESS_DENIED && !IsAbsent(copiedPath),
+          "copy root falls back safely when inherited ACL denies writing attributes");
+    job.Finish();
+
+    JobPipe occupied;
+    const bool protectedCollision = occupied.Open() &&
+        occupied.Request(Operation::PlanCopyTree, source, collision, status, &parent,
+                         nullptr, nullptr, false, nullptr, nullptr, 0) && !status &&
+        occupied.Request(Operation::CopyDirectoryEntry, source, collision, status, &parent,
+                         nullptr, nullptr, false, nullptr, nullptr, 0) &&
+        (status == ERROR_ALREADY_EXISTS || status == ERROR_FILE_EXISTS) &&
+        HasByte(parent.File(collision) + L"\\" + payload, 0x66);
+    Check(protectedCollision, "attribute fallback cannot replace an existing destination");
+}
+
+
+void CheckTreeSourceTargetAncestry(const Directory& source, const Directory& target)
+{
+    constexpr wchar_t root[] = L"ancestry-source-long-name-\u6771";
+    constexpr wchar_t childName[] = L"ancestry-child";
+    constexpr wchar_t sentinel[] = L"sentinel.bin";
+    Directory from, child;
+    if (!from.Open(source.File(root).c_str()) || !child.Open(from.File(childName).c_str()) ||
+        !WriteByte(child.File(sentinel), 0x7a))
+    {
+        Check(false, "prepare source and target ancestry fixtures");
+        return;
+    }
+    const auto rejects = [&](Operation operation, const Directory& destination) {
+        DWORD status = ERROR_GEN_FAILURE;
+        JobPipe job;
+        const bool replied = job.Open() &&
+            job.Request(operation, source, root, status, &destination, nullptr, nullptr, false, nullptr, nullptr, 0);
+        const bool rejected = replied && status == ERROR_INVALID_PARAMETER &&
+            HasByte(child.File(sentinel), 0x7a) && IsAbsent(from.File(root)) && IsAbsent(child.File(root));
+        job.Finish();
+        return rejected;
+    };
+    const Operation operations[] = {Operation::PlanCopyTree, Operation::MergeCopyTree, Operation::CopyDirectoryEntry};
+    for (size_t i = 0; i < ARRAYSIZE(operations); ++i)
+    {
+        std::printf("DETAIL: ancestry operation %lu\n", static_cast<DWORD>(operations[i]));
+        if (operations[i] != Operation::MergeCopyTree)
+            Check(rejects(operations[i], source), "tree operation rejects the same parent and same source leaf");
+        Check(rejects(operations[i], from), "tree operation rejects its source root as target");
+        Check(rejects(operations[i], child), "tree operation rejects a descendant of its source as target");
+        const auto siblingName = std::wstring(L"ancestry-sibling-") + std::to_wstring(i);
+        Directory sibling;
+        DWORD status = ERROR_GEN_FAILURE;
+        JobPipe job;
+        const bool accepted = sibling.Open(target.File(siblingName).c_str()) && job.Open() &&
+            job.Request(operations[i], source, root, status, &sibling, nullptr, nullptr, false, nullptr, nullptr, 0) &&
+            status == ERROR_SUCCESS && HasByte(child.File(sentinel), 0x7a);
+        Check(accepted, "tree operation permits a distinct sibling target");
+    }
+
+    const DWORD needed = GetShortPathNameW(from.path.c_str(), nullptr, 0);
+    std::wstring shortPath(needed, L'\0');
+    const DWORD length = needed ? GetShortPathNameW(from.path.c_str(), shortPath.data(), needed) : 0;
+    if (length && length < needed)
+    {
+        shortPath.resize(length);
+        Directory alias;
+        if (alias.Open(shortPath.c_str(), false) && UacDirectoryLeaf::SameParent(alias.identity, from.identity) &&
+            alias.relative != from.relative)
+        {
+            for (const auto operation : operations)
+                Check(rejects(operation, alias), "tree operation rejects the same source through a real short-name alias");
+        }
+        else
+            std::puts("SKIP: 8.3 alias is unavailable for the fixture directory");
+    }
+    else
+        std::puts("SKIP: 8.3 alias is unavailable for the fixture directory");
 }
 
 void CheckPlannedTreeJob(const Directory& source, const Directory& target, const Directory& outside)
@@ -3575,6 +4084,27 @@ void CheckThinClientPlannedTree(const Directory& source, const Directory& target
     Check(rootCreated, "create the root through the real client and retain the same opening");
     if (!rootCreated) return;
 
+
+    Uac::ListedTransferTarget capturedTarget;
+    bool matchedTarget = false;
+    const DWORD captureError = job->CaptureTreeTarget(sourceFile, targetFile, capturedTarget, matchedTarget);
+    auto targetHandle = Adopt(CreateFileW(targetRoot.c_str(), FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    FILE_ID_INFO targetIdentity{};
+    const bool captured = !captureError && matchedTarget && capturedTarget.directory == targetRoot &&
+        targetHandle && GetFileInformationByHandleEx(targetHandle.get(), FileIdInfo, &targetIdentity, sizeof(targetIdentity)) &&
+        capturedTarget.identity.serial == targetIdentity.VolumeSerialNumber &&
+        !std::memcmp(capturedTarget.identity.id, targetIdentity.FileId.Identifier, sizeof(capturedTarget.identity.id));
+    Check(captured, "real client captures the exact scoped target parent");
+    if (!captured) return;
+    targetHandle.reset();
+    matchedTarget = true;
+    const DWORD outsideError = job->CaptureTreeTarget(sourceFile, outsideTarget, capturedTarget, matchedTarget);
+    Check(!outsideError && !matchedTarget && job->IsOpen(),
+          "real client refuses target identity outside the mapped tree without consuming its job");
+    if (outsideError || matchedTarget || !job->IsOpen()) return;
+
     Uac::PreparedTransfer request;
     const bool ready = request.Prepare(sourceFile, targetFile, sourceSize, Operation::Copy, &listed);
     Check(ready, "prepare the listed file and actual target through the real client");
@@ -3798,6 +4328,13 @@ void CheckThinClientPlannedTree(const Directory& source, const Directory& target
     const bool closed = job && job.get() == address && !job->IsOpen() && !job->OpeningGeneration() &&
         finalReadOk && count == 1 && value == 0x67;
     Check(closed, "closing the client pipe returns the closed job without revoking an issued source handle");
+    if (closed)
+    {
+        matchedTarget = false;
+        const DWORD closedError = job->CaptureTreeTarget(sourceFile, targetFile, capturedTarget, matchedTarget);
+        Check(matchedTarget && closedError == ERROR_BROKEN_PIPE && !job->IsOpen(),
+              "closed real client reports a broken approved tree instead of a fresh request");
+    }
 }
 #ifdef SAM_UAC_THIN_REOPEN_PROTOTYPE
 #include "uacbroker_thin_reopen_client_tests.inc"
@@ -5921,6 +6458,10 @@ int wmain(int argc, wchar_t** argv)
     CheckNestedTransferJob(source, target);
     CheckTreeEntryJob(source, target);
     CheckTreeMergeJob(source, target);
+    CheckTreeTargetCaptureJob(source, target, outside);
+    CheckTreeDirectoryAttributes(source, target);
+    CheckTreeDirectoryAttributeDenial(source, target);
+    CheckTreeSourceTargetAncestry(source, target);
     CheckPlannedTreeJob(source, target, outside);
     CheckDirectoryMoveJob(source, target);
     CheckCopyJob(source, target, outside);

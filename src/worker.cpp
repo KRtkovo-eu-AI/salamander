@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Reuse scoped target-parent identities for tree copies. | Continue a confirmed copy when a created directory denies host access. | | GPT-6 |
 // | 2026-12-08 | Match the progress-dialog start declaration. | Callers can pass the optional completion pointer and thread handle. | | Grok 4.7 |
 // | 2026-12-05 | Throttle external progress while the worker runs. | WorkerNotSuspended is signaled during normal operation, so waiting on it spun and flooded the progress dialog. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Keep the host responsive while external progress is paused. | The extension host waited synchronously on the native dialog and stopped pumping main-window messages. | | openai/gpt-6-luna-pro |
@@ -8061,7 +8062,8 @@ static bool TryTransferWithBroker(HWND progress, const COperation& op, COperatio
     if (!(op.OpFlags & OPFL_UAC_TRANSFER_ELIGIBLE) || script.OverwriteOlder || dlgData.ConflictDecisionInjected ||
         ((op.OpFlags & OPFL_AS_ENCRYPTED) != 0 && !encrypted) ||
         !op.SourceNameWValid || !op.TargetNameWValid ||
-        (directoryCopy ? (op.Attr != FILE_ATTRIBUTE_DIRECTORY || (op.OpFlags & OPFL_COPY_ADS)) :
+        (directoryCopy ? (!Uac::IsNativeCopyDirectory(op.Attr) || (op.OpFlags & OPFL_COPY_ADS) ||
+                          ((op.Attr & FILE_ATTRIBUTE_READONLY) && !(script.ClearReadonlyMask & FILE_ATTRIBUTE_READONLY))) :
          moving ? !eligibleMove
                 : (!Uac::IsEligibleFileCopy(op.Attr, script.CopyAttrs, script.IgnoreTransferAds, script.CopySecurity) ||
                    op.FileSize.Value > (encrypted ? Uac::maxBoundedCopyBytes : Uac::maxNativeCopyBytes))))
@@ -8087,6 +8089,27 @@ static bool TryTransferWithBroker(HWND progress, const COperation& op, COperatio
     const auto* deferred = script.DeferredTransferTarget ? &*script.DeferredTransferTarget : nullptr;
     // The panel snapshot identifies the destination; it is not write consent.
     const auto* listedTarget = script.ListedTransferTarget ? &*script.ListedTransferTarget : nullptr;
+    std::optional<Uac::ListedTransferTarget> treeTarget;
+    if ((op.OpFlags & OPFL_UAC_TREE_ENTRY) && !(op.OpFlags & OPFL_UAC_TREE_ROOT))
+    {
+        // A newly created parent may itself be inaccessible to the host. Ask
+        // only its existing scoped tree job for the exact parent identity.
+        auto capture = [&](Uac::TransferJobSession& job) {
+            Uac::ListedTransferTarget captured;
+            bool matches = false;
+            const DWORD status = job.CaptureTreeTarget(op.SourceNameW, op.TargetNameW, captured, matches);
+            if (!matches) return false;
+            if (status) error = status;
+            else treeTarget = std::move(captured);
+            return true;
+        };
+        bool matched = script.CopySource && script.CopySource->Session && capture(*script.CopySource->Session);
+        if (!matched)
+            for (auto& job : dlgData.TransferJobs)
+                if ((matched = capture(job))) break;
+        if (matched && !treeTarget) return false;
+        if (treeTarget) listedTarget = &*treeTarget;
+    }
     const bool plannedRoot = (op.OpFlags & OPFL_UAC_TREE_ROOT) && script.CopySource &&
                              script.CopySource->Session && script.CopySource->Session->NeedsTreeRoot();
     if (!deferred && !plannedRoot)
@@ -8157,6 +8180,9 @@ static bool PrepareWorkerOverwrite(const COperation& op, COperations& script,
 
 enum class SourceOverwriteResult { Unavailable, Failed, Finished, Skipped, Cancelled };
 
+static SourceOverwriteResult ConfirmBrokerOverwriteAttributes(HWND progress, const COperation& op,
+                                                              CProgressDlgData& data, DWORD attributes);
+
 // This path handles one ordinary F5 item, with no scan-ahead or operation-wide
 // decisions. The broker observes the exact target before the native choice.
 struct SingleProbedOverwritePrompt
@@ -8166,6 +8192,8 @@ struct SingleProbedOverwritePrompt
     HANDLE cancelEvent, workerNotSuspended;
     std::string sourceName, targetName;
     DWORD waitError = ERROR_SUCCESS;
+    CProgressDlgData* treeData = nullptr;
+    const COperation* treeOp = nullptr;
 };
 
 static Uac::ProbedOverwriteDecision PromptSingleProbedOverwrite(void* raw, const Uac::OverwriteProbeReply& reply)
@@ -8174,35 +8202,53 @@ static Uac::ProbedOverwriteDecision PromptSingleProbedOverwrite(void* raw, const
     using Decision = Uac::ProbedOverwriteDecision;
     if (*context.cancel) return Decision::Cancel;
     if (!IsWindow(context.window)) return Decision::Disconnected;
-    if (reply.target.attributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_READONLY))
-        return Decision::Unavailable; // Preserve the original special-attribute path.
-    CUacOverwriteProbePrompt prompt{};
-    prompt.singleItem = TRUE;
-    prompt.sourceName = context.sourceName;
-    prompt.targetName = context.targetName;
-    char sourceInfo[101], targetInfo[101];
-    GetOverwriteRevisionInfo(sourceInfo, _countof(sourceInfo), reply.source);
-    GetOverwriteRevisionInfo(targetInfo, _countof(targetInfo), reply.target);
-    prompt.sourceInfo = sourceInfo;
-    prompt.targetInfo = targetInfo;
-    SendMessage(context.window, WM_USER_DIALOG, WORKER_DIALOG_UAC_OVERWRITE_PROBE, reinterpret_cast<LPARAM>(&prompt));
-    if (*context.cancel) return Decision::Cancel;
-    if (!IsWindow(context.window)) return Decision::Disconnected;
-    if (prompt.error) { context.waitError = prompt.error; return Decision::Failed; }
-    if (prompt.result == IDYES)
+    const bool tree = context.treeData && context.treeOp;
+    // Read-only replacements remain unavailable until their native behavior is verified.
+    if (reply.target.attributes & FILE_ATTRIBUTE_READONLY)
+        return Decision::Unavailable;
+    if (!tree && (reply.target.attributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)))
+        return Decision::Unavailable;
+    if (tree && context.treeData->SkipAllOverwrite)
+        return Decision::SkipAll;
+
+    Decision decision = Decision::Yes;
+    if (!tree || (!context.treeData->OverwriteAll && context.treeData->CnfrmFileOver))
     {
-        HANDLE waits[2] = {context.cancelEvent, context.workerNotSuspended};
-        const DWORD wait = WaitForMultipleObjects(2, waits, FALSE, INFINITE);
-        if (wait == WAIT_OBJECT_0 || *context.cancel) return Decision::Cancel;
-        if (wait != WAIT_OBJECT_0 + 1)
-        {
-            context.waitError = wait == WAIT_FAILED ? GetLastError() : ERROR_INVALID_HANDLE;
-            return Decision::Failed;
-        }
-        return IsWindow(context.window) ? Decision::Yes : Decision::Disconnected;
+        CUacOverwriteProbePrompt prompt{};
+        prompt.singleItem = tree ? FALSE : TRUE;
+        prompt.sourceName = context.sourceName;
+        prompt.targetName = context.targetName;
+        char sourceInfo[101], targetInfo[101];
+        GetOverwriteRevisionInfo(sourceInfo, _countof(sourceInfo), reply.source);
+        GetOverwriteRevisionInfo(targetInfo, _countof(targetInfo), reply.target);
+        prompt.sourceInfo = sourceInfo;
+        prompt.targetInfo = targetInfo;
+        SendMessage(context.window, WM_USER_DIALOG, WORKER_DIALOG_UAC_OVERWRITE_PROBE, reinterpret_cast<LPARAM>(&prompt));
+        if (*context.cancel) return Decision::Cancel;
+        if (!IsWindow(context.window)) return Decision::Disconnected;
+        if (prompt.error) { context.waitError = prompt.error; return Decision::Failed; }
+        if (prompt.result == IDB_ALL) decision = Decision::All;
+        else if (prompt.result == IDB_SKIPALL) return Decision::SkipAll;
+        else if (prompt.result == IDNO || prompt.result == IDB_SKIP) return Decision::Skip;
+        else if (prompt.result != IDYES) return Decision::Cancel;
     }
-    if (prompt.result == IDNO || prompt.result == IDB_SKIP) return Decision::Skip;
-    return Decision::Cancel;
+    if (tree)
+    {
+        // Preserve the native extra confirmation for protected hidden/system targets.
+        const auto attributes = ConfirmBrokerOverwriteAttributes(context.window, *context.treeOp,
+                                                                  *context.treeData, reply.target.attributes);
+        if (attributes == SourceOverwriteResult::Skipped) return Decision::Skip;
+        if (attributes != SourceOverwriteResult::Finished) return Decision::Cancel;
+    }
+    HANDLE waits[2] = {context.cancelEvent, context.workerNotSuspended};
+    const DWORD wait = WaitForMultipleObjects(2, waits, FALSE, INFINITE);
+    if (wait == WAIT_OBJECT_0 || *context.cancel) return Decision::Cancel;
+    if (wait != WAIT_OBJECT_0 + 1)
+    {
+        context.waitError = wait == WAIT_FAILED ? GetLastError() : ERROR_INVALID_HANDLE;
+        return Decision::Failed;
+    }
+    return IsWindow(context.window) ? decision : Decision::Disconnected;
 }
 
 static SourceOverwriteResult TrySingleProbedOverwrite(HWND progress, COperation& op, COperations& script,
@@ -8211,13 +8257,16 @@ static SourceOverwriteResult TrySingleProbedOverwrite(HWND progress, COperation&
                                                        bool targetDenied, bool previousUserDecision, const CreateOnlySourceReceipt* receipt = nullptr)
 {
     using Outcome = SourceOverwriteResult;
-    if (!targetDenied || previousUserDecision || prior.captured || !data.CnfrmFileOver ||
-        script.Count != 1 || script.CopyMoveConflictMode == CMCM_SCAN_AHEAD ||
+    const bool tree = (op.OpFlags & OPFL_UAC_TREE_ENTRY) && !(op.OpFlags & OPFL_UAC_TREE_ROOT);
+    if (!targetDenied || previousUserDecision || prior.captured || script.CopyMoveConflictMode == CMCM_SCAN_AHEAD ||
         data.ConflictDecisionInjected || op.Opcode != ocCopyFile || !(op.OpFlags & OPFL_UAC_TRANSFER_ELIGIBLE) ||
         !op.SourceNameWValid || !op.TargetNameWValid || script.OverwriteOlder || script.CopySecurity || script.CopyAttrs ||
-        data.OverwriteAll || data.SkipAllOverwrite || data.OverwriteHiddenAll || data.SkipAllSystemOrHidden ||
-        (op.Attr & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) || (op.OpFlags & OPFL_AS_ENCRYPTED) ||
-        !Uac::IsNativePlainCopyFile(op.Attr)) return Outcome::Unavailable;
+        (op.OpFlags & OPFL_AS_ENCRYPTED) || !Uac::IsNativePlainCopyFile(op.Attr) ||
+        (tree && script.IgnoreTransferAds)) return Outcome::Unavailable;
+    if (!tree && (!data.CnfrmFileOver || script.Count != 1 || data.OverwriteAll || data.SkipAllOverwrite ||
+                  data.OverwriteHiddenAll || data.SkipAllSystemOrHidden ||
+                  (op.Attr & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)))) return Outcome::Unavailable;
+    if (tree && data.SkipAllOverwrite) return Outcome::Skipped;
     HANDLE waits[2] = {data.CancelWorkerEvent, data.WorkerNotSuspended};
     const DWORD waitResult = WaitForMultipleObjects(2, waits, FALSE, INFINITE);
     if (waitResult == WAIT_OBJECT_0 || *data.CancelWorker) { error = ERROR_CANCELLED; return Outcome::Cancelled; }
@@ -8229,9 +8278,34 @@ static SourceOverwriteResult TrySingleProbedOverwrite(HWND progress, COperation&
     if ((op.OpFlags & OPFL_UAC_TRANSFER_LISTED) && (!listed || !listed->Request)) return Outcome::Unavailable;
     try
     {
+        // An existing tree job must identify this exact target parent; it is
+        // never replaced by a newly approved, broader overwrite session.
+        Uac::ListedTransferTarget treeTarget;
+        Uac::TransferJobSession* treeJob = nullptr;
+        if (tree)
+        {
+            auto capture = [&](Uac::TransferJobSession& job) {
+                bool matches = false;
+                const DWORD status = job.CaptureTreeTarget(op.SourceNameW, op.TargetNameW, treeTarget, matches);
+                if (!matches) return false;
+                if (status) error = status;
+                else treeJob = &job;
+                return true;
+            };
+            bool matched = script.CopySource && script.CopySource->Session && capture(*script.CopySource->Session);
+            if (!matched)
+                for (auto& job : data.TransferJobs)
+                    if ((matched = capture(job))) break;
+            if (!treeJob)
+            {
+                if (matched) return Outcome::Failed;
+                return Outcome::Unavailable;
+            }
+        }
         Uac::PreparedTransfer request;
         if (!request.PrepareOverwriteProbe(op.SourceNameW, op.TargetNameW, op.FileSize.Value,
-                                           listed ? listed->Request.get() : nullptr, script.IgnoreTransferAds != FALSE))
+                                           listed ? listed->Request.get() : nullptr, script.IgnoreTransferAds != FALSE,
+                                           tree ? &treeTarget : nullptr))
         {
             if (receipt) { error = ERROR_FILE_INVALID; return Outcome::Failed; }
             return Outcome::Unavailable;
@@ -8254,13 +8328,23 @@ static SourceOverwriteResult TrySingleProbedOverwrite(HWND progress, COperation&
                 return Outcome::Failed;
             }
         }
-        if (planned && (!planned->IsOpen() || !request.IsInJob(*planned))) return Outcome::Unavailable;
+        if (planned && (!planned->IsOpen() || !request.IsInJob(*planned)))
+        {
+            if (tree) { error = ERROR_BROKEN_PIPE; return Outcome::Failed; }
+            return Outcome::Unavailable;
+        }
+        if (tree && (planned ? planned : existing != jobs.end() ? &*existing : nullptr) != treeJob)
+        {
+            error = ERROR_FILE_INVALID;
+            return Outcome::Failed;
+        }
         const auto sourceDisplay = SalPathRemoveExtendedPrefixW(op.SourceNameW.c_str());
         const auto targetDisplay = SalPathRemoveExtendedPrefixW(op.TargetNameW.c_str());
         const auto sourceText = SalWideToMultiBytePath(sourceDisplay.c_str(), CP_UTF8);
         const auto targetText = SalWideToMultiBytePath(targetDisplay.c_str(), CP_UTF8);
         if (!planned && existing == jobs.end())
         {
+            if (tree) { error = ERROR_BROKEN_PIPE; return Outcome::Failed; }
             Uac::TransferPrompt consent{request, sourceText.c_str(), targetText.c_str(), true};
             SendMessage(progress, WM_USER_DIALOG, WORKER_DIALOG_UAC_TRANSFER, reinterpret_cast<LPARAM>(&consent));
             if (*data.CancelWorker)
@@ -8278,6 +8362,7 @@ static SourceOverwriteResult TrySingleProbedOverwrite(HWND progress, COperation&
         auto* job = planned ? planned : &*existing;
         SingleProbedOverwritePrompt prompt{progress, data.CancelWorker, data.CancelWorkerEvent, data.WorkerNotSuspended,
                                           op.SourceName ? op.SourceName : "", op.TargetName ? op.TargetName : ""};
+        if (tree) { prompt.treeData = &data; prompt.treeOp = &op; }
         struct Progress
         {
             HWND dialog; COperations& script; CProgressDlgData& data; const COperation& op;
@@ -8317,13 +8402,17 @@ static SourceOverwriteResult TrySingleProbedOverwrite(HWND progress, COperation&
         if (outcome.decision == Uac::ProbedOverwriteDecision::Unavailable && !outcome.transfer.error)
             return Outcome::Unavailable;
         if (outcome.decision == Uac::ProbedOverwriteDecision::Skip && !outcome.transfer.error)
+        {
+            if (tree && outcome.requestSkipAll) data.SkipAllOverwrite = TRUE;
             return Outcome::Skipped;
+        }
         if (outcome.transfer.error)
         {
             error = prompt.waitError ? prompt.waitError : outcome.transfer.error;
             return error == ERROR_CANCELLED ? Outcome::Cancelled : Outcome::Failed;
         }
         if (outcome.decision != Uac::ProbedOverwriteDecision::Yes) return Outcome::Cancelled;
+        if (tree && outcome.requestApplyAll) data.OverwriteAll = TRUE;
         totalDone += op.Size;
         const CQuadWord mainWork = max(op.FileSize, COPY_MIN_FILE_SIZE);
         const CQuadWord namedBytes = (op.OpFlags & OPFL_COPY_ADS) != 0 && op.Size > mainWork ? op.Size - mainWork : CQuadWord(0, 0);
@@ -11558,8 +11647,16 @@ BOOL DoCreateDir(HWND hProgressDlg, char* name, DWORD attr,
                                  script->CopySource->Session && script->CopySource->Session->NeedsTreeRoot();
         const bool reviewedSource = (op.OpFlags & OPFL_UAC_TRANSFER_LISTED) &&
                                     script->CopySource && script->CopySource->Session;
-        DWORD err = ERROR_ACCESS_DENIED;
-        if (!invalidName && !reviewedSource && !plannedRoot && WorkerCreateDirectory(name, &err, exactName))
+        // A live merge job has already pinned the exact existing destination;
+        // still run the ordinary directory-conflict decision below.
+        const bool verifiedMerge = (op.OpFlags & OPFL_UAC_TREE_ROOT) && script->CopySource &&
+            script->CopySource->Session && script->ListedTreeMergeTarget && op.SourceNameWValid && op.TargetNameWValid &&
+            script->CopySource->Root == SalPathRemoveExtendedPrefixW(op.SourceNameW.c_str()) &&
+            script->CopySource->Destination == SalPathRemoveExtendedPrefixW(op.TargetNameW.c_str()) &&
+            script->ListedTreeMergeTarget->directory == script->CopySource->Destination &&
+            script->CopySource->Session->HasVerifiedTreeMergeTarget(*script->ListedTreeMergeTarget);
+        DWORD err = verifiedMerge ? ERROR_ALREADY_EXISTS : ERROR_ACCESS_DENIED;
+        if (!invalidName && !reviewedSource && !plannedRoot && !verifiedMerge && WorkerCreateDirectory(name, &err, exactName))
         {
             script->AddBytesToSpeedMetersAndTFSandPS((DWORD)CREATE_DIR_SIZE.Value, TRUE, 0, NULL, MAX_OP_FILESIZE); // directory already created
 
@@ -11780,11 +11877,12 @@ BOOL DoCreateDir(HWND hProgressDlg, char* name, DWORD attr,
             }
             if (!plannedRoot && (err == ERROR_ALREADY_EXISTS || err == ERROR_FILE_EXISTS))
             {
-                DWORD attr2 = GetFileAttributesW(nameCrDirW.c_str());
-                if (attr2 != INVALID_FILE_ATTRIBUTES && (attr2 & FILE_ATTRIBUTE_DIRECTORY)) // "directory overwrite"
+                const DWORD attr2 = GetFileAttributesW(nameCrDirW.c_str());
+                if (verifiedMerge || (attr2 != INVALID_FILE_ATTRIBUTES && (attr2 & FILE_ATTRIBUTE_DIRECTORY))) // "directory overwrite"
                 {
                     // Freeze the identity shown before the user answers.
-                    PrepareWorkerTreeMerge(op, dlgData);
+                    if (!verifiedMerge)
+                        PrepareWorkerTreeMerge(op, dlgData);
                     if (dlgData.CnfrmDirOver && !dlgData.DirOverwriteAll) // should we ask the user about overwriting the directory?
                     {
                         char sAttr[101], tAttr[101];

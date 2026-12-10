@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Retain verified target-tree planning evidence. | Distinguish an existing merge root from a proven absent target. | | GPT-6 |
 // | 2026-12-08 | Carry the progress-dialog completion pointer. | The dialog thread records the result after the caller has resumed. | | Grok 4.7 |
 // | 2026-12-03 | Set external progress status visibility per session. | The dialog thread can hide transfer-only text for scans and retain the legacy default. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
@@ -561,6 +562,10 @@ public:
     // Retain only the exact destination identity obtained from the live panel;
     // the worker still asks for its own scoped write authorization.
     std::optional<Uac::ListedTransferTarget> ListedTransferTarget;
+    // A merge separately identifies the existing tree root, not just its parent.
+    std::optional<Uac::ListedTransferTarget> ListedTreeMergeTarget;
+    // Set only when the live listing has proved that the destination root is absent.
+    bool ListedTreeTargetAbsent = false;
     BOOL IgnoreTransferAds;
     std::unique_ptr<Uac::PreparedTransfer> ProtectedTreeTransfer;
     // The UI owns the listing connection; only this verified single-item request crosses to the worker.

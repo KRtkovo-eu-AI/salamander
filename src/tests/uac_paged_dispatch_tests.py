@@ -33,7 +33,7 @@ def main():
         production = read('src/uacbroker/uacbroker.cpp')
         members = ('PreparedLeaf::~PreparedLeaf(', 'ListingSession::~ListingSession(',
                    'bool PreparedTransfer::PrepareSource(', 'bool PreparedTransfer::Prepare(',
-                   'bool PreparedTransfer::PrepareImpl(',
+                   'bool PreparedTransfer::PrepareImpl(', 'bool PreparedTransfer::PrepareTreePlan(',
                    'static DWORD LockListingForCall(', 'void ListingSession::Close(',
                    'size_t ListingSession::FindReadScope(', 'bool ListingSession::Contains(',
                    'DWORD ListingSession::Transfer(', 'DWORD ListingSession::SendPath(',

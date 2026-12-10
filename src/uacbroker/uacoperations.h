@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Identify tree-copy target parents through the active job. | Preserve scoped access and object identity when descendants deny host access. | | GPT-6 |
 | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-12-01 | Capture a protected panel destination identity for F6. | Bind a new move grant to the selected directory without transferring panel authority. | #898 | GPT-6 (Codex) |
 | 2026-11-15 | Request verified protected viewer handles. | Read large files without widening the approved scope. | #731 | GPT-6 |
@@ -190,7 +191,7 @@ bool CanOfferElevation();
 
 // Wire operation IDs distinguish the approved capability; a read-only scope
 // must not be interpreted as permission for content reads or mutations.
-enum class Operation : DWORD { Mkdir = 1, Rename = 2, Metadata = 3, Delete = 4, List = 5, Copy = 6, Move = 7, CopyTree = 8, CopyIgnoreAds = 9, CopyCompressed = 10, RenameSymlink = 11, RenameDirectorySymlink = 12, RenameJunction = 13, DeleteSymlink = 14, DeleteDirectorySymlink = 15, DeleteJunction = 16, CopySecurity = 17, View = 18, ReadArchive = 19, WriteZipSelection = 20, WriteZipUpdate = 22, CopyOverwrite = 23, FindContent = 24, FindFile = 25, CopyEncrypted = 26, MoveAcrossVolume = 27, FinishCrossVolumeMove = 28, MoveCompressed = 29, CopyCompressedSecurity = 30, RenameDirectory = 31, DeleteDirectory = 32, Inventory = 33, CompareList = 34, CompareContent = 35, MoveDirectory = 36, CopyDirectoryEntry = 37, MergeCopyTree = 38, ListCopyTreeSource = 39, PlanCopyTree = 40, MoveOverwrite = 41, MoveAcrossVolumeOverwrite = 42, FileAllocation = 43, CopyOverwriteIgnoreAds = 44, ProbeOverwrite = 45, ProbeOverwriteIgnoreAds = 46, AbortOverwriteProbe = 47, ThinOpenSource = 49, ThinTargetCreate = 50, ThinTargetRetry = 51, ThinTargetProbe = 52, ThinDiscardTarget = 53, ThinTargetRelease = 54, ThinTargetOverwrite = 55, ThinTargetOverwriteScan = 56, FindList = 57, InventorySelection = 58, FindFlatList = 59, FindFlatContent = 60, ReadSelection = 61, ViewHandle = 62 };
+enum class Operation : DWORD { Mkdir = 1, Rename = 2, Metadata = 3, Delete = 4, List = 5, Copy = 6, Move = 7, CopyTree = 8, CopyIgnoreAds = 9, CopyCompressed = 10, RenameSymlink = 11, RenameDirectorySymlink = 12, RenameJunction = 13, DeleteSymlink = 14, DeleteDirectorySymlink = 15, DeleteJunction = 16, CopySecurity = 17, View = 18, ReadArchive = 19, WriteZipSelection = 20, WriteZipUpdate = 22, CopyOverwrite = 23, FindContent = 24, FindFile = 25, CopyEncrypted = 26, MoveAcrossVolume = 27, FinishCrossVolumeMove = 28, MoveCompressed = 29, CopyCompressedSecurity = 30, RenameDirectory = 31, DeleteDirectory = 32, Inventory = 33, CompareList = 34, CompareContent = 35, MoveDirectory = 36, CopyDirectoryEntry = 37, MergeCopyTree = 38, ListCopyTreeSource = 39, PlanCopyTree = 40, MoveOverwrite = 41, MoveAcrossVolumeOverwrite = 42, FileAllocation = 43, CopyOverwriteIgnoreAds = 44, ProbeOverwrite = 45, ProbeOverwriteIgnoreAds = 46, AbortOverwriteProbe = 47, ThinOpenSource = 49, ThinTargetCreate = 50, ThinTargetRetry = 51, ThinTargetProbe = 52, ThinDiscardTarget = 53, ThinTargetRelease = 54, ThinTargetOverwrite = 55, ThinTargetOverwriteScan = 56, FindList = 57, InventorySelection = 58, FindFlatList = 59, FindFlatContent = 60, ReadSelection = 61, ViewHandle = 62, CaptureCopyTreeTarget = 63 };
 
 inline constexpr bool IsFlatFindScope(Operation operation)
 {
@@ -264,6 +265,15 @@ struct MoveFileIdentity
     ULONGLONG serial = 0;
     BYTE id[16]{};
 };
+
+// Metadata returned only by an authenticated, already approved tree-copy job.
+struct TreeTargetReply
+{
+    DWORD error = ERROR_GEN_FAILURE;
+    DWORD reserved = 0;
+    MoveFileIdentity identity{};
+};
+static_assert(sizeof(TreeTargetReply) == 32);
 
 // Internal host/broker wire contract. Names and metadata belong to the same
 // directory enumeration record as the 128-bit ID; no plugin ABI is changed.
@@ -427,6 +437,13 @@ inline bool IsEncryptedCopyFile(DWORD attributes)
 // Native copies keep ordinary file attributes. Snapshot, archive and EFS
 // contracts retain their separate attribute and memory limits above.
 constexpr DWORD nativeCopyAttributes = plainCopyAttributes | FILE_ATTRIBUTE_READONLY;
+// Directory creation can preserve only ordinary flags; links and special storage remain excluded.
+constexpr DWORD nativeCopyDirectoryAttributes = FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY |
+    FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_ARCHIVE | FILE_ATTRIBUTE_NOT_CONTENT_INDEXED;
+inline bool IsNativeCopyDirectory(DWORD attributes)
+{
+    return (attributes & FILE_ATTRIBUTE_DIRECTORY) && !(attributes & ~nativeCopyDirectoryAttributes);
+}
 constexpr DWORD nativeCompressedCopyAttributes = nativeCopyAttributes | FILE_ATTRIBUTE_COMPRESSED;
 inline bool IsNativePlainCopyFile(DWORD attributes)
 {
@@ -507,6 +524,9 @@ inline bool IsEligibleTransferSource(DWORD attributes, Operation operation)
 {
     switch (operation)
     {
+    case Operation::CopyDirectoryEntry:
+        // A listed tree root must be an ordinary directory, never a reparse point.
+        return IsNativeCopyDirectory(attributes);
     case Operation::Copy:
     case Operation::CopySecurity:
         return IsNativeDefaultCopyFile(attributes);
@@ -597,6 +617,7 @@ static_assert(sizeof(MetadataJobPolicy) == 8);
 class TransferJobSession;
 struct TransferJobScope;
 struct FileAllocationRequest;
+struct ListedTransferTarget;
 
 using BrokerActivity = void (*)(HWND owner, bool active);
 
@@ -858,11 +879,14 @@ public:
     TransferJobSession& operator=(const TransferJobSession&) = delete;
     ~TransferJobSession();
     bool IsOpen() const { return pipe != nullptr; }
+    bool HasVerifiedTreeMergeTarget(const ListedTransferTarget& target) const;
     ULONGLONG OpeningGeneration() const { return IsOpen() ? openGeneration : 0; }
     void Close();
     bool NeedsTreeRoot() const { return scope.NeedsTreeRoot(); }
     DWORD ListTreeSource(std::wstring_view relative, const MoveFileIdentity& directory,
                          std::vector<TreeCopySourceEntry>& entries);
+    DWORD CaptureTreeTarget(const std::wstring& sourcePath, const std::wstring& targetPath,
+                            ListedTransferTarget& target, bool& matches);
     bool PrepareTreeSource(std::wstring_view relativeParent, const MoveFileIdentity& directory,
                            const TreeCopySourceEntry& entry, PreparedLeaf& request) const;
 
@@ -942,14 +966,17 @@ public:
     bool PrepareOverwrite(const std::wstring& sourcePath, const std::wstring& targetPath, ULONGLONG expectedSize,
                           const PreparedLeaf* listedSource = nullptr, bool moving = false, bool ignoreAds = false);
     bool PrepareOverwriteProbe(const std::wstring& sourcePath, const std::wstring& targetPath, ULONGLONG expectedSize,
-                               const PreparedLeaf* listedSource = nullptr, bool ignoreAds = false);
+                               const PreparedLeaf* listedSource = nullptr, bool ignoreAds = false,
+                               const ListedTransferTarget* listedTarget = nullptr);
     ProbedOverwriteOutcome ExecuteProbedOverwrite(HWND owner, TransferJobSession& job,
         ProbedOverwritePrompt prompt, void* promptContext, HANDLE cancel = nullptr,
         TransferProgress progress = nullptr, void* progressContext = nullptr,
         BrokerActivity activity = nullptr) const;
     bool PrepareTree(const std::wstring& sourcePath, std::wstring_view targetDirectory, std::wstring& destination);
-    bool PrepareTreeMerge(const std::wstring& sourcePath, const std::wstring& targetPath);
-    bool PrepareTreePlan(const std::wstring& sourcePath, const std::wstring& targetPath);
+    bool PrepareTreeMerge(const std::wstring& sourcePath, const std::wstring& targetPath,
+                          const PreparedLeaf* listedSource = nullptr, const ListedTransferTarget* listedTarget = nullptr);
+    bool PrepareTreePlan(const std::wstring& sourcePath, const std::wstring& targetPath,
+                         const PreparedLeaf* listedSource = nullptr, const ListedTransferTarget* listedTarget = nullptr);
     bool AllowsTreeEntry(const PreparedTransfer& entry) const;
     Result Execute(HWND owner, HANDLE cancel = nullptr, TransferJobSession* job = nullptr,
                    TransferProgress progress = nullptr, void* progressContext = nullptr,

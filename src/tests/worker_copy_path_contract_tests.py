@@ -1,4 +1,4 @@
-﻿# SPDX-FileCopyrightText: 2026 Samandarin Contributors
+# SPDX-FileCopyrightText: 2026 Samandarin Contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # | Date | Summary | Reason | Ticket | Model |
@@ -137,7 +137,7 @@ class WorkerCopyPathContracts(unittest.TestCase):
     def test_recursive_copy_creation_uses_only_the_selected_root(self):
         controller = text("fileswn8.cpp")
         self.assertIn("script->AllowTreeTransfer = type == atCopy", controller)
-        self.assertIn("f->Attr == FILE_ATTRIBUTE_DIRECTORY && count <= 1", controller)
+        self.assertIn("Uac::IsNativeCopyDirectory(f->Attr) && count <= 1", controller)
         builder = text("fileswn6.cpp")
         self.assertIn("if (firstLevelDir)\n                        op.OpFlags |= OPFL_UAC_TREE_ROOT", builder)
         worker = text("worker.cpp")
@@ -150,8 +150,9 @@ class WorkerCopyPathContracts(unittest.TestCase):
 
     def test_recursive_merge_freezes_the_root_before_the_confirmation(self):
         worker = text("worker.cpp")
-        create = section(worker, 'if (attr2 != INVALID_FILE_ATTRIBUTES && (attr2 & FILE_ATTRIBUTE_DIRECTORY))',
+        create = section(worker, 'if (verifiedMerge || (attr2 != INVALID_FILE_ATTRIBUTES && (attr2 & FILE_ATTRIBUTE_DIRECTORY)))',
                          'alreadyExisted = TRUE;')
+        self.assertIn("if (!verifiedMerge)", create)
         self.assertLess(create.index("PrepareWorkerTreeMerge(op, dlgData)"), create.index("WM_USER_DIALOG, 7"))
         execute = section(worker, "static bool ExecuteWorkerTransfer(", "static bool TryTransferWithBroker(")
         self.assertLess(execute.index("pending->Request.AllowsTreeEntry(request)"), execute.index("TransferPrompt prompt"))
@@ -315,12 +316,38 @@ class WorkerCopyPathContracts(unittest.TestCase):
 
     def test_protected_tree_planning_honors_only_a_matching_shielded_target(self):
         planning = section(text("fileswn6.cpp"), "static int ReadProtectedCopyDirectory(", "BOOL CFilesWindow::BuildScriptDir(")
-        direct = section(planning, "if (script.ShieldedTransferTarget && opening.MatchesTargetDirectory(*script.ShieldedTransferTarget))", "else\n        {")
+        self.assertIn("opening.MatchesTargetDirectory(*script.ShieldedTransferTarget)", planning)
+        self.assertIn("std::memcmp(parent.id, accepted.id, sizeof(parent.id)) == 0", planning)
+        self.assertIn("opening.MatchesTargetDirectory(script.ListedTreeMergeTarget->identity)", planning)
+        direct = section(planning, "if (shieldedScope)", "else\n        {")
         self.assertIn("script.ShieldedTransferTarget.reset();", direct)
         self.assertIn("opening.Execute(owner, nullptr, job.get())", direct)
         self.assertNotIn("consent.Execute()", direct)
         self.assertLess(planning.index("opening.Execute("), planning.index("choice = consent.Execute()"))
         self.assertLess(planning.index("choice = consent.Execute()"), planning.index("plan.Session = std::move(job)"))
+
+    def test_protected_tree_plans_before_worker_and_keeps_listed_identities(self):
+        planning = section(text("fileswn6.cpp"), "static int ReadProtectedCopyDirectory(", "BOOL CFilesWindow::BuildScriptDir(")
+        self.assertIn("script.ListedTreeTargetAbsent", planning)
+        self.assertIn("script.ListedTreeMergeTarget", planning)
+        self.assertIn("plan.Destination, rootSource", planning)
+        source = text("fileswn6.cpp")
+        self.assertIn("needsTargetJob || reviewedCopySource", source)
+        host = text("fileswn8.cpp")
+        self.assertIn("treeSource = copyTree ? SalPathRemoveExtendedPrefixW(GetItemFullPathW(*f).c_str())", host)
+        self.assertIn("ProtectedListing->PrepareTransferSource(treeSource, f->Attr,", host)
+        self.assertIn("preview.listedTarget->directory == directory", host)
+        self.assertIn("preview.targetSnapshot->IsCurrent(MainWindow)", host)
+        self.assertIn("targetListing == preview.expectedListing", host)
+        self.assertIn("targetListing->Contains(directory)", host)
+        self.assertIn("targetListing->CaptureTransferTarget(directory, captured) == ERROR_SUCCESS", host)
+        self.assertIn("if (listedEditedTarget && listedTransferTarget && shieldedTransferTarget)", host)
+        self.assertIn("parsedProtectedEdited || parsedProtectedDefault || ParsePath(", host)
+        self.assertIn("if (listedTarget && mergeTarget)", host)
+        self.assertIn("else if (listedTarget && targetAbsent)", host)
+        self.assertIn("SalPathAddExtendedPrefixW(treeSource.c_str()) : treeSource", host)
+        self.assertIn("status == ERROR_FILE_NOT_FOUND", host)
+        self.assertIn("opening.MatchesTargetDirectory", planning)
 
     def test_cancelled_elevation_stops_the_batch(self):
         transfer = section(text("worker.cpp"), "static bool ExecuteWorkerTransfer(", "static bool TryTransferWithBroker(")
@@ -377,7 +404,10 @@ class WorkerCopyPathContracts(unittest.TestCase):
         worker = text("worker.cpp")
         create = section(worker, "BOOL DoCreateDir(", "BOOL DoDelete")
         self.assertIn("Session->NeedsTreeRoot()", create)
-        self.assertIn("!reviewedSource && !plannedRoot && WorkerCreateDirectory(", create)
+        self.assertIn("!reviewedSource && !plannedRoot && !verifiedMerge && WorkerCreateDirectory(", create)
+        self.assertIn("Session->HasVerifiedTreeMergeTarget(*script->ListedTreeMergeTarget)", create)
+        self.assertIn("script->CopySource->Destination == SalPathRemoveExtendedPrefixW(op.TargetNameW.c_str())", create)
+        self.assertIn("DWORD err = verifiedMerge ? ERROR_ALREADY_EXISTS : ERROR_ACCESS_DENIED", create)
         self.assertIn("if (!plannedRoot && (err == ERROR_ALREADY_EXISTS", create)
         transfer = section(worker, "static bool ExecuteWorkerTransfer(", "static bool TryTransferWithBroker(")
         self.assertIn("planned && (!planned->IsOpen() || !request.IsInJob(*planned))", transfer)

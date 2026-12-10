@@ -68,6 +68,9 @@ int wmain()
                            !std::memcmp(captured.identity.id, physicalId.FileId.Identifier, sizeof(captured.identity.id));
         Check(bound, "live scoped panel returns the exact physical F6 destination identity");
         Uac::ListedTransferTarget refused{};
+        const DWORD absentTarget = panel.CaptureTransferTarget(panel.root + L"\\f5-absent-child", refused);
+        std::printf("DETAIL: absent tree target status=%lu\n", absentTarget);
+        Check(absentTarget == ERROR_FILE_NOT_FOUND, "live scoped panel identifies an absent child without guessing");
         Check(panel.CaptureTransferTarget(L"C:\\outside-panel\\target", refused) == ERROR_ACCESS_DENIED,
               "panel cannot identify a destination outside its approved scope");
         Check(panel.CaptureTransferTarget(panel.root + L"\\..\\outside", refused) != ERROR_SUCCESS,
@@ -82,6 +85,22 @@ int wmain()
         const DWORD copyAttributes = GetFileAttributesW(transferSource.File(L"copy-approved.txt").c_str());
         const DWORD copySourceError = panel.PrepareTransferSource(listedCopySourcePath, copyAttributes, Operation::Copy, listedCopySource);
         Check(copySourceError == ERROR_SUCCESS, "live scoped panel identifies the F5 source");
+        Uac::PreparedLeaf listedTreeSource;
+        const auto listedTreeSourcePath = panel.root + L"\\f6-listed-source";
+        const DWORD treeAttributes = GetFileAttributesW(sourcePath.c_str());
+        const DWORD treeSourceError = panel.PrepareTransferSource(listedTreeSourcePath, treeAttributes,
+                                                                   Operation::CopyDirectoryEntry, listedTreeSource);
+        Check(treeSourceError == ERROR_SUCCESS, "live scoped panel identifies the F5 tree source");
+        Uac::PreparedTransfer listedTree, wrongTree;
+        Check(!treeSourceError && listedTree.PrepareTreePlan(listedTreeSourcePath, listedPath + L"\\f6-listed-source",
+                                                             &listedTreeSource, &captured) &&
+              listedTree.target.identityFromListing && listedTree.source.identityFromListing &&
+              listedTree.target.serial == captured.identity.serial &&
+              !std::memcmp(listedTree.target.fileId, captured.identity.id, sizeof(captured.identity.id)),
+              "tree plan binds the listed source and exact destination parent");
+        Check(!treeSourceError && !wrongTree.PrepareTreePlan(listedTreeSourcePath, panel.root + L"\\outside\\f6-listed-source",
+                                                             &listedTreeSource, &captured),
+              "tree plan rejects a destination outside the captured parent");
         panel.Close();
         panelJob.Finish();
         Check(panel.CaptureTransferTarget(listedPath, refused) == ERROR_ACCESS_DENIED,
