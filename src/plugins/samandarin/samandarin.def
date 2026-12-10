@@ -1,4 +1,5 @@
 ; | Date | Summary | Reason | Ticket | Model |
+; | 2026-12-11 | Export the newsletter list and the chosen item. | Help can show every valid annotation and open the one that was clicked. | | Grok 4.7 |
 ; | 2026-12-10 | Export the newsletter title and open entry points. | The Help menu asks the update notifier for the current annotation. | | Grok 4.7 |
 ; | 2026-11-28 | Export the native process-close recovery callback. | Restore the updater worker if another plugin refuses to unload. | | openrouter/openai/gpt-6-luna-pro |
 ; | 2026-11-28 | Export the native post-exit installer entry point. | Replace the PowerShell installation helper with C++. | | openrouter/openai/gpt-6-luna-pro |
@@ -19,4 +20,6 @@ EXPORTS Samandarin_PrepareForProcessExit
 EXPORTS Samandarin_InstallAfterExit
 EXPORTS Samandarin_ResumeAfterProcessExit
 EXPORTS Samandarin_QueryNewsletterMenuTitle
+EXPORTS Samandarin_QueryNewsletterMenuItems
 EXPORTS Samandarin_OpenNewsletter
+EXPORTS Samandarin_OpenNewsletterItem

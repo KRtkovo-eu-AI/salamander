@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Show every valid newsletter annotation in Help. | Each entry keeps its own title, link and validity, in the published order. | | Grok 4.7 |
 // | 2026-12-10 | Add a Help item for a valid newsletter annotation. | The title and link come from the update notifier, which owns the download. | | Grok 4.7 |
 // | 2026-12-09 | Mark generated names while scanning Manage Configurations. | Sync name was hidden for Open Samandarin 0.16 (x64) because that scan left the flag unset. | | Grok 4.7 |
 // | 2026-12-08 | Normalize imported-configuration version labels. | Display Samandarin versions in their canonical form without changing historic releases. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
@@ -5451,6 +5452,8 @@ static bool BranchReadOnlyCommandAllowed(UINT command)
     if ((command >= CM_LEFTHISTORYPATH_MIN && command <= CM_LEFTHISTORYPATH_MAX) ||
         (command >= CM_RIGHTHISTORYPATH_MIN && command <= CM_RIGHTHISTORYPATH_MAX))
         return true;
+    if (command >= CM_HELP_NEWSLETTER_MIN && command <= CM_HELP_NEWSLETTER_MAX)
+        return true;
     switch (command)
     {
     case CM_BRANCHVIEW:
@@ -5530,7 +5533,6 @@ static bool BranchReadOnlyCommandAllowed(UINT command)
     case CM_RIGHT_PREVTAB:
     case CM_HELP_CHECKUPDATES:
     case CM_HELP_PLUGINUPDATES:
-    case CM_HELP_NEWSLETTER:
     case CM_EXIT:
     case CM_LEFTNAME:
     case CM_LEFTEXT:
@@ -5769,7 +5771,14 @@ static CPluginData* FindLoadedSamandarinUpdateNotifier()
 }
 
 typedef BOOL(WINAPI* FSamandarinQueryNewsletterMenuTitle)(wchar_t* title, int titleCch);
+typedef int(WINAPI* FSamandarinQueryNewsletterMenuItems)(wchar_t* titles, int titleCapacity, int capacity);
 typedef BOOL(WINAPI* FSamandarinOpenNewsletter)(HWND owner);
+typedef BOOL(WINAPI* FSamandarinOpenNewsletterItem)(HWND owner, int index);
+
+static const int kSamandarinNewsletterTitleCapacity = 260;
+static const int kSamandarinNewsletterMenuCapacity = CM_HELP_NEWSLETTER_MAX - CM_HELP_NEWSLETTER_MIN + 1;
+static wchar_t SamandarinNewsletterTitles[kSamandarinNewsletterMenuCapacity * kSamandarinNewsletterTitleCapacity];
+static BOOL SamandarinNewsletterLegacyOpen = FALSE;
 
 static FARPROC FindSamandarinExport(HMODULE module, const char* name, const char* decoratedName)
 {
@@ -5785,36 +5794,59 @@ static FARPROC FindSamandarinExport(HMODULE module, const char* name, const char
     return proc;
 }
 
-static BOOL QuerySamandarinNewsletterTitle(CPluginData* plugin, char* utf8, int utf8Size)
+static int QuerySamandarinNewsletterItems(CPluginData* plugin)
 {
-    if (plugin == NULL || utf8 == NULL || utf8Size <= 1)
-        return FALSE;
-    utf8[0] = 0;
-    const auto query = reinterpret_cast<FSamandarinQueryNewsletterMenuTitle>(FindSamandarinExport(
+    SamandarinNewsletterLegacyOpen = FALSE;
+    if (plugin == NULL)
+        return 0;
+    const auto queryItems = reinterpret_cast<FSamandarinQueryNewsletterMenuItems>(FindSamandarinExport(
+        plugin->GetPluginDLL(), "Samandarin_QueryNewsletterMenuItems",
+        "_Samandarin_QueryNewsletterMenuItems@12"));
+    if (queryItems != NULL)
+    {
+        const int count = queryItems(SamandarinNewsletterTitles, kSamandarinNewsletterTitleCapacity,
+                                      kSamandarinNewsletterMenuCapacity);
+        if (count <= 0)
+            return 0;
+        return count > kSamandarinNewsletterMenuCapacity ? kSamandarinNewsletterMenuCapacity : count;
+    }
+
+    const auto queryTitle = reinterpret_cast<FSamandarinQueryNewsletterMenuTitle>(FindSamandarinExport(
         plugin->GetPluginDLL(), "Samandarin_QueryNewsletterMenuTitle",
         "_Samandarin_QueryNewsletterMenuTitle@8"));
-    if (query == NULL)
-        return FALSE;
-    wchar_t title[260];
+    if (queryTitle == NULL)
+        return 0;
+    wchar_t title[kSamandarinNewsletterTitleCapacity];
     title[0] = 0;
-    if (!query(title, static_cast<int>(_countof(title))) || title[0] == 0)
-        return FALSE;
-    if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, title, -1, utf8, utf8Size, NULL, NULL) <= 1)
+    if (!queryTitle(title, kSamandarinNewsletterTitleCapacity) || title[0] == 0)
+        return 0;
+    int length = 0;
+    while (title[length] != 0 && length + 1 < kSamandarinNewsletterTitleCapacity)
     {
-        utf8[0] = 0;
-        return FALSE;
+        SamandarinNewsletterTitles[length] = title[length];
+        ++length;
     }
-    return TRUE;
+    SamandarinNewsletterTitles[length] = 0;
+    SamandarinNewsletterLegacyOpen = TRUE;
+    return 1;
 }
 
-static void OpenSamandarinNewsletter(CPluginData* plugin, HWND owner)
+static void OpenSamandarinNewsletterItem(CPluginData* plugin, HWND owner, int index)
 {
     if (plugin == NULL)
         return;
-    const auto open = reinterpret_cast<FSamandarinOpenNewsletter>(FindSamandarinExport(
-        plugin->GetPluginDLL(), "Samandarin_OpenNewsletter", "_Samandarin_OpenNewsletter@4"));
-    if (open != NULL)
-        open(owner);
+    if (SamandarinNewsletterLegacyOpen)
+    {
+        const auto open = reinterpret_cast<FSamandarinOpenNewsletter>(FindSamandarinExport(
+            plugin->GetPluginDLL(), "Samandarin_OpenNewsletter", "_Samandarin_OpenNewsletter@4"));
+        if (open != NULL)
+            open(owner);
+        return;
+    }
+    const auto openItem = reinterpret_cast<FSamandarinOpenNewsletterItem>(FindSamandarinExport(
+        plugin->GetPluginDLL(), "Samandarin_OpenNewsletterItem", "_Samandarin_OpenNewsletterItem@8"));
+    if (openItem != NULL)
+        openItem(owner, index);
 }
 
 static BOOL OperationRecoveryOffered = FALSE;
@@ -7990,6 +8022,13 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
             return 0;
         }
 
+        if (LOWORD(wParam) >= CM_HELP_NEWSLETTER_MIN && LOWORD(wParam) <= CM_HELP_NEWSLETTER_MAX)
+        {
+            OpenSamandarinNewsletterItem(FindLoadedSamandarinUpdateNotifier(), HWindow,
+                                         LOWORD(wParam) - CM_HELP_NEWSLETTER_MIN);
+            return 0;
+        }
+
         switch (LOWORD(wParam))
         {
         case CM_HELP_CONTEXT:
@@ -8068,12 +8107,6 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
                     samandarin->ExecuteMenuItem2(GetActivePanel(), HWindow, -1, pluginCmd, unselect);
                 }
             }
-            return 0;
-        }
-
-        case CM_HELP_NEWSLETTER:
-        {
-            OpenSamandarinNewsletter(FindLoadedSamandarinUpdateNotifier(), HWindow);
             return 0;
         }
 
@@ -11202,9 +11235,12 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
                 const int pluginPos = popup->FindItemPosition(CM_HELP_PLUGINUPDATES);
                 if (pluginPos > end)
                     end = pluginPos;
-                const int newsPos = popup->FindItemPosition(CM_HELP_NEWSLETTER);
-                if (newsPos > end)
-                    end = newsPos;
+                for (int newsId = CM_HELP_NEWSLETTER_MIN; newsId <= CM_HELP_NEWSLETTER_MAX; ++newsId)
+                {
+                    const int newsPos = popup->FindItemPosition(newsId);
+                    if (newsPos > end)
+                        end = newsPos;
+                }
                 popup->RemoveItemsRange(pos - 1, end);
             }
             break;
@@ -11536,19 +11572,33 @@ MENU_TEMPLATE_ITEM AddToSystemMenu[] =
                         mii.String = LoadStr(IDS_MENU_HELP_PLUGINUPDATES);
                         popup->InsertItem(taskListIndex + 3, TRUE, &mii);
 
+                        const int newsletterCount = QuerySamandarinNewsletterItems(samandarin);
+                        int insertAt = taskListIndex + 4;
+                        BOOL separator = FALSE;
                         char newsletterTitle[768];
-                        if (QuerySamandarinNewsletterTitle(samandarin, newsletterTitle,
-                                                           static_cast<int>(sizeof(newsletterTitle))))
+                        for (int index = 0; index < newsletterCount; ++index)
                         {
-                            mii.Mask = MENU_MASK_TYPE;
-                            mii.Type = MENU_TYPE_SEPARATOR;
-                            popup->InsertItem(taskListIndex + 4, TRUE, &mii);
-
+                            const wchar_t* title = SamandarinNewsletterTitles +
+                                                   index * kSamandarinNewsletterTitleCapacity;
+                            if (title[0] == 0)
+                                continue;
+                            if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, title, -1, newsletterTitle,
+                                                    static_cast<int>(sizeof(newsletterTitle)), NULL, NULL) <= 1)
+                                continue;
+                            if (!separator)
+                            {
+                                mii.Mask = MENU_MASK_TYPE;
+                                mii.Type = MENU_TYPE_SEPARATOR;
+                                popup->InsertItem(insertAt, TRUE, &mii);
+                                ++insertAt;
+                                separator = TRUE;
+                            }
                             mii.Mask = MENU_MASK_TYPE | MENU_MASK_ID | MENU_MASK_STRING;
                             mii.Type = MENU_TYPE_STRING;
-                            mii.ID = CM_HELP_NEWSLETTER;
+                            mii.ID = CM_HELP_NEWSLETTER_MIN + index;
                             mii.String = newsletterTitle;
-                            popup->InsertItem(taskListIndex + 5, TRUE, &mii);
+                            popup->InsertItem(insertAt, TRUE, &mii);
+                            ++insertAt;
                         }
                     }
                 }
