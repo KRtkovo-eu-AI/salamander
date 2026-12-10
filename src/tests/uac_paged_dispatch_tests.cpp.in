@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Use a known distinct directory ID in the F6 mismatch fixture. | Avoid generating the source parent ID and taking the same-parent rejection path. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+// | 2026-12-10 | Verify selected copy-root retirement in the dispatcher. | Release both pins without mutating files, keep remaining roots, and reject rebinding. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Verify one exact job for a mixed same-volume move. | Reject sibling, replaced source and overwrite requests in the dispatcher. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Verify the one-folder copy batch. | Exercise native handles and keep an unselected sibling outside the approved scope. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Verify scoped batches of native moves. | Check file and folder reuse and the mixed-operation boundary. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -143,6 +145,41 @@ static void CheckSelectedCopyTreeBatch(const Directory& fixture)
                           nullptr, nullptr, false, nullptr, nullptr, 0) &&
           single.Finish() == ERROR_ACCESS_DENIED && IsAbsent(singleTarget.File(other)),
           "reject creating the unselected sibling in a singleton batch");
+
+    JobPipe inactive;
+    Check(begin(inactive) && select(inactive, 0) &&
+          !inactive.TreeBatchCommand(Operation::ReleaseCopyTreeRoot, {}, 1, result) &&
+          inactive.Finish() == ERROR_ACCESS_DENIED,
+          "reject releasing a root other than the active one");
+
+    JobPipe released;
+    if (!begin(released) || !select(released, 1))
+    {
+        Check(false, "select the existing merge root for release");
+        return;
+    }
+    second.handle.reset();
+    merge.handle.reset();
+    // Open with DELETE solely to probe sharing. No disposition or rename is requested.
+    const auto probeDeleteAccess = [](const std::wstring& directory) -> DWORD {
+        const HANDLE handle = CreateFileW(directory.c_str(), DELETE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (handle == INVALID_HANDLE_VALUE) return GetLastError();
+        CloseHandle(handle);
+        return ERROR_SUCCESS;
+    };
+    // The source pin asks for attributes, which do not impose DELETE sharing.
+    Check(probeDeleteAccess(merge.path) == ERROR_SHARING_VIOLATION,
+          "the destination traversal pin restricts sharing before release");
+    Check(released.TreeBatchCommand(Operation::ReleaseCopyTreeRoot, {}, 1, result) && !result &&
+          probeDeleteAccess(second.path) == ERROR_SUCCESS && probeDeleteAccess(merge.path) == ERROR_SUCCESS &&
+          HasByte(second.File(leaf), 0x32) && HasByte(merge.File(leaf), 0x32),
+          "acknowledging release drops both pins and leaves source and target data intact");
+    Check(select(released, 0) && released.ListTreeSource(first, {}, first.identity.file, listing, rows) &&
+          !listing.error && rows.size() == 1, "another approved root remains usable on the same connection");
+    Check(!select(released, 1) && released.Finish() == ERROR_ACCESS_DENIED,
+          "a released root cannot be selected again");
 }
 
 static void CheckMoveJobReuse(const Directory& fixture)
@@ -462,7 +499,8 @@ int wmain()
         {
             Directory wrong;
             wrong.path = destination.path; wrong.relative = destination.relative; wrong.identity = destination.identity;
-            wrong.identity.file.FileId.Identifier[0] ^= 1;
+            // Use an ID known to differ from both children of this fixture root.
+            wrong.identity.file.FileId = root.identity.file.FileId;
             JobPipe rejected;
             Check(rejected.Open() && rejected.Request(Operation::Move, transferSource, L"wrong-id.txt", status,
                   &wrong, nullptr, nullptr, false, nullptr, nullptr, 0) && status == ERROR_FILE_INVALID &&

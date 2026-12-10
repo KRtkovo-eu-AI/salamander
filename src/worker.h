@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Carry verified directory retirement for native tree moves. | Keep ordinary source cleanup tied to the worker's selected tree. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Keep exact approved move entries with the native worker. | Give each denied direct move a request in the same authenticated session. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Share copy-tree preparation and session ownership. | Give F5 and native disk drops the same exact scope and planner state. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Keep the approved copy roots with the native worker plan. | Select the same reviewed root in the planner and during execution. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -462,6 +463,7 @@ struct COperation
     CQuadWord Size;
     CQuadWord FileSize; // file size, valid only for ocCopyFile and ocMoveFile
     int SelectedMoveIndex = -1;
+    std::optional<Uac::MoveFileIdentity> MoveTreeSourceIdentity;
     char *SourceName,
         *TargetName;
     std::wstring SourceNameW;
@@ -530,6 +532,7 @@ public:
     bool DeleteShieldAccepted = false;
     BOOL AllowTransferBroker;
     bool AllowTreeTransfer = false;
+    bool MoveTreeTransfer = false;
 #if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     struct ThinCopyPlanAnchor
     {
@@ -545,7 +548,7 @@ public:
                                     const Uac::ListedTransferTarget* listedTarget, CopyTreeRoot& root,
                                     Uac::PreparedTransfer& request);
     DWORD StartCopyTreeSession(HWND owner, std::vector<CopyTreeRoot> roots,
-                               const std::vector<std::unique_ptr<Uac::PreparedTransfer>>& requests);
+                               const std::vector<std::unique_ptr<Uac::PreparedTransfer>>& requests, bool move = false);
     // The transfer job owns its scoped broker session across eligible entries;
     // a declined elevation must not be retried for each remaining source.
     struct CopySourcePlan

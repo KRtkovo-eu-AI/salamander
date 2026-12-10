@@ -1,5 +1,7 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Retire copied move sources with the worker-owned handle. | Use the existing identity-bound native disposition without opening or elevating the source. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+| 2026-12-10 | Retire the selected copy root on its existing broker session. | Release both pins before normal source-directory cleanup and reject reselection. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Verify the exact selected same-volume move pairs in one job. | Admit only the original source and destination identities with no overwrite. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Allow one checked copy root in a tree job. | Use one authenticated manifest for single and multiple native folder copies. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Bind and select a finite batch of verified F5 roots. | Keep each tree pair and its creation state on one authenticated pipe. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -3615,10 +3617,11 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
             return ERROR_NOT_ENOUGH_MEMORY;
         }
     }
-    if (header.operation == Operation::SelectCopyTreeRoot)
+    const bool releaseTreeRoot = header.operation == Operation::ReleaseCopyTreeRoot;
+    if (header.operation == Operation::SelectCopyTreeRoot || releaseTreeRoot)
     {
         const FILE_ID_128 emptyId{};
-        if (!treeBatch || treeBatch->members.empty() || !jobScope || !treePins ||
+        if (!treeBatch || treeBatch->members.empty() || !jobScope || !treePins || suppliedHeader ||
             !pendingOverwrite || pendingOverwrite->present || header.copySize >= treeBatch->members.size() ||
             header.serial || header.targetSerial ||
             std::memcmp(&header.parentId, &emptyId, sizeof(emptyId)) ||
@@ -3628,15 +3631,28 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
             header.targetLeafLength || header.reportProgress || header.targetSuffixLength)
             return ERROR_ACCESS_DENIED;
         const size_t index = static_cast<size_t>(header.copySize);
-        if (index != treeBatch->active)
+        if (releaseTreeRoot)
         {
+            if (index != treeBatch->active || !jobScope->IsTreeCopy() || !treePins->source || !treePins->target ||
+                !thinState || !thinState->created.empty())
+                return ERROR_ACCESS_DENIED;
+            // Do not swap these pins back into the manifest slot. The empty slot
+            // prevents reselection. The host can retire its source only after this reply.
+            *treePins = {};
+            *jobScope = {};
+            treeBatch->active = SIZE_MAX;
+        }
+        else if (index != treeBatch->active)
+        {
+            auto& next = treeBatch->members[index];
+            if (!next.scope.IsTreeCopy() || !next.pins.source || !next.pins.target)
+                return ERROR_ACCESS_DENIED;
             if (treeBatch->active != SIZE_MAX)
             {
                 auto& previous = treeBatch->members[treeBatch->active];
                 std::swap(*jobScope, previous.scope);
                 std::swap(*treePins, previous.pins);
             }
-            auto& next = treeBatch->members[index];
             std::swap(*jobScope, next.scope);
             std::swap(*treePins, next.pins);
             treeBatch->active = index;
@@ -6727,6 +6743,14 @@ DWORD DeleteCopiedMoveSource(const std::wstring& sourcePath, const std::wstring&
     return UacDeleteLeaf::DeleteCopiedSource(sourcePath, targetPath, nativeSource, nativeTarget);
 }
 
+DWORD DeleteLocalMoveTreeSource(HANDLE file, const MoveFileIdentity& expected, bool directory)
+{
+    FILE_ID_INFO nativeIdentity{expected.serial, {}};
+    std::memcpy(nativeIdentity.FileId.Identifier, expected.id, sizeof(expected.id));
+    const auto operation = directory ? Operation::DeleteDirectory : Operation::Delete;
+    return UacDeleteLeaf::DeleteOpenedLeaf(file, nativeIdentity, operation, !directory);
+}
+
 bool PreparedTransfer::PrepareMoveCompletion(const std::wstring& sourcePath, const std::wstring& targetPath,
                                               ULONGLONG expectedSize, const MoveFileIdentity& copiedSource,
                                               const MoveFileIdentity& copiedTarget)
@@ -7184,6 +7208,7 @@ DWORD TransferJobSession::SelectTreeRoot(size_t index)
     if (!pipe) return ERROR_BROKEN_PIPE;
     if (index >= treeRoots.size()) return ERROR_INVALID_PARAMETER;
     if (index == activeTreeRoot) return ERROR_SUCCESS;
+    if (!treeRoots[index].IsTreeCopy()) return ERROR_INVALID_STATE;
     RequestHeader header{};
     header.operation = Operation::SelectCopyTreeRoot;
     header.copySize = index;
@@ -7200,6 +7225,27 @@ DWORD TransferJobSession::SelectTreeRoot(size_t index)
         std::swap(scope, treeRoots[activeTreeRoot]);
     std::swap(scope, treeRoots[index]);
     activeTreeRoot = index;
+    return ERROR_SUCCESS;
+}
+
+DWORD TransferJobSession::ReleaseTreeRoot()
+{
+    if (!pipe) return ERROR_BROKEN_PIPE;
+    if (activeTreeRoot == SIZE_MAX || !scope.IsTreeCopy()) return ERROR_INVALID_STATE;
+    RequestHeader header{};
+    header.operation = Operation::ReleaseCopyTreeRoot;
+    header.copySize = activeTreeRoot;
+    const ULONGLONG deadline = GetTickCount64() + timeoutMs;
+    DWORD status = ERROR_GEN_FAILURE;
+    DWORD error = TransferRequest(pipe, &header, sizeof(header), true, deadline);
+    if (!error) error = TransferRequest(pipe, &status, sizeof(status), false, deadline);
+    if (error || status)
+    {
+        Close();
+        return error ? error : status;
+    }
+    scope = {};
+    activeTreeRoot = SIZE_MAX;
     return ERROR_SUCCESS;
 }
 

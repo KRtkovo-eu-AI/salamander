@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Check recursive F6 and native drop routing. | Bind one exact tree session before planning and keep the direct move fallback separate. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Preserve the F6 move eligibility check before planning. | Do not inspect a mask after its buffer is used as path scratch space. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Verify scoped moves on the F6 and native drop routes. | Bind direct denied moves to one approved selection and preserve normal worker and cut behavior. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Verify scoped copies on the native disk drop route. | Reuse the F5 batch before traversal of clipboard and dragged folders. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -141,7 +142,7 @@ class WorkerCopyPathContracts(unittest.TestCase):
 
     def test_recursive_copy_creation_uses_only_the_selected_root(self):
         controller = text("fileswn8.cpp")
-        self.assertIn("script->AllowTreeTransfer = type == atCopy", controller)
+        self.assertIn("(type == atCopy && (!ProtectedListing || (protectedTransferSource && listedTreeSource))", controller)
         self.assertIn("Uac::IsNativeCopyDirectory(f->Attr) && count <= 1", controller)
         builder = text("fileswn6.cpp")
         self.assertIn("if (firstLevelDir)\n                        op.OpFlags |= OPFL_UAC_TREE_ROOT", builder)
@@ -392,7 +393,7 @@ class WorkerCopyPathContracts(unittest.TestCase):
         source = text("fileswn6.cpp")
         drop = section(source, "int CFilesWindow::DropCopyMove(", "static bool IsCompatibilityLinkForSize(")
         self.assertIn("allowProtectedTransfer && Is(ptDisk) && !IsBranchView()", drop)
-        self.assertIn("copy && protectedDiskTransfer", drop)
+        self.assertIn("StartDropCopyTree(*script, targetPath, *data, !copy)", drop)
         self.assertLess(drop.index("StartDropCopyTree("), drop.index("BuildScriptMain2("))
         self.assertIn("treeError == ERROR_SUCCESS && BuildScriptMain2(", drop)
 
@@ -403,6 +404,7 @@ class WorkerCopyPathContracts(unittest.TestCase):
         self.assertIn("CompareStringOrdinal(parent.c_str(), -1, directory.c_str(), -1, TRUE) == CSTR_EQUAL", prepare)
         self.assertNotIn("MakeCopyOfName", prepare)
         self.assertLess(prepare.index("PrepareCopyTreeRoot("), prepare.index("StartCopyTreeSession("))
+        self.assertIn("request->IsTreeMerge() || !request->IsSameVolume()", prepare)
 
         root = section(source, "COperations::PrepareCopyTreeRoot(", "COperations::StartCopyTreeSession(")
         self.assertIn("SalPathAppendW(destination, SalPathFindFileNameW(source.c_str()))", root)
@@ -413,6 +415,24 @@ class WorkerCopyPathContracts(unittest.TestCase):
         queued = section(text("fileswnb.cpp"), "case WM_USER_DROPCOPYMOVE:", "case WM_USER_DROPTOARCORFS:")
         self.assertIn("DropCopyMove(data->Copy, data->TargetPath, data->Data, true)", queued)
         self.assertIn("panel->DropCopyMove(copy, &target[0], data)", text("pathops.cpp"))
+
+    def test_recursive_f6_prepares_the_exact_batch_before_traversal(self):
+        controller = text("fileswn8.cpp")
+        preview = section(controller, "if (preview.selectedTrees)", "else if (!preview.treeSource.empty())")
+        self.assertIn("request->IsTreeMerge() || !request->IsSameVolume()", preview)
+        self.assertIn("batch.roots.size() == preview.selectedTrees->size()", preview)
+        self.assertIn("!preview.moveTreeCandidates || recursive", preview)
+        self.assertIn("if (preview.moveDirectories && preview.checkedBatch.roots.empty())", controller)
+        selection = section(controller, "const bool selectedMoveTrees =", "// F5 and F6 may freeze")
+        self.assertIn("localTransfer && type == atMove && files == 0", selection)
+        self.assertIn("count > 0 ? Dirs->At(indexes[i]) : *f", selection)
+        self.assertIn("!criteria.IsDirty() && conflictMode == CMCM_CURRENT", selection)
+        execution = section(controller, "const bool allowSelectedMoveBatch =", "if (res2 && copyToSelectedDirs)")
+        self.assertIn("copyTreeBatch.roots.empty()", execution)
+        self.assertIn("copyTreeBatch.requests, type == atMove", execution)
+        self.assertIn("if (error)\n                            {\n                                res2 = FALSE;", execution)
+        self.assertLess(controller.index("script->StartCopyTreeSession("),
+                        controller.index("res2 = BuildScriptMain(script, type, auxTargetPath,"))
 
     def test_selected_move_batch_starts_after_native_planning(self):
         controller = text("fileswn8.cpp")
@@ -432,8 +452,9 @@ class WorkerCopyPathContracts(unittest.TestCase):
         drop = section(text("fileswn6.cpp"), "int CFilesWindow::DropCopyMove(", "static bool IsCompatibilityLinkForSize(")
         self.assertLess(drop.index("BuildScriptMain2("), drop.index("StartSelectedMoveBatch("))
         self.assertLess(drop.index("StartSelectedMoveBatch("), drop.index("StartProgressDialog("))
-        self.assertIn("if (res && !cancel && !copy && protectedDiskTransfer)", drop)
-        self.assertIn("if (cancel || !res || !StartProgressDialog(", drop)
+        self.assertIn("if (res && !cancel && !copy && protectedDiskTransfer && !script->MoveTreeTransfer)", drop)
+        self.assertIn("if (cancel || !res || (script->MoveTreeTransfer && script->Count == 0) ||", drop)
+        self.assertIn("!StartProgressDialog(script, caption, NULL, NULL)", drop)
 
     def test_selected_move_batch_authorizes_only_exact_denied_moves(self):
         plan = section(text("fileswn6.cpp"), "DWORD COperations::StartSelectedMoveBatch(", "BOOL CFilesWindow::BuildScriptMain2(")

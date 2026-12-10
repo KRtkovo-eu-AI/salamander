@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Complete selected tree moves through the native copy worker. | Retire the verified ordinary source only after native copying succeeds. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reuse the approved move batch after a denied native rename. | Keep Retry and Skip without launching an unrelated or overwrite request. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Route native root work through the selected batch member. | Keep each directory creation and its descendants in the matching approved scope. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reuse scoped target-parent identities for tree copies. | Continue a confirmed copy when a created directory denies host access. | | GPT-6 |
@@ -7484,7 +7485,9 @@ bool CThinCopyWorker::Configure(bool isMove, bool copyADS, bool encrypted)
 {
     // This check performs no allocation or I/O: ordinary copies should not
     // become dependent on preparing an elevation request.
-    active = !isMove && !copyADS && !encrypted && !script.CopySecurity &&
+    const bool treeMove = isMove && script.MoveTreeTransfer && script.CopySource && script.CopySource->Session &&
+                          (operation.OpFlags & OPFL_UAC_TREE_ENTRY);
+    active = (!isMove || treeMove) && !copyADS && !encrypted && !script.CopySecurity &&
 #ifndef SAM_UAC_THIN_REOPEN_PROTOTYPE
         !script.CopyAttrs &&
 #endif
@@ -7596,6 +7599,11 @@ HANDLE CThinCopyWorker::Open(Uac::ThinOpenKind kind, bool overlapped)
     if (!active || terminal)
     {
         SetLastError(ERROR_OPERATION_ABORTED);
+        return INVALID_HANDLE_VALUE;
+    }
+    if (script.MoveTreeTransfer && kind == Uac::ThinOpenKind::Source)
+    {
+        SetLastError(ERROR_ACCESS_DENIED);
         return INVALID_HANDLE_VALUE;
     }
     if (!WaitBeforeElevation())
@@ -8615,6 +8623,80 @@ static void JournalFileItem(const char* kind, COperation* operation, BOOL error)
     OperationJournalRecord(kind, operation->SourceName, target, error ? "failed" : "committed");
 }
 
+struct MoveTreeTargetCloser
+{
+    void operator()(HANDLE handle) const { HANDLES(CloseHandle(handle)); }
+};
+using MoveTreeTarget = std::unique_ptr<void, MoveTreeTargetCloser>;
+
+struct MoveTreeSourceRevision
+{
+    Uac::MoveFileIdentity Identity{};
+    LONGLONG LastWrite = 0, Changed = 0;
+    ULONGLONG Size = 0;
+};
+
+static bool CaptureMoveTreeSource(HANDLE file, MoveTreeSourceRevision& revision)
+{
+    FILE_BASIC_INFO times{};
+    LARGE_INTEGER size{};
+    if (!Uac::CaptureMoveFileIdentity(file, revision.Identity) ||
+        !GetFileInformationByHandleEx(file, FileBasicInfo, &times, sizeof(times)) ||
+        !GetFileSizeEx(file, &size))
+        return false;
+    revision.LastWrite = times.LastWriteTime.QuadPart;
+    revision.Changed = times.ChangeTime.QuadPart;
+    revision.Size = static_cast<ULONGLONG>(size.QuadPart);
+    return true;
+}
+
+static bool SameMoveTreeSource(HANDLE file, const MoveTreeSourceRevision& revision)
+{
+    MoveTreeSourceRevision current;
+    return CaptureMoveTreeSource(file, current) &&
+           current.Identity.serial == revision.Identity.serial &&
+           !std::memcmp(current.Identity.id, revision.Identity.id, sizeof(revision.Identity.id)) &&
+           current.LastWrite == revision.LastWrite && current.Changed == revision.Changed &&
+           current.Size == revision.Size;
+}
+
+struct MoveTreeCopy
+{
+    std::optional<MoveTreeSourceRevision> Source;
+    MoveTreeTarget Target;
+};
+
+// Retire only the exact ordinary source under the host's token. Request
+// attribute write access only for ReadOnly objects and recheck the new handle.
+static DWORD RetireTreeMoveSource(const std::wstring& path, const Uac::MoveFileIdentity& identity, bool directory,
+                                 const MoveTreeSourceRevision* revision = nullptr)
+{
+    const auto open = [&](DWORD extraAccess) {
+        return HANDLES_Q(CreateFileW(path.c_str(), DELETE | FILE_READ_ATTRIBUTES | extraAccess |
+                                    (revision ? GENERIC_READ : 0), 0, NULL, OPEN_EXISTING,
+                                    FILE_FLAG_OPEN_REPARSE_POINT | (directory ? FILE_FLAG_BACKUP_SEMANTICS : 0), NULL));
+    };
+    HANDLE file = open(0);
+    if (file == INVALID_HANDLE_VALUE)
+        return GetLastError();
+    FILE_BASIC_INFO attributes{};
+    DWORD error = ERROR_SUCCESS;
+    if (!GetFileInformationByHandleEx(file, FileBasicInfo, &attributes, sizeof(attributes)))
+        error = GetLastError();
+    if (!error && (attributes.FileAttributes & FILE_ATTRIBUTE_READONLY))
+    {
+        HANDLES(CloseHandle(file));
+        file = open(FILE_WRITE_ATTRIBUTES);
+        if (file == INVALID_HANDLE_VALUE)
+            return GetLastError();
+    }
+    if (!error)
+        error = revision && !SameMoveTreeSource(file, *revision) ? ERROR_FILE_INVALID :
+            Uac::DeleteLocalMoveTreeSource(file, identity, directory);
+    HANDLES(CloseHandle(file));
+    return error;
+}
+
 static BOOL CrossVolumeDestinationMatches(COperation* operation)
 {
     if (operation == NULL || operation->SourceName == NULL || operation->TargetName == NULL)
@@ -8647,7 +8729,8 @@ BOOL DoCopyFile(COperation* op, HWND hProgressDlg, void* buffer,
                 DWORD clearReadonlyMask, BOOL* skip, BOOL lantasticCheck,
                 int& mustDeleteFileBeforeOverwrite, int& allocWholeFileOnStart,
                 CProgressDlgData& dlgData, BOOL copyADS, BOOL copyAsEncrypted,
-                BOOL isMove, CAsyncCopyParams*& asyncPar, MoveCopyReceipt* moveReceipt = nullptr)
+                BOOL isMove, CAsyncCopyParams*& asyncPar, MoveCopyReceipt* moveReceipt = nullptr,
+                MoveTreeCopy* moveTreeCopy = nullptr)
 {
     if (script->CopyAttrs && copyAsEncrypted)
         TRACE_E("DoCopyFile(): unexpected parameter value: copyAsEncrypted is TRUE when script->CopyAttrs is TRUE!");
@@ -8842,6 +8925,8 @@ BOOL DoCopyFile(COperation* op, HWND hProgressDlg, void* buffer,
 COPY_AGAIN:
         if (moveReceipt)
             *moveReceipt = {};
+    if (moveTreeCopy)
+        *moveTreeCopy = {};
 
     operationDone = CQuadWord(0, 0);
 #if !defined(SAM_UAC_THIN_COPY_TEST) && !defined(SAM_UAC_NATIVE_TREE_COPY)
@@ -8885,6 +8970,14 @@ COPY_AGAIN:
         }
         if (in != INVALID_HANDLE_VALUE)
         {
+            if (moveTreeCopy)
+            {
+                MoveTreeSourceRevision revision;
+                if (CaptureMoveTreeSource(in, revision) && revision.Size == op->FileSize.Value)
+                    moveTreeCopy->Source = revision;
+                else
+                    moveTreeCopy->Source.reset();
+            }
             CQuadWord fileSize = op->FileSize;
 
             HANDLE out;
@@ -9367,6 +9460,8 @@ COPY_AGAIN:
 
                     if (moveReceipt)
                         moveReceipt->sourceCaptured = Uac::CaptureMoveFileIdentity(in, moveReceipt->source, true);
+                    if (moveTreeCopy && moveTreeCopy->Source && !SameMoveTreeSource(in, *moveTreeCopy->Source))
+                        moveTreeCopy->Source.reset();
                     HANDLES(CloseHandle(in));
                     in = NULL;
 
@@ -9499,10 +9594,28 @@ COPY_AGAIN:
                             // that behavior while addressing the exact opened object.
                         }
 #endif
+                        if (moveTreeCopy && moveTreeCopy->Source)
+                        {
+                            const auto& input = moveTreeCopy->Source->Identity;
+                            Uac::MoveFileIdentity output{};
+                            LARGE_INTEGER targetSize{};
+                            HANDLE pin = nullptr;
+                            // Keep the exact, non-delete-sharing output open
+                            // until the ordinary source deletion finishes.
+                            if (Uac::CaptureMoveFileIdentity(out, output) &&
+                                (input.serial != output.serial || std::memcmp(input.id, output.id, sizeof(input.id))) &&
+                                GetFileSizeEx(out, &targetSize) &&
+                                static_cast<ULONGLONG>(targetSize.QuadPart) == moveTreeCopy->Source->Size &&
+                                HANDLES_Q(DuplicateHandle(GetCurrentProcess(), out, GetCurrentProcess(), &pin,
+                                                          0, FALSE, DUPLICATE_SAME_ACCESS)))
+                                moveTreeCopy->Target.reset(pin);
+                        }
                         if (!HANDLES(CloseHandle(out)))
                         {
                             out = NULL;
                             DWORD err = GetLastError();
+                            if (moveTreeCopy)
+                                moveTreeCopy->Target.reset();
 #if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                             if (thinScopedAttributes)
                             {
@@ -10590,6 +10703,44 @@ COPY_AGAIN:
     }
 }
 
+static BOOL FinishMoveTreeFile(const COperation& op, HWND progress, COperations& script, CProgressDlgData& dialog,
+                               const MoveTreeCopy& copied)
+{
+    const auto source = WorkerOperationPathW(op.SourceName, op.SourceNameW.c_str());
+    for (;;)
+    {
+        WaitForSingleObject(dialog.WorkerNotSuspended, INFINITE);
+        if (*dialog.CancelWorker)
+            return FALSE;
+
+        const auto* session = script.CopySource ? script.CopySource->Session.get() : nullptr;
+        const DWORD error = !session || !session->IsOpen() ? ERROR_BROKEN_PIPE :
+            copied.Source && copied.Target ? RetireTreeMoveSource(source, copied.Source->Identity, false, &*copied.Source) :
+                                            ERROR_FILE_INVALID;
+        if (!error)
+            return TRUE;
+
+        int answer = IDB_SKIP;
+        if (!dialog.SkipAllDeleteErr)
+        {
+            answer = IDCANCEL;
+            char* data[] = {reinterpret_cast<char*>(&answer), LoadStr(IDS_ERRORDELETINGFILE), op.SourceName,
+                            GetErrorText(error)};
+            SendMessage(progress, WM_USER_DIALOG, 0, reinterpret_cast<LPARAM>(data));
+        }
+        if (answer == IDRETRY)
+            continue;
+        if (answer == IDB_SKIPALL)
+            dialog.SkipAllDeleteErr = TRUE;
+        if (answer == IDB_SKIP || answer == IDB_SKIPALL)
+        {
+            OperationJournalRecord("move", op.SourceName, op.TargetName, "skipped");
+            return TRUE;
+        }
+        return FALSE;
+    }
+}
+
 BOOL DoMoveFile(COperation* op, HWND hProgressDlg, void* buffer,
                 COperations* script, CQuadWord& totalDone, BOOL dir,
                 DWORD clearReadonlyMask, BOOL* novellRenamePatch, BOOL lantasticCheck,
@@ -10608,6 +10759,22 @@ BOOL DoMoveFile(COperation* op, HWND hProgressDlg, void* buffer,
     // name, 'ignInvalidName' is TRUE)
     BOOL invalidName = FileNameIsInvalid(op->SourceName, TRUE, dir) ||
                        FileNameIsInvalid(op->TargetName, TRUE, dir && ignInvalidName);
+
+    // A directory merge must complete the original copy before retiring
+    // its source, including when both trees are on the same volume.
+    if (!dir && script->MoveTreeTransfer && (op->OpFlags & OPFL_UAC_TREE_ENTRY))
+    {
+        BOOL skip = FALSE;
+        MoveTreeCopy copied;
+        if (!DoCopyFile(op, hProgressDlg, buffer, script, totalDone, clearReadonlyMask, &skip,
+                        lantasticCheck, mustDeleteFileBeforeOverwrite, allocWholeFileOnStart,
+                        dlgData, copyADS, copyAsEncrypted, TRUE, asyncPar, nullptr, &copied))
+            return FALSE;
+        if (!skip)
+            return FinishMoveTreeFile(*op, hProgressDlg, *script, dlgData, copied);
+        OperationJournalRecord("move", op->SourceName, op->TargetName, "skipped");
+        return TRUE;
+    }
 
     // A listing-derived source cannot be reopened by the ordinary path, so the
     // worker routes it through the shared protected-transfer error handling.
@@ -12093,8 +12260,26 @@ BOOL DoDeleteDir(HWND hProgressDlg, char* name, const CQuadWord& size, COperatio
 
     // if the path ends with a space/dot, we must append '\\'; otherwise SetFileAttributes
     // and RemoveDirectory trim the spaces/dots and operate on a different path
+    const bool treeMove = script->MoveTreeTransfer && (operation.OpFlags & OPFL_UAC_TREE_ENTRY);
     const bool exactDelete = script->AllowPermanentDeleteBroker && dontUseRecycleBin && operation.SourceNameWValid;
-    const auto exactName = exactDelete ? WorkerOperationPathW(name, operation.SourceNameW.c_str()) : std::wstring{};
+    const auto exactName = treeMove || exactDelete ? WorkerOperationPathW(name, operation.SourceNameW.c_str()) :
+                                                    std::wstring{};
+    DWORD treeError = ERROR_SUCCESS;
+    if (treeMove)
+    {
+        const auto* plan = script->CopySource ? &*script->CopySource : nullptr;
+        if (!operation.SourceNameWValid || !operation.MoveTreeSourceIdentity || !plan || !plan->Session)
+            treeError = ERROR_FILE_INVALID;
+        else if (!plan->Session->IsOpen())
+            treeError = ERROR_BROKEN_PIPE;
+        else if (operation.OpFlags & OPFL_UAC_TREE_ROOT)
+        {
+            // Complete the exact root before removing its source directory.
+            // The broker must release its pins, but retains the other roots.
+            treeError = plan->Root == SalPathRemoveExtendedPrefixW(exactName.c_str())
+                ? plan->Session->ReleaseTreeRoot() : ERROR_FILE_INVALID;
+        }
+    }
     const char* nameRmDir = name;
     char nameRmDirCopy[3 * MAX_PATH];
     if (!exactDelete)
@@ -12102,13 +12287,23 @@ BOOL DoDeleteDir(HWND hProgressDlg, char* name, const CQuadWord& size, COperatio
 
     while (1)
     {
-        if (exactDelete)
-            WorkerClearReadOnlyW(exactName, attr);
-        else
-            ClearReadOnlyAttr(nameRmDir, attr);
+        if (!treeMove)
+        {
+            if (exactDelete)
+                WorkerClearReadOnlyW(exactName, attr);
+            else
+                ClearReadOnlyAttr(nameRmDir, attr);
+        }
 
         err = ERROR_SUCCESS;
-        if (script->CanUseRecycleBin && !dontUseRecycleBin &&
+        if (treeMove)
+        {
+            WaitForSingleObject(dlgData.WorkerNotSuspended, INFINITE);
+            if (*dlgData.CancelWorker)
+                return FALSE;
+            err = treeError ? treeError : RetireTreeMoveSource(exactName, *operation.MoveTreeSourceIdentity, true);
+        }
+        else if (script->CanUseRecycleBin && !dontUseRecycleBin &&
             (script->InvertRecycleBin && dlgData.UseRecycleBin == 0 ||
              !script->InvertRecycleBin && dlgData.UseRecycleBin == 1) &&
             IsDirectoryEmpty(name)) // subdirectory must not contain any files!!!
@@ -12144,7 +12339,7 @@ BOOL DoDeleteDir(HWND hProgressDlg, char* name, const CQuadWord& size, COperatio
         }
 
         BOOL elevated = FALSE;
-        if (err == ERROR_ACCESS_DENIED &&
+        if (!treeMove && err == ERROR_ACCESS_DENIED &&
             TryDeleteVerifiedLeaf(hProgressDlg, operation, *script, dlgData, elevated, nullptr, true))
         {
             if (!elevated)
@@ -12210,9 +12405,12 @@ BOOL DoDeleteDir(HWND hProgressDlg, char* name, const CQuadWord& size, COperatio
             }
         }
 
-        const DWORD attr2 = exactDelete ? GetFileAttributesW(exactName.c_str()) : SalGetFileAttributes(nameRmDir);
-        if (attr2 != INVALID_FILE_ATTRIBUTES)
-            attr = attr2;
+        if (!treeMove)
+        {
+            const DWORD attr2 = exactDelete ? GetFileAttributesW(exactName.c_str()) : SalGetFileAttributes(nameRmDir);
+            if (attr2 != INVALID_FILE_ATTRIBUTES)
+                attr = attr2;
+        }
     }
 }
 
@@ -15376,7 +15574,8 @@ unsigned ThreadWorkerBody(void* parameter)
                 break;
 
             COperation* op = &script->At(i);
-            if ((op->OpFlags & OPFL_UAC_TREE_ROOT) && script->CopySource && !script->CopySource->BatchRoots.empty())
+            if (op->Opcode == ocCreateDir && (op->OpFlags & OPFL_UAC_TREE_ROOT) &&
+                script->CopySource && !script->CopySource->BatchRoots.empty())
             {
                 const DWORD status = script->CopySource->SelectRoot(
                     SalPathRemoveExtendedPrefixW(op->SourceNameW.c_str()),

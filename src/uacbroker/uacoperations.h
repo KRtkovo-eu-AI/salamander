@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Identify physical transfer volumes and release completed tree roots. | Keep one exact recursive move session without holding completed sources open. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Declare exact same-volume move batches. | Keep one live approval for the selected file and directory pairs. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Define a transfer session for selected tree roots. | Share one authenticated connection while keeping an independent scope per selected pair. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Identify tree-copy target parents through the active job. | Preserve scoped access and object identity when descendants deny host access. | | GPT-6 |
@@ -193,7 +194,7 @@ bool CanOfferElevation();
 
 // Wire operation IDs distinguish the approved capability; a read-only scope
 // must not be interpreted as permission for content reads or mutations.
-enum class Operation : DWORD { Mkdir = 1, Rename = 2, Metadata = 3, Delete = 4, List = 5, Copy = 6, Move = 7, CopyTree = 8, CopyIgnoreAds = 9, CopyCompressed = 10, RenameSymlink = 11, RenameDirectorySymlink = 12, RenameJunction = 13, DeleteSymlink = 14, DeleteDirectorySymlink = 15, DeleteJunction = 16, CopySecurity = 17, View = 18, ReadArchive = 19, WriteZipSelection = 20, WriteZipUpdate = 22, CopyOverwrite = 23, FindContent = 24, FindFile = 25, CopyEncrypted = 26, MoveAcrossVolume = 27, FinishCrossVolumeMove = 28, MoveCompressed = 29, CopyCompressedSecurity = 30, RenameDirectory = 31, DeleteDirectory = 32, Inventory = 33, CompareList = 34, CompareContent = 35, MoveDirectory = 36, CopyDirectoryEntry = 37, MergeCopyTree = 38, ListCopyTreeSource = 39, PlanCopyTree = 40, MoveOverwrite = 41, MoveAcrossVolumeOverwrite = 42, FileAllocation = 43, CopyOverwriteIgnoreAds = 44, ProbeOverwrite = 45, ProbeOverwriteIgnoreAds = 46, AbortOverwriteProbe = 47, ThinOpenSource = 49, ThinTargetCreate = 50, ThinTargetRetry = 51, ThinTargetProbe = 52, ThinDiscardTarget = 53, ThinTargetRelease = 54, ThinTargetOverwrite = 55, ThinTargetOverwriteScan = 56, FindList = 57, InventorySelection = 58, FindFlatList = 59, FindFlatContent = 60, ReadSelection = 61, ViewHandle = 62, CaptureCopyTreeTarget = 63, BeginCopyTreeBatch = 64, SelectCopyTreeRoot = 65, BeginMoveBatch = 66 };
+enum class Operation : DWORD { Mkdir = 1, Rename = 2, Metadata = 3, Delete = 4, List = 5, Copy = 6, Move = 7, CopyTree = 8, CopyIgnoreAds = 9, CopyCompressed = 10, RenameSymlink = 11, RenameDirectorySymlink = 12, RenameJunction = 13, DeleteSymlink = 14, DeleteDirectorySymlink = 15, DeleteJunction = 16, CopySecurity = 17, View = 18, ReadArchive = 19, WriteZipSelection = 20, WriteZipUpdate = 22, CopyOverwrite = 23, FindContent = 24, FindFile = 25, CopyEncrypted = 26, MoveAcrossVolume = 27, FinishCrossVolumeMove = 28, MoveCompressed = 29, CopyCompressedSecurity = 30, RenameDirectory = 31, DeleteDirectory = 32, Inventory = 33, CompareList = 34, CompareContent = 35, MoveDirectory = 36, CopyDirectoryEntry = 37, MergeCopyTree = 38, ListCopyTreeSource = 39, PlanCopyTree = 40, MoveOverwrite = 41, MoveAcrossVolumeOverwrite = 42, FileAllocation = 43, CopyOverwriteIgnoreAds = 44, ProbeOverwrite = 45, ProbeOverwriteIgnoreAds = 46, AbortOverwriteProbe = 47, ThinOpenSource = 49, ThinTargetCreate = 50, ThinTargetRetry = 51, ThinTargetProbe = 52, ThinDiscardTarget = 53, ThinTargetRelease = 54, ThinTargetOverwrite = 55, ThinTargetOverwriteScan = 56, FindList = 57, InventorySelection = 58, FindFlatList = 59, FindFlatContent = 60, ReadSelection = 61, ViewHandle = 62, CaptureCopyTreeTarget = 63, BeginCopyTreeBatch = 64, SelectCopyTreeRoot = 65, BeginMoveBatch = 66, ReleaseCopyTreeRoot = 67 };
 
 inline constexpr bool IsFlatFindScope(Operation operation)
 {
@@ -303,6 +304,7 @@ private:
 };
 
 bool CaptureMoveFileIdentity(HANDLE file, MoveFileIdentity& identity, bool requireNtfs = false);
+DWORD DeleteLocalMoveTreeSource(HANDLE file, const MoveFileIdentity& expected, bool directory);
 DWORD DeleteCopiedMoveSource(const std::wstring& sourcePath, const std::wstring& targetPath,
                              const MoveFileIdentity& source, const MoveFileIdentity& target);
 
@@ -886,6 +888,7 @@ public:
     Result StartMoveBatch(HWND owner, const std::vector<std::unique_ptr<PreparedTransfer>>& entries);
     bool IsMoveBatch() const { return moveBatch; }
     DWORD SelectTreeRoot(size_t index);
+    DWORD ReleaseTreeRoot();
     bool IsTreeBatch() const { return !treeRoots.empty(); }
     bool IsBatchTreeMerge() const { return IsOpen() && IsTreeBatch() && scope.operation == Operation::MergeCopyTree; }
     bool IsOpen() const { return pipe != nullptr; }
@@ -1003,6 +1006,11 @@ public:
 #endif
     bool IsMove() const { return IsMoveTransfer(source.operation); }
     bool IsDirectoryMove() const { return source.operation == Operation::MoveDirectory; }
+    bool IsSameVolume() const
+    {
+        return source.serial == target.serial &&
+               CompareStringOrdinal(source.volume.c_str(), -1, target.volume.c_str(), -1, TRUE) == CSTR_EQUAL;
+    }
     bool IsCrossVolumeMove() const { return Uac::IsCrossVolumeMove(source.operation); }
     bool IsMoveCompletion() const { return source.operation == Operation::FinishCrossVolumeMove; }
     bool MatchesTargetDirectory(const MoveFileIdentity& identity) const

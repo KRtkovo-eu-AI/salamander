@@ -6,6 +6,7 @@
 // | 2026-12-02 | Return whether DropCopyMove started, was cancelled, or failed. | Explicit path copy and move can report a result before the worker finishes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-08 | Stop execution and editing of entries from a listing-only archive. | Require a future authorized extraction path. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Plan scoped recursive moves through the native worker. | Keep one checked destination session and identify the ordinary source finalizers. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Prepare a scope from the exact direct move script. | Attach a single authenticated session for denied target entries. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Start one protected tree session for a native folder copy. | Bind the exact dropped or pasted folders before the original planner enumerates them. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Select the planned root before F5 directory enumeration. | Carry the existing authenticated batch into the original recursive planner. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -707,7 +708,7 @@ bool COperations::PrepareCopyTreeRoot(const std::wstring& source, const std::wst
 }
 
 DWORD COperations::StartCopyTreeSession(HWND owner, std::vector<CopyTreeRoot> roots,
-                                        const std::vector<std::unique_ptr<Uac::PreparedTransfer>>& requests)
+                                        const std::vector<std::unique_ptr<Uac::PreparedTransfer>>& requests, bool move)
 {
     if (roots.empty() || roots.size() != requests.size())
         return ERROR_INVALID_PARAMETER;
@@ -724,6 +725,9 @@ DWORD COperations::StartCopyTreeSession(HWND owner, std::vector<CopyTreeRoot> ro
     plan.Session = std::move(session);
     AllowTransferBroker = TRUE;
     AllowTreeTransfer = true;
+    MoveTreeTransfer = move;
+    if (move)
+        ShowStatus = TRUE;
     return ERROR_SUCCESS;
 }
 
@@ -1391,7 +1395,7 @@ static std::string GetDropSourceDirectory(CCopyMoveData* data)
     return path;
 }
 
-DWORD CFilesWindow::StartDropCopyTree(COperations& script, const char* targetPath, CCopyMoveData& data)
+DWORD CFilesWindow::StartDropCopyTree(COperations& script, const char* targetPath, CCopyMoveData& data, bool move)
 try
 {
     auto directory = SalPathRemoveExtendedPrefixW(SalMultiByteToWidePathUtf8OrAcp(targetPath).c_str());
@@ -1405,6 +1409,7 @@ try
     std::vector<COperations::CopyTreeRoot> roots;
     std::vector<std::unique_ptr<Uac::PreparedTransfer>> requests;
     std::wstring sourceParent;
+    bool needsRecursiveMove = false;
     roots.reserve(data.Count);
     requests.reserve(data.Count);
 
@@ -1434,6 +1439,8 @@ try
         if (separator == std::wstring::npos || separator + 1 == source.size() ||
             !Uac::IsNativeCopyDirectory(GetFileAttributesW(SalPathAddExtendedPrefixIfNeededW(source).c_str())))
             return ERROR_SUCCESS;
+        if (move && ProbeLocalElevationAccess(source, FILE_LIST_DIRECTORY, true) != ERROR_SUCCESS)
+            return ERROR_SUCCESS;
         const auto parent = source.substr(0, separator == 2 ? 3 : separator);
         // Same-directory copies can choose a new name in BuildScriptMain2.
         if (CompareStringOrdinal(parent.c_str(), -1, directory.c_str(), -1, TRUE) == CSTR_EQUAL ||
@@ -1445,10 +1452,14 @@ try
         COperations::CopyTreeRoot root;
         if (!COperations::PrepareCopyTreeRoot(source, directory, nullptr, targetListing, reviewedTarget, root, *request))
             return ERROR_SUCCESS;
+        if (move)
+            needsRecursiveMove |= request->IsTreeMerge() || !request->IsSameVolume();
         roots.push_back(std::move(root));
         requests.push_back(std::move(request));
     }
-    return script.StartCopyTreeSession(MainWindow->HWindow, std::move(roots), requests);
+    if (move && !needsRecursiveMove)
+        return ERROR_SUCCESS; // Same-volume moves to new names retain the native rename plan.
+    return script.StartCopyTreeSession(MainWindow->HWindow, std::move(roots), requests, move);
 }
 catch (const std::bad_alloc&)
 {
@@ -1527,10 +1538,11 @@ int CFilesWindow::DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data,
             HWND hFocusedWnd = GetFocus();
             CreateSafeWaitWindow(LoadStr(IDS_ANALYSINGDIRTREEESC), NULL, 1000, TRUE, MainWindow->HWindow);
             const bool protectedDiskTransfer = allowProtectedTransfer && Is(ptDisk) && !IsBranchView();
-            const DWORD treeError = copy && protectedDiskTransfer
-                ? StartDropCopyTree(*script, targetPath, *data) : ERROR_SUCCESS;
+            const DWORD treeError = protectedDiskTransfer
+                ? StartDropCopyTree(*script, targetPath, *data, !copy) : ERROR_SUCCESS;
             if (treeError != ERROR_SUCCESS && treeError != ERROR_CANCELLED)
-                SalMessageBox(HWindow, GetErrorText(treeError), LoadStr(IDS_ERRORCOPY), MB_OK | MB_ICONEXCLAMATION);
+                SalMessageBox(HWindow, GetErrorText(treeError), LoadStr(copy ? IDS_ERRORCOPY : IDS_ERRORMOVE),
+                              MB_OK | MB_ICONEXCLAMATION);
             EnableWindow(MainWindow->HWindow, FALSE);
 
             HCURSOR oldCur = SetCursor(LoadCursor(NULL, IDC_WAIT));
@@ -1574,7 +1586,7 @@ int CFilesWindow::DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data,
                 }
             }
 
-            if (res && !cancel && !copy && protectedDiskTransfer)
+            if (res && !cancel && !copy && protectedDiskTransfer && !script->MoveTreeTransfer)
             {
                 const DWORD error = script->StartSelectedMoveBatch(MainWindow->HWindow, targetPath, data->Count);
                 if (error == ERROR_CANCELLED)
@@ -1597,7 +1609,8 @@ int CFilesWindow::DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data,
                     script->SetWorkPath2(sourceDir.c_str(), TRUE);
             }
 
-            if (cancel || !res || !StartProgressDialog(script, caption, NULL, NULL))
+            if (cancel || !res || (script->MoveTreeTransfer && script->Count == 0) ||
+                !StartProgressDialog(script, caption, NULL, NULL))
             {
                 UpdateWindow(MainWindow->HWindow);
                 if (!script->IsGood())
@@ -2599,7 +2612,13 @@ BOOL CFilesWindow::BuildScriptDir(COperations* script, CActionType type, char* s
     const bool verifyDelete = type == atDelete && script->AllowPermanentDeleteBroker;
     // Mark eligible tree entries so the worker can keep their transfer in the
     // approved tree job while preserving ordinary planner decisions.
-    const bool copyTreeEntry = type == atCopy && script->AllowTreeTransfer;
+    const bool scopedTreeMove = type == atMove && script->MoveTreeTransfer;
+    const bool copyTreeEntry = script->AllowTreeTransfer && (type == atCopy || scopedTreeMove);
+    if (scopedTreeMove && !Uac::IsNativeCopyDirectory(sourceDirAttr))
+    {
+        SalMessageBox(HWindow, GetErrorText(ERROR_NOT_SUPPORTED), LoadStr(IDS_ERRORMOVE), MB_OK | MB_ICONEXCLAMATION);
+        return FALSE;
+    }
     if (copyTreeEntry)
         srcAndTgtPathsFlags |= OPFL_UAC_TREE_ENTRY | OPFL_UAC_TRANSFER_ELIGIBLE;
 
@@ -2757,7 +2776,8 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                 SalPathRemoveExtendedPrefixW(SalMultiByteToWidePath(targetPath, CP_UTF8).c_str()));
             if (status)
             {
-                SalMessageBox(HWindow, GetErrorText(status), LoadStr(IDS_ERRORCOPY), MB_OK | MB_ICONEXCLAMATION);
+                SalMessageBox(HWindow, GetErrorText(status), LoadStr(scopedTreeMove ? IDS_ERRORMOVE : IDS_ERRORCOPY),
+                              MB_OK | MB_ICONEXCLAMATION);
                 return FALSE;
             }
         }
@@ -2771,6 +2791,24 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
     const auto copySourceKey = copyTreeEntry ? SalPathAddExtendedPrefixIfNeededW(copySourcePath) : std::wstring{};
     const bool reviewedCopySource = copyTreeEntry && script->ProtectedFileSources &&
                                    script->ProtectedFileSources->find(copySourceKey) != script->ProtectedFileSources->end();
+    std::optional<Uac::MoveFileIdentity> moveSourceIdentity;
+    if (scopedTreeMove)
+    {
+        const auto path = SalPathAddExtendedPrefixW(copySourcePath.c_str());
+        HANDLE handle = HANDLES_Q(CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+            FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+        if (handle != INVALID_HANDLE_VALUE)
+        {
+            FILE_ATTRIBUTE_TAG_INFO attributes{};
+            Uac::MoveFileIdentity identity{};
+            if (GetFileInformationByHandleEx(handle, FileAttributeTagInfo, &attributes, sizeof(attributes)) &&
+                Uac::IsNativeCopyDirectory(attributes.FileAttributes) &&
+                Uac::CaptureMoveFileIdentity(handle, identity))
+                moveSourceIdentity = identity;
+            HANDLES(CloseHandle(handle));
+        }
+    }
     const std::wstring deletePath = !verifyDelete ? std::wstring{} :
         firstLevelDir && script->PreparedDeleteRequest ? script->PreparedDeletePath :
         SalPathRemoveExtendedPrefixW(SalMultiByteToWidePathUtf8OrAcp(sourcePath).c_str());
@@ -2848,9 +2886,10 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                           LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
             return FALSE;
         }
+        // A scoped recursive move keeps directory creation and contents in the tree job.
         BOOL sameDisk;
         sameDisk = FALSE;
-        if (fastDirectoryMove &&
+        if (!scopedTreeMove && fastDirectoryMove &&
             !script->CopySecurity && // if permissions are to be copied, the entire directory cannot be moved (each file must let the system refresh its inherited permissions)
             (script->CopyAttrs ||    // when copying attributes, the heuristic for setting the Encrypted attribute is skipped
              targetPathState != tpsEncryptedExisting &&
@@ -2861,7 +2900,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
             sameDisk = !script->SameRootButDiffVolume &&
                        HasTheSameRootPath(sourcePath, targetPath); // same disk (UNC and standard)
         }
-        else
+        else if (!scopedTreeMove)
             sameDisk = (StrICmp(sourcePath, targetPath) == 0); // jen rename
         if (sameDisk)
         {
@@ -2930,8 +2969,10 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
         BOOL dirCreated = FALSE;
         if (!reviewedCopySource && sourcePathSupADS)
         {
-            if ((targetPathState == tpsEncryptedNotExisting || targetPathState == tpsNotEncryptedNotExisting) && // target directory does not exist
-                (targetPathSupADS || !ConfirmADSLossAll))                                                        // if ADS should not be ignored
+            // A merged source is also retired by the recursive move. Check its streams.
+            if (scopedTreeMove ||
+                ((targetPathState == tpsEncryptedNotExisting || targetPathState == tpsNotEncryptedNotExisting) &&
+                 (targetPathSupADS || !ConfirmADSLossAll)))
             {
                 if (script->BytesPerCluster == 0)
                     TRACE_E("How is it possible that script->BytesPerCluster is not yet set???");
@@ -2945,6 +2986,12 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                 if (CheckFileOrDirADS(sourcePath, TRUE, &adsSize, NULL, NULL, NULL, &adsWinError,
                                       script->BytesPerCluster, &adsOccupiedSpace, NULL))
                 { // the source directory has ADS, they must be copied to the target directory
+                    if (scopedTreeMove)
+                    {
+                        SalMessageBox(HWindow, GetErrorText(ERROR_NOT_SUPPORTED),
+                                      LoadStr(IDS_ERRORMOVE), MB_OK | MB_ICONEXCLAMATION);
+                        goto _ERROR;
+                    }
                     if (targetPathSupADS)
                     {
                         script->OccupiedSpace += adsOccupiedSpace;
@@ -3137,6 +3184,12 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
             {
                 op.OpFlags |= OPFL_AS_ENCRYPTED;
             }
+            if (scopedTreeMove && (op.OpFlags & OPFL_AS_ENCRYPTED))
+            {
+                SalMessageBox(HWindow, GetErrorText(ERROR_NOT_SUPPORTED),
+                              LoadStr(IDS_ERRORMOVE), MB_OK | MB_ICONEXCLAMATION);
+                goto _ERROR;
+            }
             op.Size = CREATE_DIR_SIZE;
             op.Attr = sourceDirAttr;
             if ((op.SourceName = BuildName(sourcePath, NULL)) == NULL)
@@ -3273,7 +3326,8 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
     };
     if (sizeScope && firstLevelDir)
         sizeScope->Root = sizePath();
-    BOOL canDelDirAfterMove = TRUE; // Move only: FALSE if not everything is moved (filter skipped something), source directory can't be removed (won't be empty)
+    // Keep an unverified source directory, and any ancestor that would depend on its removal.
+    BOOL canDelDirAfterMove = !scopedTreeMove || moveSourceIdentity.has_value();
     if (!copyMoveDirIsLink || !copyMoveSkipLinkContent)
     {
         WIN32_FIND_DATA f;
@@ -3298,7 +3352,9 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
         };
 
         std::vector<Uac::TreeCopySourceEntry> copyRows;
-        const bool canReadProtectedCopy = copyTreeEntry && !ErrListDirSkipAll && Uac::IsNativeCopyDirectory(sourceDirAttr);
+        // A recursive move elevates destination access only.
+        const bool canReadProtectedCopy = copyTreeEntry && !scopedTreeMove && !ErrListDirSkipAll &&
+                                          Uac::IsNativeCopyDirectory(sourceDirAttr);
         const bool needsTargetJob = canReadProtectedCopy && firstLevelDir && script->ShieldedTransferTarget &&
                                     script->CopySource && !script->CopySource->Session;
         const auto readProtected = [&](bool listSource) {
@@ -3631,6 +3687,8 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                     script->Delete(createDirIndex);
                     if (!script->IsGood())
                         script->ResetState();
+                    if (scopedTreeMove && canDelUpperDirAfterMove != NULL)
+                        *canDelUpperDirAfterMove = FALSE;
                     return TRUE; // A skipped unreadable branch must not create an empty destination.
                 }
             }
@@ -3654,6 +3712,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
             const bool hasEntries = !copyListing || !copyRows.empty();
             while (hasEntries)
             {
+                const int firstChildOperation = script->Count;
                 if (copyListing)
                     sizeRow = copyRows[copyRow].data;
                 std::string sizeName;
@@ -3736,6 +3795,8 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                             *targetEnd = 0; // restoring targetPath
                         return FALSE;
                     }
+                    if (scopedTreeMove && script->Count == firstChildOperation)
+                        directoryDeleteIncomplete = true;
                 }
                 else
                 {
@@ -3750,7 +3811,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                                              f.dwFileAttributes, chCaseData, onlySize, &f.ftLastWriteTime,
                                              srcAndTgtPathsFlags, wideTraversal ? sizeRow.cFileName : nullptr, sizeScope))
                             goto BUILD_ERROR;
-                        if (verifyDelete && script->Count == firstFileOperation)
+                        if ((verifyDelete || scopedTreeMove) && script->Count == firstFileOperation)
                             directoryDeleteIncomplete = true;
                     }
                     else
@@ -3867,8 +3928,8 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
             }
         }
     }
-    // A permanent delete cannot remove ancestors of a skipped enumeration.
-    if (verifyDelete && directoryDeleteIncomplete)
+    // Keep source directories when enumeration or planning skipped an item.
+    if ((verifyDelete || scopedTreeMove) && directoryDeleteIncomplete)
         canDelDirAfterMove = FALSE;
     // if this directory contains a skipped item, the parent directory cannot be deleted
     // if it's just a link to a directory, delete it regardless of remaining content
@@ -3941,7 +4002,17 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
             if (!skipTooLongSrcNameErr)
             {
                 op.TargetName = nullptr;
-                if (!deletePath.empty())
+                if (scopedTreeMove)
+                {
+                    op.OpFlags = OPFL_UAC_TREE_ENTRY;
+                    if (firstLevelDir)
+                        op.OpFlags |= OPFL_UAC_TREE_ROOT;
+                    op.SetSourceNameW(SalPathAddExtendedPrefixW(copySourcePath.c_str()).c_str());
+                    op.TargetNameW.clear();
+                    op.TargetNameWValid = FALSE;
+                    op.MoveTreeSourceIdentity = moveSourceIdentity;
+                }
+                else if (!deletePath.empty())
                     op.SetSourceNameW(SalPathAddExtendedPrefixIfNeededW(deletePath).c_str());
                 script->Add(op);
                 if (!script->IsGood())
@@ -4039,6 +4110,13 @@ BOOL CFilesWindow::BuildScriptFile(COperations* script, CActionType type, char* 
                               targetPathIsFAT32, mask, fileName, mapName, sourceFileAttr, onlySize, srcAndTgtPathsFlags);
 
     script->FilesCount++;
+    const bool scopedTreeMove = type == atMove && script->MoveTreeTransfer &&
+                                (srcAndTgtPathsFlags & OPFL_UAC_TREE_ENTRY) != 0;
+    if (scopedTreeMove && !Uac::IsNativePlainCopyFile(sourceFileAttr))
+    {
+        SalMessageBox(HWindow, GetErrorText(ERROR_NOT_SUPPORTED), LoadStr(IDS_ERRORMOVE), MB_OK | MB_ICONEXCLAMATION);
+        return FALSE;
+    }
     CQuadWord fileSizeLoc = fileSize;
     char message[2 * MAX_PATH + 200];
     COperation op;
@@ -4167,7 +4245,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
             return FALSE;
         }
         // if a rename (within the same volume) is enough, remove the OPFL_AS_ENCRYPTED flag again
-        if (op.Opcode == ocMoveFile && (op.OpFlags & OPFL_AS_ENCRYPTED) &&
+        if (op.Opcode == ocMoveFile && !scopedTreeMove && (op.OpFlags & OPFL_AS_ENCRYPTED) &&
             (sourceFileAttr & FILE_ATTRIBUTE_ENCRYPTED) &&
             !script->SameRootButDiffVolume && HasTheSameRootPath(sourcePath, targetPath))
         {
@@ -4215,7 +4293,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
             }
             op.OpFlags |= OPFL_UAC_TRANSFER_SOURCE | OPFL_UAC_TRANSFER_LISTED;
         }
-        if (type == atCopy || op.Opcode == ocMoveFile && (op.OpFlags & OPFL_AS_ENCRYPTED) ||
+        if (type == atCopy || scopedTreeMove || op.Opcode == ocMoveFile && (op.OpFlags & OPFL_AS_ENCRYPTED) ||
             script->SameRootButDiffVolume || !HasTheSameRootPath(sourcePath, targetPath))
         {
             // if the path ends with a space/period, it is invalid and we must not perform the copy,
@@ -4302,6 +4380,14 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                                       script->BytesPerCluster, &adsOccupiedSpace,
                                       &onlyDiscardableStreams))
                 { // the source file has ADS, they must be copied to the target file
+                    if (scopedTreeMove)
+                    {
+                        SalMessageBox(HWindow, GetErrorText(ERROR_NOT_SUPPORTED),
+                                      LoadStr(IDS_ERRORMOVE), MB_OK | MB_ICONEXCLAMATION);
+                        free(op.SourceName);
+                        free(op.TargetName);
+                        return FALSE;
+                    }
                     if (targetPathSupADS)
                     {
                         op.OpFlags |= OPFL_COPY_ADS;
@@ -4418,7 +4504,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                                      Uac::IsNativePlainCopyFile(op.Attr))
 #endif
                                 );
-                            const bool protectedMove = type == atMove && err == ERROR_ACCESS_DENIED &&
+                            const bool protectedMove = type == atMove && !scopedTreeMove && err == ERROR_ACCESS_DENIED &&
                                 !(op.OpFlags & OPFL_AS_ENCRYPTED) &&
                                 Uac::IsEligibleMoveFile(op.Attr, script->CopyAttrs, script->CopySecurity);
                             // A relative Branch View target may be created by earlier script entries.

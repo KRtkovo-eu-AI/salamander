@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Prepare exact recursive F6 directory batches. | Share one scoped approval across cross-volume copies and directory merges. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Preserve move-batch eligibility during F6 script building. | Directory planning uses the same buffer as the parsed mask. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Connect eligible F6 selections to the move batch. | Prepare direct file and folder moves without dropping the native worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reuse exact tree preparation and session startup in F5. | Keep protected F5 and native disk copies on the same planner contract. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -438,6 +439,7 @@ struct TransferElevationPreview
     bool canDeferDirectory = false;
     bool moveDirectories = false;
     bool moveFilesWithDirectories = false;
+    bool moveTreeCandidates = false;
     bool copyDirectoryTree = false;
     const Uac::ListedTransferTarget* listedTarget = nullptr;
     const Uac::PreparedLeaf* listedTreeSource = nullptr;
@@ -513,13 +515,6 @@ struct TransferElevationPreview
         if (access != ERROR_ACCESS_DENIED &&
             (!preview.moveFilesWithDirectories || ProbeLocalElevationAccess(directory, FILE_ADD_FILE, true) != ERROR_ACCESS_DENIED))
             return false;
-        if (preview.moveDirectories)
-        {
-            const auto source = SalWideToMultiBytePath(preview.basePath, CP_UTF8);
-            if (source.empty() || !CanMoveDirectoryToParent(source.c_str(), directory))
-                return false;
-        }
-
         // An edited destination cannot reuse the original panel identity.
         // Never dereference a saved panel/session after a modal tab change.
         auto* targetListing = preview.targetSnapshot && preview.targetSnapshot->IsCurrent(MainWindow)
@@ -565,17 +560,23 @@ struct TransferElevationPreview
         {
             PreparedCopyTreeBatch batch;
             batch.directory = directory;
+            bool recursive = false;
             for (const auto& member : *preview.selectedTrees)
             {
                 auto request = std::make_unique<Uac::PreparedTransfer>();
                 COperations::CopyTreeRoot root;
                 if (!COperations::PrepareCopyTreeRoot(member.source, directory, member.listed.get(),
                                                       targetListing, listedTarget, root, *request))
-                    return false;
+                    break;
+                recursive |= request->IsTreeMerge() || !request->IsSameVolume();
                 batch.roots.push_back(std::move(root));
                 batch.requests.push_back(std::move(request));
             }
-            preview.checkedBatch = std::move(batch);
+            if (batch.roots.size() == preview.selectedTrees->size() &&
+                (!preview.moveTreeCandidates || recursive))
+                preview.checkedBatch = std::move(batch);
+            else if (!preview.moveTreeCandidates)
+                return false;
         }
         catch (const std::bad_alloc&)
         {
@@ -630,6 +631,12 @@ struct TransferElevationPreview
                     return false;
             }
             else if (!tree.PrepareTree(preview.treeSource, directory, destination))
+                return false;
+        }
+        if (preview.moveDirectories && preview.checkedBatch.roots.empty())
+        {
+            const auto source = SalWideToMultiBytePath(preview.basePath, CP_UTF8);
+            if (source.empty() || !CanMoveDirectoryToParent(source.c_str(), directory))
                 return false;
         }
         preview.identity = identity;
@@ -1367,17 +1374,22 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                         copyTree = false;
                     }
                 }
-                if (watchDiskTarget && !copyToSelectedDirs && !IsBranchView() && !target->IsBranchView() &&
-                    (!ProtectedListing || protectedTransferSource) && type == atCopy && count > 1 && files == 0 &&
+                const bool selectedMoveTrees = localTransfer && type == atMove && files == 0 &&
+                    (count > 0 || (f && (f->Attr & FILE_ATTRIBUTE_DIRECTORY)));
+                if ((selectedMoveTrees ||
+                     (watchDiskTarget && !copyToSelectedDirs && !IsBranchView() && !target->IsBranchView() &&
+                      (!ProtectedListing || protectedTransferSource) && type == atCopy && count > 1 && files == 0)) &&
                     !criteria.IsDirty() && conflictMode == CMCM_CURRENT && operationSchedulingOverride == COSO_DEFAULT)
                 {
-                    for (int i = 0; i < count; ++i)
+                    const int treeCount = count > 0 ? count : 1;
+                    for (int i = 0; i < treeCount; ++i)
                     {
-                        const auto& item = Dirs->At(indexes[i]);
+                        const auto& item = count > 0 ? Dirs->At(indexes[i]) : *f;
                         if (!Uac::IsNativeCopyDirectory(item.Attr))
                             break;
                         SelectedCopyTree selected{SalPathRemoveExtendedPrefixW(GetItemFullPathW(item).c_str()), {}};
-                        if (selected.source.empty())
+                        if (selected.source.empty() || (selectedMoveTrees &&
+                            ProbeLocalElevationAccess(selected.source, FILE_LIST_DIRECTORY, true) != ERROR_SUCCESS))
                             break;
                         if (protectedTransferSource)
                         {
@@ -1389,8 +1401,11 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                         }
                         selectedCopyTrees.push_back(std::move(selected));
                     }
-                    if (selectedCopyTrees.size() == static_cast<size_t>(count))
+                    if (selectedCopyTrees.size() == static_cast<size_t>(treeCount))
+                    {
                         preview.selectedTrees = &selectedCopyTrees;
+                        preview.moveTreeCandidates = selectedMoveTrees;
+                    }
                     else
                         selectedCopyTrees.clear();
                 }
@@ -1596,7 +1611,8 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                         // listing cannot serve as consent for the old target.
                         if (!copyTreeBatch.roots.empty())
                         {
-                            SalMessageBox(HWindow, GetErrorText(ERROR_RETRY), LoadStr(IDS_ERRORCOPY), MB_OK | MB_ICONEXCLAMATION);
+                            SalMessageBox(HWindow, GetErrorText(ERROR_RETRY), LoadStr(type == atCopy ? IDS_ERRORCOPY : IDS_ERRORMOVE),
+                                          MB_OK | MB_ICONEXCLAMATION);
                             res = IDCANCEL;
                             break;
                         }
@@ -1741,7 +1757,8 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                                 while (resolved.size() > 3 && resolved.back() == L'\\') resolved.pop_back();
                                 if (resolved != copyTreeBatch.directory || (mask && strcmp(mask, "*.*") != 0))
                                 {
-                                    SalMessageBox(HWindow, GetErrorText(ERROR_RETRY), LoadStr(IDS_ERRORCOPY), MB_OK | MB_ICONEXCLAMATION);
+                                    SalMessageBox(HWindow, GetErrorText(ERROR_RETRY), LoadStr(type == atCopy ? IDS_ERRORCOPY : IDS_ERRORMOVE),
+                                                  MB_OK | MB_ICONEXCLAMATION);
                                     res = IDCANCEL;
                                     break;
                                 }
@@ -2340,9 +2357,9 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                     script->AllowTransferBroker = (type == atCopy || type == atMove) && watchDiskTarget && !copyToSelectedDirs &&
                                              !target->IsBranchView() &&
                                              (conflictMode == CMCM_CURRENT || conflictMode == CMCM_SCAN_AHEAD);
-                    script->AllowTreeTransfer = type == atCopy && script->AllowTransferBroker && !IsBranchView() &&
+                    script->AllowTreeTransfer = script->AllowTransferBroker && !IsBranchView() &&
                         (!copyTreeBatch.roots.empty() ||
-                         ((!ProtectedListing || (protectedTransferSource && listedTreeSource)) &&
+                         (type == atCopy && (!ProtectedListing || (protectedTransferSource && listedTreeSource)) &&
                           f && Uac::IsNativeCopyDirectory(f->Attr) && count <= 1)) &&
                         conflictMode == CMCM_CURRENT && !criteriaPtr && (!mask || strcmp(mask, "*.*") == 0);
                     script->TransferFromProtectedListing = protectedTransferSource;
@@ -2367,7 +2384,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
 
                     // Directory planning appends names to path, whose buffer also holds mask.
                     const bool allowSelectedMoveBatch = type == atMove && script->AllowTransferBroker && !IsBranchView() &&
-                        !criteriaPtr && (!mask || strcmp(mask, "*.*") == 0);
+                        copyTreeBatch.roots.empty() && !criteriaPtr && (!mask || strcmp(mask, "*.*") == 0);
 
                     char* auxTargetPath = NULL;
                     if (type == atCopy || type == atMove)
@@ -2388,19 +2405,20 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                                 }
                             }
                             const DWORD error = script->StartCopyTreeSession(operationOwner, std::move(copyTreeBatch.roots),
-                                                                            copyTreeBatch.requests);
+                                                                            copyTreeBatch.requests, type == atMove);
                             if (error)
                             {
                                 res2 = FALSE;
                                 if (error != ERROR_CANCELLED)
-                                    SalMessageBox(HWindow, GetErrorText(error), LoadStr(IDS_ERRORCOPY), MB_OK | MB_ICONEXCLAMATION);
+                                    SalMessageBox(HWindow, GetErrorText(error), LoadStr(type == atCopy ? IDS_ERRORCOPY : IDS_ERRORMOVE),
+                                                  MB_OK | MB_ICONEXCLAMATION);
                             }
                         }
                         catch (const std::bad_alloc&)
                         {
                             res2 = FALSE;
                             SalMessageBox(HWindow, GetErrorText(ERROR_NOT_ENOUGH_MEMORY),
-                                          LoadStr(IDS_ERRORCOPY), MB_OK | MB_ICONEXCLAMATION);
+                                          LoadStr(type == atCopy ? IDS_ERRORCOPY : IDS_ERRORMOVE), MB_OK | MB_ICONEXCLAMATION);
                         }
                     }
                     if (res2 && copyToSelectedDirs)
