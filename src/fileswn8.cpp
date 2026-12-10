@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Preserve move-batch eligibility during F6 script building. | Directory planning uses the same buffer as the parsed mask. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Connect eligible F6 selections to the move batch. | Prepare direct file and folder moves without dropping the native worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reuse exact tree preparation and session startup in F5. | Keep protected F5 and native disk copies on the same planner contract. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Prepare the exact selected F5 tree batch. | Use the confirmed destination and selected roots for one broker launch. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -2364,6 +2365,10 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                     }
                     script->IgnoreTransferAds = type == atCopy && criteriaPtr != NULL && criteriaPtr->IgnoreADS;
 
+                    // Directory planning appends names to path, whose buffer also holds mask.
+                    const bool allowSelectedMoveBatch = type == atMove && script->AllowTransferBroker && !IsBranchView() &&
+                        !criteriaPtr && (!mask || strcmp(mask, "*.*") == 0);
+
                     char* auxTargetPath = NULL;
                     if (type == atCopy || type == atMove)
                         auxTargetPath = path;
@@ -2488,8 +2493,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
 
                     // Tree analysis and the free-space prompt can dispatch messages too.
                     if (!validateDiskTarget()) cancel = TRUE;
-                    if (!cancel && res2 && !emptyScript && type == atMove && script->AllowTransferBroker &&
-                        !IsBranchView() && !criteriaPtr && (!mask || strcmp(mask, "*.*") == 0))
+                    if (!cancel && res2 && !emptyScript && allowSelectedMoveBatch)
                     {
                         const DWORD error = script->StartSelectedMoveBatch(operationOwner, path, count > 0 ? count : 1);
                         if (error)

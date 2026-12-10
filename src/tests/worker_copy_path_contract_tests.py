@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Preserve the F6 move eligibility check before planning. | Do not inspect a mask after its buffer is used as path scratch space. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Verify scoped moves on the F6 and native drop routes. | Bind direct denied moves to one approved selection and preserve normal worker and cut behavior. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Verify scoped copies on the native disk drop route. | Reuse the F5 batch before traversal of clipboard and dragged folders. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Check selected-root and native-open routing. | Exercise production entry points around the dispatcher test. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -415,9 +416,14 @@ class WorkerCopyPathContracts(unittest.TestCase):
 
     def test_selected_move_batch_starts_after_native_planning(self):
         controller = text("fileswn8.cpp")
-        planned = section(controller, "res2 = BuildScriptMain(script, type, auxTargetPath,", "if (!res2 || type == atCountSize")
-        self.assertIn("if (!cancel && res2 && !emptyScript && type == atMove && script->AllowTransferBroker", planned)
-        self.assertIn('!IsBranchView() && !criteriaPtr && (!mask || strcmp(mask, "*.*") == 0)', planned)
+        route = section(controller, "script->AllowTransferBroker =", "if (!res2 || type == atCountSize")
+        self.assertLess(route.index("const bool allowSelectedMoveBatch ="), route.index("BuildScriptMain("))
+        eligibility = section(route, "const bool allowSelectedMoveBatch =", "char* auxTargetPath")
+        self.assertIn("type == atMove && script->AllowTransferBroker && !IsBranchView()", eligibility)
+        self.assertIn('!criteriaPtr && (!mask || strcmp(mask, "*.*") == 0)', eligibility)
+        planned = route.split("res2 = BuildScriptMain(script, type, auxTargetPath,", 1)[1]
+        self.assertIn("if (!cancel && res2 && !emptyScript && allowSelectedMoveBatch)", planned)
+        self.assertNotIn("strcmp(mask", planned)
         f6 = section(planned, "script->StartSelectedMoveBatch(operationOwner, path, count > 0 ? count : 1)", "if (!cancel)")
         self.assertIn("if (error)", f6)
         self.assertIn("else if (!validateDiskTarget())", f6)
