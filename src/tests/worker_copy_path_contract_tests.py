@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Require the worker prefix on a selection-merge target. | The panel-only prefix helper does not compile in the worker. | | Grok 4.7 |
 # | 2026-12-10 | Require one merge consent for a multi-folder copy. | Each selected folder was opening its own UAC dialog. | | Grok 4.7 |
 # | 2026-12-10 | Require broker overwrite inside a folder and UAC for a file lock. | Replacing a protected file and ending its holder both stay on the confirmed consent path. | | Grok 4.7 |
 # | 2026-12-10 | Require the copy shield and broker for folders and mixed selections. | Protected copies were offering UAC only for a selection made entirely of files. | | Grok 4.7 |
@@ -340,6 +341,9 @@ class WorkerCopyPathContracts(unittest.TestCase):
         self.assertIn("if (script->CopySource && !script->AllowTreeTransfer)", builder)
         self.assertIn("op.OpFlags |= OPFL_UAC_TREE_ENTRY;", builder)
         worker = text("worker.cpp")
+        selection = section(worker, "static void PrepareSelectionTransfer(", "static bool ExecuteWorkerTransfer(")
+        self.assertIn("SalPathAddExtendedPrefixW(plan.Destination.c_str())", selection)
+        self.assertNotIn("SalPathAddExtendedPrefixIfNeededW", selection)
         self.assertIn("pending.Request.PrepareTreeMerge(plan.Root, plan.Destination)", worker)
         execute = section(worker, "static bool ExecuteWorkerTransfer(", "static bool TryTransferWithBroker(")
         self.assertLess(execute.index("PrepareSelectionTransfer("), execute.index("TransferPrompt prompt"))
