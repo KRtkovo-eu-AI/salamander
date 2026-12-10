@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Verify scoped batches of native moves. | Check file and folder reuse and the mixed-operation boundary. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Verify two selected F5 roots through one dispatcher connection. | Check mapped scope, root state, and native file handles in isolated fixtures. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-11-14 | Share scoped Find authorization. | Reuse approved reads without widening content rights. | #731 | GPT-6 |
 // | 2026-11-12 | Interleave Find content with identity pages. | Verify the allowed scope and pipe termination on an interrupted read. | #731 | GPT-6.1 Terra |
@@ -119,11 +120,58 @@ static void CheckSelectedCopyTreeBatch(const Directory& fixture)
           "cancel the selected batch and release its authenticated job");
 }
 
+static void CheckMoveJobReuse(const Directory& fixture)
+{
+    Directory source, target;
+    if (!source.Open(fixture.File(L"move-batch-source").c_str()) ||
+        !target.Open(fixture.File(L"move-batch-target").c_str()))
+    {
+        Check(false, "prepare two directories for move batches");
+        return;
+    }
+    const auto moveBatch = [&](Operation operation) {
+        JobPipe job;
+        if (!job.Open()) return false;
+        for (unsigned index = 0; index != 64; ++index)
+        {
+            const bool directory = operation == Operation::MoveDirectory;
+            const auto leaf = std::wstring(directory ? L"dir-\u6771-" : L"file-\u0161-") + std::to_wstring(index);
+            const auto sourcePath = source.File(leaf);
+            const auto targetPath = target.File(leaf);
+            const BYTE marker = static_cast<BYTE>(index);
+            if (directory && !CreateDirectoryW(sourcePath.c_str(), nullptr)) return false;
+            if (!WriteByte(directory ? sourcePath + L"\\data.bin" : sourcePath, marker)) return false;
+            DWORD result = ERROR_GEN_FAILURE;
+            if (!job.Request(operation, source, leaf, result, &target,
+                             nullptr, nullptr, false, nullptr, nullptr, 0) || result ||
+                !IsAbsent(sourcePath) || !HasByte(directory ? targetPath + L"\\data.bin" : targetPath, marker))
+                return false;
+        }
+        return true;
+    };
+    Check(moveBatch(Operation::Move), "move 64 files through one same-volume transfer job");
+    Check(moveBatch(Operation::MoveDirectory), "move 64 non-empty folders through one same-volume transfer job");
+
+    constexpr wchar_t file[] = L"mixed-file";
+    constexpr wchar_t folder[] = L"mixed-folder";
+    JobPipe mixed;
+    DWORD result = ERROR_GEN_FAILURE;
+    Check(WriteByte(source.File(file), 43) && CreateDirectoryW(source.File(folder).c_str(), nullptr) &&
+          mixed.Open() && mixed.Request(Operation::Move, source, file, result, &target,
+                                       nullptr, nullptr, false, nullptr, nullptr, 0) && !result &&
+          !mixed.Request(Operation::MoveDirectory, source, folder, result, &target,
+                         nullptr, nullptr, false, nullptr, nullptr, 0) &&
+          mixed.Finish() == ERROR_ACCESS_DENIED && IsAbsent(target.File(folder)) &&
+          GetFileAttributesW(source.File(folder).c_str()) != INVALID_FILE_ATTRIBUTES,
+          "a file-move job does not authorize a directory move");
+}
+
 int wmain()
 {
     Directory root;
     if (!root.Open(L"paged-root")) return 2;
     CheckSelectedCopyTreeBatch(root);
+    CheckMoveJobReuse(root);
     const auto targetPath = root.File(L"paged-\u6771");
     if (!CreateDirectoryW(targetPath.c_str(), nullptr)) return 3;
     auto target = Adopt(CreateFileW(targetPath.c_str(), FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | SYNCHRONIZE,

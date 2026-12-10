@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Model the current cross-volume destination check. | Verify that a mismatch stops source removal before it starts. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-11-11 | Exercise the Overwrite Older late receipt and ignored times. | Retain ordinary local deletion while gating elevated completion. | #731 | GPT-6.1 Terra |
 // | 2026-11-11 | Exercise the actual late move policy and local unlink branch. | Preserve ordinary Ignore behavior while unsupported UAC receipts remain disabled. | #731 | GPT-6.1 Terra |
 #include <windows.h>
 #include <cstdio>
 #include <string>
+#include <string_view>
 
 namespace Uac
 {
@@ -61,9 +63,14 @@ struct CProgressDlgData
     BOOL SkipAllDeleteErr = FALSE;
 };
 static int DeniedDeletes = 0, BrokerCalls = 0;
+static bool DestinationMatches = true;
+static const char* MoveState = nullptr;
+static BOOL CrossVolumeDestinationMatches(COperation*) { return DestinationMatches; }
+static void OperationJournalRecord(const char*, const char*, const char*, const char* state) { MoveState = state; }
 constexpr UINT WM_USER_DIALOG = WM_USER + 42;
 constexpr WPARAM WORKER_DIALOG_UAC_TRANSFER_UNKNOWN = 333;
 constexpr int IDS_ERRORDELETINGFILE = 444, IDB_SKIPALL = 445, IDB_SKIP = 446;
+constexpr int IDS_OPJOURNAL_DEST_TITLE = 447, IDS_OPJOURNAL_DEST_MISMATCH = 448;
 static BOOL DenyLocalDelete(const wchar_t*) { ++DeniedDeletes; SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
 static bool ExecuteWorkerTransfer(HWND, const COperation&, COperations&, CQuadWord&, CProgressDlgData&,
                                   BOOL& success, Uac::PreparedTransfer&, DWORD& error)
@@ -91,7 +98,7 @@ static DWORD LocalRemoval(const COperation* op, const COperations* script, const
     return ERROR_SUCCESS;
 }
 
-static BOOL UnknownCompletionDoesNotRetry(const COperation* op, COperations* script, const MoveCopyReceipt& receipt)
+static BOOL RunMoveCompletion(COperation* op, COperations* script, const MoveCopyReceipt& receipt)
 {
     BOOL notError = TRUE, skip = FALSE;
     HWND hProgressDlg = nullptr;
@@ -191,8 +198,14 @@ int main()
     if (pinnedResult != ERROR_SHARING_VIOLATION || !retained || Uac::LocalIdentityCalls != 1 || ClearCalls != 2)
         return 9;
     script.OverwriteOlder = true;
-    if (UnknownCompletionDoesNotRetry(&op, &script, receipt) || DeniedDeletes != 1 || BrokerCalls != 1)
+    DestinationMatches = false;
+    if (RunMoveCompletion(&op, &script, receipt) || DeniedDeletes || BrokerCalls ||
+        !MoveState || std::string_view(MoveState) != "failed")
+        return 14;
+    DestinationMatches = true;
+    if (RunMoveCompletion(&op, &script, receipt) || DeniedDeletes != 1 || BrokerCalls != 1)
         return 13;
+    std::printf("PASS: an incomplete destination stops the move before source removal\n");
     std::printf("PASS: ignored timestamps cannot authorize new Overwrite Older receipts\n");
     std::printf("PASS: retry discards all identities and the receipt from the prior copy attempt\n");
     std::printf("PASS: an unknown elevated completion does not repeat the delete or broker request\n");
