@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Check merged scoped transfer and file-lock routing. | Preserve precise selection, native I/O, and stream storage while integrating upstream changes. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Check the UAC shields in the native drop menu. | Cover read-only effect preview and bitmap lifetime through menu teardown. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Check recursive F6 and native drop routing. | Bind one exact tree session before planning and keep the direct move fallback separate. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Preserve the F6 move eligibility check before planning. | Do not inspect a mask after its buffer is used as path scratch space. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -9,6 +10,14 @@
 # | 2026-12-10 | Verify scoped copies on the native disk drop route. | Reuse the F5 batch before traversal of clipboard and dragged folders. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Check selected-root and native-open routing. | Exercise production entry points around the dispatcher test. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Check target-only tree-job planning. | Keep an accessible source on the normal enumeration path. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+# | 2026-12-10 | Keep the flush for copied compression and sparse streams. | Those streams lost their storage when every flush was skipped. | | Grok 4.7 |
+# | 2026-12-10 | Keep a protected folder copy from repeating work per file. | Parent resolution, image reads and disk flushes were paid once per file. | | Grok 4.7 |
+# | 2026-12-10 | Require the worker prefix on a selection-merge target. | The panel-only prefix helper does not compile in the worker. | | Grok 4.7 |
+# | 2026-12-10 | Require one merge consent for a multi-folder copy. | Each selected folder was opening its own UAC dialog. | | Grok 4.7 |
+# | 2026-12-10 | Require broker overwrite inside a folder and UAC for a file lock. | Replacing a protected file and ending its holder both stay on the confirmed consent path. | | Grok 4.7 |
+# | 2026-12-10 | Require the copy shield and broker for folders and mixed selections. | Protected copies were offering UAC only for a selection made entirely of files. | | Grok 4.7 |
+# | 2026-12-10 | Require a broker prompt when a folder copy has no tree session. | Files inside that copy must not fail with access denied before consent. | | Grok 4.7 |
+# | 2026-12-10 | Cover a read-only folder copied into a protected directory. | One planned tree consent must include the selected folder and must not use an empty session. | | Grok 4.7 |
 # | 2026-11-12 | Keep deferred-target contracts with the laboratory worker. | Ensure unsupported parent chains retain the original authorized route. | #731 | GPT-6 |
 # | 2026-11-12 | Update scoped worker copy contracts. | Check current cancellation, identity and admission boundaries without global token counts. | #731 | GPT-6 |
 # | 2026-11-11 | Check typed ignored-stream overwrite routing. | Keep F5 policy distinct from ordinary copy and F6. | #731 | GPT-6.1 Terra |
@@ -146,8 +155,20 @@ class WorkerCopyPathContracts(unittest.TestCase):
         self.assertIn("(type == atCopy && (!ProtectedListing || (protectedTransferSource && listedTreeSource))", controller)
         self.assertIn("Uac::IsNativeCopyDirectory(f->Attr) && count <= 1", controller)
         builder = text("fileswn6.cpp")
-        self.assertIn("if (firstLevelDir)\n                        op.OpFlags |= OPFL_UAC_TREE_ROOT", builder)
+        self.assertIn("if (firstLevelDir)\n                            op.OpFlags |= OPFL_UAC_TREE_ROOT", builder)
+        self.assertIn("Uac::IsNativeCopyDirectory(sourceDirAttr)", builder)
+        attributes = section(text("uacbroker/uacoperations.h"),
+                             "constexpr DWORD nativeCopyDirectoryAttributes =", "constexpr DWORD nativeCompressedCopyAttributes")
+        for ordinary in ("FILE_ATTRIBUTE_DIRECTORY", "FILE_ATTRIBUTE_READONLY", "FILE_ATTRIBUTE_ARCHIVE"):
+            self.assertIn(ordinary, attributes)
+        for special in ("FILE_ATTRIBUTE_REPARSE_POINT", "FILE_ATTRIBUTE_ENCRYPTED"):
+            self.assertNotIn(special, attributes)
+        self.assertIn("!(attributes & ~nativeCopyDirectoryAttributes)", attributes)
         worker = text("worker.cpp")
+        transfer = section(worker, "static bool ExecuteWorkerTransfer(", "static bool TryTransferWithBroker(")
+        self.assertIn("if (merge && (!shareJob || !pending || !pending->Request.AllowsTreeEntry(request)))", transfer)
+        self.assertLess(transfer.index("pending->Request.AllowsTreeEntry(request)"),
+                        transfer.index("TransferPrompt prompt"))
         create = section(worker, "BOOL DoCreateDir(", "BOOL DoCopyDirTime(")
         self.assertLess(create.index("WorkerCreateDirectory("), create.index("if (err == ERROR_ACCESS_DENIED"))
         self.assertIn("TryTransferWithBroker(", create)
@@ -286,6 +307,93 @@ class WorkerCopyPathContracts(unittest.TestCase):
         self.assertLess(dialog.index("MatchesTargetDirectory(*Script->ShieldedTransferTarget)"),
                         dialog.index("ShieldedTransferTarget.reset()"))
 
+    def test_folder_copy_also_accepts_the_verified_destination_shield(self):
+        controller = text("fileswn8.cpp")
+        preview = section(controller, "struct TransferElevationPreview", "static bool StartProtectedTreeCopy")
+        self.assertLess(preview.index("ProbeLocalElevationAccess"), preview.index("CaptureCreateParentIdentity"))
+        self.assertIn("preview.checkedBatch", preview)
+        self.assertIn("preview.listedTarget = &*listedTransferTarget;", controller)
+
+        broker = section(text("uacbroker/uacbroker.cpp"), "bool PreparedTransfer::PrepareImpl(", "bool CaptureMoveFileIdentity(")
+        self.assertIn("if (listedTarget && (deferred || (!moving && !copyDirectory && !IsFileCopy(operation))))", broker)
+        listed = section(broker, "else if (listedTarget)", "else if (!target.Prepare(targetPath))")
+        self.assertIn("directory != std::wstring_view(listedTarget->directory)", listed)
+        self.assertIn("std::memcpy(target.fileId, listedTarget->identity.id, sizeof(target.fileId));", listed)
+        metadata = section(text("uacbroker/copyleaf.h"), "inline DWORD ReadPlainMetadata(", "inline bool SameBasicMetadata(")
+        self.assertIn("!Uac::IsNativeCopyDirectory(basic.FileAttributes)", metadata)
+
+    def test_standalone_nested_copy_can_retry_an_exact_denied_operation(self):
+        builder = text("fileswn6.cpp")
+        eligibility = section(builder, "const bool standaloneDirectoryCopy =", "if (scopedTreeMove")
+        self.assertIn("type == atCopy && script->AllowTransferBroker", eligibility)
+        self.assertIn("!script->AllowTreeTransfer && !script->CopySource && !script->TransferFromProtectedListing", eligibility)
+        self.assertIn("Uac::IsNativeCopyDirectory(sourceDirAttr)", eligibility)
+        directory = section(builder, "if (((copyTreeEntry && Uac::IsNativeCopyDirectory(sourceDirAttr))",
+                            "createDirIndex = script->Add(op);")
+        self.assertLess(directory.index("op.OpFlags |= OPFL_UAC_TRANSFER_ELIGIBLE;"),
+                        directory.index("if (copyTreeEntry)"))
+        self.assertLess(directory.index("if (copyTreeEntry)"), directory.index("op.OpFlags |= OPFL_UAC_TREE_ENTRY;"))
+        file = section(builder, "if (standaloneDirectoryCopy && Uac::IsNativePlainCopyFile(f.dwFileAttributes))",
+                       "if (!BuildScriptFile(")
+        self.assertIn("fileFlags |= OPFL_UAC_TRANSFER_ELIGIBLE;", file)
+        self.assertNotIn("fileFlags |= OPFL_UAC_TREE_ENTRY;", file)
+
+        create = section(text("worker.cpp"), "BOOL DoCreateDir(", "BOOL DoCopyDirTime(")
+        self.assertIn("!script->AllowTreeTransfer && !script->CopySource && !script->TransferFromProtectedListing", create)
+        denied = "if (err == ERROR_ACCESS_DENIED && (treeEntry || standaloneCopy) && !dlgData.SkipAllDirCreateErr)"
+        self.assertLess(create.index("WorkerCreateDirectory("), create.index(denied))
+        self.assertIn("TryTransferWithBroker(", create[create.index(denied):])
+
+    def test_release_file_lock_uses_its_own_broker_request(self):
+        operations = text("uacbroker/uacoperations.h")
+        self.assertIn("ReleaseFileLock = 63", operations)
+        self.assertIn("CaptureCopyTreeTarget = 64", operations)
+        self.assertIn("Result ReleaseFileLocks(", operations)
+        self.assertIn("#define SAM_UAC_PROTOCOL_VERSION 59", text("uacbroker/uacprotocol.h"))
+
+        broker = text("uacbroker/uacbroker.cpp")
+        receive = section(broker, "if (header.operation == Operation::ReleaseFileLock)", "const bool overwriteProbe")
+        self.assertIn("suppliedHeader || jobScope ||", receive)
+        self.assertIn("header.copySize > Uac::maxFileLockHolders", receive)
+        self.assertIn("ReleaseVerifiedFileLocks(", receive)
+        self.assertIn("RmGetList", broker)
+        self.assertIn("header.operation = Operation::ReleaseFileLock;", broker)
+
+        dialog = text("dialogs.cpp")
+        self.assertIn("Button_SetElevationRequiredState(button, TRUE)", dialog)
+        self.assertIn("TerminateFileLockingProcesses(HWindow, LockPath, LockingProcesses, &elevationError)", dialog)
+        self.assertIn("elevationError != ERROR_CANCELLED", dialog)
+
+    def test_multi_folder_merge_is_limited_to_the_selected_pairs(self):
+        broker = text("uacbroker/uacbroker.cpp")
+        begin = section(broker, "if (header.operation == Operation::BeginCopyTreeBatch)",
+                        "const bool releaseTreeRoot")
+        self.assertIn("!treeBatch->members.empty()", begin)
+        self.assertIn("member.operation != Operation::PlanCopyTree && member.operation != Operation::MergeCopyTree", begin)
+        self.assertIn("targetPath.substr(atVolumeRoot ? volumeLength : separator + 1) != sourceLeaf", begin)
+        self.assertIn("!std::memcmp(&member.sourceId, &id, sizeof(id))", begin)
+        self.assertIn("TreePathsOverlap(opened.scope.targetPath, other.targetPath)", begin)
+        self.assertLess(begin.index("!opened.pins.source || !opened.pins.target"),
+                        begin.index("treeBatch->members.swap(members)"))
+
+        select = section(broker, "if (header.operation == Operation::SelectCopyTreeRoot || releaseTreeRoot)",
+                         "// The selection is fixed in the initial request")
+        self.assertIn("header.copySize >= treeBatch->members.size()", select)
+        self.assertIn("std::swap(*jobScope, next.scope);", select)
+        self.assertIn("std::swap(*treePins, next.pins);", select)
+        self.assertIn("treeBatch->active == SIZE_MAX", select)
+        self.assertIn("Uac::IsFileCopy(header.operation) || Uac::IsOverwriteTransfer(header.operation)", select)
+
+    def test_legacy_copy_flushes_storage_sensitive_streams_before_publication(self):
+        copy = text("uacbroker/copyleaf.h")
+        opened = section(copy, "inline DWORD CopyOpenedFile(", "inline DWORD CopyVerifiedFile(")
+        self.assertIn("bool flushBeforePublish = true", opened)
+        self.assertIn("const bool verifyStorage = preserveStreamStorage || sparseStream;", opened)
+        self.assertIn("(flushBeforePublish || verifyStorage) && !FlushFileBuffers(output.get())", opened)
+        self.assertIn("(flushBeforePublish || preserveCompression || sparse) && !FlushFileBuffers(target.get())", opened)
+        verified = section(copy, "inline DWORD CopyVerifiedFile(", "/* flushBeforePublish */ false")
+        self.assertIn("Detail::CopyOpenedFile(", verified)
+
     def test_shield_and_transfer_share_the_verified_destination_capture(self):
         preview = section(text("fileswn8.cpp"), "struct TransferElevationPreview", "static bool StartProtectedTreeCopy")
         self.assertLess(preview.index("ProbeLocalElevationAccess"), preview.index("CaptureCreateParentIdentity"))
@@ -311,8 +419,8 @@ class WorkerCopyPathContracts(unittest.TestCase):
         self.assertIn("return false;", refusal)
         self.assertNotIn("error =", refusal)
         copy = section(worker, "BOOL DoCopyFile(", "BOOL DoMoveFile(")
-        self.assertLess(copy.index("!dlgData.SkipAllFileOpenOut && GetLastError() == ERROR_ACCESS_DENIED"),
-                        copy.index("success, transferError, &in, true, &createOnlyReceipt)"))
+        denied = copy.index("!dlgData.SkipAllFileOpenOut && GetLastError() == ERROR_ACCESS_DENIED")
+        self.assertLess(denied, copy.index("success, transferError, &in, true, &createOnlyReceipt)", denied))
 
     def test_protected_tree_copies_directory_with_an_opened_identity(self):
         broker = text("uacbroker/uacbroker.cpp")

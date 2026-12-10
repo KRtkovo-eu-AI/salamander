@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Export configuration through one protected file replacement. | Saving config.reg into Program Files must offer consent instead of failing the write. | | Grok 4.7 |
 // | 2026-11-26 | Store the language file path and drop the scheme from the English web. | Select Language prefixes http:// and was listing removed .slg files. | https://github.com/KRtkovo-eu-AI/salamander/issues/857 | Grok 4.7 |
 // | 2026-11-12 | Return localized narrow strings as UTF-8. | Keep resource text consistent with UTF-8-aware UI rendering across Windows locales. | | openai/gpt-6-luna-pro |
 // | 2026-11-09 | Preserve plugin viewer registrations while loading legacy settings. | Plugin Connect runs before persisted viewer rows are loaded, so replacing the table could hide first-start associations. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | OpenAI GPT-5.6 Luna Pro |
@@ -2851,8 +2852,13 @@ BOOL ExportConfiguration(HWND hParent, const char* fileName, BOOL clearKeyBefore
         if (RPE_OK == regerr)
         {
             memReg->RemoveHiddenKeysAndValues(); // cut out keys and values that should not be exported
-            if (!memReg->Dump(fileName, clearKeyBeforeImport ? keyName : NULL))
-                ShowFileError(hParent, IDS_EXPORTCFG_FILEERR, fileName, 0 /* not used */);
+            DWORD exportError = ERROR_SUCCESS;
+            if (!ConfigurationStorage.ExportRegistryFile(hParent, memReg, fileName,
+                                                         clearKeyBeforeImport ? keyName : NULL, &exportError))
+            {
+                if (exportError != ERROR_CANCELLED)
+                    ShowFileError(hParent, IDS_EXPORTCFG_FILEERR, fileName, exportError);
+            }
             else
                 ret = TRUE;
         }

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Keep a trailing executable-directory slash in the extension relative path. | The protected apply tree was staged as xtensions and missed TabuleSprZel. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
+// | 2026-12-09 | Cover Salamatrix runtime directories and extension folder names. | A runtime update must prefer plugins\extension-runtimes and an extension may keep its installed folder. | | Grok 4.7 |
 // | 2026-12-02 | Verify TC proxy names are trimmed before matching and display. | Reproduce the leading space in the diskdir registration from the user's test instance. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Prevent proxy IDs from matching non-proxy catalog rows. | Guard against the duplicate all-plugins proxy regression. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Reject generic wrapper labels without a TC module name. | Prevent a second proxy row from displaying the catalog's generic product name. | | openrouter/openai/gpt-6-luna-pro |
@@ -194,6 +196,57 @@ int main()
     if (noProxyMatches == 0) ++catalogOnlyRows;
     Check(noProxyMatches == 0 && catalogOnlyRows == 1,
           "when no proxy is installed, the catalog emits one uninstalled proxy row");
+
+    using SamandarinNative::IsExtensionRuntimePluginId;
+    using SamandarinNative::IsCanonicalExtensionRuntimeInstallDirectory;
+    using SamandarinNative::ExtensionRuntimeInstallRank;
+    using SamandarinNative::ExtensionInstallNameAccepted;
+    using SamandarinNative::IsRecordedUpdateRoot;
+    using SamandarinNative::InstallPathRelativeTo;
+    using SamandarinNative::SameInstallDirectory;
+
+    Check(IsExtensionRuntimePluginId(L"javascriptruntime") &&
+              IsExtensionRuntimePluginId(L"PythonRuntime") &&
+              IsExtensionRuntimePluginId(L"luaruntime") &&
+              IsExtensionRuntimePluginId(L"phpruntime") &&
+              IsExtensionRuntimePluginId(L"powershellruntime"),
+          "the five Salamatrix runtimes use the extension-runtimes directory");
+    Check(!IsExtensionRuntimePluginId(L"salamatrix") &&
+              !IsExtensionRuntimePluginId(L"salamatrixai") &&
+              !IsExtensionRuntimePluginId(L"demoplug"),
+          "ordinary plugins from the runtime catalog stay in plugins");
+    const std::wstring canonical = L"C:\\Program Files\\Open Samandarin\\plugins\\extension-runtimes\\javascriptruntime";
+    const std::wstring nested = canonical + L"\\javascriptruntime";
+    const std::wstring stray = L"C:\\Program Files\\Open Samandarin\\plugins\\javascriptruntime";
+    Check(IsCanonicalExtensionRuntimeInstallDirectory(canonical, L"javascriptruntime"),
+          "the canonical runtime directory is recognized");
+    Check(!IsCanonicalExtensionRuntimeInstallDirectory(nested, L"javascriptruntime") &&
+              !IsCanonicalExtensionRuntimeInstallDirectory(stray, L"javascriptruntime"),
+          "a nested or stray runtime directory is not canonical");
+    Check(ExtensionRuntimeInstallRank(canonical, L"javascriptruntime") >
+              ExtensionRuntimeInstallRank(nested, L"javascriptruntime") &&
+          ExtensionRuntimeInstallRank(canonical, L"javascriptruntime") >
+              ExtensionRuntimeInstallRank(stray, L"javascriptruntime"),
+          "an update prefers the canonical runtime directory over a duplicate");
+    Check(ExtensionInstallNameAccepted(L"salamatrixdemos", L"demos", false),
+          "the bundled demos package may live in extensions\\demos");
+    Check(ExtensionInstallNameAccepted(L"tabulesprzel", L"TabuleSpr\u017del", true),
+          "an existing extension folder is valid when it contains extension.json");
+    Check(!ExtensionInstallNameAccepted(L"file-lock-inspector", L"other-folder", false),
+          "a new extension folder must match its package id");
+    Check(IsRecordedUpdateRoot(L"C:\\Users\\ok\\AppData\\Local\\Temp\\OpenSamandarin\\Samandarin\\Updates"),
+          "the elevated installer can trust the recorded user update root");
+    Check(!IsRecordedUpdateRoot(L"C:\\Users\\ok\\AppData\\Local\\Temp"),
+          "an arbitrary directory is not an update root");
+    const std::wstring host = L"C:\\Program Files\\vvfv\\";
+    const std::wstring extension = L"C:\\Program Files\\vvfv\\extensions\\TabuleSprZel";
+    Check(SameInstallDirectory(host, L"C:\\Program Files\\vvfv"),
+          "the executable directory matches with or without its trailing slash");
+    Check(InstallPathRelativeTo(host, extension) == L"extensions\\TabuleSprZel",
+          "a trailing executable-directory slash keeps the extensions folder name");
+    Check(InstallPathRelativeTo(L"C:\\", L"C:\\Program Files\\vvfv\\extensions") ==
+              L"Program Files\\vvfv\\extensions",
+          "a drive root keeps its separator when a relative install path is formed");
 
     std::printf("Samandarin catalog policy: %d checks, %d failures\n", Checks, Failures);
     return Failures == 0 ? 0 : 1;

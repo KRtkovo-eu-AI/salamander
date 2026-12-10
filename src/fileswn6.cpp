@@ -1,11 +1,16 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Resolve transfer planning against the 0.18 branch. | Keep exact selected roots and admit separate copy entries after local access denial. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reuse the local F5 source enumeration. | Open the scoped target job without listing an accessible source as administrator. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-08 | Repaint each completed disk directory size. | Publish existing per-directory results before scanning the next directory. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
 // | 2026-12-02 | Return whether DropCopyMove started, was cancelled, or failed. | Explicit path copy and move can report a result before the worker finishes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-08 | Stop execution and editing of entries from a listing-only archive. | Require a future authorized extraction path. | | GPT-6.1 Sol (Codex) |
-// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Mark a multi-folder copy as one shared tree. | Files and folders in the selection join the same consent instead of asking per directory. | | Grok 4.7 |
+// | 2026-12-10 | Elevate files inside a protected folder copy. | Replacing an existing file was deleting it without consent and stopped with access denied. | | Grok 4.7 |
+// | 2026-12-10 | Elevate every plain directory in a protected copy. | A folder or a mixed selection was left on the local create path and ended as access denied. | | Grok 4.7 |
+// | 2026-12-10 | Mark ordinary folders, including read-only ones, as one tree copy. | The selected directory and its subdirectories must share the protected copy scope. | | Grok 4.7 |
 // | 2026-12-10 | Preview elevation for native Copy Here and Move Here. | Share request checks without opening an approved session from the popup. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Plan scoped recursive moves through the native worker. | Keep one checked destination session and identify the ordinary source finalizers. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Prepare a scope from the exact direct move script. | Attach a single authenticated session for denied target entries. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -2738,6 +2743,10 @@ BOOL CFilesWindow::BuildScriptDir(COperations* script, CActionType type, char* s
     // approved tree job while preserving ordinary planner decisions.
     const bool scopedTreeMove = type == atMove && script->MoveTreeTransfer;
     const bool copyTreeEntry = script->AllowTreeTransfer && (type == atCopy || scopedTreeMove);
+    const bool standaloneDirectoryCopy = type == atCopy && script->AllowTransferBroker &&
+        !script->AllowTreeTransfer && !script->CopySource && !script->TransferFromProtectedListing &&
+        !IsBranchView() && !script->CopyAttrs && !script->CopySecurity && !script->PreserveDirTime &&
+        Uac::IsNativeCopyDirectory(sourceDirAttr);
     if (scopedTreeMove && !Uac::IsNativeCopyDirectory(sourceDirAttr))
     {
         SalMessageBox(HWindow, GetErrorText(ERROR_NOT_SUPPORTED), LoadStr(IDS_ERRORMOVE), MB_OK | MB_ICONEXCLAMATION);
@@ -3323,9 +3332,10 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                 free(op.SourceName);
                 goto _ERROR;
             }
-            // Carry exact wide paths and listing provenance for eligible tree
-            // entries; the broker validates them before creating a directory.
-            if (copyTreeEntry && Uac::IsNativeCopyDirectory(sourceDirAttr) && !(op.OpFlags & OPFL_AS_ENCRYPTED))
+            // The broker verifies each directory using exact wide paths. Only
+            // entries of a planned tree carry its scope and listing provenance.
+            if (((copyTreeEntry && Uac::IsNativeCopyDirectory(sourceDirAttr)) || standaloneDirectoryCopy) &&
+                !(op.OpFlags & OPFL_AS_ENCRYPTED))
             {
                 const auto source = SalMultiByteToWidePath(sourcePath, CP_UTF8);
                 const auto target = SalMultiByteToWidePath(targetPath, CP_UTF8);
@@ -3333,11 +3343,15 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                 {
                     op.SetSourceNameW(SalPathAddExtendedPrefixIfNeededW(source).c_str());
                     op.SetTargetNameW(SalPathAddExtendedPrefixIfNeededW(target).c_str());
-                    op.OpFlags |= OPFL_UAC_TREE_ENTRY | OPFL_UAC_TRANSFER_ELIGIBLE;
-                    if (firstLevelDir)
-                        op.OpFlags |= OPFL_UAC_TREE_ROOT;
-                    if (reviewedCopySource)
-                        op.OpFlags |= OPFL_UAC_TRANSFER_LISTED;
+                    op.OpFlags |= OPFL_UAC_TRANSFER_ELIGIBLE;
+                    if (copyTreeEntry)
+                    {
+                        op.OpFlags |= OPFL_UAC_TREE_ENTRY;
+                        if (firstLevelDir)
+                            op.OpFlags |= OPFL_UAC_TREE_ROOT;
+                        if (reviewedCopySource)
+                            op.OpFlags |= OPFL_UAC_TRANSFER_LISTED;
+                    }
                 }
             }
             createDirIndex = script->Add(op);
@@ -3927,13 +3941,16 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                     if (wideSizeScan || filterCriteria == NULL || filterCriteria->AgreeMasksAndAdvanced(&f))
                     {
                         const int firstFileOperation = script->Count;
+                        DWORD fileFlags = srcAndTgtPathsFlags;
+                        if (standaloneDirectoryCopy && Uac::IsNativePlainCopyFile(f.dwFileAttributes))
+                            fileFlags |= OPFL_UAC_TRANSFER_ELIGIBLE;
                         if (!BuildScriptFile(script, copyMoveDirIsLink ? atCopy : type, sourcePath, sourcePathSupADS, targetPath,
                                              targetPathState, targetPathSupADS, targetPathIsFAT32,
                                              NULL, childName,
                                              f.cAlternateFileName[0] != 0 ? f.cAlternateFileName : NULL,
                                              CQuadWord(f.nFileSizeLow, f.nFileSizeHigh), attrsData, NULL,
                                              f.dwFileAttributes, chCaseData, onlySize, &f.ftLastWriteTime,
-                                             srcAndTgtPathsFlags, wideTraversal ? sizeRow.cFileName : nullptr, sizeScope))
+                                             fileFlags, wideTraversal ? sizeRow.cFileName : nullptr, sizeScope))
                             goto BUILD_ERROR;
                         if ((verifyDelete || scopedTreeMove) && script->Count == firstFileOperation)
                             directoryDeleteIncomplete = true;

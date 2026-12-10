@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Reconcile the protected transfer branch with upstream 0.18. | Keep exact selected roots, trusted elevation and a compatible host and broker protocol. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Check the protected-transfer branch against current upstream 0.18. | Record the overlapping batch-copy implementations, protocol conflict and merge constraints. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Recheck the first incomplete protected F5 copy. | Compare Enter and OK in fresh processes and bound the original failure from available evidence. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Verify live F5 copies into protected targets. | Record one consent per selected batch, destination hashes and preserved sources. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -795,7 +796,11 @@ Dne 10. prosince 2026 byla z upstreamu načtena větev `release/5.0-samandarin-0
 | Pomocník a protokol | `uacbroker/copyleaf.h`, `uacbroker/uacbroker.cpp`, `uacbroker/uacoperations.h`, `uacbroker/uacprotocol.h` | Číslo operace 63 používají větve pro různé příkazy. Sjednotit číslování a zvýšit verzi protokolu pro novou dvojici host–broker. Při integraci zkontrolovat i automaticky sloučené změny ověřování instalace, identity rodičů a optimalizace zápisu. |
 | Ověření | `tests/disk_target_identity_tests.py`, `tests/worker_copy_path_contract_tests.py` | Sjednotit testy s výslednou implementací. Zachovat pokrytí skutečné dávky, přesného výběru, původního workeru a nezávislých upstreamových změn identity a souborových operací. |
 
-Sloučení do pracovní větve zůstává otevřené. Po sladění obou implementací ověřit protokol, kontrakt workeru, test identity a dispatcheru a čisté sestavení obou binárek. Běhové výsledky uvedené výše platí pro původní dvojici hosta a brokeru.
+- **Sloučení.** Vyřešeno všech deset konfliktů. F5 pro vybrané složky nadále používá přesný seznam kořenů, ověřenou relaci a původní `DoCopyFile`. Zachovány kontroly důvěryhodnosti hosta, pomocníka a jejich instalační cesty, samostatné potvrzené uvolnění zámku z upstreamu a ochrana komprimovaných a řídkých streamů při zápisu. Uvolnění zámku používá číslo operace 63, operace vybraných dávek mají čísla 64 až 68 a společný protokol má verzi 59.
+- **Omezení.** Sloučená větev nezaručuje jeden souhlas F5 pro smíšený výběr samostatných souborů a složek. Samostatné položky mimo připravenou dávku mohou použít přesně omezenou žádost až po odepření běžného přístupu. Jedna relace pro tento smíšený scénář vyžaduje rozšířit přesný seznam vybraných položek. Stávající smíšené F6 na jednom svazku a rekurzivní F6 pro dávky složek mají své dosavadní cesty.
+- **Neinteraktivní ověření.** Prošlo 43 statických kontrol workeru, kontrakt schránky, 538 kontrol identity cíle, 26 kontrol důvěryhodné instalační cesty, 103 kontrol dispatcheru, 55 kontrol nativního přenosu, 11 kontrol dokončení přesunu a 446 kontrol panelu Branch. Prošly i kontrakty instalace rozšíření, uvítací konfigurace a nabídky novinek. Testy identity, dispatcheru, přenosu a panelu běžely v Release v izolovaných testovacích podmínkách.
+- **Sestavení.** MSBuild dokončil kompilaci i linkování hosta a pomocníka Release x64. Verze protokolu 59 a odlišné role byly ověřeny přímo v prostředcích obou souborů bez jejich spuštění. Výstupy jsou v `C:\Samandarin\builds\uac-018-sync-a182d3bc6-ed640d03\salamander\Release_x64`. SHA-256 hosta `88DFE415D73DC1F1040FF248B83296B5F13F05BB72CCB16D476D1B7A206A200B`, pomocníka `7B2137646BEF1A585CD00E8DDBB7CF873DA5017393AE2D65ACE07165E14DA859`.
+- **Běhové ověření.** Skutečná výzva Windows a dialogy v tomto sestavení zůstávají neověřené. Výsledky Computer Use uvedené výše platí pro původní dvojici protokolu 58.
 
 ### Přesuny F6, schránka a drag-and-drop
 

@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Keep a dismissed storage consent from looking like a write error. | Cancelling the bootstrap elevation must not add a second failure dialog. | | Grok 4.7 |
+// | 2026-12-10 | Write the Welcome configuration file through one protected replacement. | A direct dump into Program Files reported a write error and never asked for consent. | | Grok 4.7 |
 // | 2026-12-09 | Share generated configuration-name detection. | Manage Configurations must recognize the same Open Samandarin names as Welcome. | | Grok 4.7 |
 // | 2026-12-08 | Normalize Samandarin configuration-version labels. | Match the shipped version syntax while preserving official legacy labels. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-08 | Apply configuration imports to the selected profile ID. | Keep Manage Configurations and Welcome profile targets on the same isolated save path. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
@@ -910,11 +912,12 @@ BOOL MCDApplyConfigurationSelection(HWND parent, const CManageConfigsDialog& dlg
             MCDApplyWelcomeTargetMetadata(targetReg, targetSubkey, dlg.CustomConfigName, dlg.CustomLanguage, markWelcomeProcessed);
             char clearKeyName[MAX_PATH];
             _snprintf_s(clearKeyName, _TRUNCATE, "HKEY_CURRENT_USER\\%s", targetSubkey);
-            ret = targetReg->Dump(dlg.RegFilePath, clearKeyName);
+            DWORD exportError = ERROR_SUCCESS;
+            ret = ConfigurationStorage.ExportRegistryFile(parent, targetReg, dlg.RegFilePath, clearKeyName, &exportError);
             if (ret)
                 loadConfiguration = targetSubkey;
-            else
-                ShowFileError(parent, IDS_EXPORTCFG_FILEERR, dlg.RegFilePath, GetLastError());
+            else if (exportError != ERROR_CANCELLED)
+                ShowFileError(parent, IDS_EXPORTCFG_FILEERR, dlg.RegFilePath, exportError);
         }
         targetReg->Release();
         return ret;
@@ -2702,7 +2705,8 @@ BOOL FindLatestConfiguration(BOOL* deleteConfigurations, const char*& loadConfig
     if (!selectedNamedProfileTarget)
         bootstrapSaved = ConfigurationStorage.SaveStorageTypeBootstrap((CConfigurationStorageType)Configuration.StorageType,
                                                                        dlg.StorageType == cstRegFile ? dlg.RegFilePath : NULL);
-    if (!bootstrapSaved && (dlg.CanSaveBootstrap || dlg.StorageType == cstRegFile))
+    if (!bootstrapSaved && GetLastError() != ERROR_CANCELLED &&
+        (dlg.CanSaveBootstrap || dlg.StorageType == cstRegFile))
     {
         SalMessageBox(NULL, LoadStr(IDS_CFGSTORAGE_FILEWRITEERR), LoadStr(IDS_ERRORTITLE),
                       MB_OK | MB_ICONEXCLAMATION);

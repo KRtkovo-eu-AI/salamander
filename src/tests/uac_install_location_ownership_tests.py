@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Verify protection at each elevation image and directory opener. | A fixed drive and image role cannot authenticate writable files or ancestors. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+# | 2026-12-10 | Keep the local-copy elevation rule next to the extracted opener. | A fixed-drive copy must still be rejected when it is a reparse point. | | Grok 4.7 |
 # | 2026-11-14 | Exercise actual executable-derived location checks. | Verify trusted arbitrary local directories and rejected ancestors. | #731 | GPT-6 |
 # | 2026-11-13 | Test InstallLocation COM ownership. | Exercise actual known-folder handling under allocation failure. | #731 | GPT-6 |
 """Exercise extracted InstallLocation::Open with controlled image paths and directories."""
@@ -10,7 +12,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from branch_panel_getters_tests import ROOT, compiler_environment, read, run
+from branch_panel_getters_tests import ROOT, block, compiler_environment, read, run
 
 
 def main():
@@ -20,6 +22,17 @@ def main():
     production = ROOT / 'src/uacbroker/uacbroker.cpp'
     before = hashlib.sha256(production.read_bytes()).hexdigest()
     text = read('src/uacbroker/uacbroker.cpp')
+    protection = block(text, 'bool ProtectedObject(HANDLE handle, bool directory, bool namespaceOnly)')
+    for check in ('FILE_ATTRIBUTE_REPARSE_POINT', 'OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION',
+                  '!TrustedSid(owner, installer.get())', '!TrustedSid(&allow->SidStart, installer.get())',
+                  'FILE_WRITE_DATA | FILE_APPEND_DATA', 'WRITE_DAC | WRITE_OWNER'):
+        if check not in protection:
+            raise RuntimeError(f'Protected executable object check missing: {check}')
+    for entry, trust_check in (('    Handle OpenImage(', 'ProtectedObject(file.get(), false)'),
+                               ('    static Handle OpenDirectory(', 'ProtectedObject(dir.get(), true, namespaceOnly)')):
+        opener = block(text, entry)
+        if 'FILE_FLAG_OPEN_REPARSE_POINT' not in opener or trust_check not in opener:
+            raise RuntimeError(f'Install opener does not enforce executable protection: {entry.strip()}')
     begin = text.index('    bool Open()\n', text.index('class InstallLocation'))
     end = text.index('\n    Handle OpenImage(', begin)
     method = text[begin:end]

@@ -1,12 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Copy a protected package in-process and keep the post-exit token case-safe. | The broker rejected the slashed install directory, and rundll32 lowercases the helper command line. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
+// | 2026-12-10 | Stage a protected extension under its real extensions directory. | A trailing slash on the executable directory renamed the folder and rejected the post-exit host. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
+// | 2026-12-09 | Install extensions and Salamatrix runtimes in their own directories. | Keep extensions under extensions, put runtimes under plugins\extension-runtimes, and use the UAC broker when the target is protected. | | Grok 4.7 |
 // | 2026-11-28 | Revalidate the official catalog and re-extract the hashed archive after elevation. | Do not trust mutable temporary metadata or unsigned package scripts. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Verify elevated installs from a protected package-root staging directory. | Prevent tampered temporary files and reparse paths from bypassing signature checks. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Port official package staging, receipts, and post-exit installation to native C++. | Remove SharpCompress, Authenticode interop, and PowerShell from the updater. | | openrouter/openai/gpt-6-luna-pro |
 
 #include "precomp.h"
 #include "native_installer.h"
+#include "samandarin.h"
 #include "native_archive.h"
 #include "native_http.h"
 #include "native_install_security.h"
@@ -400,6 +404,60 @@ std::wstring GetSystemDirectory()
     }
 }
 
+std::string HexEncode(const std::string& bytes)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    std::string result(bytes.size() * 2, '\0');
+    for (size_t index = 0; index < bytes.size(); ++index)
+    {
+        const unsigned char value = static_cast<unsigned char>(bytes[index]);
+        result[index * 2] = digits[value >> 4];
+        result[index * 2 + 1] = digits[value & 0x0F];
+    }
+    return result;
+}
+
+bool IsHexText(const std::string& text)
+{
+    if (text.empty() || (text.size() % 2) != 0) return false;
+    for (char character : text)
+    {
+        if (!((character >= '0' && character <= '9') ||
+              (character >= 'a' && character <= 'f') ||
+              (character >= 'A' && character <= 'F')))
+            return false;
+    }
+    return true;
+}
+
+bool HexDecode(const std::string& text, std::string* bytes)
+{
+    if (bytes == nullptr || !IsHexText(text)) return false;
+    bytes->clear();
+    bytes->reserve(text.size() / 2);
+    auto nibble = [](char character) -> int {
+        if (character >= '0' && character <= '9') return character - '0';
+        if (character >= 'a' && character <= 'f') return character - 'a' + 10;
+        if (character >= 'A' && character <= 'F') return character - 'A' + 10;
+        return -1;
+    };
+    for (size_t index = 0; index < text.size(); index += 2)
+    {
+        const int high = nibble(text[index]);
+        const int low = nibble(text[index + 1]);
+        if (high < 0 || low < 0) return false;
+        bytes->push_back(static_cast<char>((high << 4) | low));
+    }
+    return true;
+}
+
+void SaveStageInstallError(const std::wstring& metadataPath, const std::wstring& message)
+{
+    if (metadataPath.empty() || message.empty()) return;
+    const std::wstring path = CombinePath(GetParentDirectory(metadataPath), L"install-error.txt");
+    WriteUtf8FileAtomic(path, WideToUtf8(message));
+}
+
 std::string EncodeBase64(const std::string& bytes)
 {
     DWORD required = 0;
@@ -492,12 +550,13 @@ bool CreateInstallMetadata(const std::wstring& stage, const std::wstring& archiv
     Value metadata = MakeObject();
     Put(&metadata, L"schemaVersion", MakeNumber(1));
     Put(&metadata, L"hostProcessId", MakeNumber(GetCurrentProcessId()));
-    Put(&metadata, L"hostExecutableDirectory", MakeString(GetExecutableDirectory()));
+    Put(&metadata, L"hostExecutableDirectory", MakeString(TrimInstallDirectory(GetExecutableDirectory())));
     Put(&metadata, L"stagingDirectory", MakeString(stage));
     Put(&metadata, L"archivePath", MakeString(archive));
     Put(&metadata, L"sourceDirectory", MakeString(source));
     Put(&metadata, L"targetDirectory", MakeString(target));
     Put(&metadata, L"packageRoot", MakeString(packageRoot));
+    Put(&metadata, L"updateRoot", MakeString(GetUpdateRoot()));
     Put(&metadata, L"receiptPath", MakeString(receiptPath));
     Put(&metadata, L"id", MakeString(row.Id));
     Put(&metadata, L"packageType", MakeString(kind == PackageKind::Extension ? L"extension" : L"plugin"));
@@ -621,9 +680,19 @@ bool SafeMetadataPath(const std::wstring& metadataPath, const Value& metadata,
     const std::wstring packageRoot = ReadString(metadata, L"packageRoot");
     const std::wstring receipt = ReadString(metadata, L"receiptPath");
     const std::wstring kind = ReadString(metadata, L"packageType");
-    const std::wstring expectedHostDirectory = ReadString(metadata, L"hostExecutableDirectory");
+    const std::wstring expectedHostDirectory = TrimInstallDirectory(FullPath(ReadString(metadata, L"hostExecutableDirectory")));
     ULONGLONG schemaVersion = 0;
-    const std::wstring updateRoot = FullPath(GetUpdateRoot());
+    std::wstring recordedUpdateRoot = ReadString(metadata, L"updateRoot");
+    if (!recordedUpdateRoot.empty())
+    {
+        recordedUpdateRoot = FullPath(recordedUpdateRoot);
+        if (recordedUpdateRoot.empty() || !IsRecordedUpdateRoot(recordedUpdateRoot))
+        {
+            SetError(error, L"The installation manifest contains an unsafe path.");
+            return false;
+        }
+    }
+    const std::wstring updateRoot = recordedUpdateRoot.empty() ? FullPath(GetUpdateRoot()) : recordedUpdateRoot;
     const std::wstring fullStage = FullPath(stage);
     const std::wstring payloadRoot = CombinePath(fullStage, L"payload");
     if (stage.empty() || archive.empty() || source.empty() || target.empty() || packageRoot.empty() ||
@@ -654,20 +723,24 @@ bool SafeMetadataPath(const std::wstring& metadataPath, const Value& metadata,
     }
     const std::wstring pluginDirectory = GetParentDirectory(GetParentDirectory(modulePath));
     const std::wstring moduleHostDirectory = GetParentDirectory(pluginDirectory);
-    if (!EqualsIgnoreCase(FullPath(moduleHostDirectory), FullPath(expectedHostDirectory)))
+    if (!SameInstallDirectory(FullPath(moduleHostDirectory), expectedHostDirectory))
     {
         SetError(error, L"The installer module does not belong to the target installation.");
         return false;
     }
-    const std::wstring expectedPackageRoot = CombinePath(expectedHostDirectory,
-                                                          EqualsIgnoreCase(kind, L"extension") ? L"extensions" : L"plugins");
+    const std::wstring packageId = ReadString(metadata, L"id");
+    const bool extensionPackage = EqualsIgnoreCase(kind, L"extension");
+    const std::wstring expectedPackageRoot = CombinePath(
+        expectedHostDirectory,
+        extensionPackage ? L"extensions" :
+        IsExtensionRuntimePluginId(packageId) ? L"plugins\\extension-runtimes" : L"plugins");
     if (!EqualsIgnoreCase(FullPath(packageRoot), FullPath(expectedPackageRoot)) ||
         !EqualsIgnoreCase(FullPath(receipt), FullPath(CombinePath(expectedHostDirectory, kReceiptFileName))))
     {
         SetError(error, L"The installation target is not inside the matching plugin directory.");
         return false;
     }
-    *hostDirectory = FullPath(expectedHostDirectory);
+    *hostDirectory = expectedHostDirectory;
     return true;
 }
 
@@ -690,14 +763,15 @@ bool IsSafeRelativePath(const std::wstring& value)
 
 bool HasReparseAncestor(const std::wstring& path, const std::wstring& root)
 {
-    const std::wstring fullRoot = FullPath(root);
-    const std::wstring fullPath = FullPath(path);
+    const std::wstring fullRoot = TrimInstallDirectory(FullPath(root));
+    const std::wstring fullPath = TrimInstallDirectory(FullPath(path));
     if (fullRoot.empty() || fullPath.empty() || !IsPathInside(fullPath, fullRoot)) return true;
     const DWORD rootAttributes = GetFileAttributesW(AddLongPathPrefix(fullRoot).c_str());
     if (rootAttributes != INVALID_FILE_ATTRIBUTES && (rootAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) return true;
-    if (EqualsIgnoreCase(fullPath, fullRoot)) return false;
+    if (SameInstallDirectory(fullPath, fullRoot)) return false;
+    const std::wstring relative = InstallPathRelativeTo(fullRoot, fullPath);
+    if (relative.empty()) return true;
     std::wstring current = fullRoot;
-    const std::wstring relative = fullPath.substr(fullRoot.size() + 1);
     size_t start = 0;
     for (size_t index = 0; index <= relative.size(); ++index)
     {
@@ -710,14 +784,24 @@ bool HasReparseAncestor(const std::wstring& path, const std::wstring& root)
     return false;
 }
 
-bool CopyPackageTree(const std::wstring& source, const std::wstring& target, std::wstring* error)
+struct PackageCopyStatus
 {
+    bool Completed = false;
+    bool SawAccessDenied = false;
+    bool SawSharingViolation = false;
+};
+
+PackageCopyStatus CopyPackageTreeDetailed(const std::wstring& source, const std::wstring& target, std::wstring* error)
+{
+    PackageCopyStatus status;
     std::vector<TreeEntry> entries;
-    if (!EnumerateTree(source, &entries, true, error)) return false;
+    if (!EnumerateTree(source, &entries, true, error)) return status;
     if (!CreateDirectories(target))
     {
-        SetError(error, L"The target package directory could not be created.");
-        return false;
+        const DWORD code = GetLastError();
+        if (code == ERROR_ACCESS_DENIED) status.SawAccessDenied = true;
+        else SetError(error, L"The target package directory could not be created.");
+        return status;
     }
     std::sort(entries.begin(), entries.end(), [](const TreeEntry& left, const TreeEntry& right)
               { return left.RelativePath.size() < right.RelativePath.size(); });
@@ -727,14 +811,20 @@ bool CopyPackageTree(const std::wstring& source, const std::wstring& target, std
         if (!IsPathInside(destination, target) || HasReparseAncestor(destination, target))
         {
             SetError(error, L"The package target contains an unsafe reparse point.");
-            return false;
+            return status;
         }
         if (entry.IsDirectory)
         {
             if (!CreateDirectories(destination))
             {
+                const DWORD code = GetLastError();
+                if (code == ERROR_ACCESS_DENIED)
+                {
+                    status.SawAccessDenied = true;
+                    continue;
+                }
                 SetError(error, L"A package directory could not be created.");
-                return false;
+                return status;
             }
             continue;
         }
@@ -744,11 +834,34 @@ bool CopyPackageTree(const std::wstring& source, const std::wstring& target, std
             SetFileAttributesW(AddLongPathPrefix(destination).c_str(), attributes & ~FILE_ATTRIBUTE_READONLY);
         if (!CopyFileW(AddLongPathPrefix(entry.Path).c_str(), AddLongPathPrefix(destination).c_str(), FALSE))
         {
-            SetError(error, L"A package file could not be copied (" + std::to_wstring(GetLastError()) + L").");
-            return false;
+            const DWORD code = GetLastError();
+            if (code == ERROR_ACCESS_DENIED)
+            {
+                status.SawAccessDenied = true;
+                continue;
+            }
+            if (code == ERROR_SHARING_VIOLATION)
+            {
+                status.SawSharingViolation = true;
+                continue;
+            }
+            SetError(error, L"A package file could not be copied (" + std::to_wstring(code) + L").");
+            return status;
         }
     }
-    return true;
+    if (status.SawAccessDenied || status.SawSharingViolation)
+    {
+        const DWORD code = status.SawSharingViolation ? ERROR_SHARING_VIOLATION : ERROR_ACCESS_DENIED;
+        SetError(error, L"A package file could not be copied (" + std::to_wstring(code) + L").");
+        return status;
+    }
+    status.Completed = true;
+    return status;
+}
+
+bool CopyPackageTree(const std::wstring& source, const std::wstring& target, std::wstring* error)
+{
+    return CopyPackageTreeDetailed(source, target, error).Completed;
 }
 
 void RemoveExtraPackageFiles(const std::wstring& source, const std::wstring& target)
@@ -832,13 +945,15 @@ ULONGLONG NextVersionNumber(const std::vector<std::wstring>& lines)
 }
 
 bool WritePluginVersionFile(const std::wstring& hostDirectory, const std::wstring& targetDirectory,
-                            const std::wstring& pluginRelativePath, bool appendPluginRecord)
+                            const std::wstring& pluginRelativePath, bool appendPluginRecord,
+                            const std::wstring* writePath = nullptr)
 {
     const std::wstring pluginsRoot = CombinePath(hostDirectory, L"plugins");
-    const std::wstring versionPath = CombinePath(pluginsRoot, L"plugins.ver");
+    const std::wstring realVersionPath = CombinePath(pluginsRoot, L"plugins.ver");
+    const std::wstring versionPath = writePath != nullptr && !writePath->empty() ? *writePath : realVersionPath;
     std::vector<BYTE> bytes;
     std::wstring content;
-    if (ReadRawFile(versionPath, &bytes) && !bytes.empty())
+    if (ReadRawFile(realVersionPath, &bytes) && !bytes.empty())
     {
         int count = MultiByteToWideChar(CP_ACP, 0, reinterpret_cast<const char*>(bytes.data()),
                                         static_cast<int>(bytes.size()), nullptr, 0);
@@ -859,8 +974,18 @@ bool WritePluginVersionFile(const std::wstring& hostDirectory, const std::wstrin
         const std::wstring modulePath = FullPath(CombinePath(targetDirectory, pluginRelativePath));
         const std::wstring root = FullPath(pluginsRoot);
         if (!IsPathInside(modulePath, root)) return false;
-        lines.push_back(std::to_wstring(version) + L":" + modulePath.substr(root.size() + 1));
+        const std::wstring relativeModule = modulePath.substr(root.size() + 1);
+        bool present = false;
+        for (const std::wstring& line : lines)
+        {
+            const size_t colon = line.find(L':');
+            if (colon != std::wstring::npos &&
+                EqualsIgnoreCase(Trim(line.substr(colon + 1)), relativeModule))
+                present = true;
+        }
+        if (!present) lines.push_back(std::to_wstring(version) + L":" + relativeModule);
     }
+    if (writePath != nullptr) CreateDirectories(GetParentDirectory(versionPath));
     std::wstring output;
     for (const std::wstring& line : lines)
     {
@@ -871,13 +996,15 @@ bool WritePluginVersionFile(const std::wstring& hostDirectory, const std::wstrin
     return WriteUtf8FileAtomic(versionPath, WideToAnsi(output));
 }
 
-bool WriteExtensionVersionFile(const std::wstring& hostDirectory, const std::vector<std::wstring>& manifests)
+bool WriteExtensionVersionFile(const std::wstring& hostDirectory, const std::vector<std::wstring>& manifests,
+                               const std::wstring* writePath = nullptr)
 {
     if (manifests.empty()) return true;
     const std::wstring extensionsRoot = CombinePath(hostDirectory, L"extensions");
-    const std::wstring versionPath = CombinePath(extensionsRoot, L"extensions.ver");
+    const std::wstring realVersionPath = CombinePath(extensionsRoot, L"extensions.ver");
+    const std::wstring versionPath = writePath != nullptr && !writePath->empty() ? *writePath : realVersionPath;
     std::string bytes;
-    ReadUtf8File(versionPath, &bytes, 8 * 1024 * 1024);
+    ReadUtf8File(realVersionPath, &bytes, 8 * 1024 * 1024);
     std::wstring content = SamandarinNative::Utf8ToWide(bytes);
     if (!content.empty() && content[0] == 0xFEFF) content.erase(content.begin());
     std::vector<std::wstring> lines = SplitLines(content);
@@ -896,7 +1023,233 @@ bool WriteExtensionVersionFile(const std::wstring& hostDirectory, const std::vec
         output += line;
     }
     output.push_back(L'\n');
+    if (writePath != nullptr) CreateDirectories(GetParentDirectory(versionPath));
     return WriteUtf8FileAtomic(versionPath, WideToUtf8(output));
+}
+
+bool CommitInstallReceipt(const std::wstring& readPath, const std::wstring& writePath,
+                          const Value& metadata, const std::wstring& actualHash,
+                          const std::wstring& verifiedPublisher, std::wstring* error)
+{
+    Value store = LoadReceiptStore(readPath);
+    Value receipt = MakeObject();
+    Put(&receipt, L"id", MakeString(ReadString(metadata, L"id")));
+    Put(&receipt, L"packageType", MakeString(ReadString(metadata, L"packageType")));
+    Put(&receipt, L"sourceUrl", MakeString(ReadString(metadata, L"sourceUrl")));
+    Put(&receipt, L"packageSha256", MakeString(actualHash));
+    Put(&receipt, L"signer", MakeString(verifiedPublisher));
+    Put(&receipt, L"version", MakeString(ReadString(metadata, L"version")));
+    Put(&receipt, L"verifiedAt", MakeString(ReadString(metadata, L"verifiedAt")));
+    UpsertReceipt(&store, receipt);
+    Put(&store, L"lastInstallError", MakeNull());
+    if (writePath != readPath) CreateDirectories(GetParentDirectory(writePath));
+    if (!SaveReceiptStore(writePath, &store))
+    {
+        SetError(error, L"The package receipt could not be saved.");
+        return false;
+    }
+    return true;
+}
+
+std::wstring RelativeToDirectory(const std::wstring& root, const std::wstring& path)
+{
+    const std::wstring fullRoot = FullPath(root);
+    const std::wstring fullPath = FullPath(path);
+    if (fullRoot.empty() || fullPath.empty() || !IsPathInside(fullPath, fullRoot)) return std::wstring();
+    return InstallPathRelativeTo(fullRoot, fullPath);
+}
+
+bool DestinationFileLocked(const std::wstring& path)
+{
+    const DWORD attributes = GetFileAttributesW(AddLongPathPrefix(path).c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) return false;
+    HANDLE file = CreateFileW(AddLongPathPrefix(path).c_str(), FILE_READ_ATTRIBUTES, 0, nullptr,
+                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file != INVALID_HANDLE_VALUE)
+    {
+        CloseHandle(file);
+        return false;
+    }
+    return GetLastError() == ERROR_SHARING_VIOLATION;
+}
+
+bool PackageDestinationLocked(const std::wstring& source, const std::wstring& target)
+{
+    std::vector<TreeEntry> entries;
+    if (!EnumerateTree(source, &entries, true, nullptr)) return false;
+    for (const TreeEntry& entry : entries)
+    {
+        if (entry.IsDirectory) continue;
+        if (DestinationFileLocked(CombinePath(target, entry.RelativePath))) return true;
+    }
+    return false;
+}
+
+bool PackageHasExtraFiles(const std::wstring& source, const std::wstring& target)
+{
+    std::vector<TreeEntry> destination;
+    if (!EnumerateTree(target, &destination, true, nullptr)) return false;
+    for (const TreeEntry& entry : destination)
+    {
+        if (!PathExists(CombinePath(source, entry.RelativePath))) return true;
+    }
+    return false;
+}
+
+bool StrayRuntimeCopyRemains(const std::wstring& hostDirectory, const std::wstring& id,
+                             const std::wstring& target)
+{
+    if (!IsExtensionRuntimePluginId(id)) return false;
+    const std::wstring stray = FullPath(CombinePath(CombinePath(hostDirectory, L"plugins"), id));
+    if (stray.empty() || EqualsIgnoreCase(stray, FullPath(target))) return false;
+    if (IsCanonicalExtensionRuntimeInstallDirectory(stray, id)) return false;
+    return PathExists(CombinePath(stray, id + L".spl"));
+}
+
+void RemoveStrayRuntimeCopy(const std::wstring& hostDirectory, const std::wstring& id,
+                            const std::wstring& target)
+{
+    if (!IsExtensionRuntimePluginId(id)) return;
+    const std::wstring pluginsRoot = CombinePath(hostDirectory, L"plugins");
+    const std::wstring stray = FullPath(CombinePath(pluginsRoot, id));
+    const std::wstring canonical = FullPath(target);
+    if (stray.empty() || canonical.empty() || EqualsIgnoreCase(stray, canonical)) return;
+    if (!IsPathInside(stray, pluginsRoot) || IsCanonicalExtensionRuntimeInstallDirectory(stray, id)) return;
+    const DWORD attributes = GetFileAttributesW(AddLongPathPrefix(stray).c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0 ||
+        (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+        return;
+    if (!PathExists(CombinePath(stray, id + L".spl"))) return;
+    DeleteTree(stray);
+}
+
+enum class InstallNowResult
+{
+    Finished,
+    NeedsPostExit,
+    Failed
+};
+
+InstallNowResult FinishInstalledPackage(const std::wstring& hostDirectory, const std::wstring& contentRoot,
+                                        const std::wstring& target, const std::wstring& id, bool* needElevation)
+{
+    RemoveExtraPackageFiles(contentRoot, target);
+    RemoveStrayRuntimeCopy(hostDirectory, id, target);
+    if (PackageHasExtraFiles(contentRoot, target) || StrayRuntimeCopyRemains(hostDirectory, id, target))
+    {
+        if (needElevation != nullptr) *needElevation = true;
+        return InstallNowResult::NeedsPostExit;
+    }
+    return InstallNowResult::Finished;
+}
+
+bool WriteInstalledVersionFile(const std::wstring& hostDirectory, const std::wstring& target,
+                               PackageKind kind, const std::wstring& pluginRelative, bool appendPluginRecord,
+                               const std::vector<std::wstring>& extensionManifests,
+                               const std::wstring* writePath, std::wstring* error)
+{
+    const bool wrote = kind == PackageKind::Plugin
+                           ? WritePluginVersionFile(hostDirectory, target, pluginRelative, appendPluginRecord, writePath)
+                           : WriteExtensionVersionFile(hostDirectory, extensionManifests, writePath);
+    if (!wrote)
+        SetError(error, kind == PackageKind::Plugin ? L"plugins.ver could not be updated."
+                                                    : L"extensions.ver could not be updated.");
+    return wrote;
+}
+
+bool BuildElevatedApplyTree(const std::wstring& stage, const std::wstring& hostDirectory,
+                            const std::wstring& contentRoot, const std::wstring& target,
+                            PackageKind kind, const std::wstring& pluginRelative, bool appendPluginRecord,
+                            const std::vector<std::wstring>& extensionManifests,
+                            const std::wstring& receiptPath, const Value& metadata,
+                            const std::wstring& actualHash, const std::wstring& signer,
+                            std::wstring* applyRoot, std::wstring* error)
+{
+    *applyRoot = CombinePath(stage, L"apply");
+    if (!CreateDirectories(*applyRoot))
+    {
+        SetError(error, L"The package staging directory could not be created.");
+        return false;
+    }
+    const std::wstring relativePackage = RelativeToDirectory(hostDirectory, target);
+    if (relativePackage.empty() || !CopyPackageTree(contentRoot, CombinePath(*applyRoot, relativePackage), error))
+    {
+        if (error != nullptr && error->empty())
+            SetError(error, L"The installed package path is not a safe package directory.");
+        return false;
+    }
+    const std::wstring versionRelative = kind == PackageKind::Extension ? L"extensions\\extensions.ver"
+                                                                       : L"plugins\\plugins.ver";
+    const std::wstring stagedVersion = CombinePath(*applyRoot, versionRelative);
+    if (!WriteInstalledVersionFile(hostDirectory, target, kind, pluginRelative, appendPluginRecord,
+                                   extensionManifests, &stagedVersion, error))
+        return false;
+    return CommitInstallReceipt(receiptPath, CombinePath(*applyRoot, kReceiptFileName), metadata,
+                                actualHash, signer, error);
+}
+
+InstallNowResult TryFinishInstallNow(HWND owner, const std::wstring& hostDirectory, const std::wstring& stage,
+                                     const std::wstring& contentRoot, const std::wstring& target,
+                                     const std::wstring& receiptPath, const PluginUpdateRow& row,
+                                     PackageKind kind, const std::wstring& pluginRelative,
+                                     bool appendPluginRecord, const std::vector<std::wstring>& extensionManifests,
+                                     const std::wstring& signer, const std::wstring& actualHash,
+                                     bool* needElevation, std::wstring* error)
+{
+    if (needElevation != nullptr) *needElevation = false;
+    Value metadata = MakeObject();
+    Put(&metadata, L"id", MakeString(row.Id));
+    Put(&metadata, L"packageType", MakeString(kind == PackageKind::Extension ? L"extension" : L"plugin"));
+    Put(&metadata, L"sourceUrl", MakeString(row.WebUrl));
+    Put(&metadata, L"version", MakeString(row.LatestVersion));
+    Put(&metadata, L"verifiedAt", MakeString(GetUtcTimestamp()));
+    std::wstring copyError;
+    const PackageCopyStatus copied = CopyPackageTreeDetailed(contentRoot, target, &copyError);
+    const bool protectedTarget = IsInsideProgramFiles(target) || IsInsideProgramFiles(hostDirectory);
+    if (copied.Completed)
+    {
+        if (WriteInstalledVersionFile(hostDirectory, target, kind, pluginRelative, appendPluginRecord,
+                                      extensionManifests, nullptr, error) &&
+            CommitInstallReceipt(receiptPath, receiptPath, metadata, actualHash, signer, error))
+            return FinishInstalledPackage(hostDirectory, contentRoot, target, row.Id, needElevation);
+        const DWORD writeError = GetLastError();
+        if (writeError != ERROR_ACCESS_DENIED && !protectedTarget) return InstallNowResult::Failed;
+    }
+    else if (!copied.SawAccessDenied && !copied.SawSharingViolation)
+    {
+        if (error != nullptr && error->empty()) *error = copyError;
+        return InstallNowResult::Failed;
+    }
+    const bool locked = copied.SawSharingViolation || PackageDestinationLocked(contentRoot, target);
+    if (locked || SalamanderGeneral == nullptr)
+    {
+        if (needElevation != nullptr) *needElevation = copied.SawAccessDenied || protectedTarget;
+        return InstallNowResult::NeedsPostExit;
+    }
+    std::wstring applyRoot;
+    if (!BuildElevatedApplyTree(stage, hostDirectory, contentRoot, target, kind, pluginRelative,
+                                appendPluginRecord, extensionManifests, receiptPath, metadata,
+                                actualHash, signer, &applyRoot, error))
+        return InstallNowResult::Failed;
+    const DWORD elevated = SalamanderGeneral->CopyDirectoryTreeElevated(owner, applyRoot.c_str(), hostDirectory.c_str());
+    if (elevated == ERROR_SUCCESS)
+    {
+        // The broker already published the package, version file and receipt.
+        // Unelevated cleanup of obsolete files must not hide that result.
+        RemoveExtraPackageFiles(contentRoot, target);
+        RemoveStrayRuntimeCopy(hostDirectory, row.Id, target);
+        return InstallNowResult::Finished;
+    }
+    if (elevated == ERROR_CANCELLED)
+    {
+        SetError(error, L"The installation was cancelled.");
+        return InstallNowResult::Failed;
+    }
+    // The running process may still have the plugin module open, or this tree
+    // may not fit one broker job. The post-exit helper replaces those files
+    // after Open Samandarin has released them.
+    if (needElevation != nullptr) *needElevation = true;
+    return InstallNowResult::NeedsPostExit;
 }
 
 bool ParseInstallArguments(const char* commandLine, DWORD* processId, std::wstring* metadataPath)
@@ -916,10 +1269,18 @@ bool ParseInstallArguments(const char* commandLine, DWORD* processId, std::wstri
     end = arguments.find_first_of(" \t\r\n\"", start);
     const std::string encoded = arguments.substr(start, end == std::string::npos ? std::string::npos : end - start);
     std::string decoded;
-    if (!DecodeBase64(encoded, &decoded)) return false;
+    // rundll32 lowercases its command line. Hex keeps the manifest path intact;
+    // older builds passed base64, which does not survive that conversion.
+    if (!(IsHexText(encoded) && HexDecode(encoded, &decoded)))
+    {
+        if (!DecodeBase64(encoded, &decoded)) return false;
+    }
     *metadataPath = Utf8ToWide(decoded);
+    if (metadataPath->size() < 3 || (*metadataPath)[1] != L':' ||
+        metadataPath->find(L"install.json") == std::wstring::npos)
+        return false;
     *processId = static_cast<DWORD>(parsedPid);
-    return !metadataPath->empty();
+    return true;
 }
 
 bool WaitForHostExit(DWORD processId, const std::wstring& fallbackDirectory,
@@ -956,6 +1317,16 @@ bool InstallAfterHostExit(const std::wstring& metadataPath, DWORD processId, HIN
     std::string json;
     Value metadata;
     std::wstring error;
+    struct StageFailureNote
+    {
+        const std::wstring& MetadataPath;
+        std::wstring& Error;
+        bool Armed = true;
+        ~StageFailureNote()
+        {
+            if (Armed) SaveStageInstallError(MetadataPath, Error);
+        }
+    } stageNote{metadataPath, error};
     std::wstring receiptPath;
     if (!ReadUtf8File(metadataPath, &json, kMaximumMetadataBytes) ||
         !SamandarinJson::ParseUtf8(json, &metadata) || metadata.Kind != Value::Type::Object)
@@ -986,7 +1357,7 @@ bool InstallAfterHostExit(const std::wstring& metadataPath, DWORD processId, HIN
         return false;
     }
     if (process != nullptr) CloseHandle(process);
-    if (!EqualsIgnoreCase(FullPath(hostDirectory), FullPath(validatedHostDirectory)))
+    if (!SameInstallDirectory(FullPath(hostDirectory), FullPath(validatedHostDirectory)))
     {
         error = L"The running application does not match the installation manifest.";
         SaveInstallFailure(receiptPath, error);
@@ -1099,7 +1470,9 @@ bool InstallAfterHostExit(const std::wstring& metadataPath, DWORD processId, HIN
     {
         if (kind == PackageKind::Plugin)
         {
-            if (!PathExists(CombinePath(target, pluginRelativePath)))
+            const bool canonicalRuntime = IsExtensionRuntimePluginId(id) &&
+                                          IsCanonicalExtensionRuntimeInstallDirectory(target, id);
+            if (!canonicalRuntime && !PathExists(CombinePath(target, pluginRelativePath)))
             {
                 success = false;
                 error = L"The existing target does not contain the matching plugin module.";
@@ -1107,10 +1480,17 @@ bool InstallAfterHostExit(const std::wstring& metadataPath, DWORD processId, HIN
         }
         else
         {
-            const std::wstring targetName = GetFileName(target);
-            const bool isDemoPackage = EqualsIgnoreCase(id, L"salamatrixdemos") &&
-                                       EqualsIgnoreCase(targetName, L"demos");
-            if (!isDemoPackage && !EqualsIgnoreCase(targetName, id))
+            std::vector<TreeEntry> existingFiles;
+            bool hasManifest = false;
+            if (EnumerateTree(target, &existingFiles, true, nullptr))
+            {
+                for (const TreeEntry& entry : existingFiles)
+                {
+                    if (!entry.IsDirectory && EqualsIgnoreCase(GetFileName(entry.Path), L"extension.json"))
+                        hasManifest = true;
+                }
+            }
+            if (!ExtensionInstallNameAccepted(id, GetFileName(target), hasManifest))
             {
                 success = false;
                 error = L"The existing target does not match the extension package identifier.";
@@ -1120,7 +1500,11 @@ bool InstallAfterHostExit(const std::wstring& metadataPath, DWORD processId, HIN
     else if (success)
     {
         const std::wstring expectedTarget = FullPath(CombinePath(packageRoot, GetFileName(contentRoot)));
-        if (!EqualsIgnoreCase(FullPath(target), expectedTarget))
+        const std::wstring runtimeTarget = IsExtensionRuntimePluginId(id)
+                                               ? FullPath(CombinePath(packageRoot, id))
+                                               : std::wstring();
+        if (!EqualsIgnoreCase(FullPath(target), expectedTarget) &&
+            (runtimeTarget.empty() || !EqualsIgnoreCase(FullPath(target), runtimeTarget)))
         {
             success = false;
             error = L"The new target does not match the verified package directory.";
@@ -1130,6 +1514,7 @@ bool InstallAfterHostExit(const std::wstring& metadataPath, DWORD processId, HIN
     if (success)
     {
         RemoveExtraPackageFiles(contentRoot, target);
+        RemoveStrayRuntimeCopy(hostDirectory, id, target);
         if (kind == PackageKind::Plugin)
         {
             const bool append = metadata.Find(L"appendPluginRecord") != nullptr &&
@@ -1150,34 +1535,24 @@ bool InstallAfterHostExit(const std::wstring& metadataPath, DWORD processId, HIN
     }
 
     if (success)
-    {
-        Value store = LoadReceiptStore(receiptPath);
-        Value receipt = MakeObject();
-        Put(&receipt, L"id", MakeString(ReadString(metadata, L"id")));
-        Put(&receipt, L"packageType", MakeString(ReadString(metadata, L"packageType")));
-        Put(&receipt, L"sourceUrl", MakeString(ReadString(metadata, L"sourceUrl")));
-        Put(&receipt, L"packageSha256", MakeString(actualHash));
-        Put(&receipt, L"signer", MakeString(verifiedPublisher));
-        Put(&receipt, L"version", MakeString(ReadString(metadata, L"version")));
-        Put(&receipt, L"verifiedAt", MakeString(ReadString(metadata, L"verifiedAt")));
-        UpsertReceipt(&store, receipt);
-        Put(&store, L"lastInstallError", MakeNull());
-        success = SaveReceiptStore(receiptPath, &store);
-        if (!success) error = L"The package receipt could not be saved.";
-    }
+        success = CommitInstallReceipt(receiptPath, receiptPath, metadata, actualHash, verifiedPublisher, &error);
     if (!success)
     {
         SaveInstallFailure(receiptPath, error);
     }
     if (!isolatedRoot.empty()) DeleteTree(isolatedRoot);
-    if (success) DeleteTree(stage);
+    if (success)
+    {
+        stageNote.Armed = false;
+        DeleteTree(stage);
+    }
     ReleaseMutex(mutex);
     CloseHandle(mutex);
     return success;
 }
 } // namespace
 
-bool StageAndSchedulePackage(const PluginUpdateRow& row, DWORD hostProcessId,
+bool StageAndSchedulePackage(HWND owner, const PluginUpdateRow& row, DWORD hostProcessId,
                              volatile LONG* cancelFlag, std::wstring* status,
                              std::wstring* error)
 {
@@ -1198,8 +1573,11 @@ bool StageAndSchedulePackage(const PluginUpdateRow& row, DWORD hostProcessId,
                                  : StartsWithIgnoreCase(GetFileName(row.WebUrl), L"extension")
                                        ? PackageKind::Extension
                                        : PackageKind::Plugin;
-    const std::wstring hostDirectory = GetExecutableDirectory();
-    const std::wstring packageRoot = CombinePath(hostDirectory, kind == PackageKind::Extension ? L"extensions" : L"plugins");
+    const std::wstring hostDirectory = TrimInstallDirectory(GetExecutableDirectory());
+    const bool runtime = kind == PackageKind::Plugin && IsExtensionRuntimePluginId(row.Id);
+    const std::wstring packageRoot = CombinePath(
+        hostDirectory, kind == PackageKind::Extension ? L"extensions" :
+                       runtime ? L"plugins\\extension-runtimes" : L"plugins");
     std::wstring stage;
     if (!CreateUniqueStageDirectory(&stage))
     {
@@ -1248,8 +1626,14 @@ bool StageAndSchedulePackage(const PluginUpdateRow& row, DWORD hostProcessId,
                                          ? ResolveExtensionContentRoot(extractedRoot)
                                          : extractedRoot;
     const bool installed = !row.InstallDirectory.empty();
-    const std::wstring target = FullPath(installed ? row.InstallDirectory
-                                                   : CombinePath(packageRoot, GetFileName(contentRoot)));
+    const std::wstring recordedTarget = FullPath(row.InstallDirectory);
+    const bool useRecordedTarget = !runtime && installed &&
+                                   (kind != PackageKind::Extension ||
+                                    IsPathInside(recordedTarget, FullPath(packageRoot)));
+    const std::wstring target = FullPath(
+        runtime ? CombinePath(packageRoot, row.Id.empty() ? GetFileName(contentRoot) : row.Id)
+                : useRecordedTarget ? recordedTarget
+                                    : CombinePath(packageRoot, GetFileName(contentRoot)));
     if (target.empty() || !IsPathInside(target, packageRoot) || EqualsIgnoreCase(target, FullPath(packageRoot)) ||
         EqualsIgnoreCase(target, FullPath(stage)))
     {
@@ -1278,21 +1662,40 @@ bool StageAndSchedulePackage(const PluginUpdateRow& row, DWORD hostProcessId,
         }
     }
     const std::wstring receiptPath = CombinePath(hostDirectory, kReceiptFileName);
+    const bool appendPluginRecord = kind == PackageKind::Plugin && (!installed || runtime);
     std::wstring metadataPath;
     if (!CreateInstallMetadata(stage, archive, contentRoot, target, packageRoot, receiptPath,
                                row, kind, signer, actualHash, pluginRelative,
-                               kind == PackageKind::Plugin && !installed, extensionManifests, &metadataPath))
+                               appendPluginRecord, extensionManifests, &metadataPath))
     {
         SetError(error, L"The installation manifest could not be written.");
         DeleteTree(stage);
         return false;
     }
 
+    bool needElevation = false;
+    const InstallNowResult installNow = TryFinishInstallNow(
+        owner, hostDirectory, stage, contentRoot, target, receiptPath, row, kind, pluginRelative,
+        appendPluginRecord, extensionManifests, signer, actualHash, &needElevation, error);
+    if (installNow == InstallNowResult::Failed)
+    {
+        DeleteTree(stage);
+        return false;
+    }
+    if (installNow == InstallNowResult::Finished)
+    {
+        DeleteTree(stage);
+        if (status != nullptr)
+            *status = installed ? GetLocalizedString(IDS_PLUGIN_UPDATE_APPLIED)
+                                : GetLocalizedString(IDS_PLUGIN_INSTALL_APPLIED);
+        return true;
+    }
+
     const std::wstring systemDirectory = GetSystemDirectory();
     const std::wstring rundll32 = CombinePath(systemDirectory, L"rundll32.exe");
     const std::wstring pluginDll = GetModulePath(DLLInstance);
     const std::string metadataUtf8 = WideToUtf8(metadataPath);
-    const std::string encoded = EncodeBase64(metadataUtf8);
+    const std::string encoded = HexEncode(metadataUtf8);
     if (systemDirectory.empty() || pluginDll.empty() || encoded.empty())
     {
         SetError(error, L"The native package installer could not be started.");
@@ -1305,7 +1708,8 @@ bool StageAndSchedulePackage(const PluginUpdateRow& row, DWORD hostProcessId,
     SHELLEXECUTEINFOW execute = {};
     execute.cbSize = sizeof(execute);
     execute.fMask = SEE_MASK_NOASYNC;
-    execute.lpVerb = IsInsideProgramFiles(target) || IsInsideProgramFiles(packageRoot) ? L"runas" : nullptr;
+    execute.hwnd = owner;
+    execute.lpVerb = needElevation || IsInsideProgramFiles(target) || IsInsideProgramFiles(packageRoot) ? L"runas" : nullptr;
     execute.lpFile = rundll32.c_str();
     execute.lpParameters = parameters.c_str();
     execute.nShow = SW_HIDE;

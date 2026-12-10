@@ -2,6 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Reconcile protected folder preview with the 0.18 branch. | Keep the exact selection and include ordinary directory attribute combinations. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+// | 2026-12-10 | Share one copy consent across a multi-folder selection. | Each selected folder was opening its own UAC dialog. | | Grok 4.7 |
+// | 2026-12-10 | Show the copy shield for folders and mixed selections. | A protected destination was offering UAC only when every selected item was a file. | | Grok 4.7 |
+// | 2026-12-10 | Treat a read-only or archive folder as one directory copy. | Shell folders keep those bits, so a protected destination never offered consent. | | Grok 4.7 |
 // | 2026-12-10 | Prepare exact recursive F6 directory batches. | Share one scoped approval across cross-volume copies and directory merges. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Preserve move-batch eligibility during F6 script building. | Directory planning uses the same buffer as the parsed mask. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Connect eligible F6 selections to the move batch. | Prepare direct file and folder moves without dropping the native worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -1471,7 +1475,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                 {
                     // Preserve the established preview for other native tree options.
                     preview.treeSource = GetItemFullPathW(*f);
-                    preview.copyDirectoryTree = !criteria.PreserveDirTime && f->Attr == FILE_ATTRIBUTE_DIRECTORY;
+                    preview.copyDirectoryTree = !criteria.PreserveDirTime && Uac::IsNativeCopyDirectory(f->Attr);
                 }
                 CCopyMoveMoreDialog dialog(HWindow, path, SAL_MAX_PATH,
                                                (type == atCopy) ? LoadStr(IDS_COPY) : LoadStr(IDS_MOVE), &str,

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Show one Salamatrix runtime row for each runtime id. | Prefer plugins\extension-runtimes over a stray copy left beside plugins. | | Grok 4.7 |
 // | 2026-12-02 | Keep TC proxy rows from matching unrelated catalog entries. | Restrict the proxy fallback and installed-name override to the proxy catalog ID. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Skip generic TC proxy wrappers without a module identity. | Only concrete Total Commander modules belong in installed proxy rows. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Prefer the installed TC module name over catalog sample names. | Keep plugin rows and their details bound to the actual installed proxy instance. | | openrouter/openai/gpt-6-luna-pro |
@@ -1081,14 +1082,47 @@ bool FetchPluginCatalog(const std::vector<CatalogSource>& sources,
 
     for (const CatalogEntry& entry : catalog)
     {
+        if (IsExtensionRuntimePluginId(entry.Id))
+        {
+            const InstalledPackage* preferred = nullptr;
+            int preferredRank = -1;
+            ForEachMatchingPackage(
+                installed,
+                [&](const InstalledPackage& package) { return IsCatalogMatch(entry, package); },
+                [&](const InstalledPackage& package)
+                {
+                    const int rank = ExtensionRuntimeInstallRank(package.InstallDirectory, package.Id);
+                    if (preferred == nullptr || rank > preferredRank)
+                    {
+                        preferred = &package;
+                        preferredRank = rank;
+                    }
+                });
+            rows->push_back(BuildCatalogRow(entry, preferred));
+            continue;
+        }
         const size_t installedMatches = ForEachMatchingPackage(
             installed,
             [&](const InstalledPackage& package) { return IsCatalogMatch(entry, package); },
             [&](const InstalledPackage& package) { rows->push_back(BuildCatalogRow(entry, &package)); });
         if (installedMatches == 0) rows->push_back(BuildCatalogRow(entry, nullptr));
     }
-    for (const InstalledPackage& package : installed)
+    for (size_t index = 0; index < installed.size(); ++index)
     {
+        const InstalledPackage& package = installed[index];
+        if (IsExtensionRuntimePluginId(package.Id))
+        {
+            bool keep = true;
+            const int rank = ExtensionRuntimeInstallRank(package.InstallDirectory, package.Id);
+            for (size_t other = 0; other < installed.size(); ++other)
+            {
+                if (other == index || !EqualsAsciiIgnoreCase(installed[other].Id, package.Id)) continue;
+                const int otherRank = ExtensionRuntimeInstallRank(installed[other].InstallDirectory,
+                                                                  installed[other].Id);
+                if (otherRank > rank || (otherRank == rank && other < index)) keep = false;
+            }
+            if (!keep) continue;
+        }
         if (IsUnresolvedTotalCommanderProxy(package.Id, package.Name)) continue;
         const bool catalogMatch = std::any_of(catalog.begin(), catalog.end(),
                                               [&](const CatalogEntry& entry)

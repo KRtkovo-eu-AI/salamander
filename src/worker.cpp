@@ -2,6 +2,14 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Reconcile native copy with the 0.18 branch. | Keep scoped worker I/O and allow an exact independent directory create after local denial. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+// | 2026-12-10 | Skip the denied local create once a folder copy is approved. | Each file was paying for an access check the broker was going to repeat. | | Grok 4.7 |
+// | 2026-12-10 | Prefix the selection-merge target with the worker helper. | The panel-only prefix helper is not visible in this file. | | Grok 4.7 |
+// | 2026-12-10 | Open one merge consent for a multi-folder copy. | Each selected folder was starting its own UAC dialog. | | Grok 4.7 |
+// | 2026-12-10 | Create protected directories outside a single tree session. | A folder or a mixed selection never reached the broker and stopped with access denied. | | Grok 4.7 |
+// | 2026-12-10 | Ask the broker again when a folder copy has no open tree consent. | A missing tree session was reporting access denied for every file and never showing UAC. | | Grok 4.7 |
+// | 2026-12-10 | Use the worker path prefix for the planned tree destination. | The panel-only prefix helper is not visible in this file. | | Grok 4.7 |
+// | 2026-12-10 | Open one tree consent before creating a protected folder. | Copying a whole folder must ask once and must not use a missing session. | | Grok 4.7 |
 // | 2026-12-10 | Complete selected tree moves through the native copy worker. | Retire the verified ordinary source only after native copying succeeds. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reuse the approved move batch after a denied native rename. | Keep Retry and Skip without launching an unrelated or overwrite request. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Route native root work through the selected batch member. | Keep each directory creation and its descendants in the matching approved scope. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -7349,7 +7357,7 @@ static bool ExecuteWorkerTransfer(HWND progress, const COperation& op, COperatio
     const bool merge = !planned && existing == jobs.end() && (op.OpFlags & OPFL_UAC_TREE_ENTRY) &&
                        !(op.OpFlags & OPFL_UAC_TREE_ROOT);
     auto& pending = dlgData.PendingTreeMerge;
-    if (merge && (!pending || !pending->Request.AllowsTreeEntry(request)))
+    if (merge && (!shareJob || !pending || !pending->Request.AllowsTreeEntry(request)))
         return false; // Descendants cannot widen the tree or reopen an ended session.
     if (!planned && existing == jobs.end())
     {
@@ -11880,6 +11888,9 @@ BOOL DoCreateDir(HWND hProgressDlg, char* name, DWORD attr,
     // and RemoveDirectory trim the spaces/dots and operate on a different path
     const wchar_t* exactName = op.TargetNameWValid ? op.TargetNameW.c_str() : nullptr;
     std::wstring nameCrDirW = WorkerOperationPathW(name, exactName);
+    const bool treeEntry = (op.OpFlags & OPFL_UAC_TREE_ENTRY) != 0;
+    const bool standaloneCopy = (op.OpFlags & OPFL_UAC_TRANSFER_ELIGIBLE) &&
+        !script->AllowTreeTransfer && !script->CopySource && !script->TransferFromProtectedListing;
 
     while (1)
     {
@@ -12100,11 +12111,11 @@ BOOL DoCreateDir(HWND hProgressDlg, char* name, DWORD attr,
                 err = ERROR_INVALID_NAME;
             bool verifiedMergeChild = false;
             if (!plannedRoot && (err == ERROR_ACCESS_DENIED || err == ERROR_ALREADY_EXISTS || err == ERROR_FILE_EXISTS) &&
-                (op.OpFlags & OPFL_UAC_TREE_ENTRY))
+                (treeEntry || standaloneCopy))
             {
                 const DWORD attrs = GetFileAttributesW(nameCrDirW.c_str());
                 const DWORD attrError = attrs == INVALID_FILE_ATTRIBUTES ? GetLastError() : ERROR_SUCCESS;
-                if (attrError == ERROR_ACCESS_DENIED && !(op.OpFlags & OPFL_UAC_TREE_ROOT) &&
+                if (attrError == ERROR_ACCESS_DENIED && treeEntry && !(op.OpFlags & OPFL_UAC_TREE_ROOT) &&
                     script->CopySource && script->CopySource->Session && op.SourceNameWValid && op.TargetNameWValid)
                 {
                     Uac::ListedTransferTarget existingDirectory;
@@ -12118,9 +12129,9 @@ BOOL DoCreateDir(HWND hProgressDlg, char* name, DWORD attr,
                 if (verifiedMergeChild || (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY)))
                     err = ERROR_ALREADY_EXISTS;
             }
-            // A tree entry can reuse the approved copy scope, but the helper
-            // still verifies its listed source and destination before creation.
-            if (err == ERROR_ACCESS_DENIED && (op.OpFlags & OPFL_UAC_TREE_ENTRY) && !dlgData.SkipAllDirCreateErr)
+            // The helper verifies the exact source and destination. An
+            // independent copy may ask only after the local create was denied.
+            if (err == ERROR_ACCESS_DENIED && (treeEntry || standaloneCopy) && !dlgData.SkipAllDirCreateErr)
             {
                 BOOL success = FALSE;
                 if (TryTransferWithBroker(hProgressDlg, op, *script, totalDone, dlgData, success, err, nullptr, true))

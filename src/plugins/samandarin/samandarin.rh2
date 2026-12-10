@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-09 | Add strings for a package that was copied before restart. | Tell the user the files are in place and still need a restart to load. | | Grok 4.7 |
 // | 2026-11-28 | Add an addressable details group for responsive update-dialog layout. | Keep the resizable native dialog aligned with the original form. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Add the bundled default image for the plugin updates list. | Preserve the original fallback icon when a package has no specific artwork. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Add native updater dialogs and controls. | Replace managed UI with localized Win32 resources. | | openrouter/openai/gpt-6-luna-pro |
@@ -123,6 +124,8 @@
 #define IDS_PLUGIN_SECURITY_BUNDLED 148
 #define IDS_PLUGIN_UPDATES_AVAILABLE 149
 #define IDS_PLUGIN_UPDATES_OPEN 150
+#define IDS_PLUGIN_INSTALL_APPLIED 151
+#define IDS_PLUGIN_UPDATE_APPLIED 152
 
 #define IDD_SAMANDARIN_MESSAGE 160
 #define IDD_SAMANDARIN_CONFIG 161

@@ -2,6 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Detect a configuration file that the broker must replace. | Welcome and Configuration can show the shield before the consent dialog. | | Grok 4.7 |
+// | 2026-12-10 | Export config.reg through the same protected replacement. | Welcome was still writing the file directly and reporting a write error. | | Grok 4.7 |
+// | 2026-12-10 | Save file storage through one UAC file replacement. | An unelevated Program Files install can keep configstorage.ini and config.reg. | | Grok 4.7 |
 // | 2026-12-07 | Make profile snapshot exports exception-safe. | Keep Welcome imports from failing during temporary-path allocation. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-06 | Track native configuration root handles. | Use the same handle tracker for opening and closing registry keys. | https://github.com/KRtkovo-eu-AI/salamander/issues/942 | GPT-6 |
 // | 2026-12-05 | Add wide-path profile configuration I/O and guarded saves. | Prevent corrupt profiles and Unicode paths from being overwritten or truncated. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
@@ -10,6 +13,10 @@
 #include "configstorage.h"
 #include "consts.h"
 #include "cfgdlg.h"
+#include "pathops.h"
+#include "uacbroker/uacoperations.h"
+
+#include <vector>
 
 CProfileCatalog ProfileCatalog;
 CConfigurationStorage ConfigurationStorage;
@@ -58,6 +65,271 @@ void CConfigurationStorage::DeleteStoredRegistryConfiguration(CSalamanderRegistr
 }
 
 
+static BOOL ProcessIsElevated()
+{
+    HANDLE token = NULL;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
+        return FALSE;
+    TOKEN_ELEVATION elevation;
+    memset(&elevation, 0, sizeof(elevation));
+    DWORD size = 0;
+    const BOOL elevated = GetTokenInformation(token, TokenElevation, &elevation, sizeof(elevation), &size) &&
+                          elevation.TokenIsElevated != 0;
+    CloseHandle(token);
+    return elevated;
+}
+
+static BOOL ParentIsOrdinaryDirectory(const char* path)
+{
+    if (path == NULL)
+        return FALSE;
+    const char* slash = strrchr(path, '\\');
+    if (slash == NULL || slash <= path)
+        return FALSE;
+    char parent[SAL_MAX_PATH];
+    const size_t length = (size_t)(slash - path);
+    if (length == 0 || length >= SAL_MAX_PATH)
+        return FALSE;
+    memcpy(parent, path, length);
+    parent[length] = 0;
+    if (length == 2 && parent[1] == ':')
+    {
+        parent[2] = '\\';
+        parent[3] = 0;
+    }
+    const DWORD attributes = GetFileAttributes(parent);
+    return attributes != INVALID_FILE_ATTRIBUTES &&
+           (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0 &&
+           (attributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0;
+}
+
+static std::wstring AcpToWidePath(const char* text)
+{
+    if (text == NULL || text[0] == 0)
+        return std::wstring();
+    const int chars = MultiByteToWideChar(CP_ACP, 0, text, -1, NULL, 0);
+    if (chars <= 1)
+        return std::wstring();
+    std::wstring wide((size_t)chars, L'\0');
+    if (MultiByteToWideChar(CP_ACP, 0, text, -1, &wide[0], chars) != chars)
+        return std::wstring();
+    wide.resize((size_t)chars - 1);
+    return wide;
+}
+
+static std::string WideToAcpPath(const std::wstring& text)
+{
+    if (text.empty())
+        return std::string();
+    BOOL usedDefault = FALSE;
+    const int bytes = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, text.c_str(), -1, NULL, 0, NULL, &usedDefault);
+    if (bytes <= 1 || usedDefault)
+        return std::string();
+    std::string narrow((size_t)bytes, '\0');
+    usedDefault = FALSE;
+    if (WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, text.c_str(), -1, &narrow[0], bytes, NULL, &usedDefault) != bytes ||
+        usedDefault)
+        return std::string();
+    narrow.resize((size_t)bytes - 1);
+    return narrow;
+}
+
+static BOOL CreateUserTempFile(const wchar_t* extension, std::wstring& path)
+{
+    DWORD capacity = 261;
+    std::wstring directory;
+    for (;;)
+    {
+        std::vector<wchar_t> buffer(capacity, L'\0');
+        const DWORD length = GetTempPathW(capacity, buffer.data());
+        if (length == 0)
+            return FALSE;
+        if (length < capacity)
+        {
+            directory.assign(buffer.data(), length);
+            break;
+        }
+        if (length > 32768)
+            return FALSE;
+        capacity = length + 1;
+    }
+    path = directory + L"samandarin-config-" + std::to_wstring(GetCurrentProcessId()) + L"-" +
+           std::to_wstring(GetTickCount64()) + (extension != NULL ? extension : L".tmp");
+    return !path.empty();
+}
+
+static BOOL LoadKnownPathsFromFile(const char* fileName, char paths[][SAL_MAX_PATH], int* count, int maxCount)
+{
+    if (count == NULL)
+        return FALSE;
+    *count = 0;
+    if (fileName == NULL || fileName[0] == 0 || paths == NULL || maxCount <= 0)
+        return FALSE;
+    for (int i = 0; i < maxCount; i++)
+    {
+        char key[20];
+        _snprintf_s(key, _TRUNCATE, "Path%d", i);
+        char path[SAL_MAX_PATH];
+        path[0] = 0;
+        GetPrivateProfileString("KnownFileStorage", key, "", path, SizeOf(path), fileName);
+        if (path[0] == 0)
+            break;
+        strncpy_s(paths[*count], path, _TRUNCATE);
+        (*count)++;
+    }
+    return *count > 0;
+}
+
+static BOOL AppendKnownToFile(const char* fileName, const char* path)
+{
+    if (fileName == NULL || fileName[0] == 0 || path == NULL || path[0] == 0)
+        return FALSE;
+    static char existingPaths[20][SAL_MAX_PATH];
+    int existingCount = 0;
+    LoadKnownPathsFromFile(fileName, existingPaths, &existingCount, 20);
+    for (int i = 0; i < existingCount; i++)
+    {
+        if (_stricmp(existingPaths[i], path) == 0)
+            return TRUE;
+    }
+    if (existingCount >= 20)
+        return FALSE;
+    char key[20];
+    _snprintf_s(key, _TRUNCATE, "Path%d", existingCount);
+    const BOOL wrote = WritePrivateProfileString("KnownFileStorage", key, path, fileName);
+    if (wrote)
+        WritePrivateProfileString(NULL, NULL, NULL, fileName);
+    return wrote;
+}
+
+struct BootstrapWrite
+{
+    CConfigurationStorageType Type;
+    const char* RegFilePath;
+};
+
+static BOOL ApplyBootstrapWrite(const char* fileName, void* context)
+{
+    BootstrapWrite* write = static_cast<BootstrapWrite*>(context);
+    if (write == NULL || fileName == NULL || fileName[0] == 0)
+        return FALSE;
+    if (write->Type == cstRegFile && (write->RegFilePath == NULL || write->RegFilePath[0] == 0))
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    BOOL ret = WritePrivateProfileString("Configuration", "StorageType",
+                                          write->Type == cstRegFile ? "RegFile" : "Registry", fileName);
+    if (ret && write->Type == cstRegFile)
+    {
+        ret = WritePrivateProfileString("Configuration", "RegFilePath", write->RegFilePath, fileName);
+        if (ret)
+            ret = AppendKnownToFile(fileName, write->RegFilePath);
+    }
+    else if (ret)
+        ret = WritePrivateProfileString("Configuration", "RegFilePath", NULL, fileName);
+    if (ret)
+        WritePrivateProfileString(NULL, NULL, NULL, fileName);
+    return ret;
+}
+
+struct KnownPathContext
+{
+    const char* Path;
+};
+
+static BOOL ApplyAppendKnown(const char* fileName, void* context)
+{
+    KnownPathContext* known = static_cast<KnownPathContext*>(context);
+    return known != NULL && AppendKnownToFile(fileName, known->Path);
+}
+
+static BOOL ApplyRemoveKnown(const char* fileName, void* context)
+{
+    KnownPathContext* known = static_cast<KnownPathContext*>(context);
+    if (known == NULL || known->Path == NULL || known->Path[0] == 0)
+        return FALSE;
+    static char existingPaths[20][SAL_MAX_PATH];
+    int existingCount = 0;
+    LoadKnownPathsFromFile(fileName, existingPaths, &existingCount, 20);
+    int found = -1;
+    for (int i = 0; i < existingCount; i++)
+    {
+        if (_stricmp(existingPaths[i], known->Path) == 0)
+        {
+            found = i;
+            break;
+        }
+    }
+    if (found < 0)
+        return TRUE;
+    for (int i = found; i < existingCount - 1; i++)
+        strncpy_s(existingPaths[i], existingPaths[i + 1], _TRUNCATE);
+    existingCount--;
+    BOOL ret = WritePrivateProfileString("KnownFileStorage", NULL, NULL, fileName);
+    for (int i = 0; ret && i < existingCount; i++)
+    {
+        char key[20];
+        _snprintf_s(key, _TRUNCATE, "Path%d", i);
+        ret = WritePrivateProfileString("KnownFileStorage", key, existingPaths[i], fileName);
+    }
+    if (ret)
+        WritePrivateProfileString(NULL, NULL, NULL, fileName);
+    return ret;
+}
+
+static BOOL CommitProtectedFile(const char* targetPath, BOOL (*apply)(const char* fileName, void* context), void* context)
+{
+    if (targetPath == NULL || targetPath[0] == 0 || apply == NULL)
+        return FALSE;
+    if (apply(targetPath, context))
+        return TRUE;
+    const DWORD directError = GetLastError();
+    if (ProcessIsElevated() || !ParentIsOrdinaryDirectory(targetPath) ||
+        (directError != ERROR_ACCESS_DENIED && directError != ERROR_PRIVILEGE_NOT_HELD && directError != 0))
+    {
+        SetLastError(directError);
+        return FALSE;
+    }
+
+    std::wstring temporary;
+    try
+    {
+        if (!CreateUserTempFile(L".ini", temporary))
+            return FALSE;
+        const std::wstring target = AcpToWidePath(targetPath);
+        if (target.empty())
+            return FALSE;
+        const DWORD attributes = GetFileAttributesW(target.c_str());
+        if (attributes != INVALID_FILE_ATTRIBUTES)
+        {
+            if ((attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0)
+                return FALSE;
+            if (!CopyFileW(target.c_str(), temporary.c_str(), FALSE))
+                return FALSE;
+            SetFileAttributesW(temporary.c_str(), FILE_ATTRIBUTE_NORMAL);
+        }
+        const std::string temporaryAcp = WideToAcpPath(temporary);
+        if (temporaryAcp.empty() || !apply(temporaryAcp.c_str(), context))
+        {
+            DeleteFileW(temporary.c_str());
+            return FALSE;
+        }
+        const DWORD replaced = SalReplaceFileElevated(NULL, temporary.c_str(), target.c_str());
+        DeleteFileW(temporary.c_str());
+        if (replaced != ERROR_SUCCESS)
+            SetLastError(replaced);
+        return replaced == ERROR_SUCCESS;
+    }
+    catch (const std::bad_alloc&)
+    {
+        if (!temporary.empty())
+            DeleteFileW(temporary.c_str());
+        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+        return FALSE;
+    }
+}
+
 BOOL CConfigurationStorage::GetStorageTypeBootstrapFilePath(char* filePath, int filePathSize)
 {
     if (filePath == NULL || filePathSize <= 0)
@@ -104,32 +376,84 @@ BOOL CConfigurationStorage::LoadStorageTypeBootstrap(CConfigurationStorageType& 
 }
 
 
+BOOL CConfigurationStorage::CanUpdateConfigurationFile(const char* path) const
+{
+    if (path == NULL || path[0] == 0)
+        return FALSE;
+
+    const DWORD attributes = GetFileAttributes(path);
+    if (attributes != INVALID_FILE_ATTRIBUTES)
+    {
+        if ((attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0)
+            return FALSE;
+        HANDLE file = HANDLES_Q(CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                                           FILE_ATTRIBUTE_NORMAL, NULL));
+        if (file != INVALID_HANDLE_VALUE)
+        {
+            HANDLES(CloseHandle(file));
+            return TRUE;
+        }
+        return GetLastError() == ERROR_ACCESS_DENIED && !ProcessIsElevated() && ParentIsOrdinaryDirectory(path);
+    }
+
+    const DWORD missing = GetLastError();
+    if (missing != ERROR_FILE_NOT_FOUND && missing != ERROR_PATH_NOT_FOUND)
+        return FALSE;
+    char tmpPath[SAL_MAX_PATH];
+    _snprintf_s(tmpPath, _TRUNCATE, "%s.%lu.test", path, GetCurrentProcessId());
+    HANDLE file = HANDLES_Q(CreateFile(tmpPath, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY, NULL));
+    if (file != INVALID_HANDLE_VALUE)
+    {
+        HANDLES(CloseHandle(file));
+        DeleteFile(tmpPath);
+        return TRUE;
+    }
+    return GetLastError() == ERROR_ACCESS_DENIED && !ProcessIsElevated() && ParentIsOrdinaryDirectory(path);
+}
+
+BOOL CConfigurationStorage::ConfigurationFileNeedsElevation(const char* path) const
+{
+    if (path == NULL || path[0] == 0 || ProcessIsElevated() || !ParentIsOrdinaryDirectory(path) ||
+        !Uac::CanOfferElevation())
+        return FALSE;
+
+    const DWORD attributes = GetFileAttributes(path);
+    HANDLE file = INVALID_HANDLE_VALUE;
+    std::string probe;
+    if (attributes != INVALID_FILE_ATTRIBUTES)
+    {
+        if ((attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0)
+            return FALSE;
+        file = HANDLES_Q(CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                                    FILE_ATTRIBUTE_NORMAL, NULL));
+    }
+    else
+    {
+        const DWORD missing = GetLastError();
+        if (missing != ERROR_FILE_NOT_FOUND && missing != ERROR_PATH_NOT_FOUND)
+            return FALSE;
+        char suffix[48];
+        _snprintf_s(suffix, _TRUNCATE, ".%lu.samandarin-elevation-probe", GetCurrentProcessId());
+        probe = path;
+        probe += suffix;
+        file = HANDLES_Q(CreateFile(probe.c_str(), GENERIC_WRITE, 0, NULL, CREATE_NEW,
+                                    FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL));
+    }
+    if (file != INVALID_HANDLE_VALUE)
+    {
+        HANDLES(CloseHandle(file));
+        return FALSE;
+    }
+    const DWORD error = GetLastError();
+    return error == ERROR_ACCESS_DENIED || error == ERROR_PRIVILEGE_NOT_HELD;
+}
+
 BOOL CConfigurationStorage::CanSaveStorageTypeBootstrap()
 {
     char fileName[SAL_MAX_PATH];
     if (!GetStorageTypeBootstrapFilePath(fileName, SizeOf(fileName)))
         return FALSE;
-
-    DWORD attrs = GetFileAttributes(fileName);
-    if (attrs != INVALID_FILE_ATTRIBUTES)
-    {
-        HANDLE file = HANDLES_Q(CreateFile(fileName, GENERIC_WRITE, FILE_SHARE_READ, NULL, OPEN_EXISTING,
-                                           FILE_ATTRIBUTE_NORMAL, NULL));
-        if (file == INVALID_HANDLE_VALUE)
-            return FALSE;
-        HANDLES(CloseHandle(file));
-        return TRUE;
-    }
-
-    char tmpPath[SAL_MAX_PATH];
-    _snprintf_s(tmpPath, _TRUNCATE, "%s.%lu.test", fileName, GetCurrentProcessId());
-    HANDLE file = HANDLES_Q(CreateFile(tmpPath, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY, NULL));
-    if (file == INVALID_HANDLE_VALUE)
-        return FALSE;
-
-    HANDLES(CloseHandle(file));
-    DeleteFile(tmpPath);
-    return TRUE;
+    return CanUpdateConfigurationFile(fileName);
 }
 
 BOOL CConfigurationStorage::SaveStorageTypeBootstrap(CConfigurationStorageType type, const char* regFilePath)
@@ -137,25 +461,13 @@ BOOL CConfigurationStorage::SaveStorageTypeBootstrap(CConfigurationStorageType t
     char fileName[SAL_MAX_PATH];
     if (!GetStorageTypeBootstrapFilePath(fileName, SizeOf(fileName)))
         return FALSE;
-
     if (type == cstRegFile && (regFilePath == NULL || regFilePath[0] == 0))
         return FALSE;
 
-    BOOL ret = WritePrivateProfileString("Configuration", "StorageType",
-                                          type == cstRegFile ? "RegFile" : "Registry", fileName);
-    if (ret && type == cstRegFile)
-    {
-        // RegFilePath is meaningful only for file-backed configuration storage.
-        ret = WritePrivateProfileString("Configuration", "RegFilePath", regFilePath, fileName);
-        if (ret)
-            ret = AddKnownFileStoragePath(regFilePath);
-    }
-    else if (ret)
-    {
-        // Registry storage must not keep a stale file target from a previous selection.
-        ret = WritePrivateProfileString("Configuration", "RegFilePath", NULL, fileName);
-    }
-    return ret;
+    BootstrapWrite write;
+    write.Type = type;
+    write.RegFilePath = regFilePath;
+    return CommitProtectedFile(fileName, ApplyBootstrapWrite, &write);
 }
 
 
@@ -336,37 +648,124 @@ BOOL CConfigurationStorage::ExportRegistryToWideFile(CSalamanderRegistryExAbstra
     return dumped;
 }
 
+BOOL CConfigurationStorage::ExportRegistryFile(HWND owner, CSalamanderRegistryExAbstract* registry,
+                                               const char* filePath, const char* clearKeyName, DWORD* error)
+{
+    if (error != NULL)
+        *error = ERROR_INVALID_PARAMETER;
+    if (registry == NULL || filePath == NULL || filePath[0] == 0)
+        return FALSE;
+
+    std::wstring target;
+    std::wstring temporary;
+    try
+    {
+        target = AcpToWidePath(filePath);
+    }
+    catch (const std::bad_alloc&)
+    {
+        if (error != NULL)
+            *error = ERROR_NOT_ENOUGH_MEMORY;
+        return FALSE;
+    }
+    if (target.empty())
+    {
+        if (error != NULL)
+            *error = ERROR_INVALID_NAME;
+        return FALSE;
+    }
+    if (ExportRegistryToWideFile(registry, target.c_str(), clearKeyName))
+    {
+        if (error != NULL)
+            *error = ERROR_SUCCESS;
+        return TRUE;
+    }
+
+    DWORD failure = GetLastError();
+    if (failure == 0)
+        failure = ERROR_ACCESS_DENIED;
+    if (ProcessIsElevated() || !ParentIsOrdinaryDirectory(filePath))
+    {
+        if (error != NULL)
+            *error = failure;
+        return FALSE;
+    }
+
+    try
+    {
+        const std::wstring probe = target + L"." + std::to_wstring(GetCurrentProcessId()) + L"." +
+                                   std::to_wstring(GetTickCount()) + L".samandarin-write-probe";
+        HANDLE probeFile = HANDLES_Q(CreateFileW(probe.c_str(), GENERIC_WRITE, 0, NULL, CREATE_NEW,
+                                                 FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL));
+        if (probeFile != INVALID_HANDLE_VALUE)
+        {
+            HANDLES(CloseHandle(probeFile));
+            if (error != NULL)
+                *error = failure;
+            return FALSE;
+        }
+        const DWORD probeError = GetLastError();
+        if (probeError != ERROR_ACCESS_DENIED && probeError != ERROR_PRIVILEGE_NOT_HELD)
+        {
+            if (error != NULL)
+                *error = probeError != 0 ? probeError : failure;
+            return FALSE;
+        }
+        if (!CreateUserTempFile(L".reg", temporary))
+        {
+            if (error != NULL)
+                *error = ERROR_NOT_ENOUGH_MEMORY;
+            return FALSE;
+        }
+    }
+    catch (const std::bad_alloc&)
+    {
+        if (error != NULL)
+            *error = ERROR_NOT_ENOUGH_MEMORY;
+        return FALSE;
+    }
+
+    HANDLE elevatedSource = HANDLES_Q(CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
+                                                  FILE_ATTRIBUTE_NORMAL, NULL));
+    if (elevatedSource == INVALID_HANDLE_VALUE)
+    {
+        if (error != NULL)
+            *error = GetLastError();
+        return FALSE;
+    }
+    const BOOL dumped = REG_MemRegistryDumpToHandle(registry, elevatedSource, clearKeyName);
+    const DWORD dumpError = dumped ? ERROR_SUCCESS : GetLastError();
+    if (dumped)
+        FlushFileBuffers(elevatedSource);
+    HANDLES(CloseHandle(elevatedSource));
+    if (!dumped)
+    {
+        DeleteFileW(temporary.c_str());
+        if (error != NULL)
+            *error = dumpError != 0 ? dumpError : ERROR_WRITE_FAULT;
+        return FALSE;
+    }
+
+    const DWORD replaced = SalReplaceFileElevated(owner, temporary.c_str(), target.c_str());
+    DeleteFileW(temporary.c_str());
+    if (replaced != ERROR_SUCCESS)
+    {
+        if (error != NULL)
+            *error = replaced;
+        return FALSE;
+    }
+    if (error != NULL)
+        *error = ERROR_SUCCESS;
+    return TRUE;
+}
+
 
 BOOL CConfigurationStorage::CanWriteRegFile() const
 {
     char path[SAL_MAX_PATH];
     if (!GetRegFilePath(path, SizeOf(path)) || path[0] == 0)
         return FALSE;
-
-    DWORD attrs = GetFileAttributes(path);
-    if (attrs != INVALID_FILE_ATTRIBUTES)
-    {
-        if ((attrs & FILE_ATTRIBUTE_DIRECTORY) != 0)
-            return FALSE;
-
-        HANDLE file = HANDLES_Q(CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, OPEN_EXISTING,
-                                           FILE_ATTRIBUTE_NORMAL, NULL));
-        if (file == INVALID_HANDLE_VALUE)
-            return FALSE;
-
-        HANDLES(CloseHandle(file));
-        return TRUE;
-    }
-
-    char tmpPath[SAL_MAX_PATH];
-    _snprintf_s(tmpPath, _TRUNCATE, "%s.%lu.test", path, GetCurrentProcessId());
-    HANDLE file = HANDLES_Q(CreateFile(tmpPath, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY, NULL));
-    if (file == INVALID_HANDLE_VALUE)
-        return FALSE;
-
-    HANDLES(CloseHandle(file));
-    DeleteFile(tmpPath);
-    return TRUE;
+    return CanUpdateConfigurationFile(path);
 }
 
 BOOL CConfigurationStorage::SetRegFilePath(const char* filePath)
@@ -686,13 +1085,45 @@ BOOL CConfigurationStorage::SaveRegFile(BOOL showError)
         err = GetLastError();
         dumped = FALSE;
     }
+    if (!dumped && !ProcessIsElevated() && ParentIsOrdinaryDirectory(FilePath))
+    {
+        HANDLE probe = HANDLES_Q(CreateFile(tmpFileName, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
+                                            FILE_ATTRIBUTE_TEMPORARY, NULL));
+        if (probe != INVALID_HANDLE_VALUE)
+        {
+            HANDLES(CloseHandle(probe));
+            DeleteFile(tmpFileName);
+        }
+        else if (GetLastError() == ERROR_ACCESS_DENIED)
+        {
+            std::wstring temporary;
+            const std::wstring target = AcpToWidePath(FilePath);
+            if (!target.empty() && CreateUserTempFile(L".reg", temporary))
+            {
+                HANDLE elevatedSource = HANDLES_Q(CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, NULL,
+                                                              CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL));
+                if (elevatedSource != INVALID_HANDLE_VALUE)
+                {
+                    dumped = REG_MemRegistryDumpToHandle(Registry, elevatedSource, clearKeyNamePtr);
+                    HANDLES(CloseHandle(elevatedSource));
+                    if (dumped)
+                    {
+                        const DWORD replaced = SalReplaceFileElevated(NULL, temporary.c_str(), target.c_str());
+                        dumped = replaced == ERROR_SUCCESS;
+                        err = dumped ? ERROR_SUCCESS : replaced;
+                    }
+                    DeleteFileW(temporary.c_str());
+                }
+            }
+        }
+    }
     LoadSaveToRegistryMutex.Leave();
 
     if (!dumped)
     {
         DeleteFile(tmpFileName);
         TRACE_E("Unable to save portable configuration file: " << FilePath << ", error: " << err);
-        if (showError)
+        if (showError && err != ERROR_CANCELLED)
             ShowRegFileSaveError(NULL);
         return FALSE;
     }
@@ -989,27 +1420,13 @@ void CConfigurationStorage::UnregisterActiveRegistryKey(HKEY key)
 
 BOOL CConfigurationStorage::LoadKnownFileStoragePaths(char paths[][SAL_MAX_PATH], int* count, int maxCount)
 {
+    if (count == NULL)
+        return FALSE;
     *count = 0;
     char fileName[SAL_MAX_PATH];
     if (!GetStorageTypeBootstrapFilePath(fileName, SizeOf(fileName)))
         return FALSE;
-
-    for (int i = 0; i < maxCount; i++)
-    {
-        char key[20];
-        _snprintf_s(key, _TRUNCATE, "Path%d", i);
-        char path[SAL_MAX_PATH];
-        path[0] = 0;
-        GetPrivateProfileString("KnownFileStorage", key, "", path, SizeOf(path), fileName);
-        if (path[0] != 0)
-        {
-            strncpy_s(paths[*count], path, _TRUNCATE);
-            (*count)++;
-        }
-        else
-            break;
-    }
-    return *count > 0;
+    return LoadKnownPathsFromFile(fileName, paths, count, maxCount);
 }
 
 BOOL CConfigurationStorage::AddKnownFileStoragePath(const char* path)
@@ -1021,21 +1438,18 @@ BOOL CConfigurationStorage::AddKnownFileStoragePath(const char* path)
     if (!GetStorageTypeBootstrapFilePath(fileName, SizeOf(fileName)))
         return FALSE;
 
-    // Nejprve zkontrolovat jestli cesta uz existuje
     static char existingPaths[20][SAL_MAX_PATH];
     int existingCount = 0;
-    LoadKnownFileStoragePaths(existingPaths, &existingCount, 20);
-
+    LoadKnownPathsFromFile(fileName, existingPaths, &existingCount, 20);
     for (int i = 0; i < existingCount; i++)
     {
         if (_stricmp(existingPaths[i], path) == 0)
-            return TRUE; // uz existuje
+            return TRUE;
     }
 
-    // Pridat na konec
-    char key[20];
-    _snprintf_s(key, _TRUNCATE, "Path%d", existingCount);
-    return WritePrivateProfileString("KnownFileStorage", key, path, fileName);
+    KnownPathContext context;
+    context.Path = path;
+    return CommitProtectedFile(fileName, ApplyAppendKnown, &context);
 }
 
 BOOL CConfigurationStorage::RemoveKnownFileStoragePath(const char* path)
@@ -1046,38 +1460,22 @@ BOOL CConfigurationStorage::RemoveKnownFileStoragePath(const char* path)
     char fileName[SAL_MAX_PATH];
     if (!GetStorageTypeBootstrapFilePath(fileName, SizeOf(fileName)))
         return FALSE;
-
     static char existingPaths[20][SAL_MAX_PATH];
     int existingCount = 0;
-    LoadKnownFileStoragePaths(existingPaths, &existingCount, 20);
-
-    // Najit a odstranit
-    int found = -1;
+    LoadKnownPathsFromFile(fileName, existingPaths, &existingCount, 20);
+    BOOL found = FALSE;
     for (int i = 0; i < existingCount; i++)
     {
         if (_stricmp(existingPaths[i], path) == 0)
         {
-            found = i;
+            found = TRUE;
             break;
         }
     }
-    if (found < 0)
+    if (!found)
         return FALSE;
 
-    // Presunout zbyvajici cesty
-    for (int i = found; i < existingCount - 1; i++)
-    {
-        strncpy_s(existingPaths[i], existingPaths[i + 1], _TRUNCATE);
-    }
-    existingCount--;
-
-    // Prepsat vsechny klice
-    WritePrivateProfileString("KnownFileStorage", NULL, NULL, fileName); // smazat celou sekci
-    for (int i = 0; i < existingCount; i++)
-    {
-        char key[20];
-        _snprintf_s(key, _TRUNCATE, "Path%d", i);
-        WritePrivateProfileString("KnownFileStorage", key, existingPaths[i], fileName);
-    }
-    return TRUE;
+    KnownPathContext context;
+    context.Path = path;
+    return CommitProtectedFile(fileName, ApplyRemoveKnown, &context);
 }

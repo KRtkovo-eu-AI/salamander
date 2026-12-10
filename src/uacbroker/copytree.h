@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Publish tree files without flushing each one. | A whole-folder copy was waiting for the disk once per file. | | Grok 4.7 |
 | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-12-02 | Clarify the protected tree copy comment. | Describe the current staging constraint without a pilot label. | | GPT-6 |
 | 2026-11-15 | Explain protected tree staging. | Document the existing rollback and publication boundary. | | GPT-6 |
@@ -447,7 +448,8 @@ inline Result CopyVerifiedTree(HANDLE source, const UacDirectoryLeaf::ParentIden
                     return ERROR_FILE_INVALID;
                 error = CopyOpenedFile(raw, targetParent, record.name, cancel, connection, deadline,
                                        record.bytes, state.basic, &state.stagedId, &protection, UacCopyLeaf::StreamPolicy::RequireDefault,
-                                       nullptr, false, nullptr, nullptr, 0, progress ? &treeProgress : nullptr);
+                                       nullptr, false, nullptr, nullptr, 0, progress ? &treeProgress : nullptr,
+                                       nullptr, false, nullptr, true, /* flushBeforePublish */ false);
                 if (error)
                     return error;
                 state.created = true;
