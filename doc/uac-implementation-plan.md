@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Recheck the first incomplete protected F5 copy. | Compare Enter and OK in fresh processes and bound the original failure from available evidence. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Verify live F5 copies into protected targets. | Record one consent per selected batch, destination hashes and preserved sources. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record verified UAC badges in the native drop menu. | Describe per-action preview and the protected and writable controls. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Verify live cross-volume clipboard and drag moves. | Record the consent count, data integrity and source removal for each native route. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -767,6 +768,21 @@ Ve všech čtyřech dokončených zkouškách mělo OK štít a po spuštění F
 **První pokus a rozsah.** Při prvním pokusu s jednou běžnou složkou zůstalo hlavní okno neaktivní a cíl prázdný. Uživatel výzvu nezaznamenal. Po restartu samostatné testovací instance prošlo opakování do stejného prázdného cíle. Příčina prvního nedokončení zůstává otevřená. Zkoušky použily výchozí volby a prázdné cíle. Odmítnutí F5 v tomto sestavení a elevovaný přepis zůstávají neověřené. Výsledky dokládají chování v testovaných ACL a neobjasňují příčinu původního případu v Koši.
 
 SHA-256 hosta `4E9D9445E4349FCD9417E051C564D29E78FE429948D25A943E68C5D253890E2D` a brokeru `017274F33E6F282488369579CECE3DE1FF27D9DBD25F25B14427C9D01E5454B2`. Výchozí manifest, výsledky kopií a závěrečné čtení jsou uložené v `C:\Samandarin\builds\uac-f5-live-01c68b1df-5c21a422`.
+
+#### Opakování prvního pokusu F5
+
+Dne 10. prosince 2026 se na stejném hostu `01c68b1df` a brokeru protokolu 58 zopakovala první F5 kopie jedné běžné složky. Oba pokusy začaly v čerstvém procesu se stejnou výchozí konfigurací a samostatným prázdným cílem v `F5FirstAttempt-01c68b1df-032d5033` pod `C:\Program Files\Samandarin-UacLab`. Otevření s právem vytvářet soubor i adresář v cíli opět vracelo běžnému tokenu chybu 5.
+
+| Potvrzení dialogu F5 | První pozorovaný proces výzvy po vstupu | Výzvy Windows podle uživatele | Shoda relativních cest a SHA-256 v cíli |
+| --- | ---: | ---: | ---: |
+| Enter | asi 0,25 s | 1 | 3/3 |
+| Kliknutí na OK | asi 0,42 s | 1 | 3/3 |
+
+V obou případech se po schválení objevil `uacbroker.exe` a první cílový kořen byl ve vzorkování vidět do půl sekundy od prvního vzorku s pomocníkem. Uživatel nezaznamenal další dialog Administrator. Do obou cílů se přenesla i prázdná podsložka. Všechny čtyři soubory ve zdroji včetně nevybraného sourozence měly původní cesty a SHA-256. Po testu byl obnoven původní testovací profil. Časové záznamy `enter-timeline.tsv`, `click-timeline.tsv` a ověření dat jsou v `C:\Samandarin\builds\uac-f5-first-attempt-032d5033`. Čas procesu výzvy pochází ze vzorkování, viditelnost výzvy potvrdil uživatel.
+
+**Fáze původního nedokončení.** Po zavření dialogu F5 v původním pokusu zůstalo hlavní okno neaktivní a cíl prázdný až do restartu testovací instance. V dostupném protokolu Application v časovém okně pokusu nebyla odpovídající událost pádu ani zablokování. Enter i kliknutí předávají plánovači stejný výsledek `IDOK`. Plánovač dočasně vypíná hlavní okno. Čekání v `ShellExecuteExW` na spuštění pomocníka a souhlas Windows probíhá ještě před časovým limitem pro připojení brokeru. Původní důkazy nerozlišují zastavení při přípravě od čekání na návrat tohoto volání nebo pozdějšího selhání před vytvořením cíle. Znovu se jev nepodařilo vyvolat. Pro případ dalšího výskytu má smysl zaznamenat časy přípravy plánu, vstupu a návratu z `ShellExecuteExW`, připojení brokeru a prvního vytvoření cíle ještě před ukončením instance.
+
+**Popředí po úspěšné kopii.** Po obou souhlasech bylo na obrazovce starší okno 0.17 s vlastním hlášením o rozšířeních, zatímco soubory 0.18 už byly na disku. Aktivace okna 0.18 zobrazila hotový výsledek. Kód zkouší obnovit popředí při návratu z UAC, kdy může být hlavní okno ještě vypnuté. Vlastní plán ho zapne před spuštěním workeru. Existující neinteraktivní test obnovy popředí prošel 25/25 v Debug i Release. Používá zástupná volání Windows a ověřuje mimo jiné vypnutého vlastníka bez aktivovatelného dialogu. Pozorování popředí po souhlasu nevysvětluje prázdný cíl původního pokusu.
 
 ### Přesuny F6, schránka a drag-and-drop
 
