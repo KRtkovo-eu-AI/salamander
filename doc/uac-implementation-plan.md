@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Record isolated GUI transfer and sharing-violation checks. | Separate observed F6, clipboard and drag behavior from untested elevated consent. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record move and alternate-entry verification after F5. | Track transfer-job reuse, native clipboard/drop routing, and remaining UAC coverage. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record verified F5 batch transport and native handle integration. | Describe the implemented selection, build evidence and remaining Windows acceptance. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record the F5 target-only planning change and remaining scope gaps. | Distinguish the existing single-tree work from the required batch and native worker integration. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -718,6 +719,15 @@
 - **Dokončení přesunu.** Test vytažené větve workeru prošel v Debug i Release po aktualizaci testovacího okolí. Neshoda cíle zastaví větev před pokusem o odstranění zdroje, neznámý výsledek neopakuje požadavek. Release test nativních NTFS operací prošel včetně Unicode, ADS, zrušení a oddělené publikace cíle a odstranění zdroje. Celé F6 se skutečnou elevací ani počet systémových výzev z těchto zkoušek neplynou. Při prvním Release běhu dispatcheru selhala starší kontrola chybného ID cíle u souborového přesunu. Při samostatném opakování prošla spolu se všemi novými případy. Příčina jednorázového selhání nebyla určena.
 - **Schránka a myš.** Vlastní vložení ze schránky vybírá Copy/Move podle preferovaného efektu a používá stejný callback jako interní přetažení. Vlastní disková cesta končí v `DropCopyMove` a `BuildScriptMain2`. Tento skript standardně nepovoluje `AllowTransferBroker` ani `AllowTreeTransfer` a novou schválenou dávku F5 nepřebírá. Předání do Windows Shell je samostatná cesta. Prošly statické kontroly OLE schránky, plánování a workeru. Systémová schránka ani myš při automatických zkouškách použity nebyly.
 - **Akceptace na oddělených datech.** Pro F6 zkusit jednotlivý soubor, neprázdnou složku, velké homogenní dávky a smíšený výběr. Pokrýt stejný i odlišný svazek a odepření na zdroji, cíli nebo na obou stranách. Zopakovat odpovídající kopie a přesuny přes Ctrl+C/Ctrl+X a Ctrl+V a přes drag-and-drop, mezi panely a vůči Průzkumníku. U každé dávky zaznamenat počet výzev, obsah cíle, stav zdroje a nevybrané sourozence po souhlasu, odmítnutí a zrušení. Požadavek je nejvýše jeden systémový souhlas na celou dávku, pokud je elevace potřeba. Dříve zablokovanou zkoušku elevovaného přepisu jsme neopakovali.
+
+
+#### Computer Use na oddělených datech
+
+- **Prostředí.** Samostatná přenosná instance Open Samandarin 0.18 Release x64, host SHA-256 `27E2C43C558C29640072BE85CBAA13096A14843BBA24294CEB3924A12A737685`. Testovací profil, zdroj i cíl byly v `C:\Samandarin\builds\uac-018-ui-transfers-ca791a83`. Přenosná instance neměla pomocníka UAC. Oba panely pracovaly na témže zapisovatelném svazku NTFS. Úvodní upozornění na chybějící reportér nezabránilo otevření panelů. Přenosnou instanci jsme po testu zavřeli.
+- **F6.** Přesun jednoho souboru, jedné neprázdné složky a smíšené dávky 12 souborů a 12 neprázdných složek prošel. Dávka měla jediný běžný dialog `Move/Rename` a žádný dotaz pro jednotlivou položku. Po dočasném uzamčení dalšího testovacího souboru jiným procesem F6 ohlásilo chybu sdílení 32 a nabídlo Retry, Skip, Skip All a Cancel. Po volbě Skip zdroj zůstal se shodným SHA-256 a cíl nevznikl.
+- **Schránka.** Ctrl+C a Ctrl+V mezi panely přidalo kopii neprázdné složky a zachovalo zdroj. Ctrl+X a Ctrl+V přesunulo jinou neprázdnou složku. Obě operace proběhly bez výzev po jednotlivých položkách.
+- **Drag-and-drop.** Krátké automatizované gesto se při výchozí prodlevě 500 ms neprovedlo. Po vypnutí prodlevy pouze v přenosném testovacím profilu se přetažením úspěšně přesunula neprázdná složka mezi panely. Kopírovací varianta tažení zůstává otevřená.
+- **Kontrola dat.** U všech 30 původních testovacích souborů odpovídaly očekávanému výsledku SHA-256 a přítomnost na zdroji i cíli. Nevybraný sourozenec zůstal ve zdroji. Testy zatím neověřily počet systémových výzev UAC, chráněný cíl, jiný zapisovatelný svazek ani přenos vůči Průzkumníku. Dříve zablokovaný elevovaný přepis nebyl opakován.
 
 
 ## Potvrzení chráněného F3 — issue #900, 2. prosince 2026
