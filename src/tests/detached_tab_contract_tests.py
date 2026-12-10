@@ -2,6 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Cover the elevation shield before a protected configuration save. | Welcome and Configuration must show consent before replacing a file the user cannot write. | | Grok 4.7 |
+# | 2026-12-10 | Cover the Welcome configuration export. | config.reg in Program Files is written by one protected replacement, and a dismissed consent is not a second error. | | Grok 4.7 |
+# | 2026-12-10 | Cover protected file-storage saves. | Program Files must keep the file-storage choice and replace the file through one UAC consent. | | Grok 4.7 |
 # | 2026-12-07 | Cover detached tab group lifetime. | Prevent loss of metadata across window transitions and restarts. | | GPT-6 (Codex) |
 # | 2026-12-05 | Guard detachment after resolving live strip targets. | A prior insertion slot must not override a drop outside the application. | | openrouter/openai/gpt-6.2-sol-pro |
 
@@ -157,6 +160,46 @@ def main() -> None:
             "a prior interrupted file save cannot permanently disable autosave")
     require(configstorage, "return SaveRegFile(showError);",
             "portable flush routes through the selected ConfigurationStorage file path")
+    require(configstorage, "SalReplaceFileElevated",
+            "protected portable configuration is replaced through one UAC consent")
+    require(configstorage, "BOOL CConfigurationStorage::ExportRegistryFile(",
+            "configuration export can replace a protected config.reg")
+    require(mainwnd2, "ExportRegistryFile(parent, targetReg, dlg.RegFilePath, clearKeyName, &exportError)",
+            "Welcome file storage writes config.reg through the protected export")
+    require(mainwnd2, "exportError != ERROR_CANCELLED",
+            "dismissing the configuration consent does not add another error")
+    require(configstorage, "CanUpdateConfigurationFile",
+            "file storage stays available when the install directory needs elevation")
+    require(configstorage, "BOOL CConfigurationStorage::ConfigurationFileNeedsElevation(",
+            "a denied configuration file is distinct from a direct write")
+    broker = (ROOT / "src/uacbroker/uacbroker.cpp").read_text(encoding="utf-8")
+    directory = broker[broker.index("static Handle OpenDirectory("):broker.index("\n    std::wstring path;")]
+    image = broker[broker.index("    Handle OpenImage("):broker.index("static Handle OpenDirectory(")]
+    require(directory, "FILE_ATTRIBUTE_REPARSE_POINT",
+            "an install directory still rejects a reparse point")
+    require_before(directory, "FILE_ATTRIBUTE_REPARSE_POINT",
+                   "A local fixed-drive copy may offer elevation. Reparse points stay rejected.",
+                   "a local copy is accepted only after the reparse check")
+    require(image, "FILE_ATTRIBUTE_REPARSE_POINT",
+            "an install image still rejects a reparse point")
+    require(image, "A local fixed-drive copy may offer elevation. Reparse points stay rejected.",
+            "a local copy of the broker image can offer elevation")
+    dialogs2 = (ROOT / "src/dialogs2.cpp").read_text(encoding="utf-8")
+    dialogs4 = (ROOT / "src/dialogs4.cpp").read_text(encoding="utf-8")
+    require(dialogs2, "ConfigurationStorage.CanUpdateConfigurationFile",
+            "Welcome file-storage choice uses the elevation-aware write check")
+    require(dialogs2, "Button_SetElevationRequiredState",
+            "Welcome save shows the elevation shield before the protected write")
+    require(dialogs2, "ConfigurationFileNeedsElevation",
+            "the Welcome shield follows a configuration file the user cannot write")
+    require(dialogs4, "ConfigurationStorage.CanUpdateConfigurationFile",
+            "General configuration page uses the elevation-aware write check")
+    require(dialogs4, "Button_SetElevationRequiredState",
+            "Configuration OK shows the elevation shield before the protected write")
+    require(dialogs4, "TreePropertySheetOkId",
+            "the configuration shield uses the property-sheet OK button")
+    require(mainwnd2, "GetLastError() != ERROR_CANCELLED",
+            "dismissing the bootstrap consent does not add another error")
     require_before(mainwnd3,
                    "SaveConfig(closingProgress.HWindow, ordinaryClose);",
                    "Plugins.UnloadAll(closingProgress.HWindow,",

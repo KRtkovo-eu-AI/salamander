@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Keep the local-copy elevation rule next to the extracted opener. | A fixed-drive copy must still be rejected when it is a reparse point. | | Grok 4.7 |
 # | 2026-11-14 | Exercise actual executable-derived location checks. | Verify trusted arbitrary local directories and rejected ancestors. | #731 | GPT-6 |
 # | 2026-11-13 | Test InstallLocation COM ownership. | Exercise actual known-folder handling under allocation failure. | #731 | GPT-6 |
 """Exercise extracted InstallLocation::Open with controlled image paths and directories."""
@@ -20,6 +21,15 @@ def main():
     production = ROOT / 'src/uacbroker/uacbroker.cpp'
     before = hashlib.sha256(production.read_bytes()).hexdigest()
     text = read('src/uacbroker/uacbroker.cpp')
+    directory = text[text.index('    static Handle OpenDirectory('):text.index('\n    std::wstring path;')]
+    image = text[text.index('    Handle OpenImage('):text.index('    static Handle OpenDirectory(')]
+    for opener in (directory, image):
+        if 'FILE_ATTRIBUTE_REPARSE_POINT' not in opener or (
+                'A local fixed-drive copy may offer elevation. Reparse points stay rejected.' not in opener):
+            raise RuntimeError('Install location must accept a local copy and still reject a reparse point')
+        if opener.find('FILE_ATTRIBUTE_REPARSE_POINT') > opener.find(
+                'A local fixed-drive copy may offer elevation. Reparse points stay rejected.'):
+            raise RuntimeError('Reparse rejection must stay ahead of accepting a local copy')
     begin = text.index('    bool Open()\n', text.index('class InstallLocation'))
     end = text.index('\n    Handle OpenImage(', begin)
     method = text[begin:end]

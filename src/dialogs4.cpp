@@ -2,6 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Use the dialog parent for the configuration shield. | CDialog::GetParent takes no arguments, so the Win32 call did not compile. | | Grok 4.7 |
+// | 2026-12-10 | Show the elevation shield on Configuration OK. | A protected file-storage save asks for consent before the write. | | Grok 4.7 |
+// | 2026-12-10 | Allow a protected configuration file on the General page. | File storage in Program Files stays selectable and is saved through UAC. | | Grok 4.7 |
 // | 2026-12-08 | Open Views from Choose Columns. | Use the registered Views page index for either panel. | https://github.com/KRtkovo-eu-AI/salamander/issues/967 | GPT-6 (Codex) |
 // | 2026-12-05 | Default the custom tab-button height to the native height. | Keep existing tab layout unless the user sets a value. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Default panel tooltip thumbnails to off. | Preserve existing tooltip behavior until the user opts in. | | openrouter/openai/gpt-6-luna-pro |
@@ -445,33 +448,7 @@ BOOL ValidatePathIsNotEmpty(HWND hParent, const char* path)
 
 static BOOL CanWriteRegStorageFilePath(const char* path)
 {
-    if (path == NULL || path[0] == 0)
-        return FALSE;
-
-    DWORD attrs = GetFileAttributes(path);
-    if (attrs != INVALID_FILE_ATTRIBUTES)
-    {
-        if ((attrs & FILE_ATTRIBUTE_DIRECTORY) != 0)
-            return FALSE;
-
-        HANDLE file = HANDLES_Q(CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, OPEN_EXISTING,
-                                           FILE_ATTRIBUTE_NORMAL, NULL));
-        if (file == INVALID_HANDLE_VALUE)
-            return FALSE;
-
-        HANDLES(CloseHandle(file));
-        return TRUE;
-    }
-
-    char tmpPath[SAL_MAX_PATH];
-    _snprintf_s(tmpPath, _TRUNCATE, "%s.%lu.test", path, GetCurrentProcessId());
-    HANDLE file = HANDLES_Q(CreateFile(tmpPath, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY, NULL));
-    if (file == INVALID_HANDLE_VALUE)
-        return FALSE;
-
-    HANDLES(CloseHandle(file));
-    DeleteFile(tmpPath);
-    return TRUE;
+    return ConfigurationStorage.CanUpdateConfigurationFile(path);
 }
 
 //
@@ -1641,6 +1618,40 @@ void CCfgPageGeneral::EnableControls()
     HWND hCloseShell = GetDlgItem(HWindow, IDC_CLOSESHELL);
     SetWindowText(hCloseShell, LoadStr(defaultCommandShell ? IDS_CLOSESHELL_COMMANDLINE : IDS_CLOSESHELL_DEFAULTCMDONLY));
     EnableWindow(hCloseShell, defaultCommandShell);
+
+    BOOL required = FALSE;
+    const BOOL typeChanged = fileStorageSelected ? Configuration.StorageType != cstRegFile
+                                                 : Configuration.StorageType != cstRegistry;
+    BOOL pathChanged = FALSE;
+    std::string selectedPath(SAL_MAX_PATH, '\0');
+    if (fileStorageSelected)
+        GetDlgItemText(HWindow, IDC_SAVE_TO_FILE_PATH, &selectedPath[0], (int)selectedPath.size());
+    if (fileStorageSelected && Configuration.StorageType == cstRegFile)
+    {
+        std::string currentPath(SAL_MAX_PATH, '\0');
+        pathChanged = !ConfigurationStorage.GetRegFilePath(&currentPath[0], (int)currentPath.size()) ||
+                      strcmp(currentPath.c_str(), selectedPath.c_str()) != 0;
+    }
+    if (typeChanged || pathChanged)
+    {
+        if (ConfigurationStorage.GetStorageTypeBootstrapFilePath(configPath, SizeOf(configPath)) &&
+            ConfigurationStorage.ConfigurationFileNeedsElevation(configPath))
+            required = TRUE;
+        if (!required && fileStorageSelected &&
+            ConfigurationStorage.ConfigurationFileNeedsElevation(selectedPath.c_str()))
+            required = TRUE;
+        if (!required && !fileStorageSelected && Configuration.StorageType == cstRegFile)
+        {
+            std::string currentPath(SAL_MAX_PATH, '\0');
+            if (ConfigurationStorage.GetRegFilePath(&currentPath[0], (int)currentPath.size()) &&
+                ConfigurationStorage.ConfigurationFileNeedsElevation(currentPath.c_str()))
+                required = TRUE;
+        }
+    }
+    HWND sheet = GetParent();
+    HWND ok = sheet != NULL ? GetDlgItem(sheet, TreePropertySheetOkId) : NULL;
+    if (ok != NULL)
+        Button_SetElevationRequiredState(ok, required);
 }
 
 INT_PTR
@@ -1671,6 +1682,8 @@ CCfgPageGeneral::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
                                   MB_OK | MB_ICONEXCLAMATION);
             }
         }
+        else if (LOWORD(wParam) == IDC_SAVE_TO_FILE_PATH && HIWORD(wParam) == EN_CHANGE)
+            EnableControls();
         else if (HIWORD(wParam) == BN_CLICKED)
             EnableControls();
         break;

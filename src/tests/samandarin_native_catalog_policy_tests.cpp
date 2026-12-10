@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Keep a trailing executable-directory slash in the extension relative path. | The protected apply tree was staged as xtensions and missed TabuleSprZel. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
 // | 2026-12-09 | Cover Salamatrix runtime directories and extension folder names. | A runtime update must prefer plugins\extension-runtimes and an extension may keep its installed folder. | | Grok 4.7 |
 // | 2026-12-02 | Verify TC proxy names are trimmed before matching and display. | Reproduce the leading space in the diskdir registration from the user's test instance. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Prevent proxy IDs from matching non-proxy catalog rows. | Guard against the duplicate all-plugins proxy regression. | | openrouter/openai/gpt-6-luna-pro |
@@ -201,6 +202,8 @@ int main()
     using SamandarinNative::ExtensionRuntimeInstallRank;
     using SamandarinNative::ExtensionInstallNameAccepted;
     using SamandarinNative::IsRecordedUpdateRoot;
+    using SamandarinNative::InstallPathRelativeTo;
+    using SamandarinNative::SameInstallDirectory;
 
     Check(IsExtensionRuntimePluginId(L"javascriptruntime") &&
               IsExtensionRuntimePluginId(L"PythonRuntime") &&
@@ -235,6 +238,15 @@ int main()
           "the elevated installer can trust the recorded user update root");
     Check(!IsRecordedUpdateRoot(L"C:\\Users\\ok\\AppData\\Local\\Temp"),
           "an arbitrary directory is not an update root");
+    const std::wstring host = L"C:\\Program Files\\vvfv\\";
+    const std::wstring extension = L"C:\\Program Files\\vvfv\\extensions\\TabuleSprZel";
+    Check(SameInstallDirectory(host, L"C:\\Program Files\\vvfv"),
+          "the executable directory matches with or without its trailing slash");
+    Check(InstallPathRelativeTo(host, extension) == L"extensions\\TabuleSprZel",
+          "a trailing executable-directory slash keeps the extensions folder name");
+    Check(InstallPathRelativeTo(L"C:\\", L"C:\\Program Files\\vvfv\\extensions") ==
+              L"Program Files\\vvfv\\extensions",
+          "a drive root keeps its separator when a relative install path is formed");
 
     std::printf("Samandarin catalog policy: %d checks, %d failures\n", Checks, Failures);
     return Failures == 0 ? 0 : 1;

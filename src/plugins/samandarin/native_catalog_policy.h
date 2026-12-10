@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Keep a trailing separator from shifting an install-relative path. | The executable directory ends with a slash, so extensions was staged as xtensions. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
 // | 2026-12-02 | Trim whitespace around TC proxy registration labels. | The diskdir test registration stores a leading space before its wrapped module name. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Scope proxy matching to proxy catalog entries only. | Prevent TC module IDs from rewriting unrelated plugin rows. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Require a concrete TC module name before matching proxy instances. | Avoid emitting the generic wrapper as an installed module row. | | openrouter/openai/gpt-6-luna-pro |
@@ -199,6 +200,35 @@ inline std::wstring NormalizeInstallPath(std::wstring path)
     }
     while (path.size() > 1 && path.back() == L'\\') path.pop_back();
     return path;
+}
+
+// Drop a trailing separator without turning C:\ into C:. GetExecutableDirectory
+// keeps the final slash, and skipping one extra character renamed extensions.
+inline std::wstring TrimInstallDirectory(std::wstring path)
+{
+    for (wchar_t& character : path)
+    {
+        if (character == L'/') character = L'\\';
+    }
+    while (path.size() > 3 && path.back() == L'\\') path.pop_back();
+    return path;
+}
+
+inline bool SameInstallDirectory(const std::wstring& left, const std::wstring& right)
+{
+    return EqualsAsciiIgnoreCase(TrimInstallDirectory(left), TrimInstallDirectory(right));
+}
+
+inline std::wstring InstallPathRelativeTo(const std::wstring& root, const std::wstring& path)
+{
+    const std::wstring fullRoot = TrimInstallDirectory(root);
+    const std::wstring fullPath = TrimInstallDirectory(path);
+    if (fullRoot.empty() || fullPath.size() <= fullRoot.size()) return std::wstring();
+    const size_t split = fullRoot.back() == L'\\' ? fullRoot.size() : fullRoot.size() + 1;
+    if (fullPath.size() <= split || fullPath[split - 1] != L'\\' ||
+        !EqualsAsciiIgnoreCase(fullPath.substr(0, fullRoot.size()), fullRoot))
+        return std::wstring();
+    return fullPath.substr(split);
 }
 
 // These five modules ship in plugins\extension-runtimes. salamatrix, salamatrixai,

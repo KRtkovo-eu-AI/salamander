@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Show the copy shield for folders and mixed selections. | A protected destination was offering UAC only when every selected item was a file. | | Grok 4.7 |
+// | 2026-12-10 | Treat a read-only or archive folder as one directory copy. | Shell folders keep those bits, so a protected destination never offered consent. | | Grok 4.7 |
 // | 2026-12-08 | Enable incremental repaint for Calculate Directory Sizes. | Keep the ordinary and single-item size commands on their existing paths. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-12-02 | Reuse the protected panel target for F5. | Offer copy elevation for the same verified destination as F6. | #898 | GPT-6 (Codex) |
@@ -419,6 +421,7 @@ struct TransferElevationPreview
     std::wstring deferredDirectory;
     bool canDeferDirectory = false;
     bool moveDirectories = false;
+    bool includesDirectory = false;
     bool copyDirectoryTree = false;
     const Uac::ListedTransferTarget* listedTarget = nullptr;
 
@@ -449,7 +452,8 @@ struct TransferElevationPreview
         directory = SalPathRemoveExtendedPrefixW(directory.c_str());
         while (directory.size() > 3 && directory.back() == L'\\')
             directory.pop_back();
-        const DWORD right = preview.treeSource.empty() && !preview.moveDirectories ? FILE_ADD_FILE : FILE_ADD_SUBDIRECTORY;
+        const DWORD right = preview.includesDirectory || preview.moveDirectories || !preview.treeSource.empty()
+                                ? FILE_ADD_SUBDIRECTORY : FILE_ADD_FILE;
         const DWORD access = ProbeLocalElevationAccess(directory, right, true);
         if (preview.canDeferDirectory && definiteDirectory &&
             (access == ERROR_FILE_NOT_FOUND || access == ERROR_PATH_NOT_FOUND))
@@ -494,24 +498,9 @@ struct TransferElevationPreview
                 return false;
             identity = preview.listedTarget->identity;
         }
-        if (!preview.treeSource.empty())
-        {
-            Uac::PreparedTransfer tree;
-            std::wstring destination;
-            if (!tree.PrepareTree(preview.treeSource, directory, destination))
-            {
-                if (!preview.copyDirectoryTree)
-                    return false;
-                destination = directory;
-                if (destination.back() != L'\\')
-                    destination += L'\\';
-                destination += SalPathFindFileNameW(preview.treeSource.c_str());
-                if (GetFileAttributesW(SalPathAddExtendedPrefixW(destination.c_str()).c_str()) != INVALID_FILE_ATTRIBUTES ||
-                    GetLastError() != ERROR_FILE_NOT_FOUND ||
-                    !tree.Prepare(preview.treeSource, destination, 0, Uac::Operation::CopyDirectoryEntry))
-                    return false;
-            }
-        }
+        // The parent denial is enough for the shield. A folder, or a mix of
+        // files and folders, uses the same confirmed destination as a file copy;
+        // the worker asks the broker when it actually creates each directory.
         preview.identity = identity;
         return true;
     }
@@ -1218,7 +1207,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                 const std::wstring targetRoot = SalPathRemoveExtendedPrefixW(diskTarget.Root.c_str());
                 // F5 and F6 may freeze only the implicit destination identity
                 // from the live read session; writes still need a separate grant.
-                if (localTransfer && filesOnly && target->ProtectedListing &&
+                if (localTransfer && target->ProtectedListing &&
                     target->ProtectedListing->IsOpen() && target->ProtectedListing->Contains(targetRoot))
                 {
                     Uac::ListedTransferTarget captured;
@@ -1240,6 +1229,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                            !criteria.SkipEmptyDirs && !criteria.UseSpeedLimit && !criteria.OverwriteOlder;
                 };
                 preview.moveDirectories = canMoveDirectories();
+                preview.includesDirectory = !filesOnly;
                 preview.canDeferDirectory = localTransfer && (filesOnly || preview.moveDirectories) &&
                                             conflictMode == CMCM_CURRENT && !criteria.OverwriteOlder && !criteria.UseSpeedLimit;
                 if (localTransfer && !filesOnly && count <= 1 && type == atCopy &&
@@ -1247,7 +1237,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                     operationSchedulingOverride == COSO_DEFAULT && f)
                 {
                     preview.treeSource = GetItemFullPathW(*f);
-                    preview.copyDirectoryTree = !criteria.PreserveDirTime && f->Attr == FILE_ATTRIBUTE_DIRECTORY;
+                    preview.copyDirectoryTree = !criteria.PreserveDirTime && Uac::IsPlainDirectoryCopy(f->Attr);
                 }
                 CCopyMoveMoreDialog dialog(HWindow, path, SAL_MAX_PATH,
                                                (type == atCopy) ? LoadStr(IDS_COPY) : LoadStr(IDS_MOVE), &str,
@@ -1257,8 +1247,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                                                &conflictMode, &operationSchedulingOverride, copyToSelectedDirs ? &selectedTargetPaths : NULL,
                                                changeTargetRequested != NULL && !copyToSelectedDirs,
                                                IsBranchView() ? &keepBranchPaths : NULL);
-                if (localTransfer && (filesOnly || preview.moveDirectories || !preview.treeSource.empty()) &&
-                    Uac::CanOfferElevation())
+                if (localTransfer && Uac::CanOfferElevation())
                     dialog.SetElevationShieldProbe(TransferElevationPreview::Check, &preview);
                 res = static_cast<int>(dialog.Execute());
                 if (res == IDOK && dialog.WasElevationShieldShown() &&
@@ -2038,7 +2027,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                                              !target->IsBranchView() &&
                                              (conflictMode == CMCM_CURRENT || conflictMode == CMCM_SCAN_AHEAD);
                     script->AllowTreeTransfer = type == atCopy && script->AllowTransferBroker && !IsBranchView() &&
-                        !ProtectedListing && f && f->Attr == FILE_ATTRIBUTE_DIRECTORY && count <= 1 &&
+                        !ProtectedListing && f && Uac::IsPlainDirectoryCopy(f->Attr) && count <= 1 &&
                         conflictMode == CMCM_CURRENT && !criteriaPtr && (!mask || strcmp(mask, "*.*") == 0);
                     script->TransferFromProtectedListing = protectedTransferSource;
                     script->ShieldedTransferTarget = shieldedTransferTarget;

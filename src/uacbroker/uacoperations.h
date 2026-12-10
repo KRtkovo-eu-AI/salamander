@@ -1,5 +1,7 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Release a file lock through the broker. | Ending the process that holds a protected file needs the same visible consent as the copy. | | Grok 4.7 |
+| 2026-12-10 | Admit ordinary directories that also carry archive or read-only bits. | A selected folder must be able to start one protected tree copy. | | Grok 4.7 |
 | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-12-01 | Capture a protected panel destination identity for F6. | Bind a new move grant to the selected directory without transferring panel authority. | #898 | GPT-6 (Codex) |
 | 2026-11-15 | Request verified protected viewer handles. | Read large files without widening the approved scope. | #731 | GPT-6 |
@@ -188,9 +190,21 @@ private:
 void RestoreConsentForeground(HWND owner, HWND foreground, DWORD lastInput);
 bool CanOfferElevation();
 
+// One confirmed holder of a file. The broker accepts it only when Restart Manager
+// still reports that same process, with the same start time, for that file.
+constexpr DWORD maxFileLockHolders = 16;
+struct FileLockHolder
+{
+    DWORD processId;
+    DWORD reserved;
+    FILETIME started;
+};
+static_assert(sizeof(FileLockHolder) == 16);
+static_assert(sizeof(FileLockHolder) % sizeof(wchar_t) == 0);
+
 // Wire operation IDs distinguish the approved capability; a read-only scope
 // must not be interpreted as permission for content reads or mutations.
-enum class Operation : DWORD { Mkdir = 1, Rename = 2, Metadata = 3, Delete = 4, List = 5, Copy = 6, Move = 7, CopyTree = 8, CopyIgnoreAds = 9, CopyCompressed = 10, RenameSymlink = 11, RenameDirectorySymlink = 12, RenameJunction = 13, DeleteSymlink = 14, DeleteDirectorySymlink = 15, DeleteJunction = 16, CopySecurity = 17, View = 18, ReadArchive = 19, WriteZipSelection = 20, WriteZipUpdate = 22, CopyOverwrite = 23, FindContent = 24, FindFile = 25, CopyEncrypted = 26, MoveAcrossVolume = 27, FinishCrossVolumeMove = 28, MoveCompressed = 29, CopyCompressedSecurity = 30, RenameDirectory = 31, DeleteDirectory = 32, Inventory = 33, CompareList = 34, CompareContent = 35, MoveDirectory = 36, CopyDirectoryEntry = 37, MergeCopyTree = 38, ListCopyTreeSource = 39, PlanCopyTree = 40, MoveOverwrite = 41, MoveAcrossVolumeOverwrite = 42, FileAllocation = 43, CopyOverwriteIgnoreAds = 44, ProbeOverwrite = 45, ProbeOverwriteIgnoreAds = 46, AbortOverwriteProbe = 47, ThinOpenSource = 49, ThinTargetCreate = 50, ThinTargetRetry = 51, ThinTargetProbe = 52, ThinDiscardTarget = 53, ThinTargetRelease = 54, ThinTargetOverwrite = 55, ThinTargetOverwriteScan = 56, FindList = 57, InventorySelection = 58, FindFlatList = 59, FindFlatContent = 60, ReadSelection = 61, ViewHandle = 62 };
+enum class Operation : DWORD { Mkdir = 1, Rename = 2, Metadata = 3, Delete = 4, List = 5, Copy = 6, Move = 7, CopyTree = 8, CopyIgnoreAds = 9, CopyCompressed = 10, RenameSymlink = 11, RenameDirectorySymlink = 12, RenameJunction = 13, DeleteSymlink = 14, DeleteDirectorySymlink = 15, DeleteJunction = 16, CopySecurity = 17, View = 18, ReadArchive = 19, WriteZipSelection = 20, WriteZipUpdate = 22, CopyOverwrite = 23, FindContent = 24, FindFile = 25, CopyEncrypted = 26, MoveAcrossVolume = 27, FinishCrossVolumeMove = 28, MoveCompressed = 29, CopyCompressedSecurity = 30, RenameDirectory = 31, DeleteDirectory = 32, Inventory = 33, CompareList = 34, CompareContent = 35, MoveDirectory = 36, CopyDirectoryEntry = 37, MergeCopyTree = 38, ListCopyTreeSource = 39, PlanCopyTree = 40, MoveOverwrite = 41, MoveAcrossVolumeOverwrite = 42, FileAllocation = 43, CopyOverwriteIgnoreAds = 44, ProbeOverwrite = 45, ProbeOverwriteIgnoreAds = 46, AbortOverwriteProbe = 47, ThinOpenSource = 49, ThinTargetCreate = 50, ThinTargetRetry = 51, ThinTargetProbe = 52, ThinDiscardTarget = 53, ThinTargetRelease = 54, ThinTargetOverwrite = 55, ThinTargetOverwriteScan = 56, FindList = 57, InventorySelection = 58, FindFlatList = 59, FindFlatContent = 60, ReadSelection = 61, ViewHandle = 62, ReleaseFileLock = 63 };
 
 inline constexpr bool IsFlatFindScope(Operation operation)
 {
@@ -395,6 +409,14 @@ inline bool IsPlainCopyFile(DWORD attributes)
     return attributes && !(attributes & ~plainCopyAttributes);
 }
 
+// Shell folders commonly keep READONLY or ARCHIVE beside DIRECTORY. A reparse
+// point or an encrypted directory stays on its own operation.
+inline bool IsPlainDirectoryCopy(DWORD attributes)
+{
+    return (attributes & FILE_ATTRIBUTE_DIRECTORY) &&
+           !(attributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_ENCRYPTED));
+}
+
 inline bool IsDefaultCopyFile(DWORD attributes)
 {
     return attributes && !(attributes & ~(plainCopyAttributes | FILE_ATTRIBUTE_SPARSE_FILE));
@@ -465,6 +487,8 @@ struct Result
     DWORD error = ERROR_GEN_FAILURE;
     bool unknown = false;
 };
+
+Result ReleaseFileLocks(HWND owner, const std::wstring& path, const FileLockHolder* holders, DWORD count);
 
 constexpr DWORD basicAttributes = FILE_ATTRIBUTE_ARCHIVE | FILE_ATTRIBUTE_READONLY |
                                   FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM;
@@ -951,6 +975,7 @@ public:
     bool PrepareTreeMerge(const std::wstring& sourcePath, const std::wstring& targetPath);
     bool PrepareTreePlan(const std::wstring& sourcePath, const std::wstring& targetPath);
     bool AllowsTreeEntry(const PreparedTransfer& entry) const;
+    bool AcceptsPlannedDirectoryRoot(const PreparedTransfer& entry) const;
     Result Execute(HWND owner, HANDLE cancel = nullptr, TransferJobSession* job = nullptr,
                    TransferProgress progress = nullptr, void* progressContext = nullptr,
                    BrokerActivity activity = nullptr) const;

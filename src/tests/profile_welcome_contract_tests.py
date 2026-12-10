@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Cover the Welcome config.reg export. | File storage in Program Files must replace the file once and stay quiet when consent is dismissed. | | Grok 4.7 |
 # | 2026-12-09 | Keep Sync name visible for generated Open Samandarin names. | A platform suffix such as (x64) must not hide the button for version 0.16. | | Grok 4.7 |
 # | 2026-12-08 | Require profile ids to be rebuilt from allow-listed characters. | Keep catalog bytes from flowing back into profile paths. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | Grok 4.7 |
 # | 2026-12-08 | Cover profile-aware window title labels. | Hide only a sole Default profile while keeping multiple and custom profiles distinguishable. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
@@ -167,6 +168,8 @@ def main() -> None:
     assert "ProfileCatalog.GetProfileFilePath(dlg.SelectedProfileId, profilePath)" in apply_flow
     assert "ProfileCatalog.MarkProfileInitialized(dlg.SelectedProfileId)" in apply_flow
     assert "ExportRegistryToWideFile(targetReg, profilePath.c_str(), clearKeyName)" in apply_flow
+    assert "ExportRegistryFile(parent, targetReg, dlg.RegFilePath, clearKeyName, &exportError)" in apply_flow
+    assert "exportError != ERROR_CANCELLED" in apply_flow
 
     dialogs = read("src/dialogs2.cpp")
     target_layout = region(

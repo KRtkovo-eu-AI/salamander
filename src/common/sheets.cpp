@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Use the shared tree property sheet OK id. | The elevation shield and the button stay on the same control. | | Grok 4.7 |
 // | 2026-11-09 | Let Configuration OK finish after a page transfer error. | The active page is validated first; a hidden page's transfer failure must not trap the entire tree dialog open. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | GPT-6 (Codex) |
 // | 2026-11-09 | Reserve the full canonical association page height. | Prevent the Configuration holder buttons from covering the File Associations page during resize. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | OpenAI GPT-5.6 Luna Pro |
 
@@ -1247,7 +1248,7 @@ int CPropertyDialog::GetCurSel()
 #define _TPD_IDC_SEP 11
 #define _TPD_IDC_CAPTION 3
 #define _TPD_IDC_RECT 4
-#define _TPD_IDC_OK 5
+#define _TPD_IDC_OK TreePropertySheetOkId
 #define _TPD_WM_POST_INIT_REDRAW (WM_APP + 0x3A7)
 #define _TPD_WM_POST_DPI_LAYOUT (WM_APP + 0x3A8)
 // dimensions in dialog units

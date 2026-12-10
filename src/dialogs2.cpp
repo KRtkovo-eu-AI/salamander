@@ -2,6 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Show the elevation shield on Welcome save. | File storage in a protected directory asks for consent before the write. | | Grok 4.7 |
+// | 2026-12-10 | Export a selected configuration through one protected replacement. | Manage Configurations hit the same direct write into a protected directory. | | Grok 4.7 |
+// | 2026-12-10 | Keep the Welcome file-storage choice available in Program Files. | A protected install directory can be updated with one UAC consent. | | Grok 4.7 |
 // | 2026-12-09 | Recognize generated Open Samandarin names that include a platform. | Sync name stayed hidden for 0.16 rows labeled Open Samandarin 0.16 (x64). | | Grok 4.7 |
 // | 2026-12-08 | Tighten the profile and storage target layout. | Remove unused vertical space between the profile selector and storage choices. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-08 | Enable profile targets in Manage Configurations. | Keep imports selected in the menu dialog scoped to the chosen profile. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
@@ -781,33 +784,7 @@ static BOOL BrowseRegStorageFile(HWND hParent, char* path, int pathSize)
 
 static BOOL CanWriteRegStorageFilePath(const char* path)
 {
-    if (path == NULL || path[0] == 0)
-        return FALSE;
-
-    DWORD attrs = GetFileAttributes(path);
-    if (attrs != INVALID_FILE_ATTRIBUTES)
-    {
-        if ((attrs & FILE_ATTRIBUTE_DIRECTORY) != 0)
-            return FALSE;
-
-        HANDLE file = HANDLES_Q(CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, OPEN_EXISTING,
-                                           FILE_ATTRIBUTE_NORMAL, NULL));
-        if (file == INVALID_HANDLE_VALUE)
-            return FALSE;
-
-        HANDLES(CloseHandle(file));
-        return TRUE;
-    }
-
-    char tmpPath[SAL_MAX_PATH];
-    _snprintf_s(tmpPath, _TRUNCATE, "%s.%lu.test", path, GetCurrentProcessId());
-    HANDLE file = HANDLES_Q(CreateFile(tmpPath, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY, NULL));
-    if (file == INVALID_HANDLE_VALUE)
-        return FALSE;
-
-    HANDLES(CloseHandle(file));
-    DeleteFile(tmpPath);
-    return TRUE;
+    return ConfigurationStorage.CanUpdateConfigurationFile(path);
 }
 
 static void EnableImportStoragePathControls(HWND hWindow)
@@ -1969,6 +1946,33 @@ void CManageConfigsDialog::UpdateStorageControls()
     // Import button - disabled když nemáme práva pro zápis
     EnableWindow(GetDlgItem(HWindow, IDC_MCD_IMPORT), canWrite);
     UpdateTargetControls();
+    UpdateSaveElevationShield();
+}
+
+void CManageConfigsDialog::UpdateSaveElevationShield()
+{
+    BOOL required = FALSE;
+    GUID targetId;
+    const CNamedProfile* targetProfile = NULL;
+    const BOOL namedProfile = GetSelectedProfileTarget(targetId) &&
+                              ProfileCatalog.FindProfileById(targetId, targetProfile) &&
+                              targetProfile != NULL && !targetProfile->IsLegacy;
+    if (!namedProfile)
+    {
+        std::string path(SAL_MAX_PATH, '\0');
+        if (ConfigurationStorage.GetStorageTypeBootstrapFilePath(&path[0], (int)path.size()) &&
+            ConfigurationStorage.ConfigurationFileNeedsElevation(path.c_str()))
+            required = TRUE;
+        if (!required && IsDlgButtonChecked(HWindow, IDC_MCD_FILE_RADIO) == BST_CHECKED)
+        {
+            GetDlgItemText(HWindow, IDC_MCD_FILE_PATH, &path[0], (int)path.size());
+            if (ConfigurationStorage.ConfigurationFileNeedsElevation(path.c_str()))
+                required = TRUE;
+        }
+    }
+    HWND ok = GetDlgItem(HWindow, IDOK);
+    if (ok != NULL)
+        Button_SetElevationRequiredState(ok, required);
 }
 
 BOOL CManageConfigsDialog::GetSelectedProfileTarget(GUID& id) const
@@ -2610,13 +2614,14 @@ void CManageConfigsDialog::OnExport()
                     if (RPE_OK == regerr)
                     {
                         memReg->RemoveHiddenKeysAndValues();
-                        if (memReg->Dump(file, keyName))
+                        DWORD exportError = ERROR_SUCCESS;
+                        if (ConfigurationStorage.ExportRegistryFile(HWindow, memReg, file, keyName, &exportError))
                         {
                             exported = TRUE;
                         }
-                        else
+                        else if (exportError != ERROR_CANCELLED)
                         {
-                            ShowFileError(HWindow, IDS_EXPORTCFG_FILEERR, file, 0);
+                            ShowFileError(HWindow, IDS_EXPORTCFG_FILEERR, file, exportError);
                         }
                     }
                     else
@@ -3209,6 +3214,7 @@ CManageConfigsDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 
         // Nastavit text tlacitka Write podle modu
         SetDlgItemText(HWindow, IDOK, ManageMode ? LoadStr(IDS_MCD_SAVEANDRESTART) : LoadStr(IDS_MCD_SAVEANDSTART));
+        UpdateSaveElevationShield();
 
         // Vytvorit fonty pro custom draw
         CreateFonts();
@@ -3419,6 +3425,11 @@ CManageConfigsDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         case IDC_MCD_FILE_RADIO:
             if (HIWORD(wParam) == BN_CLICKED)
                 OnStorageRadioChanged();
+            return TRUE;
+
+        case IDC_MCD_FILE_PATH:
+            if (HIWORD(wParam) == EN_CHANGE)
+                UpdateSaveElevationShield();
             return TRUE;
         }
         break;
