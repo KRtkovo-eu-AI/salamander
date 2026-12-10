@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Verify the exact selected same-volume move pairs in one job. | Admit only the original source and destination identities with no overwrite. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Allow one checked copy root in a tree job. | Use one authenticated manifest for single and multiple native folder copies. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Bind and select a finite batch of verified F5 roots. | Keep each tree pair and its creation state on one authenticated pipe. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Capture protected tree-copy identities in the active job. | Reuse a scoped broker without widening its target or source. | | GPT-6 |
@@ -269,7 +270,7 @@ constexpr wchar_t brokerImage[] = L"uacbroker.exe";
 constexpr DWORD pipeAccess = FILE_READ_DATA | FILE_WRITE_DATA | FILE_READ_ATTRIBUTES | SYNCHRONIZE;
 constexpr DWORD processAccess = PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE;
 constexpr DWORD timeoutMs = 5000;
-constexpr DWORD maxCopyTreeManifestWords = 1048576;
+constexpr DWORD maxTransferManifestWords = 1048576;
 [[maybe_unused]] constexpr DWORD copyTimeoutMs = 30000;
 [[maybe_unused]] ULONGLONG TransferDeadline(Uac::Operation operation)
 {
@@ -885,6 +886,86 @@ struct ListingReply { DWORD error; DWORD count; };
 
 constexpr std::wstring_view volumePrefix = LR"(\\?\Volume)";
 constexpr size_t volumeLength = volumePrefix.size() + 38;
+bool IsMoveBatchOperation(Operation operation)
+{
+    return operation == Operation::Move || operation == Operation::MoveDirectory;
+}
+
+bool IsMoveBatchHeader(const RequestHeader& header)
+{
+    return IsMoveBatchOperation(header.operation) && header.serial == header.targetSerial &&
+           header.relativeLength <= UacDirectoryLeaf::maxNativeName &&
+           header.targetRelativeLength <= UacDirectoryLeaf::maxNativeName &&
+           header.leafLength && header.leafLength <= UacDirectoryLeaf::maxComponent &&
+           header.targetLeafLength && header.targetLeafLength <= UacDirectoryLeaf::maxComponent &&
+           !header.sourceLength && !header.copySize && !header.reportProgress && !header.targetSuffixLength;
+}
+
+bool TakeMoveBatchMember(std::wstring_view& manifest, RequestHeader& member, std::wstring_view& body)
+{
+    constexpr auto headerWords = sizeof(RequestHeader) / sizeof(wchar_t);
+    if (manifest.size() < headerWords) return false;
+    std::memcpy(&member, manifest.data(), sizeof(member));
+    manifest.remove_prefix(headerWords);
+    if (!IsMoveBatchHeader(member)) return false;
+    const size_t words = 2 * volumeLength + member.relativeLength + member.leafLength +
+                         member.targetRelativeLength + member.targetLeafLength;
+    if (words > manifest.size()) return false;
+    body = manifest.substr(0, words);
+    manifest.remove_prefix(words);
+    return true;
+}
+
+bool IsMoveBatchManifest(std::wstring_view manifest)
+{
+    if (manifest.empty()) return false;
+    while (!manifest.empty())
+    {
+        RequestHeader member{};
+        std::wstring_view body;
+        if (!TakeMoveBatchMember(manifest, member, body))
+            return false;
+        const size_t targetOffset = volumeLength + member.relativeLength + member.leafLength;
+        const auto volume = body.substr(0, volumeLength);
+        const auto targetVolume = body.substr(targetOffset, volumeLength);
+        const auto parent = body.substr(volumeLength, member.relativeLength);
+        const auto targetParent = body.substr(targetOffset + volumeLength, member.targetRelativeLength);
+        const auto leaf = body.substr(volumeLength + member.relativeLength, member.leafLength);
+        const auto targetLeaf = body.substr(targetOffset + volumeLength + member.targetRelativeLength);
+        if (volume.substr(0, volumePrefix.size()) != volumePrefix ||
+            volume.find(L'\0') != std::wstring_view::npos ||
+            targetVolume.find(L'\0') != std::wstring_view::npos || !UacDirectoryLeaf::Equal(volume, targetVolume) ||
+            (!parent.empty() && !UacDirectoryLeaf::IsRelativeDirectoryPath(parent)) ||
+            (!targetParent.empty() && !UacDirectoryLeaf::IsRelativeDirectoryPath(targetParent)) ||
+            !UacDirectoryLeaf::IsComponent(leaf) || !UacDirectoryLeaf::IsComponent(targetLeaf) ||
+            (UacDirectoryLeaf::Equal(parent, targetParent) && UacDirectoryLeaf::Equal(leaf, targetLeaf)))
+            return false;
+    }
+    return true;
+}
+
+bool MoveBatchContains(std::wstring_view manifest, const RequestHeader& request, std::wstring_view payload)
+{
+    if (!IsMoveBatchHeader(request)) return false;
+    while (!manifest.empty())
+    {
+        RequestHeader member{};
+        std::wstring_view body;
+        if (!TakeMoveBatchMember(manifest, member, body))
+            return false;
+        // Match the name split, both parents, and the underlying source object.
+        if (request.operation == member.operation && request.serial == member.serial &&
+            request.relativeLength == member.relativeLength && request.leafLength == member.leafLength &&
+            request.targetRelativeLength == member.targetRelativeLength &&
+            request.targetLeafLength == member.targetLeafLength && payload == body &&
+            !std::memcmp(&request.parentId, &member.parentId, sizeof(member.parentId)) &&
+            !std::memcmp(&request.sourceId, &member.sourceId, sizeof(member.sourceId)) &&
+            !std::memcmp(&request.targetParentId, &member.targetParentId, sizeof(member.targetParentId)))
+            return true;
+    }
+    return false;
+}
+
 constexpr wchar_t treeTargetName[] = L"UacTreeTarget";
 constexpr wchar_t treeRegistrationName[] = L"uac-tree-target.id";
 constexpr unsigned treeTargetSlots = 8;
@@ -3360,7 +3441,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
                      std::vector<SelectedInventoryEntry>* selectedInventory = nullptr,
                      std::vector<SelectedReadScope>* readSelection = nullptr,
                      const RequestHeader* suppliedHeader = nullptr, const std::wstring* suppliedPayload = nullptr,
-                     TreeBatch* treeBatch = nullptr)
+                     TreeBatch* treeBatch = nullptr, std::wstring* moveBatch = nullptr)
 {
     RequestHeader header{};
     DWORD received = 0;
@@ -3378,6 +3459,40 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
             return ERROR_CANCELLED;
         return error;
     }
+    const bool inMoveBatch = moveBatch && !moveBatch->empty();
+    if (inMoveBatch && !IsMoveBatchOperation(header.operation))
+        return ERROR_ACCESS_DENIED;
+    if (header.operation == Operation::BeginMoveBatch)
+    {
+        const FILE_ID_128 emptyId{};
+        if (!moveBatch || !jobScope || suppliedHeader || jobScope->operation != Operation::Mkdir ||
+            (treeBatch && !treeBatch->members.empty()) || header.serial || header.targetSerial ||
+            std::memcmp(&header.parentId, &emptyId, sizeof(emptyId)) ||
+            std::memcmp(&header.sourceId, &emptyId, sizeof(emptyId)) ||
+            std::memcmp(&header.targetParentId, &emptyId, sizeof(emptyId)) ||
+            header.relativeLength || header.leafLength || header.targetRelativeLength ||
+            header.targetLeafLength || header.copySize || header.reportProgress || header.targetSuffixLength ||
+            !header.sourceLength || header.sourceLength > maxTransferManifestWords)
+            return ERROR_INVALID_DATA;
+
+        try
+        {
+            deadline = GetTickCount64() + timeoutMs;
+            std::wstring manifest(header.sourceLength, L'\0');
+            error = TransferRequest(pipe, manifest.data(), header.sourceLength * sizeof(wchar_t), false, deadline);
+            if (error) return error;
+            if (!IsMoveBatchManifest(manifest)) return ERROR_INVALID_DATA;
+            moveBatch->swap(manifest);
+            jobScope->operation = header.operation;
+            listingScope = header.operation;
+            result = ERROR_SUCCESS;
+            return ERROR_SUCCESS;
+        }
+        catch (const std::bad_alloc&)
+        {
+            return ERROR_NOT_ENOUGH_MEMORY;
+        }
+    }
     if (header.operation == Operation::BeginCopyTreeBatch)
     {
         // Only a new authenticated transfer job may establish the batch. All
@@ -3391,7 +3506,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
             std::memcmp(&header.targetParentId, &emptyId, sizeof(emptyId)) ||
             header.relativeLength || header.leafLength || header.targetRelativeLength ||
             header.targetLeafLength || header.copySize || header.reportProgress || header.targetSuffixLength ||
-            !header.sourceLength || header.sourceLength > maxCopyTreeManifestWords)
+            !header.sourceLength || header.sourceLength > maxTransferManifestWords)
             return ERROR_INVALID_DATA;
 
         try
@@ -3780,6 +3895,8 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
         error = TransferRequest(pipe, payload.data(), static_cast<DWORD>(payload.size() * sizeof(wchar_t)), false, deadline);
     if (error)
         return error;
+    if (inMoveBatch && !MoveBatchContains(*moveBatch, header, payload))
+        return ERROR_ACCESS_DENIED;
     Uac::MetadataChange metadata{};
     if (setMetadata)
     {
@@ -3814,7 +3931,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
                                {{header.serial, header.parentId}, std::wstring(volume)});
     }
 
-    if (jobScope)
+    if (jobScope && !inMoveBatch)
     {
         Uac::TransferJobScope requested{
             header.operation, {header.serial, {}}, {header.targetSerial, {}},
@@ -5022,6 +5139,7 @@ DWORD ServeTransferJob(const InstallLocation& install, HANDLE pipe, HANDLE host,
     Uac::TransferJobScope scope;
     TreeCopyPins treePins;
     TreeBatch treeBatch;
+    std::wstring moveBatch;
     PendingOverwriteProbe pendingOverwrite{};
     bool strictOverwriteSession = false;
     ThinJobState thinState;
@@ -5040,7 +5158,7 @@ DWORD ServeTransferJob(const InstallLocation& install, HANDLE pipe, HANDLE host,
                                      unusedRoot, unusedSnapshot, unusedView, unusedZip, unusedListing,
                                      unusedArchive, unusedRevision, &scope, &treePins, nullptr,
                                      &pendingOverwrite, &overwriteProbeReply, &strictOverwriteSession, &reviewedCommitReply,
-                                     &thinState, &thinReply, nullptr, nullptr, nullptr, nullptr, &treeBatch);
+                                     &thinState, &thinReply, nullptr, nullptr, nullptr, nullptr, &treeBatch, &moveBatch);
         if (error)
             return error == ERROR_CANCELLED ? ERROR_SUCCESS : error;
 #if defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_BROKER_JOB_TEST)
@@ -6188,7 +6306,7 @@ TransferJobScope PreparedLeaf::JobScope() const
 
 bool PreparedLeaf::IsInJob(const TransferJobSession& job) const
 {
-    return job.pipe && job.scope.Matches(JobScope());
+    return job.pipe && !job.IsMoveBatch() && job.scope.Matches(JobScope());
 }
 
 static Result RepeatTransferJob(HANDLE& pipe, RequestHeader& header, std::wstring& payload,
@@ -6241,6 +6359,8 @@ static Result RepeatTransferJob(HANDLE& pipe, RequestHeader& header, std::wstrin
 // otherwise send its captured parent and object identities in a new request.
 Result PreparedLeaf::Execute(HWND owner, TransferJobSession* job, BrokerActivity notify) const
 {
+    if (job && job->IsMoveBatch())
+        return job->IsOpen() ? Result{ERROR_ACCESS_DENIED, false} : Result{ERROR_BROKEN_PIPE, false};
     Result result;
     const ComApartment com;
     InstallLocation install;
@@ -6974,6 +7094,7 @@ void TransferJobSession::Close()
         CloseHandle(pipe);
     pipe = nullptr;
     treeRoots.clear();
+    moveManifest.clear();
     activeTreeRoot = SIZE_MAX;
     if (openGeneration != 0)
         openGeneration = openGeneration == MAXULONGLONG ? 0 : openGeneration + 1;
@@ -6981,7 +7102,19 @@ void TransferJobSession::Close()
 
 Result TransferJobSession::StartTreeBatch(HWND owner, const std::vector<std::unique_ptr<PreparedTransfer>>& roots)
 {
-    if (IsOpen() || roots.empty()) return {ERROR_INVALID_PARAMETER, false};
+    return StartBatch(owner, roots, Operation::BeginCopyTreeBatch);
+}
+
+Result TransferJobSession::StartMoveBatch(HWND owner, const std::vector<std::unique_ptr<PreparedTransfer>>& entries)
+{
+    return StartBatch(owner, entries, Operation::BeginMoveBatch);
+}
+
+Result TransferJobSession::StartBatch(HWND owner, const std::vector<std::unique_ptr<PreparedTransfer>>& entries,
+                                      Operation operation)
+{
+    if (IsOpen() || IsMoveBatch() || entries.empty()) return {ERROR_INVALID_PARAMETER, false};
+    moveBatch = operation == Operation::BeginMoveBatch;
     try
     {
         const ComApartment com;
@@ -6992,13 +7125,16 @@ Result TransferJobSession::StartTreeBatch(HWND owner, const std::vector<std::uni
 
         std::wstring manifest;
         std::vector<TransferJobScope> scopes;
-        scopes.reserve(roots.size());
-        for (const auto& root : roots)
+        if (!IsMoveBatch())
+            scopes.reserve(entries.size());
+        for (const auto& entry : entries)
         {
-            if (!root || (!root->IsTreeMerge() && root->source.operation != Operation::PlanCopyTree))
+            if (!entry || (IsMoveBatch()
+                ? !IsMoveBatchOperation(entry->source.operation) || entry->HasDeferredTarget()
+                : !entry->IsTreeMerge() && entry->source.operation != Operation::PlanCopyTree))
                 return {ERROR_INVALID_PARAMETER, false};
-            const auto& source = root->source;
-            const auto& target = root->target;
+            const auto& source = entry->source;
+            const auto& target = entry->target;
             RequestHeader member{source.serial, {}, {}, source.operation,
                                  static_cast<DWORD>(source.relative.size()), static_cast<DWORD>(source.leaf.size()), 0,
                                  target.serial, {}, static_cast<DWORD>(target.relative.size()),
@@ -7007,16 +7143,19 @@ Result TransferJobSession::StartTreeBatch(HWND owner, const std::vector<std::uni
             std::memcpy(member.sourceId.Identifier, source.sourceId, sizeof(source.sourceId));
             std::memcpy(member.targetParentId.Identifier, target.fileId, sizeof(target.fileId));
             const auto body = source.volume + source.relative + source.leaf + target.volume + target.relative + target.leaf;
-            if (sizeof(member) / sizeof(wchar_t) + body.size() > maxCopyTreeManifestWords - manifest.size())
+            if (sizeof(member) / sizeof(wchar_t) + body.size() > maxTransferManifestWords - manifest.size())
                 return {ERROR_BUFFER_OVERFLOW, false};
             const size_t offset = manifest.size();
             manifest.resize(offset + sizeof(member) / sizeof(wchar_t));
             std::memcpy(manifest.data() + offset, &member, sizeof(member));
             manifest += body;
-            scopes.push_back(root->JobScope(true));
+            if (!IsMoveBatch())
+                scopes.push_back(entry->JobScope(true));
         }
+        if (IsMoveBatch() && !IsMoveBatchManifest(manifest))
+            return {ERROR_INVALID_PARAMETER, false};
         RequestHeader header{};
-        header.operation = Operation::BeginCopyTreeBatch;
+        header.operation = operation;
         header.sourceLength = static_cast<DWORD>(manifest.size());
         Result result;
         RunProbe(install, false, false, owner, &header, &manifest, nullptr, &result,
@@ -7028,7 +7167,10 @@ Result TransferJobSession::StartTreeBatch(HWND owner, const std::vector<std::uni
             return result;
         }
         scope = {};
-        treeRoots.swap(scopes);
+        if (IsMoveBatch())
+            moveManifest.swap(manifest);
+        else
+            treeRoots.swap(scopes);
         return result;
     }
     catch (const std::bad_alloc&)
@@ -7285,6 +7427,20 @@ bool PreparedTransfer::IsInJob(const TransferJobSession& job) const
 {
     if (!job.pipe || !CanShareJob())
         return false;
+    if (job.IsMoveBatch())
+    {
+        if (!IsMoveBatchOperation(source.operation) || HasDeferredTarget())
+            return false;
+        RequestHeader header{source.serial, {}, {}, source.operation,
+                             static_cast<DWORD>(source.relative.size()), static_cast<DWORD>(source.leaf.size()), 0,
+                             target.serial, {}, static_cast<DWORD>(target.relative.size()),
+                             static_cast<DWORD>(target.leaf.size()), 0};
+        std::memcpy(header.parentId.Identifier, source.fileId, sizeof(source.fileId));
+        std::memcpy(header.sourceId.Identifier, source.sourceId, sizeof(source.sourceId));
+        std::memcpy(header.targetParentId.Identifier, target.fileId, sizeof(target.fileId));
+        const auto body = source.volume + source.relative + source.leaf + target.volume + target.relative + target.leaf;
+        return MoveBatchContains(job.moveManifest, header, body);
+    }
     const auto entry = JobScope();
     return job.scope.IsTreeCopy() ? job.scope.MatchesTreeEntry(entry, source.leaf, target.leaf)
                                   : job.scope.Matches(entry);
@@ -7815,6 +7971,17 @@ Result PreparedTransfer::Execute(HWND owner, HANDLE cancel, TransferJobSession* 
 {
     ScopedUse use(*this);
     if (!use.acquired) return {ERROR_BUSY, false};
+    const bool moveBatch = job && job->IsMoveBatch();
+    if (moveBatch)
+    {
+        if (!job->IsOpen()) return {ERROR_BROKEN_PIPE, false};
+        if (!IsInJob(*job)) return {ERROR_ACCESS_DENIED, false};
+        if (cancel && WaitForSingleObject(cancel, 0) == WAIT_OBJECT_0)
+        {
+            job->Close();
+            return {ERROR_CANCELLED, false};
+        }
+    }
     Result result;
     const ComApartment com;
     InstallLocation install;
@@ -7841,7 +8008,7 @@ Result PreparedTransfer::Execute(HWND owner, HANDLE cancel, TransferJobSession* 
     if (job && !CanShareJob())
         return result;
     BrokerActivityScope activity(owner, notify);
-    if (job && IsInJob(*job))
+    if (job && (moveBatch || IsInJob(*job)))
     {
         activity.Start();
         auto reply = RepeatTransferJob(job->pipe, header, payload, targetRevision, sizeof(revision), nullptr,

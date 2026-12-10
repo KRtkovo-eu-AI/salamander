@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Connect eligible F6 selections to the move batch. | Prepare direct file and folder moves without dropping the native worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reuse exact tree preparation and session startup in F5. | Keep protected F5 and native disk copies on the same planner contract. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Prepare the exact selected F5 tree batch. | Use the confirmed destination and selected roots for one broker launch. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Prepare scoped F5 copies from protected folder panels. | Bind the elevation shield and planner to the selected source and target identities. | | GPT-6 (Codex) |
@@ -435,6 +436,7 @@ struct TransferElevationPreview
     std::wstring deferredDirectory;
     bool canDeferDirectory = false;
     bool moveDirectories = false;
+    bool moveFilesWithDirectories = false;
     bool copyDirectoryTree = false;
     const Uac::ListedTransferTarget* listedTarget = nullptr;
     const Uac::PreparedLeaf* listedTreeSource = nullptr;
@@ -507,7 +509,8 @@ struct TransferElevationPreview
             preview.deferredDirectory = std::move(directory);
             return true;
         }
-        if (access != ERROR_ACCESS_DENIED)
+        if (access != ERROR_ACCESS_DENIED &&
+            (!preview.moveFilesWithDirectories || ProbeLocalElevationAccess(directory, FILE_ADD_FILE, true) != ERROR_ACCESS_DENIED))
             return false;
         if (preview.moveDirectories)
         {
@@ -1416,18 +1419,25 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                     else if (status == ERROR_FILE_NOT_FOUND)
                         listedTreeTargetAbsent = true;
                 }
-                bool ordinaryDirectories = localTransfer && type == atMove && !filesOnly && files == 0;
+                bool ordinaryDirectories = localTransfer && type == atMove && !filesOnly;
                 if (ordinaryDirectories && count == 0)
                     ordinaryDirectories = f && (f->Attr & FILE_ATTRIBUTE_DIRECTORY) && !(f->Attr & FILE_ATTRIBUTE_REPARSE_POINT);
                 for (int i = 0; ordinaryDirectories && i < count; ++i)
-                    ordinaryDirectories = !(Dirs->At(indexes[i]).Attr & FILE_ATTRIBUTE_REPARSE_POINT);
+                {
+                    const int index = indexes[i];
+                    ordinaryDirectories = index < Dirs->Count
+                        ? !(Dirs->At(index).Attr & FILE_ATTRIBUTE_REPARSE_POINT)
+                        : Uac::IsNativePlainCopyFile(Files->At(index - Dirs->Count).Attr);
+                }
                 const auto canMoveDirectories = [&] {
                     return ordinaryDirectories && conflictMode == CMCM_CURRENT && !criteria.CopyAttrs &&
                            !criteria.CopySecurity && !criteria.UseMasks && !criteria.UseAdvanced &&
                            !criteria.SkipEmptyDirs && !criteria.UseSpeedLimit && !criteria.OverwriteOlder;
                 };
                 preview.moveDirectories = canMoveDirectories();
-                preview.canDeferDirectory = localTransfer && (filesOnly || preview.moveDirectories) &&
+                preview.moveFilesWithDirectories = preview.moveDirectories && files != 0;
+                preview.canDeferDirectory = localTransfer &&
+                    (filesOnly || (preview.moveDirectories && !preview.moveFilesWithDirectories)) &&
                                             conflictMode == CMCM_CURRENT && !criteria.OverwriteOlder && !criteria.UseSpeedLimit;
                 if (copyTree || preview.selectedTrees)
                 {
@@ -1695,7 +1705,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                         const std::string sourceDirectory = SalWideToMultiBytePath(sourceDirectoryW.c_str(), CP_UTF8);
                         const std::wstring fullSource = GetItemFullPathW(*dir);
                         const std::string sourceBaseName = SalWideToMultiBytePath(SalPathFindFileNameW(fullSource.c_str()), CP_UTF8);
-                        const bool deferDirectoryMove = canMoveDirectories();
+                        const bool deferDirectoryMove = canMoveDirectories() && files == 0;
                         const bool deferMissingTarget = watchDiskTarget && !IsBranchView() && !target->IsBranchView() &&
                             !copyToSelectedDirs && (filesOnly || deferDirectoryMove) &&
                             conflictMode == CMCM_CURRENT && !criteria.OverwriteOlder &&
@@ -2478,6 +2488,19 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
 
                     // Tree analysis and the free-space prompt can dispatch messages too.
                     if (!validateDiskTarget()) cancel = TRUE;
+                    if (!cancel && res2 && !emptyScript && type == atMove && script->AllowTransferBroker &&
+                        !IsBranchView() && !criteriaPtr && (!mask || strcmp(mask, "*.*") == 0))
+                    {
+                        const DWORD error = script->StartSelectedMoveBatch(operationOwner, path, count > 0 ? count : 1);
+                        if (error)
+                        {
+                            if (error != ERROR_CANCELLED)
+                                SalMessageBox(HWindow, GetErrorText(error), LoadStr(IDS_ERRORMOVE), MB_OK | MB_ICONEXCLAMATION);
+                            cancel = TRUE;
+                        }
+                        else if (!validateDiskTarget())
+                            cancel = TRUE;
+                    }
                     if (!cancel)
                     {
                         // prepare refresh of directories that are not auto-refreshed

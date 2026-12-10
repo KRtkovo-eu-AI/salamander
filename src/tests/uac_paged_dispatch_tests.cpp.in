@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Verify one exact job for a mixed same-volume move. | Reject sibling, replaced source and overwrite requests in the dispatcher. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Verify the one-folder copy batch. | Exercise native handles and keep an unselected sibling outside the approved scope. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Verify scoped batches of native moves. | Check file and folder reuse and the mixed-operation boundary. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Verify two selected F5 roots through one dispatcher connection. | Check mapped scope, root state, and native file handles in isolated fixtures. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -190,12 +191,140 @@ static void CheckMoveJobReuse(const Directory& fixture)
           "a file-move job does not authorize a directory move");
 }
 
+static void CheckSelectedMoveBatch(const Directory& fixture)
+{
+    Directory source, target;
+    constexpr wchar_t sibling[] = L"not-selected";
+    constexpr wchar_t replaced[] = L"replaced";
+    constexpr wchar_t collision[] = L"collision";
+    if (!source.Open(fixture.File(L"selected-move-source").c_str()) ||
+        !target.Open(fixture.File(L"selected-move-target").c_str()) ||
+        !WriteByte(source.File(sibling), 23) ||
+        !WriteByte(source.File(replaced), 24) || !WriteByte(source.File(collision), 25))
+    {
+        Check(false, "make isolated selected-move fixtures");
+        return;
+    }
+    const auto member = [&](std::wstring_view name, Operation operation, FILE_ID_128* reviewed = nullptr) {
+        const auto opened = Adopt(CreateFileW(source.File(name).c_str(), FILE_READ_ATTRIBUTES,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+            FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+        FILE_ID_INFO identity{};
+        if (!opened || !GetFileInformationByHandleEx(opened.get(), FileIdInfo, &identity, sizeof(identity)))
+            return std::wstring{};
+        if (reviewed) *reviewed = identity.FileId;
+        RequestHeader header{source.identity.file.VolumeSerialNumber, source.identity.file.FileId, identity.FileId,
+            operation, static_cast<DWORD>(source.relative.size()), static_cast<DWORD>(name.size()), 0,
+            target.identity.file.VolumeSerialNumber, target.identity.file.FileId,
+            static_cast<DWORD>(target.relative.size()), static_cast<DWORD>(name.size()), 0};
+        std::wstring wire(sizeof(header) / sizeof(wchar_t), L'\0');
+        std::memcpy(wire.data(), &header, sizeof(header));
+        wire += source.identity.volume + source.relative;
+        wire.append(name);
+        wire += target.identity.volume + target.relative;
+        wire.append(name);
+        return wire;
+    };
+    DWORD result = ERROR_GEN_FAILURE;
+    const auto begin = [&](JobPipe& job, const std::wstring& manifest) {
+        return !manifest.empty() && job.Open() &&
+            job.TreeBatchCommand(Operation::BeginMoveBatch, manifest, 0, result) && !result;
+    };
+    FILE_ID_128 reviewed{};
+    const auto replacedEntry = member(replaced, Operation::Move, &reviewed);
+    const auto collisionEntry = member(collision, Operation::Move);
+    if (replacedEntry.empty() || collisionEntry.empty())
+    {
+        Check(false, "capture the exact selected pairs for the changed objects");
+        return;
+    }
+    struct MoveItem
+    {
+        std::wstring name;
+        Operation operation;
+        BYTE marker;
+    };
+    std::vector<MoveItem> selected;
+    std::wstring manifest;
+    for (unsigned index = 0; index != 64; ++index)
+    {
+        const bool directory = index % 2 != 0;
+        MoveItem item{std::wstring(directory ? L"dir-\u6771-" : L"file-\u0161-") + std::to_wstring(index),
+                      directory ? Operation::MoveDirectory : Operation::Move, static_cast<BYTE>(index)};
+        const auto original = source.File(item.name);
+        if ((directory && !CreateDirectoryW(original.c_str(), nullptr)) ||
+            !WriteByte(directory ? original + L"\\child" : original, item.marker))
+        {
+            Check(false, "create a selected move member");
+            return;
+        }
+        const auto entry = member(item.name, item.operation);
+        if (entry.empty())
+        {
+            Check(false, "capture a selected move member");
+            return;
+        }
+        manifest += entry;
+        selected.push_back(std::move(item));
+    }
+    manifest += replacedEntry + collisionEntry;
+    JobPipe job;
+    if (!begin(job, manifest))
+    {
+        Check(false, "approve the mixed move through one dispatcher connection");
+        return;
+    }
+    Check(IsAbsent(target.File(selected[0].name)) && IsAbsent(target.File(selected[1].name)) &&
+          HasByte(source.File(selected[0].name), selected[0].marker),
+          "move approval alone leaves source and target unchanged");
+    const auto moved = [&](const MoveItem& item) {
+        const auto destination = target.File(item.name);
+        return job.Request(item.operation, source, item.name, result, &target,
+                           nullptr, nullptr, false, nullptr, nullptr, 0) && !result &&
+               IsAbsent(source.File(item.name)) &&
+               HasByte(item.operation == Operation::MoveDirectory ? destination + L"\\child" : destination,
+                       item.marker);
+    };
+    Check(std::all_of(selected.begin(), selected.end(), moved),
+          "move 32 selected files and 32 non-empty folders through the same job");
+    Check(MoveFileW(source.File(replaced).c_str(), source.File(L"previous-source").c_str()) &&
+          WriteByte(source.File(replaced), 31) &&
+          job.Request(Operation::Move, source, replaced, result, &target,
+                      nullptr, nullptr, false, nullptr, nullptr, 0, {}, &reviewed) &&
+          result == ERROR_FILE_INVALID && HasByte(source.File(replaced), 31) && IsAbsent(target.File(replaced)),
+          "verify the live source identity even for a request matching the manifest");
+    Check(WriteByte(target.File(collision), 32) &&
+          job.Request(Operation::Move, source, collision, result, &target,
+                      nullptr, nullptr, false, nullptr, nullptr, 0) &&
+          (result == ERROR_FILE_EXISTS || result == ERROR_ALREADY_EXISTS) &&
+          HasByte(source.File(collision), 25) && HasByte(target.File(collision), 32),
+          "do not replace a destination that appeared after approval");
+    JobPipe overwrite;
+    Check(begin(overwrite, collisionEntry) &&
+          !overwrite.Request(Operation::MoveOverwrite, source, collision, result, &target,
+                             nullptr, nullptr, false, nullptr, nullptr, 0) &&
+          overwrite.Finish() == ERROR_ACCESS_DENIED &&
+          HasByte(source.File(collision), 25) && HasByte(target.File(collision), 32),
+          "a no-overwrite move manifest never authorizes an overwrite request");
+
+    Check(DeleteFileW(target.File(collision).c_str()) &&
+          job.Request(Operation::Move, source, collision, result, &target,
+                      nullptr, nullptr, false, nullptr, nullptr, 0) && !result &&
+          IsAbsent(source.File(collision)) && HasByte(target.File(collision), 25),
+          "retry the same exact move on the existing job after the collision is removed");
+    Check(!job.Request(Operation::Move, source, sibling, result, &target,
+                       nullptr, nullptr, false, nullptr, nullptr, 0) && job.Finish() == ERROR_ACCESS_DENIED &&
+          HasByte(source.File(sibling), 23) && IsAbsent(target.File(sibling)),
+          "deny an unselected sibling even when its parents match");
+}
+
 int wmain()
 {
     Directory root;
     if (!root.Open(L"paged-root")) return 2;
     CheckSelectedCopyTreeBatch(root);
     CheckMoveJobReuse(root);
+    CheckSelectedMoveBatch(root);
     const auto targetPath = root.File(L"paged-\u6771");
     if (!CreateDirectoryW(targetPath.c_str(), nullptr)) return 3;
     auto target = Adopt(CreateFileW(targetPath.c_str(), FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | SYNCHRONIZE,

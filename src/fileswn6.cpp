@@ -6,6 +6,7 @@
 // | 2026-12-02 | Return whether DropCopyMove started, was cancelled, or failed. | Explicit path copy and move can report a result before the worker finishes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-08 | Stop execution and editing of entries from a listing-only archive. | Require a future authorized extraction path. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Prepare a scope from the exact direct move script. | Attach a single authenticated session for denied target entries. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Start one protected tree session for a native folder copy. | Bind the exact dropped or pasted folders before the original planner enumerates them. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Select the planned root before F5 directory enumeration. | Carry the existing authenticated batch into the original recursive planner. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reuse the confirmed tree scope throughout F5 planning. | Keep protected source and target entries within one authenticated job. | | GPT-6 (Codex) |
@@ -726,6 +727,106 @@ DWORD COperations::StartCopyTreeSession(HWND owner, std::vector<CopyTreeRoot> ro
     return ERROR_SUCCESS;
 }
 
+DWORD COperations::StartSelectedMoveBatch(HWND owner, const char* targetDirectory, int selectedCount)
+try
+{
+    BOOL limited = FALSE;
+    DWORD limit = 0;
+    GetSpeedLimit(&limited, &limit);
+    if (!selectedCount || Count != selectedCount || CopyAttrs || CopySecurity || OverwriteOlder || limited ||
+        SameRootButDiffVolume || TransferFromProtectedListing || DeferredTransferTarget ||
+        CopyMoveConflictMode != CMCM_CURRENT)
+        return ERROR_SUCCESS;
+
+    bool hasFiles = false;
+    bool hasDirectories = false;
+    for (int i = 0; i < Count; ++i)
+    {
+        const auto& op = At(i);
+        if (op.Opcode != ocMoveFile && op.Opcode != ocMoveDir)
+            return ERROR_SUCCESS;
+        hasFiles |= op.Opcode == ocMoveFile;
+        hasDirectories |= op.Opcode == ocMoveDir;
+    }
+
+    auto directory = SalPathRemoveExtendedPrefixW(SalMultiByteToWidePathUtf8OrAcp(targetDirectory).c_str());
+    while (directory.size() > 3 && directory.back() == L'\\')
+        directory.pop_back();
+    const bool deniedFiles = hasFiles && ProbeLocalElevationAccess(directory, FILE_ADD_FILE, true) == ERROR_ACCESS_DENIED;
+    const bool deniedDirectories = hasDirectories &&
+        ProbeLocalElevationAccess(directory, FILE_ADD_SUBDIRECTORY, true) == ERROR_ACCESS_DENIED;
+    if ((!deniedFiles && !deniedDirectories) || !Uac::CanOfferElevation() ||
+        !Uac::IsNativeCopyDirectory(GetFileAttributesW(SalPathAddExtendedPrefixW(directory.c_str()).c_str())))
+        return ERROR_SUCCESS;
+
+    struct Member
+    {
+        int operation;
+        std::wstring source, destination;
+    };
+    std::vector<Member> members;
+    std::vector<std::unique_ptr<Uac::PreparedTransfer>> requests;
+    members.reserve(Count);
+    requests.reserve(Count);
+
+    for (int i = 0; i < Count; ++i)
+    {
+        const auto& op = At(i);
+        const bool isDirectory = op.Opcode == ocMoveDir;
+        if ((op.OpFlags & (OPFL_AS_ENCRYPTED | OPFL_UAC_TRANSFER_LISTED)) ||
+            !(isDirectory ? Uac::IsNativeCopyDirectory(op.Attr) : Uac::IsNativePlainCopyFile(op.Attr)))
+            return ERROR_SUCCESS;
+
+        auto source = SalPathRemoveExtendedPrefixW(op.SourceNameWValid ? op.SourceNameW.c_str() :
+            SalMultiByteToWidePathUtf8OrAcp(op.SourceName).c_str());
+        auto destination = SalPathRemoveExtendedPrefixW(op.TargetNameWValid ? op.TargetNameW.c_str() :
+            SalMultiByteToWidePathUtf8OrAcp(op.TargetName).c_str());
+        std::wstring expected = directory;
+        SalPathAppendW(expected, SalPathFindFileNameW(source.c_str()));
+        if (destination != expected || !HasTheSameRootPath(op.SourceName, op.TargetName) ||
+            GetFileAttributesW(SalPathAddExtendedPrefixW(destination.c_str()).c_str()) != INVALID_FILE_ATTRIBUTES ||
+            GetLastError() != ERROR_FILE_NOT_FOUND)
+            return ERROR_SUCCESS;
+
+        auto request = std::make_unique<Uac::PreparedTransfer>();
+        const auto type = isDirectory ? Uac::Operation::MoveDirectory : Uac::Operation::Move;
+        if (!request->Prepare(source, destination, 0, type) ||
+            (ShieldedTransferTarget && !request->MatchesTargetDirectory(*ShieldedTransferTarget)))
+            return ERROR_FILE_INVALID;
+        if (request->IsCrossVolumeMove())
+            return ERROR_SUCCESS;
+        if (isDirectory ? !deniedDirectories : !deniedFiles)
+            continue; // This target access belongs to the normal token.
+        members.push_back({i, SalPathAddExtendedPrefixW(source.c_str()),
+                             SalPathAddExtendedPrefixW(destination.c_str())});
+        requests.push_back(std::move(request));
+    }
+    if (requests.empty())
+        return ERROR_SUCCESS;
+
+    auto session = std::make_unique<Uac::TransferJobSession>();
+    const auto opened = session->StartMoveBatch(owner, requests);
+    if (opened.error || opened.unknown)
+        return opened.unknown ? ERROR_BROKEN_PIPE : opened.error;
+
+    for (size_t i = 0; i < members.size(); ++i)
+    {
+        auto& op = At(members[i].operation);
+        op.SourceNameW = std::move(members[i].source);
+        op.TargetNameW = std::move(members[i].destination);
+        op.SourceNameWValid = op.TargetNameWValid = TRUE;
+        op.SelectedMoveIndex = static_cast<int>(i);
+    }
+    MoveBatchTargetDirectory = std::move(directory);
+    MoveBatchRequests = std::move(requests);
+    MoveBatchSession = std::move(session);
+    return ERROR_SUCCESS;
+}
+catch (const std::bad_alloc&)
+{
+    return ERROR_NOT_ENOUGH_MEMORY;
+}
+
 BOOL CFilesWindow::BuildScriptMain2(COperations* script, BOOL copy, char* targetDir,
                                     CCopyMoveData* data)
 {
@@ -1354,7 +1455,7 @@ catch (const std::bad_alloc&)
     return ERROR_NOT_ENOUGH_MEMORY;
 }
 
-int CFilesWindow::DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data, bool allowProtectedTreeCopy)
+int CFilesWindow::DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data, bool allowProtectedTransfer)
 {
     if (IsBranchView() && !Salamander::BranchView::IsRootDropTarget(GetPathW(), targetPath)) return 0; // S27d5b: recheck queued root identity.
 
@@ -1425,7 +1526,8 @@ int CFilesWindow::DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data,
 
             HWND hFocusedWnd = GetFocus();
             CreateSafeWaitWindow(LoadStr(IDS_ANALYSINGDIRTREEESC), NULL, 1000, TRUE, MainWindow->HWindow);
-            const DWORD treeError = copy && allowProtectedTreeCopy && Is(ptDisk) && !IsBranchView()
+            const bool protectedDiskTransfer = allowProtectedTransfer && Is(ptDisk) && !IsBranchView();
+            const DWORD treeError = copy && protectedDiskTransfer
                 ? StartDropCopyTree(*script, targetPath, *data) : ERROR_SUCCESS;
             if (treeError != ERROR_SUCCESS && treeError != ERROR_CANCELLED)
                 SalMessageBox(HWindow, GetErrorText(treeError), LoadStr(IDS_ERRORCOPY), MB_OK | MB_ICONEXCLAMATION);
@@ -1469,6 +1571,18 @@ int CFilesWindow::DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data,
                             NumberToStr(buf2, script->FreeSpace));
                     cancel = SalMessageBox(HWindow, buf3,
                                            caption, MB_YESNO | MB_ICONQUESTION | MSGBOXEX_ESCAPEENABLED) != IDYES;
+                }
+            }
+
+            if (res && !cancel && !copy && protectedDiskTransfer)
+            {
+                const DWORD error = script->StartSelectedMoveBatch(MainWindow->HWindow, targetPath, data->Count);
+                if (error == ERROR_CANCELLED)
+                    cancel = TRUE;
+                else if (error)
+                {
+                    SalMessageBox(HWindow, GetErrorText(error), LoadStr(IDS_ERRORMOVE), MB_OK | MB_ICONEXCLAMATION);
+                    res = FALSE;
                 }
             }
 

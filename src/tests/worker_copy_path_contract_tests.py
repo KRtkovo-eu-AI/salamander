@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Verify scoped moves on the F6 and native drop routes. | Bind direct denied moves to one approved selection and preserve normal worker and cut behavior. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Verify scoped copies on the native disk drop route. | Reuse the F5 batch before traversal of clipboard and dragged folders. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Check selected-root and native-open routing. | Exercise production entry points around the dispatcher test. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Check target-only tree-job planning. | Keep an accessible source on the normal enumeration path. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -389,7 +390,8 @@ class WorkerCopyPathContracts(unittest.TestCase):
     def test_native_disk_drop_starts_the_scoped_copy_before_traversal(self):
         source = text("fileswn6.cpp")
         drop = section(source, "int CFilesWindow::DropCopyMove(", "static bool IsCompatibilityLinkForSize(")
-        self.assertIn("copy && allowProtectedTreeCopy && Is(ptDisk) && !IsBranchView()", drop)
+        self.assertIn("allowProtectedTransfer && Is(ptDisk) && !IsBranchView()", drop)
+        self.assertIn("copy && protectedDiskTransfer", drop)
         self.assertLess(drop.index("StartDropCopyTree("), drop.index("BuildScriptMain2("))
         self.assertIn("treeError == ERROR_SUCCESS && BuildScriptMain2(", drop)
 
@@ -410,6 +412,90 @@ class WorkerCopyPathContracts(unittest.TestCase):
         queued = section(text("fileswnb.cpp"), "case WM_USER_DROPCOPYMOVE:", "case WM_USER_DROPTOARCORFS:")
         self.assertIn("DropCopyMove(data->Copy, data->TargetPath, data->Data, true)", queued)
         self.assertIn("panel->DropCopyMove(copy, &target[0], data)", text("pathops.cpp"))
+
+    def test_selected_move_batch_starts_after_native_planning(self):
+        controller = text("fileswn8.cpp")
+        planned = section(controller, "res2 = BuildScriptMain(script, type, auxTargetPath,", "if (!res2 || type == atCountSize")
+        self.assertIn("if (!cancel && res2 && !emptyScript && type == atMove && script->AllowTransferBroker", planned)
+        self.assertIn('!IsBranchView() && !criteriaPtr && (!mask || strcmp(mask, "*.*") == 0)', planned)
+        f6 = section(planned, "script->StartSelectedMoveBatch(operationOwner, path, count > 0 ? count : 1)", "if (!cancel)")
+        self.assertIn("if (error)", f6)
+        self.assertIn("else if (!validateDiskTarget())", f6)
+        self.assertIn("cancel = TRUE;", f6)
+
+        drop = section(text("fileswn6.cpp"), "int CFilesWindow::DropCopyMove(", "static bool IsCompatibilityLinkForSize(")
+        self.assertLess(drop.index("BuildScriptMain2("), drop.index("StartSelectedMoveBatch("))
+        self.assertLess(drop.index("StartSelectedMoveBatch("), drop.index("StartProgressDialog("))
+        self.assertIn("if (res && !cancel && !copy && protectedDiskTransfer)", drop)
+        self.assertIn("if (cancel || !res || !StartProgressDialog(", drop)
+
+    def test_selected_move_batch_authorizes_only_exact_denied_moves(self):
+        plan = section(text("fileswn6.cpp"), "DWORD COperations::StartSelectedMoveBatch(", "BOOL CFilesWindow::BuildScriptMain2(")
+        preflight = section(plan, "GetSpeedLimit(&limited, &limit);", "struct Member")
+        self.assertIn("Count != selectedCount", preflight)
+        self.assertIn("SameRootButDiffVolume || TransferFromProtectedListing || DeferredTransferTarget", preflight)
+        self.assertIn("CopyMoveConflictMode != CMCM_CURRENT", preflight)
+        self.assertIn("op.Opcode != ocMoveFile && op.Opcode != ocMoveDir", preflight)
+        self.assertIn("FILE_ADD_FILE, true) == ERROR_ACCESS_DENIED", preflight)
+        self.assertIn("FILE_ADD_SUBDIRECTORY, true) == ERROR_ACCESS_DENIED", preflight)
+        self.assertIn("!deniedFiles && !deniedDirectories", preflight)
+
+        prepare = section(plan, "const bool isDirectory =", "auto session =")
+        self.assertIn("SalPathAppendW(expected, SalPathFindFileNameW(source.c_str()))", prepare)
+        self.assertIn("destination != expected || !HasTheSameRootPath(op.SourceName, op.TargetName)", prepare)
+        self.assertIn("GetLastError() != ERROR_FILE_NOT_FOUND", prepare)
+        self.assertLess(prepare.index("if (isDirectory ? !deniedDirectories : !deniedFiles)"),
+                        prepare.index("requests.push_back("))
+        self.assertIn("Operation::MoveDirectory : Uac::Operation::Move", prepare)
+        self.assertLess(prepare.index("request->IsCrossVolumeMove()"), prepare.index("requests.push_back("))
+        self.assertIn("request->MatchesTargetDirectory(*ShieldedTransferTarget)", prepare)
+
+        self.assertEqual(plan.count("StartMoveBatch("), 1)
+        self.assertLess(plan.index("if (opened.error || opened.unknown)"), plan.index("op.SelectedMoveIndex ="))
+        self.assertIn("MoveBatchSession = std::move(session);", plan)
+
+    def test_selected_move_reuses_the_session_and_preserves_terminal_worker_errors(self):
+        worker = text("worker.cpp")
+        move = section(worker, "BOOL DoMoveFile(", "BOOL DoDeleteFile(")
+        self.assertLess(move.index("MoveFileW("), move.index("if (script->MoveBatchSession)"))
+        scoped = section(move, "if (script->MoveBatchSession)", "if (!dir && !invalidName")
+        self.assertIn("err == ERROR_ACCESS_DENIED && op->SelectedMoveIndex >= 0", scoped)
+        self.assertIn("ProbeLocalElevationAccess(script->MoveBatchTargetDirectory,", scoped)
+        self.assertIn("dir ? FILE_ADD_SUBDIRECTORY : FILE_ADD_FILE", scoped)
+        self.assertIn("index < script->MoveBatchRequests.size()", scoped)
+        self.assertIn("*script->MoveBatchRequests[index]", scoped)
+        self.assertIn("return success;", scoped)
+        self.assertIn("goto NORMAL_ERROR;", scoped)
+        for fallback in ("TryTransferWithBroker(", "TryOverwriteDeniedSource(", "DoCopyFile(", "DeleteFileW("):
+            self.assertNotIn(fallback, scoped)
+
+        execute = section(worker, "static bool ExecuteWorkerTransfer(", "static bool TryTransferWithBroker(")
+        attached = section(execute, "if (moving && script.MoveBatchSession)", "const bool merge =")
+        self.assertIn("planned = script.MoveBatchSession.get();", attached)
+        self.assertIn("!planned->IsOpen() || !request.IsInJob(*planned)", attached)
+        self.assertIn("ERROR_FILE_INVALID : ERROR_BROKEN_PIPE", attached)
+        self.assertIn("return false;", attached)
+        self.assertIn("if (!planned && existing == jobs.end())", execute)
+        normal_error = section(move, "NORMAL_ERROR:\n", "if (dir)\n")
+        for choice in ("IDRETRY:", "IDB_SKIPALL:", "IDB_SKIP:", "IDCANCEL:"):
+            self.assertIn("case " + choice, normal_error)
+
+    def test_native_cut_is_consumed_only_after_start_for_the_same_clipboard(self):
+        paste = section(text("fileswn9.cpp"), "BOOL CFilesWindow::ClipboardPaste(", "BOOL CFilesWindow::ClipboardPasteToArcOrFS(")
+        capture = section(paste, "const bool stillCurrent =", "CloseClipboard();")
+        self.assertIn("GetClipboardSequenceNumber() == clipboardSequence && GetClipboardOwner() == clipboardOwner", capture)
+        self.assertIn("if (stillCurrent && (dropEffect & (DROPEFFECT_COPY | DROPEFFECT_MOVE)) == DROPEFFECT_MOVE)", capture)
+        self.assertIn("cutClipboardSequence = GetClipboardSequenceNumber();", capture)
+        self.assertIn("data->CutClipboardSequence = paste.CutSequence;", paste)
+        self.assertIn("data->CutClipboardOwner = paste.CutOwner;", paste)
+        self.assertNotIn("EmptyClipboard()", paste)
+
+        queued = section(text("fileswnb.cpp"), "case WM_USER_DROPCOPYMOVE:", "case WM_USER_DROPTOARCORFS:")
+        consume = section(queued, "const int outcome = DropCopyMove(", "DestroyCopyMoveData(")
+        self.assertIn("if (outcome == 1 && payload->CutClipboardSequence != 0 && OpenClipboard(HWindow))", consume)
+        self.assertIn("GetClipboardSequenceNumber() == payload->CutClipboardSequence", consume)
+        self.assertIn("GetClipboardOwner() == payload->CutClipboardOwner && EmptyClipboard()", consume)
+        self.assertLess(consume.index("EmptyClipboard()"), consume.index("CloseClipboard();"))
 
     def test_cancelled_elevation_stops_the_batch(self):
         transfer = section(text("worker.cpp"), "static bool ExecuteWorkerTransfer(", "static bool TryTransferWithBroker(")

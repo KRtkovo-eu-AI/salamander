@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Reuse the approved move batch after a denied native rename. | Keep Retry and Skip without launching an unrelated or overwrite request. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Route native root work through the selected batch member. | Keep each directory creation and its descendants in the matching approved scope. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reuse scoped target-parent identities for tree copies. | Continue a confirmed copy when a created directory denies host access. | | GPT-6 |
 // | 2026-12-08 | Match the progress-dialog start declaration. | Callers can pass the optional completion pointer and thread handle. | | Grok 4.7 |
@@ -7337,6 +7338,8 @@ static bool ExecuteWorkerTransfer(HWND progress, const COperation& op, COperatio
     auto existing = shareJob ? std::find_if(jobs.begin(), jobs.end(), [&](const auto& job) { return request.IsInJob(job); })
                              : jobs.end();
     auto* planned = script.CopySource && script.CopySource->Session ? script.CopySource->Session.get() : nullptr;
+    if (moving && script.MoveBatchSession)
+        planned = script.MoveBatchSession.get();
     if (planned && (!planned->IsOpen() || !request.IsInJob(*planned)))
     {
         error = planned->IsOpen() ? ERROR_FILE_INVALID : ERROR_BROKEN_PIPE;
@@ -10823,6 +10826,30 @@ BOOL DoMoveFile(COperation* op, HWND hProgressDlg, void* buffer,
                 if (invalidName)
                     err = ERROR_INVALID_NAME;
                 bool elevatedAttemptFailed = false;
+                if (script->MoveBatchSession)
+                {
+                    if (err == ERROR_ACCESS_DENIED && op->SelectedMoveIndex >= 0 &&
+                        !invalidName && !*novellRenamePatch && !dlgData.SkipAllMoveErrors &&
+                        ProbeLocalElevationAccess(script->MoveBatchTargetDirectory,
+                            dir ? FILE_ADD_SUBDIRECTORY : FILE_ADD_FILE, true) == ERROR_ACCESS_DENIED)
+                    {
+                        const auto index = static_cast<size_t>(op->SelectedMoveIndex);
+                        DWORD transferError = ERROR_FILE_INVALID;
+                        BOOL success = FALSE;
+                        if (index < script->MoveBatchRequests.size() &&
+                            ExecuteWorkerTransfer(hProgressDlg, *op, *script, totalDone, dlgData, success,
+                                                  *script->MoveBatchRequests[index], transferError, true))
+                            return success;
+                        if (transferError)
+                        {
+                            elevatedAttemptFailed = true;
+                            err = transferError;
+                        }
+                    }
+                    // A planned move is one existing object into an absent
+                    // destination. A later collision stays in Retry / Skip.
+                    goto NORMAL_ERROR;
+                }
                 if (!dir && !invalidName && !*novellRenamePatch && !dlgData.SkipAllMoveErrors &&
                     (err == ERROR_ACCESS_DENIED ||
                      ((err == ERROR_FILE_EXISTS || err == ERROR_ALREADY_EXISTS) && op->TargetNameWValid && op->SourceNameWValid &&

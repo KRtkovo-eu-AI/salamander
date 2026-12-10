@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Version the exact same-volume move manifest. | Match peers that verify the same selected move pairs. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Version the single-root tree job capability. | Use matching peers for every tree manifest size. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Version the selected-tree batch frames. | Pair only peers that understand the same approved-root selection. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Version scoped tree-target identity replies. | Require compatible authenticated host and broker peers. | | GPT-6 |
@@ -51,7 +52,7 @@
 
 // Host, broker and probe embed these markers so a mismatched or wrong-role
 // executable is rejected before any privileged request is accepted.
-#define SAM_UAC_PROTOCOL_VERSION 56
+#define SAM_UAC_PROTOCOL_VERSION 57
 #define SAM_UAC_PROTOCOL_RESOURCE 63001
 #define SAM_UAC_IMAGE_HOST 1
 #define SAM_UAC_IMAGE_BROKER 2

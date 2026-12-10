@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Verify worker reuse of an approved move session. | A disconnected move batch must never start another transfer or consent prompt. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-11-13 | Model transfer-prompt UI errors. | Preserve the cancellation fixture against the extended internal prompt contract. | #731 | GPT-6 |
 // | 2026-11-12 | Exercise cancellation and collision in the worker controller. | Check job and receipt lifetime. | #731 | GPT-6 (Codex) |
 #define WIN32_LEAN_AND_MEAN
@@ -22,7 +23,8 @@ struct TransferJobSession {
     void Close() { open = false; }
 };
 struct PreparedTransfer {
-    bool IsMove() const { return false; }
+    bool moving = false;
+    bool IsMove() const { return moving; }
     bool IsOverwrite() const { return false; }
     bool IsTree() const { return false; }
     bool IsDirectoryCopyEntry() const { return false; }
@@ -53,6 +55,7 @@ struct COperations {
     int Count = 1, CopyMoveConflictMode = 0;
     bool OverwriteOlder = false, CopySecurity = false, CopyAttrs = false;
     CopySourceContext* CopySource = nullptr;
+    std::unique_ptr<Uac::TransferJobSession> MoveBatchSession;
     CQuadWord TotalSize{};
     void AddBytesToTFSandSetProgressSize(CQuadWord, CQuadWord) {}
 };
@@ -74,16 +77,26 @@ constexpr WPARAM WORKER_DIALOG_UAC_TRANSFER = 1, WORKER_DIALOG_UAC_DISK_RECOVERY
 std::wstring SalPathRemoveExtendedPrefixW(const wchar_t* value) { return value; }
 std::string SalWideToMultiBytePath(const wchar_t*, UINT) { return "item"; }
 void NotifyNativeBrokerActivity(HWND, bool) {}
-LRESULT TestMessage(HWND, UINT, WPARAM, LPARAM) { return 0; }
+static unsigned transferPrompts = 0;
+LRESULT TestMessage(HWND, UINT message, WPARAM parameter, LPARAM)
+{
+    if (message == WM_USER_DIALOG && parameter == WORKER_DIALOG_UAC_TRANSFER)
+        ++transferPrompts;
+    return 0;
+}
 #undef SendMessage
 #define SendMessage TestMessage
 int CaclProg(CQuadWord, CQuadWord) { return 0; }
 void SetProgress(HWND, int, int, CProgressDlgData&) {}
 static bool signalCancel = false;
 static DWORD forcedError = ERROR_FILE_EXISTS;
+static unsigned dispatches = 0;
+static const Uac::TransferJobSession* dispatchedSession = nullptr;
 static Uac::Result ExecuteWithNativeTransferProgress(Uac::PreparedTransfer&, HWND, HANDLE event,
-    Uac::TransferJobSession*, const COperation&, COperations&, CProgressDlgData&, CQuadWord&)
+    Uac::TransferJobSession* session, const COperation&, COperations&, CProgressDlgData&, CQuadWord&)
 {
+    ++dispatches;
+    dispatchedSession = session;
     if (signalCancel) SetEvent(event);
     return {forcedError, false};
 }
@@ -115,5 +128,39 @@ int main()
             if (!correct) ++failed;
             CloseHandle(cancel); CloseHandle(ready);
         }
+    {
+        HANDLE ready = CreateEventW(nullptr, TRUE, TRUE, nullptr);
+        HANDLE cancel = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        BOOL flag = FALSE, success = FALSE;
+        COperation op;
+        COperations script;
+        CProgressDlgData data;
+        data.WorkerNotSuspended = ready;
+        data.CancelWorkerEvent = cancel;
+        data.CancelWorker = &flag;
+        script.MoveBatchSession = std::make_unique<Uac::TransferJobSession>();
+        Uac::PreparedTransfer request;
+        request.moving = true;
+        CQuadWord total{};
+        DWORD error = ERROR_SUCCESS;
+        signalCancel = false;
+        forcedError = ERROR_SUCCESS;
+        transferPrompts = dispatches = 0;
+
+        const bool handled = ExecuteWorkerTransfer(nullptr, op, script, total, data, success, request, error, true);
+        const bool reused = handled && success && !error && !transferPrompts && dispatches == 1 &&
+                            dispatchedSession == script.MoveBatchSession.get() && data.TransferJobs.empty();
+        std::printf("approved move inherits its attached session: %s\n", reused ? "PASS" : "FAIL");
+        if (!reused) ++failed;
+
+        script.MoveBatchSession->Close();
+        const bool retried = ExecuteWorkerTransfer(nullptr, op, script, total, data, success, request, error, true);
+        const bool stopped = !retried && !success && error == ERROR_BROKEN_PIPE &&
+                             !transferPrompts && dispatches == 1 && data.TransferJobs.empty();
+        std::printf("closed move session cannot request consent or dispatch again: %s\n", stopped ? "PASS" : "FAIL");
+        if (!stopped) ++failed;
+        CloseHandle(cancel);
+        CloseHandle(ready);
+    }
     return failed ? 1 : 0;
 }

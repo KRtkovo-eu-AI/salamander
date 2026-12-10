@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Carry the pending cut clipboard identity with the disk move. | Retain the cut when planning or consent does not start the worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-09 | Declare the guarded OLE drag entry. | A combase fault during DoDragDrop must not leave the host without a safe call. |  | Grok 4.7 |
 // | 2026-11-10 | Retain staged clipboard files through async paste work. | Clipboard replacement must not delete temp sources before file operations finish. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
 
@@ -237,6 +238,8 @@ class CCopyMoveData : public TIndirectArray<CCopyMoveRecord>
 {
 public:
     IDataObject* ClipboardLease; // protects temporary clipboard sources through queued copy work
+    DWORD CutClipboardSequence = 0;
+    HWND CutClipboardOwner = NULL;
     BOOL MakeCopyOfName; // TRUE if it should attempt "Copy of..." when the target already exists
 
 public:

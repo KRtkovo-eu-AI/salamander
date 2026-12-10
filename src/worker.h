@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Keep exact approved move entries with the native worker. | Give each denied direct move a request in the same authenticated session. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Share copy-tree preparation and session ownership. | Give F5 and native disk drops the same exact scope and planner state. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Keep the approved copy roots with the native worker plan. | Select the same reviewed root in the planner and during execution. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Retain verified target-tree planning evidence. | Distinguish an existing merge root from a proven absent target. | | GPT-6 |
@@ -460,6 +461,7 @@ struct COperation
     COperationCode Opcode;
     CQuadWord Size;
     CQuadWord FileSize; // file size, valid only for ocCopyFile and ocMoveFile
+    int SelectedMoveIndex = -1;
     char *SourceName,
         *TargetName;
     std::wstring SourceNameW;
@@ -576,6 +578,10 @@ public:
         bool ElevationDeclined = false;
     };
     std::optional<CopySourcePlan> CopySource;
+    DWORD StartSelectedMoveBatch(HWND owner, const char* targetDirectory, int selectedCount);
+    std::wstring MoveBatchTargetDirectory;
+    std::unique_ptr<Uac::TransferJobSession> MoveBatchSession;
+    std::vector<std::unique_ptr<Uac::PreparedTransfer>> MoveBatchRequests;
     bool TransferFromProtectedListing = false;
     // Keep each listing-derived identity, or its preparation error, with the
     // script item so an unidentifiable row cannot authorize another object.
