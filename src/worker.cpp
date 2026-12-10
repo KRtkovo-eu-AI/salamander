@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Skip the denied local create once a folder copy is approved. | Each file was paying for an access check the broker was going to repeat. | | Grok 4.7 |
 // | 2026-12-10 | Prefix the selection-merge target with the worker helper. | The panel-only prefix helper is not visible in this file. | | Grok 4.7 |
 // | 2026-12-10 | Open one merge consent for a multi-folder copy. | Each selected folder was starting its own UAC dialog. | | Grok 4.7 |
 // | 2026-12-10 | Create protected directories outside a single tree session. | A folder or a mixed selection never reached the broker and stopped with access denied. | | Grok 4.7 |
@@ -7291,6 +7292,16 @@ struct CreateOnlySourceReceipt
     ULONGLONG opening = 0;
 };
 
+static bool HasOpenTransferJob(const COperations& script, const CProgressDlgData& data)
+{
+    if (script.CopySource && script.CopySource->Session && script.CopySource->Session->IsOpen())
+        return true;
+    for (const auto& job : data.TransferJobs)
+        if (job.IsOpen())
+            return true;
+    return false;
+}
+
 // One existing destination covers every selected child. A missing target keeps
 // the per-item broker; a refusal must not ask again for the next folder.
 static void PrepareSelectionTransfer(COperations& script, CProgressDlgData& dlgData)
@@ -8828,6 +8839,26 @@ COPY_AGAIN:
 #endif
                     if (op->TargetNameWValid)
                     {
+                        // The approved folder copy already knows this new file cannot
+                        // be created locally. Do not pay for that denial on every file.
+                        if ((op->OpFlags & OPFL_UAC_TREE_ENTRY) && HasOpenTransferJob(*script, dlgData))
+                        {
+                            const DWORD existing = GetFileAttributesW(op->TargetNameW.c_str());
+                            if (existing == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND)
+                            {
+                                BOOL success = FALSE;
+                                if (TryTransferWithBroker(hProgressDlg, *op, *script, totalDone, dlgData, success, transferError, &in, true, &createOnlyReceipt))
+                                {
+                                    if (in != INVALID_HANDLE_VALUE)
+                                        HANDLES(CloseHandle(in));
+                                    if (success && isMove && skip)
+                                        *skip = TRUE;
+                                    return success;
+                                }
+                                if (transferError)
+                                    goto CREATE_ERROR;
+                            }
+                        }
                         // Both branches register out once in HANDLES_ADD_EX below.
                         out = NOHANDLES(CreateFileW(op->TargetNameW.c_str(), GENERIC_WRITE | (script->CopyAttrs ? GENERIC_READ : 0), 0, NULL, CREATE_NEW, fileAttrs, NULL));
                         if (script->CopyAttrs && out == INVALID_HANDLE_VALUE)
@@ -11680,7 +11711,13 @@ BOOL DoCreateDir(HWND hProgressDlg, char* name, DWORD attr,
         const bool reviewedSource = (op.OpFlags & OPFL_UAC_TRANSFER_LISTED) &&
                                     script->CopySource && script->CopySource->Session;
         DWORD err = ERROR_ACCESS_DENIED;
-        if (!invalidName && !reviewedSource && !plannedRoot && WorkerCreateDirectory(name, &err, exactName))
+        bool skipLocalCreate = false;
+        if (!invalidName && (op.OpFlags & OPFL_UAC_TREE_ENTRY) && HasOpenTransferJob(*script, dlgData))
+        {
+            const DWORD existing = GetFileAttributesW(nameCrDirW.c_str());
+            skipLocalCreate = existing == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND;
+        }
+        if (!invalidName && !reviewedSource && !plannedRoot && !skipLocalCreate && WorkerCreateDirectory(name, &err, exactName))
         {
             script->AddBytesToSpeedMetersAndTFSandPS((DWORD)CREATE_DIR_SIZE.Value, TRUE, 0, NULL, MAX_OP_FILESIZE); // directory already created
 

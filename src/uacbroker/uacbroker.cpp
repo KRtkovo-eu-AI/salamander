@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Reuse one resolved parent across a protected folder copy. | Each file was scanning the install images and the protected directory again. | | Grok 4.7 |
 | 2026-12-10 | Pass the verified lock count as a bounded DWORD. | The broker build treats the copy-size conversion as an error. | | Grok 4.7 |
 | 2026-12-10 | End a confirmed file lock through the broker. | A process the user cannot open still has to release the file after visible consent. | | Grok 4.7 |
 | 2026-12-10 | Accept a listed parent for a directory copy. | Folder copies into a protected panel could not use the identity that already works for files. | | Grok 4.7 |
@@ -264,6 +265,14 @@ struct CloseHandleDeleter
 using Handle = std::unique_ptr<void, CloseHandleDeleter>;
 
 Handle Adopt(HANDLE h) { return Handle(h != INVALID_HANDLE_VALUE ? h : nullptr); }
+
+Handle DuplicateBrokerHandle(HANDLE source)
+{
+    HANDLE copy = nullptr;
+    if (!source || !DuplicateHandle(GetCurrentProcess(), source, GetCurrentProcess(), &copy, 0, FALSE, DUPLICATE_SAME_ACCESS))
+        return {};
+    return Adopt(copy);
+}
 
 constexpr std::wstring_view pipePrefix = LR"(\\.\pipe\OpenSamandarin-UAC-)";
 constexpr size_t guidLength = 38;
@@ -544,6 +553,22 @@ bool ProtectedObject(HANDLE handle, bool directory)
     return marker[0] == protocolVersion && marker[1] == expectedRole;
 }
 
+struct CachedInstallPin
+{
+    std::wstring image;
+    std::wstring path;
+    HANDLE root = nullptr;
+    HANDLE directory = nullptr;
+    std::vector<HANDLE> ancestors;
+    ~CachedInstallPin()
+    {
+        if (root) CloseHandle(root);
+        if (directory) CloseHandle(directory);
+        for (const HANDLE handle : ancestors)
+            if (handle) CloseHandle(handle);
+    }
+};
+
 // Pin this copy's directory and images. A fixed local drive, the image name
 // and the protocol resource identify it. The directory does not have to be
 // owned by an administrator; Windows consent still names the broker.
@@ -611,6 +636,27 @@ public:
         if (_wcsicmp(leaf.c_str(), appImage) && _wcsicmp(leaf.c_str(), brokerImage) &&
             _wcsicmp(leaf.c_str(), probeImage))
             return false;
+        static thread_local CachedInstallPin cached;
+        if (cached.image == image && cached.root)
+        {
+            path = cached.path;
+            root = DuplicateBrokerHandle(cached.root);
+            if (cached.directory)
+                directory = DuplicateBrokerHandle(cached.directory);
+            bool copied = root != nullptr && (separator == 2 || directory);
+            for (const HANDLE handle : cached.ancestors)
+            {
+                auto ancestor = DuplicateBrokerHandle(handle);
+                copied = copied && ancestor != nullptr;
+                if (ancestor)
+                    ancestors.emplace_back(std::move(ancestor));
+            }
+            if (copied)
+                return true;
+            root.reset();
+            directory.reset();
+            ancestors.clear();
+        }
         root = OpenDirectory(image.substr(0, 3), true);
         if (!root)
             return false;
@@ -634,12 +680,33 @@ public:
                 ancestors.emplace_back(std::move(pinned));
             component = end + 1;
         }
-        return directory != nullptr;
+        if (!directory)
+            return false;
+        if (cached.root) CloseHandle(cached.root);
+        if (cached.directory) CloseHandle(cached.directory);
+        for (const HANDLE handle : cached.ancestors)
+            if (handle) CloseHandle(handle);
+        cached.ancestors.clear();
+        cached.image = image;
+        cached.path = path;
+        cached.root = DuplicateBrokerHandle(root.get()).release();
+        cached.directory = DuplicateBrokerHandle(directory.get()).release();
+        for (const auto& ancestor : ancestors)
+        {
+            auto copy = DuplicateBrokerHandle(ancestor.get());
+            if (copy)
+                cached.ancestors.push_back(copy.release());
+        }
+        return true;
     }
 
-    Handle OpenImage(const wchar_t* image) const
+    Handle OpenImage(const wchar_t* image, bool readContents = true) const
     {
-        auto file = Adopt(CreateFileW(ImagePath(image).c_str(), FILE_READ_DATA | FILE_READ_ATTRIBUTES | READ_CONTROL,
+        // Reading the executable bytes makes a scanner examine it. A reused
+        // copy only needs to prove the same file is still a normal image.
+        const ACCESS_MASK access = readContents ? FILE_READ_DATA | FILE_READ_ATTRIBUTES | READ_CONTROL
+                                                : FILE_READ_ATTRIBUTES | READ_CONTROL;
+        auto file = Adopt(CreateFileW(ImagePath(image).c_str(), access,
                                       FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                                       FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
         FILE_ATTRIBUTE_TAG_INFO attrs{};
@@ -2315,6 +2382,8 @@ DWORD WriteZipUpdate(const InstallLocation& install, HANDLE root, std::wstring_v
 struct TreeCopyPins
 {
     Handle source, target;
+    Handle cachedSource, cachedTarget;
+    UacDirectoryLeaf::ParentIdentity cachedSourceId{}, cachedTargetId{};
 };
 
 // Probe requests carry only source/target names and caller-verified identities.
@@ -3945,7 +4014,26 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
         (zipUpdate && !UacZipUpdate::Detail::IsZipLeaf(leaf)) ||
         volume.find(L'\0') != std::wstring_view::npos)
         return ERROR_INVALID_DATA;
-    const auto root = OpenVolumeRoot(volume, list && relative.empty() ? FILE_LIST_DIRECTORY : 0);
+    Handle root;
+    Handle parent;
+    UacDirectoryLeaf::ParentIdentity actual;
+    bool reusedSourceParent = false;
+    if (inTreeCopy && treePins && !list && !zipUpdate && treePins->cachedSource &&
+        treePins->cachedSourceId.file.VolumeSerialNumber == header.serial &&
+        std::memcmp(treePins->cachedSourceId.file.FileId.Identifier, header.parentId.Identifier,
+                    sizeof(header.parentId.Identifier)) == 0 &&
+        UacDirectoryLeaf::Equal(treePins->cachedSourceId.volume, volume))
+    {
+        parent = DuplicateBrokerHandle(treePins->cachedSource.get());
+        if (parent)
+        {
+            actual = treePins->cachedSourceId;
+            reusedSourceParent = true;
+            result = ERROR_SUCCESS;
+        }
+    }
+    if (!reusedSourceParent)
+        root = OpenVolumeRoot(volume, list && relative.empty() ? FILE_LIST_DIRECTORY : 0);
     if (zipUpdate)
     {
         Uac::ArchiveRevision revision;
@@ -3962,21 +4050,19 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
         return WriteZipUpdate(install, root.get(), relative, leaf, expected, revision, header.copySize, pipe, deadline,
                               result, archive, archiveRevision);
     }
-    if (!root)
+    if (!reusedSourceParent && !root)
     {
         result = ERROR_NOT_SUPPORTED;
         return ERROR_SUCCESS;
     }
-    Handle parent;
-    UacDirectoryLeaf::ParentIdentity actual;
-    if (list && !relative.empty())
+    if (!reusedSourceParent && list && !relative.empty())
     {
         HANDLE raw = nullptr;
         result = UacDirectoryLeaf::OpenParentBelowRoot(root.get(), relative, raw, actual, FILE_LIST_DIRECTORY,
             listingScope != Operation::Inventory && !selection && !IsComparisonScope(listingScope));
         parent = Adopt(raw);
     }
-    else
+    else if (!reusedSourceParent)
         result = OpenRequestParent(root.get(), relative, parent, actual, 0,
                                    FILE_SHARE_READ | FILE_SHARE_WRITE |
                                        (moveDirectory || copyDirectory || openTree || inTreeCopy ? 0 : FILE_SHARE_DELETE),
@@ -3988,6 +4074,15 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
     expected.file.VolumeSerialNumber = header.serial;
     expected.file.FileId = header.parentId;
     expected.volume.assign(volume);
+    if (!result && inTreeCopy && treePins && parent && UacDirectoryLeaf::SameParent(actual, expected))
+    {
+        auto pinned = DuplicateBrokerHandle(parent.get());
+        if (pinned)
+        {
+            treePins->cachedSource = std::move(pinned);
+            treePins->cachedSourceId = actual;
+        }
+    }
     if (!LiveInSession(host, hostPid) || GetTickCount64() >= deadline)
         return ERROR_OPERATION_ABORTED;
     const FILE_ID_INFO sourceIdentity{header.serial, header.sourceId};
@@ -4019,17 +4114,34 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
         }
         const bool inspectMoveTarget = Uac::InspectsMoveTarget(header.operation);
         Handle targetRoot;
-        if (inspectMoveTarget && targetRelative.empty())
-            targetRoot = OpenVolumeRoot(targetVolume, READ_CONTROL);
-        if (!targetRoot)
-            targetRoot = OpenVolumeRoot(targetVolume);
-        if (!targetRoot)
-        {
-            result = ERROR_NOT_SUPPORTED;
-            return ERROR_SUCCESS;
-        }
         Handle targetParent;
         UacDirectoryLeaf::ParentIdentity targetIdentity;
+        bool reusedTargetParent = false;
+        if (inTreeCopy && !tree && treePins && treePins->cachedTarget &&
+            treePins->cachedTargetId.file.VolumeSerialNumber == header.targetSerial &&
+            std::memcmp(treePins->cachedTargetId.file.FileId.Identifier, header.targetParentId.Identifier,
+                        sizeof(header.targetParentId.Identifier)) == 0 &&
+            UacDirectoryLeaf::Equal(treePins->cachedTargetId.volume, targetVolume))
+        {
+            targetParent = DuplicateBrokerHandle(treePins->cachedTarget.get());
+            if (targetParent)
+            {
+                targetIdentity = treePins->cachedTargetId;
+                reusedTargetParent = true;
+            }
+        }
+        if (!reusedTargetParent)
+        {
+            if (inspectMoveTarget && targetRelative.empty())
+                targetRoot = OpenVolumeRoot(targetVolume, READ_CONTROL);
+            if (!targetRoot)
+                targetRoot = OpenVolumeRoot(targetVolume);
+            if (!targetRoot)
+            {
+                result = ERROR_NOT_SUPPORTED;
+                return ERROR_SUCCESS;
+            }
+        }
         if (tree)
         {
             std::vector<Handle> pinned;
@@ -4066,11 +4178,23 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
         constexpr ULONG pinnedSharing = FILE_SHARE_READ | FILE_SHARE_WRITE;
         const ULONG sharing = suffix.empty() && !moveDirectory && !copyDirectory && !openTree && !inTreeCopy
             ? pinnedSharing | FILE_SHARE_DELETE : pinnedSharing;
-        result = OpenRequestParent(targetRoot.get(), targetRelative, targetParent, targetIdentity,
-                                   inspectMoveTarget ? READ_CONTROL : 0, sharing);
-        if (result == ERROR_ACCESS_DENIED && inspectMoveTarget && !targetRelative.empty())
-            result = OpenRequestParent(targetRoot.get(), targetRelative, targetParent, targetIdentity, 0, sharing);
-        if (!result && inTreeCopy && !creatingRoot)
+        if (!reusedTargetParent)
+        {
+            result = OpenRequestParent(targetRoot.get(), targetRelative, targetParent, targetIdentity,
+                                       inspectMoveTarget ? READ_CONTROL : 0, sharing);
+            if (result == ERROR_ACCESS_DENIED && inspectMoveTarget && !targetRelative.empty())
+                result = OpenRequestParent(targetRoot.get(), targetRelative, targetParent, targetIdentity, 0, sharing);
+            if (!result && inTreeCopy && treePins && targetParent && UacDirectoryLeaf::SameParent(targetIdentity, expectedTarget))
+            {
+                auto pinned = DuplicateBrokerHandle(targetParent.get());
+                if (pinned)
+                {
+                    treePins->cachedTarget = std::move(pinned);
+                    treePins->cachedTargetId = targetIdentity;
+                }
+            }
+        }
+        if (!result && inTreeCopy && !creatingRoot && !reusedTargetParent)
         {
             result = VerifyTreeParent(treePins->source.get(), jobScope->sourcePath, std::wstring(volume) + std::wstring(relative), expected);
             if (!result)
@@ -5890,13 +6014,22 @@ bool ProtectedRecycleSource::Prepare(const std::wstring& path, const MoveFileIde
     return true;
 }
 
+struct MkdirParentCache
+{
+    std::wstring key;
+    std::wstring volume;
+    std::wstring relative;
+    ULONGLONG serial = 0;
+    FILE_ID_128 id{};
+};
+
+static thread_local MkdirParentCache mkdirParentCache;
+
 bool PreparedLeaf::PrepareTarget(const std::wstring& path, Operation requested, const std::wstring& renameTo,
                                  const MetadataChange* change)
 {
     // An ordinary or portable copy must never offer elevation through the broker.
-    InstallLocation install;
-    if (parent || identityFromListing || !install.Open() || !install.MatchesProcess(GetCurrentProcess(), appImage) ||
-        !install.OpenImage(appImage) || !install.OpenImage(brokerImage))
+    if (parent || identityFromListing)
         return false;
 
     std::wstring_view input(path);
@@ -5911,6 +6044,40 @@ bool PreparedLeaf::PrepareTarget(const std::wstring& path, Operation requested, 
     const bool rename = IsRename(requested);
     if (!UacDirectoryLeaf::IsComponent(finalName) ||
         (rename && !UacRenameLeaf::ValidRenameNames(finalName, renameTo)))
+        return false;
+    const std::wstring parentKey(input.substr(0, split == 2 ? 3 : split));
+    if (requested == Operation::Mkdir && mkdirParentCache.key == parentKey && !mkdirParentCache.volume.empty())
+    {
+        // One denied or matching parent covers every later file in that directory.
+        // A full scan of a protected folder must not run once per file.
+        const std::wstring probe = std::wstring(LR"(\\?\)") + parentKey;
+        const HANDLE probed = CreateFileW(probe.c_str(), FILE_READ_ATTRIBUTES,
+                                          FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                          OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        bool sameParent = !probed && GetLastError() == ERROR_ACCESS_DENIED;
+        if (probed)
+        {
+            FILE_ID_INFO actual{};
+            sameParent = GetFileInformationByHandleEx(probed, FileIdInfo, &actual, sizeof(actual)) &&
+                         actual.VolumeSerialNumber == mkdirParentCache.serial &&
+                         std::memcmp(actual.FileId.Identifier, mkdirParentCache.id.Identifier, sizeof(actual.FileId.Identifier)) == 0;
+            CloseHandle(probed);
+        }
+        if (sameParent)
+        {
+            volume = mkdirParentCache.volume;
+            relative = mkdirParentCache.relative;
+            leaf.assign(finalName);
+            serial = mkdirParentCache.serial;
+            std::memcpy(fileId, mkdirParentCache.id.Identifier, sizeof(fileId));
+            identityFromListing = true;
+            operation = requested;
+            return true;
+        }
+    }
+    InstallLocation install;
+    if (!install.Open() || !install.MatchesProcess(GetCurrentProcess(), appImage) ||
+        !install.OpenImage(appImage, false) || !install.OpenImage(brokerImage, false))
         return false;
     const std::wstring drive(input.substr(0, 3));
     wchar_t guid[volumeLength + 2]{};
@@ -6071,6 +6238,14 @@ bool PreparedLeaf::PrepareTarget(const std::wstring& path, Operation requested, 
     operation = requested;
     if (change)
         metadata = *change;
+    if (requested == Operation::Mkdir)
+    {
+        mkdirParentCache.key = parentKey;
+        mkdirParentCache.volume = volume;
+        mkdirParentCache.relative = relative;
+        mkdirParentCache.serial = serial;
+        std::memcpy(mkdirParentCache.id.Identifier, fileId, sizeof(fileId));
+    }
     return true;
 }
 
@@ -7628,7 +7803,8 @@ Result PreparedTransfer::Execute(HWND owner, HANDLE cancel, TransferJobSession* 
     BrokerActivityScope activity(owner, notify);
     if (job && IsInJob(*job))
     {
-        activity.Start();
+        // The consent already showed the shield. Toggling it for every file
+        // waits on the progress window and makes a folder copy look stalled.
         auto reply = RepeatTransferJob(job->pipe, header, payload, targetRevision, sizeof(revision), nullptr,
                                        cancel, progress, progressContext);
         if (job->NeedsTreeRoot() && !reply.error && !reply.unknown)
