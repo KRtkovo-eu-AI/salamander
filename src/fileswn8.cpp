@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Plan one protected F5 session for selected files and directories. | Keep mixed selections in the exact verified destination scope. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reconcile protected folder preview with the 0.18 branch. | Keep the exact selection and include ordinary directory attribute combinations. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Share one copy consent across a multi-folder selection. | Each selected folder was opening its own UAC dialog. | | Grok 4.7 |
 // | 2026-12-10 | Show the copy shield for folders and mixed selections. | A protected destination was offering UAC only when every selected item was a file. | | Grok 4.7 |
@@ -424,6 +425,7 @@ struct SelectedCopyTree
 {
     std::wstring source;
     std::unique_ptr<Uac::PreparedLeaf> listed;
+    bool isDirectory;
 };
 
 struct PreparedCopyTreeBatch
@@ -443,6 +445,7 @@ struct TransferElevationPreview
     bool canDeferDirectory = false;
     bool moveDirectories = false;
     bool moveFilesWithDirectories = false;
+    bool copyFilesWithDirectories = false;
     bool moveTreeCandidates = false;
     bool copyDirectoryTree = false;
     const Uac::ListedTransferTarget* listedTarget = nullptr;
@@ -517,7 +520,8 @@ struct TransferElevationPreview
             return true;
         }
         if (access != ERROR_ACCESS_DENIED &&
-            (!preview.moveFilesWithDirectories || ProbeLocalElevationAccess(directory, FILE_ADD_FILE, true) != ERROR_ACCESS_DENIED))
+            (!(preview.moveFilesWithDirectories || preview.copyFilesWithDirectories) ||
+             ProbeLocalElevationAccess(directory, FILE_ADD_FILE, true) != ERROR_ACCESS_DENIED))
             return false;
         // An edited destination cannot reuse the original panel identity.
         // Never dereference a saved panel/session after a modal tab change.
@@ -570,7 +574,7 @@ struct TransferElevationPreview
                 auto request = std::make_unique<Uac::PreparedTransfer>();
                 COperations::CopyTreeRoot root;
                 if (!COperations::PrepareCopyTreeRoot(member.source, directory, member.listed.get(),
-                                                      targetListing, listedTarget, root, *request))
+                                                      targetListing, listedTarget, root, *request, member.isDirectory))
                     break;
                 recursive |= request->IsTreeMerge() || !request->IsSameVolume();
                 batch.roots.push_back(std::move(root));
@@ -1382,25 +1386,29 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                     (count > 0 || (f && (f->Attr & FILE_ATTRIBUTE_DIRECTORY)));
                 if ((selectedMoveTrees ||
                      (watchDiskTarget && !copyToSelectedDirs && !IsBranchView() && !target->IsBranchView() &&
-                      (!ProtectedListing || protectedTransferSource) && type == atCopy && count > 1 && files == 0)) &&
+                      (!ProtectedListing || protectedTransferSource) && type == atCopy && count > 1 && !filesOnly)) &&
                     !criteria.IsDirty() && conflictMode == CMCM_CURRENT && operationSchedulingOverride == COSO_DEFAULT)
                 {
                     const int treeCount = count > 0 ? count : 1;
                     for (int i = 0; i < treeCount; ++i)
                     {
-                        const auto& item = count > 0 ? Dirs->At(indexes[i]) : *f;
-                        if (!Uac::IsNativeCopyDirectory(item.Attr))
+                        const int index = count > 0 ? indexes[i] : -1;
+                        const auto& item = index < 0 ? *f : index < Dirs->Count ?
+                            Dirs->At(index) : Files->At(index - Dirs->Count);
+                        const bool isDirectory = (item.Attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
+                        if (!(isDirectory ? Uac::IsNativeCopyDirectory(item.Attr) : Uac::IsNativePlainCopyFile(item.Attr)))
                             break;
-                        SelectedCopyTree selected{SalPathRemoveExtendedPrefixW(GetItemFullPathW(item).c_str()), {}};
+                        SelectedCopyTree selected{SalPathRemoveExtendedPrefixW(GetItemFullPathW(item).c_str()), {}, isDirectory};
                         if (selected.source.empty() || (selectedMoveTrees &&
                             ProbeLocalElevationAccess(selected.source, FILE_LIST_DIRECTORY, true) != ERROR_SUCCESS))
                             break;
                         if (protectedTransferSource)
                         {
                             selected.listed = std::make_unique<Uac::PreparedLeaf>();
+                            const auto operation = isDirectory ? Uac::Operation::CopyDirectoryEntry : Uac::Operation::Copy;
                             if (!ProtectedListing->IsOpen() ||
                                 ProtectedListing->PrepareTransferSource(selected.source, item.Attr,
-                                    Uac::Operation::CopyDirectoryEntry, *selected.listed) != ERROR_SUCCESS)
+                                    operation, *selected.listed) != ERROR_SUCCESS)
                                 break;
                         }
                         selectedCopyTrees.push_back(std::move(selected));
@@ -1409,6 +1417,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                     {
                         preview.selectedTrees = &selectedCopyTrees;
                         preview.moveTreeCandidates = selectedMoveTrees;
+                        preview.copyFilesWithDirectories = type == atCopy && files != 0;
                     }
                     else
                         selectedCopyTrees.clear();

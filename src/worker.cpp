@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Select standalone file roots before native F5 copying. | Use the same approved batch for selected files and directories. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reconcile native copy with the 0.18 branch. | Keep scoped worker I/O and allow an exact independent directory create after local denial. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Skip the denied local create once a folder copy is approved. | Each file was paying for an access check the broker was going to repeat. | | Grok 4.7 |
 // | 2026-12-10 | Prefix the selection-merge target with the worker helper. | The panel-only prefix helper is not visible in this file. | | Grok 4.7 |
@@ -15585,7 +15586,8 @@ unsigned ThreadWorkerBody(void* parameter)
                 break;
 
             COperation* op = &script->At(i);
-            if (op->Opcode == ocCreateDir && (op->OpFlags & OPFL_UAC_TREE_ROOT) &&
+            if ((op->Opcode == ocCreateDir || op->Opcode == ocCopyFile) &&
+                (op->OpFlags & OPFL_UAC_TREE_ROOT) &&
                 script->CopySource && !script->CopySource->BatchRoots.empty())
             {
                 const DWORD status = script->CopySource->SelectRoot(

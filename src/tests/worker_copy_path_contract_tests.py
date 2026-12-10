@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-11 | Verify native worker selection for mixed F5. | Keep approved standalone files in the exact batch with folders. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Check verified file-lock holder constraints. | Keep the exact file and process identities through the locally denied release path. | https://github.com/KRtkovo-eu-AI/salamander/pull/980 | GPT-6.2 Sol |
 # | 2026-12-10 | Check merged scoped transfer and file-lock routing. | Preserve precise selection, native I/O, and stream storage while integrating upstream changes. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Check the UAC shields in the native drop menu. | Cover read-only effect preview and bitmap lifetime through menu teardown. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -121,7 +122,7 @@ class WorkerCopyPathContracts(unittest.TestCase):
         vanished = section(revalidate, "else if (GetLastError() == ERROR_FILE_NOT_FOUND", "if (!valid)")
         self.assertIn("conflictType = cmctNone;", vanished)
         self.assertIn("executionConflictType != cmctNone", worker)
-    def test_mixed_selection_limits_protected_retries_to_direct_jobs(self):
+    def test_standalone_protected_retries_use_the_native_transfer_flags(self):
         panel = section(text("fileswn8.cpp"), "script->AllowTransferBroker =", "script->AllowTreeTransfer =")
         self.assertNotIn("dirs == 0", panel)
         self.assertIn("!target->IsBranchView()", panel)
@@ -350,7 +351,7 @@ class WorkerCopyPathContracts(unittest.TestCase):
         self.assertIn("ReleaseFileLock = 63", operations)
         self.assertIn("CaptureCopyTreeTarget = 64", operations)
         self.assertIn("Result ReleaseFileLocks(", operations)
-        self.assertIn("#define SAM_UAC_PROTOCOL_VERSION 59", text("uacbroker/uacprotocol.h"))
+        self.assertIn("#define SAM_UAC_PROTOCOL_VERSION 60", text("uacbroker/uacprotocol.h"))
 
         broker = text("uacbroker/uacbroker.cpp")
         receive = section(broker, "if (header.operation == Operation::ReleaseFileLock)", "const bool overwriteProbe")
@@ -501,15 +502,22 @@ class WorkerCopyPathContracts(unittest.TestCase):
 
     def test_confirmed_selection_retains_the_batch_through_native_execution(self):
         controller = text("fileswn8.cpp")
-        self.assertIn("count > 1 && files == 0", controller)
+        self.assertIn("type == atCopy && count > 1 && !filesOnly", controller)
         self.assertIn("copyTreeBatch = std::move(preview.checkedBatch);", controller)
         self.assertIn("COperations::PrepareCopyTreeRoot(", controller)
         self.assertIn("script->StartCopyTreeSession(", controller)
 
         planner = text("fileswn6.cpp")
         self.assertIn("script->CopySource->SelectRoot(", planner)
+        root_plan = section(planner, "bool COperations::PrepareCopyTreeRoot(", "DWORD COperations::StartCopyTreeSession(")
+        self.assertIn("request.PrepareFilePlan(source, destination, listedSource, listedTarget)", root_plan)
+        file_script = section(planner, "BOOL CFilesWindow::BuildScriptFile(", "// Bind protected transfer sources")
+        self.assertLess(file_script.index("root.Source == source && root.Destination == destination"),
+                        file_script.index("op.OpFlags |= OPFL_UAC_TREE_ENTRY | OPFL_UAC_TREE_ROOT | OPFL_UAC_TRANSFER_ELIGIBLE;"))
+
         worker = text("worker.cpp")
-        self.assertIn("script->CopySource->SelectRoot(", worker)
+        dispatch = section(worker, "if ((op->Opcode == ocCreateDir || op->Opcode == ocCopyFile) &&", "case ocMoveFile:")
+        self.assertLess(dispatch.index("script->CopySource->SelectRoot("), dispatch.index("Error = !DoCopyFile("))
         prepare = section(worker, "bool CThinCopyWorker::EnsurePrepared()", "HANDLE CThinCopyWorker::Open(")
         self.assertIn("script.CopySource->Session->CaptureTreeTarget(", prepare)
         self.assertIn("treeTarget ? &*treeTarget : nullptr", prepare)
@@ -582,7 +590,8 @@ class WorkerCopyPathContracts(unittest.TestCase):
         self.assertIn("if (preview.moveDirectories && preview.checkedBatch.roots.empty())", controller)
         selection = section(controller, "const bool selectedMoveTrees =", "// F5 and F6 may freeze")
         self.assertIn("localTransfer && type == atMove && files == 0", selection)
-        self.assertIn("count > 0 ? Dirs->At(indexes[i]) : *f", selection)
+        self.assertIn("count > 0 ? indexes[i] : -1", selection)
+        self.assertIn("Dirs->At(index) : Files->At(index - Dirs->Count)", selection)
         self.assertIn("!criteria.IsDirty() && conflictMode == CMCM_CURRENT", selection)
         execution = section(controller, "const bool allowSelectedMoveBatch =", "if (res2 && copyToSelectedDirs)")
         self.assertIn("copyTreeBatch.roots.empty()", execution)

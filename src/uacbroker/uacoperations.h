@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Model exact file members of a selected copy batch. | Reuse the native file worker without granting access to siblings. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | gpt-6.2-sol |
 | 2026-12-10 | Reconcile selected transfer and file-lock operations. | Use distinct wire IDs while keeping each request in its own approved scope. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | gpt-6.2-sol |
 | 2026-12-10 | Release a file lock through the broker. | Ending the process that holds a protected file needs the same visible consent as the copy. | | Grok 4.7 |
 | 2026-12-10 | Admit ordinary directories that also carry archive or read-only bits. | A selected folder must be able to start one protected tree copy. | | Grok 4.7 |
@@ -209,7 +210,7 @@ static_assert(sizeof(FileLockHolder) % sizeof(wchar_t) == 0);
 
 // Wire operation IDs distinguish the approved capability; a read-only scope
 // must not be interpreted as permission for content reads or mutations.
-enum class Operation : DWORD { Mkdir = 1, Rename = 2, Metadata = 3, Delete = 4, List = 5, Copy = 6, Move = 7, CopyTree = 8, CopyIgnoreAds = 9, CopyCompressed = 10, RenameSymlink = 11, RenameDirectorySymlink = 12, RenameJunction = 13, DeleteSymlink = 14, DeleteDirectorySymlink = 15, DeleteJunction = 16, CopySecurity = 17, View = 18, ReadArchive = 19, WriteZipSelection = 20, WriteZipUpdate = 22, CopyOverwrite = 23, FindContent = 24, FindFile = 25, CopyEncrypted = 26, MoveAcrossVolume = 27, FinishCrossVolumeMove = 28, MoveCompressed = 29, CopyCompressedSecurity = 30, RenameDirectory = 31, DeleteDirectory = 32, Inventory = 33, CompareList = 34, CompareContent = 35, MoveDirectory = 36, CopyDirectoryEntry = 37, MergeCopyTree = 38, ListCopyTreeSource = 39, PlanCopyTree = 40, MoveOverwrite = 41, MoveAcrossVolumeOverwrite = 42, FileAllocation = 43, CopyOverwriteIgnoreAds = 44, ProbeOverwrite = 45, ProbeOverwriteIgnoreAds = 46, AbortOverwriteProbe = 47, ThinOpenSource = 49, ThinTargetCreate = 50, ThinTargetRetry = 51, ThinTargetProbe = 52, ThinDiscardTarget = 53, ThinTargetRelease = 54, ThinTargetOverwrite = 55, ThinTargetOverwriteScan = 56, FindList = 57, InventorySelection = 58, FindFlatList = 59, FindFlatContent = 60, ReadSelection = 61, ViewHandle = 62, ReleaseFileLock = 63, CaptureCopyTreeTarget = 64, BeginCopyTreeBatch = 65, SelectCopyTreeRoot = 66, BeginMoveBatch = 67, ReleaseCopyTreeRoot = 68 };
+enum class Operation : DWORD { Mkdir = 1, Rename = 2, Metadata = 3, Delete = 4, List = 5, Copy = 6, Move = 7, CopyTree = 8, CopyIgnoreAds = 9, CopyCompressed = 10, RenameSymlink = 11, RenameDirectorySymlink = 12, RenameJunction = 13, DeleteSymlink = 14, DeleteDirectorySymlink = 15, DeleteJunction = 16, CopySecurity = 17, View = 18, ReadArchive = 19, WriteZipSelection = 20, WriteZipUpdate = 22, CopyOverwrite = 23, FindContent = 24, FindFile = 25, CopyEncrypted = 26, MoveAcrossVolume = 27, FinishCrossVolumeMove = 28, MoveCompressed = 29, CopyCompressedSecurity = 30, RenameDirectory = 31, DeleteDirectory = 32, Inventory = 33, CompareList = 34, CompareContent = 35, MoveDirectory = 36, CopyDirectoryEntry = 37, MergeCopyTree = 38, ListCopyTreeSource = 39, PlanCopyTree = 40, MoveOverwrite = 41, MoveAcrossVolumeOverwrite = 42, FileAllocation = 43, CopyOverwriteIgnoreAds = 44, ProbeOverwrite = 45, ProbeOverwriteIgnoreAds = 46, AbortOverwriteProbe = 47, ThinOpenSource = 49, ThinTargetCreate = 50, ThinTargetRetry = 51, ThinTargetProbe = 52, ThinDiscardTarget = 53, ThinTargetRelease = 54, ThinTargetOverwrite = 55, ThinTargetOverwriteScan = 56, FindList = 57, InventorySelection = 58, FindFlatList = 59, FindFlatContent = 60, ReadSelection = 61, ViewHandle = 62, ReleaseFileLock = 63, CaptureCopyTreeTarget = 64, BeginCopyTreeBatch = 65, SelectCopyTreeRoot = 66, BeginMoveBatch = 67, ReleaseCopyTreeRoot = 68, PlanCopyFile = 69 };
 
 inline constexpr bool IsFlatFindScope(Operation operation)
 {
@@ -820,6 +821,7 @@ struct TransferJobScope
     std::wstring targetSuffix{};
     FILE_ID_128 createdTarget{};
     bool hasCreatedTarget = false;
+    FILE_ID_128 selectedSource{};
 
     static std::wstring CopyTreeRoot(std::wstring_view volume, std::wstring_view parent, std::wstring_view leaf)
     {
@@ -832,9 +834,16 @@ struct TransferJobScope
     }
 
     bool NeedsTreeRoot() const { return operation == Operation::PlanCopyTree; }
+    bool IsSelectedFile() const { return operation == Operation::PlanCopyFile; }
     bool IsTreeCopy() const
     {
-        return operation == Operation::CopyDirectoryEntry || operation == Operation::MergeCopyTree || NeedsTreeRoot();
+        return operation == Operation::CopyDirectoryEntry || operation == Operation::MergeCopyTree ||
+               NeedsTreeRoot() || IsSelectedFile();
+    }
+
+    bool MatchesSelectedSource(const BYTE (&id)[16]) const
+    {
+        return !IsSelectedFile() || std::memcmp(selectedSource.Identifier, id, sizeof(id)) == 0;
     }
 
     // Preserve the planned relative mapping when reusing one tree-copy authorization.
@@ -844,9 +853,9 @@ struct TransferJobScope
             (entry.operation != Operation::CopyDirectoryEntry && entry.operation != Operation::Copy &&
              entry.operation != Operation::CopyOverwrite))
             return false;
-        if (NeedsTreeRoot())
+        if (NeedsTreeRoot() || IsSelectedFile())
         {
-            return entry.operation == Operation::CopyDirectoryEntry &&
+            return entry.operation == (IsSelectedFile() ? Operation::Copy : Operation::CopyDirectoryEntry) &&
                    std::memcmp(source.id, entry.source.id, sizeof(source.id)) == 0 &&
                    std::memcmp(target.id, entry.target.id, sizeof(target.id)) == 0 &&
                    CopyTreeRoot({}, entry.sourcePath, leaf) == sourcePath &&
@@ -1011,6 +1020,8 @@ public:
     bool PrepareTreeMerge(const std::wstring& sourcePath, const std::wstring& targetPath,
                           const PreparedLeaf* listedSource = nullptr, const ListedTransferTarget* listedTarget = nullptr);
     bool PrepareTreePlan(const std::wstring& sourcePath, const std::wstring& targetPath,
+                         const PreparedLeaf* listedSource = nullptr, const ListedTransferTarget* listedTarget = nullptr);
+    bool PrepareFilePlan(const std::wstring& sourcePath, const std::wstring& targetPath,
                          const PreparedLeaf* listedSource = nullptr, const ListedTransferTarget* listedTarget = nullptr);
     bool AllowsTreeEntry(const PreparedTransfer& entry) const;
     Result Execute(HWND owner, HANDLE cancel = nullptr, TransferJobSession* job = nullptr,

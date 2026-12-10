@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Record mixed protected F5 repair and acceptance. | Verify one consent for selected files and directories and an unchanged source. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record post-merge regression and live validation. | Separate verified transfers, the mixed F5 defect, and upstream checks that remain static. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Reconcile the protected transfer branch with upstream 0.18. | Keep exact selected roots, trusted elevation and a compatible host and broker protocol. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Check the protected-transfer branch against current upstream 0.18. | Record the overlapping batch-copy implementations, protocol conflict and merge constraints. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -831,6 +832,21 @@ Výsledky jsou v `C:\Samandarin\builds\uac-post-merge-live-6bd14774` jako `matri
 - Plánovač v `src/fileswn8.cpp:1392` při přípravě stromové dávky vylučuje samostatné soubory. To vysvětluje chybějící společný plán u smíšeného F5. Pro jednu relaci je třeba zahrnout vybrané soubory i složky a použít jejich privilegovaná otevření ve stávajícím workeru. Příčina nedokončení po potvrzení dialogu Administrator zůstává neprokázaná.
 - Z kódu plyne, že tiché uložení starší přenosné konfigurace může při odepřeném vytvoření pomocného souboru požádat o elevaci. `showError` zde řídí zobrazení chyby a volání z ukončení používá `FALSE`. Možná oprava oddělí oprávnění vyžádat souhlas od zobrazení chyb a zachová tiché ukončení bez výzvy. Viz [configstorage.cpp](../src/configstorage.cpp#L1094) a [mainwnd3.cpp](../src/mainwnd3.cpp#L13611).
 - Selhání exportu vede v dialogu k pokusu smazat zvolený cílový soubor. Pokud běžný účet smí existující cíl smazat, může tím původní soubor zaniknout. Úklid má odstraňovat pouze dočasný výstup vytvořený aktuálním pokusem. Jde o statický nález. Viz [dialogs2.cpp](../src/dialogs2.cpp#L2644).
+
+### Smíšená dávka F5 — 11. prosince 2026
+
+F5 při výchozím nastavení připravuje dávku z vybraných běžných souborů i složek. Pro každý kořen přenese přesnou dvojici zdroj–cíl. Pomocník ověří identity rodičů a vybraného souboru a ponechá jednu autentizovanou relaci otevřenou po celou operaci. Samostatný soubor v této relaci zpřístupňuje jen potřebná otevření souboru a identitu cílového rodiče. Výpis podsložek se vztahuje pouze na schválené složky. Nativní worker přepíná ověřený kořen před jeho zpracováním a dál kopíruje přes `DoCopyFile`. Dialogy konfliktů, Retry, Skip, průběh i zrušení používají stávající worker. Protokol hosta a pomocníka má verzi 60.
+
+**Neinteraktivně.** Sada dispatcheru prošla 117/117 v Debug i Release. Ověřila soubor i složku na jedné simulované relaci, data, vynechání sourozence, odmítnutí nesprávného typu a nesouhlasící identity a přípravu členu z ověřeného výpisu chráněného panelu. Prošlo všech 44 statických kontrol workeru. Pomocník se sestavil standardně v Release x64. Finální standardní linkování hosta narazilo na časový limit. Host pro zkoušku se sestavil z týchž zdrojů jako Release x64 po rozdělení kompilace a vypnutí optimalizace při linkování. Protokol 60 a rozdílné role byly potvrzeny v prostředcích obou binárek a otisky nasazených souborů ověřeny proti výstupům.
+
+**Computer Use.** Oba zdroje byly běžně přístupné a oba chráněné cíle byly předem prázdné. F5 ukázalo štít v obou případech. Uživatel potvrdil jednu výzvu Windows pro každou dávku bez dalšího dialogu Administrator. Souhlas Průzkumníku pro přípravu cílů proběhl zvlášť.
+
+| Výběr | Výzvy F5 | SHA-256 v cíli | Nezměněné SHA-256 ve zdroji |
+| --- | ---: | ---: | ---: |
+| Jeden soubor a jedna složka | 1 | 3/3 | 5/5 |
+| Dva soubory a dvě složky | 1 | 5/5 | 7/7 |
+
+V obou případech se přenesly prázdné podsložky a v cíli chyběly nevybrané kontrolní položky. Druhá dávka zahrnula názvy s diakritikou a složky s atributy Read-only a Archive, které byly vidět i v cíli. Záznamy jsou v `C:\Samandarin\builds\uac-mixed-f5-fixture-3c7ee530`. Smíšený výběr z chráněného zdroje byl ověřen pouze neinteraktivně při přípravě identit. Soubor s pojmenovanými alternativními streamy nadále nesplňuje podmínky stávajícího privilegovaného otevírání. Dříve zablokovaná zkouška přepisu v elevované relaci se neopakovala.
 
 ### Přesuny F6, schránka a drag-and-drop
 

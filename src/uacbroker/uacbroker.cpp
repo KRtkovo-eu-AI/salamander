@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Authorize exact selected file roots on native copy sessions. | Share one consent with selected folders while checking each file and its parents. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | gpt-6.2-sol |
 | 2026-12-10 | Combine file-lock consent with exact transfer sessions. | Keep install and selected-parent verification while admitting the separate lock request. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | gpt-6.2-sol |
 | 2026-12-10 | Name the cached install directory apart from the location member. | The contract reads the first path member as the checked install directory. | | Grok 4.7 |
 | 2026-12-10 | Reuse one resolved parent across a protected folder copy. | Each file was scanning the install images and the protected directory again. | | Grok 4.7 |
@@ -2948,7 +2949,8 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
         if (scope.IsTreeCopy())
         {
             if (!treePins || !treePins->source || !treePins->target || scope.NeedsTreeRoot() ||
-                !scope.MatchesTreeEntry(requested, sourceLeaf, targetLeaf))
+                !scope.MatchesTreeEntry(requested, sourceLeaf, targetLeaf) ||
+                !scope.MatchesSelectedSource(header.sourceId.Identifier))
                 { result = ERROR_ACCESS_DENIED; return ERROR_SUCCESS; }
         }
         else if (scope.operation == Operation::Mkdir)
@@ -3047,8 +3049,11 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
         if (!error) error = PinPagedDirectory(targetRoot.get(), targetRelative, &targetParentId, targetPins, targetParent, true);
         if (!error && scope.IsTreeCopy())
         {
-            error = VerifyTreeParent(treePins->source.get(), scope.sourcePath, requested.sourcePath, expectedSource);
-            if (!error) error = VerifyTreeParent(treePins->target.get(), scope.targetPath, requested.targetPath, expectedParent);
+            // A standalone file pins its immediate parents instead of subtrees.
+            const auto& sourceAnchor = scope.IsSelectedFile() ? requested.sourcePath : scope.sourcePath;
+            const auto& targetAnchor = scope.IsSelectedFile() ? requested.targetPath : scope.targetPath;
+            error = VerifyTreeParent(treePins->source.get(), sourceAnchor, requested.sourcePath, expectedSource);
+            if (!error) error = VerifyTreeParent(treePins->target.get(), targetAnchor, requested.targetPath, expectedParent);
         }
         if (error) { result = error; return ERROR_SUCCESS; }
 
@@ -3736,7 +3741,8 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
                 RequestHeader member{};
                 std::memcpy(&member, manifest.data() + offset, sizeof(member));
                 offset += headerWords;
-                if ((member.operation != Operation::PlanCopyTree && member.operation != Operation::MergeCopyTree) ||
+                if ((member.operation != Operation::PlanCopyTree && member.operation != Operation::MergeCopyTree &&
+                     member.operation != Operation::PlanCopyFile) ||
                     member.relativeLength > UacDirectoryLeaf::maxNativeName ||
                     member.targetRelativeLength > UacDirectoryLeaf::maxNativeName ||
                     !member.leafLength || member.leafLength > UacDirectoryLeaf::maxComponent ||
@@ -3870,6 +3876,11 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
     }
     if (treeBatch && !treeBatch->members.empty() && treeBatch->active == SIZE_MAX)
         return ERROR_ACCESS_DENIED;
+    // File roots may supply thin file handles and exact target-parent identity
+    // only. They never authorize directory traversal or broker-side copying.
+    if (jobScope && jobScope->IsSelectedFile() && !IsThinOpen(header.operation) &&
+        header.operation != Operation::CaptureCopyTreeTarget)
+        return ERROR_ACCESS_DENIED;
 #ifdef SAM_UAC_NATIVE_TREE_COPY
     if (treeBatch && !treeBatch->members.empty() &&
         (Uac::IsFileCopy(header.operation) || Uac::IsOverwriteTransfer(header.operation) ||
@@ -3953,7 +3964,8 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
     if (suppliedHeader && !(Uac::IsFindDirectoryScope(header.operation) || header.operation == Operation::FindFile ||
                             header.operation == Operation::Inventory || header.operation == Operation::FileAllocation ||
                             (jobScope && treePins && (header.operation == Operation::PlanCopyTree ||
-                                                     header.operation == Operation::MergeCopyTree))))
+                                                     header.operation == Operation::MergeCopyTree ||
+                                                     header.operation == Operation::PlanCopyFile))))
         return ERROR_INVALID_DATA;
     if (IsThinOpen(header.operation))
     {
@@ -4043,9 +4055,14 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
         pendingOverwrite->Clear();
         return ERROR_ACCESS_DENIED;
     }
+    const bool planFile = header.operation == Operation::PlanCopyFile;
+    // Bind file roots only through the authenticated batch opener. They are
+    // never standalone operations on the pipe or generic shared jobs.
+    if (planFile && (!suppliedHeader || !treePins || !jobScope || jobScope->operation != Operation::Mkdir))
+        return ERROR_ACCESS_DENIED;
     if (jobScope)
     {
-        if (!Uac::CanShareTransferJob(header.operation) && header.operation != Operation::ListCopyTreeSource &&
+        if (!planFile && !Uac::CanShareTransferJob(header.operation) && header.operation != Operation::ListCopyTreeSource &&
             header.operation != Operation::CaptureCopyTreeTarget)
             return ERROR_ACCESS_DENIED;
         // The idle allowance covers only the next header. The request body
@@ -4083,7 +4100,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
     const bool captureTreeTarget = header.operation == Operation::CaptureCopyTreeTarget;
     const bool inTreeCopy = jobScope && jobScope->IsTreeCopy();
     const bool creatingRoot = inTreeCopy && jobScope->NeedsTreeRoot() && copyDirectory;
-    const bool transfer = copy || move || tree || copyDirectory || openTree;
+    const bool transfer = copy || move || tree || copyDirectory || openTree || planFile;
     // Tree jobs admit only their planned entry operations, not arbitrary uses of the authenticated pipe.
     if ((listTreeSource || captureTreeTarget) ? (!inTreeCopy || !treePins || !treePins->source || !treePins->target ||
                                                  (captureTreeTarget && jobScope->NeedsTreeRoot()))
@@ -4130,7 +4147,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
         (writeZipSelection && !header.copySize) || (zipUpdate && header.copySize < 22) ||
         (!transfer && header.targetRelativeLength) ||
         ((copyDirectory || openTree) && (!treePins || !jobScope || (!inTreeCopy && jobScope->operation != Operation::Mkdir))) ||
-        (header.targetSuffixLength && (!jobScope || !transfer || tree || copyDirectory || openTree || inTreeCopy || overwrite || finishMove ||
+        (header.targetSuffixLength && (!jobScope || !transfer || tree || copyDirectory || openTree || planFile || inTreeCopy || overwrite || finishMove ||
          header.targetSuffixLength > UacDirectoryLeaf::maxNativeName - header.targetRelativeLength)))
         return ERROR_INVALID_DATA;
     const size_t primarySize = volumeLength + header.relativeLength + header.leafLength + header.sourceLength;
@@ -4170,7 +4187,8 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
         const auto& scopedPath = captureTreeTarget ? jobScope->targetPath : jobScope->sourcePath;
         if (header.serial != (captureTreeTarget ? jobScope->target.serial : jobScope->source.serial) ||
             volume != std::wstring_view(scopedPath).substr(0, volumeLength) ||
-            leaf != UacListing::marker || (!relative.empty() && !UacDirectoryLeaf::IsRelativeDirectoryPath(relative)))
+            leaf != UacListing::marker || (jobScope->IsSelectedFile() && !relative.empty()) ||
+            (!relative.empty() && !UacDirectoryLeaf::IsRelativeDirectoryPath(relative)))
             return ERROR_ACCESS_DENIED;
         if (!LiveInSession(host, hostPid))
             return ERROR_OPERATION_ABORTED;
@@ -4350,7 +4368,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
     else
         result = OpenRequestParent(root.get(), relative, parent, actual, 0,
                                    FILE_SHARE_READ | FILE_SHARE_WRITE |
-                                       (moveDirectory || copyDirectory || openTree || inTreeCopy ? 0 : FILE_SHARE_DELETE),
+                                       (moveDirectory || copyDirectory || openTree || planFile || inTreeCopy ? 0 : FILE_SHARE_DELETE),
                                    !allocationFile);
     if (result)
         return ERROR_SUCCESS;
@@ -4435,7 +4453,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
             return ERROR_SUCCESS;
         }
         constexpr ULONG pinnedSharing = FILE_SHARE_READ | FILE_SHARE_WRITE;
-        const ULONG sharing = suffix.empty() && !moveDirectory && !copyDirectory && !openTree && !inTreeCopy
+        const ULONG sharing = suffix.empty() && !moveDirectory && !copyDirectory && !openTree && !planFile && !inTreeCopy
             ? pinnedSharing | FILE_SHARE_DELETE : pinnedSharing;
         result = OpenRequestParent(targetRoot.get(), targetRelative, targetParent, targetIdentity,
                                    inspectMoveTarget ? READ_CONTROL : 0, sharing);
@@ -4447,6 +4465,30 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
             if (!result)
                 result = VerifyTreeParent(treePins->target.get(), jobScope->targetPath,
                                           std::wstring(targetVolume) + std::wstring(targetRelative), expectedTarget);
+        }
+        if (planFile)
+        {
+            if (result) return ERROR_SUCCESS;
+            if (!UacDirectoryLeaf::SameParent(actual, expected) || !UacDirectoryLeaf::SameParent(targetIdentity, expectedTarget))
+                result = ERROR_FILE_INVALID;
+            else if (UacDirectoryLeaf::SameParent(actual, targetIdentity) && UacDirectoryLeaf::Equal(leaf, targetLeaf))
+                result = ERROR_INVALID_PARAMETER;
+            if (result) return ERROR_SUCCESS;
+
+            HANDLE raw = nullptr;
+            result = UacRenameLeaf::Detail::OpenSource(parent.get(), leaf, raw, 0, pinnedSharing | FILE_SHARE_DELETE);
+            const auto selected = Adopt(raw);
+            FILE_ID_INFO observed{};
+            if (!result) result = UacRenameLeaf::Detail::ReadSourceIdentity(selected.get(), observed);
+            if (!result && !UacRenameLeaf::Detail::SameSource(sourceIdentity, observed)) result = ERROR_FILE_INVALID;
+            if (result) return ERROR_SUCCESS;
+
+            jobScope->sourcePath = Uac::TransferJobScope::CopyTreeRoot(volume, relative, leaf);
+            jobScope->targetPath = Uac::TransferJobScope::CopyTreeRoot(targetVolume, targetRelative, targetLeaf);
+            jobScope->selectedSource = header.sourceId;
+            treePins->source = std::move(parent);
+            treePins->target = std::move(targetParent);
+            return ERROR_SUCCESS;
         }
         if (copyDirectory || openTree)
         {
@@ -7421,7 +7463,8 @@ Result TransferJobSession::StartBatch(HWND owner, const std::vector<std::unique_
         {
             if (!entry || (IsMoveBatch()
                 ? !IsMoveBatchOperation(entry->source.operation) || entry->HasDeferredTarget()
-                : !entry->IsTreeMerge() && entry->source.operation != Operation::PlanCopyTree))
+                : !entry->IsTreeMerge() && entry->source.operation != Operation::PlanCopyTree &&
+                  entry->source.operation != Operation::PlanCopyFile))
                 return {ERROR_INVALID_PARAMETER, false};
             const auto& source = entry->source;
             const auto& target = entry->target;
@@ -7521,7 +7564,7 @@ DWORD TransferJobSession::ListTreeSource(std::wstring_view relative, const MoveF
                                         std::vector<TreeCopySourceEntry>& entries)
 {
     entries.clear();
-    if (!pipe || !scope.IsTreeCopy() || directory.serial != scope.source.serial ||
+    if (!pipe || !scope.IsTreeCopy() || scope.IsSelectedFile() || directory.serial != scope.source.serial ||
         (!relative.empty() && !UacDirectoryLeaf::IsRelativeDirectoryPath(relative)))
         return ERROR_ACCESS_DENIED;
 
@@ -7573,7 +7616,7 @@ DWORD TransferJobSession::CaptureTreeTarget(const std::wstring& sourcePath, cons
 {
     target = {};
     matches = false;
-    if (!scope.IsTreeCopy() || scope.NeedsTreeRoot()) return ERROR_SUCCESS;
+    if (!scope.IsTreeCopy() || scope.NeedsTreeRoot() || (scope.IsSelectedFile() && directory)) return ERROR_SUCCESS;
     auto splitPath = [](const std::wstring& path, std::wstring& parent, std::wstring& directory,
                         std::wstring& leaf) -> bool {
         std::wstring_view input(path);
@@ -7599,13 +7642,12 @@ DWORD TransferJobSession::CaptureTreeTarget(const std::wstring& sourcePath, cons
     std::wstring sourceParent, sourceDirectory, sourceLeaf, targetParent, targetDirectory, targetLeaf;
     if (!splitPath(sourcePath, sourceParent, sourceDirectory, sourceLeaf) ||
         !splitPath(targetPath, targetParent, targetDirectory, targetLeaf)) return ERROR_SUCCESS;
-    TransferJobScope candidate{Operation::Copy, {scope.source.serial, {}}, {scope.target.serial, {}},
-                               sourceParent, targetParent};
+    TransferJobScope candidate{Operation::Copy, scope.source, scope.target, sourceParent, targetParent};
     if (!scope.MatchesTreeEntry(candidate, sourceLeaf, targetLeaf)) return ERROR_SUCCESS;
     matches = true;
     // A once-approved matching tree must never relaunch after its pipe dies.
     if (!pipe) return ERROR_BROKEN_PIPE;
-    std::wstring relative = targetParent == scope.targetPath ? std::wstring{} :
+    std::wstring relative = scope.IsSelectedFile() || targetParent == scope.targetPath ? std::wstring{} :
                             targetParent.substr(scope.targetPath.size() + 1);
     if (directory)
     {
@@ -7625,7 +7667,8 @@ DWORD TransferJobSession::CaptureTreeTarget(const std::wstring& sourcePath, cons
     if (!error) error = TransferRequest(pipe, payload.data(), static_cast<DWORD>(payload.size() * sizeof(wchar_t)), true, deadline);
     TreeTargetReply reply{};
     if (!error) error = TransferRequest(pipe, &reply, sizeof(reply), false, deadline);
-    if (error || reply.reserved || (!reply.error && reply.identity.serial != scope.target.serial))
+    if (error || reply.reserved || (!reply.error && (reply.identity.serial != scope.target.serial ||
+        (scope.IsSelectedFile() && std::memcmp(reply.identity.id, scope.target.id, sizeof(scope.target.id))))))
     {
         Close();
         return error ? error : ERROR_INVALID_DATA;
@@ -7650,7 +7693,7 @@ bool TransferJobSession::PrepareTreeSource(std::wstring_view relativeParent, con
 {
     const auto& name = entry.data.cFileName;
     const std::wstring_view leaf(name, wcsnlen_s(name, ARRAYSIZE(name)));
-    if (!pipe || !scope.IsTreeCopy() || directory.serial != scope.source.serial || request.parent ||
+    if (!pipe || !scope.IsTreeCopy() || scope.IsSelectedFile() || directory.serial != scope.source.serial || request.parent ||
         request.identityFromListing || !UacDirectoryLeaf::IsComponent(leaf) ||
         (entry.data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
         (!relativeParent.empty() && !UacDirectoryLeaf::IsRelativeDirectoryPath(relativeParent)))
@@ -7714,6 +7757,16 @@ bool PreparedTransfer::PrepareTreePlan(const std::wstring& sourcePath, const std
     return true;
 }
 
+bool PreparedTransfer::PrepareFilePlan(const std::wstring& sourcePath, const std::wstring& targetPath,
+                                       const PreparedLeaf* listedSource, const ListedTransferTarget* listedTarget)
+{
+    ScopedUse use(*this);
+    if (!use.acquired || !PrepareImpl(sourcePath, targetPath, 0, Operation::Copy, listedSource, nullptr, listedTarget))
+        return false;
+    source.operation = Operation::PlanCopyFile;
+    return true;
+}
+
 TransferJobScope PreparedTransfer::JobScope(bool asRoot) const
 {
     TransferJobScope scope{source.operation, {source.serial, {}}, {target.serial, {}},
@@ -7721,8 +7774,10 @@ TransferJobScope PreparedTransfer::JobScope(bool asRoot) const
     std::memcpy(scope.source.id, source.fileId, sizeof(source.fileId));
     std::memcpy(scope.target.id, target.fileId, sizeof(target.fileId));
     scope.targetSuffix = targetSuffix;
-    if (asRoot && IsScopedTree())
+    if (asRoot && (IsScopedTree() || scope.IsSelectedFile()))
     {
+        if (scope.IsSelectedFile())
+            std::memcpy(scope.selectedSource.Identifier, source.sourceId, sizeof(source.sourceId));
         scope.sourcePath = TransferJobScope::CopyTreeRoot(source.volume, source.relative, source.leaf);
         if (!IsTreeMerge())
             scope.targetPath = TransferJobScope::CopyTreeRoot(target.volume, target.relative, target.leaf);
@@ -7754,7 +7809,8 @@ bool PreparedTransfer::IsInJob(const TransferJobSession& job) const
         return MoveBatchContains(job.moveManifest, header, body);
     }
     const auto entry = JobScope();
-    return job.scope.IsTreeCopy() ? job.scope.MatchesTreeEntry(entry, source.leaf, target.leaf)
+    return job.scope.IsTreeCopy() ? job.scope.MatchesTreeEntry(entry, source.leaf, target.leaf) &&
+                                   job.scope.MatchesSelectedSource(source.sourceId)
                                   : job.scope.Matches(entry);
 }
 

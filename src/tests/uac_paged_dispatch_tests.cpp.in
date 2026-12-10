@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Verify a mixed selected copy batch. | Reuse the same dispatcher connection for exact file and directory members. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Copy attributed folders through one exact tree job. | Cover read-only and archive directories in a selected create-and-merge batch. | https://github.com/KRtkovo-eu-AI/salamander/issues/980 | GPT-6.2 Sol |
 // | 2026-12-10 | Use a known distinct directory ID in the F6 mismatch fixture. | Avoid generating the source parent ID and taking the same-parent rejection path. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Verify selected copy-root retirement in the dispatcher. | Release both pins without mutating files, keep remaining roots, and reject rebinding. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -13,6 +14,64 @@
 // | 2026-11-12 | Exercise scoped identity pages through the real dispatcher. | Check paging, identity and scope without a UAC or UI claim. | #731 | GPT-6 (Codex) |
 @@JOB_FIXTURE@@
 #include <set>
+
+static bool ReadCopyFileId(const std::wstring& path, FILE_ID_INFO& identity)
+{
+    const auto file = Adopt(CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    return file && GetFileInformationByHandleEx(file.get(), FileIdInfo, &identity, sizeof(identity));
+}
+
+static bool CopyByteWithSelectedHandles(JobPipe& job, const Directory& source, std::wstring_view leaf,
+                                        const Directory& target, BYTE expected)
+{
+    FILE_ID_INFO sourceId{};
+    if (!ReadCopyFileId(source.File(leaf), sourceId))
+        return false;
+    ThinWireReply reply{};
+    DWORD result = ERROR_GEN_FAILURE;
+    if (!job.Thin(source, leaf, sourceId, target, leaf, Operation::ThinOpenSource,
+                  nullptr, false, result, reply, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, 28u) || result || !reply.value)
+        return false;
+    auto input = Adopt(reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(reply.value)));
+    if (!job.Thin(source, leaf, sourceId, target, leaf, Operation::ThinTargetCreate,
+                  nullptr, false, result, reply, input.get(), INVALID_HANDLE_VALUE, 28u) || result || !reply.value)
+        return false;
+    auto output = Adopt(reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(reply.value)));
+    const auto targetId = reply.target;
+    BYTE byte = 0;
+    DWORD count = 0;
+    if (!ReadFile(input.get(), &byte, 1, &count, nullptr) || count != 1 || byte != expected ||
+        !WriteFile(output.get(), &byte, 1, &count, nullptr) || count != 1)
+        return false;
+    output.reset();
+    if (!job.Thin(source, leaf, sourceId, target, leaf, Operation::ThinTargetRetry,
+                  &targetId, false, result, reply, input.get(), INVALID_HANDLE_VALUE, 28u) || result || !reply.value ||
+        std::memcmp(&reply.target.FileId, &targetId.FileId, sizeof(targetId.FileId)))
+        return false;
+    output = Adopt(reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(reply.value)));
+    output.reset();
+    return job.Thin(source, leaf, sourceId, target, leaf, Operation::ThinTargetRelease,
+                    &targetId, false, result, reply, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, 28u) &&
+           !result && HasByte(target.File(leaf), expected);
+}
+
+static std::wstring SerializeSelectedCopyMember(const Directory& source, std::wstring_view name,
+                                                 const FILE_ID_INFO& sourceId, const Directory& target, Operation operation)
+{
+    const auto targetLeaf = operation == Operation::MergeCopyTree ? std::wstring_view(UacListing::marker) : name;
+    RequestHeader header{source.identity.file.VolumeSerialNumber, source.identity.file.FileId, sourceId.FileId,
+        operation, static_cast<DWORD>(source.relative.size()), static_cast<DWORD>(name.size()), 0,
+        target.identity.file.VolumeSerialNumber, target.identity.file.FileId, static_cast<DWORD>(target.relative.size()),
+        static_cast<DWORD>(targetLeaf.size()), 0};
+    std::wstring wire(sizeof(header) / sizeof(wchar_t), L'\0');
+    std::memcpy(wire.data(), &header, sizeof(header));
+    wire += source.identity.volume + source.relative;
+    wire.append(name);
+    wire += target.identity.volume + target.relative;
+    wire.append(targetLeaf);
+    return wire;
+}
 
 static void CheckSelectedCopyTreeBatch(const Directory& fixture)
 {
@@ -46,22 +105,8 @@ static void CheckSelectedCopyTreeBatch(const Directory& fixture)
         hasDirectoryAttributes(second, FILE_ATTRIBUTE_ARCHIVE) && hasDirectoryAttributes(nested, readOnlyArchive);
     Check(attributesReady, "verify read-only and archive flags on the source directories");
     if (!attributesReady) return;
-    const auto member = [&](const Directory& from, std::wstring_view name, const Directory& to, Operation op) {
-        const auto targetLeaf = op == Operation::MergeCopyTree ? std::wstring_view(UacListing::marker) : name;
-        RequestHeader header{source.identity.file.VolumeSerialNumber, source.identity.file.FileId, from.identity.file.FileId,
-            op, static_cast<DWORD>(source.relative.size()), static_cast<DWORD>(name.size()), 0,
-            to.identity.file.VolumeSerialNumber, to.identity.file.FileId, static_cast<DWORD>(to.relative.size()),
-            static_cast<DWORD>(targetLeaf.size()), 0};
-        std::wstring wire(sizeof(header) / sizeof(wchar_t), L'\0');
-        std::memcpy(wire.data(), &header, sizeof(header));
-        wire += source.identity.volume + source.relative;
-        wire.append(name);
-        wire += to.identity.volume + to.relative;
-        wire.append(targetLeaf);
-        return wire;
-    };
-    const auto plan = member(first, one, target, Operation::PlanCopyTree);
-    const auto existing = member(second, two, merge, Operation::MergeCopyTree);
+    const auto plan = SerializeSelectedCopyMember(source, one, first.identity.file, target, Operation::PlanCopyTree);
+    const auto existing = SerializeSelectedCopyMember(source, two, second.identity.file, merge, Operation::MergeCopyTree);
     DWORD result = ERROR_GEN_FAILURE;
     const auto begin = [&](JobPipe& job) {
         return job.Open() && job.TreeBatchCommand(Operation::BeginCopyTreeBatch, plan + existing, 0, result) && !result;
@@ -87,50 +132,17 @@ static void CheckSelectedCopyTreeBatch(const Directory& fixture)
         Check(false, "open the newly created target root for verification");
         return;
     }
-    const auto copyWithHandles = [&](JobPipe& copyJob, const Directory& src, const Directory& dst, BYTE expected) {
-        auto witness = Adopt(CreateFileW(src.File(leaf).c_str(), FILE_READ_ATTRIBUTES,
-            FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
-        FILE_ID_INFO sourceId{};
-        if (!witness || !GetFileInformationByHandleEx(witness.get(), FileIdInfo, &sourceId, sizeof(sourceId)))
-            return false;
-        witness.reset();
-        ThinWireReply reply{};
-        if (!copyJob.Thin(src, leaf, sourceId, dst, leaf, Operation::ThinOpenSource,
-                      nullptr, false, result, reply, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, 28u) || result || !reply.value)
-            return false;
-        auto input = Adopt(reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(reply.value)));
-        if (!copyJob.Thin(src, leaf, sourceId, dst, leaf, Operation::ThinTargetCreate,
-                      nullptr, false, result, reply, input.get(), INVALID_HANDLE_VALUE, 28u) || result || !reply.value)
-            return false;
-        auto output = Adopt(reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(reply.value)));
-        const auto targetId = reply.target;
-        BYTE byte = 0;
-        DWORD count = 0;
-        if (!ReadFile(input.get(), &byte, 1, &count, nullptr) || count != 1 || byte != expected ||
-            !WriteFile(output.get(), &byte, 1, &count, nullptr) || count != 1)
-            return false;
-        output.reset();
-        if (!copyJob.Thin(src, leaf, sourceId, dst, leaf, Operation::ThinTargetRetry,
-                      &targetId, false, result, reply, input.get(), INVALID_HANDLE_VALUE, 28u) || result || !reply.value ||
-            std::memcmp(&reply.target.FileId, &targetId.FileId, sizeof(targetId.FileId)))
-            return false;
-        output = Adopt(reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(reply.value)));
-        output.reset();
-        return copyJob.Thin(src, leaf, sourceId, dst, leaf, Operation::ThinTargetRelease,
-                        &targetId, false, result, reply, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, 28u) &&
-               !result && HasByte(dst.File(leaf), expected);
-    };
     Check(hasDirectoryAttributes(into, readOnlyArchive),
           "preserve read-only and archive flags on the newly created root");
-    Check(copyWithHandles(job, first, into, 0x31), "copy bytes on the caller's file handles in the first root");
-    Check(select(job, 1) && copyWithHandles(job, second, merge, 0x32),
+    Check(CopyByteWithSelectedHandles(job, first, leaf, into, 0x31), "copy bytes on the caller's file handles in the first root");
+    Check(select(job, 1) && CopyByteWithSelectedHandles(job, second, leaf, merge, 0x32),
           "copy the archived source through the same job after selecting the existing merge root");
     Directory mergedNested;
     const bool nestedCreated = job.Request(Operation::CopyDirectoryEntry, second, child, result, &merge,
                                             nullptr, nullptr, false, nullptr, nullptr, 0) && !result &&
         mergedNested.Open(merge.File(child).c_str(), false);
     Check(nestedCreated && hasDirectoryAttributes(mergedNested, readOnlyArchive) &&
-          copyWithHandles(job, nested, mergedNested, 0x33),
+          CopyByteWithSelectedHandles(job, nested, leaf, mergedNested, 0x33),
           "create and copy the read-only archived child through the same merge job");
     Check(HasByte(first.File(leaf), 0x31) && HasByte(second.File(leaf), 0x32) &&
           HasByte(nested.File(leaf), 0x33) && HasByte(merge.File(preserved), 0x35),
@@ -147,7 +159,7 @@ static void CheckSelectedCopyTreeBatch(const Directory& fixture)
     JobPipe extension;
     Check(begin(extension) &&
           !extension.TreeBatchCommand(Operation::BeginCopyTreeBatch,
-                                      member(sibling, other, target, Operation::PlanCopyTree), 0, result) &&
+                                      SerializeSelectedCopyMember(source, other, sibling.identity.file, target, Operation::PlanCopyTree), 0, result) &&
           extension.Finish() == ERROR_INVALID_DATA && IsAbsent(target.File(other)),
           "refuse a second manifest that tries to add an unselected sibling");
     JobPipe duplicate;
@@ -165,7 +177,7 @@ static void CheckSelectedCopyTreeBatch(const Directory& fixture)
     const bool singleReady = singleTarget.Open(fixture.File(L"single-tree-target").c_str()) &&
         single.Open() &&
         single.TreeBatchCommand(Operation::BeginCopyTreeBatch,
-                                member(first, one, singleTarget, Operation::PlanCopyTree), 0, result) &&
+                                SerializeSelectedCopyMember(source, one, first.identity.file, singleTarget, Operation::PlanCopyTree), 0, result) &&
         !result && IsAbsent(singleTarget.File(one)) && select(single, 0);
     Check(singleReady, "approve and select exactly one copy root without creating it");
     if (!singleReady) return;
@@ -176,7 +188,7 @@ static void CheckSelectedCopyTreeBatch(const Directory& fixture)
         !result && singleInto.Open(singleTarget.File(one).c_str(), false);
     Check(singleCreated, "create the approved singleton root");
     if (!singleCreated) return;
-    Check(copyWithHandles(single, first, singleInto, 0x31),
+    Check(CopyByteWithSelectedHandles(single, first, leaf, singleInto, 0x31),
           "copy and reopen a file using native handles under the singleton root");
     Check(!single.Request(Operation::CopyDirectoryEntry, source, other, result, &singleTarget,
                           nullptr, nullptr, false, nullptr, nullptr, 0) &&
@@ -217,6 +229,76 @@ static void CheckSelectedCopyTreeBatch(const Directory& fixture)
           !listing.error && rows.size() == 1, "another approved root remains usable on the same connection");
     Check(!select(released, 1) && released.Finish() == ERROR_ACCESS_DENIED,
           "a released root cannot be selected again");
+}
+
+static void CheckSelectedMixedCopyBatch(const Directory& fixture)
+{
+    Directory source, target, folder, copiedFolder;
+    constexpr wchar_t folderName[] = L"folder-\u6771";
+    constexpr wchar_t fileName[] = L"file-\u0161.txt";
+    constexpr wchar_t siblingName[] = L"unselected.txt";
+    FILE_ID_INFO fileId{}, siblingId{};
+    if (!source.Open(fixture.File(L"mixed-copy-source").c_str()) ||
+        !target.Open(fixture.File(L"mixed-copy-target").c_str()) ||
+        !folder.Open(source.File(folderName).c_str()) ||
+        !WriteByte(source.File(fileName), 0x41) || !WriteByte(folder.File(fileName), 0x42) ||
+        !WriteByte(source.File(siblingName), 0x43) || !ReadCopyFileId(source.File(fileName), fileId) ||
+        !ReadCopyFileId(source.File(siblingName), siblingId))
+    {
+        Check(false, "make isolated mixed copy fixtures and capture the file identities");
+        return;
+    }
+    const auto directoryPlan = SerializeSelectedCopyMember(source, folderName, folder.identity.file,
+                                                           target, Operation::PlanCopyTree);
+    const auto filePlan = SerializeSelectedCopyMember(source, fileName, fileId, target, Operation::PlanCopyFile);
+    const auto manifest = directoryPlan + filePlan;
+    DWORD result = ERROR_GEN_FAILURE;
+    const auto begin = [&](JobPipe& job, const std::wstring& plan) {
+        return job.Open() && job.TreeBatchCommand(Operation::BeginCopyTreeBatch, plan, 0, result) && !result;
+    };
+    const auto select = [&](JobPipe& job, size_t index) {
+        return job.TreeBatchCommand(Operation::SelectCopyTreeRoot, {}, index, result) && !result;
+    };
+
+    JobPipe job;
+    const bool started = begin(job, manifest);
+    const bool ready = started && IsAbsent(target.File(folderName)) && IsAbsent(target.File(fileName));
+    if (!started)
+        std::printf("DETAIL: mixed copy batch result=%lu, dispatcher=%lu\n", result, job.Finish());
+    Check(ready, "approve a file and directory together before making any target changes");
+    if (!ready) return;
+    const bool created = select(job, 0) &&
+        job.Request(Operation::CopyDirectoryEntry, source, folderName, result, &target,
+                    nullptr, nullptr, false, nullptr, nullptr, 0) && !result &&
+        copiedFolder.Open(target.File(folderName).c_str(), false);
+    Check(created && CopyByteWithSelectedHandles(job, folder, fileName, copiedFolder, 0x42),
+          "copy the nested file using the selected directory member");
+    Uac::TreeTargetReply captured{};
+    const bool fileSelected = select(job, 1) && job.CaptureTreeTarget(target, {}, captured) && !captured.error &&
+        !std::memcmp(captured.identity.id, target.identity.file.FileId.Identifier, sizeof(captured.identity.id));
+    Check(fileSelected && CopyByteWithSelectedHandles(job, source, fileName, target, 0x41),
+          "copy a standalone file using its verified target parent and native handles on the same connection");
+    Check(HasByte(source.File(fileName), 0x41) && HasByte(folder.File(fileName), 0x42) &&
+          HasByte(source.File(siblingName), 0x43) && IsAbsent(target.File(siblingName)),
+          "preserve all source bytes and leave the unselected sibling out of the copy");
+    ThinWireReply reply{};
+    Check(job.Thin(source, siblingName, siblingId, target, siblingName, Operation::ThinOpenSource,
+                   nullptr, false, result, reply, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, 28u) &&
+          result == ERROR_ACCESS_DENIED && !reply.value && IsAbsent(target.File(siblingName)),
+          "a selected file member only admits the exact file pair");
+
+    JobPipe wrongKind;
+    Check(wrongKind.Open() &&
+          wrongKind.TreeBatchCommand(Operation::BeginCopyTreeBatch,
+              SerializeSelectedCopyMember(source, folderName, folder.identity.file, target, Operation::PlanCopyFile),
+              0, result) && (result == ERROR_DIRECTORY || result == ERROR_ACCESS_DENIED || result == ERROR_NOT_SUPPORTED),
+          "reject a directory declared as a regular file member");
+    JobPipe staleIdentity;
+    Check(staleIdentity.Open() &&
+          staleIdentity.TreeBatchCommand(Operation::BeginCopyTreeBatch,
+              SerializeSelectedCopyMember(source, fileName, siblingId, target, Operation::PlanCopyFile), 0, result) &&
+          result == ERROR_FILE_INVALID,
+          "reject a file member that no longer has the prepared identity");
 }
 
 static void CheckMoveJobReuse(const Directory& fixture)
@@ -397,6 +479,7 @@ int wmain()
     Directory root;
     if (!root.Open(L"paged-root")) return 2;
     CheckSelectedCopyTreeBatch(root);
+    CheckSelectedMixedCopyBatch(root);
     CheckMoveJobReuse(root);
     CheckSelectedMoveBatch(root);
     const auto targetPath = root.File(L"paged-\u6771");
@@ -489,6 +572,18 @@ int wmain()
         Check(!treeSourceError && !wrongTree.PrepareTreePlan(listedTreeSourcePath, panel.root + L"\\outside\\f6-listed-source",
                                                              &listedTreeSource, &captured),
               "tree plan rejects a destination outside the captured parent");
+        Uac::PreparedTransfer listedFile, wrongFile;
+        Check(!copySourceError && listedFile.PrepareFilePlan(listedCopySourcePath, listedPath + L"\\copy-approved.txt",
+                                                             &listedCopySource, &captured) &&
+              listedFile.source.operation == Operation::PlanCopyFile && listedFile.source.identityFromListing &&
+              listedFile.target.identityFromListing &&
+              !std::memcmp(listedFile.source.sourceId, listedCopySource.sourceId, sizeof(listedCopySource.sourceId)) &&
+              listedFile.target.serial == captured.identity.serial &&
+              !std::memcmp(listedFile.target.fileId, captured.identity.id, sizeof(captured.identity.id)),
+              "file member binds the listed file and the exact listed destination parent");
+        Check(!copySourceError && !wrongFile.PrepareFilePlan(listedCopySourcePath, panel.root + L"\\outside\\copy-approved.txt",
+                                                             &listedCopySource, &captured),
+              "file member rejects a destination outside the captured parent");
         panel.Close();
         panelJob.Finish();
         Check(panel.CaptureTransferTarget(listedPath, refused) == ERROR_ACCESS_DENIED,

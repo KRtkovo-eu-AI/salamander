@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Add selected file roots to the original F5 script. | Give the native worker an exact approved source and destination pair. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Resolve transfer planning against the 0.18 branch. | Keep exact selected roots and admit separate copy entries after local access denial. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reuse the local F5 source enumeration. | Open the scoped target job without listing an accessible source as administrator. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-08 | Repaint each completed disk directory size. | Publish existing per-directory results before scanning the next directory. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
@@ -685,14 +686,16 @@ void AddStringToNames(TIndirectArray<char>* usedNames, const char* txt)
 bool COperations::PrepareCopyTreeRoot(const std::wstring& source, const std::wstring& directory,
                                       const Uac::PreparedLeaf* listedSource, Uac::ListingSession* targetListing,
                                       const Uac::ListedTransferTarget* listedTarget, CopyTreeRoot& root,
-                                      Uac::PreparedTransfer& request)
+                                      Uac::PreparedTransfer& request, bool isDirectory)
 {
     std::wstring destination = directory;
     if (!SalPathAppendW(destination, SalPathFindFileNameW(source.c_str())))
         return false;
 
     bool prepared = false;
-    if (listedTarget)
+    if (!isDirectory)
+        prepared = request.PrepareFilePlan(source, destination, listedSource, listedTarget);
+    else if (listedTarget)
     {
         Uac::ListedTransferTarget merge;
         const DWORD status = targetListing->CaptureTransferTarget(destination, merge);
@@ -4391,6 +4394,25 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
             !script->SameRootButDiffVolume && HasTheSameRootPath(sourcePath, targetPath))
         {
             op.OpFlags &= ~OPFL_AS_ENCRYPTED;
+        }
+        if (type == atCopy && !(op.OpFlags & OPFL_UAC_TREE_ENTRY) && script->CopySource &&
+            !script->CopySource->BatchRoots.empty())
+        {
+            // Top-level files are exact members of the approved tree batch.
+            const auto source = SalPathRemoveExtendedPrefixW(sourceNameW.c_str());
+            const auto destination = SalPathRemoveExtendedPrefixW(targetNameW.c_str());
+            const auto& roots = script->CopySource->BatchRoots;
+            const bool approved = std::any_of(roots.begin(), roots.end(), [&](const COperations::CopyTreeRoot& root) {
+                return root.Source == source && root.Destination == destination;
+            });
+            if (!approved || !Uac::IsNativePlainCopyFile(op.Attr))
+            {
+                SalMessageBox(HWindow, GetErrorText(ERROR_FILE_INVALID), LoadStr(IDS_ERRORCOPY), MB_OK | MB_ICONEXCLAMATION);
+                free(op.SourceName);
+                free(op.TargetName);
+                return FALSE;
+            }
+            op.OpFlags |= OPFL_UAC_TREE_ENTRY | OPFL_UAC_TREE_ROOT | OPFL_UAC_TRANSFER_ELIGIBLE;
         }
         // Bind protected transfer sources to listing identity before running the worker.
         // Locally accessible items may remain on the ordinary path.

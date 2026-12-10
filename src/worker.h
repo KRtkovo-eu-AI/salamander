@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Describe file roots in protected copy plans. | Reuse the root marker and directory plan for mixed F5 selections. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Carry verified directory retirement for native tree moves. | Keep ordinary source cleanup tied to the worker's selected tree. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Keep exact approved move entries with the native worker. | Give each denied direct move a request in the same authenticated session. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Share copy-tree preparation and session ownership. | Give F5 and native disk drops the same exact scope and planner state. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -361,8 +362,8 @@ enum COperationCode
 #define OPFL_UAC_TRANSFER_ELIGIBLE 0x00001000     // directly selected F5 or F6 item can offer a broker retry
 #define OPFL_UAC_BRANCH_DELETE 0x00002000         // Branch View file can retry a denied permanent delete
 #define OPFL_UAC_TRANSFER_LISTED 0x00004000       // transfer source was prepared from a protected listing
-#define OPFL_UAC_TREE_ENTRY 0x00008000            // copy entry in a single verified directory tree
-#define OPFL_UAC_TREE_ROOT 0x00010000             // the only directory creation that can start that tree's consent
+#define OPFL_UAC_TREE_ENTRY 0x00008000            // copy entry in a verified selected transfer
+#define OPFL_UAC_TREE_ROOT 0x00010000             // operation that selects or establishes a verified transfer root
 enum CCopyMoveItemState
 {
     cmisUnscanned,
@@ -546,7 +547,7 @@ public:
     static bool PrepareCopyTreeRoot(const std::wstring& source, const std::wstring& directory,
                                     const Uac::PreparedLeaf* listedSource, Uac::ListingSession* targetListing,
                                     const Uac::ListedTransferTarget* listedTarget, CopyTreeRoot& root,
-                                    Uac::PreparedTransfer& request);
+                                    Uac::PreparedTransfer& request, bool isDirectory = true);
     DWORD StartCopyTreeSession(HWND owner, std::vector<CopyTreeRoot> roots,
                                const std::vector<std::unique_ptr<Uac::PreparedTransfer>>& requests, bool move = false);
     // The transfer job owns its scoped broker session across eligible entries;
