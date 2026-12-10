@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Require one merge consent for a multi-folder copy. | Each selected folder was opening its own UAC dialog. | | Grok 4.7 |
 # | 2026-12-10 | Require broker overwrite inside a folder and UAC for a file lock. | Replacing a protected file and ending its holder both stay on the confirmed consent path. | | Grok 4.7 |
 # | 2026-12-10 | Require the copy shield and broker for folders and mixed selections. | Protected copies were offering UAC only for a selection made entirely of files. | | Grok 4.7 |
 # | 2026-12-10 | Require a broker prompt when a folder copy has no tree session. | Files inside that copy must not fail with access denied before consent. | | Grok 4.7 |
@@ -280,7 +281,8 @@ class WorkerCopyPathContracts(unittest.TestCase):
         transfer_entry = section(worker, "static bool TryTransferWithBroker(", "static bool PrepareWorkerOverwrite(")
         self.assertIn("HANDLE* input = nullptr, bool targetDenied = false, CreateOnlySourceReceipt* receipt = nullptr)", transfer_entry)
         self.assertIn("request, error, targetDenied, receipt)", transfer_entry)
-        self.assertIn("merge ? pending->Target.c_str() : targetText.c_str(), !merge && targetDenied", transfer)
+        self.assertIn("merge ? pending->Target.c_str() : targetText.c_str(),", transfer)
+        self.assertIn("selectionMerge || (!merge && targetDenied)", transfer)
         target_open = section(worker, "!dlgData.SkipAllFileOpenOut && GetLastError() == ERROR_ACCESS_DENIED", "if (in != INVALID_HANDLE_VALUE)")
         self.assertIn("success, transferError, &in, true, &createOnlyReceipt)", target_open)
         self.assertLess(dialog.index("prompt.targetDenied && Script->ShieldedTransferTarget"),
@@ -325,6 +327,24 @@ class WorkerCopyPathContracts(unittest.TestCase):
         self.assertIn("Button_SetElevationRequiredState(button, TRUE)", dialog)
         self.assertIn("TerminateFileLockingProcesses(HWindow, LockPath, LockingProcesses, &elevationError)", dialog)
         self.assertIn("elevationError != ERROR_CANCELLED", dialog)
+
+    def test_multi_folder_selection_shares_one_transfer_consent(self):
+        controller = text("fileswn8.cpp")
+        self.assertIn("!script->AllowTreeTransfer &&", controller)
+        self.assertIn("count > 1 && !IsBranchView() && !copyToSelectedDirs", controller)
+        self.assertIn("script->CopySource->Root = std::move(sourceRoot);", controller)
+        self.assertIn("script->CopySource->Destination = std::move(targetRoot);", controller)
+        builder = text("fileswn6.cpp")
+        self.assertIn("if (type == atCopy && script->CopySource && !script->AllowTreeTransfer && script->AllowTransferBroker)", builder)
+        self.assertIn("srcAndTgtPathsFlags |= OPFL_UAC_TREE_ENTRY;", builder)
+        self.assertIn("if (script->CopySource && !script->AllowTreeTransfer)", builder)
+        self.assertIn("op.OpFlags |= OPFL_UAC_TREE_ENTRY;", builder)
+        worker = text("worker.cpp")
+        self.assertIn("pending.Request.PrepareTreeMerge(plan.Root, plan.Destination)", worker)
+        execute = section(worker, "static bool ExecuteWorkerTransfer(", "static bool TryTransferWithBroker(")
+        self.assertLess(execute.index("PrepareSelectionTransfer("), execute.index("TransferPrompt prompt"))
+        self.assertIn("const bool selectionMerge = merge && !script.AllowTreeTransfer;", execute)
+        self.assertIn("selectionMerge || (!merge && targetDenied)", execute)
 
     def test_shield_and_transfer_share_the_verified_destination_capture(self):
         preview = section(text("fileswn8.cpp"), "struct TransferElevationPreview", "static bool StartProtectedTreeCopy")
