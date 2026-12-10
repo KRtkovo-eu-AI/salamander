@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Record the live native-copy prompt from the paired protected build. | Distinguish the observed UAC prompt and empty target from a verified protected write. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record the first native protected folder-copy implementation. | Document the shared F5 session, test results and remaining acceptance. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Consolidate protected-transfer status and acceptance cases. | Track each observed symptom, evidence level and remaining fix separately. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Diagnose protected native paste and propose scoped transfer changes. | Separate the observed clipboard denial from historical F5 errors and define repair order. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -790,6 +791,12 @@ U chráněných zkoušek má jedna schválená relace pokrýt přesný výběr. 
 - **Statické kontroly.** Prošlo 32 kontrol kopírovací cesty, kontrakt OLE schránky a 30 kontrol přechodů Branch View. Zdrojová regrese kontroluje použití jedné společné relace před průchodem vybranými stromy a zastavení nativního plánování při chybě otevření relace.
 - **Neinteraktivní provedení.** Test identity cíle prošel 538 kontrolami v Debug i Release. Integrační kontroly jádra prošly 98 kontrolami v každé ze tří konfigurací kódové stránky v Debug i Release. Nové případy dispatcheru prošly v obou konfiguracích. Ověřují jednoho schváleného člena, vytvoření kořene, zápis a opětovné otevření nativními handly a odmítnutí nevybraného sourozence. Stávající případy více kořenů také prošly. V každé konfiguraci celého dispatcheru vyšlo 90 kontrol úspěšně a jedna selhala při F6 s nesprávným ID cíle. Stejné selhání se reprodukovalo v Debug i Release na nezměněném základu 3190c1070 v oddělené kopii.
 - **Čeká běhové ověření.** Na odpovídajícím páru hosta a brokera ověřit nativní Ctrl+V a přetažení s Copy do prázdného chráněného cíle, jednu i více složek, počet skutečných výzev, odmítnutí, SHA-256 a stav nevybraného sourozence. Testy výše nepoužívaly systémové UAC. Zablokovaná zkouška přepisu nebyla opakována.
+
+
+#### Computer Use — chráněný build 089b0e502
+
+- **Prostředí.** Ověřený Release x64 host a broker s protokolem 56 byly po ručním potvrzení uživatelem zkopírovány do nové testovací podsložky C:\Program Files\Samandarin-UacLab\NativeCopy-089b0e502-372aac. Oba SHA-256 souhlasily se sestavením. Vlastníkem testovacího adresáře i obou binárek byla skupina Administrators. Host použil samostatnou souborovou konfiguraci. V každém z pěti nových dočasných cílů byl předem odepřen pokus běžného účtu o vytvoření souboru.
+- **První Ctrl+V, jedna složka.** Po Ctrl+C na A-copy a Ctrl+V do 01-paste-one se objevil systémový proces výzvy ke zvýšení oprávnění. Výzva skončila bez doloženého souhlasu. Prázdný cíl zůstal bez souborů a SHA-256 všech 54 zdrojových souborů souhlasily s výchozím manifestem. Z tohoto pokusu plyne aktivace systémové výzvy a zastavení bez zápisu, zatímco dokončení kopie po potvrzení čeká na další běh.
 
 
 ## Potvrzení chráněného F3 — issue #900, 2. prosince 2026
