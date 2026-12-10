@@ -142,6 +142,14 @@ int main() {
         Check(scenario.errors == 0, "system cancellation shows no error");
     }
     {
+        Panel p; p.Old(); scenario = {}; scenario.list = ERROR_CANCELLED;
+        Check(p.Change("C:\\new") == FALSE && OldIntact(p), "cancelled listing keeps old panel and entries");
+        Check(scenario.prompts == 1 && scenario.starts == 1 && scenario.closeCancel == 1 && scenario.closeCommit == 0,
+              "cancelled listing after successful start does not commit the panel");
+        Check(p.failureReason == CHPPFR_INVALIDPATH && scenario.errors == 0 && scenario.lastMessage.empty(),
+              "cancelled listing after successful start is not reported as administrator denial");
+    }
+    {
         Panel p; p.Old(); scenario = {};
         Check(p.Change("C:\\new") == 1, "new protected root opened");
         Check(p.ProtectedListing && p.ProtectedListing->root == L"C:\\new" && p.ProtectedListingEntries[0].marker == 2, "new verified session and entries installed");

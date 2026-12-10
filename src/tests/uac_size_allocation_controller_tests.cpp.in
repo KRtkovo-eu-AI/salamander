@@ -422,6 +422,27 @@ int main()
               "declining elevation suppresses the prompt for the rest of the selected batch");
     }
     {
+        Reset(); CFilesWindow panel; COperations sum; CSizeBatchConsent batch;
+        batch.Selected = {{L"C:\\scope\\first-denied", true}, {L"C:\\scope\\second-denied", true}};
+        CSizeScanScope first, second;
+        first.Root = batch.Selected[0].path; second.Root = batch.Selected[1].path;
+        first.Batch = second.Batch = &batch;
+        g_startError = ERROR_CANCELLED;
+        Check(panel.MeasureSelected(&sum, 4, L"readable-first", L"C:\\scope\\readable-first", 17, FILE_ATTRIBUTE_ARCHIVE, &batch) &&
+              prompts == 0 && sum.TotalSize.Value == 17,
+              "the first accessible file contributes before a protected directory");
+        Check(panel.MeasureDirectory(&sum, &first, first.Root) == TRUE && batch.ElevationDeclined &&
+              prompts == 1 && inventories == 0 && sum.CountSizeIncomplete && sum.TotalSize.Value == 17,
+              "refusing elevation preserves the existing partial total");
+        Check(panel.MeasureSelected(&sum, 4, L"readable-second", L"C:\\scope\\readable-second", 27, FILE_ATTRIBUTE_ARCHIVE, &batch) &&
+              prompts == 1 && sum.TotalSize.Value == 44,
+              "a later accessible file still contributes after refusal");
+        Check(panel.MeasureDirectory(&sum, &second, second.Root) == TRUE && prompts == 1 && inventories == 0 &&
+              sum.CountSizeIncomplete && !sum.CountSizeFirstOmissionWasElevated &&
+              sum.TotalSize.Value == 44 && sum.Sizes.rows == std::vector<ULONGLONG>({17, 27}),
+              "another protected directory neither reprompts nor discards accessible totals");
+    }
+    {
         Reset(); CFilesWindow panel; COperations sum;
         panel.ProtectedListing = std::make_unique<Uac::ListingSession>();
         panel.ProtectedListing->Root = L"C:\\scope"; panel.ProtectedListing->Open = true; brokerValue = 13;
