@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Copy attributed folders through one exact tree job. | Cover read-only and archive directories in a selected create-and-merge batch. | https://github.com/KRtkovo-eu-AI/salamander/issues/980 | GPT-6.2 Sol |
 // | 2026-12-10 | Use a known distinct directory ID in the F6 mismatch fixture. | Avoid generating the source parent ID and taking the same-parent rejection path. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Verify selected copy-root retirement in the dispatcher. | Release both pins without mutating files, keep remaining roots, and reject rebinding. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Verify one exact job for a mixed same-volume move. | Reject sibling, replaced source and overwrite requests in the dispatcher. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -15,19 +16,36 @@
 
 static void CheckSelectedCopyTreeBatch(const Directory& fixture)
 {
-    Directory source, target, first, second, sibling, merge;
+    Directory source, target, first, second, nested, sibling, merge;
     constexpr wchar_t one[] = L"first-\u6771";
     constexpr wchar_t two[] = L"second-\u65e5";
     constexpr wchar_t other[] = L"unselected";
     constexpr wchar_t leaf[] = L"data-\u0161.txt";
+    constexpr wchar_t child[] = L"nested-\u017e";
+    constexpr wchar_t preserved[] = L"existing.txt";
+    constexpr DWORD readOnlyArchive = FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_ARCHIVE;
+    const auto hasDirectoryAttributes = [readOnlyArchive](const Directory& directory, DWORD expected) {
+        const DWORD attributes = GetFileAttributesW(directory.path.c_str());
+        return attributes != INVALID_FILE_ATTRIBUTES &&
+               (attributes & (FILE_ATTRIBUTE_DIRECTORY | readOnlyArchive)) == (FILE_ATTRIBUTE_DIRECTORY | expected);
+    };
     if (!source.Open(fixture.File(L"batch-source").c_str()) || !target.Open(fixture.File(L"batch-target").c_str()) ||
         !first.Open(source.File(one).c_str()) || !second.Open(source.File(two).c_str()) ||
-        !sibling.Open(source.File(other).c_str()) || !merge.Open(target.File(two).c_str()) ||
-        !WriteByte(first.File(leaf), 0x31) || !WriteByte(second.File(leaf), 0x32))
+        !nested.Open(second.File(child).c_str()) || !sibling.Open(source.File(other).c_str()) ||
+        !merge.Open(target.File(two).c_str()) || !WriteByte(first.File(leaf), 0x31) ||
+        !WriteByte(second.File(leaf), 0x32) || !WriteByte(nested.File(leaf), 0x33) ||
+        !WriteByte(sibling.File(leaf), 0x34) || !WriteByte(merge.File(preserved), 0x35) ||
+        !SetFileAttributesW(first.path.c_str(), readOnlyArchive) ||
+        !SetFileAttributesW(second.path.c_str(), FILE_ATTRIBUTE_ARCHIVE) ||
+        !SetFileAttributesW(nested.path.c_str(), readOnlyArchive))
     {
-        Check(false, "prepare two selected trees and a separate sibling");
+        Check(false, "prepare two selected attributed trees and a separate sibling");
         return;
     }
+    const bool attributesReady = hasDirectoryAttributes(first, readOnlyArchive) &&
+        hasDirectoryAttributes(second, FILE_ATTRIBUTE_ARCHIVE) && hasDirectoryAttributes(nested, readOnlyArchive);
+    Check(attributesReady, "verify read-only and archive flags on the source directories");
+    if (!attributesReady) return;
     const auto member = [&](const Directory& from, std::wstring_view name, const Directory& to, Operation op) {
         const auto targetLeaf = op == Operation::MergeCopyTree ? std::wstring_view(UacListing::marker) : name;
         RequestHeader header{source.identity.file.VolumeSerialNumber, source.identity.file.FileId, from.identity.file.FileId,
@@ -52,8 +70,9 @@ static void CheckSelectedCopyTreeBatch(const Directory& fixture)
         return job.TreeBatchCommand(Operation::SelectCopyTreeRoot, {}, index, result) && !result;
     };
     JobPipe job;
-    const bool ready = begin(job) && IsAbsent(target.File(one)) && select(job, 0);
-    Check(ready, "approve two mapped roots in one job without creating files");
+    const bool ready = begin(job) && IsAbsent(target.File(one)) &&
+        IsAbsent(merge.File(leaf)) && IsAbsent(merge.File(child)) && select(job, 0);
+    Check(ready, "admit two attributed roots in one job without creating files or folders");
     if (!ready) return;
     ListingReply listing{};
     std::vector<Uac::TreeCopySourceEntry> rows;
@@ -101,18 +120,36 @@ static void CheckSelectedCopyTreeBatch(const Directory& fixture)
                         &targetId, false, result, reply, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, 28u) &&
                !result && HasByte(dst.File(leaf), expected);
     };
+    Check(hasDirectoryAttributes(into, readOnlyArchive),
+          "preserve read-only and archive flags on the newly created root");
     Check(copyWithHandles(job, first, into, 0x31), "copy bytes on the caller's file handles in the first root");
     Check(select(job, 1) && copyWithHandles(job, second, merge, 0x32),
-          "copy through the same job after selecting the existing merge root");
+          "copy the archived source through the same job after selecting the existing merge root");
+    Directory mergedNested;
+    const bool nestedCreated = job.Request(Operation::CopyDirectoryEntry, second, child, result, &merge,
+                                            nullptr, nullptr, false, nullptr, nullptr, 0) && !result &&
+        mergedNested.Open(merge.File(child).c_str(), false);
+    Check(nestedCreated && hasDirectoryAttributes(mergedNested, readOnlyArchive) &&
+          copyWithHandles(job, nested, mergedNested, 0x33),
+          "create and copy the read-only archived child through the same merge job");
+    Check(HasByte(first.File(leaf), 0x31) && HasByte(second.File(leaf), 0x32) &&
+          HasByte(nested.File(leaf), 0x33) && HasByte(merge.File(preserved), 0x35),
+          "preserve all copied source data and the existing destination member");
     Uac::TreeTargetReply captured{};
     Check(select(job, 0) && job.CaptureTreeTarget(into, {}, captured) && !captured.error &&
           !std::memcmp(captured.identity.id, into.identity.file.FileId.Identifier, sizeof(captured.identity.id)),
           "reselecting retains the identity of the previously created root");
     Check(!job.Request(Operation::CopyDirectoryEntry, source, other, result, &target,
                        nullptr, nullptr, false, nullptr, nullptr, 0) &&
-          job.Finish() == ERROR_ACCESS_DENIED && IsAbsent(target.File(other)),
-          "refuse creation for an unselected sibling on the same connection");
+          job.Finish() == ERROR_ACCESS_DENIED && IsAbsent(target.File(other)) && HasByte(sibling.File(leaf), 0x34),
+          "refuse creation for an unselected sibling and preserve its file");
 
+    JobPipe extension;
+    Check(begin(extension) &&
+          !extension.TreeBatchCommand(Operation::BeginCopyTreeBatch,
+                                      member(sibling, other, target, Operation::PlanCopyTree), 0, result) &&
+          extension.Finish() == ERROR_INVALID_DATA && IsAbsent(target.File(other)),
+          "refuse a second manifest that tries to add an unselected sibling");
     JobPipe duplicate;
     Check(duplicate.Open() && !duplicate.TreeBatchCommand(Operation::BeginCopyTreeBatch, plan + plan, 0, result) &&
           duplicate.Finish() == ERROR_ACCESS_DENIED, "reject a manifest containing the same source identity twice");

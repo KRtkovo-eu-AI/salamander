@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Check protected registry exports and install object validation. | Preserve direct saves and verify the single protected write against the reconciled install boundary. | https://github.com/KRtkovo-eu-AI/salamander/pull/980 | GPT-6.2 Sol |
 # | 2026-12-10 | Cover the elevation shield before a protected configuration save. | Welcome and Configuration must show consent before replacing a file the user cannot write. | | Grok 4.7 |
 # | 2026-12-10 | Cover the Welcome configuration export. | config.reg in Program Files is written by one protected replacement, and a dismissed consent is not a second error. | | Grok 4.7 |
 # | 2026-12-10 | Cover protected file-storage saves. | Program Files must keep the file-storage choice and replace the file through one UAC consent. | | Grok 4.7 |
@@ -175,17 +176,28 @@ def main() -> None:
     broker = (ROOT / "src/uacbroker/uacbroker.cpp").read_text(encoding="utf-8")
     directory = broker[broker.index("static Handle OpenDirectory("):broker.index("\n    std::wstring path;")]
     image = broker[broker.index("    Handle OpenImage("):broker.index("static Handle OpenDirectory(")]
-    require(directory, "FILE_ATTRIBUTE_REPARSE_POINT",
-            "an install directory still rejects a reparse point")
-    require_before(directory, "FILE_ATTRIBUTE_REPARSE_POINT",
-                   "A local fixed-drive copy may offer elevation. Reparse points stay rejected.",
-                   "a local copy is accepted only after the reparse check")
-    require(image, "FILE_ATTRIBUTE_REPARSE_POINT",
-            "an install image still rejects a reparse point")
-    require(image, "A local fixed-drive copy may offer elevation. Reparse points stay rejected.",
-            "a local copy of the broker image can offer elevation")
+    require_before(directory, "FILE_FLAG_OPEN_REPARSE_POINT", "ProtectedObject(dir.get(), true, namespaceOnly)",
+                   "validate the opened install directory before allowing elevation")
+    require_before(image, "FILE_FLAG_OPEN_REPARSE_POINT", "ProtectedObject(file.get(), false)",
+                   "validate the opened install image before allowing elevation")
     dialogs2 = (ROOT / "src/dialogs2.cpp").read_text(encoding="utf-8")
     dialogs4 = (ROOT / "src/dialogs4.cpp").read_text(encoding="utf-8")
+    export_start = configstorage.index("BOOL CConfigurationStorage::ExportRegistryFile(")
+    export = configstorage[export_start:configstorage.index("\nBOOL CConfigurationStorage::", export_start + 1)]
+    direct = "if (ExportRegistryToWideFile(registry, target.c_str(), clearKeyName))"
+    denied = "if (probeError != ERROR_ACCESS_DENIED && probeError != ERROR_PRIVILEGE_NOT_HELD)"
+    handoff = "SalReplaceFileElevated(owner, temporary.c_str(), target.c_str())"
+    require_before(export, direct, denied, "try the original export before considering elevation")
+    require_before(export, "if (probeFile != INVALID_HANDLE_VALUE)", denied,
+                   "a writable destination parent does not escalate a failed export")
+    require_before(export, denied, handoff, "the owner-bound replacement follows a confirmed denial")
+    require_before(export, "HANDLES(CloseHandle(elevatedSource));", handoff,
+                   "close the staged registry file before handing it to the broker")
+    if export.count(handoff) != 1:
+        raise AssertionError("A protected export must have one broker replacement")
+    outcome = export[export.index(handoff):]
+    require_before(outcome, "DeleteFileW(temporary.c_str());", "*error = replaced;",
+                   "remove the staged file and return the original broker error, including cancellation")
     require(dialogs2, "ConfigurationStorage.CanUpdateConfigurationFile",
             "Welcome file-storage choice uses the elevation-aware write check")
     require(dialogs2, "Button_SetElevationRequiredState",

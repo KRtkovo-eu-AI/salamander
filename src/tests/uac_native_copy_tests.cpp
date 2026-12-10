@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Verify the flush policy for source-retaining copies. | Keep compression and sparse allocation after publication without flushing ordinary streams. | https://github.com/KRtkovo-eu-AI/salamander/pull/980 | gpt-6.2-sol |
 | 2026-11-15 | Exercise same-volume moves of a hard-linked file. | Preserve the other link and identity while retaining collision checks. | #731 | GPT-6 |
 | 2026-11-11 | Exercise read-only F6 publication, rollback and interrupted source retirement. | Preserve exact source identities and attributes across ordinary and guarded moves. | | GPT-6.1 Sol |
 | 2026-11-11 | Verify read-only copies with exact protected security and publication cancellation. | Cover combined DACL preservation and cleanup through the real NTFS primitive. | | GPT-6.1 Sol |
@@ -16,7 +17,21 @@
 #include <memory>
 #include <string>
 #include <vector>
+namespace
+{
+unsigned copyFlushes = 0;
+
+BOOL WINAPI ObserveCopyFlush(HANDLE file)
+{
+    ++copyFlushes;
+    return ::FlushFileBuffers(file);
+}
+}
+
+// Count the actual flushes made by the copy primitive in this fixture.
+#define FlushFileBuffers ObserveCopyFlush
 #include "../uacbroker/copyleaf.h"
+#undef FlushFileBuffers
 #include "../uacbroker/movesourceguard.h"
 #include "../uacbroker/deleteleaf.h"
 
@@ -176,8 +191,10 @@ bool CopyCases(CopyFixture& fixture)
         !SetFileAttributesW((fixture.source + L"\\large-東.bin").c_str(), ordinaryAttributes) || !fixture.OpenParents()) return false;
     Progress progress;
     const UacCopyLeaf::Detail::CopyProgress notify{Progress::Update, &progress};
+    const unsigned flushesBefore = copyFlushes;
     DWORD error = fixture.Copy(L"large-copy.bin", &notify);
     if (!Check(!error, "copy a read-only, hidden, system file beyond 16 MiB with its named stream", error)) return false;
+    Check(copyFlushes == flushesBefore, "publish an ordinary main stream and ADS without explicit flushes");
     Check(PatternMatches(fixture.target + L"\\large-copy.bin", largeSize, 0x53) &&
           PatternMatches(fixture.target + L"\\large-copy.bin:stream-日", namedSize, 0xa7) &&
           progress.bytes == largeSize + namedSize, "verify every copied byte and progress across main and named streams");
@@ -228,13 +245,17 @@ bool SparseCase(CopyFixture& fixture)
     }
     FILE_ID_INFO id{};
     if (!Identity(path, id)) return false;
+    const unsigned flushesBefore = copyFlushes;
     const DWORD error = UacCopyLeaf::CopyVerifiedFile(fixture.from.get(), fixture.fromId, id, L"sparse-東.bin",
         fixture.to.get(), fixture.toId, L"sparse-copy.bin", nullptr, nullptr, MAXULONGLONG, size,
         UacCopyLeaf::StreamPolicy::PreserveNamed, AllowFixture);
     if (!Check(!error, "stream a sparse native copy across the 4 GiB offset boundary", error)) return false;
+    Check(copyFlushes == flushesBefore + 1, "flush the sparse main stream of a source-retaining copy");
     const auto output = Open(fixture.target + L"\\sparse-copy.bin", GENERIC_READ);
     LARGE_INTEGER length{};
-    bool valid = output && GetFileSizeEx(output.get(), &length) && static_cast<ULONGLONG>(length.QuadPart) == size;
+    FILE_BASIC_INFO metadata{};
+    bool valid = output && GetFileInformationByHandleEx(output.get(), FileBasicInfo, &metadata, sizeof(metadata)) &&
+        (metadata.FileAttributes & FILE_ATTRIBUTE_SPARSE_FILE) && GetFileSizeEx(output.get(), &length) && static_cast<ULONGLONG>(length.QuadPart) == size;
     for (const ULONGLONG offset : {0ULL, 1ULL << 31, size - 1})
     {
         LARGE_INTEGER position{}; position.QuadPart = static_cast<LONGLONG>(offset);
@@ -253,26 +274,74 @@ bool SparseCase(CopyFixture& fixture)
 
 bool CompressedCase(CopyFixture& fixture)
 {
-    const auto path = fixture.source + L"\\compressed-東.bin";
-    if (!WritePattern(path, 262147, 0x72)) return false;
+    constexpr wchar_t leaf[] = L"compressed-\u6771.bin";
+    constexpr wchar_t compressedStream[] = L":packed";
+    constexpr wchar_t sparseStream[] = L":sparse";
+    constexpr ULONGLONG size = 262147;
+    constexpr LONGLONG sparseSize = 512 * 1024;
+    const auto source = fixture.source + L"\\" + leaf;
+    const auto target = fixture.target + L"\\compressed-copy.bin";
+    if (!WritePattern(source, size, 0x72) || !WritePattern(source + compressedStream, namedSize, 0x3e))
+        return false;
+    for (const auto& stream : {source, source + compressedStream})
     {
-        const auto file = Open(path, GENERIC_READ | GENERIC_WRITE);
-        if (!file || UacCopyLeaf::Detail::SetCompression(file.get(), COMPRESSION_FORMAT_LZNT1)) return false;
+        const auto file = Open(stream, GENERIC_READ | GENERIC_WRITE);
+        if (!file || UacCopyLeaf::Detail::SetCompression(file.get(), COMPRESSION_FORMAT_LZNT1))
+            return false;
     }
-    if (!SetFileAttributesW(path.c_str(), ordinaryAttributes)) return false;
+    {
+        const auto file = Open(source + sparseStream, GENERIC_READ | GENERIC_WRITE, CREATE_NEW);
+        DWORD bytes = 0;
+        LARGE_INTEGER length{};
+        length.QuadPart = sparseSize;
+        if (!file || UacCopyLeaf::Detail::SetCompression(file.get(), COMPRESSION_FORMAT_NONE) ||
+            !DeviceIoControl(file.get(), FSCTL_SET_SPARSE, nullptr, 0, nullptr, 0, &bytes, nullptr) ||
+            !SetFilePointerEx(file.get(), length, nullptr, FILE_BEGIN) || !SetEndOfFile(file.get()))
+            return false;
+    }
+    if (!SetFileAttributesW(source.c_str(), ordinaryAttributes))
+        return false;
     FILE_ID_INFO id{};
-    if (!Identity(path, id)) return false;
-    const DWORD error = UacCopyLeaf::CopyVerifiedFile(fixture.from.get(), fixture.fromId, id, L"compressed-東.bin",
-        fixture.to.get(), fixture.toId, L"compressed-copy.bin", nullptr, nullptr, MAXULONGLONG, 262147,
-        UacCopyLeaf::StreamPolicy::PreserveNamed, AllowFixture, true);
-    USHORT format = COMPRESSION_FORMAT_NONE;
-    const auto output = Open(fixture.target + L"\\compressed-copy.bin", GENERIC_READ);
-    Check(!error && output && !UacCopyLeaf::Detail::ReadCompression(output.get(), format) &&
-          format == COMPRESSION_FORMAT_LZNT1 &&
-          AttributesMatch(fixture.target + L"\\compressed-copy.bin", ordinaryAttributes | FILE_ATTRIBUTE_COMPRESSED) &&
-          PatternMatches(fixture.target + L"\\compressed-copy.bin", 262147, 0x72),
-          "preserve compression and exact read-only/hidden/system attributes at publication", error);
-    return !error;
+    if (!Identity(source, id))
+        return false;
+    const unsigned flushesBefore = copyFlushes;
+    unsigned flushesAtPublication = 0;
+    const UacCopyLeaf::Detail::PublicationGate observePublication{
+        [](void* context, HANDLE, ULONGLONG) -> DWORD {
+            *static_cast<unsigned*>(context) = copyFlushes;
+            return ERROR_SUCCESS;
+        }, &flushesAtPublication};
+    const DWORD error = UacCopyLeaf::CopyVerifiedFile(fixture.from.get(), fixture.fromId, id, leaf,
+        fixture.to.get(), fixture.toId, L"compressed-copy.bin", nullptr, nullptr, MAXULONGLONG, size,
+        UacCopyLeaf::StreamPolicy::PreserveNamed, AllowFixture, true, false, nullptr, &observePublication);
+    if (!Check(!error, "publish a compressed file with compressed and sparse named streams", error))
+        return false;
+    Check(flushesAtPublication == flushesBefore + 3,
+          "flush the compressed main stream and both storage-sensitive ADS before publication");
+
+    const auto isCompressed = [](const std::wstring& path) {
+        const auto file = Open(path, GENERIC_READ);
+        USHORT format = COMPRESSION_FORMAT_NONE;
+        return file && !UacCopyLeaf::Detail::ReadCompression(file.get(), format) &&
+               format == COMPRESSION_FORMAT_LZNT1;
+    };
+    Check(isCompressed(target) && isCompressed(target + compressedStream) &&
+          AttributesMatch(target, ordinaryAttributes | FILE_ATTRIBUTE_COMPRESSED) &&
+          PatternMatches(target, size, 0x72) && PatternMatches(target + compressedStream, namedSize, 0x3e) &&
+          PatternMatches(source, size, 0x72) && PatternMatches(source + compressedStream, namedSize, 0x3e),
+          "retain the source data and preserve LZNT1, data and ordinary attributes on the published file");
+    const auto output = Open(target + sparseStream, GENERIC_READ);
+    FILE_BASIC_INFO metadata{};
+    FILE_ALLOCATED_RANGE_BUFFER query{}, range{};
+    query.Length.QuadPart = sparseSize;
+    DWORD returned = 0;
+    Check(output && GetFileInformationByHandleEx(output.get(), FileBasicInfo, &metadata, sizeof(metadata)) &&
+          (metadata.FileAttributes & FILE_ATTRIBUTE_SPARSE_FILE) &&
+          DeviceIoControl(output.get(), FSCTL_QUERY_ALLOCATED_RANGES, &query, sizeof(query),
+                          &range, sizeof(range), &returned, nullptr) && returned == 0 &&
+          PatternMatches(target + sparseStream, sparseSize, 0) && PatternMatches(source + sparseStream, sparseSize, 0),
+          "preserve the unallocated sparse ADS and its logical contents on the published file");
+    return true;
 }
 
 bool SameVolumeMoveCase(CopyFixture& fixture)

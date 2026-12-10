@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Salamander Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Check install roots and cancellation routing. | Keep packages under the kind-specific directory and stop a refused in-process install. | https://github.com/KRtkovo-eu-AI/salamander/pull/980 | GPT-6.2 Sol |
 # | 2026-12-10 | Require a trimmed broker target and a case-safe post-exit path. | Program Files updates were staged correctly and then never copied. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
 
 from pathlib import Path
@@ -207,6 +208,32 @@ def main() -> int:
         and "HexEncode(metadataUtf8)" in installer
         and "TrimBrokerDirectory" in pathops,
         "Protected package installation does not trim the broker directory or keep the post-exit path case-safe",
+    )
+    stage = installer[installer.index("bool StageAndSchedulePackage("):]
+    require(
+        'kind == PackageKind::Extension ? L"extensions"' in stage
+        and r'runtime ? L"plugins\\extension-runtimes" : L"plugins"' in stage
+        and "const bool useRecordedTarget = !runtime" in stage
+        and "runtime ? CombinePath(packageRoot, row.Id.empty() ? GetFileName(contentRoot) : row.Id)" in stage,
+        "An extension, runtime or ordinary plugin does not use its canonical package root",
+    )
+    target_check = stage.index("if (target.empty() || !IsPathInside(target, packageRoot)")
+    require(
+        target_check < stage.index("if (!CreateInstallMetadata("),
+        "The target must be inside its package root before staging the install",
+    )
+    install_now = installer[installer.index("InstallNowResult TryFinishInstallNow("):
+                            installer.index("bool ParseInstallArguments(")]
+    require(
+        install_now.index("CopyPackageTreeDetailed(contentRoot, target, &copyError)")
+        < install_now.index("CopyDirectoryTreeElevated(owner, applyRoot.c_str(), hostDirectory.c_str())"),
+        "The package must try the ordinary install before requesting an elevated apply",
+    )
+    cancelled = install_now[install_now.index("if (elevated == ERROR_CANCELLED)"):
+                            install_now.rindex("return InstallNowResult::NeedsPostExit;")]
+    require(
+        "return InstallNowResult::Failed;" in cancelled,
+        "Refusing an in-process install must stop instead of scheduling a post-exit helper",
     )
     require(
         "SalReplaceFileElevated" in pathops,

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Check verified file-lock holder constraints. | Keep the exact file and process identities through the locally denied release path. | https://github.com/KRtkovo-eu-AI/salamander/pull/980 | GPT-6.2 Sol |
 # | 2026-12-10 | Check merged scoped transfer and file-lock routing. | Preserve precise selection, native I/O, and stream storage while integrating upstream changes. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Check the UAC shields in the native drop menu. | Cover read-only effect preview and bitmap lifetime through menu teardown. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Check recursive F6 and native drop routing. | Bind one exact tree session before planning and keep the direct move fallback separate. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -363,6 +364,26 @@ class WorkerCopyPathContracts(unittest.TestCase):
         self.assertIn("Button_SetElevationRequiredState(button, TRUE)", dialog)
         self.assertIn("TerminateFileLockingProcesses(HWindow, LockPath, LockingProcesses, &elevationError)", dialog)
         self.assertIn("elevationError != ERROR_CANCELLED", dialog)
+
+    def test_file_lock_release_requires_the_current_matching_holder(self):
+        host = text("filelock.cpp").split("BOOL TerminateFileLockingProcesses(", 1)[1]
+        self.assertIn("if (process.IsService) continue;", host)
+        self.assertIn("GetLastError() == ERROR_ACCESS_DENIED", host)
+        self.assertIn("holder.started = process.ProcessStartTime;", host)
+        self.assertLess(host.index("denied.empty() || !owner || !path || !path[0]"), host.index("Uac::ReleaseFileLocks("))
+
+        verified = section(text("uacbroker/uacbroker.cpp"), "static DWORD ReleaseVerifiedFileLocks(",
+                           "DWORD ReceiveRequest(")
+        self.assertLess(verified.index("FileLockPathHasReparse(dosPath)"), verified.index("RmStartSession("))
+        self.assertIn("LPCWSTR resources[] = {dosPath.c_str()};", verified)
+        self.assertIn("pid == 4 || pid == self || pid == hostPid", verified)
+        confirmed = section(verified, "std::vector<DWORD> confirmed;", "for (DWORD pid : confirmed)")
+        self.assertIn("infos[info].Process.dwProcessId != holder.processId", confirmed)
+        self.assertIn("CompareFileTime(&infos[info].Process.ProcessStartTime, &holder.started) != 0", confirmed)
+        self.assertIn("infos[info].ApplicationType == RmService || infos[info].ApplicationType == RmCritical", confirmed)
+        execution = verified[verified.index("for (DWORD pid : confirmed)"):]
+        self.assertLess(execution.index("GetProcessTimes(process"), execution.index("if (!same || !TerminateProcess("))
+        self.assertIn("CompareFileTime(&creation, &holder->started) == 0 && !ProtectedLockProcess(process)", execution)
 
     def test_multi_folder_merge_is_limited_to_the_selected_pairs(self):
         broker = text("uacbroker/uacbroker.cpp")

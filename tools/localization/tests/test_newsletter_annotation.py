@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Check the newsletter refresh and click paths. | Queue network work off the menu and recheck validity before opening the current link. | https://github.com/KRtkovo-eu-AI/salamander/pull/980 | GPT-6.2 Sol |
 # | 2026-12-10 | Check the newsletter template and the Help menu contract. | The annotation stays on the update notifier and covers every shipped language. | | Grok 4.7 |
 """Contract for the published newsletter annotation and the Help menu item."""
 
@@ -83,3 +84,28 @@ def test_help_menu_reads_the_annotation_through_the_update_notifier():
     assert "#define CM_HELP_NEWSLETTER     2219" in resources
     assert "#define CM_FIND_EXIT             2220" in resources
     assert 'ClCompile Include="..\\native_newsletter.cpp"' in project
+
+
+def test_help_menu_uses_cached_data_and_rechecks_validity_on_click():
+    plugin_root = REPO / "src" / "plugins" / "samandarin"
+    plugin = (plugin_root / "native_newsletter.cpp").read_text(encoding="utf-8")
+    updater = (plugin_root / "native_updater.cpp").read_text(encoding="utf-8")
+
+    title = plugin[plugin.index("std::wstring CurrentMenuTitle()"):plugin.index("std::wstring CurrentNewsletterUrl()")]
+    url = plugin[plugin.index("std::wstring CurrentNewsletterUrl()"):plugin.index("void Newsletter_Fetch(")]
+    assert "IsNewsletterActive(gNewsletter.Annotation, now)" in title
+    assert "IsNewsletterActive(gNewsletter.Annotation, now)" in url
+
+    query = plugin[plugin.index("bool QueryNewsletterMenuTitle("):plugin.index("bool OpenNewsletter(")]
+    assert "CurrentMenuTitle()" in query
+    assert "NativeUpdater_QueueNewsletterFetch()" in query
+    assert "DownloadNewsletter(" not in query and "HttpGet(" not in query
+
+    click = plugin[plugin.index("bool OpenNewsletter("):plugin.index('extern "C"')]
+    assert click.index("CurrentNewsletterUrl()") < click.index("if (!IsNewsletterUrlAllowed(url)) return false;")
+    assert click.index("if (!IsNewsletterUrlAllowed(url)) return false;") < click.index("ShellExecuteW(")
+
+    queue = updater[updater.index("void QueueNewsletterFetch()"):updater.index("void NativeUpdater_QueueNewsletterFetch()")]
+    assert queue.index("Newsletter_ClaimRefresh()") < queue.index("item.Type = WorkType::Newsletter")
+    assert "if (!QueueWork(std::move(item), false))\n        Newsletter_ReleaseRefreshClaim();" in queue
+    assert "item.Type == WorkType::Newsletter) Newsletter_Fetch(&gStopRequested);" in updater
