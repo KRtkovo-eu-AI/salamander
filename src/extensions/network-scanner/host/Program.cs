@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Relabel computers that a quick scan called IoT and keep the SMB banner. | No port probe makes ordinary PC network cards fall through to the IoT guess. | | Grok 4.7 |
 // | 2026-12-03 | Read subnets from the IPv4 address table and the TCP/IP registry. | KillerScan's net48 mask skips cards whose prefix Windows still stores. | | Grok 4.7 |
 // | 2026-12-03 | List every IPv4 adapter from the engine and the address table. | A zero .NET mask hid every network card, so the panel stayed empty. | | Grok 4.7 |
 // | 2026-12-03 | Keep the adapter KillerScan detected when the full list is empty. | The panel stayed on the no-IPv4 row after every mask read failed. | | Grok 4.7 |
@@ -20,6 +21,7 @@ using Microsoft.Win32;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using KillerScan.Engine;
@@ -403,6 +405,118 @@ namespace OpenSamandarin.ScannerHost
                    ((uint)bytes[2] << 8) | bytes[3];
         }
 
+        // A quick scan does not probe ports, so the engine's no-ports fallback
+        // labels ordinary PC network cards as IoT and a random Windows MAC as a phone.
+        private static readonly Regex MacComputerName = new Regex(
+            @"\bmacbook|\bimac(?:pro)?\b|\bmac[\s\-]?mini\b|\bmac[\s\-]?pro(?:\d|\b)|\bmac[\s\-]?studio\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        private static readonly Regex WindowsHostName = new Regex(
+            @"\b(?:desktop|laptop|notebook)\b|\bwin-[a-z0-9]+\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        private static readonly Regex PcNicVendor = new Regex(
+            @"\b(?:intel|realtek|broadcom|atheros|azurewave|rivet|ralink|dell|lenovo|asus|asustek|acer|gigabyte|framework|micro-star)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        private static readonly Regex HpVendor = new Regex(
+            @"\b(?:hp|hewlett-packard|hewlett packard)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        private static readonly Regex WindowsMdns = new Regex(
+            @"_workstation\._tcp|_smb\._tcp|_microsoft",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+        private static bool IsWeakComputerFallback(StoredDevice device)
+        {
+            var type = string.IsNullOrWhiteSpace(device.type) ? "Unknown" : device.type;
+            var signals = device.signals ?? new StoredSignal[0];
+            var meaningful = 0;
+            foreach (var signal in signals)
+            {
+                if (signal == null || string.IsNullOrWhiteSpace(signal.source))
+                    continue;
+                meaningful++;
+                var source = signal.source.Trim();
+                if (source.Equals("ttl", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (source.Equals("fallback", StringComparison.OrdinalIgnoreCase))
+                {
+                    var detail = signal.detail ?? "";
+                    if (detail.IndexOf("no-ports-with-mac", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        detail.IndexOf("private-mac-few-ports", StringComparison.OrdinalIgnoreCase) >= 0)
+                        continue;
+                }
+                return false;
+            }
+            if (meaningful == 0)
+                return type == "IoT" || type == "Mobile";
+            return true;
+        }
+
+        private static bool HasWindowsEvidence(StoredDevice device)
+        {
+            if (!string.IsNullOrWhiteSpace(device.netbios))
+                return true;
+            if (!string.IsNullOrWhiteSpace(device.smb) &&
+                device.smb.IndexOf("windows", StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+            if (!string.IsNullOrWhiteSpace(device.ssdp) &&
+                (device.ssdp.IndexOf("windows", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 device.ssdp.IndexOf("microsoft", StringComparison.OrdinalIgnoreCase) >= 0))
+                return true;
+            if (!string.IsNullOrWhiteSpace(device.hostname) && WindowsHostName.IsMatch(device.hostname))
+                return true;
+            if (device.mdns == null)
+                return false;
+            foreach (var name in device.mdns)
+            {
+                if (!string.IsNullOrWhiteSpace(name) && WindowsMdns.IsMatch(name))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool LooksLikeMacComputer(StoredDevice device)
+        {
+            if (!string.IsNullOrWhiteSpace(device.hostname) && MacComputerName.IsMatch(device.hostname))
+                return true;
+            if (device.mdns == null)
+                return false;
+            foreach (var name in device.mdns)
+            {
+                if (!string.IsNullOrWhiteSpace(name) && MacComputerName.IsMatch(name))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool TypeMayBeMacComputer(string type)
+        {
+            return type == "iPhone" || type == "iPad" || type == "Mobile" ||
+                type == "IoT" || type == "Unknown" || type == "Other";
+        }
+
+        private static bool IsPcNicVendor(StoredDevice device)
+        {
+            var vendor = device.vendor ?? "";
+            if (PcNicVendor.IsMatch(vendor))
+                return true;
+            return device.ttl == 128 && HpVendor.IsMatch(vendor);
+        }
+
+        private static string RefineStoredType(StoredDevice device)
+        {
+            var type = string.IsNullOrWhiteSpace(device.type) ? "Unknown" : device.type;
+            var weak = IsWeakComputerFallback(device);
+            if (LooksLikeMacComputer(device) && type != "Windows" &&
+                (weak || TypeMayBeMacComputer(type)))
+                return "Mac";
+            if (!weak)
+                return type;
+            if (HasWindowsEvidence(device))
+                return "Windows";
+            if (IsPcNicVendor(device))
+                return device.ttl == 128 ? "Windows" : "Computer";
+            return type;
+        }
+
         private static StoredDevice Project(NetworkDevice device)
         {
             if (device == null || string.IsNullOrWhiteSpace(device.IpAddress))
@@ -426,6 +540,7 @@ namespace OpenSamandarin.ScannerHost
                 snmp = device.SnmpDescr ?? "",
                 netbios = device.NetbiosName ?? "",
                 ssdp = device.SsdpServer ?? "",
+                smb = device.SmbOs ?? "",
                 mdns = device.MdnsServices == null
                     ? new string[0]
                     : device.MdnsServices.Where(item => !string.IsNullOrWhiteSpace(item)).ToArray(),
@@ -460,6 +575,7 @@ namespace OpenSamandarin.ScannerHost
                         .ToArray();
                 }
             }
+            stored.type = RefineStoredType(stored);
             return stored;
         }
 
@@ -1967,6 +2083,7 @@ namespace OpenSamandarin.ScannerHost
         public string snmp { get; set; } = "";
         public string netbios { get; set; } = "";
         public string ssdp { get; set; } = "";
+        public string smb { get; set; } = "";
         public string[] mdns { get; set; } = new string[0];
         public int[] ports { get; set; } = new int[0];
         public string web { get; set; } = "";

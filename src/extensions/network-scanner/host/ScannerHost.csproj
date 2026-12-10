@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Raise the scanner host version to 1.1.0. | The panel no longer loops on a device and records a corrected device type. | | Grok 4.7 |
 | 2026-12-02 | Add the Network Scanner host project. | Call KillerScan.Engine without copying the GPLv3 application. | | Grok 4.7 |
 -->
 <Project Sdk="Microsoft.NET.Sdk">
@@ -12,7 +13,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>OpenSamandarin.ScannerHost</RootNamespace>
     <AssemblyName>ScannerHost</AssemblyName>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>Open Samandarin Network Scanner</Product>
     <Copyright>Copyright (c) 2026 Open Samandarin Authors</Copyright>
     <Deterministic>true</Deterministic>

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Open device details, correct quick-scan computer types, and describe bare addresses. | A double-click looped back to the subnet list, ordinary PCs were labeled IoT, and ping-only addresses had no explanation. | | Grok 4.7 |
 # | 2026-12-03 | Return adapter lists without letting PowerShell unroll them. | An empty list came back as null, so adding a row threw and the panel stayed on the note. | | Grok 4.7 |
 # | 2026-12-03 | List subnets from the TCP/IP registry without blocking calls. | Interface and WMI queries kept the panel loading and published no rows. | | Grok 4.7 |
 # | 2026-12-03 | Enumerate adapter lists without the PowerShell array binder. | New-Object List[object] made every reader throw before a subnet could be published. | | Grok 4.7 |
@@ -486,6 +487,161 @@ function Copy-RecordedAddress {
     }
 }
 
+# A quick scan does not probe ports. The engine then guesses IoT for a normal PC
+# network card and Mobile for a random Windows MAC. Correct that from the fields
+# the scan already stored. A vendor or port signal that actually won stays as-is.
+$script:ScannerMacComputerName = New-Object Text.RegularExpressions.Regex (
+    '\bmacbook|\bimac(?:pro)?\b|\bmac[\s\-]?mini\b|\bmac[\s\-]?pro(?:\d|\b)|\bmac[\s\-]?studio\b',
+    ([Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [Text.RegularExpressions.RegexOptions]::CultureInvariant))
+$script:ScannerWindowsHostName = New-Object Text.RegularExpressions.Regex (
+    '\b(?:desktop|laptop|notebook)\b|\bwin-[a-z0-9]+\b',
+    ([Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [Text.RegularExpressions.RegexOptions]::CultureInvariant))
+$script:ScannerPcNicVendor = New-Object Text.RegularExpressions.Regex (
+    '\b(?:intel|realtek|broadcom|atheros|azurewave|rivet|ralink|dell|lenovo|asus|asustek|acer|gigabyte|framework|micro-star)\b',
+    ([Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [Text.RegularExpressions.RegexOptions]::CultureInvariant))
+$script:ScannerHpVendor = New-Object Text.RegularExpressions.Regex (
+    '\b(?:hp|hewlett-packard|hewlett packard)\b',
+    ([Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [Text.RegularExpressions.RegexOptions]::CultureInvariant))
+$script:ScannerWindowsMdns = New-Object Text.RegularExpressions.Regex (
+    '_workstation\._tcp|_smb\._tcp|_microsoft',
+    ([Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [Text.RegularExpressions.RegexOptions]::CultureInvariant))
+
+function Test-ScannerText {
+    param($Pattern, [string]$Text)
+    if ([string]::IsNullOrWhiteSpace($Text)) { return $false }
+    return $Pattern.IsMatch($Text)
+}
+
+function Test-WeakComputerFallback {
+    param($Device)
+    $type = [string](Get-ObjectProperty $Device 'type')
+    if ([string]::IsNullOrWhiteSpace($type)) { $type = 'Unknown' }
+    $meaningful = 0
+    foreach ($signal in @(Get-ObjectProperty $Device 'signals')) {
+        if ($null -eq $signal) { continue }
+        $source = [string](Get-ObjectProperty $signal 'source')
+        if ([string]::IsNullOrWhiteSpace($source)) { continue }
+        $meaningful++
+        $source = $source.Trim()
+        if ($source.Equals('ttl', [StringComparison]::OrdinalIgnoreCase)) { continue }
+        if ($source.Equals('fallback', [StringComparison]::OrdinalIgnoreCase)) {
+            $detail = [string](Get-ObjectProperty $signal 'detail')
+            if ($detail.IndexOf('no-ports-with-mac', [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+                $detail.IndexOf('private-mac-few-ports', [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                continue
+            }
+        }
+        return $false
+    }
+    if ($meaningful -eq 0) { return ($type -eq 'IoT' -or $type -eq 'Mobile') }
+    return $true
+}
+
+function Test-WindowsEvidence {
+    param($Device)
+    if (-not [string]::IsNullOrWhiteSpace([string](Get-ObjectProperty $Device 'netbios'))) { return $true }
+    $smb = [string](Get-ObjectProperty $Device 'smb')
+    if ($smb.IndexOf('windows', [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+    $ssdp = [string](Get-ObjectProperty $Device 'ssdp')
+    if ($ssdp.IndexOf('windows', [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+        $ssdp.IndexOf('microsoft', [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+    if (Test-ScannerText $script:ScannerWindowsHostName ([string](Get-ObjectProperty $Device 'hostname'))) {
+        return $true
+    }
+    foreach ($name in @(Get-ObjectProperty $Device 'mdns')) {
+        if (Test-ScannerText $script:ScannerWindowsMdns ([string]$name)) { return $true }
+    }
+    return $false
+}
+
+function Test-MacComputerName {
+    param($Device)
+    if (Test-ScannerText $script:ScannerMacComputerName ([string](Get-ObjectProperty $Device 'hostname'))) {
+        return $true
+    }
+    foreach ($name in @(Get-ObjectProperty $Device 'mdns')) {
+        if (Test-ScannerText $script:ScannerMacComputerName ([string]$name)) { return $true }
+    }
+    return $false
+}
+
+function Test-MacComputerType {
+    param([string]$Type)
+    return $Type -eq 'iPhone' -or $Type -eq 'iPad' -or $Type -eq 'Mobile' -or
+        $Type -eq 'IoT' -or $Type -eq 'Unknown' -or $Type -eq 'Other'
+}
+
+function Test-PcNicVendor {
+    param($Device)
+    $vendor = [string](Get-ObjectProperty $Device 'vendor')
+    if (Test-ScannerText $script:ScannerPcNicVendor $vendor) { return $true }
+    $ttl = [string](Get-ObjectProperty $Device 'ttl')
+    return ($ttl -eq '128' -and (Test-ScannerText $script:ScannerHpVendor $vendor))
+}
+
+function Get-ShownDeviceType {
+    param($Device)
+    $type = [string](Get-ObjectProperty $Device 'type')
+    if ([string]::IsNullOrWhiteSpace($type)) { $type = 'Unknown' }
+    $weak = Test-WeakComputerFallback $Device
+    if ((Test-MacComputerName $Device) -and ($type -ne 'Windows') -and
+        ($weak -or (Test-MacComputerType $type))) {
+        return 'Mac'
+    }
+    if (-not $weak) { return $type }
+    if (Test-WindowsEvidence $Device) { return 'Windows' }
+    if (Test-PcNicVendor $Device) {
+        if ([string](Get-ObjectProperty $Device 'ttl') -eq '128') { return 'Windows' }
+        return 'Computer'
+    }
+    return $type
+}
+
+function Test-UnidentifiedDevice {
+    param($Device)
+    if ((Get-ShownDeviceType $Device) -ne 'Unknown') { return $false }
+    foreach ($name in @(
+        'mac', 'hostname', 'vendor', 'netbios', 'ssdp', 'httpTitle',
+        'sshBanner', 'tlsSubject', 'snmp', 'smb')) {
+        if (-not [string]::IsNullOrWhiteSpace([string](Get-ObjectProperty $Device $name))) { return $false }
+    }
+    foreach ($port in @(Get-ObjectProperty $Device 'ports')) {
+        if ($null -ne $port -and -not [string]::IsNullOrWhiteSpace([string]$port)) { return $false }
+    }
+    foreach ($name in @(Get-ObjectProperty $Device 'mdns')) {
+        if (-not [string]::IsNullOrWhiteSpace([string]$name)) { return $false }
+    }
+    return $true
+}
+
+function Get-UnidentifiedDetail {
+    param($Device, $Strings)
+    $ttl = [string](Get-ObjectProperty $Device 'ttl')
+    if ($ttl -match '^\d+$') {
+        return [string]::Format([string]$Strings.strings.unidentifiedPing, $ttl)
+    }
+    return [string]$Strings.strings.unidentifiedSilent
+}
+
+function Test-HideUnidentified {
+    param([string]$DataRoot)
+    $saved = Read-JsonFile (Join-Path $DataRoot 'scan-options.json')
+    $value = Get-ObjectProperty $saved 'hideUnidentified'
+    if ($value -is [bool]) { return $value }
+    if ($value -is [string]) { return $value.Equals('true', [StringComparison]::OrdinalIgnoreCase) }
+    return $false
+}
+
+function Show-UnresolvedPath {
+    param($Strings)
+    $name = [string]$Strings.strings.notScanned
+    $items = New-ObjectList
+    $items.Add((New-ScanItem -Id (New-NoteItemId 'missing' 'path') `
+        -Name (ConvertTo-PanelName $name $name) -Directory $false `
+        -Address '' -Kind '' -Detail ''))
+    Add-ScanItems $items.ToArray()
+}
+
 function Show-DeviceDetails {
     param($Device, $Strings)
     if ($null -eq $Device) {
@@ -493,11 +649,15 @@ function Show-DeviceDetails {
         return
     }
     $lines = New-Object System.Collections.Generic.List[string]
+    if (Test-UnidentifiedDevice $Device) {
+        $lines.Add((Get-UnidentifiedDetail $Device $Strings))
+        $lines.Add('')
+    }
     $pairs = @(
         @('hostname', [string](Get-ObjectProperty $Device 'hostname')),
         @('mac', [string](Get-ObjectProperty $Device 'mac')),
         @('vendor', [string](Get-ObjectProperty $Device 'vendor')),
-        @('deviceType', [string](Get-ObjectProperty $Device 'type')),
+        @('deviceType', (Get-ShownDeviceType $Device)),
         @('confidence', (Get-ConfidenceText ([string](Get-ObjectProperty $Device 'confidence')) $Strings)),
         @('ports', ((@(Get-ObjectProperty $Device 'ports') | Where-Object { $null -ne $_ }) -join ', ')),
         @('webPage', [string](Get-ObjectProperty $Device 'web')),
@@ -528,6 +688,7 @@ function Show-DeviceDetails {
         @('TLS', [string](Get-ObjectProperty $Device 'tlsSubject')),
         @('SNMP', [string](Get-ObjectProperty $Device 'snmp')),
         @('NetBIOS', [string](Get-ObjectProperty $Device 'netbios')),
+        @('SMB', [string](Get-ObjectProperty $Device 'smb')),
         @('SSDP', [string](Get-ObjectProperty $Device 'ssdp'))
     )
     foreach ($pair in $protocolLines) {
@@ -1688,6 +1849,8 @@ function Show-ScanOptions {
             $y += 14
             $index++
         }
+        $dialog.AddControl('checkbox', 'hideBare', [string]$Strings.strings.hideUnidentified,
+            $false, (Test-HideUnidentified $DataRoot), 0, @{x=8; y=216; width=344; height=12})
         $dialog.AddControl('button', 'ok', [string]$Strings.strings.ok,
             $false, $false, 1, @{x=188; y=250; width=76; height=20},
             $false, $false, @{styleFlags=0x100000})
@@ -1701,7 +1864,9 @@ function Show-ScanOptions {
         }
         $quoted = @()
         foreach ($name in $chosen) { $quoted += ('"' + $name + '"') }
-        $json = '{"disabled":[' + ($quoted -join ',') + ']}'
+        $hideBare = [bool](Get-ObjectProperty ($dialog.Get('hideBare')) 'checked')
+        $hideText = if ($hideBare) { 'true' } else { 'false' }
+        $json = '{"disabled":[' + ($quoted -join ',') + '],"hideUnidentified":' + $hideText + '}'
         [IO.File]::WriteAllText((Join-Path $DataRoot 'scan-options.json'), $json,
             (New-Object Text.UTF8Encoding $false))
     } finally { $dialog.Close() }
@@ -1784,10 +1949,16 @@ function Show-Subnet {
     }
     $devices = @(Get-ListedDevices $scan)
     $usedNames = New-Object 'System.Collections.Generic.HashSet[string]'
+    $hideUnidentified = Test-HideUnidentified $DataRoot
     $shown = 0
+    $skippedUnidentified = 0
     foreach ($device in $devices) {
         if ($shown -ge 4000) { break }
         $ip = [string](Get-ObjectProperty $device 'ip')
+        if ($hideUnidentified -and (Test-UnidentifiedDevice $device)) {
+            $skippedUnidentified++
+            continue
+        }
         $hostname = [string](Get-ObjectProperty $device 'hostname')
         $display = if ([string]::IsNullOrWhiteSpace($hostname)) { $ip } else { $hostname }
         $name = ConvertTo-PanelName $display $ip
@@ -1797,6 +1968,14 @@ function Show-Subnet {
         if ([string]::IsNullOrWhiteSpace($deviceId)) { continue }
         $detail = [string](Get-ObjectProperty $device 'vendor')
         if ([string]::IsNullOrWhiteSpace($detail)) { $detail = $hostname }
+        if ([string]::IsNullOrWhiteSpace($detail)) {
+            if (Test-UnidentifiedDevice $device) {
+                $detail = Get-UnidentifiedDetail $device $Strings
+            } else {
+                $mac = [string](Get-ObjectProperty $device 'mac')
+                if (-not [string]::IsNullOrWhiteSpace($mac)) { $detail = $mac }
+            }
+        }
         $previous = Get-PreviousAddresses $DataRoot $Target
         if ($previous.Count -gt 0 -and -not $previous.ContainsKey($ip)) {
             $badge = [string]$Strings.strings.newDevice
@@ -1807,10 +1986,18 @@ function Show-Subnet {
             $presence = if ($watched[$ip]) { [string]$Strings.strings.online } else { [string]$Strings.strings.offline }
             $detail = if ([string]::IsNullOrWhiteSpace($detail)) { $presence } else { $detail + ' · ' + $presence }
         }
+        # A device is a file, so a double-click opens Details instead of another folder.
         $items.Add((New-ScanItem -Id $deviceId `
-            -Name $name -Directory $true -Address $ip `
-            -Kind ([string](Get-ObjectProperty $device 'type')) -Detail (Limit-PanelText $detail)))
+            -Name $name -Directory $false -Address $ip `
+            -Kind (Get-ShownDeviceType $device) -Detail (Limit-PanelText $detail)))
         $shown++
+    }
+    if ($shown -eq 0 -and $devices.Count -gt 0 -and $skippedUnidentified -eq $devices.Count -and
+        $state -ne 'running') {
+        $name = [string]$Strings.strings.hiddenUnidentified
+        $items.Add((New-ScanItem -Id (New-NoteItemId 'hidden' $Target) `
+            -Name (ConvertTo-PanelName $name $name) -Directory $false -Address '' `
+            -Kind '' -Detail ''))
     }
     if ($devices.Count -eq 0 -and $state -ne 'running') {
         $name = [string]$Strings.strings.notScanned
@@ -1870,11 +2057,15 @@ function Show-CurrentLevel {
     $segments = @(Get-ScanPathSegments)
     if ($null -eq $segments -or $segments.Count -eq 0) { Show-Root $DataRoot $Strings; return }
     $network = Complete-ScannerIdentity $DataRoot ([string]$segments[0])
+    if ($segments.Count -ge 2 -and [string]::IsNullOrWhiteSpace($network.target)) {
+        Show-UnresolvedPath $Strings
+        return
+    }
     if ([string]::IsNullOrWhiteSpace($network.target)) { Show-Root $DataRoot $Strings; return }
     if ($segments.Count -eq 1) { Show-Subnet $DataRoot $network.target $Strings; return }
     $device = Complete-ScannerIdentity $DataRoot ([string]$segments[1])
     if ([string]::IsNullOrWhiteSpace($device.ip)) {
-        Show-Subnet $DataRoot $network.target $Strings
+        Show-UnresolvedPath $Strings
         return
     }
     Show-Device $DataRoot $network.target $device.ip $Strings
