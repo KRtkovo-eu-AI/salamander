@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Stop a cancelled request before reading its body. | Shutdown should not start another WinHTTP wait after the check was abandoned. | | Grok 4.7 |
 // | 2026-12-10 | Report the update notifier as 0.24. | Keep the download User-Agent aligned with the plugin version. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
 // | 2026-12-09 | Report the update notifier as 0.23. | Keep the download User-Agent aligned with the plugin version. | | Grok 4.7 |
 // | 2026-11-28 | Add bounded WinHTTP requests for native release and catalog checks. | Replace managed HttpClient and package downloads. | | openrouter/openai/gpt-6-luna-pro |
@@ -193,6 +194,13 @@ bool OpenResponse(const std::wstring& initialUrl, HINTERNET* sessionOut, HINTERN
             SetError(error, Win32Error(L"WinHTTP could not connect", code));
             return false;
         }
+        if (IsCancelled(cancelFlag))
+        {
+            WinHttpCloseHandle(connection);
+            WinHttpCloseHandle(session);
+            SetError(error, L"The HTTP request was cancelled.");
+            return false;
+        }
         DWORD flags = parsed.Secure ? WINHTTP_FLAG_SECURE : 0;
         HINTERNET request = WinHttpOpenRequest(connection, L"GET", parsed.PathAndQuery.c_str(), nullptr,
                                                WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
@@ -212,8 +220,24 @@ bool OpenResponse(const std::wstring& initialUrl, HINTERNET* sessionOut, HINTERN
             L"User-Agent: SamandarinUpdateNotifier/0.24\r\n"
             L"Accept: application/json, */*\r\n"
             L"Accept-Encoding: gzip, deflate\r\n";
-        if (!WinHttpSendRequest(request, headers, static_cast<DWORD>(-1), WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
-            !WinHttpReceiveResponse(request, nullptr))
+        if (!WinHttpSendRequest(request, headers, static_cast<DWORD>(-1), WINHTTP_NO_REQUEST_DATA, 0, 0, 0))
+        {
+            const DWORD code = GetLastError();
+            WinHttpCloseHandle(request);
+            WinHttpCloseHandle(connection);
+            WinHttpCloseHandle(session);
+            SetError(error, Win32Error(L"WinHTTP could not receive a response", code));
+            return false;
+        }
+        if (IsCancelled(cancelFlag))
+        {
+            WinHttpCloseHandle(request);
+            WinHttpCloseHandle(connection);
+            WinHttpCloseHandle(session);
+            SetError(error, L"The HTTP request was cancelled.");
+            return false;
+        }
+        if (!WinHttpReceiveResponse(request, nullptr))
         {
             const DWORD code = GetLastError();
             WinHttpCloseHandle(request);

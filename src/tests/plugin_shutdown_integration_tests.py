@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Require shutdown to outwait a cancelled plugin-update check. | Closing must not resume that check into a dialog. | | Grok 4.7 |
 # | 2026-12-10 | Compile the newsletter annotation policy test. | The Help item follows the annotation window without opening Salamander. | | Grok 4.7 |
 # | 2026-12-09 | Expect the broker directory copy at the SDK tail. | Protected package replacement stays an appended method. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
 # | 2026-12-08 | Expect panel-progress delete at the SDK tail. | The file-operation dialog stays an appended method. | | Grok 4.7 |
@@ -145,6 +146,10 @@ def integration_contract():
     assert "NativeUi_PostCheckCompletion" in updater and "NativeUi_PostCatalogCompletion(completion)" in updater
     finalize = block(updater, "BOOL NativeUpdater_PrepareForProcessExit(")
     assert finalize.index("StopWorker()") < finalize.index("JoinWorker(timeoutMs)")
+    assert finalize.index("JoinWorker(timeoutMs)") < finalize.index("RemainingProcessExitWaitMs(timeoutMs)")
+    assert finalize.index("RemainingProcessExitWaitMs(timeoutMs)") < finalize.index("ResumeWorkerAfterProcessExit()")
+    assert finalize.index("JoinWorker(extra)") < finalize.index("ResumeWorkerAfterProcessExit()")
+    assert "kProcessExitJoinBudgetMs = 25000" in updater
     assert finalize.index("JoinWorker(timeoutMs)") < finalize.index("SamandarinNativeCallGate.TryClose()")
     assert finalize.index("SamandarinNativeCallGate.TryClose()") < finalize.index("NativeUi_Shutdown()")
     assert finalize.index("NativeUi_Shutdown()") < finalize.index("HANDLES_FINALIZE_FOR_PROCESS_EXIT()")
@@ -154,9 +159,22 @@ def integration_contract():
     process_check = block(updater, "void ProcessCheck(const WorkItem& work)")
     assert "Samandarin_LoadSettings" not in process_check and "Samandarin_SaveSettings" not in process_check
     assert "work.CatalogSources" in process_check
+    assert process_check.index("const LONG epoch = CurrentCheckEpoch()") < process_check.index("HttpGet(")
+    assert process_check.rindex("CheckWasAbandoned(epoch)") < process_check.index("NativeUi_PostCheckCompletion(completion)")
+    assert process_check.index("completion->ResultEpoch = epoch") < process_check.index("NativeUi_PostCheckCompletion(completion)")
+    assert "InterlockedIncrement(const_cast<LONG*>(&gResultEpoch))" in block(updater, "void StopWorker()")
     check_completion = block(updater_ui, "void HandleCheckCompletion(CheckCompletion* completion)")
+    before_save = check_completion[:check_completion.index("Samandarin_LoadSettings")]
+    assert "NativeUpdater_IsProcessExiting()" in before_save
+    assert "NativeUpdater_IsCurrentCheckEpoch(completion->ResultEpoch)" in before_save
     assert check_completion.index("Samandarin_LoadSettings") < check_completion.index("Samandarin_SaveSettings")
     assert check_completion.index("Samandarin_SaveSettings") < check_completion.index("NativeUpdater_UpdateSettingsSnapshot")
+    http = read("src/plugins/samandarin/native_http.cpp")
+    connect_at = http.index("WinHttpConnect")
+    send_at = http.index("WinHttpSendRequest")
+    receive_at = http.index("WinHttpReceiveResponse")
+    assert "IsCancelled(cancelFlag)" in http[connect_at:send_at]
+    assert "IsCancelled(cancelFlag)" in http[send_at:receive_at]
     host_settings = block(read("src/zip.cpp"), "void CSalamanderGeneral::CallLoadOrSaveConfiguration(")
     assert "MainThreadID != GetCurrentThreadId()" in host_settings and "return;" in host_settings
     print("Native updater integration contracts: PASS", flush=True)

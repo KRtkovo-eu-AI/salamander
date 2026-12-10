@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Stamp check completions with the updater epoch. | A close can ignore a startup update notice without dropping a newer check. | | Grok 4.7 |
 // | 2026-12-10 | Queue newsletter annotation downloads on the updater worker. | Help reads the cached title without opening its own connection. | | Grok 4.7 |
 // | 2026-12-02 | Route automatic checks through the UI thread for installed-package snapshots. | Preserve host enumeration and one-row-per-proxy behavior without worker-thread host calls. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Carry settings from the UI thread through native check completion. | Salamander configuration callbacks are main-thread-only. | | openrouter/openai/gpt-6-luna-pro |
@@ -29,6 +30,7 @@ struct CheckCompletion
     bool NotifyRelease = false;
     bool InstallError = false;
     bool SettingsValid = false;
+    LONG ResultEpoch = 0;
     NativeUpdateSettings Settings = {};
     std::vector<PluginUpdateRow> PluginRows;
 };
@@ -74,6 +76,7 @@ namespace SamandarinNative
 {
 void NativeUpdater_RequestCatalogRefresh(HWND target);
 void NativeUpdater_QueueAutomaticCheck();
+bool NativeUpdater_IsCurrentCheckEpoch(LONG epoch);
 void NativeUpdater_UpdateSettingsSnapshot(const NativeUpdateSettings& settings);
 void NativeUpdater_RequestCatalogIcons(HWND target, const std::vector<PluginUpdateRow>& rows);
 void NativeUpdater_CancelCatalogIcons(HWND target);
