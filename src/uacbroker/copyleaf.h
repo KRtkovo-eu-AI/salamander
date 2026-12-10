@@ -1,5 +1,8 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Flush a stream whose compression or sparseness was copied. | An ordinary file can skip the disk wait, but NTFS drops that storage without a flush. | | Grok 4.7 |
+| 2026-12-10 | Do not flush every newly copied file. | The source remains, and a flush made each file wait for the disk and scanner. | | Grok 4.7 |
+| 2026-12-10 | Accept archive and read-only bits on a copied directory. | Explorer folders are not exactly FILE_ATTRIBUTE_DIRECTORY, so protected folder copies were rejected. | | Grok 4.7 |
 | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-12-02 | Clarify the protected copy security comment. | Describe the current access policy without a pilot label. | | GPT-6 |
 | 2026-11-15 | Clarify protected copy stream validation. | Document bounded inventory and verified stage writes. | #731 | GPT-6 |
@@ -105,7 +108,9 @@ inline DWORD ReadPlainMetadata(HANDLE file, FILE_BASIC_INFO& basic, bool directo
     if (basic.FileAttributes & FILE_ATTRIBUTE_ENCRYPTED)
         return ERROR_FILE_ENCRYPTED;
     const bool validFile = basic.FileAttributes && !(basic.FileAttributes & ~allowedAttributes);
-    if (directory ? basic.FileAttributes != FILE_ATTRIBUTE_DIRECTORY : !validFile)
+    // A directory copied from Explorer also carries ARCHIVE or READONLY.
+    // Reject only the cases IsPlainDirectoryCopy already excludes.
+    if (directory ? !Uac::IsPlainDirectoryCopy(basic.FileAttributes) : !validFile)
         return ERROR_NOT_SUPPORTED;
     return CheckPlainStreamsAndEa(file, directory, policy, checkEa);
 }
@@ -595,7 +600,7 @@ inline DWORD CopyOpenedFile(HANDLE source, HANDLE targetParent, std::wstring_vie
                             StreamHandle* moveTarget = nullptr, DWORD moveAttributes = 0,
                             const CopyProgress* progress = nullptr, const PublicationGate* gate = nullptr,
                             bool pendingPublication = false, PSECURITY_DESCRIPTOR destinationSecurity = nullptr,
-                            bool destinationAudit = true)
+                            bool destinationAudit = true, bool flushBeforePublish = true)
 {
     if ((pendingPublication && !moveTarget) ||
         (!destinationAudit && (!pendingPublication || !destinationSecurity)) ||
@@ -756,7 +761,9 @@ inline DWORD CopyOpenedFile(HANDLE source, HANDLE targetParent, std::wstring_vie
                 return ERROR_FILE_INVALID;
             if (error)
                 return error;
-            if (!FlushFileBuffers(output.get()))
+            // Ordinary streams can be published without a disk wait. Compression
+            // and sparse allocation do not survive closing the stream unless it is flushed.
+            if ((flushBeforePublish || verifyStorage) && !FlushFileBuffers(output.get()))
                 return GetLastError();
             if (verifyStorage)
             {
@@ -793,7 +800,11 @@ inline DWORD CopyOpenedFile(HANDLE source, HANDLE targetParent, std::wstring_vie
         if (!SetFileInformationByHandle(target.get(), FileDispositionInfoEx, &rollback, sizeof(rollback)))
             return GetLastError();
     }
-    if (!SetFileInformationByHandle(target.get(), FileBasicInfo, &targetBasic, sizeof(targetBasic)) || !FlushFileBuffers(target.get()))
+    if (!SetFileInformationByHandle(target.get(), FileBasicInfo, &targetBasic, sizeof(targetBasic)))
+        return GetLastError();
+    // A new copy still has its source. Waiting for the disk here makes every
+    // small file in a protected folder wait on the scanner as well.
+    if (flushBeforePublish && !FlushFileBuffers(target.get()))
         return GetLastError();
     if (sparse)
     {
@@ -971,6 +982,6 @@ inline DWORD CopyVerifiedFile(HANDLE sourceParent, const UacDirectoryLeaf::Paren
     const Detail::CopySourceLocation location{sourceParent, sourceName, actualSource, verifyStage};
     return Detail::CopyOpenedFile(source.get(), targetParent, targetName, cancel, connection, deadline,
                                   expectedSize, basic, nullptr, nullptr, policy, &location, preserveCompression, preserveSecurity ? &security : nullptr,
-                                  nullptr, 0, progress, gate);
+                                  nullptr, 0, progress, gate, false, nullptr, true, /* flushBeforePublish */ false);
 }
 }

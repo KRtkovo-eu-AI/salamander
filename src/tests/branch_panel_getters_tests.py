@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Samandarin Contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Stop the Branch getter slice before the shared copy flags. | The selection consent made itemFlags mutable, so the fixture compiled the transfer planner. |  | Grok 4.7 |
 # | 2026-12-09 | Compile the guarded panel drag entry in the getter fixture. | A combase fault during drag must be caught by the production helper. |  | Grok 4.7 |
 # | 2026-11-25 | Keep protected Branch copy extraction beside PictView admission. | The getter fixture still builds the current copy route and viewer policy. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 # | 2026-11-20 | Admit bundled PictView in Branch View. | Preserve panel image identity and existing viewer restrictions. |  | gpt-6.2-sol |
@@ -82,7 +83,9 @@ def main():
     relative_end = builder.index("                    if (!BuildScriptFile(", relative)
     # The following item-flag expression belongs to the transfer planner.
     # This fixture compiles only the preceding relative-target construction.
-    transfer_flags = builder.find("                    const DWORD itemFlags =", relative, relative_end)
+    transfer_flags = builder.find("                    DWORD itemFlags =", relative, relative_end)
+    if transfer_flags == -1:
+        transfer_flags = builder.find("                    const DWORD itemFlags =", relative, relative_end)
     if transfer_flags != -1:
         relative_end = transfer_flags
     shell = read("src/shellsup.cpp", args.source_ref)

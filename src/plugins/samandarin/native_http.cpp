@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Report the update notifier as 0.24. | Keep the download User-Agent aligned with the plugin version. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
+// | 2026-12-09 | Report the update notifier as 0.23. | Keep the download User-Agent aligned with the plugin version. | | Grok 4.7 |
 // | 2026-11-28 | Add bounded WinHTTP requests for native release and catalog checks. | Replace managed HttpClient and package downloads. | | openrouter/openai/gpt-6-luna-pro |
 
 #include "precomp.h"
@@ -171,7 +173,7 @@ bool OpenResponse(const std::wstring& initialUrl, HINTERNET* sessionOut, HINTERN
             return false;
         }
 
-        HINTERNET session = WinHttpOpen(L"SamandarinUpdateNotifier/0.17",
+        HINTERNET session = WinHttpOpen(L"SamandarinUpdateNotifier/0.24",
                                         WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                         WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
         if (session == nullptr)
@@ -207,7 +209,7 @@ bool OpenResponse(const std::wstring& initialUrl, HINTERNET* sessionOut, HINTERN
         WinHttpSetTimeouts(request, 5000, 5000, 5000, 15000);
 
         static const wchar_t headers[] =
-            L"User-Agent: SamandarinUpdateNotifier/0.17\r\n"
+            L"User-Agent: SamandarinUpdateNotifier/0.24\r\n"
             L"Accept: application/json, */*\r\n"
             L"Accept-Encoding: gzip, deflate\r\n";
         if (!WinHttpSendRequest(request, headers, static_cast<DWORD>(-1), WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||

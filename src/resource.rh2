@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Reserve the Help newsletter command. | A valid annotation opens through the update notifier. | | Grok 4.7 |
 // | 2026-12-05 | Reserve the named-profile manager command identifier. | Expose profile management from the Options menu. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 // | 2026-12-05 | Reserve group lock and project-root menu commands. | Route tab and group actions through existing lock and workspace behavior. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Remove the tab-group toggle command. | A group always occupies one button in the strip. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -476,6 +477,7 @@
 #define CM_HELP_ABOUT          2216
 #define CM_HELP_CHECKUPDATES   2217
 #define CM_HELP_PLUGINUPDATES  2218
+#define CM_HELP_NEWSLETTER     2219
 
 // commands pro find dialog
 #define CM_FIND_EXIT             2220

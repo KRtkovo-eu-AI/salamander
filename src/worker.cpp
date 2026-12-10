@@ -2,6 +2,13 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Skip the denied local create once a folder copy is approved. | Each file was paying for an access check the broker was going to repeat. | | Grok 4.7 |
+// | 2026-12-10 | Prefix the selection-merge target with the worker helper. | The panel-only prefix helper is not visible in this file. | | Grok 4.7 |
+// | 2026-12-10 | Open one merge consent for a multi-folder copy. | Each selected folder was starting its own UAC dialog. | | Grok 4.7 |
+// | 2026-12-10 | Create protected directories outside a single tree session. | A folder or a mixed selection never reached the broker and stopped with access denied. | | Grok 4.7 |
+// | 2026-12-10 | Ask the broker again when a folder copy has no open tree consent. | A missing tree session was reporting access denied for every file and never showing UAC. | | Grok 4.7 |
+// | 2026-12-10 | Use the worker path prefix for the planned tree destination. | The panel-only prefix helper is not visible in this file. | | Grok 4.7 |
+// | 2026-12-10 | Open one tree consent before creating a protected folder. | Copying a whole folder must ask once and must not use a missing session. | | Grok 4.7 |
 // | 2026-12-08 | Match the progress-dialog start declaration. | Callers can pass the optional completion pointer and thread handle. | | Grok 4.7 |
 // | 2026-12-05 | Throttle external progress while the worker runs. | WorkerNotSuspended is signaled during normal operation, so waiting on it spun and flooded the progress dialog. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Keep the host responsive while external progress is paused. | The extension host waited synchronously on the native dialog and stopped pumping main-window messages. | | openai/gpt-6-luna-pro |
@@ -7285,6 +7292,42 @@ struct CreateOnlySourceReceipt
     ULONGLONG opening = 0;
 };
 
+static bool HasOpenTransferJob(const COperations& script, const CProgressDlgData& data)
+{
+    if (script.CopySource && script.CopySource->Session && script.CopySource->Session->IsOpen())
+        return true;
+    for (const auto& job : data.TransferJobs)
+        if (job.IsOpen())
+            return true;
+    return false;
+}
+
+// One existing destination covers every selected child. A missing target keeps
+// the per-item broker; a refusal must not ask again for the next folder.
+static void PrepareSelectionTransfer(COperations& script, CProgressDlgData& dlgData)
+{
+    if (script.AllowTreeTransfer || !script.CopySource || dlgData.PendingTreeMerge)
+        return;
+    auto& plan = *script.CopySource;
+    if (plan.ElevationDeclined || plan.Root.empty() || plan.Destination.empty() ||
+        (plan.Session && plan.Session->IsOpen()))
+        return;
+    const std::wstring target = SalPathAddExtendedPrefixW(plan.Destination.c_str());
+    const DWORD attributes = GetFileAttributesW(target.c_str());
+    const DWORD targetError = attributes == INVALID_FILE_ATTRIBUTES ? GetLastError() : ERROR_SUCCESS;
+    if (attributes == INVALID_FILE_ATTRIBUTES && targetError == ERROR_FILE_NOT_FOUND)
+        return;
+    dlgData.PendingTreeMerge.emplace();
+    auto& pending = *dlgData.PendingTreeMerge;
+    if (!pending.Request.PrepareTreeMerge(plan.Root, plan.Destination))
+    {
+        dlgData.PendingTreeMerge.reset();
+        return;
+    }
+    pending.Source = SalWideToMultiBytePath(plan.Root.c_str(), CP_UTF8);
+    pending.Target = SalWideToMultiBytePath(plan.Destination.c_str(), CP_UTF8);
+}
+
 // Reuse only a compatible job-scoped broker session and keep its lifetime in
 // the operation script, rather than granting the whole application elevation.
 static bool ExecuteWorkerTransfer(HWND progress, const COperation& op, COperations& script,
@@ -7322,22 +7365,36 @@ static bool ExecuteWorkerTransfer(HWND progress, const COperation& op, COperatio
     auto* planned = script.CopySource && script.CopySource->Session ? script.CopySource->Session.get() : nullptr;
     if (planned && (!planned->IsOpen() || !request.IsInJob(*planned)))
     {
-        error = planned->IsOpen() ? ERROR_FILE_INVALID : ERROR_BROKEN_PIPE;
-        return false;
+        // This item is outside the approved tree. Ask with the ordinary broker
+        // instead of reporting access denied without a consent dialog.
+        planned = nullptr;
     }
-    const bool merge = !planned && existing == jobs.end() && (op.OpFlags & OPFL_UAC_TREE_ENTRY) &&
-                       !(op.OpFlags & OPFL_UAC_TREE_ROOT);
+    if (!planned && existing == jobs.end() && (op.OpFlags & OPFL_UAC_TREE_ENTRY) &&
+        !(op.OpFlags & OPFL_UAC_TREE_ROOT))
+        PrepareSelectionTransfer(script, dlgData);
     auto& pending = dlgData.PendingTreeMerge;
-    if (merge && (!pending || !pending->Request.AllowsTreeEntry(request)))
-        return false; // Descendants cannot widen the tree or reopen an ended session.
+    const bool treeChild = !planned && existing == jobs.end() && (op.OpFlags & OPFL_UAC_TREE_ENTRY) &&
+                           !(op.OpFlags & OPFL_UAC_TREE_ROOT);
+    if (treeChild && pending && !pending->Request.AllowsTreeEntry(request))
+    {
+        if (script.AllowTreeTransfer)
+            return false; // Descendants cannot widen the approved tree.
+        pending.reset();
+    }
+    // No open tree consent: a folder copy must still offer the per-item broker.
+    const bool merge = treeChild && pending && pending->Request.AllowsTreeEntry(request);
+    const bool selectionMerge = merge && !script.AllowTreeTransfer;
     if (!planned && existing == jobs.end())
     {
         Uac::TransferPrompt prompt{merge ? pending->Request : request,
             merge ? pending->Source.c_str() : sourceText.c_str(),
-            merge ? pending->Target.c_str() : targetText.c_str(), !merge && targetDenied};
+            merge ? pending->Target.c_str() : targetText.c_str(),
+            selectionMerge || (!merge && targetDenied)};
         SendMessage(progress, WM_USER_DIALOG, WORKER_DIALOG_UAC_TRANSFER, reinterpret_cast<LPARAM>(&prompt));
         if (*dlgData.CancelWorker)
         {
+            if (selectionMerge && script.CopySource)
+                script.CopySource->ElevationDeclined = true;
             jobs.clear();
             error = ERROR_CANCELLED;
             return true;
@@ -7347,6 +7404,8 @@ static bool ExecuteWorkerTransfer(HWND progress, const COperation& op, COperatio
             promptWait == WAIT_FAILED ? GetLastError() : ERROR_INVALID_HANDLE;
         if (promptWait == WAIT_OBJECT_0)
         {
+            if (selectionMerge && script.CopySource)
+                script.CopySource->ElevationDeclined = true;
             jobs.clear();
             error = ERROR_CANCELLED;
             return true;
@@ -7363,6 +7422,8 @@ static bool ExecuteWorkerTransfer(HWND progress, const COperation& op, COperatio
         }
         if (!prompt.approved)
         {
+            if (selectionMerge && script.CopySource)
+                script.CopySource->ElevationDeclined = true;
             jobs.clear();
             error = ERROR_CANCELLED;
             return true;
@@ -7376,6 +7437,11 @@ static bool ExecuteWorkerTransfer(HWND progress, const COperation& op, COperatio
     }
     if (!planned && shareJob && existing == jobs.end())
         existing = jobs.emplace(jobs.end());
+    if (merge && (existing == jobs.end() || !pending))
+    {
+        error = ERROR_INVALID_PARAMETER;
+        return false; // The approved tree has no session to join.
+    }
     const auto result = [&] {
         if (merge)
         {
@@ -8061,7 +8127,7 @@ static bool TryTransferWithBroker(HWND progress, const COperation& op, COperatio
     if (!(op.OpFlags & OPFL_UAC_TRANSFER_ELIGIBLE) || script.OverwriteOlder || dlgData.ConflictDecisionInjected ||
         ((op.OpFlags & OPFL_AS_ENCRYPTED) != 0 && !encrypted) ||
         !op.SourceNameWValid || !op.TargetNameWValid ||
-        (directoryCopy ? (op.Attr != FILE_ATTRIBUTE_DIRECTORY || (op.OpFlags & OPFL_COPY_ADS)) :
+        (directoryCopy ? (!Uac::IsPlainDirectoryCopy(op.Attr) || (op.OpFlags & OPFL_COPY_ADS)) :
          moving ? !eligibleMove
                 : (!Uac::IsEligibleFileCopy(op.Attr, script.CopyAttrs, script.IgnoreTransferAds, script.CopySecurity) ||
                    op.FileSize.Value > (encrypted ? Uac::maxBoundedCopyBytes : Uac::maxNativeCopyBytes))))
@@ -8773,6 +8839,26 @@ COPY_AGAIN:
 #endif
                     if (op->TargetNameWValid)
                     {
+                        // The approved folder copy already knows this new file cannot
+                        // be created locally. Do not pay for that denial on every file.
+                        if ((op->OpFlags & OPFL_UAC_TREE_ENTRY) && HasOpenTransferJob(*script, dlgData))
+                        {
+                            const DWORD existing = GetFileAttributesW(op->TargetNameW.c_str());
+                            if (existing == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND)
+                            {
+                                BOOL success = FALSE;
+                                if (TryTransferWithBroker(hProgressDlg, *op, *script, totalDone, dlgData, success, transferError, &in, true, &createOnlyReceipt))
+                                {
+                                    if (in != INVALID_HANDLE_VALUE)
+                                        HANDLES(CloseHandle(in));
+                                    if (success && isMove && skip)
+                                        *skip = TRUE;
+                                    return success;
+                                }
+                                if (transferError)
+                                    goto CREATE_ERROR;
+                            }
+                        }
                         // Both branches register out once in HANDLES_ADD_EX below.
                         out = NOHANDLES(CreateFileW(op->TargetNameW.c_str(), GENERIC_WRITE | (script->CopyAttrs ? GENERIC_READ : 0), 0, NULL, CREATE_NEW, fileAttrs, NULL));
                         if (script->CopyAttrs && out == INVALID_HANDLE_VALUE)
@@ -11528,6 +11614,72 @@ static void PrepareWorkerTreeMerge(const COperation& op, CProgressDlgData& dlgDa
     pending->Target = SalWideToMultiBytePath(SalPathRemoveExtendedPrefixW(op.TargetNameW.c_str()).c_str(), CP_UTF8);
 }
 
+enum class ProtectedTreeConsent
+{
+    Unavailable,
+    Declined,
+    Failed,
+    Opened
+};
+
+// A missing destination directory needs one planned tree consent. The root
+// entry and later children then stay inside that session.
+static ProtectedTreeConsent OpenProtectedDirectoryTree(HWND progress, const COperation& op, COperations& script,
+                                                       CProgressDlgData& dlgData)
+{
+    if (!(op.OpFlags & OPFL_UAC_TREE_ROOT) || !script.CopySource || script.CopySource->ElevationDeclined)
+        return ProtectedTreeConsent::Unavailable;
+    auto& plan = *script.CopySource;
+    if (plan.Session && plan.Session->IsOpen())
+        return ProtectedTreeConsent::Opened;
+    if (plan.Root.empty() || plan.Destination.empty() || !op.SourceNameWValid || !op.TargetNameWValid)
+        return ProtectedTreeConsent::Unavailable;
+
+    const std::wstring destination = SalPathAddExtendedPrefixW(plan.Destination.c_str());
+    const DWORD attributes = GetFileAttributesW(destination.c_str());
+    if (attributes != INVALID_FILE_ATTRIBUTES || GetLastError() != ERROR_FILE_NOT_FOUND)
+        return ProtectedTreeConsent::Unavailable;
+
+    try
+    {
+        Uac::PreparedTransfer opening;
+        Uac::PreparedTransfer root;
+        if (!opening.PrepareTreePlan(plan.Root, plan.Destination) ||
+            !root.Prepare(op.SourceNameW, op.TargetNameW, 0, Uac::Operation::CopyDirectoryEntry) ||
+            !opening.AcceptsPlannedDirectoryRoot(root))
+            return ProtectedTreeConsent::Unavailable;
+
+        const auto sourceText = SalWideToMultiBytePath(plan.Root.c_str(), CP_UTF8);
+        const auto targetText = SalWideToMultiBytePath(plan.Destination.c_str(), CP_UTF8);
+        Uac::TransferPrompt prompt{opening, sourceText.c_str(), targetText.c_str(), true};
+        SendMessage(progress, WM_USER_DIALOG, WORKER_DIALOG_UAC_TRANSFER, reinterpret_cast<LPARAM>(&prompt));
+        if (*dlgData.CancelWorker || !prompt.approved || prompt.promptError != ERROR_SUCCESS)
+        {
+            plan.ElevationDeclined = *dlgData.CancelWorker || !prompt.approved || prompt.promptError == ERROR_CANCELLED;
+            return plan.ElevationDeclined ? ProtectedTreeConsent::Declined : ProtectedTreeConsent::Failed;
+        }
+
+        auto job = std::make_unique<Uac::TransferJobSession>();
+        const auto opened = opening.Execute(progress, dlgData.CancelWorkerEvent, job.get(), nullptr, nullptr,
+                                             NotifyNativeBrokerActivity);
+        if (opened.error || opened.unknown || !job->IsOpen())
+        {
+            if (opened.error == ERROR_CANCELLED || *dlgData.CancelWorker)
+            {
+                plan.ElevationDeclined = true;
+                return ProtectedTreeConsent::Declined;
+            }
+            return ProtectedTreeConsent::Failed;
+        }
+        plan.Session = std::move(job);
+        return ProtectedTreeConsent::Opened;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return ProtectedTreeConsent::Failed;
+    }
+}
+
 BOOL DoCreateDir(HWND hProgressDlg, char* name, DWORD attr,
                  DWORD clearReadonlyMask, CProgressDlgData& dlgData,
                  CQuadWord& totalDone, CQuadWord& operTotal,
@@ -11559,7 +11711,13 @@ BOOL DoCreateDir(HWND hProgressDlg, char* name, DWORD attr,
         const bool reviewedSource = (op.OpFlags & OPFL_UAC_TRANSFER_LISTED) &&
                                     script->CopySource && script->CopySource->Session;
         DWORD err = ERROR_ACCESS_DENIED;
-        if (!invalidName && !reviewedSource && !plannedRoot && WorkerCreateDirectory(name, &err, exactName))
+        bool skipLocalCreate = false;
+        if (!invalidName && (op.OpFlags & OPFL_UAC_TREE_ENTRY) && HasOpenTransferJob(*script, dlgData))
+        {
+            const DWORD existing = GetFileAttributesW(nameCrDirW.c_str());
+            skipLocalCreate = existing == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND;
+        }
+        if (!invalidName && !reviewedSource && !plannedRoot && !skipLocalCreate && WorkerCreateDirectory(name, &err, exactName))
         {
             script->AddBytesToSpeedMetersAndTFSandPS((DWORD)CREATE_DIR_SIZE.Value, TRUE, 0, NULL, MAX_OP_FILESIZE); // directory already created
 
@@ -11757,16 +11915,21 @@ BOOL DoCreateDir(HWND hProgressDlg, char* name, DWORD attr,
         {
             if (invalidName)
                 err = ERROR_INVALID_NAME;
-            if (!plannedRoot && err == ERROR_ACCESS_DENIED && (op.OpFlags & OPFL_UAC_TREE_ENTRY))
+            if (!plannedRoot && err == ERROR_ACCESS_DENIED && (op.OpFlags & OPFL_UAC_TRANSFER_ELIGIBLE))
             {
                 const DWORD attrs = GetFileAttributesW(nameCrDirW.c_str());
                 if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY))
                     err = ERROR_ALREADY_EXISTS;
             }
-            // A tree entry can reuse the approved copy scope, but the helper
-            // still verifies its listed source and destination before creation.
-            if (err == ERROR_ACCESS_DENIED && (op.OpFlags & OPFL_UAC_TREE_ENTRY) && !dlgData.SkipAllDirCreateErr)
+            // An eligible directory can reuse the approved copy scope, including
+            // a folder that is not the single root of a planned tree.
+            if (err == ERROR_ACCESS_DENIED && (op.OpFlags & OPFL_UAC_TRANSFER_ELIGIBLE) && !dlgData.SkipAllDirCreateErr)
             {
+                const ProtectedTreeConsent treeConsent = OpenProtectedDirectoryTree(hProgressDlg, op, *script, dlgData);
+                if (treeConsent == ProtectedTreeConsent::Declined)
+                    return FALSE;
+                // A plan that did not open is not a refusal. The directory can
+                // still use the same single-item broker as a protected file.
                 BOOL success = FALSE;
                 if (TryTransferWithBroker(hProgressDlg, op, *script, totalDone, dlgData, success, err, nullptr, true))
                 {

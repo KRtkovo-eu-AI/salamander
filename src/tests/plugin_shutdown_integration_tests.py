@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Compile the newsletter annotation policy test. | The Help item follows the annotation window without opening Salamander. | | Grok 4.7 |
+# | 2026-12-09 | Expect the broker directory copy at the SDK tail. | Protected package replacement stays an appended method. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
 # | 2026-12-08 | Expect panel-progress delete at the SDK tail. | The file-operation dialog stays an appended method. | | Grok 4.7 |
 # | 2026-12-03 | Expect the status-update method after the progress status option. | Verify all operation-progress additions remain at the SDK tail. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-03 | Keep the status-option method at the SDK tail. | The new progress option must not shift any existing plug-in vtable slot. | | openrouter/openai/gpt-6-luna-pro |
@@ -69,10 +71,11 @@ def abi_check():
         for name, old in methods(previous).items():
             assert current.get(name, [])[:len(old)] == old, f"Integration SDK prefix changed: {reference}:{name}"
     general = current["CSalamanderGeneralAbstract"]
-    assert "CloseOperationProgress(void* session" in general[-4]
-    assert "OpenOperationProgressEx(const char* title" in general[-3]
-    assert "UpdateOperationProgressStatus(void* session" in general[-2]
-    assert "DeletePathsWithPanelProgress(const wchar_t* const* paths" in general[-1]
+    assert "CloseOperationProgress(void* session" in general[-5]
+    assert "OpenOperationProgressEx(const char* title" in general[-4]
+    assert "UpdateOperationProgressStatus(void* session" in general[-3]
+    assert "DeletePathsWithPanelProgress(const wchar_t* const* paths" in general[-2]
+    assert "CopyDirectoryTreeElevated(HWND owner" in general[-1]
     assert any("CreateDirectoryPath(const wchar_t* path" in method for method in general)
     concrete = block(read("src/plugins.h"), "class CSalamanderGeneral :")
     names = lambda text: re.findall(r"\bWINAPI\s+(\w+)\s*\(", text)
@@ -99,7 +102,7 @@ def abi_check():
                       "UpdateOperationProgress", "OperationProgressPaused",
                       "OperationProgressCancelled", "CloseOperationProgress",
                       "OpenOperationProgressEx", "UpdateOperationProgressStatus",
-                      "DeletePathsWithPanelProgress"]
+                      "DeletePathsWithPanelProgress", "CopyDirectoryTreeElevated"]
     access = read("src/salamatrix_file_access.cpp")
     assert "static ElevatedReadState state" not in access
     assert "new (std::nothrow) ElevatedReadState" in access
@@ -229,6 +232,15 @@ def main():
             if result.returncode:
                 return result.returncode
             result = run([str(catalog_policy)], cwd=directory, env=env)
+            if result.returncode:
+                return result.returncode
+            newsletter = directory / "newsletter-fixture.exe"
+            result = run([compiler, "/nologo", "/std:c++17", "/EHsc", "/utf-8", "/W4", "/WX", *flags,
+                          str(ROOT / "src/tests/samandarin_native_newsletter_tests.cpp"),
+                          "/Fe:" + str(newsletter)], cwd=directory, env=env)
+            if result.returncode:
+                return result.returncode
+            result = run([str(newsletter)], cwd=directory, env=env)
             if result.returncode:
                 return result.returncode
             unicode_directory = directory / (config + "-Unicode-" + "\u65e5\u010d\U0001f600" * 35)

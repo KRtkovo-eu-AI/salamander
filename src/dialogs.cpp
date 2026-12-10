@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Offer UAC when ending a process that holds a file. | The existing terminate action stays confirmed, then asks only if the process cannot be opened. | | Grok 4.7 |
 // | 2026-12-08 | Let a main-thread caller wait for the file progress dialog. | The dialog thread records completion, and the wait delivers sent messages without reentering the caller. | | Grok 4.7 |
 // | 2026-12-03 | Preserve unknown external progress in the dialog and taskbar. | A zero total means unmeasured work, not a completed 0-percent operation. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Retain pause for external progress without transfer status. | Hash scans hide copy-only text but still support pause and resume. | | openrouter/openai/gpt-6-luna-pro |
@@ -3296,6 +3297,8 @@ CFileErrorDlg::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
                     HWindow, (HMENU)IDB_FILELOCK_TERMINATE_RETRY, HInstance, NULL);
                 if (button != NULL)
                 {
+                    if (Uac::CanOfferElevation())
+                        Button_SetElevationRequiredState(button, TRUE);
                     const int positions[][2] = { { 5, 50 }, { 156, 50 }, { 211, 60 }, { 277, 60 } };
                     const int ids[] = { IDRETRY, IDB_SKIP, IDB_SKIPALL, IDCANCEL };
                     for (int i = 0; i < 4; ++i)
@@ -3411,12 +3414,13 @@ MENU_TEMPLATE_ITEM FileErrorDlgMenu[] =
                 LoadStr(IDS_FILELOCK_CONFIRM_TERMINATE), names);
             if (SalMessageBox(HWindow, confirmation.c_str(), LoadStr(IDS_QUESTION), MB_YESNO | MB_ICONWARNING) == IDYES)
             {
-                if (TerminateFileLockingProcesses(LockingProcesses))
+                DWORD elevationError = ERROR_SUCCESS;
+                if (TerminateFileLockingProcesses(HWindow, LockPath, LockingProcesses, &elevationError))
                 {
                     if (Modal) EndDialog(HWindow, IDRETRY);
                     else DestroyWindow(HWindow);
                 }
-                else
+                else if (elevationError != ERROR_CANCELLED)
                     SalMessageBox(HWindow, LoadStr(IDS_FILELOCK_TERMINATE_FAILED), LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
             }
             return TRUE;

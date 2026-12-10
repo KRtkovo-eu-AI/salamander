@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Salamander Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
+# | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Require a trimmed broker target and a case-safe post-exit path. | Program Files updates were staged correctly and then never copied. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
 
 from pathlib import Path
 import json
@@ -9,6 +11,7 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
 INSTALLER = SRC / "plugins" / "samandarin" / "native_installer.cpp"
+PATHOPS = SRC / "pathops.cpp"
 AUTHENTICODE = SRC / "plugins" / "samandarin" / "native_install_security.cpp"
 CATALOG = SRC / "plugins" / "samandarin" / "native_catalog.cpp"
 NATIVE_UI = SRC / "plugins" / "samandarin" / "native_ui.cpp"
@@ -40,6 +43,7 @@ def read(path: Path) -> str:
 
 def main() -> int:
     installer = read(INSTALLER)
+    pathops = read(PATHOPS)
     authenticode = read(AUTHENTICODE)
     receipts = read(RECEIPTS)
     catalog = read(CATALOG)
@@ -197,6 +201,16 @@ def main() -> int:
         "github.com" in catalog
         and "/KRtkovo-eu-AI/salamander-plugins/releases/download/" in catalog,
         "Official auto-install URL allow-list changed unexpectedly",
+    )
+    require(
+        "TrimInstallDirectory(GetExecutableDirectory())" in installer
+        and "HexEncode(metadataUtf8)" in installer
+        and "TrimBrokerDirectory" in pathops,
+        "Protected package installation does not trim the broker directory or keep the post-exit path case-safe",
+    )
+    require(
+        "SalReplaceFileElevated" in pathops,
+        "A protected configuration file has no single-consent broker replacement",
     )
     return 0
 
