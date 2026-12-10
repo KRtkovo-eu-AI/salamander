@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Require Network Scanner 1.1.0 device details and bare-address text. | A double-click must not walk back to the subnet list, and ping-only rows need an explanation. | | Grok 4.7 |
 # | 2026-12-09 | Require alphabetical ordering for extensions. | The manager sort button must order extension rows and persist that order. | https://github.com/KRtkovo-eu-AI/salamander/issues/979 | Grok 4.7 |
 # | 2026-12-09 | Check the Inno installer for the shipped runtime DLL. | The legacy setup manifest is gone, and the contract still opened it. | | Grok 4.7 |
 # | 2026-12-09 | Require uacbroker.exe in the application payload. | The host launches the broker from the application directory, and setup must install that image. | | Grok 4.7 |
@@ -3083,12 +3084,28 @@ def main() -> int:
         raise AssertionError(
             "Network Scanner manifest security or capabilities are wrong")
     scanner_file_system = network_scanner_manifest["fileSystems"][0]
-    if (scanner_file_system.get("id") != "scan" or
+    if (network_scanner_manifest.get("version") != "1.1.0" or
+            scanner_file_system.get("id") != "scan" or
             scanner_file_system.get("refreshIntervalMs") != 2000 or
             scanner_file_system.get("refreshDepth") != 1 or
             scanner_file_system.get("refreshPaths")):
         raise AssertionError(
             "Network Scanner does not poll only below the network root")
+    scanner_defaults = [
+        action for action in scanner_file_system.get("actions", [])
+        if action.get("default")]
+    if (len(scanner_defaults) != 1 or
+            scanner_defaults[0].get("id") != "deviceDetails" or
+            scanner_defaults[0].get("itemIdPrefix") != "dev~" or
+            scanner_defaults[0].get("handler") != "showDetails"):
+        raise AssertionError(
+            "Network Scanner double-click does not open device details")
+    scanner_report = next(
+        action for action in scanner_file_system.get("actions", [])
+        if action.get("id") == "report")
+    if scanner_report.get("default") or not scanner_report.get("panelMenu"):
+        raise AssertionError(
+            "Network Scanner still opens KillerScan on double-click")
     scanner_actions = {
         action.get("id") for action in scanner_file_system.get("actions", [])
         if not action.get("separator")}
@@ -3108,6 +3125,7 @@ def main() -> int:
         "viewerPrompt": ("{0}",),
         "viewerFailed": ("{0}",),
         "detectDetail": ("{0}",),
+        "unidentifiedPing": ("{0}",),
         "pingDone": ("{0}", "{1}", "{2}"),
         "pingNone": ("{0}",),
         "wolSent": ("{0}",),
@@ -3150,6 +3168,22 @@ def main() -> int:
         r"portConcurrency:\s*128.*?flushLocalDnsCache:\s*false.*?"
         r"FileShare\.None",
         "Network Scanner host does not keep quick scans and one-host probes")
+    require(
+        network_scanner_host,
+        r"no-ports-with-mac.*?private-mac-few-ports.*?device\.SmbOs.*?"
+        r"RefineStoredType\(stored\)",
+        "Network Scanner host still stores the quick-scan IoT guess")
+    require(
+        network_scanner,
+        r"hideUnidentified.*?function Show-Subnet\b.*?Get-ShownDeviceType.*?"
+        r"-Directory \$false.*?function Show-Device\b.*?"
+        r"segments\.Count -ge 2.*?Show-UnresolvedPath",
+        "Network Scanner device rows still open another folder")
+    show_subnet = re.search(
+        r"function Show-Subnet\b.*?function Show-Device\b", network_scanner, re.S)
+    if show_subnet is None or "Directory $true" in show_subnet.group(0):
+        raise AssertionError(
+            "Network Scanner device rows still open another folder")
     require(
         network_scanner_host,
         r"LocalNetwork\.Detect\(\).*?"
@@ -3237,7 +3271,7 @@ def main() -> int:
         setup,
         r"extensions\\network-scanner.*?IsPluginSelected\('networkscanner'\).*?"
         r"AddPluginDependency\('networkscanner',\s*'powershellruntime'\).*?"
-        r"AddPlugin\('networkscanner',\s*'Network Scanner',\s*'1\.0\.0 \(x64\)'",
+        r"AddPlugin\('networkscanner',\s*'Network Scanner',\s*'1\.1\.0 \(x64\)'",
         "x64 installer does not package Network Scanner with its runtime")
     require(
         salamatrix_project,

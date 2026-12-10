@@ -1,4 +1,5 @@
 ; | Date | Summary | Reason | Ticket | Model |
+; | 2026-12-10 | Show Network Scanner 1.1.0 in setup. | The installed package version matches the extension manifest. | | Grok 4.7 |
 ; | 2026-12-09 | Install uacbroker.exe next to salamand.exe. | Protected operations launch the broker from the application directory. | | Grok 4.7 |
 ; | 2026-12-09 | Match the installer payload to the current x64 release. | Ship Automation workers, the 32-bit shell extension, new docs and icons, and stop requiring removed Samandarin managed assemblies. | | Grok 4.7 |
 ; | 2026-12-05 | Install Same Files, Windows Fonts, and Windows Screensavers. | Include the remaining first-party extension payloads and dependencies. | | openai/gpt-6-luna-pro |
@@ -3914,7 +3915,7 @@ begin
   AddPlugin('processexplorer', 'Process Explorer', '1.3.0 (x64)', 'advanced,expert');
   AddPlugin('hardwaremonitor', 'Hardware Monitor', '1.0.0 (x64)', 'advanced,expert');
   AddPlugin('eventviewer', 'Event Viewer', '1.0.0 (x64)', 'advanced,expert');
-  AddPlugin('networkscanner', 'Network Scanner', '1.0.0 (x64)', 'advanced,expert');
+  AddPlugin('networkscanner', 'Network Scanner', '1.1.0 (x64)', 'advanced,expert');
   AddPlugin('samefiles', 'Same Files', '1.1.0 (x64)', 'advanced,expert');
   AddPlugin('jsonwebviewer', 'JSON Viewer (nodeJS)', '1.2.5 (x64)', 'advanced,expert');
   AddPlugin('sharelink', 'Share Link', '1.0.0 (x64)', 'advanced,expert');
