@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Record post-merge regression and live validation. | Separate verified transfers, the mixed F5 defect, and upstream checks that remain static. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Reconcile the protected transfer branch with upstream 0.18. | Keep exact selected roots, trusted elevation and a compatible host and broker protocol. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Check the protected-transfer branch against current upstream 0.18. | Record the overlapping batch-copy implementations, protocol conflict and merge constraints. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Recheck the first incomplete protected F5 copy. | Compare Enter and OK in fresh processes and bound the original failure from available evidence. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -800,7 +801,36 @@ Dne 10. prosince 2026 byla z upstreamu načtena větev `release/5.0-samandarin-0
 - **Omezení.** Sloučená větev nezaručuje jeden souhlas F5 pro smíšený výběr samostatných souborů a složek. Samostatné položky mimo připravenou dávku mohou použít přesně omezenou žádost až po odepření běžného přístupu. Jedna relace pro tento smíšený scénář vyžaduje rozšířit přesný seznam vybraných položek. Stávající smíšené F6 na jednom svazku a rekurzivní F6 pro dávky složek mají své dosavadní cesty.
 - **Neinteraktivní ověření.** Prošlo 43 statických kontrol workeru, kontrakt schránky, 538 kontrol identity cíle, 26 kontrol důvěryhodné instalační cesty, 103 kontrol dispatcheru, 55 kontrol nativního přenosu, 11 kontrol dokončení přesunu a 446 kontrol panelu Branch. Prošly i kontrakty instalace rozšíření, uvítací konfigurace a nabídky novinek. Testy identity, dispatcheru, přenosu a panelu běžely v Release v izolovaných testovacích podmínkách.
 - **Sestavení.** MSBuild dokončil kompilaci i linkování hosta a pomocníka Release x64. Verze protokolu 59 a odlišné role byly ověřeny přímo v prostředcích obou souborů bez jejich spuštění. Výstupy jsou v `C:\Samandarin\builds\uac-018-sync-a182d3bc6-ed640d03\salamander\Release_x64`. SHA-256 hosta `88DFE415D73DC1F1040FF248B83296B5F13F05BB72CCB16D476D1B7A206A200B`, pomocníka `7B2137646BEF1A585CD00E8DDBB7CF873DA5017393AE2D65ACE07165E14DA859`.
-- **Běhové ověření.** Skutečná výzva Windows a dialogy v tomto sestavení zůstávají neověřené. Výsledky Computer Use uvedené výše platí pro původní dvojici protokolu 58.
+- **Běhové ověření.** Výsledky s protokolem 59 jsou v následujícím přehledu. Dřívější záznamy Computer Use v tomto plánu platí pro tehdy uvedené sestavení.
+
+### Regresní ověření po sloučení s #980
+
+Zkoušky v aplikaci proběhly s hostem a brokerem Release x64 z revize `0ad51a6c6` a protokolem 59. Běžela samostatná instance se souborovým testovacím profilem a výhradně oddělenými daty. Commit `55da382a6` přidává pouze testy. Dočasný druhý svazek NTFS byl po přesunech odpojen.
+
+**Neinteraktivně.** Test dispatcheru ověřil jednu simulovanou relaci pro dvě vybrané složky s atributy Read-only a Archive, vnořené běžné složky, nový cíl i sloučení, původní data v cíli a odmítnutí nevybraného sourozence. Prošlo 108/108 kontrol v Debug i Release. Nativní test na NTFS ověřil, že běžná kopie nepřidává explicitní flush a že řídký stream přes 4 GiB a řídké i komprimované alternativní streamy projdou potřebným flush před publikováním. Ověřil také kompresi, nepřidělené oblasti a data po opětovném otevření. Prošlo 60/60 v Debug i Release. Tyto testy běžely s běžným tokenem.
+
+Prošly také statické kontrakty chráněného exportu konfigurace, směrování instalačních balíčků, ověření konkrétního držitele zámku, schránky a novinek v nabídce Help. Kontrakt workeru měl 44 kontrol a skript novinek tři. Test identity cíle prošel 538/538 a obě sady důvěryhodnosti instalačních cest 13/13 v Release.
+
+**Ověření přes Computer Use.** U schválených kopií se porovnal cíl a zachování zdroje, u přesunů také zmizení vybraných zdrojů. Kontrola zahrnovala SHA-256, očekávané položky, prázdné podsložky podle manifestu a u sloučení původní data a identitu cílových složek. Obsah a stav položek odpovídaly očekávání v 27 z 28 přenosových scénářů. Přesný počet výzev u jednoho z úspěšných přesunů zůstal nejasný.
+
+| Scénář | Pozorování |
+| --- | --- |
+| F5 do chráněného cíle | Jedna i dvě složky z běžného a z chráněného zdroje prošly s jedním souhlasem na každé F5, bez dalšího dialogu Administrator. Sedělo všech 18 cílových otisků a 12 otisků z každého zdrojového stromu. Souhlas pro otevření chráněného panelu byl samostatný. Při sloučení dvou složek bez stejnojmenných souborů stačila jedna výzva a souhlasilo 9 otisků. |
+| Smíšené F5 do chráněného cíle | Jeden soubor a jedna složka. Dialog F5 byl bez štítu a worker nabídl Administrator pro složku. Uživatel schválil první výzvu Windows. Operace zůstala na 0 % s dialogem Administrator a byla zrušena. Cíl byl prázdný a všech sedm otisků ve zdroji zůstalo stejných. Přesný počet systémových výzev z tohoto pokusu nelze určit. |
+| F6 na témže svazku | Jedna výzva pro jeden soubor, jednu neprázdnou složku, smíšený výběr 32 souborů a 32 složek i sloučení tří složek. U velké dávky souhlasilo všech 128 otisků. U sloučení souhlasilo všech 13 včetně původních souborů. Smíšené dávky se stejným cílovým oprávněním prošly také přes Ctrl+X → Ctrl+V a Move Here, každá s jednou výzvou. |
+| Přesun tří složek z E: na chráněné C: | Ctrl+X → Ctrl+V a Move Here vyvolaly každá jednu výzvu. Zatímco F6 čekalo ve frontě, byl otevřený dialog předchozího smíšeného F5. Po jeho zrušení F6 doběhlo bez pozorované další výzvy. U všech tří vstupů souhlasilo 9/9 otisků a zdroje zmizely. Počet výzev samotného F6 zůstává kvůli překryvu nejistý. |
+| Nativní Ctrl+C → Ctrl+V a Copy Here | Pro jednu i dvě složky do chráněného cíle vždy jedna výzva na dávku, souhlas otisků a zachování zdrojů. U smíšeného přetažení na stejném svazku byl štít u Move Here. U přetažení složek mezi svazky byl u Move Here i Copy Here. V běžně zapisovatelném cíli byly obě volby bez štítu. |
+| Systémová větev Ctrl+V | Virtuální složka ze ZIPu nabízela Shell IDList Array a FileGroupDescriptorW bez CF_HDROP. V chráněném cíli se zobrazila žádost Windows Shell o Continue a poté systémový průběh. V běžném cíli se zobrazil přímo systémový průběh bez žádosti. V každém cíli souhlasilo všech 2 200 otisků. Pro běžnou diskovou složku s CF_HDROP se zobrazil nativní dialog Copy - Storage-aware a souhlasilo 2 200 otisků v cíli i zdroji. |
+| Odmítnutí výzvy | F5, nativní kopie a přesun přes schránku po odmítnutí nechaly cíl prázdný a zdroje beze změny. Uživatel u žádného z těchto tří pokusů neviděl další výzvu. Po odmítnutí přesunu zůstaly ve schránce obě testovací cesty. |
+| Běžně zapisovatelný cíl a zámek | F5, F6 a Copy Here dokončily přenos bez výzvy. U F6 s výhradně otevřeným testovacím souborem se zobrazila chyba 32 a tlačítka Retry, Skip, Skip All a Cancel. Po ukončení testovací instance zůstal zdroj na místě a cíl prázdný. Úspěšné opakování přes Retry nebylo doloženo. Ukončení držitele zámku nebylo spuštěno. |
+
+Výsledky jsou v `C:\Samandarin\builds\uac-post-merge-live-6bd14774` jako `matrix.json`, výsledky jednotlivých scénářů, samostatné otisky chráněného zdroje a kontrola schránky. Dříve automaticky zablokovaná zkouška elevovaného přepisu nebyla opakována. Instalace balíčků, otevření odkazu Help a export registru nebyly ověřeny v aplikaci.
+
+**Otevřené nálezy.**
+
+- Plánovač v `src/fileswn8.cpp:1392` při přípravě stromové dávky vylučuje samostatné soubory. To vysvětluje chybějící společný plán u smíšeného F5. Pro jednu relaci je třeba zahrnout vybrané soubory i složky a použít jejich privilegovaná otevření ve stávajícím workeru. Příčina nedokončení po potvrzení dialogu Administrator zůstává neprokázaná.
+- Z kódu plyne, že tiché uložení starší přenosné konfigurace může při odepřeném vytvoření pomocného souboru požádat o elevaci. `showError` zde řídí zobrazení chyby a volání z ukončení používá `FALSE`. Možná oprava oddělí oprávnění vyžádat souhlas od zobrazení chyb a zachová tiché ukončení bez výzvy. Viz [configstorage.cpp](../src/configstorage.cpp#L1094) a [mainwnd3.cpp](../src/mainwnd3.cpp#L13611).
+- Selhání exportu vede v dialogu k pokusu smazat zvolený cílový soubor. Pokud běžný účet smí existující cíl smazat, může tím původní soubor zaniknout. Úklid má odstraňovat pouze dočasný výstup vytvořený aktuálním pokusem. Jde o statický nález. Viz [dialogs2.cpp](../src/dialogs2.cpp#L2644).
 
 ### Přesuny F6, schránka a drag-and-drop
 
