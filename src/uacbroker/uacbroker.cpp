@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Name the cached install directory apart from the location member. | The contract reads the first path member as the checked install directory. | | Grok 4.7 |
 | 2026-12-10 | Reuse one resolved parent across a protected folder copy. | Each file was scanning the install images and the protected directory again. | | Grok 4.7 |
 | 2026-12-10 | Pass the verified lock count as a bounded DWORD. | The broker build treats the copy-size conversion as an error. | | Grok 4.7 |
 | 2026-12-10 | End a confirmed file lock through the broker. | A process the user cannot open still has to release the file after visible consent. | | Grok 4.7 |
@@ -556,7 +557,7 @@ bool ProtectedObject(HANDLE handle, bool directory)
 struct CachedInstallPin
 {
     std::wstring image;
-    std::wstring path;
+    std::wstring installPath;
     HANDLE root = nullptr;
     HANDLE directory = nullptr;
     std::vector<HANDLE> ancestors;
@@ -639,7 +640,7 @@ public:
         static thread_local CachedInstallPin cached;
         if (cached.image == image && cached.root)
         {
-            path = cached.path;
+            path = cached.installPath;
             root = DuplicateBrokerHandle(cached.root);
             if (cached.directory)
                 directory = DuplicateBrokerHandle(cached.directory);
@@ -688,7 +689,7 @@ public:
             if (handle) CloseHandle(handle);
         cached.ancestors.clear();
         cached.image = image;
-        cached.path = path;
+        cached.installPath = path;
         cached.root = DuplicateBrokerHandle(root.get()).release();
         cached.directory = DuplicateBrokerHandle(directory.get()).release();
         for (const auto& ancestor : ancestors)

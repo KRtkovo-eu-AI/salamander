@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Keep the flush for copied compression and sparse streams. | Those streams lost their storage when every flush was skipped. | | Grok 4.7 |
 # | 2026-12-10 | Keep a protected folder copy from repeating work per file. | Parent resolution, image reads and disk flushes were paid once per file. | | Grok 4.7 |
 # | 2026-12-10 | Require the worker prefix on a selection-merge target. | The panel-only prefix helper does not compile in the worker. | | Grok 4.7 |
 # | 2026-12-10 | Require one merge consent for a multi-folder copy. | Each selected folder was opening its own UAC dialog. | | Grok 4.7 |
@@ -359,6 +360,7 @@ class WorkerCopyPathContracts(unittest.TestCase):
         copy = text("uacbroker/copyleaf.h")
         self.assertIn("bool flushBeforePublish = true", copy)
         self.assertIn("/* flushBeforePublish */ false", copy)
+        self.assertIn("flushBeforePublish || verifyStorage", copy)
         worker = text("worker.cpp")
         self.assertIn("static bool HasOpenTransferJob(", worker)
         self.assertIn("HasOpenTransferJob(*script, dlgData)", worker)
