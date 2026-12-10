@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Flush a stream whose compression or sparseness was copied. | An ordinary file can skip the disk wait, but NTFS drops that storage without a flush. | | Grok 4.7 |
 | 2026-12-10 | Do not flush every newly copied file. | The source remains, and a flush made each file wait for the disk and scanner. | | Grok 4.7 |
 | 2026-12-10 | Accept archive and read-only bits on a copied directory. | Explorer folders are not exactly FILE_ATTRIBUTE_DIRECTORY, so protected folder copies were rejected. | | Grok 4.7 |
 | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
@@ -760,7 +761,9 @@ inline DWORD CopyOpenedFile(HANDLE source, HANDLE targetParent, std::wstring_vie
                 return ERROR_FILE_INVALID;
             if (error)
                 return error;
-            if (flushBeforePublish && !FlushFileBuffers(output.get()))
+            // Ordinary streams can be published without a disk wait. Compression
+            // and sparse allocation do not survive closing the stream unless it is flushed.
+            if ((flushBeforePublish || verifyStorage) && !FlushFileBuffers(output.get()))
                 return GetLastError();
             if (verifyStorage)
             {
