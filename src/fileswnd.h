@@ -12,6 +12,7 @@
 // | 2026-11-15 | Expose a temporary ZIP viewer read handle. | Keep entry data outside the viewer memory budget. | #731 | GPT-6 |
 // | 2026-11-08 | Track protected archive mode on the panel. | Distinguish manual refresh from background refresh. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Opt native disk drops into protected tree copies. | Keep explicit path operations on their existing entry point. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-26 | Add a persistent history identity to each tab. | Keep the process-local tab ID available for existing callers. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-15 | Track file access indicators with directory indicators. | Keep the background snapshot independent of plugin data. | #731 | GPT-6 |
@@ -1683,7 +1684,7 @@ public:
     enum class RenameDialogConsent { None, Plain, Shielded };
     void RenameFileInternalW(CFileData* f, const std::wstring& newNameW, BOOL isDir, BOOL* mayChange, BOOL* tryAgain,
                              RenameDialogConsent consent = RenameDialogConsent::None);
-    int DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data);
+    int DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data, bool allowProtectedTreeCopy = false);
 
     // performs deletion using the SHFileOperation API function (only when deleting to the Recycle Bin)
     BOOL DeleteThroughRecycleBin(int* selection, int selCount, CFileData* oneFile);
@@ -1709,6 +1710,7 @@ public:
                          char* mapName, DWORD sourceFileAttr, CChangeCaseData* chCaseData,
                          BOOL onlySize, FILETIME* fileLastWriteTime, DWORD srcAndTgtPathsFlags,
                          const wchar_t* fileNameW = NULL, CSizeScanScope* sizeScope = nullptr);
+    DWORD StartDropCopyTree(COperations& script, const char* targetPath, CCopyMoveData& data);
     BOOL BuildScriptMain2(COperations* script, BOOL copy, char* targetDir,
                           CCopyMoveData* data);
 

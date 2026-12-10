@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Verify scoped copies on the native disk drop route. | Reuse the F5 batch before traversal of clipboard and dragged folders. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Check selected-root and native-open routing. | Exercise production entry points around the dispatcher test. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Check target-only tree-job planning. | Keep an accessible source on the normal enumeration path. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-11-12 | Keep deferred-target contracts with the laboratory worker. | Ensure unsupported parent chains retain the original authorized route. | #731 | GPT-6 |
@@ -369,7 +370,8 @@ class WorkerCopyPathContracts(unittest.TestCase):
         controller = text("fileswn8.cpp")
         self.assertIn("count > 1 && files == 0", controller)
         self.assertIn("copyTreeBatch = std::move(preview.checkedBatch);", controller)
-        self.assertIn("plan.Session->StartTreeBatch(operationOwner, copyTreeBatch.requests)", controller)
+        self.assertIn("COperations::PrepareCopyTreeRoot(", controller)
+        self.assertIn("script->StartCopyTreeSession(", controller)
 
         planner = text("fileswn6.cpp")
         self.assertIn("script->CopySource->SelectRoot(", planner)
@@ -383,6 +385,31 @@ class WorkerCopyPathContracts(unittest.TestCase):
         scoped = section(opens, "#ifdef SAM_UAC_NATIVE_TREE_COPY", "auto& sessions")
         self.assertIn("ERROR_BROKEN_PIPE", scoped)
         self.assertIn("return INVALID_HANDLE_VALUE;", scoped)
+
+    def test_native_disk_drop_starts_the_scoped_copy_before_traversal(self):
+        source = text("fileswn6.cpp")
+        drop = section(source, "int CFilesWindow::DropCopyMove(", "static bool IsCompatibilityLinkForSize(")
+        self.assertIn("copy && allowProtectedTreeCopy && Is(ptDisk) && !IsBranchView()", drop)
+        self.assertLess(drop.index("StartDropCopyTree("), drop.index("BuildScriptMain2("))
+        self.assertIn("treeError == ERROR_SUCCESS && BuildScriptMain2(", drop)
+
+        prepare = section(source, "CFilesWindow::StartDropCopyTree(", "int CFilesWindow::DropCopyMove(")
+        self.assertIn("ProbeLocalElevationAccess(directory, FILE_ADD_SUBDIRECTORY, true) != ERROR_ACCESS_DENIED", prepare)
+        self.assertIn("item->MapName || item->MapNameW", prepare)
+        self.assertIn("parent != sourceParent", prepare)
+        self.assertIn("CompareStringOrdinal(parent.c_str(), -1, directory.c_str(), -1, TRUE) == CSTR_EQUAL", prepare)
+        self.assertNotIn("MakeCopyOfName", prepare)
+        self.assertLess(prepare.index("PrepareCopyTreeRoot("), prepare.index("StartCopyTreeSession("))
+
+        root = section(source, "COperations::PrepareCopyTreeRoot(", "COperations::StartCopyTreeSession(")
+        self.assertIn("SalPathAppendW(destination, SalPathFindFileNameW(source.c_str()))", root)
+        start = section(source, "COperations::StartCopyTreeSession(", "BOOL CFilesWindow::BuildScriptMain2(")
+        self.assertEqual(start.count("StartTreeBatch("), 1)
+        self.assertLess(start.index("if (opened.error || opened.unknown)"), start.index("CopySource.emplace()"))
+        self.assertIn("plan.Session = std::move(session);", start)
+        queued = section(text("fileswnb.cpp"), "case WM_USER_DROPCOPYMOVE:", "case WM_USER_DROPTOARCORFS:")
+        self.assertIn("DropCopyMove(data->Copy, data->TargetPath, data->Data, true)", queued)
+        self.assertIn("panel->DropCopyMove(copy, &target[0], data)", text("pathops.cpp"))
 
     def test_cancelled_elevation_stops_the_batch(self):
         transfer = section(text("worker.cpp"), "static bool ExecuteWorkerTransfer(", "static bool TryTransferWithBroker(")

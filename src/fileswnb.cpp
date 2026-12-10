@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Enable the protected copy plan for queued native copies. | Opt in only at the clipboard and drag-and-drop entry point. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-03 | Refresh a hovered tooltip when its thumbnail finishes loading. | Show the preview without requiring the pointer to leave and re-enter the item. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-26 | Dispatch the original-tab history action separately. | Keep clicking the path or pressing Enter on the current-panel route. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
 // | 2026-11-26 | Retain history favorite overlays until the popup closes. | Share the existing lifetime for dynamic menu icons. | https://github.com/KRtkovo-eu-AI/salamander/issues/867 | GPT-6 |
@@ -964,7 +965,7 @@ CFilesWindow::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         if (data != NULL)
         {
             FocusFirstNewItem = TRUE;
-            DropCopyMove(data->Copy, data->TargetPath, data->Data); // S27d5b: worker revalidates Branch root.
+            DropCopyMove(data->Copy, data->TargetPath, data->Data, true); // The worker revalidates the Branch root.
             DestroyCopyMoveData(data->Data);
             delete data;
         }

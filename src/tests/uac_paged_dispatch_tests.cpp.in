@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Verify the one-folder copy batch. | Exercise native handles and keep an unselected sibling outside the approved scope. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Verify scoped batches of native moves. | Check file and folder reuse and the mixed-operation boundary. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Verify two selected F5 roots through one dispatcher connection. | Check mapped scope, root state, and native file handles in isolated fixtures. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-11-14 | Share scoped Find authorization. | Reuse approved reads without widening content rights. | #731 | GPT-6 |
@@ -64,7 +65,7 @@ static void CheckSelectedCopyTreeBatch(const Directory& fixture)
         Check(false, "open the newly created target root for verification");
         return;
     }
-    const auto copyWithHandles = [&](const Directory& src, const Directory& dst, BYTE expected) {
+    const auto copyWithHandles = [&](JobPipe& copyJob, const Directory& src, const Directory& dst, BYTE expected) {
         auto witness = Adopt(CreateFileW(src.File(leaf).c_str(), FILE_READ_ATTRIBUTES,
             FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
         FILE_ID_INFO sourceId{};
@@ -72,11 +73,11 @@ static void CheckSelectedCopyTreeBatch(const Directory& fixture)
             return false;
         witness.reset();
         ThinWireReply reply{};
-        if (!job.Thin(src, leaf, sourceId, dst, leaf, Operation::ThinOpenSource,
+        if (!copyJob.Thin(src, leaf, sourceId, dst, leaf, Operation::ThinOpenSource,
                       nullptr, false, result, reply, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, 28u) || result || !reply.value)
             return false;
         auto input = Adopt(reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(reply.value)));
-        if (!job.Thin(src, leaf, sourceId, dst, leaf, Operation::ThinTargetCreate,
+        if (!copyJob.Thin(src, leaf, sourceId, dst, leaf, Operation::ThinTargetCreate,
                       nullptr, false, result, reply, input.get(), INVALID_HANDLE_VALUE, 28u) || result || !reply.value)
             return false;
         auto output = Adopt(reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(reply.value)));
@@ -87,18 +88,18 @@ static void CheckSelectedCopyTreeBatch(const Directory& fixture)
             !WriteFile(output.get(), &byte, 1, &count, nullptr) || count != 1)
             return false;
         output.reset();
-        if (!job.Thin(src, leaf, sourceId, dst, leaf, Operation::ThinTargetRetry,
+        if (!copyJob.Thin(src, leaf, sourceId, dst, leaf, Operation::ThinTargetRetry,
                       &targetId, false, result, reply, input.get(), INVALID_HANDLE_VALUE, 28u) || result || !reply.value ||
             std::memcmp(&reply.target.FileId, &targetId.FileId, sizeof(targetId.FileId)))
             return false;
         output = Adopt(reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(reply.value)));
         output.reset();
-        return job.Thin(src, leaf, sourceId, dst, leaf, Operation::ThinTargetRelease,
+        return copyJob.Thin(src, leaf, sourceId, dst, leaf, Operation::ThinTargetRelease,
                         &targetId, false, result, reply, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, 28u) &&
                !result && HasByte(dst.File(leaf), expected);
     };
-    Check(copyWithHandles(first, into, 0x31), "copy bytes on the caller's file handles in the first root");
-    Check(select(job, 1) && copyWithHandles(second, merge, 0x32),
+    Check(copyWithHandles(job, first, into, 0x31), "copy bytes on the caller's file handles in the first root");
+    Check(select(job, 1) && copyWithHandles(job, second, merge, 0x32),
           "copy through the same job after selecting the existing merge root");
     Uac::TreeTargetReply captured{};
     Check(select(job, 0) && job.CaptureTreeTarget(into, {}, captured) && !captured.error &&
@@ -118,6 +119,29 @@ static void CheckSelectedCopyTreeBatch(const Directory& fixture)
     JobPipe cancelled;
     Check(begin(cancelled) && select(cancelled, 1) && cancelled.CancelIdle() == ERROR_SUCCESS,
           "cancel the selected batch and release its authenticated job");
+
+    Directory singleTarget;
+    JobPipe single;
+    const bool singleReady = singleTarget.Open(fixture.File(L"single-tree-target").c_str()) &&
+        single.Open() &&
+        single.TreeBatchCommand(Operation::BeginCopyTreeBatch,
+                                member(first, one, singleTarget, Operation::PlanCopyTree), 0, result) &&
+        !result && IsAbsent(singleTarget.File(one)) && select(single, 0);
+    Check(singleReady, "approve and select exactly one copy root without creating it");
+    if (!singleReady) return;
+
+    Directory singleInto;
+    const bool singleCreated = single.Request(Operation::CopyDirectoryEntry, source, one, result, &singleTarget,
+                                              nullptr, nullptr, false, nullptr, nullptr, 0) &&
+        !result && singleInto.Open(singleTarget.File(one).c_str(), false);
+    Check(singleCreated, "create the approved singleton root");
+    if (!singleCreated) return;
+    Check(copyWithHandles(single, first, singleInto, 0x31),
+          "copy and reopen a file using native handles under the singleton root");
+    Check(!single.Request(Operation::CopyDirectoryEntry, source, other, result, &singleTarget,
+                          nullptr, nullptr, false, nullptr, nullptr, 0) &&
+          single.Finish() == ERROR_ACCESS_DENIED && IsAbsent(singleTarget.File(other)),
+          "reject creating the unselected sibling in a singleton batch");
 }
 
 static void CheckMoveJobReuse(const Directory& fixture)

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Share copy-tree preparation and session ownership. | Give F5 and native disk drops the same exact scope and planner state. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Keep the approved copy roots with the native worker plan. | Select the same reviewed root in the planner and during execution. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Retain verified target-tree planning evidence. | Distinguish an existing merge root from a proven absent target. | | GPT-6 |
 // | 2026-12-08 | Carry the progress-dialog completion pointer. | The dialog thread records the result after the caller has resumed. | | Grok 4.7 |
@@ -537,6 +538,12 @@ public:
     {
         std::wstring Source, Destination;
     };
+    static bool PrepareCopyTreeRoot(const std::wstring& source, const std::wstring& directory,
+                                    const Uac::PreparedLeaf* listedSource, Uac::ListingSession* targetListing,
+                                    const Uac::ListedTransferTarget* listedTarget, CopyTreeRoot& root,
+                                    Uac::PreparedTransfer& request);
+    DWORD StartCopyTreeSession(HWND owner, std::vector<CopyTreeRoot> roots,
+                               const std::vector<std::unique_ptr<Uac::PreparedTransfer>>& requests);
     // The transfer job owns its scoped broker session across eligible entries;
     // a declined elevation must not be retried for each remaining source.
     struct CopySourcePlan

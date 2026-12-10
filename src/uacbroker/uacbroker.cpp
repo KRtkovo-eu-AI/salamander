@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Allow one checked copy root in a tree job. | Use one authenticated manifest for single and multiple native folder copies. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Bind and select a finite batch of verified F5 roots. | Keep each tree pair and its creation state on one authenticated pipe. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Capture protected tree-copy identities in the active job. | Reuse a scoped broker without widening its target or source. | | GPT-6 |
 | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
@@ -3488,7 +3489,7 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
                         return ERROR_INVALID_DATA;
                 }
             }
-            if (members.size() < 2) return ERROR_INVALID_DATA;
+            if (members.empty()) return ERROR_INVALID_DATA;
             treeBatch->members.swap(members);
             listingScope = header.operation;
             result = ERROR_SUCCESS;
@@ -6980,7 +6981,7 @@ void TransferJobSession::Close()
 
 Result TransferJobSession::StartTreeBatch(HWND owner, const std::vector<std::unique_ptr<PreparedTransfer>>& roots)
 {
-    if (IsOpen() || roots.size() < 2) return {ERROR_INVALID_PARAMETER, false};
+    if (IsOpen() || roots.empty()) return {ERROR_INVALID_PARAMETER, false};
     try
     {
         const ComApartment com;

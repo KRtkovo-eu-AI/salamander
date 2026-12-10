@@ -6,6 +6,7 @@
 // | 2026-12-02 | Return whether DropCopyMove started, was cancelled, or failed. | Explicit path copy and move can report a result before the worker finishes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-08 | Stop execution and editing of entries from a listing-only archive. | Require a future authorized extraction path. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Start one protected tree session for a native folder copy. | Bind the exact dropped or pasted folders before the original planner enumerates them. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Select the planned root before F5 directory enumeration. | Carry the existing authenticated batch into the original recursive planner. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reuse the confirmed tree scope throughout F5 planning. | Keep protected source and target entries within one authenticated job. | | GPT-6 (Codex) |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
@@ -672,6 +673,59 @@ void AddStringToNames(TIndirectArray<char>* usedNames, const char* txt)
     }
 }
 
+bool COperations::PrepareCopyTreeRoot(const std::wstring& source, const std::wstring& directory,
+                                      const Uac::PreparedLeaf* listedSource, Uac::ListingSession* targetListing,
+                                      const Uac::ListedTransferTarget* listedTarget, CopyTreeRoot& root,
+                                      Uac::PreparedTransfer& request)
+{
+    std::wstring destination = directory;
+    if (!SalPathAppendW(destination, SalPathFindFileNameW(source.c_str())))
+        return false;
+
+    bool prepared = false;
+    if (listedTarget)
+    {
+        Uac::ListedTransferTarget merge;
+        const DWORD status = targetListing->CaptureTransferTarget(destination, merge);
+        if (status == ERROR_FILE_NOT_FOUND)
+            prepared = request.PrepareTreePlan(source, destination, listedSource, listedTarget);
+        else if (status == ERROR_SUCCESS && merge.directory == destination)
+            prepared = request.PrepareTreeMerge(source, destination, listedSource, &merge);
+    }
+    else
+    {
+        const DWORD attrs = GetFileAttributesW(SalPathAddExtendedPrefixW(destination.c_str()).c_str());
+        if (attrs == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND)
+            prepared = request.PrepareTreePlan(source, destination, listedSource);
+        else if (attrs != INVALID_FILE_ATTRIBUTES && Uac::IsNativeCopyDirectory(attrs))
+            prepared = request.PrepareTreeMerge(source, destination, listedSource);
+    }
+    if (prepared)
+        root = {source, std::move(destination)};
+    return prepared;
+}
+
+DWORD COperations::StartCopyTreeSession(HWND owner, std::vector<CopyTreeRoot> roots,
+                                        const std::vector<std::unique_ptr<Uac::PreparedTransfer>>& requests)
+{
+    if (roots.empty() || roots.size() != requests.size())
+        return ERROR_INVALID_PARAMETER;
+
+    auto session = std::make_unique<Uac::TransferJobSession>();
+    ShowSafeWaitWindow(FALSE);
+    const auto opened = session->StartTreeBatch(owner, requests);
+    ShowSafeWaitWindow(TRUE);
+    if (opened.error || opened.unknown)
+        return opened.unknown ? ERROR_BROKEN_PIPE : opened.error;
+
+    auto& plan = CopySource.emplace();
+    plan.BatchRoots = std::move(roots);
+    plan.Session = std::move(session);
+    AllowTransferBroker = TRUE;
+    AllowTreeTransfer = true;
+    return ERROR_SUCCESS;
+}
+
 BOOL CFilesWindow::BuildScriptMain2(COperations* script, BOOL copy, char* targetDir,
                                     CCopyMoveData* data)
 {
@@ -781,7 +835,10 @@ BOOL CFilesWindow::BuildScriptMain2(COperations* script, BOOL copy, char* target
     CPathBuffer mapNameStorage(4 * SAL_MAX_PATH);
     char* targetPath = targetPathStorage.Data();
     char* mapNameBuf = mapNameStorage.Data();
-    strcpy(targetPath, targetDir);
+    // The verified root paths are compared as UTF-16 during traversal.
+    const std::string targetUtf8 = script->AllowTreeTransfer
+        ? SalWideToMultiBytePath(SalMultiByteToWidePathUtf8OrAcp(targetDir).c_str(), CP_UTF8) : std::string{};
+    strcpy(targetPath, script->AllowTreeTransfer ? targetUtf8.c_str() : targetDir);
     SalPathAddBackslash(targetPath, targetPathStorage.Capacity());
     BOOL targetIsFAT32 /*, targetSupEFS*/;
     BOOL targetSupADS = IsPathOnVolumeSupADS(targetPath, &targetIsFAT32);
@@ -823,6 +880,13 @@ BOOL CFilesWindow::BuildScriptMain2(COperations* script, BOOL copy, char* target
         }
         if (attrs == INVALID_FILE_ATTRIBUTES)
             attrs = SalGetFileAttributes(fileName);
+        if (script->AllowTreeTransfer && !Uac::IsNativeCopyDirectory(attrs))
+        {
+            delete usedNames;
+            SetCurrentDirectoryToSystem();
+            SalMessageBox(HWindow, GetErrorText(ERROR_FILE_INVALID), LoadStr(IDS_ERRORCOPY), MB_OK | MB_ICONEXCLAMATION);
+            return FALSE;
+        }
         if (attrs != 0xFFFFFFFF)
         {
             char* s = fileName + strlen(fileName);
@@ -1226,7 +1290,71 @@ static std::string GetDropSourceDirectory(CCopyMoveData* data)
     return path;
 }
 
-int CFilesWindow::DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data)
+DWORD CFilesWindow::StartDropCopyTree(COperations& script, const char* targetPath, CCopyMoveData& data)
+try
+{
+    auto directory = SalPathRemoveExtendedPrefixW(SalMultiByteToWidePathUtf8OrAcp(targetPath).c_str());
+    while (directory.size() > 3 && directory.back() == L'\\')
+        directory.pop_back();
+    if (data.Count <= 0 || directory.empty() ||
+        ProbeLocalElevationAccess(directory, FILE_ADD_SUBDIRECTORY, true) != ERROR_ACCESS_DENIED ||
+        !Uac::CanOfferElevation())
+        return ERROR_SUCCESS;
+
+    std::vector<COperations::CopyTreeRoot> roots;
+    std::vector<std::unique_ptr<Uac::PreparedTransfer>> requests;
+    std::wstring sourceParent;
+    roots.reserve(data.Count);
+    requests.reserve(data.Count);
+
+    // Reuse a readable parent's identity or the exact directory exposed by
+    // this panel's live read-only listing. The new job authorizes the write.
+    Uac::MoveFileIdentity targetIdentity{};
+    Uac::ListedTransferTarget listedTarget;
+    const Uac::ListedTransferTarget* reviewedTarget = nullptr;
+    auto* targetListing = ProtectedListing.get();
+    if (!Uac::PreparedLeaf::CaptureCreateParentIdentity(directory, targetIdentity))
+    {
+        if (!targetListing || !targetListing->IsOpen() || !targetListing->Contains(directory) ||
+            targetListing->CaptureTransferTarget(directory, listedTarget) != ERROR_SUCCESS ||
+            listedTarget.directory != directory)
+            return ERROR_SUCCESS;
+        reviewedTarget = &listedTarget;
+    }
+
+    for (int i = 0; i < data.Count; ++i)
+    {
+        const auto* item = data.At(i);
+        if (!item->FileNameW || item->MapName || item->MapNameW)
+            return ERROR_SUCCESS;
+
+        auto source = SalPathRemoveExtendedPrefixW(item->FileNameW);
+        const size_t separator = source.rfind(L'\\');
+        if (separator == std::wstring::npos || separator + 1 == source.size() ||
+            !Uac::IsNativeCopyDirectory(GetFileAttributesW(SalPathAddExtendedPrefixIfNeededW(source).c_str())))
+            return ERROR_SUCCESS;
+        const auto parent = source.substr(0, separator == 2 ? 3 : separator);
+        // Same-directory copies can choose a new name in BuildScriptMain2.
+        if (CompareStringOrdinal(parent.c_str(), -1, directory.c_str(), -1, TRUE) == CSTR_EQUAL ||
+            (!sourceParent.empty() && parent != sourceParent))
+            return ERROR_SUCCESS;
+        sourceParent = parent;
+
+        auto request = std::make_unique<Uac::PreparedTransfer>();
+        COperations::CopyTreeRoot root;
+        if (!COperations::PrepareCopyTreeRoot(source, directory, nullptr, targetListing, reviewedTarget, root, *request))
+            return ERROR_SUCCESS;
+        roots.push_back(std::move(root));
+        requests.push_back(std::move(request));
+    }
+    return script.StartCopyTreeSession(MainWindow->HWindow, std::move(roots), requests);
+}
+catch (const std::bad_alloc&)
+{
+    return ERROR_NOT_ENOUGH_MEMORY;
+}
+
+int CFilesWindow::DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data, bool allowProtectedTreeCopy)
 {
     if (IsBranchView() && !Salamander::BranchView::IsRootDropTarget(GetPathW(), targetPath)) return 0; // S27d5b: recheck queued root identity.
 
@@ -1297,11 +1425,15 @@ int CFilesWindow::DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data)
 
             HWND hFocusedWnd = GetFocus();
             CreateSafeWaitWindow(LoadStr(IDS_ANALYSINGDIRTREEESC), NULL, 1000, TRUE, MainWindow->HWindow);
+            const DWORD treeError = copy && allowProtectedTreeCopy && Is(ptDisk) && !IsBranchView()
+                ? StartDropCopyTree(*script, targetPath, *data) : ERROR_SUCCESS;
+            if (treeError != ERROR_SUCCESS && treeError != ERROR_CANCELLED)
+                SalMessageBox(HWindow, GetErrorText(treeError), LoadStr(IDS_ERRORCOPY), MB_OK | MB_ICONEXCLAMATION);
             EnableWindow(MainWindow->HWindow, FALSE);
 
             HCURSOR oldCur = SetCursor(LoadCursor(NULL, IDC_WAIT));
 
-            BOOL res = BuildScriptMain2(script, copy, targetPath, data);
+            BOOL res = treeError == ERROR_SUCCESS && BuildScriptMain2(script, copy, targetPath, data);
 
             // swapped so the main window can be activated (must not be disabled), otherwise it switches to another app
             EnableWindow(MainWindow->HWindow, TRUE);
@@ -1318,7 +1450,7 @@ int CFilesWindow::DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data)
 
             SetCursor(oldCur);
 
-            BOOL cancel = FALSE;
+            BOOL cancel = treeError == ERROR_CANCELLED;
             if (res)
             {
                 BOOL occupiedSpTooBig = script->OccupiedSpace != CQuadWord(0, 0) &&

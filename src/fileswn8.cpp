@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Reuse exact tree preparation and session startup in F5. | Keep protected F5 and native disk copies on the same planner contract. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Prepare the exact selected F5 tree batch. | Use the confirmed destination and selected roots for one broker launch. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Prepare scoped F5 copies from protected folder panels. | Bind the elevation shield and planner to the selected source and target identities. | | GPT-6 (Codex) |
 // | 2026-12-08 | Enable incremental repaint for Calculate Directory Sizes. | Keep the ordinary and single-item size commands on their existing paths. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
@@ -562,31 +563,12 @@ struct TransferElevationPreview
             batch.directory = directory;
             for (const auto& member : *preview.selectedTrees)
             {
-                std::wstring child = directory;
-                if (child.back() != L'\\') child += L'\\';
-                child += SalPathFindFileNameW(member.source.c_str());
                 auto request = std::make_unique<Uac::PreparedTransfer>();
-                bool prepared = false;
-                if (listedTarget)
-                {
-                    Uac::ListedTransferTarget merge;
-                    const DWORD status = targetListing->CaptureTransferTarget(child, merge);
-                    if (status == ERROR_FILE_NOT_FOUND)
-                        prepared = request->PrepareTreePlan(member.source, child, member.listed.get(), listedTarget);
-                    else if (status == ERROR_SUCCESS && merge.directory == child)
-                        prepared = request->PrepareTreeMerge(member.source, child, member.listed.get(), &merge);
-                }
-                else
-                {
-                    const DWORD attrs = GetFileAttributesW(SalPathAddExtendedPrefixW(child.c_str()).c_str());
-                    if (attrs == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND)
-                        prepared = request->PrepareTreePlan(member.source, child, member.listed.get());
-                    else if (attrs != INVALID_FILE_ATTRIBUTES && Uac::IsNativeCopyDirectory(attrs))
-                        prepared = request->PrepareTreeMerge(member.source, child, member.listed.get());
-                }
-                if (!prepared)
+                COperations::CopyTreeRoot root;
+                if (!COperations::PrepareCopyTreeRoot(member.source, directory, member.listed.get(),
+                                                      targetListing, listedTarget, root, *request))
                     return false;
-                batch.roots.push_back({member.source, std::move(child)});
+                batch.roots.push_back(std::move(root));
                 batch.requests.push_back(std::move(request));
             }
             preview.checkedBatch = std::move(batch);
@@ -2380,9 +2362,6 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                     {
                         try
                         {
-                            auto& plan = script->CopySource.emplace();
-                            plan.BatchRoots = std::move(copyTreeBatch.roots);
-                            plan.Session = std::make_unique<Uac::TransferJobSession>();
                             if (protectedTransferSource)
                             {
                                 auto& sources = script->ProtectedFileSources.emplace();
@@ -2393,15 +2372,13 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                                     sources.emplace(key, COperations::ProtectedFileSource{std::move(member.listed), ERROR_SUCCESS});
                                 }
                             }
-                            ShowSafeWaitWindow(FALSE);
-                            const auto opened = plan.Session->StartTreeBatch(operationOwner, copyTreeBatch.requests);
-                            ShowSafeWaitWindow(TRUE);
-                            if (opened.error || opened.unknown)
+                            const DWORD error = script->StartCopyTreeSession(operationOwner, std::move(copyTreeBatch.roots),
+                                                                            copyTreeBatch.requests);
+                            if (error)
                             {
                                 res2 = FALSE;
-                                if (opened.error != ERROR_CANCELLED)
-                                    SalMessageBox(HWindow, GetErrorText(opened.unknown ? ERROR_BROKEN_PIPE : opened.error),
-                                                  LoadStr(IDS_ERRORCOPY), MB_OK | MB_ICONEXCLAMATION);
+                                if (error != ERROR_CANCELLED)
+                                    SalMessageBox(HWindow, GetErrorText(error), LoadStr(IDS_ERRORCOPY), MB_OK | MB_ICONEXCLAMATION);
                             }
                         }
                         catch (const std::bad_alloc&)
