@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Check the protected-transfer branch against current upstream 0.18. | Record the overlapping batch-copy implementations, protocol conflict and merge constraints. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Recheck the first incomplete protected F5 copy. | Compare Enter and OK in fresh processes and bound the original failure from available evidence. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Verify live F5 copies into protected targets. | Record one consent per selected batch, destination hashes and preserved sources. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record verified UAC badges in the native drop menu. | Describe per-action preview and the protected and writable controls. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -783,6 +784,18 @@ V obou případech se po schválení objevil `uacbroker.exe` a první cílový k
 **Fáze původního nedokončení.** Po zavření dialogu F5 v původním pokusu zůstalo hlavní okno neaktivní a cíl prázdný až do restartu testovací instance. V dostupném protokolu Application v časovém okně pokusu nebyla odpovídající událost pádu ani zablokování. Enter i kliknutí předávají plánovači stejný výsledek `IDOK`. Plánovač dočasně vypíná hlavní okno. Čekání v `ShellExecuteExW` na spuštění pomocníka a souhlas Windows probíhá ještě před časovým limitem pro připojení brokeru. Původní důkazy nerozlišují zastavení při přípravě od čekání na návrat tohoto volání nebo pozdějšího selhání před vytvořením cíle. Znovu se jev nepodařilo vyvolat. Pro případ dalšího výskytu má smysl zaznamenat časy přípravy plánu, vstupu a návratu z `ShellExecuteExW`, připojení brokeru a prvního vytvoření cíle ještě před ukončením instance.
 
 **Popředí po úspěšné kopii.** Po obou souhlasech bylo na obrazovce starší okno 0.17 s vlastním hlášením o rozšířeních, zatímco soubory 0.18 už byly na disku. Aktivace okna 0.18 zobrazila hotový výsledek. Kód zkouší obnovit popředí při návratu z UAC, kdy může být hlavní okno ještě vypnuté. Vlastní plán ho zapne před spuštěním workeru. Existující neinteraktivní test obnovy popředí prošel 25/25 v Debug i Release. Používá zástupná volání Windows a ověřuje mimo jiné vypnutého vlastníka bez aktivovatelného dialogu. Pozorování popředí po souhlasu nevysvětluje prázdný cíl původního pokusu.
+
+### Kontrola sloučení s aktuální upstreamovou větví 0.18
+
+Dne 10. prosince 2026 byla z upstreamu načtena větev `release/5.0-samandarin-0.18` na revizi [`a182d3bc6`](https://github.com/KRtkovo-eu-AI/salamander/commit/a182d3bc672bacabaa396adf8afe2ea2e7110680). Od společného základu `032d2d87e` měla 11 commitů, pracovní revize `19e55e25a` měla 23. Zkušební sloučení pomocí `git merge-tree` zjistilo deset obsahových konfliktů bez zásahu do pracovních souborů.
+
+| Oblast | Konfliktní soubory | Co při integraci zachovat |
+| --- | --- | --- |
+| Plán, dialogy a worker | `fileswn6.cpp`, `fileswn8.cpp`, `dialogs.cpp`, `worker.cpp` | Upstream #980 přidal souhlas pro dávku F5 s rozsahem od adresářů obou panelů. Pro #988 zachovat přesné dvojice vybraných kořenů, původní worker a jedinou ověřenou relaci. Nezávislé změny dialogu uvolnění zámku spojit se změnami průběhu a návratu do popředí. |
+| Pomocník a protokol | `uacbroker/copyleaf.h`, `uacbroker/uacbroker.cpp`, `uacbroker/uacoperations.h`, `uacbroker/uacprotocol.h` | Číslo operace 63 používají větve pro různé příkazy. Sjednotit číslování a zvýšit verzi protokolu pro novou dvojici host–broker. Při integraci zkontrolovat i automaticky sloučené změny ověřování instalace, identity rodičů a optimalizace zápisu. |
+| Ověření | `tests/disk_target_identity_tests.py`, `tests/worker_copy_path_contract_tests.py` | Sjednotit testy s výslednou implementací. Zachovat pokrytí skutečné dávky, přesného výběru, původního workeru a nezávislých upstreamových změn identity a souborových operací. |
+
+Sloučení do pracovní větve zůstává otevřené. Po sladění obou implementací ověřit protokol, kontrakt workeru, test identity a dispatcheru a čisté sestavení obou binárek. Běhové výsledky uvedené výše platí pro původní dvojici hosta a brokeru.
 
 ### Přesuny F6, schránka a drag-and-drop
 
