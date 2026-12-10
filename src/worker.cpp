@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Prefix the selection-merge target with the worker helper. | The panel-only prefix helper is not visible in this file. | | Grok 4.7 |
 // | 2026-12-10 | Open one merge consent for a multi-folder copy. | Each selected folder was starting its own UAC dialog. | | Grok 4.7 |
 // | 2026-12-10 | Create protected directories outside a single tree session. | A folder or a mixed selection never reached the broker and stopped with access denied. | | Grok 4.7 |
 // | 2026-12-10 | Ask the broker again when a folder copy has no open tree consent. | A missing tree session was reporting access denied for every file and never showing UAC. | | Grok 4.7 |
@@ -7300,7 +7301,7 @@ static void PrepareSelectionTransfer(COperations& script, CProgressDlgData& dlgD
     if (plan.ElevationDeclined || plan.Root.empty() || plan.Destination.empty() ||
         (plan.Session && plan.Session->IsOpen()))
         return;
-    const std::wstring target = SalPathAddExtendedPrefixIfNeededW(plan.Destination);
+    const std::wstring target = SalPathAddExtendedPrefixW(plan.Destination.c_str());
     const DWORD attributes = GetFileAttributesW(target.c_str());
     const DWORD targetError = attributes == INVALID_FILE_ATTRIBUTES ? GetLastError() : ERROR_SUCCESS;
     if (attributes == INVALID_FILE_ATTRIBUTES && targetError == ERROR_FILE_NOT_FOUND)
