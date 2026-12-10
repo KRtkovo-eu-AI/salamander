@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Verify live F5 copies into protected targets. | Record one consent per selected batch, destination hashes and preserved sources. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record verified UAC badges in the native drop menu. | Describe per-action preview and the protected and writable controls. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Verify live cross-volume clipboard and drag moves. | Record the consent count, data integrity and source removal for each native route. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Verify live F6 moves between NTFS volumes. | Record a single consent, destination hashes and source removal from a disposable VHDX. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -698,9 +699,9 @@ Přehled platí pro místní větev `fix/uac-protected-folder-copy` nad vývojov
 
 | Scénář | Stav a důkaz | Řešení a zbývající ověření |
 | --- | --- | --- |
-| **F5 v 0.17, chráněný zdroj → chráněný cíl, chyba 50.** | Reprodukce bez štítu. Kód odmítá složky z aktivního chráněného výpisu splňujícího `protectedTransferSource`. Záznam pokusu nepotvrzuje, která větev chybu vrátila. | Kandidát 0.18 používá ověřenou identitu zdrojové složky a výpis v téže přenosové relaci, když běžný výpis selže. Ověřit chráněný zdroj i cíl. Při další chybě zaznamenat původ výpisu a fázi odepření. |
-| **F5 v 0.17, běžný zdroj → chráněný cíl, chyba 5 po souhlasu.** | Cílová složka vznikla, otevření souboru selhalo. Chybí důkaz, zda selhala příprava identit, členství položky ve schváleném rozsahu nebo samotné privilegované otevření. | Kandidát 0.18 v ověřeném stromu napojuje privilegovaná otevření na `DoCopyFile`. Sestavení a neinteraktivní testy prošly. Ověřit celý zápis do nového cíle s odpovídajícím hostem a brokerem. |
-| **F5 v 0.17, více složek bez štítu.** | Vydání omezovalo náhled chráněné stromové kopie na jednu složku. Dávka dvou složek byla zrušena v dialogu. | Větvi 0.18 přibyl manifest vybraných dvojic v jedné relaci. Testovací transport ověřil dva kořeny včetně odmítnutí třetího. Ověřit skutečnou výzvu a dokončení jedné i více složek. Podporovaný režim používá vybrané sourozenecké složky, existující cíl a výchozí volby. |
+| **F5 v 0.17, chráněný zdroj → chráněný cíl, chyba 50.** | Reprodukce bez štítu. Kód odmítá složky z aktivního chráněného výpisu splňujícího `protectedTransferSource`. Záznam pokusu nepotvrzuje, která větev chybu vrátila. | Kandidát 0.18 používá ověřenou identitu zdrojové složky a výpis v téže přenosové relaci, když běžný výpis selže. V buildu `01c68b1df` prošla kopie jedné i dvou složek ze schváleného chráněného panelu do chráněného cíle. Každé F5 vyvolalo jednu výzvu Windows. |
+| **F5 v 0.17, běžný zdroj → chráněný cíl, chyba 5 po souhlasu.** | Cílová složka vznikla, otevření souboru selhalo. Chybí důkaz, zda selhala příprava identit, členství položky ve schváleném rozsahu nebo samotné privilegované otevření. | Kandidát 0.18 v ověřeném stromu napojuje privilegovaná otevření na `DoCopyFile`. V buildu `01c68b1df` prošla kopie jedné i dvou složek do chráněného cíle. První pokus s jednou složkou se nedokončil. Po restartu testovací instance kopie prošla po jedné výzvě Windows. |
+| **F5 v 0.17, více složek bez štítu.** | Vydání omezovalo náhled chráněné stromové kopie na jednu složku. Dávka dvou složek byla zrušena v dialogu. | Větvi 0.18 přibyl manifest vybraných dvojic v jedné relaci. Dvě vybrané složky z běžného i chráněného zdroje šly v buildu `01c68b1df` zkopírovat po jedné výzvě na dávku. Nevybraní sourozenci zůstali mimo cílové stromy. Ověřený režim používá vybrané sourozenecké složky, existující cíl a výchozí volby. |
 | **Původní F5 z Koše.** | Uživatelská chyba 5 bez štítu. Přesné cesty a ACL chybí, příčina je otevřená. | Případ vyhodnotit samostatně, pokud budou dostupné anonymizované vlastnosti zdroje, cíle a fáze selhání. Srovnávací zkoušky dělat na oddělených datech. |
 | **Nativní Ctrl+C → Ctrl+V.** | Běžný cíl prošel. Původní přenosný build selhal při vytvoření složky v chráněném cíli chybou 5 bez nabídky souhlasu. Opravený build 089b0e502 zkopíroval jednu i dvě vybrané složky, vždy po jedné výzvě Windows. | Nativní vložení sdílí přípravu přesných dvojic a živé relace s F5. Běhová zkouška níže ověřuje i odmítnutí souhlasu, nezahrnutí sourozence a kontrolu dat. |
 | **Systémové Ctrl+C → Ctrl+V.** | Virtuální složka z testovacího ZIPu bez `CF_HDROP` prošla systémovou cestou do běžného cíle i do chráněného cíle po ručním potvrzení. V chráněném cíli souhlasí všech 2 200 SHA-256. | Systémové potvrzení a přenos zajišťuje Windows Shell. Výsledek platí pro adresář otevřený v panelu. |
@@ -747,8 +748,25 @@ U chráněných zkoušek má jedna schválená relace pokrýt přesný výběr. 
 - **Statické kontroly.** Kontrakt workeru 31/31. Kontrola napojení identity cíle prošla a test identity cíle prošel 538/538 v Debug i Release.
 - **Neinteraktivní provedení.** Test dispatcheru prošel v Debug i Release. V izolovaných datech ověřil dva kořeny v jediném spojení, vytvoření prvního kořene, sloučení s existujícím druhým, předání zdrojového a cílového handlu, zápis dat volajícím, opětovné otevření vytvořeného cíle, návrat k prvnímu kořeni, odmítnutí nevybraného sourozence a zrušení. Prošly také Release testy vytažených synchronních a asynchronních smyček, ověření dat při Retry a předání vlastnictví živé relace. Dispatcher běžel na zkušebním transportu bez systémové elevace. Testy smyček a vlastnictví používají testovací okolí.
 - **Sestavení.** MSBuild dokončil kompilaci a linkování hosta a brokeru v Release x64. Výstup je v `C:\Samandarin\builds\uac-f5-issue988-followup\salamander\Release_x64`. SHA-256 hosta `27E2C43C558C29640072BE85CBAA13096A14843BBA24294CEB3924A12A737685`, brokeru `E30BA5E0E52BB782BDE9ADC95629A0FDDC1B7DB68CF753616F68AF3CB86C06E9`.
-- **Čeká uživatelské ověření.** Živá F5 kopie s novým buildem, včetně běžného a chráněného zdroje, chráněného cíle, počtu systémových výzev, skutečných ACL a odmítnutí Windows. Dříve zablokovaná zkouška přepisu v elevované relaci nebyla opakována. Přesná příčina původních chyb 50 a 5 ani souvislost s případem v Koši zůstávají nepotvrzené.
+- **Běhové ověření.** V této revizi byla ověřena kompilace a testovací transport. Živé výsledky novějšího sestavení jsou v následujícím oddílu. Dříve zablokovaná zkouška přepisu v elevované relaci zůstává neověřená. Přesná příčina původních chyb 50 a 5 ani souvislost s případem v Koši zůstávají nepotvrzené.
 
+
+### Computer Use — F5 na sestavení 01c68b1df
+
+**Prostředí.** Dne 10. prosince 2026 běžel Open Samandarin 0.18 Release x64 s ověřeným hostem z revize `01c68b1df` a brokerem protokolu 58. Použil oddělený profil a čtyři existující prázdné cílové adresáře pod `C:\Program Files\Samandarin-UacLab\F5Acceptance-01c68b1df-5c21a422`. Běžný token v každém cíli dostal chybu 5 při pokusu o otevření s právem vytvářet soubor nebo složku. U chráněného zdroje mohl běžný token ověřit identitu složek, výpis a čtení všech 12 souborů však byly odepřeny. Před oběma chráněnými kopiemi uživatel jednou samostatně schválil otevření zdrojového panelu pro čtení.
+
+| Zdroj | Vybrané složky | Výzvy Windows při F5 | Shoda relativních cest a SHA-256 v cíli |
+| --- | ---: | ---: | ---: |
+| Běžný | 1 | 1 při úspěšném opakování | 3/3 |
+| Běžný | 2 | 1 | 6/6 |
+| Chráněný | 1 | 1 | 3/3 |
+| Chráněný | 2 | 1 | 6/6 |
+
+Ve všech čtyřech dokončených zkouškách mělo OK štít a po spuštění F5 se uživatel setkal jen s výzvou Windows pro `uacbroker.exe`. Cíle obsahovaly pouze vybrané kořeny včetně souborů s názvy v Unicode a prázdných podsložek. Nevybraný sourozenec `90-Keep` se do žádného cíle nedostal. Po kopiích nezávislá kontrola potvrdila shodné cesty a SHA-256 všech 12 běžných a všech 12 chráněných zdrojových souborů včetně nevybraných položek. Čtení chráněných otisků po testu mělo samostatný souhlas. Původní testovací profil byl obnoven a jeho otisk ověřen.
+
+**První pokus a rozsah.** Při prvním pokusu s jednou běžnou složkou zůstalo hlavní okno neaktivní a cíl prázdný. Uživatel výzvu nezaznamenal. Po restartu samostatné testovací instance prošlo opakování do stejného prázdného cíle. Příčina prvního nedokončení zůstává otevřená. Zkoušky použily výchozí volby a prázdné cíle. Odmítnutí F5 v tomto sestavení a elevovaný přepis zůstávají neověřené. Výsledky dokládají chování v testovaných ACL a neobjasňují příčinu původního případu v Koši.
+
+SHA-256 hosta `4E9D9445E4349FCD9417E051C564D29E78FE429948D25A943E68C5D253890E2D` a brokeru `017274F33E6F282488369579CECE3DE1FF27D9DBD25F25B14427C9D01E5454B2`. Výchozí manifest, výsledky kopií a závěrečné čtení jsou uložené v `C:\Samandarin\builds\uac-f5-live-01c68b1df-5c21a422`.
 
 ### Přesuny F6, schránka a drag-and-drop
 
@@ -1392,7 +1410,7 @@ Prameny pro jednotlivé oblasti jsou v [testech panelu a základních operací](
 
 Cesty jsou reprodukční příklady. Obecný test kombinuje čitelné sourozence před a za odepřením, několik chráněných větví, odmítnutí i správci a kompatibilní i neověřený odkaz. Ověřuje úplný výsledek, částečný součet, stav bez čitelných dat a zrušení celé úlohy. [Sestavení, součty a automatické kontroly](uac-implementation-history.md#otevřený-cíl-p7--výpočet-velikosti-a-zbývající-cesty-k-chybě-5).
 
-### Poslední ověření F5 s chráněným zdrojem
+### Ověření F5 s chráněným zdrojem — 11. listopadu 2026
 
 Ve VM dne 11. listopadu běžel ověřený pár Release x64 s protokolem 26. Po jediném systémovém Ano vznikl nový cílový kořen a první čitelný soubor se shodným SHA-256. F5 se zastavilo chybou 50 při vytváření `01-restricted` a před výzvou Windows zobrazilo další aplikační nabídku Administrator, přestože OK už mělo štít. Po systémovém Ne v samostatné kopii do běžného cíle vznikly oba čitelné soubory se správnými otisky, obě chráněné větve chyběly a v cíli nezůstaly pracovní soubory. Další výzva se nezobrazila. Důkazy jsou v `C:/Samandarin/builds/uac-deep-access/rooted-tree-acceptance-26/vm-Approve.json` a `vm-Decline.json`.
 
