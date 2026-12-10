@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Open one merge consent for a multi-folder copy. | Each selected folder was starting its own UAC dialog. | | Grok 4.7 |
 // | 2026-12-10 | Create protected directories outside a single tree session. | A folder or a mixed selection never reached the broker and stopped with access denied. | | Grok 4.7 |
 // | 2026-12-10 | Ask the broker again when a folder copy has no open tree consent. | A missing tree session was reporting access denied for every file and never showing UAC. | | Grok 4.7 |
 // | 2026-12-10 | Use the worker path prefix for the planned tree destination. | The panel-only prefix helper is not visible in this file. | | Grok 4.7 |
@@ -7289,6 +7290,32 @@ struct CreateOnlySourceReceipt
     ULONGLONG opening = 0;
 };
 
+// One existing destination covers every selected child. A missing target keeps
+// the per-item broker; a refusal must not ask again for the next folder.
+static void PrepareSelectionTransfer(COperations& script, CProgressDlgData& dlgData)
+{
+    if (script.AllowTreeTransfer || !script.CopySource || dlgData.PendingTreeMerge)
+        return;
+    auto& plan = *script.CopySource;
+    if (plan.ElevationDeclined || plan.Root.empty() || plan.Destination.empty() ||
+        (plan.Session && plan.Session->IsOpen()))
+        return;
+    const std::wstring target = SalPathAddExtendedPrefixIfNeededW(plan.Destination);
+    const DWORD attributes = GetFileAttributesW(target.c_str());
+    const DWORD targetError = attributes == INVALID_FILE_ATTRIBUTES ? GetLastError() : ERROR_SUCCESS;
+    if (attributes == INVALID_FILE_ATTRIBUTES && targetError == ERROR_FILE_NOT_FOUND)
+        return;
+    dlgData.PendingTreeMerge.emplace();
+    auto& pending = *dlgData.PendingTreeMerge;
+    if (!pending.Request.PrepareTreeMerge(plan.Root, plan.Destination))
+    {
+        dlgData.PendingTreeMerge.reset();
+        return;
+    }
+    pending.Source = SalWideToMultiBytePath(plan.Root.c_str(), CP_UTF8);
+    pending.Target = SalWideToMultiBytePath(plan.Destination.c_str(), CP_UTF8);
+}
+
 // Reuse only a compatible job-scoped broker session and keep its lifetime in
 // the operation script, rather than granting the whole application elevation.
 static bool ExecuteWorkerTransfer(HWND progress, const COperation& op, COperations& script,
@@ -7330,21 +7357,32 @@ static bool ExecuteWorkerTransfer(HWND progress, const COperation& op, COperatio
         // instead of reporting access denied without a consent dialog.
         planned = nullptr;
     }
+    if (!planned && existing == jobs.end() && (op.OpFlags & OPFL_UAC_TREE_ENTRY) &&
+        !(op.OpFlags & OPFL_UAC_TREE_ROOT))
+        PrepareSelectionTransfer(script, dlgData);
     auto& pending = dlgData.PendingTreeMerge;
     const bool treeChild = !planned && existing == jobs.end() && (op.OpFlags & OPFL_UAC_TREE_ENTRY) &&
                            !(op.OpFlags & OPFL_UAC_TREE_ROOT);
     if (treeChild && pending && !pending->Request.AllowsTreeEntry(request))
-        return false; // Descendants cannot widen the approved tree.
+    {
+        if (script.AllowTreeTransfer)
+            return false; // Descendants cannot widen the approved tree.
+        pending.reset();
+    }
     // No open tree consent: a folder copy must still offer the per-item broker.
     const bool merge = treeChild && pending && pending->Request.AllowsTreeEntry(request);
+    const bool selectionMerge = merge && !script.AllowTreeTransfer;
     if (!planned && existing == jobs.end())
     {
         Uac::TransferPrompt prompt{merge ? pending->Request : request,
             merge ? pending->Source.c_str() : sourceText.c_str(),
-            merge ? pending->Target.c_str() : targetText.c_str(), !merge && targetDenied};
+            merge ? pending->Target.c_str() : targetText.c_str(),
+            selectionMerge || (!merge && targetDenied)};
         SendMessage(progress, WM_USER_DIALOG, WORKER_DIALOG_UAC_TRANSFER, reinterpret_cast<LPARAM>(&prompt));
         if (*dlgData.CancelWorker)
         {
+            if (selectionMerge && script.CopySource)
+                script.CopySource->ElevationDeclined = true;
             jobs.clear();
             error = ERROR_CANCELLED;
             return true;
@@ -7354,6 +7392,8 @@ static bool ExecuteWorkerTransfer(HWND progress, const COperation& op, COperatio
             promptWait == WAIT_FAILED ? GetLastError() : ERROR_INVALID_HANDLE;
         if (promptWait == WAIT_OBJECT_0)
         {
+            if (selectionMerge && script.CopySource)
+                script.CopySource->ElevationDeclined = true;
             jobs.clear();
             error = ERROR_CANCELLED;
             return true;
@@ -7370,6 +7410,8 @@ static bool ExecuteWorkerTransfer(HWND progress, const COperation& op, COperatio
         }
         if (!prompt.approved)
         {
+            if (selectionMerge && script.CopySource)
+                script.CopySource->ElevationDeclined = true;
             jobs.clear();
             error = ERROR_CANCELLED;
             return true;

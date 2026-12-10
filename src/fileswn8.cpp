@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Share one copy consent across a multi-folder selection. | Each selected folder was opening its own UAC dialog. | | Grok 4.7 |
 // | 2026-12-10 | Show the copy shield for folders and mixed selections. | A protected destination was offering UAC only when every selected item was a file. | | Grok 4.7 |
 // | 2026-12-10 | Treat a read-only or archive folder as one directory copy. | Shell folders keep those bits, so a protected destination never offered consent. | | Grok 4.7 |
 // | 2026-12-08 | Enable incremental repaint for Calculate Directory Sizes. | Keep the ordinary and single-item size commands on their existing paths. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
@@ -2029,6 +2030,34 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                     script->AllowTreeTransfer = type == atCopy && script->AllowTransferBroker && !IsBranchView() &&
                         !ProtectedListing && f && Uac::IsPlainDirectoryCopy(f->Attr) && count <= 1 &&
                         conflictMode == CMCM_CURRENT && !criteriaPtr && (!mask || strcmp(mask, "*.*") == 0);
+                    // Several selected items share the panel directory and the entered target.
+                    // One merge consent covers those directories and everything copied under them.
+                    if (type == atCopy && script->AllowTransferBroker && !script->AllowTreeTransfer &&
+                        count > 1 && !IsBranchView() && !copyToSelectedDirs)
+                    {
+                        std::wstring sourceRoot = SalPathRemoveExtendedPrefixW(GetPathW());
+                        std::wstring targetRoot = SalMultiByteToWidePath(path, CP_UTF8);
+                        if (targetRoot.empty())
+                            targetRoot = SalMultiByteToWidePath(path, CP_ACP);
+                        targetRoot = SalPathRemoveExtendedPrefixW(targetRoot.c_str());
+                        while (sourceRoot.size() > 3 && (sourceRoot.back() == L'\\' || sourceRoot.back() == L'/'))
+                            sourceRoot.pop_back();
+                        while (targetRoot.size() > 3 && (targetRoot.back() == L'\\' || targetRoot.back() == L'/'))
+                            targetRoot.pop_back();
+                        if (!sourceRoot.empty() && !targetRoot.empty())
+                        {
+                            try
+                            {
+                                script->CopySource.emplace();
+                                script->CopySource->Root = std::move(sourceRoot);
+                                script->CopySource->Destination = std::move(targetRoot);
+                            }
+                            catch (const std::bad_alloc&)
+                            {
+                                TRACE_E(LOW_MEMORY);
+                            }
+                        }
+                    }
                     script->TransferFromProtectedListing = protectedTransferSource;
                     script->ShieldedTransferTarget = shieldedTransferTarget;
                     script->DeferredTransferTarget = std::move(deferredTransferTarget);

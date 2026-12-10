@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-10 | Mark a multi-folder copy as one shared tree. | Files and folders in the selection join the same consent instead of asking per directory. | | Grok 4.7 |
 // | 2026-12-10 | Elevate files inside a protected folder copy. | Replacing an existing file was deleting it without consent and stopped with access denied. | | Grok 4.7 |
 // | 2026-12-10 | Elevate every plain directory in a protected copy. | A folder or a mixed selection was left on the local create path and ended as access denied. | | Grok 4.7 |
 // | 2026-12-10 | Mark ordinary folders, including read-only ones, as one tree copy. | The selected directory and its subdirectories must share the protected copy scope. | | Grok 4.7 |
@@ -1975,8 +1976,10 @@ BOOL CFilesWindow::BuildScriptMain(COperations* script, CActionType type,
                         branchTarget = SalWideToMultiBytePath(targetDirectory.c_str(), CP_UTF8);
                         itemTargetPath = (char*)branchTarget.c_str();
                     }
-                    const DWORD itemFlags = srcAndTgtPathsFlags |
-                                            (script->AllowTransferBroker ? OPFL_UAC_TRANSFER_ELIGIBLE : 0);
+                    DWORD itemFlags = srcAndTgtPathsFlags |
+                                      (script->AllowTransferBroker ? OPFL_UAC_TRANSFER_ELIGIBLE : 0);
+                    if (type == atCopy && script->CopySource && !script->AllowTreeTransfer && script->AllowTransferBroker)
+                        itemFlags |= OPFL_UAC_TREE_ENTRY;
                     std::optional<CSizeScanScope> selectedSizeScope;
                     if (countSize)
                     {
@@ -2328,6 +2331,8 @@ BOOL CFilesWindow::BuildScriptDir(COperations* script, CActionType type, char* s
     // A mixed selection is not one tree, but each of its files still needs the broker.
     if ((type == atCopy || type == atMove) && script->AllowTransferBroker)
         srcAndTgtPathsFlags |= OPFL_UAC_TRANSFER_ELIGIBLE;
+    if (type == atCopy && script->CopySource && !script->AllowTreeTransfer && script->AllowTransferBroker)
+        srcAndTgtPathsFlags |= OPFL_UAC_TREE_ENTRY;
     if (copyTreeEntry)
         srcAndTgtPathsFlags |= OPFL_UAC_TREE_ENTRY | OPFL_UAC_TRANSFER_ELIGIBLE;
 
@@ -2884,8 +2889,8 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
             else if (type == atCopy && script->AllowTransferBroker &&
                      Uac::IsPlainDirectoryCopy(sourceDirAttr) && !(op.OpFlags & OPFL_AS_ENCRYPTED))
             {
-                // Mixed and multi-folder copies have no single tree session.
-                // Each plain directory still has to be created by the broker.
+                // A multi-folder selection joins the shared source and target roots.
+                // A copy without that scope still creates each plain directory through the broker.
                 const auto source = SalMultiByteToWidePath(sourcePath, CP_UTF8);
                 const auto target = SalMultiByteToWidePath(targetPath, CP_UTF8);
                 if (!source.empty() && !target.empty())
@@ -2893,6 +2898,8 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                     op.SetSourceNameW(SalPathAddExtendedPrefixIfNeededW(source).c_str());
                     op.SetTargetNameW(SalPathAddExtendedPrefixIfNeededW(target).c_str());
                     op.OpFlags |= OPFL_UAC_TRANSFER_ELIGIBLE;
+                    if (script->CopySource && !script->AllowTreeTransfer)
+                        op.OpFlags |= OPFL_UAC_TREE_ENTRY;
                 }
             }
             createDirIndex = script->Add(op);
