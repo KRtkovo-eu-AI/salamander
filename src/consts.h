@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Declare drop elevation rendering and menu bitmap reuse. | Keep the new mask and icon conversion private to the application. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | gpt-6.2-sol |
 // | 2026-12-04 | Reserve a private provider main-thread callback message. | Avoid the Explorer-sort message collision. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Declare panel tooltip thumbnail retrieval and refresh. | Keep image requests inside the existing tooltip and panel message paths. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
@@ -817,7 +818,7 @@ void DoGetFSToFSDropEffect(const char* srcFSPath, const char* tgtFSPath,
                            DWORD allowedEffects, DWORD keyState,
                            DWORD* dropEffect, void* param);
 BOOL UseOwnRutine(IDataObject* pDataObject);
-BOOL MouseConfirmDrop(DWORD& effect, DWORD& defEffect, DWORD& grfKeyState);
+BOOL MouseConfirmDrop(DWORD& effect, DWORD& defEffect, DWORD& grfKeyState, DWORD elevationEffects);
 void DropEnd(BOOL drop, BOOL shortcuts, void* param, BOOL ownRutine, BOOL isFakeDataObject, int tgtType);
 void EnterLeaveDrop(BOOL enter, void* param);
 
@@ -2663,6 +2664,8 @@ extern UINT TaskbarBtnCreatedMsg;
 // returns the icon dimension for the specified or current system DPI
 int GetIconSizeForDPI(CIconSizeEnum iconSize, int dpi);
 int GetIconSizeForSystemDPI(CIconSizeEnum iconSize);
+// The caller owns the returned menu bitmap.
+HBITMAP CreateMenuBitmapFromIcon(HICON hIcon);
 
 // vraci aktualni systemove DPI (96, 120, 144, ...)
 int GetSystemDPI();

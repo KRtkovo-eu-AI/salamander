@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Preview elevation for the actual disk drop selection. | Show the native menu an effect mask before the user chooses the transfer. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-09 | Contain combase faults raised by OLE drag-and-drop. | OXIDEntry::PostCall crashed when a cross-apartment OXID had no apartment pointer. |  | Grok 4.7 |
 // | 2026-11-10 | Keep staged clipboard sources alive for async pastes. | A queued copy must retain its source temp directory if clipboard contents change. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
 // | 2026-11-05 | Survive faulty shell extension SEH in background/New menus. | Right-click empty panel space must not terminate on a bad extension. | https://github.com/KRtkovo-eu-AI/salamander/issues/773 | Composer |
@@ -10,6 +11,7 @@
 
 #include "shellib.h"
 #include "branchshell.h"
+#include "common/widepath.h"
 #include "cfgdlg.h"
 #include "plugins.h"
 extern "C"
@@ -1044,6 +1046,48 @@ STDMETHODIMP CImpDropTarget::DragLeave()
     return ret;
 }
 
+DWORD CImpDropTarget::PreviewNativeDropElevation(IDataObject* dataObject, DWORD allowedEffects)
+try
+{
+    const DWORD effects = allowedEffects & (DROPEFFECT_COPY | DROPEFFECT_MOVE);
+    if (!effects || !ProbeElevation || !DoCopyMove || TgtType != idtttWindows || TgtFile ||
+        !CurDir[0] || OldDataObjectIsFake || !dataObject || !UseOwnRutine || !UseOwnRutine(dataObject))
+        return 0;
+
+    // The existing decoder rejects filename maps, virtual data and mixed parents.
+    CDragDropOperData selection;
+    if (!IsSimpleSelection(dataObject, &selection) || selection.SrcPathW.empty() ||
+        selection.NamesW.Count == 0 || selection.NamesW.Count != selection.Names.Count)
+        return 0;
+
+    std::unique_ptr<CCopyMoveData, decltype(&DestroyCopyMoveData)> data(
+        new CCopyMoveData(selection.NamesW.Count, 50), DestroyCopyMoveData);
+    if (!data || !data->IsGood())
+        return 0;
+    for (int i = 0; i < selection.NamesW.Count; ++i)
+    {
+        std::wstring source = selection.SrcPathW;
+        if (!SalPathAppendW(source, selection.NamesW[i]))
+            return 0;
+        auto* record = new CCopyMoveRecord(source.c_str(), static_cast<const wchar_t*>(nullptr));
+        if (!record)
+            return 0;
+        if (!record->FileName || !record->FileNameW || data->Add(record) < 0)
+        {
+            data->ResetState();
+            free(record->FileName);
+            free(record->FileNameW);
+            delete record;
+            return 0;
+        }
+    }
+    return ProbeElevation(CurDir, *data, effects, DoCopyMoveParam) & effects;
+}
+catch (const std::bad_alloc&)
+{
+    return 0;
+}
+
 STDMETHODIMP CImpDropTarget::Drop(IDataObject* pDataObject, DWORD grfKeyState,
                                   POINTL pt, DWORD* pdwEffect)
 {
@@ -1181,7 +1225,8 @@ STDMETHODIMP CImpDropTarget::Drop(IDataObject* pDataObject, DWORD grfKeyState,
                 defEffect = 0;
         }
 
-        if (ConfirmDrop != NULL && !ConfirmDrop(*pdwEffect, defEffect, grfKeyState))
+        if (ConfirmDrop != NULL &&
+            !ConfirmDrop(*pdwEffect, defEffect, grfKeyState, PreviewNativeDropElevation(pDataObject, *pdwEffect)))
         {
             *pdwEffect = DROPEFFECT_NONE;
             return DragLeave();

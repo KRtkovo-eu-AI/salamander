@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Record verified UAC badges in the native drop menu. | Describe per-action preview and the protected and writable controls. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Verify live cross-volume clipboard and drag moves. | Record the consent count, data integrity and source removal for each native route. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Verify live F6 moves between NTFS volumes. | Record a single consent, destination hashes and source removal from a disposable VHDX. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Verify live F6 merges in a protected target. | Record the consent count, SHA-256, source retirement and unavailable second test volume. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -866,6 +867,12 @@ Po přesunu odpovídala původní identita NTFS u všech vybraných kořenů. SH
   - **Nativní schránka.** Ctrl+X a Ctrl+V v diskových panelech přesunuly 01-Cut až 03-Cut. V cíli souhlasí všech 9 relativních cest a SHA-256. Všechny tři prázdné podsložky vznikly, vybrané zdrojové kořeny zmizely a 90-Keep si zachoval shodný obsah.
   - **Interní přetažení.** Po přetažení 01-Drag až 03-Drag byla zvolena položka Move Here. V cíli souhlasí všech 9 relativních cest a SHA-256. Všechny tři prázdné podsložky vznikly, vybrané zdrojové kořeny zmizely a 90-Keep si zachoval shodný obsah. Krátký automatizovaný tah vyžadoval vypnutí časového prahu v izolovaném profilu. Původní profil byl po zkoušce obnoven a VHDX odpojen.
 - **Čeká na ověření v aplikaci.** Přepis existujícího cílového souboru v elevované relaci zůstává neověřený.
+
+##### Štít UAC v nabídce interního přetažení
+
+- **Náhled.** Nabídka Move Here a Copy Here vyhodnocuje obě akce samostatně pro přesný interní diskový výběr a cíl. Používá čtecí část přípravy ověřeného přenosu a systémovou ikonu UAC. Výběr akce znovu provede původní ověření, při kterém případně vznikne schválená relace.
+- **Ověření.** Host Release x64 se sestavil a prošlo 38 statických kontrol přenosové cesty i kontrakt schránky. Computer Use potvrdil oba štíty při přetažení dvou složek do chráněného cíle, pouze Move Here u jednoho souboru s podporovanou cestou přímého přesunu a nabídku bez štítů v běžně zapisovatelném cíli. Všechny nabídky byly zrušeny, výchozí data souhlasila a oba cíle zůstaly prázdné. SHA-256 ověřeného hosta je 4E9D9445E4349FCD9417E051C564D29E78FE429948D25A943E68C5D253890E2D. Testovací host použil shodný broker protokolu 58 ze třetí etapy.
+
 
 ## Potvrzení chráněného F3 — issue #900, 2. prosince 2026
 

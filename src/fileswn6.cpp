@@ -6,6 +6,7 @@
 // | 2026-12-02 | Return whether DropCopyMove started, was cancelled, or failed. | Explicit path copy and move can report a result before the worker finishes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-08 | Stop execution and editing of entries from a listing-only archive. | Require a future authorized extraction path. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Preview elevation for native Copy Here and Move Here. | Share request checks without opening an approved session from the popup. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Plan scoped recursive moves through the native worker. | Keep one checked destination session and identify the ordinary source finalizers. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Prepare a scope from the exact direct move script. | Attach a single authenticated session for denied target entries. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Start one protected tree session for a native folder copy. | Bind the exact dropped or pasted folders before the original planner enumerates them. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -106,6 +107,7 @@
 #include "filesbox.h"
 #include "common/widepath.h"
 #include "common/localizedtext.h"
+#include <algorithm>
 
 namespace
 {
@@ -731,6 +733,35 @@ DWORD COperations::StartCopyTreeSession(HWND owner, std::vector<CopyTreeRoot> ro
     return ERROR_SUCCESS;
 }
 
+static std::wstring TransferDirectoryPath(const char* path)
+{
+    auto directory = SalPathRemoveExtendedPrefixW(SalMultiByteToWidePathUtf8OrAcp(path).c_str());
+    while (directory.size() > 3 && directory.back() == L'\\')
+        directory.pop_back();
+    return directory;
+}
+
+enum class DirectMovePreparation { NotEligible, InvalidIdentity, Ready };
+
+static DirectMovePreparation PrepareDirectMoveLeaf(const std::wstring& source, const std::wstring& directory,
+                                                   const std::wstring& destination, bool isDirectory,
+                                                   const Uac::MoveFileIdentity* shieldedTarget,
+                                                   Uac::PreparedTransfer& request)
+{
+    std::wstring expected = directory;
+    SalPathAppendW(expected, SalPathFindFileNameW(source.c_str()));
+    if (destination != expected ||
+        GetFileAttributesW(SalPathAddExtendedPrefixW(destination.c_str()).c_str()) != INVALID_FILE_ATTRIBUTES ||
+        GetLastError() != ERROR_FILE_NOT_FOUND)
+        return DirectMovePreparation::NotEligible;
+
+    const auto type = isDirectory ? Uac::Operation::MoveDirectory : Uac::Operation::Move;
+    if (!request.Prepare(source, destination, 0, type) ||
+        (shieldedTarget && !request.MatchesTargetDirectory(*shieldedTarget)))
+        return DirectMovePreparation::InvalidIdentity;
+    return request.IsCrossVolumeMove() ? DirectMovePreparation::NotEligible : DirectMovePreparation::Ready;
+}
+
 DWORD COperations::StartSelectedMoveBatch(HWND owner, const char* targetDirectory, int selectedCount)
 try
 {
@@ -753,9 +784,7 @@ try
         hasDirectories |= op.Opcode == ocMoveDir;
     }
 
-    auto directory = SalPathRemoveExtendedPrefixW(SalMultiByteToWidePathUtf8OrAcp(targetDirectory).c_str());
-    while (directory.size() > 3 && directory.back() == L'\\')
-        directory.pop_back();
+    auto directory = TransferDirectoryPath(targetDirectory);
     const bool deniedFiles = hasFiles && ProbeLocalElevationAccess(directory, FILE_ADD_FILE, true) == ERROR_ACCESS_DENIED;
     const bool deniedDirectories = hasDirectories &&
         ProbeLocalElevationAccess(directory, FILE_ADD_SUBDIRECTORY, true) == ERROR_ACCESS_DENIED;
@@ -785,20 +814,14 @@ try
             SalMultiByteToWidePathUtf8OrAcp(op.SourceName).c_str());
         auto destination = SalPathRemoveExtendedPrefixW(op.TargetNameWValid ? op.TargetNameW.c_str() :
             SalMultiByteToWidePathUtf8OrAcp(op.TargetName).c_str());
-        std::wstring expected = directory;
-        SalPathAppendW(expected, SalPathFindFileNameW(source.c_str()));
-        if (destination != expected || !HasTheSameRootPath(op.SourceName, op.TargetName) ||
-            GetFileAttributesW(SalPathAddExtendedPrefixW(destination.c_str()).c_str()) != INVALID_FILE_ATTRIBUTES ||
-            GetLastError() != ERROR_FILE_NOT_FOUND)
+        if (!HasTheSameRootPath(op.SourceName, op.TargetName))
             return ERROR_SUCCESS;
 
         auto request = std::make_unique<Uac::PreparedTransfer>();
-        const auto type = isDirectory ? Uac::Operation::MoveDirectory : Uac::Operation::Move;
-        if (!request->Prepare(source, destination, 0, type) ||
-            (ShieldedTransferTarget && !request->MatchesTargetDirectory(*ShieldedTransferTarget)))
-            return ERROR_FILE_INVALID;
-        if (request->IsCrossVolumeMove())
-            return ERROR_SUCCESS;
+        const auto preparation = PrepareDirectMoveLeaf(source, directory, destination, isDirectory,
+            ShieldedTransferTarget ? &*ShieldedTransferTarget : nullptr, *request);
+        if (preparation != DirectMovePreparation::Ready)
+            return preparation == DirectMovePreparation::InvalidIdentity ? ERROR_FILE_INVALID : ERROR_SUCCESS;
         if (isDirectory ? !deniedDirectories : !deniedFiles)
             continue; // This target access belongs to the normal token.
         members.push_back({i, SalPathAddExtendedPrefixW(source.c_str()),
@@ -1395,76 +1418,177 @@ static std::string GetDropSourceDirectory(CCopyMoveData* data)
     return path;
 }
 
-DWORD CFilesWindow::StartDropCopyTree(COperations& script, const char* targetPath, CCopyMoveData& data, bool move)
-try
+struct DropCopyTreePlan
 {
-    auto directory = SalPathRemoveExtendedPrefixW(SalMultiByteToWidePathUtf8OrAcp(targetPath).c_str());
-    while (directory.size() > 3 && directory.back() == L'\\')
-        directory.pop_back();
-    if (data.Count <= 0 || directory.empty() ||
-        ProbeLocalElevationAccess(directory, FILE_ADD_SUBDIRECTORY, true) != ERROR_ACCESS_DENIED ||
-        !Uac::CanOfferElevation())
-        return ERROR_SUCCESS;
+    std::vector<COperations::CopyTreeRoot> Roots;
+    std::vector<std::unique_ptr<Uac::PreparedTransfer>> Requests;
+};
 
-    std::vector<COperations::CopyTreeRoot> roots;
-    std::vector<std::unique_ptr<Uac::PreparedTransfer>> requests;
-    std::wstring sourceParent;
-    bool needsRecursiveMove = false;
-    roots.reserve(data.Count);
-    requests.reserve(data.Count);
+static bool GetUnmappedDropSource(const CCopyMoveRecord& item, std::wstring& source, DWORD& attributes)
+{
+    if (!item.FileNameW || item.MapName || item.MapNameW)
+        return false;
+    source = SalPathRemoveExtendedPrefixW(item.FileNameW);
+    attributes = GetFileAttributesW(SalPathAddExtendedPrefixIfNeededW(source).c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES;
+}
 
+static bool PrepareDropCopyTree(const std::wstring& directory, CCopyMoveData& data,
+                                Uac::ListingSession* targetListing, DropCopyTreePlan& plan)
+{
     // Reuse a readable parent's identity or the exact directory exposed by
     // this panel's live read-only listing. The new job authorizes the write.
     Uac::MoveFileIdentity targetIdentity{};
     Uac::ListedTransferTarget listedTarget;
     const Uac::ListedTransferTarget* reviewedTarget = nullptr;
-    auto* targetListing = ProtectedListing.get();
     if (!Uac::PreparedLeaf::CaptureCreateParentIdentity(directory, targetIdentity))
     {
         if (!targetListing || !targetListing->IsOpen() || !targetListing->Contains(directory) ||
             targetListing->CaptureTransferTarget(directory, listedTarget) != ERROR_SUCCESS ||
             listedTarget.directory != directory)
-            return ERROR_SUCCESS;
+            return false;
         reviewedTarget = &listedTarget;
     }
 
+    std::wstring sourceParent;
+    plan.Roots.reserve(data.Count);
+    plan.Requests.reserve(data.Count);
     for (int i = 0; i < data.Count; ++i)
     {
-        const auto* item = data.At(i);
-        if (!item->FileNameW || item->MapName || item->MapNameW)
-            return ERROR_SUCCESS;
-
-        auto source = SalPathRemoveExtendedPrefixW(item->FileNameW);
+        std::wstring source;
+        DWORD attributes;
+        if (!GetUnmappedDropSource(*data.At(i), source, attributes) || !Uac::IsNativeCopyDirectory(attributes))
+            return false;
         const size_t separator = source.rfind(L'\\');
-        if (separator == std::wstring::npos || separator + 1 == source.size() ||
-            !Uac::IsNativeCopyDirectory(GetFileAttributesW(SalPathAddExtendedPrefixIfNeededW(source).c_str())))
-            return ERROR_SUCCESS;
-        if (move && ProbeLocalElevationAccess(source, FILE_LIST_DIRECTORY, true) != ERROR_SUCCESS)
-            return ERROR_SUCCESS;
+        if (separator == std::wstring::npos || separator + 1 == source.size())
+            return false;
         const auto parent = source.substr(0, separator == 2 ? 3 : separator);
         // Same-directory copies can choose a new name in BuildScriptMain2.
         if (CompareStringOrdinal(parent.c_str(), -1, directory.c_str(), -1, TRUE) == CSTR_EQUAL ||
             (!sourceParent.empty() && parent != sourceParent))
-            return ERROR_SUCCESS;
+            return false;
         sourceParent = parent;
 
         auto request = std::make_unique<Uac::PreparedTransfer>();
         COperations::CopyTreeRoot root;
         if (!COperations::PrepareCopyTreeRoot(source, directory, nullptr, targetListing, reviewedTarget, root, *request))
-            return ERROR_SUCCESS;
-        if (move)
-            needsRecursiveMove |= request->IsTreeMerge() || !request->IsSameVolume();
-        roots.push_back(std::move(root));
-        requests.push_back(std::move(request));
+            return false;
+        plan.Roots.push_back(std::move(root));
+        plan.Requests.push_back(std::move(request));
     }
-    if (move && !needsRecursiveMove)
-        return ERROR_SUCCESS; // Same-volume moves to new names retain the native rename plan.
-    return script.StartCopyTreeSession(MainWindow->HWindow, std::move(roots), requests, move);
+    return true;
+}
+
+static bool CanRecursivelyMoveDropTree(const DropCopyTreePlan& plan)
+{
+    const bool needsRecursion = std::any_of(plan.Requests.begin(), plan.Requests.end(), [](const auto& request) {
+        return request->IsTreeMerge() || !request->IsSameVolume();
+    });
+    return needsRecursion && std::all_of(plan.Roots.begin(), plan.Roots.end(), [](const auto& root) {
+        return ProbeLocalElevationAccess(root.Source, FILE_LIST_DIRECTORY, true) == ERROR_SUCCESS;
+    });
+}
+
+static bool CanElevateDirectDropMove(const char* targetPath, const std::wstring& directory,
+                                    CCopyMoveData& data, bool deniedFiles, bool deniedDirectories)
+{
+    if (!Uac::IsNativeCopyDirectory(GetFileAttributesW(SalPathAddExtendedPrefixW(directory.c_str()).c_str())))
+        return false;
+
+    bool denied = false;
+    for (int i = 0; i < data.Count; ++i)
+    {
+        const auto& item = *data.At(i);
+        std::wstring source;
+        DWORD attributes;
+        if (!GetUnmappedDropSource(item, source, attributes))
+            return false;
+        const bool isDirectory = (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        if (!(isDirectory ? Uac::IsNativeCopyDirectory(attributes) : Uac::IsNativePlainCopyFile(attributes)))
+            return false;
+        const auto plannerSource = SalWideToMultiBytePath(item.FileNameW, CP_UTF8);
+        if (plannerSource.empty() || !HasTheSameRootPath(plannerSource.c_str(), targetPath))
+            return false;
+
+        std::wstring destination = directory;
+        SalPathAppendW(destination, SalPathFindFileNameW(source.c_str()));
+        Uac::PreparedTransfer request;
+        if (PrepareDirectMoveLeaf(source, directory, destination, isDirectory, nullptr, request) != DirectMovePreparation::Ready)
+            return false;
+        if (!isDirectory)
+        {
+            // BuildScriptMain2 opens the ordinary file to obtain its size before a direct move.
+            const auto path = SalPathAddExtendedPrefixIfNeededW(source);
+            HANDLE handle = HANDLES_Q(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                                 nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+            if (handle == INVALID_HANDLE_VALUE)
+                return false;
+            DWORD error = ERROR_SUCCESS;
+            CQuadWord size;
+            const BOOL sized = SalGetFileSize(handle, size, error);
+            HANDLES(CloseHandle(handle));
+            if (!sized)
+                return false;
+        }
+        denied |= isDirectory ? deniedDirectories : deniedFiles;
+    }
+    return denied;
+}
+
+DWORD CFilesWindow::ProbeDropElevationEffects(const char* targetPath, CCopyMoveData& data, DWORD effects)
+try
+{
+    effects &= DROPEFFECT_COPY | DROPEFFECT_MOVE;
+    if (!effects || !targetPath || data.Count <= 0 || !Is(ptDisk) || IsBranchView() || FilesActionInProgress)
+        return 0;
+
+    const auto directory = TransferDirectoryPath(targetPath);
+    if (directory.empty())
+        return 0;
+    const bool deniedDirectories = ProbeLocalElevationAccess(directory, FILE_ADD_SUBDIRECTORY, true) == ERROR_ACCESS_DENIED;
+    const bool deniedFiles = (effects & DROPEFFECT_MOVE) &&
+        ProbeLocalElevationAccess(directory, FILE_ADD_FILE, true) == ERROR_ACCESS_DENIED;
+    if ((!deniedDirectories && !deniedFiles) || !Uac::CanOfferElevation())
+        return 0;
+
+    DWORD badge = 0;
+    DropCopyTreePlan plan;
+    if (deniedDirectories && PrepareDropCopyTree(directory, data, ProtectedListing.get(), plan))
+    {
+        badge |= effects & DROPEFFECT_COPY;
+        if ((effects & DROPEFFECT_MOVE) && CanRecursivelyMoveDropTree(plan))
+            badge |= DROPEFFECT_MOVE;
+    }
+    if ((effects & DROPEFFECT_MOVE) && !(badge & DROPEFFECT_MOVE) &&
+        CanElevateDirectDropMove(targetPath, directory, data, deniedFiles, deniedDirectories))
+        badge |= DROPEFFECT_MOVE;
+    return badge;
+}
+catch (const std::bad_alloc&)
+{
+    return 0;
+}
+
+DWORD CFilesWindow::StartDropCopyTree(COperations& script, const char* targetPath, CCopyMoveData& data, bool move)
+try
+{
+    const auto directory = TransferDirectoryPath(targetPath);
+    if (data.Count <= 0 || directory.empty() ||
+        ProbeLocalElevationAccess(directory, FILE_ADD_SUBDIRECTORY, true) != ERROR_ACCESS_DENIED ||
+        !Uac::CanOfferElevation())
+        return ERROR_SUCCESS;
+
+    DropCopyTreePlan plan;
+    if (!PrepareDropCopyTree(directory, data, ProtectedListing.get(), plan) ||
+        (move && !CanRecursivelyMoveDropTree(plan)))
+        return ERROR_SUCCESS;
+    return script.StartCopyTreeSession(MainWindow->HWindow, std::move(plan.Roots), plan.Requests, move);
 }
 catch (const std::bad_alloc&)
 {
     return ERROR_NOT_ENOUGH_MEMORY;
 }
+
 
 int CFilesWindow::DropCopyMove(BOOL copy, char* targetPath, CCopyMoveData* data, bool allowProtectedTransfer)
 {

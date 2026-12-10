@@ -12,6 +12,7 @@
 // | 2026-11-15 | Expose a temporary ZIP viewer read handle. | Keep entry data outside the viewer memory budget. | #731 | GPT-6 |
 // | 2026-11-08 | Track protected archive mode on the panel. | Distinguish manual refresh from background refresh. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Expose the native drop elevation preview. | Return the supported effects for the exact disk drop. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Prepare recursive folder moves from native disk drops. | Use the same approved destinations for cut paste and drag. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Allow native drop scripts to prepare selected moves. | Apply the interactive transfer opt-in to Copy and Move. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Opt native disk drops into protected tree copies. | Keep explicit path operations on their existing entry point. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -1712,6 +1713,7 @@ public:
                          char* mapName, DWORD sourceFileAttr, CChangeCaseData* chCaseData,
                          BOOL onlySize, FILETIME* fileLastWriteTime, DWORD srcAndTgtPathsFlags,
                          const wchar_t* fileNameW = NULL, CSizeScanScope* sizeScope = nullptr);
+    DWORD ProbeDropElevationEffects(const char* targetPath, CCopyMoveData& data, DWORD effects);
     DWORD StartDropCopyTree(COperations& script, const char* targetPath, CCopyMoveData& data, bool move);
     BOOL BuildScriptMain2(COperations* script, BOOL copy, char* targetDir,
                           CCopyMoveData* data);

@@ -5,6 +5,7 @@
 // | 2026-11-27 | Reuse archive probing from default ZIP open. | Let Enter and double-click continue to shell only when a silent ZIP probe finds no panel archive handler. | https://github.com/KRtkovo-eu-AI/salamander/issues/873 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-08 | Carry manual protected ZIP refresh into archive navigation. | Keep the existing refresh rollback behavior. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Connect the native disk panel to the drop elevation preview. | Bind menu shields to the exact destination and supported transfer effects. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-11-15 | Explain protected archive refresh intent. | Keep interactive reads tied to explicit user refresh. | #731 | GPT-6 |
 // | 2026-11-11 | Route Escape through the explicit Branch Stop action. | Preserve first-scan results while keeping Quick Search priority. | #731 | GPT-6.1 Terra |
 // | 2026-11-11 | Carry the disk directory size marker across refresh. | Restrict private row metadata to disk listings. | #731 | GPT-6.1 Sol |
@@ -640,7 +641,10 @@ void CFilesWindow::RegisterDragDrop()
                                                     DropEnd, this,
                                                     MouseConfirmDrop, &Configuration.CnfrmDragDrop,
                                                     EnterLeaveDrop, this, UseOwnRutine,
-                                                    DoDragDropOper, this, DoGetFSToFSDropEffect, this);
+                                                    DoDragDropOper, this, DoGetFSToFSDropEffect, this,
+                                                    [](const char* path, CCopyMoveData& data, DWORD effects, void* panel) {
+                                                        return static_cast<CFilesWindow*>(panel)->ProbeDropElevationEffects(path, data, effects);
+                                                    });
     if (dropTarget != NULL)
     {
         if (HANDLES(RegisterDragDrop(ListBox->HWindow, dropTarget)) != S_OK)

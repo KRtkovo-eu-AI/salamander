@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Check the UAC shields in the native drop menu. | Cover read-only effect preview and bitmap lifetime through menu teardown. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Check recursive F6 and native drop routing. | Bind one exact tree session before planning and keep the direct move fallback separate. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Preserve the F6 move eligibility check before planning. | Do not inspect a mask after its buffer is used as path scratch space. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Verify scoped moves on the F6 and native drop routes. | Bind direct denied moves to one approved selection and preserve normal worker and cut behavior. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -389,6 +390,25 @@ class WorkerCopyPathContracts(unittest.TestCase):
         self.assertIn("ERROR_BROKEN_PIPE", scoped)
         self.assertIn("return INVALID_HANDLE_VALUE;", scoped)
 
+    def test_native_drop_menu_badges_only_the_previewed_native_effects(self):
+        ole = text("shellib.cpp")
+        preview = section(ole, "DWORD CImpDropTarget::PreviewNativeDropElevation(", "STDMETHODIMP CImpDropTarget::Drop(")
+        self.assertIn("TgtType != idtttWindows || TgtFile", preview)
+        self.assertIn("!UseOwnRutine(dataObject)", preview)
+        self.assertIn("IsSimpleSelection(dataObject, &selection)", preview)
+        self.assertIn("ProbeElevation(CurDir, *data, effects, DoCopyMoveParam) & effects", preview)
+        self.assertNotIn("TryCopyOrMove(", preview)
+        self.assertIn("ConfirmDrop(*pdwEffect, defEffect, grfKeyState, PreviewNativeDropElevation(pDataObject, *pdwEffect))", ole)
+
+        menu = section(text("shellsup.cpp"), "BOOL MouseConfirmDrop(", "BOOL DoCopyMove(")
+        self.assertIn("effect & elevationEffects & (DROPEFFECT_MOVE | DROPEFFECT_COPY)", menu)
+        self.assertIn("SHGetStockIconInfo(SIID_SHIELD", menu)
+        self.assertIn("item.fMask = MIIM_BITMAP", menu)
+        self.assertIn("if (shieldEffects & DROPEFFECT_MOVE)\n                        SetMenuItemInfo(menu, 1", menu)
+        self.assertIn("if (shieldEffects & DROPEFFECT_COPY)\n                        SetMenuItemInfo(menu, 2", menu)
+        self.assertLess(menu.index("TrackPopupMenuEx("), menu.index("DestroyMenu(menu)"))
+        self.assertLess(menu.index("DestroyMenu(menu)"), menu.index("DeleteObject(shieldBitmap)"))
+
     def test_native_disk_drop_starts_the_scoped_copy_before_traversal(self):
         source = text("fileswn6.cpp")
         drop = section(source, "int CFilesWindow::DropCopyMove(", "static bool IsCompatibilityLinkForSize(")
@@ -397,14 +417,22 @@ class WorkerCopyPathContracts(unittest.TestCase):
         self.assertLess(drop.index("StartDropCopyTree("), drop.index("BuildScriptMain2("))
         self.assertIn("treeError == ERROR_SUCCESS && BuildScriptMain2(", drop)
 
-        prepare = section(source, "CFilesWindow::StartDropCopyTree(", "int CFilesWindow::DropCopyMove(")
-        self.assertIn("ProbeLocalElevationAccess(directory, FILE_ADD_SUBDIRECTORY, true) != ERROR_ACCESS_DENIED", prepare)
-        self.assertIn("item->MapName || item->MapNameW", prepare)
+        prepare = section(source, "static bool GetUnmappedDropSource(", "static bool CanElevateDirectDropMove(")
+        self.assertIn("item.MapName || item.MapNameW", prepare)
         self.assertIn("parent != sourceParent", prepare)
         self.assertIn("CompareStringOrdinal(parent.c_str(), -1, directory.c_str(), -1, TRUE) == CSTR_EQUAL", prepare)
-        self.assertNotIn("MakeCopyOfName", prepare)
-        self.assertLess(prepare.index("PrepareCopyTreeRoot("), prepare.index("StartCopyTreeSession("))
+        self.assertIn("PrepareCopyTreeRoot(", prepare)
         self.assertIn("request->IsTreeMerge() || !request->IsSameVolume()", prepare)
+        start_drop = section(source, "CFilesWindow::StartDropCopyTree(", "int CFilesWindow::DropCopyMove(")
+        self.assertIn("ProbeLocalElevationAccess(directory, FILE_ADD_SUBDIRECTORY, true) != ERROR_ACCESS_DENIED", start_drop)
+        self.assertLess(start_drop.index("PrepareDropCopyTree("), start_drop.index("StartCopyTreeSession("))
+        self.assertNotIn("MakeCopyOfName", start_drop)
+        preview = section(source, "DWORD CFilesWindow::ProbeDropElevationEffects(", "DWORD CFilesWindow::StartDropCopyTree(")
+        self.assertIn("PrepareDropCopyTree(", preview)
+        self.assertIn("CanRecursivelyMoveDropTree(", preview)
+        self.assertIn("CanElevateDirectDropMove(", preview)
+        self.assertNotIn("StartCopyTreeSession(", preview)
+        self.assertNotIn("StartSelectedMoveBatch(", preview)
 
         root = section(source, "COperations::PrepareCopyTreeRoot(", "COperations::StartCopyTreeSession(")
         self.assertIn("SalPathAppendW(destination, SalPathFindFileNameW(source.c_str()))", root)
@@ -468,14 +496,18 @@ class WorkerCopyPathContracts(unittest.TestCase):
         self.assertIn("!deniedFiles && !deniedDirectories", preflight)
 
         prepare = section(plan, "const bool isDirectory =", "auto session =")
-        self.assertIn("SalPathAppendW(expected, SalPathFindFileNameW(source.c_str()))", prepare)
-        self.assertIn("destination != expected || !HasTheSameRootPath(op.SourceName, op.TargetName)", prepare)
-        self.assertIn("GetLastError() != ERROR_FILE_NOT_FOUND", prepare)
+        leaf = section(text("fileswn6.cpp"), "static DirectMovePreparation PrepareDirectMoveLeaf(", "DWORD COperations::StartSelectedMoveBatch(")
+        self.assertIn("SalPathAppendW(expected, SalPathFindFileNameW(source.c_str()))", leaf)
+        self.assertIn("destination != expected", leaf)
+        self.assertIn("!HasTheSameRootPath(op.SourceName, op.TargetName)", prepare)
+        self.assertIn("GetLastError() != ERROR_FILE_NOT_FOUND", leaf)
         self.assertLess(prepare.index("if (isDirectory ? !deniedDirectories : !deniedFiles)"),
                         prepare.index("requests.push_back("))
-        self.assertIn("Operation::MoveDirectory : Uac::Operation::Move", prepare)
-        self.assertLess(prepare.index("request->IsCrossVolumeMove()"), prepare.index("requests.push_back("))
-        self.assertIn("request->MatchesTargetDirectory(*ShieldedTransferTarget)", prepare)
+        self.assertIn("Operation::MoveDirectory : Uac::Operation::Move", leaf)
+        self.assertIn("request.IsCrossVolumeMove() ? DirectMovePreparation::NotEligible", leaf)
+        self.assertLess(prepare.index("PrepareDirectMoveLeaf("), prepare.index("requests.push_back("))
+        self.assertIn("request.MatchesTargetDirectory(*shieldedTarget)", leaf)
+        self.assertIn("ShieldedTransferTarget ? &*ShieldedTransferTarget", prepare)
 
         self.assertEqual(plan.count("StartMoveBatch("), 1)
         self.assertLess(plan.index("if (opened.error || opened.unknown)"), plan.index("op.SelectedMoveIndex ="))
