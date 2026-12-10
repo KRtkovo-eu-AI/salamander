@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Export the newsletter entry points only through dllexport. | The Win32 warning build rejects a second /EXPORT of the same stdcall name. | | Grok 4.7 |
 // | 2026-12-10 | Download and cache the newsletter annotation in the update notifier. | The Help menu reads a localized title only through this plugin. | | Grok 4.7 |
 
 #include "precomp.h"
@@ -219,8 +220,3 @@ extern "C" __declspec(dllexport) BOOL __stdcall Samandarin_OpenNewsletter(HWND o
     if (!nativeCall.IsAllowed()) return FALSE;
     return SamandarinNative::OpenNewsletter(owner) ? TRUE : FALSE;
 }
-
-#if defined(_M_IX86)
-#pragma comment(linker, "/EXPORT:Samandarin_QueryNewsletterMenuTitle=_Samandarin_QueryNewsletterMenuTitle@8")
-#pragma comment(linker, "/EXPORT:Samandarin_OpenNewsletter=_Samandarin_OpenNewsletter@4")
-#endif
