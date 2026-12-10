@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Verify clipboard writes to protected destinations. | Record the outcome of both routes after a standard-token write denial. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Verify both clipboard progress dialogs in the UI. | Distinguish native HDROP handling from the Windows Shell paste route. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record isolated GUI transfer and sharing-violation checks. | Separate observed F6, clipboard and drag behavior from untested elevated consent. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record move and alternate-entry verification after F5. | Track transfer-job reuse, native clipboard/drop routing, and remaining UAC coverage. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -735,7 +736,15 @@
 
 - **Nativní dialog.** V přenosném Samandarinu 0.18 Release x64 ze stejného buildu zkopírovalo Ctrl+C a Ctrl+V mezi diskovými panely složku s 2 200 soubory. Computer Use zachytil dialog `Copy - Storage-aware` se samostatnými indikátory souboru a celku a s tlačítky Pause a Cancel.
 - **Systémový dialog z panelu Samandarinu.** Ctrl+C na složce uvnitř testovacího ZIPu v Průzkumníku poskytlo ve schránce `Shell IDList Array`, `FileGroupDescriptorW` a `FileContents` bez `CF_HDROP`. To odpovídá předání příkazu `paste` do Windows Shellu v `ClipboardPaste`. První stisk Ctrl+V v Samandarinu nevedl k pozorované operaci a příčina nebyla určena. Paket následně prošel příkazem `Edit → Paste` i samostatnou zkouškou Ctrl+V s focusem v seznamu jiného prázdného cíle. Computer Use zachytil systémový dialog Windows `10% complete` s textem `Copying 2 201 items from VirtualShellSource.zip to shortcut-target`. Průzkumník zobrazil stejný typ dialogu i při nezávislém kontrolním vložení.
-- **Kontrola dat.** Všechny čtyři dokončené kopie měly po 2 200 souborech a jejich SHA-256 odpovídaly zdrojovým datům. Systémový dialog počítal navíc samotnou složku. Testy proběhly v `C:\Samandarin\builds\uac-018-ui-transfers-ca791a83\paste-dialogs` na běžném zapisovatelném cíli, bez UAC. Chování chráněného cíle zůstává samostatnou akceptační zkouškou.
+- **Kontrola dat.** Všechny čtyři dokončené kopie měly po 2 200 souborech a jejich SHA-256 odpovídaly zdrojovým datům. Systémový dialog počítal navíc samotnou složku. Testy proběhly v `C:\Samandarin\builds\uac-018-ui-transfers-ca791a83\paste-dialogs` na běžném zapisovatelném cíli, bez UAC. Chráněný cíl byl poté ověřen v následující zkoušce.
+
+
+#### Ctrl+C a Ctrl+V do chráněného cíle
+
+- **Prostředí.** Stejná přenosná instance 0.18 Release x64 bez pomocníka UAC, dva samostatné prázdné cíle v podsložce paste-dialogs\protected-run-c4b1fd1c. ACL povolila běžnému tokenu čtení a spouštění, skupině Administrators a účtu SYSTEM úplný přístup. Kontrolní vytvoření nového souboru běžným tokenem bylo v obou cílech odepřeno.
+- **Nativní dialog.** Ctrl+C a Ctrl+V mezi diskovými panely zobrazilo Copy – Storage-aware s průběhem 0 %. Vytvoření kořenové složky skončilo dialogem Error Creating Directory (5) Access is denied s volbami Retry, Skip, Skip All a Cancel. Nebyla nabídnuta žádost o oprávnění. Po Cancel zůstal cíl prázdný a ve zdroji bylo všech 2 200 souborů. Nativní diskové vložení nezapíná AllowTransferBroker.
+- **Systémový dialog.** Ctrl+C na virtuální složce v testovacím ZIPu v Průzkumníku a Ctrl+V v diskovém panelu zobrazilo Destination Folder Access Denied s tlačítkem Continue se štítem pro druhý testovací cíl. Po ručním potvrzení uživatelem pokračoval systémový dialog kopírování. V cíli vznikla jedna očekávaná složka se všemi 2 200 soubory. Kontrola relativních cest a SHA-256 nenašla rozdíly ani přebývající soubory. Zdrojový ZIP zůstal zachován.
+- **Rozsah.** Obě zkoušky kopírovaly jednu složku do původně prázdného cíle. Přepis existujících položek, více samostatně vybraných kořenů, F5, F6, Ctrl+X a přetažení do chráněného cíle nebyly součástí tohoto běhu.
 
 
 ## Potvrzení chráněného F3 — issue #900, 2. prosince 2026
