@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Verify mixed protected F5 from a protected source. | Record separate listing consent, one transfer consent and retained source data. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-11 | Record mixed protected F5 repair and acceptance. | Verify one consent for selected files and directories and an unchanged source. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record post-merge regression and live validation. | Separate verified transfers, the mixed F5 defect, and upstream checks that remain static. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Reconcile the protected transfer branch with upstream 0.18. | Keep exact selected roots, trusted elevation and a compatible host and broker protocol. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -846,7 +847,13 @@ F5 při výchozím nastavení připravuje dávku z vybraných běžných soubor�
 | Jeden soubor a jedna složka | 1 | 3/3 | 5/5 |
 | Dva soubory a dvě složky | 1 | 5/5 | 7/7 |
 
-V obou případech se přenesly prázdné podsložky a v cíli chyběly nevybrané kontrolní položky. Druhá dávka zahrnula názvy s diakritikou a složky s atributy Read-only a Archive, které byly vidět i v cíli. Záznamy jsou v `C:\Samandarin\builds\uac-mixed-f5-fixture-3c7ee530`. Smíšený výběr z chráněného zdroje byl ověřen pouze neinteraktivně při přípravě identit. Soubor s pojmenovanými alternativními streamy nadále nesplňuje podmínky stávajícího privilegovaného otevírání. Dříve zablokovaná zkouška přepisu v elevované relaci se neopakovala.
+V obou případech se přenesly prázdné podsložky a v cíli chyběly nevybrané kontrolní položky. Druhá dávka zahrnula názvy s diakritikou a složky s atributy Read-only a Archive, které byly vidět i v cíli. Záznamy jsou v `C:\Samandarin\builds\uac-mixed-f5-fixture-3c7ee530`. Soubor s pojmenovanými alternativními streamy nadále nesplňuje podmínky stávajícího privilegovaného otevírání. Dříve zablokovaná zkouška přepisu v elevované relaci se neopakovala.
+
+#### Smíšené F5 z chráněného zdroje
+
+Doplňující zkouška přes Computer Use použila ověřenou dvojici z commitu `1cccd42d6` s protokolem 60 a stejným místním Release x64 hostem bez optimalizace při linkování. Běžný účet nemohl vypsat nový testovací zdroj. Po samostatném souhlasu pro výpis panelu byly vybrány dva soubory a dvě složky. Dialog F5 ukázal štít. Uživatel potvrdil **jednu výzvu Windows pro samotné F5** a žádný další dialog Administrator.
+
+V předem prázdném chráněném cíli souhlasilo 5/5 SHA-256. Přenesla se prázdná podsložka a nevybraná složka ani nevybraný soubor se v cíli neobjevily. Samostatná kontrola chráněného zdroje po kopii potvrdila všech 7/7 SHA-256 a původních šest adresářů. Běžný přímý výpis zdroje byl po kopii stále odepřen. Důkazy jsou v `C:\Samandarin\builds\uac-f5-mixed-protected-c6af21d4` v souborech `prepare-result.json`, `target-result.json` a `verify-result.json`.
 
 ### Přesuny F6, schránka a drag-and-drop
 
