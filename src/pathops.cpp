@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Trim broker directory paths and replace one protected file. | A trailing slash made the package merge miss Program Files, and configuration saves need the same consent. | | Grok 4.7 |
 // | 2026-12-09 | Copy a package directory through one broker tree consent. | A protected extension or plugin update should not ask again for every file. | | Grok 4.7 |
 // | 2026-12-08 | Enumerate delete directories without the handle monitor. | FindFirstFileExW is not a monitored call, so the debug build can compile. | | Grok 4.7 |
 // | 2026-12-08 | Delete explicit paths through the file progress dialog. | Panel delete waits for the native worker and honors Shift+Delete. | | Grok 4.7 |
@@ -1201,6 +1202,24 @@ bool IsElevatedDotEntry(const wchar_t* name)
     return name[0] == L'.' && (name[1] == 0 || (name[1] == L'.' && name[2] == 0));
 }
 
+// A directory reported with a trailing separator must not be joined again.
+// C:\ is left intact; \\?\C:\ is the extended drive root and is also kept.
+std::wstring TrimBrokerDirectory(std::wstring path)
+{
+    for (wchar_t& character : path)
+    {
+        if (character == L'/')
+            character = L'\\';
+    }
+    while (path.size() > 3 && path.back() == L'\\')
+    {
+        if (path.rfind(L"\\\\?\\", 0) == 0 && path.size() <= 7)
+            break;
+        path.pop_back();
+    }
+    return path;
+}
+
 DWORD CollectElevatedTree(const std::wstring& root, const std::wstring& relative,
                           std::vector<ElevatedTreeItem>& items)
 {
@@ -1254,6 +1273,60 @@ DWORD ExecuteElevatedTreeEntry(HWND owner, Uac::PreparedTransfer& request, Uac::
 }
 }
 
+DWORD SalReplaceFileElevated(HWND owner, const wchar_t* sourceFile, const wchar_t* targetFile)
+{
+    if (sourceFile == nullptr || sourceFile[0] == 0 || targetFile == nullptr || targetFile[0] == 0)
+        return ERROR_INVALID_PARAMETER;
+    if (owner == nullptr && MainWindow != nullptr)
+        owner = MainWindow->HWindow;
+    try
+    {
+        const std::wstring source = sourceFile;
+        const std::wstring target = targetFile;
+        const std::wstring sourceExtended = SalPathAddExtendedPrefixW(source.c_str());
+        const std::wstring targetExtended = SalPathAddExtendedPrefixW(target.c_str());
+        const DWORD sourceAttributes = GetFileAttributesW(sourceExtended.c_str());
+        if (sourceAttributes == INVALID_FILE_ATTRIBUTES ||
+            (sourceAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0)
+            return ERROR_PATH_NOT_FOUND;
+        const DWORD targetAttributes = GetFileAttributesW(targetExtended.c_str());
+        const bool targetExists = targetAttributes != INVALID_FILE_ATTRIBUTES;
+        if (targetExists && (targetAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0)
+            return ERROR_INVALID_PARAMETER;
+        if (!targetExists)
+        {
+            const DWORD missing = GetLastError();
+            if (missing != ERROR_FILE_NOT_FOUND && missing != ERROR_PATH_NOT_FOUND)
+                return missing != 0 ? missing : ERROR_PATH_NOT_FOUND;
+        }
+        HANDLE sourceHandle = HANDLES_Q(CreateFileW(sourceExtended.c_str(), GENERIC_READ,
+                                                     FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                                     NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL));
+        if (sourceHandle == INVALID_HANDLE_VALUE)
+            return GetLastError();
+        LARGE_INTEGER size;
+        size.QuadPart = 0;
+        const BOOL sized = GetFileSizeEx(sourceHandle, &size);
+        HANDLES(CloseHandle(sourceHandle));
+        if (!sized || size.QuadPart < 0)
+            return ERROR_INVALID_DATA;
+        Uac::PreparedTransfer request;
+        const bool prepared = targetExists
+                                  ? request.PrepareOverwrite(source, target, static_cast<ULONGLONG>(size.QuadPart))
+                                  : request.Prepare(source, target, static_cast<ULONGLONG>(size.QuadPart), Uac::Operation::Copy);
+        if (!prepared)
+            return ERROR_ACCESS_DENIED;
+        const Uac::Result result = request.Execute(owner, nullptr, nullptr);
+        if (result.unknown)
+            return ERROR_GEN_FAILURE;
+        return result.error;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return ERROR_NOT_ENOUGH_MEMORY;
+    }
+}
+
 DWORD SalCopyDirectoryTreeElevated(HWND owner, const wchar_t* sourceDirectory, const wchar_t* targetDirectory)
 {
     if (sourceDirectory == nullptr || sourceDirectory[0] == 0 ||
@@ -1262,8 +1335,10 @@ DWORD SalCopyDirectoryTreeElevated(HWND owner, const wchar_t* sourceDirectory, c
     if (owner == nullptr && MainWindow != nullptr) owner = MainWindow->HWindow;
     try
     {
-        const std::wstring source = sourceDirectory;
-        const std::wstring target = targetDirectory;
+        const std::wstring source = TrimBrokerDirectory(sourceDirectory);
+        const std::wstring target = TrimBrokerDirectory(targetDirectory);
+        if (source.empty() || target.empty())
+            return ERROR_INVALID_PARAMETER;
         const std::wstring sourceExtended = SalPathAddExtendedPrefixW(source.c_str());
         const std::wstring targetExtended = SalPathAddExtendedPrefixW(target.c_str());
         const DWORD sourceAttributes = GetFileAttributesW(sourceExtended.c_str());

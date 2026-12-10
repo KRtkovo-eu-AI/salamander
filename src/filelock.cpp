@@ -2,10 +2,12 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Release a protected file lock through UAC. | Ending the holder stays on the confirmed process and asks before elevation. | | Grok 4.7 |
 // | 2026-11-09 | Detect and terminate processes holding operation targets. | Offer recovery directly from file operation errors without requiring an extension. | https://github.com/KRtkovo-eu-AI/salamander/issues/836 | GPT-6 (Codex) |
 
 #include "precomp.h"
 #include "filelock.h"
+#include "uacbroker/uacoperations.h"
 
 #include <RestartManager.h>
 #pragma comment(lib, "Rstrtmgr.lib")
@@ -58,9 +60,13 @@ BOOL GetFileLockingProcesses(const std::wstring& path, std::vector<CFileLockingP
     return result;
 }
 
-BOOL TerminateFileLockingProcesses(const std::vector<CFileLockingProcess>& processes)
+BOOL TerminateFileLockingProcesses(HWND owner, const wchar_t* path, const std::vector<CFileLockingProcess>& processes,
+                                   DWORD* elevationError)
 {
+    if (elevationError)
+        *elevationError = ERROR_SUCCESS;
     BOOL terminatedAny = FALSE;
+    std::vector<Uac::FileLockHolder> denied;
     for (size_t i = 0; i < processes.size(); ++i)
     {
         const CFileLockingProcess& process = processes[i];
@@ -68,7 +74,17 @@ BOOL TerminateFileLockingProcesses(const std::vector<CFileLockingProcess>& proce
 
         HANDLE handle = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE,
                                     FALSE, process.ProcessId);
-        if (handle == NULL) continue;
+        if (handle == NULL)
+        {
+            if (GetLastError() == ERROR_ACCESS_DENIED && denied.size() < Uac::maxFileLockHolders)
+            {
+                Uac::FileLockHolder holder{};
+                holder.processId = process.ProcessId;
+                holder.started = process.ProcessStartTime;
+                denied.push_back(holder);
+            }
+            continue;
+        }
 
         FILETIME creation, exit, kernel, user;
         BOOL sameProcess = GetProcessTimes(handle, &creation, &exit, &kernel, &user) &&
@@ -80,5 +96,14 @@ BOOL TerminateFileLockingProcesses(const std::vector<CFileLockingProcess>& proce
         }
         CloseHandle(handle);
     }
+    if (denied.empty() || !owner || !path || !path[0] || !Uac::CanOfferElevation())
+        return terminatedAny;
+    const Uac::Result elevated = Uac::ReleaseFileLocks(owner, path, denied.data(), static_cast<DWORD>(denied.size()));
+    if (elevationError)
+        *elevationError = elevated.unknown ? ERROR_GEN_FAILURE : elevated.error;
+    if (elevated.error == ERROR_CANCELLED || elevated.unknown)
+        return FALSE;
+    if (elevated.error == ERROR_SUCCESS)
+        return TRUE;
     return terminatedAny;
 }

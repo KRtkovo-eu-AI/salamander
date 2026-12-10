@@ -2,6 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Tell the dialog when a configuration file needs elevation. | The save button can show the shield before Windows asks for consent. | | Grok 4.7 |
+// | 2026-12-10 | Export a configuration file through one protected replacement. | Welcome can write config.reg in Program Files after a single consent. | | Grok 4.7 |
+// | 2026-12-10 | Allow file storage in a protected install directory. | Welcome and configuration saves offer one UAC consent instead of disabling the choice. | | Grok 4.7 |
 // | 2026-12-08 | Expose targeted profile locking and initialization. | Protect menu imports while writing a selected profile without changing the running profile. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Declare guarded profile reads and atomic snapshot export. | Share path-safe operations between Welcome and startup configuration flows. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Add isolated named profile catalog and wide-path storage. | Keep each profile's portable configuration separate from the installation-wide bootstrap. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
@@ -66,7 +69,13 @@ public:
     BOOL ExportCurrentConfigurationToWideFile(const wchar_t* filePath, const char* sourceRoot);
     BOOL ExportRegistryToWideFile(CSalamanderRegistryExAbstract* registry, const wchar_t* filePath,
                                   const char* clearKeyName);
+    BOOL ExportRegistryFile(HWND owner, CSalamanderRegistryExAbstract* registry, const char* filePath,
+                            const char* clearKeyName, DWORD* error);
     BOOL CanWriteRegFile() const;
+    // Direct write, or one UAC consent when the parent directory denies an unelevated process.
+    BOOL CanUpdateConfigurationFile(const char* path) const;
+    // True only when the unelevated process cannot write and the broker can ask.
+    BOOL ConfigurationFileNeedsElevation(const char* path) const;
     BOOL SetRegFilePath(const char* filePath);
     BOOL OpenConfigurationRootKey(HKEY& key, BOOL createKey);
     void RegisterActiveRegistryKey(HKEY key);

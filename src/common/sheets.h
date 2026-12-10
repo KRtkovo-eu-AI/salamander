@@ -1,7 +1,13 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Publish the tree property sheet OK control id. | Configuration can mark that button when saving needs consent. | | Grok 4.7 |
 
 #pragma once
+
+// OK button created by the tree property sheet.
+constexpr int TreePropertySheetOkId = 5;
 
 // ****************************************************************************
 

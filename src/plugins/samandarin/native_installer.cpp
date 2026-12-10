@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Copy a protected package in-process and keep the post-exit token case-safe. | The broker rejected the slashed install directory, and rundll32 lowercases the helper command line. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
+// | 2026-12-10 | Stage a protected extension under its real extensions directory. | A trailing slash on the executable directory renamed the folder and rejected the post-exit host. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
 // | 2026-12-09 | Install extensions and Salamatrix runtimes in their own directories. | Keep extensions under extensions, put runtimes under plugins\extension-runtimes, and use the UAC broker when the target is protected. | | Grok 4.7 |
 // | 2026-11-28 | Revalidate the official catalog and re-extract the hashed archive after elevation. | Do not trust mutable temporary metadata or unsigned package scripts. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Verify elevated installs from a protected package-root staging directory. | Prevent tampered temporary files and reparse paths from bypassing signature checks. | | openrouter/openai/gpt-6-luna-pro |
@@ -402,6 +404,60 @@ std::wstring GetSystemDirectory()
     }
 }
 
+std::string HexEncode(const std::string& bytes)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    std::string result(bytes.size() * 2, '\0');
+    for (size_t index = 0; index < bytes.size(); ++index)
+    {
+        const unsigned char value = static_cast<unsigned char>(bytes[index]);
+        result[index * 2] = digits[value >> 4];
+        result[index * 2 + 1] = digits[value & 0x0F];
+    }
+    return result;
+}
+
+bool IsHexText(const std::string& text)
+{
+    if (text.empty() || (text.size() % 2) != 0) return false;
+    for (char character : text)
+    {
+        if (!((character >= '0' && character <= '9') ||
+              (character >= 'a' && character <= 'f') ||
+              (character >= 'A' && character <= 'F')))
+            return false;
+    }
+    return true;
+}
+
+bool HexDecode(const std::string& text, std::string* bytes)
+{
+    if (bytes == nullptr || !IsHexText(text)) return false;
+    bytes->clear();
+    bytes->reserve(text.size() / 2);
+    auto nibble = [](char character) -> int {
+        if (character >= '0' && character <= '9') return character - '0';
+        if (character >= 'a' && character <= 'f') return character - 'a' + 10;
+        if (character >= 'A' && character <= 'F') return character - 'A' + 10;
+        return -1;
+    };
+    for (size_t index = 0; index < text.size(); index += 2)
+    {
+        const int high = nibble(text[index]);
+        const int low = nibble(text[index + 1]);
+        if (high < 0 || low < 0) return false;
+        bytes->push_back(static_cast<char>((high << 4) | low));
+    }
+    return true;
+}
+
+void SaveStageInstallError(const std::wstring& metadataPath, const std::wstring& message)
+{
+    if (metadataPath.empty() || message.empty()) return;
+    const std::wstring path = CombinePath(GetParentDirectory(metadataPath), L"install-error.txt");
+    WriteUtf8FileAtomic(path, WideToUtf8(message));
+}
+
 std::string EncodeBase64(const std::string& bytes)
 {
     DWORD required = 0;
@@ -494,7 +550,7 @@ bool CreateInstallMetadata(const std::wstring& stage, const std::wstring& archiv
     Value metadata = MakeObject();
     Put(&metadata, L"schemaVersion", MakeNumber(1));
     Put(&metadata, L"hostProcessId", MakeNumber(GetCurrentProcessId()));
-    Put(&metadata, L"hostExecutableDirectory", MakeString(GetExecutableDirectory()));
+    Put(&metadata, L"hostExecutableDirectory", MakeString(TrimInstallDirectory(GetExecutableDirectory())));
     Put(&metadata, L"stagingDirectory", MakeString(stage));
     Put(&metadata, L"archivePath", MakeString(archive));
     Put(&metadata, L"sourceDirectory", MakeString(source));
@@ -624,7 +680,7 @@ bool SafeMetadataPath(const std::wstring& metadataPath, const Value& metadata,
     const std::wstring packageRoot = ReadString(metadata, L"packageRoot");
     const std::wstring receipt = ReadString(metadata, L"receiptPath");
     const std::wstring kind = ReadString(metadata, L"packageType");
-    const std::wstring expectedHostDirectory = ReadString(metadata, L"hostExecutableDirectory");
+    const std::wstring expectedHostDirectory = TrimInstallDirectory(FullPath(ReadString(metadata, L"hostExecutableDirectory")));
     ULONGLONG schemaVersion = 0;
     std::wstring recordedUpdateRoot = ReadString(metadata, L"updateRoot");
     if (!recordedUpdateRoot.empty())
@@ -667,7 +723,7 @@ bool SafeMetadataPath(const std::wstring& metadataPath, const Value& metadata,
     }
     const std::wstring pluginDirectory = GetParentDirectory(GetParentDirectory(modulePath));
     const std::wstring moduleHostDirectory = GetParentDirectory(pluginDirectory);
-    if (!EqualsIgnoreCase(FullPath(moduleHostDirectory), FullPath(expectedHostDirectory)))
+    if (!SameInstallDirectory(FullPath(moduleHostDirectory), expectedHostDirectory))
     {
         SetError(error, L"The installer module does not belong to the target installation.");
         return false;
@@ -684,7 +740,7 @@ bool SafeMetadataPath(const std::wstring& metadataPath, const Value& metadata,
         SetError(error, L"The installation target is not inside the matching plugin directory.");
         return false;
     }
-    *hostDirectory = FullPath(expectedHostDirectory);
+    *hostDirectory = expectedHostDirectory;
     return true;
 }
 
@@ -707,14 +763,15 @@ bool IsSafeRelativePath(const std::wstring& value)
 
 bool HasReparseAncestor(const std::wstring& path, const std::wstring& root)
 {
-    const std::wstring fullRoot = FullPath(root);
-    const std::wstring fullPath = FullPath(path);
+    const std::wstring fullRoot = TrimInstallDirectory(FullPath(root));
+    const std::wstring fullPath = TrimInstallDirectory(FullPath(path));
     if (fullRoot.empty() || fullPath.empty() || !IsPathInside(fullPath, fullRoot)) return true;
     const DWORD rootAttributes = GetFileAttributesW(AddLongPathPrefix(fullRoot).c_str());
     if (rootAttributes != INVALID_FILE_ATTRIBUTES && (rootAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) return true;
-    if (EqualsIgnoreCase(fullPath, fullRoot)) return false;
+    if (SameInstallDirectory(fullPath, fullRoot)) return false;
+    const std::wstring relative = InstallPathRelativeTo(fullRoot, fullPath);
+    if (relative.empty()) return true;
     std::wstring current = fullRoot;
-    const std::wstring relative = fullPath.substr(fullRoot.size() + 1);
     size_t start = 0;
     for (size_t index = 0; index <= relative.size(); ++index)
     {
@@ -999,7 +1056,7 @@ std::wstring RelativeToDirectory(const std::wstring& root, const std::wstring& p
     const std::wstring fullRoot = FullPath(root);
     const std::wstring fullPath = FullPath(path);
     if (fullRoot.empty() || fullPath.empty() || !IsPathInside(fullPath, fullRoot)) return std::wstring();
-    return fullPath.substr(fullRoot.size() + 1);
+    return InstallPathRelativeTo(fullRoot, fullPath);
 }
 
 bool DestinationFileLocked(const std::wstring& path)
@@ -1176,7 +1233,13 @@ InstallNowResult TryFinishInstallNow(HWND owner, const std::wstring& hostDirecto
         return InstallNowResult::Failed;
     const DWORD elevated = SalamanderGeneral->CopyDirectoryTreeElevated(owner, applyRoot.c_str(), hostDirectory.c_str());
     if (elevated == ERROR_SUCCESS)
-        return FinishInstalledPackage(hostDirectory, contentRoot, target, row.Id, needElevation);
+    {
+        // The broker already published the package, version file and receipt.
+        // Unelevated cleanup of obsolete files must not hide that result.
+        RemoveExtraPackageFiles(contentRoot, target);
+        RemoveStrayRuntimeCopy(hostDirectory, row.Id, target);
+        return InstallNowResult::Finished;
+    }
     if (elevated == ERROR_CANCELLED)
     {
         SetError(error, L"The installation was cancelled.");
@@ -1206,10 +1269,18 @@ bool ParseInstallArguments(const char* commandLine, DWORD* processId, std::wstri
     end = arguments.find_first_of(" \t\r\n\"", start);
     const std::string encoded = arguments.substr(start, end == std::string::npos ? std::string::npos : end - start);
     std::string decoded;
-    if (!DecodeBase64(encoded, &decoded)) return false;
+    // rundll32 lowercases its command line. Hex keeps the manifest path intact;
+    // older builds passed base64, which does not survive that conversion.
+    if (!(IsHexText(encoded) && HexDecode(encoded, &decoded)))
+    {
+        if (!DecodeBase64(encoded, &decoded)) return false;
+    }
     *metadataPath = Utf8ToWide(decoded);
+    if (metadataPath->size() < 3 || (*metadataPath)[1] != L':' ||
+        metadataPath->find(L"install.json") == std::wstring::npos)
+        return false;
     *processId = static_cast<DWORD>(parsedPid);
-    return !metadataPath->empty();
+    return true;
 }
 
 bool WaitForHostExit(DWORD processId, const std::wstring& fallbackDirectory,
@@ -1246,6 +1317,16 @@ bool InstallAfterHostExit(const std::wstring& metadataPath, DWORD processId, HIN
     std::string json;
     Value metadata;
     std::wstring error;
+    struct StageFailureNote
+    {
+        const std::wstring& MetadataPath;
+        std::wstring& Error;
+        bool Armed = true;
+        ~StageFailureNote()
+        {
+            if (Armed) SaveStageInstallError(MetadataPath, Error);
+        }
+    } stageNote{metadataPath, error};
     std::wstring receiptPath;
     if (!ReadUtf8File(metadataPath, &json, kMaximumMetadataBytes) ||
         !SamandarinJson::ParseUtf8(json, &metadata) || metadata.Kind != Value::Type::Object)
@@ -1276,7 +1357,7 @@ bool InstallAfterHostExit(const std::wstring& metadataPath, DWORD processId, HIN
         return false;
     }
     if (process != nullptr) CloseHandle(process);
-    if (!EqualsIgnoreCase(FullPath(hostDirectory), FullPath(validatedHostDirectory)))
+    if (!SameInstallDirectory(FullPath(hostDirectory), FullPath(validatedHostDirectory)))
     {
         error = L"The running application does not match the installation manifest.";
         SaveInstallFailure(receiptPath, error);
@@ -1460,7 +1541,11 @@ bool InstallAfterHostExit(const std::wstring& metadataPath, DWORD processId, HIN
         SaveInstallFailure(receiptPath, error);
     }
     if (!isolatedRoot.empty()) DeleteTree(isolatedRoot);
-    if (success) DeleteTree(stage);
+    if (success)
+    {
+        stageNote.Armed = false;
+        DeleteTree(stage);
+    }
     ReleaseMutex(mutex);
     CloseHandle(mutex);
     return success;
@@ -1488,7 +1573,7 @@ bool StageAndSchedulePackage(HWND owner, const PluginUpdateRow& row, DWORD hostP
                                  : StartsWithIgnoreCase(GetFileName(row.WebUrl), L"extension")
                                        ? PackageKind::Extension
                                        : PackageKind::Plugin;
-    const std::wstring hostDirectory = GetExecutableDirectory();
+    const std::wstring hostDirectory = TrimInstallDirectory(GetExecutableDirectory());
     const bool runtime = kind == PackageKind::Plugin && IsExtensionRuntimePluginId(row.Id);
     const std::wstring packageRoot = CombinePath(
         hostDirectory, kind == PackageKind::Extension ? L"extensions" :
@@ -1610,7 +1695,7 @@ bool StageAndSchedulePackage(HWND owner, const PluginUpdateRow& row, DWORD hostP
     const std::wstring rundll32 = CombinePath(systemDirectory, L"rundll32.exe");
     const std::wstring pluginDll = GetModulePath(DLLInstance);
     const std::string metadataUtf8 = WideToUtf8(metadataPath);
-    const std::string encoded = EncodeBase64(metadataUtf8);
+    const std::string encoded = HexEncode(metadataUtf8);
     if (systemDirectory.empty() || pluginDll.empty() || encoded.empty())
     {
         SetError(error, L"The native package installer could not be started.");

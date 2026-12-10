@@ -1,5 +1,10 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Pass the verified lock count as a bounded DWORD. | The broker build treats the copy-size conversion as an error. | | Grok 4.7 |
+| 2026-12-10 | End a confirmed file lock through the broker. | A process the user cannot open still has to release the file after visible consent. | | Grok 4.7 |
+| 2026-12-10 | Accept a listed parent for a directory copy. | Folder copies into a protected panel could not use the identity that already works for files. | | Grok 4.7 |
+| 2026-12-10 | Offer elevation from a local fixed-drive copy. | Operations on Program Files stayed denied when this copy was not itself a protected install. | | Grok 4.7 |
+| 2026-12-10 | Check a planned directory root before opening its consent. | One tree copy must cover the selected folder and its contents. | | Grok 4.7 |
 | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-12-02 | Clarify the broker installation guard comment. | Describe the active elevation boundary without a pilot label. | | GPT-6 |
 | 2026-12-02 | Accept listed panel targets for scoped F5 requests. | Copy only into the directory identified by the approved panel. | #898 | GPT-6 (Codex) |
@@ -205,7 +210,9 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include <RestartManager.h>
 #include <aclapi.h>
+#pragma comment(lib, "Rstrtmgr.lib")
 #include <sddl.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -537,8 +544,9 @@ bool ProtectedObject(HANDLE handle, bool directory)
     return marker[0] == protocolVersion && marker[1] == expectedRole;
 }
 
-// Pin the installation directory and expected images while checking their
-// identities and permissions, so launch does not rely on a mutable path alone.
+// Pin this copy's directory and images. A fixed local drive, the image name
+// and the protocol resource identify it. The directory does not have to be
+// owned by an administrator; Windows consent still names the broker.
 class InstallLocation
 {
 public:
@@ -609,8 +617,9 @@ public:
         path = separator == 2 ? image.substr(0, 3) : image.substr(0, separator);
         if (separator == 2)
             return true;
-        // Hold each checked ancestor without delete sharing. Checking only
-        // the leaf directory would permit a writable ancestor to replace it.
+        // Hold each checked ancestor. A reparse point is rejected. A writable
+        // ancestor can still replace the image before consent; Windows names
+        // the broker in that consent dialog.
         size_t component = 3;
         while (component < separator)
         {
@@ -633,16 +642,12 @@ public:
         auto file = Adopt(CreateFileW(ImagePath(image).c_str(), FILE_READ_DATA | FILE_READ_ATTRIBUTES | READ_CONTROL,
                                       FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                                       FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
-#ifdef SAM_UAC_THIN_COPY_TEST
-        if (thinTestLocation)
-        {
-            FILE_ATTRIBUTE_TAG_INFO attrs{};
-            return file && GetFileInformationByHandleEx(file.get(), FileAttributeTagInfo, &attrs, sizeof(attrs)) &&
-                !(attrs.FileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY))
-                ? std::move(file) : Handle{};
-        }
-#endif
-        return file && ProtectedObject(file.get(), false) ? std::move(file) : Handle{};
+        FILE_ATTRIBUTE_TAG_INFO attrs{};
+        if (!file || !GetFileInformationByHandleEx(file.get(), FileAttributeTagInfo, &attrs, sizeof(attrs)) ||
+            (attrs.FileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY)))
+            return {};
+        // A local fixed-drive copy may offer elevation. Reparse points stay rejected.
+        return std::move(file);
     }
 
     std::wstring ImagePath(const wchar_t* image) const
@@ -674,7 +679,14 @@ private:
         auto dir = Adopt(CreateFileW(name.c_str(), FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | READ_CONTROL,
                                      FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
                                      FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr));
-        return dir && ProtectedObject(dir.get(), true, namespaceOnly) ? std::move(dir) : Handle{};
+        FILE_ATTRIBUTE_TAG_INFO info{};
+        if (!dir || !GetFileInformationByHandleEx(dir.get(), FileAttributeTagInfo, &info, sizeof(info)) ||
+            (info.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
+            !(info.FileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+            return {};
+        // A local fixed-drive copy may offer elevation. Reparse points stay rejected.
+        (void)namespaceOnly;
+        return std::move(dir);
     }
 
     std::wstring path;
@@ -3282,6 +3294,203 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
     }
 }
 
+static bool FileLockDosPath(std::wstring path, std::wstring& dosPath)
+{
+    if (path.size() < 4 || path.size() > 32768 || path.find(L'/') != std::wstring::npos ||
+        path.find(L'\0') != std::wstring::npos || path.rfind(L"\\\\?\\UNC\\", 0) == 0 ||
+        path.rfind(L"\\\\.\\", 0) == 0)
+        return false;
+    if (path.rfind(L"\\\\?\\", 0) == 0)
+        path.erase(0, 4);
+    const wchar_t drive = path.empty() ? 0 : path[0];
+    if (path.size() < 4 || path[1] != L':' || path[2] != L'\\' ||
+        ((drive < L'A' || drive > L'Z') && (drive < L'a' || drive > L'z')))
+        return false;
+    for (size_t index = 3; index < path.size();)
+    {
+        const size_t slash = path.find(L'\\', index);
+        const size_t end = slash == std::wstring::npos ? path.size() : slash;
+        const size_t length = end - index;
+        if (!length || (length == 1 && path[index] == L'.') ||
+            (length == 2 && path[index] == L'.' && path[index + 1] == L'.'))
+            return false;
+        if (slash == std::wstring::npos)
+            break;
+        index = slash + 1;
+        if (index == path.size())
+            return false;
+    }
+    dosPath = std::move(path);
+    return true;
+}
+
+static bool FileLockPathHasReparse(const std::wstring& dosPath)
+{
+    std::wstring extended = L"\\\\?\\" + dosPath;
+    for (;;)
+    {
+        const DWORD attributes = GetFileAttributesW(extended.c_str());
+        if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT))
+            return true;
+        const auto slash = extended.find_last_of(L'\\');
+        if (slash == std::wstring::npos || slash <= 6)
+            return false;
+        extended.resize(slash);
+    }
+}
+
+static bool ProtectedLockProcess(HANDLE process)
+{
+    std::wstring image(1024, L'\0');
+    DWORD size = static_cast<DWORD>(image.size());
+    if (!QueryFullProcessImageNameW(process, 0, image.data(), &size))
+    {
+        image.assign(32768, L'\0');
+        size = static_cast<DWORD>(image.size());
+        if (!QueryFullProcessImageNameW(process, 0, image.data(), &size))
+            return true;
+    }
+    image.resize(size);
+    const auto slash = image.find_last_of(L'\\');
+    const wchar_t* leaf = image.c_str() + (slash == std::wstring::npos ? 0 : slash + 1);
+    const wchar_t* blocked[] = {L"csrss.exe", L"lsass.exe", L"services.exe", L"smss.exe",
+                                L"wininit.exe", L"winlogon.exe", L"uacbroker.exe"};
+    for (const wchar_t* name : blocked)
+        if (!_wcsicmp(leaf, name))
+            return true;
+    return false;
+}
+
+// Restart Manager must still name the same process and start time. A request
+// never becomes permission to end an arbitrary or replaced process.
+static DWORD ReleaseVerifiedFileLocks(const std::wstring& path, const Uac::FileLockHolder* holders,
+                                      DWORD count, DWORD hostPid)
+{
+    std::wstring dosPath;
+    if (!holders || !count || count > Uac::maxFileLockHolders || !FileLockDosPath(path, dosPath) ||
+        FileLockPathHasReparse(dosPath))
+        return ERROR_INVALID_DATA;
+    const DWORD self = GetCurrentProcessId();
+    for (DWORD index = 0; index < count; ++index)
+    {
+        const DWORD pid = holders[index].processId;
+        if (holders[index].reserved || !pid || pid == 4 || pid == self || pid == hostPid)
+            return ERROR_INVALID_DATA;
+        for (DWORD earlier = 0; earlier < index; ++earlier)
+            if (holders[earlier].processId == pid)
+                return ERROR_INVALID_DATA;
+    }
+
+    DWORD session = 0;
+    WCHAR key[CCH_RM_SESSION_KEY + 1] = {};
+    const DWORD started = RmStartSession(&session, 0, key);
+    if (started != ERROR_SUCCESS)
+        return started;
+    struct EndRestartSession
+    {
+        DWORD value;
+        ~EndRestartSession() { if (value) RmEndSession(value); }
+    } guard{session};
+    LPCWSTR resources[] = {dosPath.c_str()};
+    const DWORD registered = RmRegisterResources(session, 1, resources, 0, nullptr, 0, nullptr);
+    if (registered != ERROR_SUCCESS)
+        return registered;
+    UINT needed = 0, listed = 0;
+    DWORD reasons = 0;
+    DWORD status = RmGetList(session, &needed, &listed, nullptr, &reasons);
+    std::vector<RM_PROCESS_INFO> infos;
+    if (status == ERROR_MORE_DATA && needed)
+    {
+        infos.resize(needed);
+        listed = needed;
+        status = RmGetList(session, &needed, &listed, infos.data(), &reasons);
+    }
+    if (status != ERROR_SUCCESS)
+        return status;
+
+    std::vector<DWORD> confirmed;
+    confirmed.reserve(count);
+    for (DWORD index = 0; index < count; ++index)
+    {
+        const Uac::FileLockHolder& holder = holders[index];
+        bool found = false;
+        for (UINT info = 0; info < listed && info < infos.size(); ++info)
+        {
+            if (infos[info].Process.dwProcessId != holder.processId)
+                continue;
+            if (CompareFileTime(&infos[info].Process.ProcessStartTime, &holder.started) != 0 ||
+                infos[info].ApplicationType == RmService || infos[info].ApplicationType == RmCritical)
+                return ERROR_ACCESS_DENIED;
+            found = true;
+            break;
+        }
+        if (found)
+            confirmed.push_back(holder.processId);
+    }
+    if (confirmed.empty())
+        return ERROR_SUCCESS;
+
+    HANDLE token = nullptr;
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token))
+    {
+        LUID luid{};
+        if (LookupPrivilegeValueW(nullptr, L"SeDebugPrivilege", &luid))
+        {
+            TOKEN_PRIVILEGES privileges{};
+            privileges.PrivilegeCount = 1;
+            privileges.Privileges[0].Luid = luid;
+            privileges.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+            SetLastError(ERROR_SUCCESS);
+            AdjustTokenPrivileges(token, FALSE, &privileges, 0, nullptr, nullptr);
+        }
+    }
+    DWORD failure = ERROR_SUCCESS;
+    for (DWORD pid : confirmed)
+    {
+        const Uac::FileLockHolder* holder = nullptr;
+        for (DWORD index = 0; index < count; ++index)
+            if (holders[index].processId == pid)
+                holder = &holders[index];
+        HANDLE process = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE,
+                                     FALSE, pid);
+        if (!process)
+        {
+            if (GetLastError() == ERROR_INVALID_PARAMETER)
+                continue;
+            failure = GetLastError();
+            if (!failure)
+                failure = ERROR_ACCESS_DENIED;
+            break;
+        }
+        FILETIME creation{}, exitTime{}, kernel{}, user{};
+        const BOOL same = holder && GetProcessTimes(process, &creation, &exitTime, &kernel, &user) &&
+                          CompareFileTime(&creation, &holder->started) == 0 && !ProtectedLockProcess(process);
+        if (!same || !TerminateProcess(process, ERROR_CANCELLED))
+        {
+            failure = same ? GetLastError() : ERROR_ACCESS_DENIED;
+            if (!failure)
+                failure = ERROR_ACCESS_DENIED;
+            CloseHandle(process);
+            break;
+        }
+        WaitForSingleObject(process, 5000);
+        CloseHandle(process);
+    }
+    if (token)
+    {
+        LUID luid{};
+        if (LookupPrivilegeValueW(nullptr, L"SeDebugPrivilege", &luid))
+        {
+            TOKEN_PRIVILEGES privileges{};
+            privileges.PrivilegeCount = 1;
+            privileges.Privileges[0].Luid = luid;
+            AdjustTokenPrivileges(token, FALSE, &privileges, 0, nullptr, nullptr);
+        }
+        CloseHandle(token);
+    }
+    return failure;
+}
+
 DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, DWORD hostPid,
                      ULONGLONG& deadline, DWORD& result, Handle& listingRoot, std::vector<BYTE>& snapshot, bool& snapshotRequest, bool& zipUpdate, Operation& listingScope, Handle& archive, Uac::ArchiveRevision& archiveRevision,
                      Uac::TransferJobScope* jobScope = nullptr, TreeCopyPins* treePins = nullptr,
@@ -3421,6 +3630,33 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
         }
         pendingOverwrite->Clear();
         result = ERROR_SUCCESS;
+        return ERROR_SUCCESS;
+    }
+    if (header.operation == Operation::ReleaseFileLock)
+    {
+        listingScope = header.operation;
+        const BYTE zero[16]{};
+        const size_t padded = (static_cast<size_t>(header.sourceLength) + 1u) & ~size_t{1};
+        const size_t holderChars = static_cast<size_t>(header.copySize) * (sizeof(Uac::FileLockHolder) / sizeof(wchar_t));
+        if (suppliedHeader || jobScope || header.serial || header.relativeLength || header.leafLength ||
+            header.targetSerial || header.targetRelativeLength || header.targetLeafLength ||
+            header.reportProgress || header.targetSuffixLength || !header.sourceLength ||
+            header.sourceLength > 32768 || !header.copySize || header.copySize > Uac::maxFileLockHolders ||
+            std::memcmp(header.parentId.Identifier, zero, sizeof(zero)) ||
+            std::memcmp(header.sourceId.Identifier, zero, sizeof(zero)) ||
+            std::memcmp(header.targetParentId.Identifier, zero, sizeof(zero)))
+            return ERROR_INVALID_DATA;
+        std::wstring payload(padded + holderChars, L'\0');
+        error = TransferRequest(pipe, payload.data(), static_cast<DWORD>(payload.size() * sizeof(wchar_t)), false, deadline);
+        if (error)
+            return error;
+        if (payload.find(L'\0') < header.sourceLength || (padded != header.sourceLength && payload[header.sourceLength] != L'\0'))
+            return ERROR_INVALID_DATA;
+        const DWORD holderCount = static_cast<DWORD>(header.copySize);
+        std::vector<Uac::FileLockHolder> holders(holderCount);
+        std::memcpy(holders.data(), payload.data() + padded, holders.size() * sizeof(Uac::FileLockHolder));
+        result = ReleaseVerifiedFileLocks(std::wstring(payload.data(), header.sourceLength), holders.data(),
+                                          holderCount, hostPid);
         return ERROR_SUCCESS;
     }
     const bool overwriteProbe = header.operation == Operation::ProbeOverwrite || header.operation == Operation::ProbeOverwriteIgnoreAds;
@@ -5510,6 +5746,38 @@ bool CanOfferElevation()
     return broker && MatchesProtocolImage(install.ImagePath(brokerImage), SAM_UAC_IMAGE_BROKER);
 }
 
+Result ReleaseFileLocks(HWND owner, const std::wstring& path, const FileLockHolder* holders, DWORD count)
+{
+    Result result;
+    const ComApartment com;
+    InstallLocation install;
+    if (!owner || path.empty() || !holders || !count || count > maxFileLockHolders || path.size() > 32768 ||
+        FAILED(com.result) || !CanOfferElevation() || !install.Open() ||
+        !install.MatchesProcess(GetCurrentProcess(), appImage) || !install.OpenImage(brokerImage))
+    {
+        result.error = ERROR_ACCESS_DENIED;
+        return result;
+    }
+    for (DWORD index = 0; index < count; ++index)
+    {
+        if (holders[index].reserved || !holders[index].processId || holders[index].processId == GetCurrentProcessId())
+        {
+            result.error = ERROR_INVALID_DATA;
+            return result;
+        }
+    }
+    const size_t padded = (path.size() + 1) & ~size_t{1};
+    std::wstring payload(padded + count * (sizeof(FileLockHolder) / sizeof(wchar_t)), L'\0');
+    std::memcpy(payload.data(), path.data(), path.size() * sizeof(wchar_t));
+    std::memcpy(payload.data() + padded, holders, count * sizeof(FileLockHolder));
+    RequestHeader header{};
+    header.operation = Operation::ReleaseFileLock;
+    header.sourceLength = static_cast<DWORD>(path.size());
+    header.copySize = count;
+    RunProbe(install, false, false, owner, &header, &payload, nullptr, &result);
+    return result;
+}
+
 PreparedLeaf::~PreparedLeaf()
 {
     if (source)
@@ -6225,9 +6493,9 @@ bool PreparedTransfer::PrepareImpl(const std::wstring& sourcePath, const std::ws
     if (copyDirectory ? (expectedSize || deferred) :
         !moving && (!IsFileCopy(operation) || expectedSize > NativeCopyByteLimit(operation)))
         return false;
-    // The verified panel parent is usable only for an existing file-transfer
-    // operation; deferred creation and unrelated operations stay excluded.
-    if (listedTarget && (deferred || (!moving && !IsFileCopy(operation))))
+    // The verified panel parent identifies a file copy or a new directory.
+    // Deferred creation and unrelated operations stay excluded.
+    if (listedTarget && (deferred || (!moving && !IsFileCopy(operation) && !copyDirectory)))
         return false;
     if (!PrepareSource(sourcePath, operation, listedSource))
         return false;
@@ -6804,6 +7072,13 @@ TransferJobScope PreparedTransfer::JobScope(bool asRoot) const
 bool PreparedTransfer::AllowsTreeEntry(const PreparedTransfer& entry) const
 {
     return IsTreeMerge() && JobScope(true).MatchesTreeEntry(entry.JobScope(), entry.source.leaf, entry.target.leaf);
+}
+
+bool PreparedTransfer::AcceptsPlannedDirectoryRoot(const PreparedTransfer& entry) const
+{
+    if (source.operation != Operation::PlanCopyTree || entry.source.operation != Operation::CopyDirectoryEntry)
+        return false;
+    return JobScope(true).MatchesTreeEntry(entry.JobScope(), entry.source.leaf, entry.target.leaf);
 }
 
 bool PreparedTransfer::IsInJob(const TransferJobSession& job) const

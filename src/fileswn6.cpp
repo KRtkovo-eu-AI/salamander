@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-10 | Elevate files inside a protected folder copy. | Replacing an existing file was deleting it without consent and stopped with access denied. | | Grok 4.7 |
+// | 2026-12-10 | Elevate every plain directory in a protected copy. | A folder or a mixed selection was left on the local create path and ended as access denied. | | Grok 4.7 |
+// | 2026-12-10 | Mark ordinary folders, including read-only ones, as one tree copy. | The selected directory and its subdirectories must share the protected copy scope. | | Grok 4.7 |
 // | 2026-12-08 | Repaint each completed disk directory size. | Publish existing per-directory results before scanning the next directory. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
 // | 2026-12-02 | Return whether DropCopyMove started, was cancelled, or failed. | Explicit path copy and move can report a result before the worker finishes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-08 | Stop execution and editing of entries from a listing-only archive. | Require a future authorized extraction path. | | GPT-6.1 Sol (Codex) |
@@ -2321,6 +2324,10 @@ BOOL CFilesWindow::BuildScriptDir(COperations* script, CActionType type, char* s
     // Mark eligible tree entries so the worker can keep their transfer in the
     // approved tree job while preserving ordinary planner decisions.
     const bool copyTreeEntry = type == atCopy && script->AllowTreeTransfer;
+    // Files discovered inside a folder must be able to replace a protected target.
+    // A mixed selection is not one tree, but each of its files still needs the broker.
+    if ((type == atCopy || type == atMove) && script->AllowTransferBroker)
+        srcAndTgtPathsFlags |= OPFL_UAC_TRANSFER_ELIGIBLE;
     if (copyTreeEntry)
         srcAndTgtPathsFlags |= OPFL_UAC_TREE_ENTRY | OPFL_UAC_TRANSFER_ELIGIBLE;
 
@@ -2859,7 +2866,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
             }
             // Carry exact wide paths and listing provenance for eligible tree
             // entries; the broker validates them before creating a directory.
-            if (copyTreeEntry && sourceDirAttr == FILE_ATTRIBUTE_DIRECTORY && !(op.OpFlags & OPFL_AS_ENCRYPTED))
+            if (copyTreeEntry && Uac::IsPlainDirectoryCopy(sourceDirAttr) && !(op.OpFlags & OPFL_AS_ENCRYPTED))
             {
                 const auto source = SalMultiByteToWidePath(sourcePath, CP_UTF8);
                 const auto target = SalMultiByteToWidePath(targetPath, CP_UTF8);
@@ -2872,6 +2879,20 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                         op.OpFlags |= OPFL_UAC_TREE_ROOT;
                     if (reviewedCopySource)
                         op.OpFlags |= OPFL_UAC_TRANSFER_LISTED;
+                }
+            }
+            else if (type == atCopy && script->AllowTransferBroker &&
+                     Uac::IsPlainDirectoryCopy(sourceDirAttr) && !(op.OpFlags & OPFL_AS_ENCRYPTED))
+            {
+                // Mixed and multi-folder copies have no single tree session.
+                // Each plain directory still has to be created by the broker.
+                const auto source = SalMultiByteToWidePath(sourcePath, CP_UTF8);
+                const auto target = SalMultiByteToWidePath(targetPath, CP_UTF8);
+                if (!source.empty() && !target.empty())
+                {
+                    op.SetSourceNameW(SalPathAddExtendedPrefixIfNeededW(source).c_str());
+                    op.SetTargetNameW(SalPathAddExtendedPrefixIfNeededW(target).c_str());
+                    op.OpFlags |= OPFL_UAC_TRANSFER_ELIGIBLE;
                 }
             }
             createDirIndex = script->Add(op);
@@ -3008,7 +3029,7 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
         DWORD copyListError = listError;
         // A denied tree enumeration can use its prepared protected listing.
         // Preserve the worker's normal skip and cancel decisions.
-        if (copyTreeEntry && !ErrListDirSkipAll && sourceDirAttr == FILE_ATTRIBUTE_DIRECTORY &&
+        if (copyTreeEntry && !ErrListDirSkipAll && Uac::IsPlainDirectoryCopy(sourceDirAttr) &&
             (reviewedCopySource || (search == INVALID_HANDLE_VALUE && listError == ERROR_ACCESS_DENIED)))
         {
             if (search != INVALID_HANDLE_VALUE)

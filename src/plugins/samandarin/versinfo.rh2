@@ -7,6 +7,7 @@
 //****************************************************************************
 
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Raise the update notifier to 0.24.0. | Protected extension updates reach Program Files through one broker consent. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
 // | 2026-12-09 | Raise the update notifier to 0.23.0. | The package installer now keeps extensions and Salamatrix runtimes in their own directories. | | Grok 4.7 |
 // WARNING: cannot be replaced by "#pragma once" because it is included from .rc file and it seems resource compiler does not support "#pragma once"
 #ifndef __SAMANDARIN_VERSINFO_RH2
@@ -20,7 +21,7 @@
 // look at shared\versinfo.rc
 
 #define VERSINFO_MAJOR       0
-#define VERSINFO_MINORA      23
+#define VERSINFO_MINORA      24
 #define VERSINFO_MINORB      0
 
 #include "spl_vers.h" // vytahneme cisla verzi + buildu

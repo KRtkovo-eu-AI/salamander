@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Replace one protected file through the UAC broker. | Configuration stored in Program Files can be saved without a second helper process. | | Grok 4.7 |
 // | 2026-12-09 | Copy a directory tree through one UAC broker consent. | Plug-in package updates can replace protected files without a separate elevated process. | | Grok 4.7 |
 // | 2026-12-08 | Wait for a panel delete in the file progress dialog. | Same Files can delete through the native worker, including Shift+Delete. | | Grok 4.7 |
 // | 2026-12-02 | Open Tree View file commands from the node menu. | Copy, move, delete, rename, a new folder, and properties use the selected path. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
@@ -32,6 +33,10 @@ void SalCreateDirectoryPath(const wchar_t* path, CSalamanderPathOperationResult*
 // error; ERROR_SHARING_VIOLATION means one or more files stayed locked.
 DWORD SalCopyDirectoryTreeElevated(HWND owner, const wchar_t* sourceDirectory,
                                    const wchar_t* targetDirectory);
+
+// Replaces or creates targetFile from sourceFile. The broker is asked once.
+// ERROR_CANCELLED means the consent dialog was dismissed.
+DWORD SalReplaceFileElevated(HWND owner, const wchar_t* sourceFile, const wchar_t* targetFile);
 
 // When a Tree View has focus, copy, move, delete, rename, a new folder, and
 // properties operate on the selected node. Returns TRUE when the command was consumed.

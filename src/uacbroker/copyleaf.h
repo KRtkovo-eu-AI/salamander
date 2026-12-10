@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Accept archive and read-only bits on a copied directory. | Explorer folders are not exactly FILE_ATTRIBUTE_DIRECTORY, so protected folder copies were rejected. | | Grok 4.7 |
 | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-12-02 | Clarify the protected copy security comment. | Describe the current access policy without a pilot label. | | GPT-6 |
 | 2026-11-15 | Clarify protected copy stream validation. | Document bounded inventory and verified stage writes. | #731 | GPT-6 |
@@ -105,7 +106,9 @@ inline DWORD ReadPlainMetadata(HANDLE file, FILE_BASIC_INFO& basic, bool directo
     if (basic.FileAttributes & FILE_ATTRIBUTE_ENCRYPTED)
         return ERROR_FILE_ENCRYPTED;
     const bool validFile = basic.FileAttributes && !(basic.FileAttributes & ~allowedAttributes);
-    if (directory ? basic.FileAttributes != FILE_ATTRIBUTE_DIRECTORY : !validFile)
+    // A directory copied from Explorer also carries ARCHIVE or READONLY.
+    // Reject only the cases IsPlainDirectoryCopy already excludes.
+    if (directory ? !Uac::IsPlainDirectoryCopy(basic.FileAttributes) : !validFile)
         return ERROR_NOT_SUPPORTED;
     return CheckPlainStreamsAndEa(file, directory, policy, checkEa);
 }

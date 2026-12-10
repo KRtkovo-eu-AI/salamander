@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Samandarin Contributors
+# SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Capture the protected target for folder copies too. | The listing identity is the destination parent, not only a file selection. | | Grok 4.7 |
 # | 2026-11-10 | Check the disk-only gate for both protected transfers. | Match the current controller condition. | #731 | GPT-6.1 Sol |
 # | 2026-11-10 | Check the protected source gate for Branch View. | Keep confirmed operations tied to the current disk targets. | #731 | GPT-6.1 Sol |
 # | 2026-11-10 | Track the named native transfer dialog. | Preserve the target guards around shielded OK. | #731 | GPT-6 (Codex) |
@@ -35,7 +37,7 @@ def controller_contract():
     dialog = controller.index('CCopyMoveMoreDialog dialog(')
     parser = controller.index('const bool parsedProtectedDefault =')
     assert controller[dialog:parser].count('if (!validateDiskTarget())') >= 2
-    assert 'if (localTransfer && filesOnly && target->ProtectedListing &&' in controller[:dialog]
+    assert 'if (localTransfer && target->ProtectedListing &&' in controller[:dialog]
     parsed = controller.index('if ((IsBranchView() || protectedTransferSource) && pathType != PATH_TYPE_WINDOWS)')
     assert 'if (!validateDiskTarget())' in controller[parser:parsed]
     late = controller.index('if (!validateDiskTarget()) cancel = TRUE;')
