@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Route native root work through the selected batch member. | Keep each directory creation and its descendants in the matching approved scope. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reuse scoped target-parent identities for tree copies. | Continue a confirmed copy when a created directory denies host access. | | GPT-6 |
 // | 2026-12-08 | Match the progress-dialog start declaration. | Callers can pass the optional completion pointer and thread handle. | | Grok 4.7 |
 // | 2026-12-05 | Throttle external progress while the worker runs. | WorkerNotSuspended is signaled during normal operation, so waiting on it spun and flooded the progress dialog. | | openrouter/openai/gpt-6-luna-pro |
@@ -2365,8 +2366,8 @@ struct CProgressDlgData
     // Keep approved helper jobs with this operation so compatible items reuse
     // the same scoped session and teardown closes every connection.
     std::list<Uac::TransferJobSession> TransferJobs;
-#ifdef SAM_UAC_THIN_COPY_TEST
-    // The experimental handle transport stays out of the production build.
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
+    // These sessions and deferred consents are used by the standalone lab path.
     std::list<Uac::ThinCopySession> ThinCopyJobs;
     // Consent, not a broker job: valid only for the displayed exact batch
     // scope and consumed before attempting another broker launch.
@@ -2445,7 +2446,7 @@ struct CProgressDlgData
     }
 };
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
 enum class ThinOpenPhase { Initial, Retry, Probe };
 
 // A successful FILE_CREATE starts a new target lifetime even if this worker
@@ -2834,6 +2835,7 @@ static HANDLE ThinCopyOpenRetry(CThinCopyWorker* context, bool overlapped)
 }
 // Only a compile-time laboratory build may inject an access denial before
 // the real CreateFile expression is evaluated. Each side is injected once.
+#ifdef SAM_UAC_THIN_COPY_TEST
 static bool ThinCopyTestDenyOpen(CThinCopyWorker* context, bool target)
 {
     if (!context || !context->active)
@@ -2898,6 +2900,12 @@ static bool ThinCopyTestDenyReopen(CThinCopyWorker* context, bool target)
     return length && length < _countof(mode) &&
         (_wcsicmp(mode, L"both") == 0 || _wcsicmp(mode, target ? L"target" : L"source") == 0);
 }
+
+#else
+static bool ThinCopyTestDenyOpen(CThinCopyWorker*, bool) { return false; }
+static bool ThinCopyTestDenyOverwrite(CThinCopyWorker*) { return false; }
+static bool ThinCopyTestDenyReopen(CThinCopyWorker*, bool) { return false; }
+#endif
 
 static HANDLE ThinCopyTestDeniedHandle()
 {
@@ -2964,7 +2972,7 @@ static BOOL ValidateInjectedLegacyIdentity(COperation* operation, CProgressDlgDa
     if (!matches) SetLastError(ERROR_FILE_INVALID);
     return matches;
 }
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
 static BOOL ThinValidateInjectedTarget(CThinCopyWorker* thin, COperation* operation,
                                        CProgressDlgData& dialogData, bool legacyOnly)
 {
@@ -5426,11 +5434,19 @@ static BOOL ThinCopyTestWriteFile(HANDLE file, const void* buffer, DWORD size, D
 #define THIN_COPY_READ ThinCopyTestReadFile
 #define THIN_COPY_WRITE ThinCopyTestWriteFile
 #else
+#ifdef SAM_UAC_NATIVE_TREE_COPY
+static void ThinCopyTestSignal(const wchar_t*) {}
+static void ThinCopyTestSignalPreserve(const wchar_t*) {}
+static void ThinCopyTestHandleGate(Uac::ThinOpenKind, HANDLE) {}
+static void ThinCopyTestRetryGate(const wchar_t*, HANDLE) {}
+static void ThinCopyTestObserve(const wchar_t*) {}
+static void ThinCopyTestMarkWriteCompleted(bool) {}
+#endif
 #define THIN_COPY_READ ReadFile
 #define THIN_COPY_WRITE WriteFile
 #endif
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
 #define THIN_SYNC_PAUSE(ctx, data, failure) do { \
     const DWORD pauseError = (ctx) ? (ctx)->WaitTransferResume() : \
         (WaitForSingleObject((data).WorkerNotSuspended, INFINITE), ERROR_SUCCESS); \
@@ -5448,12 +5464,12 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
                         COperation* op, const CQuadWord& totalDone, BOOL& copyError, BOOL& skipCopy,
                         HWND hProgressDlg, CQuadWord& operationDone, CQuadWord& fileSize,
                         int bufferSize, int& allocWholeFileOnStart, BOOL& copyAgain
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                         , CThinCopyWorker* thin
 #endif
                         )
 {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     ThinCopyTestSignal(L"SAM_UAC_TEST_SYNC_EVENT");
 #endif
     int autoRetryAttemptsSNAP = 0;
@@ -5461,7 +5477,7 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
     DWORD written;
     while (1)
     {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         if (thin)
         {
             const DWORD error = thin->CheckTransferConnection();
@@ -5476,7 +5492,7 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
         if (THIN_COPY_READ(in, buffer, limitBufferSize, &read, NULL))
         {
             autoRetryAttemptsSNAP = 0;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             if (thin)
             {
                 const DWORD error = thin->CheckTransferConnection();
@@ -5498,7 +5514,7 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
                 return;
             }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             if (thin)
             {
                 const DWORD error = thin->CheckTransferConnection();
@@ -5513,7 +5529,7 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
 
             while (1)
             {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                 // Retry can return from a user dialog after the broker has
                 // exited. Recheck before every write, not only before the
                 // initial attempt, while the transferred handles still work.
@@ -5535,7 +5551,7 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
                 }
 
             WRITE_ERROR:
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                 if (thin && thin->terminal)
                 {
                     copyError = TRUE;
@@ -5572,7 +5588,7 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
                 {
                 case IDRETRY: // on a network we must reopen the handle; local access forbids it due to sharing
                 {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                     if (thin)
                     {
                         const DWORD connectionError = thin->CheckTransferConnection();
@@ -5589,7 +5605,7 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
                         THIN_REMEMBER_TARGET(thin, out);
                         if (wholeFileAllocated)
                             SetEndOfFile(out);     // otherwise on a floppy the remaining bytes would be written
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                         if (thin && thin->ScopedTarget())
                         {
                             if (!thin->CloseScopedTarget(out)) { copyError = TRUE; return; }
@@ -5598,7 +5614,7 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
 #endif
                             HANDLES(CloseHandle(out)); // close the invalid handle
                     }
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                     ThinCopyTestRetryGate(L"target", dlgData.CancelWorkerEvent);
 #endif
                     out = THIN_OPEN_TARGET_RETRY(thin, HANDLES_Q(CreateFileW(WorkerOperationPathW(op->TargetName, op->TargetNameWValid ? op->TargetNameW.c_str() : NULL).c_str(), GENERIC_WRITE | GENERIC_READ, 0, NULL,
@@ -5614,7 +5630,7 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
                             !CheckTailOfOutFile(NULL, in, out, operationDone, operationDone + CQuadWord(read, 0), FALSE))
                         { // restart the whole operation
                             HANDLES(CloseHandle(in));
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                             if (thin && thin->ScopedTarget())
                             {
                                 in = NULL;
@@ -5624,7 +5640,7 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
 #endif
                                 HANDLES(CloseHandle(out));
                             const bool discarded = THIN_DELETE_TARGET(thin, DeleteFileW(WorkerOperationPathW(op->TargetName, op->TargetNameWValid ? op->TargetNameW.c_str() : NULL).c_str()));
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                             if (!discarded && thin && thin->terminal)
                             {
                                 in = out = NULL;
@@ -5686,7 +5702,7 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
         else
         {
         READ_ERROR:
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             if (thin && thin->terminal)
             {
                 copyError = TRUE;
@@ -5726,13 +5742,13 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
             {
             case IDRETRY:
             {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                 if (err == ERROR_READ_FAULT)
                     ThinCopyTestObserve(L"SAM_UAC_TEST_SYNC_READ_RETRY_EVENT");
 #endif
             RETRY_COPY:
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                 if (thin)
                 {
                     const DWORD connectionError = thin->CheckTransferConnection();
@@ -5750,7 +5766,7 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
                     HANDLES(CloseHandle(in)); // close the invalid handle
                     in = NULL;
                 }
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                 THIN_REMEMBER_TARGET(thin, out);
                 ThinCopyTestRetryGate(L"source", dlgData.CancelWorkerEvent);
 #endif
@@ -5768,7 +5784,7 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
                         HANDLES(CloseHandle(in));
                         if (wholeFileAllocated)
                             SetEndOfFile(out); // otherwise on a floppy the remaining bytes would be written
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                         if (thin && thin->ScopedTarget())
                         {
                             in = NULL;
@@ -5778,7 +5794,7 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
 #endif
                             HANDLES(CloseHandle(out));
                         const bool discarded = THIN_DELETE_TARGET(thin, DeleteFileW(WorkerOperationPathW(op->TargetName, op->TargetNameWValid ? op->TargetNameW.c_str() : NULL).c_str()));
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                         if (!discarded && thin && thin->terminal)
                         {
                             in = out = NULL;
@@ -5858,7 +5874,7 @@ void DoCopyFileLoopOrig(HANDLE& in, HANDLE& out, void* buffer, int& limitBufferS
 #endif
                 allocWholeFileOnStart = 2 /* no */; // skip further attempts on this target disk
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                 if (thin && thin->ScopedTarget())
                 {
                     if (!thin->CloseScopedTarget(out) || !THIN_DELETE_TARGET(thin, FALSE))
@@ -5942,7 +5958,7 @@ struct CCopy_Context
     CQuadWord* OperationDone;
     const CQuadWord* TotalDone;
     const CQuadWord* LastTransferredFileSize;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     CThinCopyWorker* Thin;
     DWORD PauseFailure = ERROR_SUCCESS;
 #endif
@@ -5950,12 +5966,12 @@ struct CCopy_Context
     CCopy_Context(CAsyncCopyParams* asyncPar, int numOfBlocks, CProgressDlgData* dlgData, COperation* op,
                   HWND hProgressDlg, HANDLE* in, HANDLE* out, BOOL wholeFileAllocated, COperations* script,
                   CQuadWord* operationDone, const CQuadWord* totalDone, const CQuadWord* lastTransferredFileSize
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                   , CThinCopyWorker* thin
 #endif
                   )
     {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         Thin = thin;
 #endif
         AsyncPar = asyncPar;
@@ -6010,14 +6026,14 @@ struct CCopy_Context
     // WARNING: frees unnecessary blocks; only those with data read from the input file remain, and they still
     //          follow WriteOffset (usable for retry)
     void CancelOpPhase2(int errBlkIndex);
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     BOOL FinishPauseFailure(BOOL* copyError, int caption);
 #endif
     BOOL RetryCopyReadErr(DWORD* err, BOOL* copyAgain, BOOL* errAgain);
     BOOL RetryCopyWriteErr(DWORD* err, BOOL* copyAgain, BOOL* errAgain, const CQuadWord& allocFileSize,
                            const CQuadWord& maxWriteOffset);
     BOOL HandleSuspModeAndCancel(BOOL* copyError, BOOL forceWait = FALSE);
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     BOOL WaitForPendingTransfer(HANDLE file, OVERLAPPED* overlapped, DWORD* bytes, BOOL* copyError);
 #endif
 };
@@ -6090,7 +6106,7 @@ BOOL CCopy_Context::StartReading(int blkIndex, DWORD readSize, DWORD* err, BOOL 
     ReadingBlocks++;
     if (opCompleted && !Script->ChangeSpeedLimit)                   // when the speed limit can change, this is not a suitable wait point
     {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         if (Thin)
         {
             const DWORD pauseError = Thin->WaitTransferResume();
@@ -6144,7 +6160,7 @@ BOOL CCopy_Context::StartWriting(int blkIndex, DWORD* err)
     WritingBlocks++;
     if (opCompleted && !Script->ChangeSpeedLimit)                   // when the speed limit can change, this is not a suitable wait point
     {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         if (Thin)
         {
             const DWORD pauseError = Thin->WaitTransferResume();
@@ -6321,7 +6337,7 @@ void CCopy_Context::CancelOpPhase2(int errBlkIndex)
     }
 }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
 BOOL CCopy_Context::FinishPauseFailure(BOOL* copyError, int caption)
 {
     if (!Thin || PauseFailure == ERROR_SUCCESS) return FALSE;
@@ -6342,7 +6358,7 @@ BOOL CCopy_Context::RetryCopyReadErr(DWORD* err, BOOL* copyAgain, BOOL* errAgain
         HANDLES(CloseHandle(*In)); // close the invalid handle
         *In = NULL;
     }
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     THIN_REMEMBER_TARGET(Thin, *Out);
     ThinCopyTestRetryGate(L"source", DlgData->CancelWorkerEvent);
 #endif
@@ -6379,7 +6395,7 @@ BOOL CCopy_Context::RetryCopyReadErr(DWORD* err, BOOL* copyAgain, BOOL* errAgain
         HANDLES(CloseHandle(*In));
         if (WholeFileAllocated)
             SetEndOfFile(*Out); // otherwise on a floppy the remaining bytes would be written
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         if (Thin && Thin->ScopedTarget())
         {
             *In = NULL;
@@ -6389,7 +6405,7 @@ BOOL CCopy_Context::RetryCopyReadErr(DWORD* err, BOOL* copyAgain, BOOL* errAgain
 #endif
             HANDLES(CloseHandle(*Out));
         const bool discarded = THIN_DELETE_TARGET(Thin, DeleteFileW(WorkerOperationPathW(Op->TargetName, Op->TargetNameWValid ? Op->TargetNameW.c_str() : NULL).c_str()));
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         if (!discarded && Thin && Thin->terminal)
         {
             *In = *Out = NULL;
@@ -6417,13 +6433,13 @@ BOOL CCopy_Context::HandleReadingErr(int blkIndex, DWORD err, BOOL* copyError, B
 
     CancelOpPhase1();
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     if (FinishPauseFailure(copyError, IDS_ERRORREADINGFILE)) return FALSE;
 #endif
 
     while (1)
     {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         if (Thin)
         {
             const DWORD pauseError = Thin->WaitTransferResume();
@@ -6473,7 +6489,7 @@ BOOL CCopy_Context::HandleReadingErr(int blkIndex, DWORD err, BOOL* copyError, B
         {
         case IDRETRY:
         {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             if (Thin)
             {
                 const DWORD connectionError = Thin->CheckTransferConnection();
@@ -6489,7 +6505,7 @@ BOOL CCopy_Context::HandleReadingErr(int blkIndex, DWORD err, BOOL* copyError, B
                 return TRUE; // retry
             else
             {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                 if (errAgain && Thin && Thin->terminal)
                 {
                     *copyError = TRUE;
@@ -6531,7 +6547,7 @@ BOOL CCopy_Context::RetryCopyWriteErr(DWORD* err, BOOL* copyAgain, BOOL* errAgai
         THIN_REMEMBER_TARGET(Thin, *Out);
         if (WholeFileAllocated)
             SetEndOfFile(*Out);     // otherwise on a floppy the remaining bytes would be written
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         if (Thin && Thin->ScopedTarget())
         {
             if (!Thin->CloseScopedTarget(*Out)) { *errAgain = TRUE; return FALSE; }
@@ -6540,7 +6556,7 @@ BOOL CCopy_Context::RetryCopyWriteErr(DWORD* err, BOOL* copyAgain, BOOL* errAgai
 #endif
             HANDLES(CloseHandle(*Out)); // close the invalid handle
     }
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     ThinCopyTestRetryGate(L"target", DlgData->CancelWorkerEvent);
 #endif
     *Out = THIN_OPEN_TARGET_RETRY(Thin, HANDLES_Q(CreateFileW(WorkerOperationPathW(Op->TargetName, Op->TargetNameWValid ? Op->TargetNameW.c_str() : NULL).c_str(), GENERIC_WRITE | GENERIC_READ, 0, NULL,
@@ -6570,7 +6586,7 @@ BOOL CCopy_Context::RetryCopyWriteErr(DWORD* err, BOOL* copyAgain, BOOL* errAgai
         if (!ok || !CheckTailOfOutFile(AsyncPar, *In, *Out, WriteOffset, WriteOffset, FALSE))
         {
             HANDLES(CloseHandle(*In));
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             if (Thin && Thin->ScopedTarget())
             {
                 *In = NULL;
@@ -6580,7 +6596,7 @@ BOOL CCopy_Context::RetryCopyWriteErr(DWORD* err, BOOL* copyAgain, BOOL* errAgai
 #endif
                 HANDLES(CloseHandle(*Out));
             const bool discarded = THIN_DELETE_TARGET(Thin, DeleteFileW(WorkerOperationPathW(Op->TargetName, Op->TargetNameWValid ? Op->TargetNameW.c_str() : NULL).c_str()));
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             if (!discarded && Thin && Thin->terminal)
             {
                 *In = *Out = NULL;
@@ -6616,13 +6632,13 @@ BOOL CCopy_Context::HandleWritingErr(int blkIndex, DWORD err, BOOL* copyError, B
 
     CancelOpPhase1();
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     if (FinishPauseFailure(copyError, IDS_ERRORWRITINGFILE)) return FALSE;
 #endif
 
     while (1)
     {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         if (Thin)
         {
             const DWORD pauseError = Thin->WaitTransferResume();
@@ -6670,7 +6686,7 @@ BOOL CCopy_Context::HandleWritingErr(int blkIndex, DWORD err, BOOL* copyError, B
         {
         case IDRETRY:
         {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             if (Thin)
             {
                 const DWORD connectionError = Thin->CheckTransferConnection();
@@ -6686,7 +6702,7 @@ BOOL CCopy_Context::HandleWritingErr(int blkIndex, DWORD err, BOOL* copyError, B
                 return TRUE; // retry
             else
             {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                 if (errAgain && Thin && Thin->terminal)
                 {
                     *copyError = TRUE;
@@ -6724,7 +6740,7 @@ BOOL CCopy_Context::HandleSuspModeAndCancel(BOOL* copyError, BOOL forceWait)
 {
     if (!Script->ChangeSpeedLimit || forceWait)
     {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         if (Thin)
         {
             const DWORD pauseError = Thin->WaitTransferResume();
@@ -6748,7 +6764,7 @@ BOOL CCopy_Context::HandleSuspModeAndCancel(BOOL* copyError, BOOL forceWait)
         *copyError = TRUE; // goto COPY_ERROR
         return TRUE;
     }
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     if (Thin)
     {
         const DWORD connectionError = Thin->CheckTransferConnection();
@@ -6765,7 +6781,7 @@ BOOL CCopy_Context::HandleSuspModeAndCancel(BOOL* copyError, BOOL forceWait)
     return FALSE;
 }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
 BOOL CCopy_Context::WaitForPendingTransfer(HANDLE file, OVERLAPPED* overlapped, DWORD* bytes, BOOL* copyError)
 {
     if (!Thin || !Thin->Scoped() || !Thin->brokerHandleDelivered)
@@ -6810,12 +6826,12 @@ void DoCopyFileLoopAsync(CAsyncCopyParams* asyncPar, HANDLE& in, HANDLE& out, vo
                          const CQuadWord& totalDone, BOOL& copyError, BOOL& skipCopy, HWND hProgressDlg,
                          CQuadWord& operationDone, CQuadWord& fileSize, int bufferSize,
                          int& allocWholeFileOnStart, BOOL& copyAgain, const CQuadWord& lastTransferredFileSize
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                          , CThinCopyWorker* thin
 #endif
                          )
 {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     ThinCopyTestSignal(L"SAM_UAC_TEST_ASYNC_EVENT");
 #endif
     CQuadWord allocFileSize = fileSize;
@@ -6835,14 +6851,14 @@ void DoCopyFileLoopAsync(CAsyncCopyParams* asyncPar, HANDLE& in, HANDLE& out, vo
     // Copy operation context (prevents passing heaps of parameters to helper functions, now context methods)
     CCopy_Context ctx(asyncPar, numOfBlocks, &dlgData, op, hProgressDlg, &in, &out, wholeFileAllocated, script,
                       &operationDone, &totalDone, &lastTransferredFileSize
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                       , thin
 #endif
                       );
     BOOL doCopy = TRUE;
     while (doCopy)
     {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         if (thin)
         {
             const DWORD connectionError = thin->CheckTransferConnection();
@@ -6899,7 +6915,7 @@ void DoCopyFileLoopAsync(CAsyncCopyParams* asyncPar, HANDLE& in, HANDLE& out, vo
 #endif // ASYNC_COPY_DEBUG_MSG
 
                         BOOL res = GetOverlappedResult(in, asyncPar->GetOverlapped(i), &bytes, TRUE);
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                         if (res && bytes != 0)
                             ThinCopyTestObserve(L"SAM_UAC_TEST_ASYNC_READ_COMPLETED_EVENT");
 #endif
@@ -6967,7 +6983,7 @@ void DoCopyFileLoopAsync(CAsyncCopyParams* asyncPar, HANDLE& in, HANDLE& out, vo
 #endif // ASYNC_COPY_DEBUG_MSG
 
                         BOOL res = GetOverlappedResult(out, asyncPar->GetOverlapped(i), &bytes, TRUE);
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                         if (res && bytes != 0 && bytes == ctx.BlockDataLen[i])
                             ThinCopyTestMarkWriteCompleted(true);
 #endif
@@ -7081,7 +7097,7 @@ void DoCopyFileLoopAsync(CAsyncCopyParams* asyncPar, HANDLE& in, HANDLE& out, vo
             // wait for the oldest pending asynchronous operation to complete here
             // for the source file ('in') this covers: cbsReading, cbsTestingEOF, and cbsDiscarded
             // for the target file ('out') this covers only cbsWriting
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             if (ctx.WaitForPendingTransfer(ctx.BlockState[oldestBlockIndex] == cbsWriting ? out : in,
                                            asyncPar->GetOverlapped(oldestBlockIndex), &bytes, &copyError))
                 return;
@@ -7100,7 +7116,7 @@ void DoCopyFileLoopAsync(CAsyncCopyParams* asyncPar, HANDLE& in, HANDLE& out, vo
                 return; // cancel
         }
     }
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     if (thin)
     {
         const DWORD connectionError = thin->CheckTransferConnection();
@@ -7173,7 +7189,7 @@ void DoCopyFileLoopAsync(CAsyncCopyParams* asyncPar, HANDLE& in, HANDLE& out, vo
 
                 while (1)
                 {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                     if (thin && thin->ScopedTarget())
                     {
                         if (!thin->CloseScopedTarget(out) || !THIN_DELETE_TARGET(thin, FALSE))
@@ -7206,7 +7222,7 @@ void DoCopyFileLoopAsync(CAsyncCopyParams* asyncPar, HANDLE& in, HANDLE& out, vo
             }
         }
     }
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     bool allBlocksFree = true;
     for (const auto state : ctx.BlockState)
         allBlocksFree = allBlocksFree && state == cbsFree;
@@ -7460,7 +7476,7 @@ static const COperations::ProtectedFileSource* ListedTransferSource(const COpera
     return listed != sources.end() ? &listed->second : nullptr;
 }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
 bool CThinCopyWorker::Configure(bool isMove, bool copyADS, bool encrypted)
 {
     // This check performs no allocation or I/O: ordinary copies should not
@@ -7475,6 +7491,10 @@ bool CThinCopyWorker::Configure(bool isMove, bool copyADS, bool encrypted)
         operation.TargetNameWValid && (Uac::IsNativePlainCopyFile(operation.Attr) ||
             (script.CopyAttrs && Uac::IsNativeCompressedCopyFile(operation.Attr))) &&
         !(script.CopySource && script.CopySource->ElevationDeclined);
+#ifdef SAM_UAC_NATIVE_TREE_COPY
+    active = active && (operation.OpFlags & OPFL_UAC_TREE_ENTRY) &&
+             script.CopySource && script.CopySource->Session;
+#endif
     return active;
 }
 
@@ -7522,9 +7542,24 @@ bool CThinCopyWorker::EnsurePrepared()
             SetLastError(ERROR_FILE_INVALID);
             return false;
         }
+        std::optional<Uac::ListedTransferTarget> treeTarget;
+        if ((operation.OpFlags & OPFL_UAC_TREE_ENTRY) && script.CopySource && script.CopySource->Session)
+        {
+            Uac::ListedTransferTarget targetParent;
+            bool matches = false;
+            const DWORD status = script.CopySource->Session->CaptureTreeTarget(
+                operation.SourceNameW, operation.TargetNameW, targetParent, matches);
+            if (status || !matches)
+            {
+                SetLastError(status ? status : ERROR_FILE_INVALID);
+                return false;
+            }
+            treeTarget.emplace(std::move(targetParent));
+        }
         auto candidate = std::make_unique<Uac::PreparedTransfer>();
         if (!candidate->Prepare(operation.SourceNameW, operation.TargetNameW, operation.FileSize.Value,
-                                Uac::Operation::Copy, listed ? listed->Request.get() : nullptr, nullptr))
+                                Uac::Operation::Copy, listed ? listed->Request.get() : nullptr, nullptr,
+                                treeTarget ? &*treeTarget : nullptr))
         {
             SetLastError(ERROR_FILE_INVALID);
             return false;
@@ -7583,7 +7618,7 @@ HANDLE CThinCopyWorker::Open(Uac::ThinOpenKind kind, bool overlapped)
         SetLastError(ERROR_FILE_INVALID);
         return INVALID_HANDLE_VALUE;
     }
-#ifdef SAM_UAC_THIN_PLANNED_PROTOTYPE
+#if defined(SAM_UAC_THIN_PLANNED_PROTOTYPE) || defined(SAM_UAC_NATIVE_TREE_COPY)
     if (!session)
     {
         if (claimedAnchor && (!script.CopySource || script.CopySource->ThinAnchor != claimedAnchor))
@@ -7612,6 +7647,13 @@ HANDLE CThinCopyWorker::Open(Uac::ThinOpenKind kind, bool overlapped)
         }
     }
 #endif
+#ifdef SAM_UAC_NATIVE_TREE_COPY
+    if (!session)
+    {
+        SetLastError(ERROR_BROKEN_PIPE);
+        return INVALID_HANDLE_VALUE;
+    }
+#else
     if (!session)
     {
         auto& sessions = dialog.ThinCopyJobs;
@@ -7728,6 +7770,7 @@ HANDLE CThinCopyWorker::Open(Uac::ThinOpenKind kind, bool overlapped)
         if (!newlyApproved)
             scopeMayHaveStarted = true;
     }
+#endif
     // Pause or cancellation may arrive while the native dialog is open.
     // Do not start the broker until the worker is resumed and not cancelled.
     if (!WaitBeforeElevation())
@@ -8611,18 +8654,23 @@ BOOL DoCopyFile(COperation* op, HWND hProgressDlg, void* buffer,
     BOOL invalidSrcName = FileNameIsInvalid(op->SourceName, TRUE);
     BOOL invalidTgtName = FileNameIsInvalid(op->TargetName, TRUE);
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     HANDLE in = INVALID_HANDLE_VALUE;
     CThinCopyWorker thin(*op, *script, dlgData, hProgressDlg, &in);
     thin.Configure(isMove != FALSE, copyADS != FALSE, copyAsEncrypted != FALSE);
-#ifdef SAM_UAC_THIN_PLANNED_PROTOTYPE
+#if defined(SAM_UAC_THIN_PLANNED_PROTOTYPE) || defined(SAM_UAC_NATIVE_TREE_COPY)
     if (thin.active ? !thin.ClaimPlan() : !thin.PlanAvailableForOriginal())
     {
         return FALSE;
     }
 #endif
     ThinCopyTestSignal(L"SAM_UAC_TEST_ENTER_EVENT");
+#ifdef SAM_UAC_NATIVE_TREE_COPY
+    const bool originalTransfer = !thin.active &&
+        (!script->CopySource || !script->CopySource->Session || !(op->OpFlags & OPFL_UAC_TREE_ENTRY));
+#else
     const bool originalTransfer = !thin.active;
+#endif
 #else
     const bool originalTransfer = true;
 #endif
@@ -8793,7 +8841,7 @@ COPY_AGAIN:
             *moveReceipt = {};
 
     operationDone = CQuadWord(0, 0);
-#ifndef SAM_UAC_THIN_COPY_TEST
+#if !defined(SAM_UAC_THIN_COPY_TEST) && !defined(SAM_UAC_NATIVE_TREE_COPY)
     HANDLE in;
 #else
     in = INVALID_HANDLE_VALUE;
@@ -8853,7 +8901,7 @@ COPY_AGAIN:
                 if (!invalidTgtName)
                 {
                     // GENERIC_READ for 'out' slows asynchronous copying from disk to network (measured 95 MB/s instead of 111 MB/s on Win7 x64 GLAN)
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                     // The denial must precede either real CREATE_NEW path: a
                     // locally-created file or handle must never be discarded.
                     if (thin.active && ThinCopyTestDenyOpen(&thin, true))
@@ -8874,7 +8922,7 @@ COPY_AGAIN:
                             out = SalCreateFileEx(op->TargetName, GENERIC_WRITE, 0, fileAttrs, &encryptionNotSupported);
                     }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                     if (thin.active)
                     {
                         out = THIN_OPEN_TARGET_CREATE(&thin, out, asyncPar->UseAsyncAlg != FALSE);
@@ -9020,7 +9068,7 @@ COPY_AGAIN:
                                 allocWholeFileOnStart = 2 /* no */; // we will forego further attempts on this target disk
                             }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                             if (thin.ScopedTarget())
                             {
                                 // Reuse only before data reaches this freshly
@@ -9095,7 +9143,7 @@ COPY_AGAIN:
                         SetProgressWithoutSuspend(hProgressDlg, CaclProg(operationDone, op->Size),
                                                   CaclProg(totalDone + operationDone, script->TotalSize), dlgData);
                     }
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                     // Reuse is permitted only before the first transfer to
                     // this particular broker-created target.
                     thin.dataTransferStarted = true;
@@ -9105,7 +9153,7 @@ COPY_AGAIN:
                         DoCopyFileLoopAsync(asyncPar, in, out, buffer, limitBufferSize, script, dlgData, wholeFileAllocated, op,
                                             totalDone, copyError, skipCopy, hProgressDlg, operationDone, fileSize,
                                             bufferSize, allocWholeFileOnStart, copyAgain, lastTransferredFileSize
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                                             , &thin
 #endif
                                             );
@@ -9117,7 +9165,7 @@ COPY_AGAIN:
                         DoCopyFileLoopOrig(in, out, buffer, limitBufferSize, script, dlgData, wholeFileAllocated, op,
                                            totalDone, copyError, skipCopy, hProgressDlg, operationDone, fileSize,
                                            bufferSize, allocWholeFileOnStart, copyAgain
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                                            , &thin
 #endif
                                            );
@@ -9132,12 +9180,12 @@ COPY_AGAIN:
                         if (out != NULL)
                         {
                             if (wholeFileAllocated
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                                 && (!thin.terminal || thin.NativeTarget())
 #endif
                                 )
                                 SetEndOfFile(out); // otherwise on a floppy the remaining part of the file would be written
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                             if (thin.ScopedTarget())
                             {
                                 if (!thin.CloseScopedTarget(out)) return FALSE;
@@ -9161,12 +9209,12 @@ COPY_AGAIN:
                         if (out != NULL)
                         {
                             if (wholeFileAllocated
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                                 && (!thin.terminal || thin.NativeTarget())
 #endif
                                 )
                                 SetEndOfFile(out); // otherwise on a floppy the remaining part of the file would be written
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                             if (thin.ScopedTarget())
                             {
                                 if (!thin.CloseScopedTarget(out)) return FALSE;
@@ -9176,7 +9224,7 @@ COPY_AGAIN:
                                 HANDLES(CloseHandle(out));
                         }
                         const bool discarded = THIN_DELETE_TARGET(&thin, DeleteFileW(WorkerOperationPathW(op->TargetName, op->TargetNameWValid ? op->TargetNameW.c_str() : NULL).c_str()));
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                         if (!discarded && thin.terminal)
                             return FALSE;
 #else
@@ -9189,14 +9237,14 @@ COPY_AGAIN:
                     }
                     if (copyAgain)
                     {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                         if (thin.terminal)
                             return FALSE;
 #endif
                         goto COPY_AGAIN;
                     }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                     if (!thin.CheckCompletionConnection(IDS_ERRORREADINGFILE))
                         goto COPY_ERROR;
 #endif
@@ -9207,7 +9255,7 @@ COPY_AGAIN:
                         outSize.LoDWord = GetFileSize(out, &outSize.HiDWord);
                         if (inSize != outSize)
                         {                                                              // Lantastic 7.0: everything seems fine, but the result is wrong
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                             if (!thin.WaitCompletionResume(IDS_ERRORWRITINGFILE))
                                 goto COPY_ERROR;
 #else
@@ -9230,7 +9278,7 @@ COPY_AGAIN:
                             {
                             case IDRETRY:
                             {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                                 if (!thin.CheckCompletionConnection(IDS_ERRORWRITINGFILE))
                                     goto COPY_ERROR;
 #endif
@@ -9258,7 +9306,7 @@ COPY_AGAIN:
                     BOOL ignoreGetFileTimeErr = FALSE;
                     while (!ignoreGetFileTimeErr)
                     {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                         if (!thin.CheckCompletionConnection(IDS_ERRORGETTINGFILETIME))
                             goto COPY_ERROR;
 #endif
@@ -9266,7 +9314,7 @@ COPY_AGAIN:
                             break;
                         DWORD err = GetLastError();
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                         if (!thin.WaitCompletionResume(IDS_ERRORGETTINGFILETIME))
                             goto COPY_ERROR;
 #else
@@ -9323,7 +9371,7 @@ COPY_AGAIN:
                         script->AddBytesToSpeedMetersAndTFSandPS((DWORD)(COPY_MIN_FILE_SIZE - operationDone).Value, TRUE, 0, NULL, MAX_OP_FILESIZE);
 
                     DWORD attr = op->Attr & clearReadonlyMask;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                     DWORD scopedFinishedAttrs = INVALID_FILE_ATTRIBUTES;
                     bool scopedFinishedTarget = false;
 #endif
@@ -9360,7 +9408,7 @@ COPY_AGAIN:
                         {
                             while (!ignoreSetFileTimeErr)
                             {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                                 if (!thin.CheckCompletionConnection(IDS_ERRORSETTINGFILETIME))
                                     goto COPY_ERROR;
 #endif
@@ -9368,7 +9416,7 @@ COPY_AGAIN:
                                     break;
                                 DWORD err = GetLastError();
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                                 if (!thin.WaitCompletionResume(IDS_ERRORSETTINGFILETIME))
                                     goto COPY_ERROR;
 #else
@@ -9421,7 +9469,7 @@ COPY_AGAIN:
                         if (moveReceipt && moveReceipt->sourceCaptured &&
                             (!script->OverwriteOlder || (!ignoreGetFileTimeErr && !ignoreSetFileTimeErr)))
                             moveReceipt->captured = Uac::CaptureMoveFileIdentity(out, moveReceipt->target, true);
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                         if (!thin.CheckCompletionConnection(IDS_ERRORCHANGINGATTRS))
                             goto COPY_ERROR;
                         const bool thinScopedAttributes = thin.ScopedTarget();
@@ -9452,7 +9500,7 @@ COPY_AGAIN:
                         {
                             out = NULL;
                             DWORD err = GetLastError();
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                             if (thinScopedAttributes)
                             {
                                 // A failed close leaves ownership uncertain;
@@ -9497,12 +9545,12 @@ COPY_AGAIN:
                             }
                         }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                         if (!script->CopyAttrs)
                             thin.ReleaseTargetPin();
 #endif
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                         if (!thinScopedAttributes)
 #endif
                             SetFileAttributesW(WorkerOperationPathW(op->TargetName, op->TargetNameWValid ? op->TargetNameW.c_str() : NULL).c_str(), script->CopyAttrs ? attr : (attr | FILE_ATTRIBUTE_ARCHIVE));
@@ -9511,7 +9559,7 @@ COPY_AGAIN:
                     if (script->CopyAttrs) // verify whether the source file attributes were preserved
                     {
                         DWORD curAttrs;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                         curAttrs = scopedFinishedTarget ? scopedFinishedAttrs :
 #else
                         curAttrs =
@@ -9556,7 +9604,7 @@ COPY_AGAIN:
                         }
                     }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                     if (script->CopyAttrs)
                         thin.ReleaseTargetPin();
 #endif
@@ -9743,7 +9791,7 @@ COPY_AGAIN:
                                 getTimeFailed = FALSE;
                                 FILETIME sFileTime, tFileTime;
                                 GetFileOverwriteInfo(sAttr, _countof(sAttr), in, op->SourceName, &sFileTime, &getTimeFailed);
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                                 if (!thin.active)
 #endif
                                 {
@@ -9791,7 +9839,7 @@ COPY_AGAIN:
                                     strcpy(tAttr, LoadStr(IDS_ERR_FILEOPEN));
                                 }
                                 out = NULL;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                                 if (thin.active && in != NULL && in != INVALID_HANDLE_VALUE)
                                 {
                                     THIN_REMEMBER_SOURCE(&thin, in);
@@ -9897,11 +9945,11 @@ COPY_AGAIN:
                                 goto NORMAL_ERROR;
                             }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                             bool attributeProbeAttempted = false;
 #endif
                             DWORD attr = THIN_TARGET_ATTRIBUTES(&thin, GetFileAttributesW(WorkerOperationPathW(op->TargetName, op->TargetNameWValid ? op->TargetNameW.c_str() : NULL).c_str()), attributeProbeAttempted);
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                             if (attributeProbeAttempted && attr == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND &&
                                 GetLastError() != ERROR_PATH_NOT_FOUND)
                             {
@@ -9963,7 +10011,7 @@ COPY_AGAIN:
                                         if (in == INVALID_HANDLE_VALUE)
                                             goto OPEN_IN_ERROR;
                                         attr = THIN_TARGET_ATTRIBUTES(&thin, GetFileAttributesW(WorkerOperationPathW(op->TargetName, op->TargetNameWValid ? op->TargetNameW.c_str() : NULL).c_str()), attributeProbeAttempted); // refresh attributes in case the user changed them
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                                         if (attributeProbeAttempted && attr == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND &&
                                             GetLastError() != ERROR_PATH_NOT_FOUND)
                                         {
@@ -9986,7 +10034,7 @@ COPY_AGAIN:
                                 }
                             }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                             if (thin.Scoped())
                             {
                                 // Continue only with the original worker's
@@ -10127,17 +10175,17 @@ COPY_AGAIN:
                                         }
                                         return ReturnCopyConflictChanged(in, dlgData);
                                     }
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                                     if (thin.active && !thin.targetCreatedByBroker)
                                         thin.nativeTargetOverwrite = true;
 #endif
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                                     out = ThinCopyTestDenyOverwrite(&thin) ? ThinCopyTestDeniedHandle() :
 #else
                                     out =
 #endif
                                         HANDLES_Q(CreateFileW(WorkerOperationPathW(op->TargetName, op->TargetNameWValid ? op->TargetNameW.c_str() : NULL).c_str(), access, 0, NULL, CREATE_ALWAYS, fileAttrs, NULL));
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                                     if (thin.active && out == INVALID_HANDLE_VALUE && GetLastError() == ERROR_ACCESS_DENIED)
                                     {
                                         out = THIN_OPEN_TARGET_OVERWRITE(&thin, out, asyncPar->UseAsyncAlg != FALSE);
@@ -10249,7 +10297,7 @@ COPY_AGAIN:
                                     // on target paths that support ADS also delete ADS on the target file (CREATE_ALWAYS should remove them, but on home W2K and XP they simply stay; no idea why, W2K and XP in VMWare delete ADS normally)
                                     if (script->TargetPathSupADS && !DeleteAllADS(out, op->TargetName))
                                     {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                                         if (thin.targetCreatedByBroker)
                                         {
                                             err = GetLastError();
@@ -10289,7 +10337,7 @@ COPY_AGAIN:
                                     // if we have not yet tested truncating the file to zero, obtain the new file size
                                     if (mustDeleteFileBeforeOverwrite == 0 /* need test */)
                                     {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                                         if (thin.targetCreatedByBroker)
                                         {
                                             if (!thin.CloseScopedTarget(out))
@@ -10336,7 +10384,7 @@ COPY_AGAIN:
                                         }
                                         else
                                         {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                                             if (thin.targetCreatedByBroker)
                                             {
                                                 err = ERROR_WRITE_FAULT;
@@ -10468,7 +10516,7 @@ COPY_AGAIN:
             if (*dlgData.CancelWorker)
                 return FALSE;
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             if (thin.terminal)
                 return FALSE;
 #endif
@@ -11650,11 +11698,13 @@ BOOL DoCreateDir(HWND hProgressDlg, char* name, DWORD attr,
         // A live merge job has already pinned the exact existing destination;
         // still run the ordinary directory-conflict decision below.
         const bool verifiedMerge = (op.OpFlags & OPFL_UAC_TREE_ROOT) && script->CopySource &&
-            script->CopySource->Session && script->ListedTreeMergeTarget && op.SourceNameWValid && op.TargetNameWValid &&
+            script->CopySource->Session && op.SourceNameWValid && op.TargetNameWValid &&
             script->CopySource->Root == SalPathRemoveExtendedPrefixW(op.SourceNameW.c_str()) &&
             script->CopySource->Destination == SalPathRemoveExtendedPrefixW(op.TargetNameW.c_str()) &&
-            script->ListedTreeMergeTarget->directory == script->CopySource->Destination &&
-            script->CopySource->Session->HasVerifiedTreeMergeTarget(*script->ListedTreeMergeTarget);
+            (script->CopySource->Session->IsBatchTreeMerge() ||
+             (script->ListedTreeMergeTarget &&
+              script->ListedTreeMergeTarget->directory == script->CopySource->Destination &&
+              script->CopySource->Session->HasVerifiedTreeMergeTarget(*script->ListedTreeMergeTarget)));
         DWORD err = verifiedMerge ? ERROR_ALREADY_EXISTS : ERROR_ACCESS_DENIED;
         if (!invalidName && !reviewedSource && !plannedRoot && !verifiedMerge && WorkerCreateDirectory(name, &err, exactName))
         {
@@ -11854,10 +11904,24 @@ BOOL DoCreateDir(HWND hProgressDlg, char* name, DWORD attr,
         {
             if (invalidName)
                 err = ERROR_INVALID_NAME;
-            if (!plannedRoot && err == ERROR_ACCESS_DENIED && (op.OpFlags & OPFL_UAC_TREE_ENTRY))
+            bool verifiedMergeChild = false;
+            if (!plannedRoot && (err == ERROR_ACCESS_DENIED || err == ERROR_ALREADY_EXISTS || err == ERROR_FILE_EXISTS) &&
+                (op.OpFlags & OPFL_UAC_TREE_ENTRY))
             {
                 const DWORD attrs = GetFileAttributesW(nameCrDirW.c_str());
-                if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY))
+                const DWORD attrError = attrs == INVALID_FILE_ATTRIBUTES ? GetLastError() : ERROR_SUCCESS;
+                if (attrError == ERROR_ACCESS_DENIED && !(op.OpFlags & OPFL_UAC_TREE_ROOT) &&
+                    script->CopySource && script->CopySource->Session && op.SourceNameWValid && op.TargetNameWValid)
+                {
+                    Uac::ListedTransferTarget existingDirectory;
+                    bool matches = false;
+                    const DWORD status = script->CopySource->Session->CaptureTreeTarget(
+                        op.SourceNameW, op.TargetNameW, existingDirectory, matches, true);
+                    verifiedMergeChild = matches && !status;
+                    if (matches && status != ERROR_FILE_NOT_FOUND && status != ERROR_PATH_NOT_FOUND && status)
+                        err = status;
+                }
+                if (verifiedMergeChild || (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY)))
                     err = ERROR_ALREADY_EXISTS;
             }
             // A tree entry can reuse the approved copy scope, but the helper
@@ -11878,7 +11942,7 @@ BOOL DoCreateDir(HWND hProgressDlg, char* name, DWORD attr,
             if (!plannedRoot && (err == ERROR_ALREADY_EXISTS || err == ERROR_FILE_EXISTS))
             {
                 const DWORD attr2 = GetFileAttributesW(nameCrDirW.c_str());
-                if (verifiedMerge || (attr2 != INVALID_FILE_ATTRIBUTES && (attr2 & FILE_ATTRIBUTE_DIRECTORY))) // "directory overwrite"
+                if (verifiedMerge || verifiedMergeChild || (attr2 != INVALID_FILE_ATTRIBUTES && (attr2 & FILE_ATTRIBUTE_DIRECTORY))) // "directory overwrite"
                 {
                     // Freeze the identity shown before the user answers.
                     if (!verifiedMerge)
@@ -13714,6 +13778,7 @@ static DWORD WINAPI ParallelCopyThreadProc(LPVOID parameter)
 static BOOL CanUseParallelCopy(const COperations* script, const COperation* operation)
 {
     return script->IsCopyOperation && !script->DeferredTransferTarget &&
+           (!(operation->OpFlags & OPFL_UAC_TREE_ENTRY) || !script->CopySource || !script->CopySource->Session) &&
            script->CopyMoveTransferMode == CMS_STORAGE_AWARE &&
            !script->CopySecurity && !script->CopyAttrs && !script->OverwriteOlder &&
            operation->Opcode == ocCopyFile &&
@@ -15284,6 +15349,21 @@ unsigned ThreadWorkerBody(void* parameter)
                 break;
 
             COperation* op = &script->At(i);
+            if ((op->OpFlags & OPFL_UAC_TREE_ROOT) && script->CopySource && !script->CopySource->BatchRoots.empty())
+            {
+                const DWORD status = script->CopySource->SelectRoot(
+                    SalPathRemoveExtendedPrefixW(op->SourceNameW.c_str()),
+                    SalPathRemoveExtendedPrefixW(op->TargetNameW.c_str()));
+                if (status)
+                {
+                    int answer = IDCANCEL;
+                    char* data[] = {reinterpret_cast<char*>(&answer), LoadStr(IDS_ERRORCOPY),
+                                    op->TargetName, GetErrorText(status)};
+                    SendMessage(hProgressDlg, WM_USER_DIALOG, 0, reinterpret_cast<LPARAM>(data));
+                    Error = TRUE;
+                    break;
+                }
+            }
             BOOL injectConflictDecision = conflictScanner != NULL && conflictDecision == cmcdOverwrite &&
                                           executionConflictType != cmctNone;
             BOOL savedOverwriteAll = FALSE;
@@ -15752,7 +15832,7 @@ unsigned ThreadWorkerBody(void* parameter)
         free(tgtBuffer);
     if (bufferIsAllocated)
         free(buffer);
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     // Thin sessions may borrow either kind of job below.
     dlgData.ThinCopyJobs.clear();
 #endif

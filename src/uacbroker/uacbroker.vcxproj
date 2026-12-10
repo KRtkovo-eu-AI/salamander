@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Build the scoped native tree open protocol in the broker. | Keep the original worker responsible for file I/O. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-09 | Write uacbroker.exe beside salamand.exe. | The host and the installer load the broker from the application directory. | | Grok 4.7 |
 | 2026-12-08 | Pass platform definitions to the resource compiler. | Match the host version text for each target. | | GPT-6 (Codex) |
 | 2026-12-02 | Include broker version metadata. | Describe the administrator helper in file properties. | #899 | GPT-6 (Codex) |
@@ -49,7 +50,7 @@
       <PreprocessorDefinitions Condition="'$(Platform)'=='ARM64'">_WIN64;_M_ARM64;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions>SAM_UAC_IMAGE_ROLE=SAM_UAC_IMAGE_BROKER;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ResourceCompile>
-    <ClCompile><PreprocessorDefinitions>SAM_UAC_BROKER;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile>
+    <ClCompile><PreprocessorDefinitions>SAM_UAC_BROKER;SAM_UAC_NATIVE_TREE_COPY;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile>
     <Link><UACExecutionLevel>RequireAdministrator</UACExecutionLevel></Link>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

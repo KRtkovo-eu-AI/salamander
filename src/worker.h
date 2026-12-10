@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Keep the approved copy roots with the native worker plan. | Select the same reviewed root in the planner and during execution. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Retain verified target-tree planning evidence. | Distinguish an existing merge root from a proven absent target. | | GPT-6 |
 // | 2026-12-08 | Carry the progress-dialog completion pointer. | The dialog thread records the result after the caller has resumed. | | Grok 4.7 |
 // | 2026-12-03 | Set external progress status visibility per session. | The dialog thread can hide transfer-only text for scans and retain the legacy default. | | openrouter/openai/gpt-6-luna-pro |
@@ -116,7 +117,7 @@ constexpr WPARAM WORKER_DIALOG_UAC_TRANSFER_UNKNOWN = 17;
 constexpr WPARAM WORKER_DIALOG_UAC_DISK_RECOVERY_UNKNOWN = 19;
 constexpr WPARAM WORKER_DIALOG_UAC_OVERWRITE_PROBE = 20;
 constexpr WPARAM WORKER_DIALOG_UAC_TRANSFER_PROMPT_ERROR = 22;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
 constexpr WPARAM WORKER_DIALOG_UAC_THIN_TERMINAL = 21;
 struct CThinTerminalFileError
 {
@@ -526,19 +527,41 @@ public:
     bool DeleteShieldAccepted = false;
     BOOL AllowTransferBroker;
     bool AllowTreeTransfer = false;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     struct ThinCopyPlanAnchor
     {
         volatile LONG Claim = 0;
     };
 #endif
+    struct CopyTreeRoot
+    {
+        std::wstring Source, Destination;
+    };
     // The transfer job owns its scoped broker session across eligible entries;
     // a declined elevation must not be retried for each remaining source.
     struct CopySourcePlan
     {
         std::wstring Root, Destination;
         std::unique_ptr<Uac::TransferJobSession> Session;
-#if defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_PLANNED_PROTOTYPE)
+        std::vector<CopyTreeRoot> BatchRoots;
+
+        DWORD SelectRoot(std::wstring source, std::wstring destination)
+        {
+            if (!BatchRoots.empty())
+            {
+                const auto it = std::find_if(BatchRoots.begin(), BatchRoots.end(), [&](const CopyTreeRoot& root) {
+                    return root.Source == source && root.Destination == destination;
+                });
+                if (it == BatchRoots.end() || !Session)
+                    return ERROR_FILE_INVALID;
+                const DWORD status = Session->SelectTreeRoot(static_cast<size_t>(it - BatchRoots.begin()));
+                if (status) return status;
+            }
+            Root = std::move(source);
+            Destination = std::move(destination);
+            return ERROR_SUCCESS;
+        }
+#if (defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_PLANNED_PROTOTYPE)) || defined(SAM_UAC_NATIVE_TREE_COPY)
         std::shared_ptr<ThinCopyPlanAnchor> ThinAnchor = std::make_shared<ThinCopyPlanAnchor>();
 #elif defined(SAM_UAC_THIN_COPY_TEST)
         std::shared_ptr<ThinCopyPlanAnchor> ThinAnchor;

@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Bind and select a finite batch of verified F5 roots. | Keep each tree pair and its creation state on one authenticated pipe. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Capture protected tree-copy identities in the active job. | Reuse a scoped broker without widening its target or source. | | GPT-6 |
 | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-12-02 | Clarify the broker installation guard comment. | Describe the active elevation boundary without a pilot label. | | GPT-6 |
@@ -220,7 +221,7 @@
 #include <string>
 #include <vector>
 #include "uacoperations.h"
-#if defined(SAM_UAC_HOST) && defined(SAM_UAC_THIN_COPY_TEST)
+#if defined(SAM_UAC_HOST) && (defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY))
 #include "thin_handoff_budget.h"
 #endif
 #include "uacprotocol.h"
@@ -267,6 +268,7 @@ constexpr wchar_t brokerImage[] = L"uacbroker.exe";
 constexpr DWORD pipeAccess = FILE_READ_DATA | FILE_WRITE_DATA | FILE_READ_ATTRIBUTES | SYNCHRONIZE;
 constexpr DWORD processAccess = PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE;
 constexpr DWORD timeoutMs = 5000;
+constexpr DWORD maxCopyTreeManifestWords = 1048576;
 [[maybe_unused]] constexpr DWORD copyTimeoutMs = 30000;
 [[maybe_unused]] ULONGLONG TransferDeadline(Uac::Operation operation)
 {
@@ -762,7 +764,7 @@ struct ThinWireReply
     FILE_ID_INFO target{};
 };
 static_assert(sizeof(ThinWireOptions) == 48);
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
 DWORD SelectThinSourceParent(DWORD pinError, HANDLE& parent, ThinWireOptions& options)
 {
     if (pinError == ERROR_ACCESS_DENIED)
@@ -1041,7 +1043,7 @@ Handle OpenVolumeRoot(std::wstring_view volume, ACCESS_MASK extraAccess = 0)
                              FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
 }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
 Handle OpenThinSourceRoot(std::wstring_view volume, std::wstring_view relative)
 {
     // A source directly in the volume root needs a listing handle for the
@@ -2306,6 +2308,26 @@ struct TreeCopyPins
     Handle source, target;
 };
 
+struct TreeBatch
+{
+    struct Member
+    {
+        Uac::TransferJobScope scope;
+        TreeCopyPins pins;
+    };
+    std::vector<Member> members;
+    size_t active = SIZE_MAX;
+};
+
+// Windows ordinarily compares these paths case-insensitively. Refuse an
+// ambiguous pair here even on a case-sensitive directory.
+bool TreePathsOverlap(std::wstring_view first, std::wstring_view second)
+{
+    if (first.size() > second.size()) std::swap(first, second);
+    return UacDirectoryLeaf::Equal(first, second.substr(0, first.size())) &&
+           (first.size() == second.size() || second[first.size()] == L'\\');
+}
+
 DWORD VerifyTreeParent(HANDLE root, std::wstring_view rootPath, std::wstring_view parentPath,
                        const UacDirectoryLeaf::ParentIdentity& expected);
 
@@ -2494,7 +2516,7 @@ struct ThinCreatedTarget
 {
     FILE_ID_INFO parent{}, source{}, target{};
     std::wstring leaf;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     Handle retained;
     bool overlapped = false;
 #endif
@@ -2606,7 +2628,7 @@ DWORD SendViewerHandle(HANDLE pipe, HANDLE host, DWORD hostPid, HANDLE source, D
     return TransferRequest(pipe, &wire, sizeof(wire), true, deadline);
 }
 
-#if defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)
+#if (defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)) || defined(SAM_UAC_NATIVE_TREE_COPY)
 // Scan Ahead has two existing forms of evidence. This is not an additional
 // revision requirement for ordinary overwrite confirmations.
 using Uac::ThinScanEvidence;
@@ -2659,7 +2681,7 @@ DWORD OpenThinOverwriteTarget(HANDLE parent, std::wstring_view leaf, const FILE_
         error = CheckThinScanEvidence(anchor.get(), *scan);
         if (error) return error == ERROR_FILE_INVALID ? ERROR_REVISION_MISMATCH : error;
     }
-#ifdef SAM_UAC_BROKER_JOB_TEST
+#if defined(SAM_UAC_BROKER_JOB_TEST) && defined(SAM_UAC_THIN_COPY_TEST)
     if (activeThinOverwritePause)
     {
         auto* pause = activeThinOverwritePause;
@@ -2773,13 +2795,13 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
         ThinWireOptions options{};
         error = TransferRequest(pipe, &options, sizeof(options), false, deadline);
         if (error) return error;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         // Flag 2 requests an identity-checked broker-owned source-parent pin.
         // Bits 4 and 8 require fail-closed cleanup and retained targets.
         // Bit 64 requests native CopyAttrs read access on a new or
         // overwritten target, never on a metadata probe or existing source.
         // Reject incompatible peers before any scope or filesystem operation.
-#ifdef SAM_UAC_THIN_REOPEN_PROTOTYPE
+#if defined(SAM_UAC_THIN_REOPEN_PROTOTYPE) || defined(SAM_UAC_NATIVE_TREE_COPY)
         // An identity anchor has different sharing and access semantics from
         // the retained writer. Neither side may silently assume the other.
         constexpr DWORD allowedThinOptions = 127u;
@@ -2794,7 +2816,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
 #endif
         if (options.reserved || (options.flags & ~allowedThinOptions))
             return ERROR_INVALID_DATA;
-#if !defined(SAM_UAC_THIN_COPY_TEST) || !defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)
+#if (!defined(SAM_UAC_THIN_COPY_TEST) || !defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)) && !defined(SAM_UAC_NATIVE_TREE_COPY)
         if (scanOverwrite) { result = ERROR_NOT_SUPPORTED; return ERROR_SUCCESS; }
 #endif
         Uac::ThinScanEvidence scan{};
@@ -2804,7 +2826,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
             if (scan.kind != Uac::ThinScanEvidence::Kind::LegacyIdentity &&
                 scan.kind != Uac::ThinScanEvidence::Kind::Revision) return ERROR_INVALID_DATA;
         }
-#if defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)
+#if (defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)) || defined(SAM_UAC_NATIVE_TREE_COPY)
         if ((options.flags & 32u) && header.operation != Operation::ThinTargetRetry)
             return ERROR_INVALID_DATA;
         // Read access here is needed only by the native CopyAttrs target
@@ -2843,7 +2865,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
 
         const bool discard = header.operation == Operation::ThinDiscardTarget;
         const bool release = header.operation == Operation::ThinTargetRelease;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         const bool retain = (options.flags & 8u) != 0;
         if (release && !retain) return ERROR_INVALID_DATA;
 #else
@@ -2851,7 +2873,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
 #endif
         const bool sourceRole = header.operation == Operation::ThinOpenSource;
         const bool overwrite = header.operation == Operation::ThinTargetOverwrite || scanOverwrite;
-#if !defined(SAM_UAC_THIN_COPY_TEST) || !defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)
+#if (!defined(SAM_UAC_THIN_COPY_TEST) || !defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)) && !defined(SAM_UAC_NATIVE_TREE_COPY)
         if (overwrite) { result = ERROR_NOT_SUPPORTED; return ERROR_SUCCESS; }
 #endif
         const auto targetRoot = OpenVolumeRoot(targetVolume);
@@ -2864,7 +2886,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
         std::memcpy(targetParentId.id, header.targetParentId.Identifier, sizeof(targetParentId.id));
         const UacDirectoryLeaf::ParentIdentity expectedSource{{header.serial, header.parentId}, std::wstring(sourceVolume)};
         const UacDirectoryLeaf::ParentIdentity expectedParent{{header.targetSerial, header.targetParentId}, std::wstring(targetVolume)};
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         const bool brokerSourceParent = (options.flags & 2u) != 0;
         if (brokerSourceParent && (sourceRole || discard || release || options.sourceParentHandle))
             return ERROR_INVALID_DATA;
@@ -2872,7 +2894,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
         if (sourceRole)
         {
             if (options.sourceParentHandle) return ERROR_INVALID_DATA;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             sourceRoot = OpenThinSourceRoot(sourceVolume, sourceRelative);
 #else
             sourceRoot = OpenVolumeRoot(sourceVolume);
@@ -2882,7 +2904,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
         }
         else if (!discard && !release)
         {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             if (brokerSourceParent)
             {
                 // Pin the approved source parent and every ancestor only for
@@ -2910,7 +2932,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
                 if (!error) error = UacDirectoryLeaf::ReadParentIdentity(borrowedParent.get(), parentIdentity);
                 if (!error && !UacDirectoryLeaf::SameParent(expectedSource, parentIdentity)) error = ERROR_FILE_INVALID;
                 if (!error) error = CheckThinParentPath(borrowedParent.get(), sourceVolume, sourceRelative);
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                 // DuplicateHandle preserves the host's directory-enumeration
                 // cursor. Validate that handle but enumerate through a new
                 // broker-owned file object the host cannot seek or reset.
@@ -2940,9 +2962,9 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
         const bool retry = header.operation == Operation::ThinTargetRetry;
         const bool probe = header.operation == Operation::ThinTargetProbe;
         const bool overlapped = (options.flags & 1u) != 0;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         const auto thinConnection = [&]() -> DWORD {
-#ifdef SAM_UAC_BROKER_JOB_TEST
+#if defined(SAM_UAC_BROKER_JOB_TEST) && defined(SAM_UAC_THIN_COPY_TEST)
             if (activeThinIdentityScanPause && ++activeThinIdentityScanPause->calls == 2)
             {
                 auto* pause = activeThinIdentityScanPause;
@@ -2990,7 +3012,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
             // not just to a free-standing file ID.
             FILE_ID_128 listedId{};
             DWORD listedAttributes = 0;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             if (!error) error = UacListing::CaptureChildIdStreaming(sourceParent, sourceLeaf, false, listedId,
                                                                     listedAttributes, thinConnection);
 #else
@@ -2999,20 +3021,20 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
             if (!error && std::memcmp(listedId.Identifier, expectedFile.FileId.Identifier, sizeof(listedId.Identifier)))
                 error = ERROR_FILE_INVALID;
             FILE_BASIC_INFO basic{};
-#ifndef SAM_UAC_THIN_COPY_TEST
+#if !defined(SAM_UAC_THIN_COPY_TEST) && !defined(SAM_UAC_NATIVE_TREE_COPY)
             LARGE_INTEGER sourceSize{};
 #endif
             if (!error)
                 error = UacCopyLeaf::Detail::ReadPlainMetadata(source.get(), basic, false,
                     UacCopyLeaf::StreamPolicy::RequireDefault,
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                     // The original worker reads file data without rejecting NTFS EAs;
                     // authorization still binds the source to its verified parent and ID.
                     Uac::nativeCompressedCopyAttributes, false);
 #else
                     FILE_ATTRIBUTE_NORMAL | FILE_ATTRIBUTE_ARCHIVE);
 #endif
-#ifndef SAM_UAC_THIN_COPY_TEST
+#if !defined(SAM_UAC_THIN_COPY_TEST) && !defined(SAM_UAC_NATIVE_TREE_COPY)
             if (!error && (!GetFileSizeEx(source.get(), &sourceSize) ||
                 sourceSize.QuadPart < 0 || static_cast<ULONGLONG>(sourceSize.QuadPart) != header.copySize))
                 error = ERROR_FILE_INVALID;
@@ -3024,7 +3046,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
         }
         if (error) { result = error; return ERROR_SUCCESS; }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         // Re-check after enumeration and metadata, immediately before target
         // creation/open. This cannot make cancellation atomic with NTFS I/O.
         if (const DWORD interrupted = thinConnection())
@@ -3044,7 +3066,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
             (record == state.created.end() || !UacRenameLeaf::Detail::SameSource(record->source, expectedFile) ||
              !UacRenameLeaf::Detail::SameSource(record->target, options.expectedTarget)))
             { result = ERROR_FILE_INVALID; return ERROR_SUCCESS; }
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         if ((retry || discard || release) && ((bool)record->retained != retain ||
             (retry && retain && record->overlapped != overlapped)))
             { result = ERROR_INVALID_DATA; return ERROR_SUCCESS; }
@@ -3058,7 +3080,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
         }
         if (discard)
         {
-#ifdef SAM_UAC_THIN_REOPEN_PROTOTYPE
+#if defined(SAM_UAC_THIN_REOPEN_PROTOTYPE) || defined(SAM_UAC_NATIVE_TREE_COPY)
             // The request matches this job's created-object record. The
             // anchor prevents ID reuse, and the deletion handle verifies the
             // current entry. Do not invent a content-revision guarantee.
@@ -3086,8 +3108,8 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
             record = state.created.end() - 1;
         }
         Handle file;
-#ifdef SAM_UAC_THIN_COPY_TEST
-#ifdef SAM_UAC_THIN_REOPEN_PROTOTYPE
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
+#if defined(SAM_UAC_THIN_REOPEN_PROTOTYPE) || defined(SAM_UAC_NATIVE_TREE_COPY)
         Handle targetAnchor;
 #else
         Handle namedWitness;
@@ -3105,8 +3127,8 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
             HANDLE raw = nullptr;
             ACCESS_MASK access = discard ? DELETE : probe ? 0 : GENERIC_WRITE |
                 ((retry && !(options.flags & 32u)) || (options.flags & 64u) ? GENERIC_READ : 0);
-#ifdef SAM_UAC_THIN_COPY_TEST
-#ifndef SAM_UAC_THIN_REOPEN_PROTOTYPE
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
+#if !defined(SAM_UAC_THIN_REOPEN_PROTOTYPE) && !defined(SAM_UAC_NATIVE_TREE_COPY)
             if (create && retain) access |= GENERIC_READ;
 #endif
 #endif
@@ -3115,8 +3137,8 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
                 return UacRenameLeaf::Detail::OpenFile(targetParent, targetLeaf, raw, access, sharing,
                     disposition, FILE_SEQUENTIAL_ONLY, nullptr, false, overlapped && !discard);
             };
-#ifdef SAM_UAC_THIN_COPY_TEST
-#ifdef SAM_UAC_THIN_REOPEN_PROTOTYPE
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
+#if defined(SAM_UAC_THIN_REOPEN_PROTOTYPE) || defined(SAM_UAC_NATIVE_TREE_COPY)
             if (overwrite)
             {
                 error = OpenThinOverwriteTarget(targetParent, targetLeaf, expectedFile, overlapped, file, targetAnchor, overwritten,
@@ -3136,7 +3158,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
 #endif
             if (retry && retain)
             {
-#ifdef SAM_UAC_THIN_REOPEN_PROTOTYPE
+#if defined(SAM_UAC_THIN_REOPEN_PROTOTYPE) || defined(SAM_UAC_NATIVE_TREE_COPY)
                 // The anchor pins the object ID without retaining a writer.
                 // A fresh exclusive data open performs the filesystem's
                 // access and sharing checks again, just as native Retry does.
@@ -3178,20 +3200,20 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
                 !UacRenameLeaf::Detail::SameSource(reply.target, options.expectedTarget)) error = ERROR_FILE_INVALID;
             FILE_ATTRIBUTE_TAG_INFO attrs{};
             DWORD unsupportedTarget = FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_ENCRYPTED;
-#if !defined(SAM_UAC_THIN_COPY_TEST) || !defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)
+#if (!defined(SAM_UAC_THIN_COPY_TEST) || !defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)) && !defined(SAM_UAC_NATIVE_TREE_COPY)
             unsupportedTarget |= FILE_ATTRIBUTE_COMPRESSED | FILE_ATTRIBUTE_SPARSE_FILE;
 #endif
             if (!error && (!GetFileInformationByHandleEx(file.get(), FileAttributeTagInfo, &attrs, sizeof(attrs)) ||
                 (attrs.FileAttributes & unsupportedTarget)))
                 error = ERROR_NOT_SUPPORTED;
-#if defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)
+#if (defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)) || defined(SAM_UAC_NATIVE_TREE_COPY)
             if (!error && (create || overwrite) && retain && !targetAnchor)
             {
                 // Acquire the second file object while the exclusive creator
                 // still pins this name. OpenFile requests attributes and
                 // SYNCHRONIZE, not data access; it may fail under the ACL.
                 HANDLE rawAnchor = nullptr;
-#ifdef SAM_UAC_BROKER_JOB_TEST
+#if defined(SAM_UAC_BROKER_JOB_TEST) && defined(SAM_UAC_THIN_COPY_TEST)
                 if (activeThinFailAnchorOpen)
                 {
                     activeThinFailAnchorOpen = false;
@@ -3219,7 +3241,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
         }
         const auto cleanupCreated = [&]() -> DWORD {
             if (!madeTarget) return ERROR_SUCCESS;
-#if defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)
+#if (defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)) || defined(SAM_UAC_NATIVE_TREE_COPY)
             // No writable handle was delivered on these failure paths. Obtain
             // an independent identity anchor before releasing our writer.
             if (!targetIdentityValid) return ERROR_PARTIAL_COPY;
@@ -3234,7 +3256,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
             file.reset();
             return DiscardThinOwnedTarget(targetParent, targetLeaf, reply.target, targetAnchor.get())
                 ? ERROR_PARTIAL_COPY : ERROR_SUCCESS;
-#elif defined(SAM_UAC_THIN_COPY_TEST)
+#elif defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             // Reopening by name after this handle closes cannot establish that
             // the created object has not been altered by an independent writer.
             return ERROR_PARTIAL_COPY;
@@ -3265,7 +3287,7 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
         }
         if (discard)
         {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             if (const DWORD interrupted = thinConnection())
             {
                 result = interrupted;
@@ -3303,11 +3325,11 @@ DWORD ReceiveThinOpen(const RequestHeader& header, HANDLE pipe, HANDLE host, DWO
         if (create || overwrite)
         {
             record->target = reply.target;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             if (retain)
             {
                 record->overlapped = overlapped;
-#ifdef SAM_UAC_THIN_REOPEN_PROTOTYPE
+#if defined(SAM_UAC_THIN_REOPEN_PROTOTYPE) || defined(SAM_UAC_NATIVE_TREE_COPY)
                 record->retained = std::move(targetAnchor);
 #else
                 record->retained = std::move(file);
@@ -3336,7 +3358,8 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
                      ThinJobState* thinState = nullptr, ThinWireReply* thinReply = nullptr,
                      std::vector<SelectedInventoryEntry>* selectedInventory = nullptr,
                      std::vector<SelectedReadScope>* readSelection = nullptr,
-                     const RequestHeader* suppliedHeader = nullptr, const std::wstring* suppliedPayload = nullptr)
+                     const RequestHeader* suppliedHeader = nullptr, const std::wstring* suppliedPayload = nullptr,
+                     TreeBatch* treeBatch = nullptr)
 {
     RequestHeader header{};
     DWORD received = 0;
@@ -3354,6 +3377,166 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
             return ERROR_CANCELLED;
         return error;
     }
+    if (header.operation == Operation::BeginCopyTreeBatch)
+    {
+        // Only a new authenticated transfer job may establish the batch. All
+        // open requests bind their objects before a root can be selected.
+        const FILE_ID_128 emptyId{};
+        if (!treeBatch || !jobScope || !treePins || suppliedHeader ||
+            jobScope->operation != Operation::Mkdir || !treeBatch->members.empty() ||
+            header.serial || header.targetSerial ||
+            std::memcmp(&header.parentId, &emptyId, sizeof(emptyId)) ||
+            std::memcmp(&header.sourceId, &emptyId, sizeof(emptyId)) ||
+            std::memcmp(&header.targetParentId, &emptyId, sizeof(emptyId)) ||
+            header.relativeLength || header.leafLength || header.targetRelativeLength ||
+            header.targetLeafLength || header.copySize || header.reportProgress || header.targetSuffixLength ||
+            !header.sourceLength || header.sourceLength > maxCopyTreeManifestWords)
+            return ERROR_INVALID_DATA;
+
+        try
+        {
+            deadline = GetTickCount64() + timeoutMs;
+            std::wstring manifest(header.sourceLength, L'\0');
+            error = TransferRequest(pipe, manifest.data(), header.sourceLength * sizeof(wchar_t), false, deadline);
+            if (error) return error;
+            std::vector<TreeBatch::Member> members;
+            constexpr size_t headerWords = sizeof(RequestHeader) / sizeof(wchar_t);
+            std::wstring sourceParent, targetParent;
+            RequestHeader first{};
+            std::vector<FILE_ID_128> sourceIds;
+            size_t offset = 0;
+            while (offset < manifest.size())
+            {
+                if (manifest.size() - offset < headerWords) return ERROR_INVALID_DATA;
+                RequestHeader member{};
+                std::memcpy(&member, manifest.data() + offset, sizeof(member));
+                offset += headerWords;
+                if ((member.operation != Operation::PlanCopyTree && member.operation != Operation::MergeCopyTree) ||
+                    member.relativeLength > UacDirectoryLeaf::maxNativeName ||
+                    member.targetRelativeLength > UacDirectoryLeaf::maxNativeName ||
+                    !member.leafLength || member.leafLength > UacDirectoryLeaf::maxComponent ||
+                    !member.targetLeafLength || member.targetLeafLength > UacDirectoryLeaf::maxComponent ||
+                    member.sourceLength || member.copySize || member.reportProgress || member.targetSuffixLength)
+                    return ERROR_INVALID_DATA;
+
+                const size_t words = 2 * volumeLength + member.relativeLength + member.leafLength +
+                                     member.targetRelativeLength + member.targetLeafLength;
+                if (words > manifest.size() - offset) return ERROR_INVALID_DATA;
+                const std::wstring body(manifest, offset, words);
+                offset += words;
+                const auto sourceParentWords = volumeLength + member.relativeLength;
+                const auto targetOffset = sourceParentWords + member.leafLength;
+                const std::wstring_view wire(body);
+                const auto sourceLeaf = wire.substr(sourceParentWords, member.leafLength);
+                const auto targetPath = wire.substr(targetOffset, volumeLength + member.targetRelativeLength);
+                auto targetParentPath = targetPath;
+                if (member.operation == Operation::MergeCopyTree)
+                {
+                    const auto separator = targetPath.rfind(L'\\');
+                    const bool atVolumeRoot = separator == std::wstring_view::npos || separator < volumeLength;
+                    if (targetPath.substr(atVolumeRoot ? volumeLength : separator + 1) != sourceLeaf)
+                        return ERROR_INVALID_DATA;
+                    targetParentPath = targetPath.substr(0, atVolumeRoot ? volumeLength : separator);
+                }
+                else if (wire.substr(targetOffset + targetPath.size()) != sourceLeaf)
+                    return ERROR_INVALID_DATA;
+
+                if (members.empty())
+                {
+                    sourceParent.assign(wire.substr(0, sourceParentWords));
+                    targetParent.assign(targetParentPath);
+                    first = member;
+                }
+                else if (wire.substr(0, sourceParentWords) != sourceParent || targetParentPath != targetParent ||
+                         member.serial != first.serial || member.targetSerial != first.targetSerial ||
+                         std::memcmp(&member.parentId, &first.parentId, sizeof(first.parentId)))
+                    return ERROR_ACCESS_DENIED;
+                for (const auto& id : sourceIds)
+                    if (!std::memcmp(&member.sourceId, &id, sizeof(id)))
+                        return ERROR_ACCESS_DENIED;
+                sourceIds.push_back(member.sourceId);
+
+                auto& opened = members.emplace_back();
+                Operation memberOperation = Operation::Mkdir;
+                error = ReceiveRequest(install, pipe, host, hostPid, deadline, result, listingRoot, snapshot,
+                                       snapshotRequest, zipUpdate, memberOperation, archive, archiveRevision,
+                                       &opened.scope, &opened.pins, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                       nullptr, nullptr, nullptr, nullptr, &member, &body);
+                if (error) return error;
+                if (result != ERROR_SUCCESS)
+                {
+                    listingScope = header.operation;
+                    return ERROR_SUCCESS;
+                }
+                if (!opened.pins.source || !opened.pins.target) return ERROR_INVALID_DATA;
+                // Check paths and physical merge roots. Short names can
+                // otherwise spell the same directory in two selected pairs.
+                const bool merge = member.operation == Operation::MergeCopyTree;
+                for (size_t i = 0; i + 1 < members.size(); ++i)
+                {
+                    const auto& other = members[i].scope;
+                    const bool otherMerge = other.operation == Operation::MergeCopyTree;
+                    if (TreePathsOverlap(opened.scope.sourcePath, other.sourcePath) ||
+                        TreePathsOverlap(opened.scope.targetPath, other.targetPath) ||
+                        TreePathsOverlap(opened.scope.sourcePath, other.targetPath) ||
+                        TreePathsOverlap(other.sourcePath, opened.scope.targetPath) ||
+                        (merge && otherMerge && !std::memcmp(opened.scope.target.id, other.target.id, sizeof(other.target.id))) ||
+                        (merge && member.targetSerial == member.serial &&
+                         !std::memcmp(opened.scope.target.id, &sourceIds[i], sizeof(sourceIds[i]))) ||
+                        (otherMerge && member.targetSerial == member.serial &&
+                         !std::memcmp(other.target.id, &member.sourceId, sizeof(member.sourceId))))
+                        return ERROR_INVALID_DATA;
+                }
+            }
+            if (members.size() < 2) return ERROR_INVALID_DATA;
+            treeBatch->members.swap(members);
+            listingScope = header.operation;
+            result = ERROR_SUCCESS;
+            return ERROR_SUCCESS;
+        }
+        catch (const std::bad_alloc&)
+        {
+            return ERROR_NOT_ENOUGH_MEMORY;
+        }
+    }
+    if (header.operation == Operation::SelectCopyTreeRoot)
+    {
+        const FILE_ID_128 emptyId{};
+        if (!treeBatch || treeBatch->members.empty() || !jobScope || !treePins ||
+            !pendingOverwrite || pendingOverwrite->present || header.copySize >= treeBatch->members.size() ||
+            header.serial || header.targetSerial ||
+            std::memcmp(&header.parentId, &emptyId, sizeof(emptyId)) ||
+            std::memcmp(&header.sourceId, &emptyId, sizeof(emptyId)) ||
+            std::memcmp(&header.targetParentId, &emptyId, sizeof(emptyId)) ||
+            header.relativeLength || header.leafLength || header.sourceLength || header.targetRelativeLength ||
+            header.targetLeafLength || header.reportProgress || header.targetSuffixLength)
+            return ERROR_ACCESS_DENIED;
+        const size_t index = static_cast<size_t>(header.copySize);
+        if (index != treeBatch->active)
+        {
+            if (treeBatch->active != SIZE_MAX)
+            {
+                auto& previous = treeBatch->members[treeBatch->active];
+                std::swap(*jobScope, previous.scope);
+                std::swap(*treePins, previous.pins);
+            }
+            auto& next = treeBatch->members[index];
+            std::swap(*jobScope, next.scope);
+            std::swap(*treePins, next.pins);
+            treeBatch->active = index;
+        }
+        listingScope = header.operation;
+        result = ERROR_SUCCESS;
+        return ERROR_SUCCESS;
+    }
+    if (treeBatch && !treeBatch->members.empty() && treeBatch->active == SIZE_MAX)
+        return ERROR_ACCESS_DENIED;
+#ifdef SAM_UAC_NATIVE_TREE_COPY
+    if (treeBatch && !treeBatch->members.empty() &&
+        (Uac::IsFileCopy(header.operation) || Uac::IsOverwriteTransfer(header.operation) ||
+         header.operation == Operation::ProbeOverwrite || header.operation == Operation::ProbeOverwriteIgnoreAds))
+        return ERROR_ACCESS_DENIED;
+#endif
     // The selection is fixed in the initial request, before any read occurs.
     // Retain each complete request without opening it here: large selections
     // must not make the launch handshake wait for every protected directory.
@@ -3429,13 +3612,14 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
         return ERROR_SUCCESS;
     }
     if (suppliedHeader && !(Uac::IsFindDirectoryScope(header.operation) || header.operation == Operation::FindFile ||
-                            header.operation == Operation::Inventory || header.operation == Operation::FileAllocation))
+                            header.operation == Operation::Inventory || header.operation == Operation::FileAllocation ||
+                            (jobScope && treePins && (header.operation == Operation::PlanCopyTree ||
+                                                     header.operation == Operation::MergeCopyTree))))
         return ERROR_INVALID_DATA;
     if (IsThinOpen(header.operation))
     {
-#ifndef SAM_UAC_THIN_COPY_TEST
-        // The nonexperimental broker must not accept the old thin protocol:
-        // it cannot guarantee the experimental cleanup safety contract.
+#if !defined(SAM_UAC_THIN_COPY_TEST) && !defined(SAM_UAC_NATIVE_TREE_COPY)
+        // Reject thin opens when the matching cleanup protocol is absent.
         (void)thinState;
         (void)thinReply;
         return ERROR_INVALID_DATA;
@@ -3443,6 +3627,11 @@ DWORD ReceiveRequest(const InstallLocation& install, HANDLE pipe, HANDLE host, D
         listingScope = header.operation;
         if (!jobScope || !thinState || !thinReply || (pendingOverwrite && pendingOverwrite->present))
             return ERROR_ACCESS_DENIED;
+#ifdef SAM_UAC_NATIVE_TREE_COPY
+        if (!jobScope->IsTreeCopy() || jobScope->NeedsTreeRoot())
+            return ERROR_ACCESS_DENIED;
+#endif
+        deadline = GetTickCount64() + timeoutMs;
         return ReceiveThinOpen(header, pipe, host, hostPid, deadline, result, *jobScope, treePins, *thinState, *thinReply);
 #endif
     }
@@ -4831,6 +5020,7 @@ DWORD ServeTransferJob(const InstallLocation& install, HANDLE pipe, HANDLE host,
 {
     Uac::TransferJobScope scope;
     TreeCopyPins treePins;
+    TreeBatch treeBatch;
     PendingOverwriteProbe pendingOverwrite{};
     bool strictOverwriteSession = false;
     ThinJobState thinState;
@@ -4849,7 +5039,7 @@ DWORD ServeTransferJob(const InstallLocation& install, HANDLE pipe, HANDLE host,
                                      unusedRoot, unusedSnapshot, unusedView, unusedZip, unusedListing,
                                      unusedArchive, unusedRevision, &scope, &treePins, nullptr,
                                      &pendingOverwrite, &overwriteProbeReply, &strictOverwriteSession, &reviewedCommitReply,
-                                     &thinState, &thinReply);
+                                     &thinState, &thinReply, nullptr, nullptr, nullptr, nullptr, &treeBatch);
         if (error)
             return error == ERROR_CANCELLED ? ERROR_SUCCESS : error;
 #if defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_BROKER_JOB_TEST)
@@ -4879,7 +5069,8 @@ DWORD ServeTransferJob(const InstallLocation& install, HANDLE pipe, HANDLE host,
         // request choose a different operation or parent under this consent.
         if (!error && isOverwriteProbe && result != ERROR_SUCCESS && scope.operation == Operation::Mkdir)
             return ERROR_SUCCESS;
-        if (error || !Uac::CanContinueTransferJob(result))
+        if (error || !Uac::CanContinueTransferJob(result) ||
+            (unusedListing == Operation::BeginCopyTreeBatch && result != ERROR_SUCCESS))
             return error;
         deadline = GetTickCount64() + 15 * 60 * 1000;
     }
@@ -6781,8 +6972,92 @@ void TransferJobSession::Close()
     if (pipe)
         CloseHandle(pipe);
     pipe = nullptr;
+    treeRoots.clear();
+    activeTreeRoot = SIZE_MAX;
     if (openGeneration != 0)
         openGeneration = openGeneration == MAXULONGLONG ? 0 : openGeneration + 1;
+}
+
+Result TransferJobSession::StartTreeBatch(HWND owner, const std::vector<std::unique_ptr<PreparedTransfer>>& roots)
+{
+    if (IsOpen() || roots.size() < 2) return {ERROR_INVALID_PARAMETER, false};
+    try
+    {
+        const ComApartment com;
+        InstallLocation install;
+        if (FAILED(com.result) || !install.Open() || !install.MatchesProcess(GetCurrentProcess(), appImage) ||
+            !install.OpenImage(appImage))
+            return {ERROR_ACCESS_DENIED, false};
+
+        std::wstring manifest;
+        std::vector<TransferJobScope> scopes;
+        scopes.reserve(roots.size());
+        for (const auto& root : roots)
+        {
+            if (!root || (!root->IsTreeMerge() && root->source.operation != Operation::PlanCopyTree))
+                return {ERROR_INVALID_PARAMETER, false};
+            const auto& source = root->source;
+            const auto& target = root->target;
+            RequestHeader member{source.serial, {}, {}, source.operation,
+                                 static_cast<DWORD>(source.relative.size()), static_cast<DWORD>(source.leaf.size()), 0,
+                                 target.serial, {}, static_cast<DWORD>(target.relative.size()),
+                                 static_cast<DWORD>(target.leaf.size()), 0};
+            std::memcpy(member.parentId.Identifier, source.fileId, sizeof(source.fileId));
+            std::memcpy(member.sourceId.Identifier, source.sourceId, sizeof(source.sourceId));
+            std::memcpy(member.targetParentId.Identifier, target.fileId, sizeof(target.fileId));
+            const auto body = source.volume + source.relative + source.leaf + target.volume + target.relative + target.leaf;
+            if (sizeof(member) / sizeof(wchar_t) + body.size() > maxCopyTreeManifestWords - manifest.size())
+                return {ERROR_BUFFER_OVERFLOW, false};
+            const size_t offset = manifest.size();
+            manifest.resize(offset + sizeof(member) / sizeof(wchar_t));
+            std::memcpy(manifest.data() + offset, &member, sizeof(member));
+            manifest += body;
+            scopes.push_back(root->JobScope(true));
+        }
+        RequestHeader header{};
+        header.operation = Operation::BeginCopyTreeBatch;
+        header.sourceLength = static_cast<DWORD>(manifest.size());
+        Result result;
+        RunProbe(install, false, false, owner, &header, &manifest, nullptr, &result,
+                 nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &pipe);
+        if (result.error || result.unknown || !pipe)
+        {
+            Close();
+            if (!result.error) result.error = ERROR_BROKEN_PIPE;
+            return result;
+        }
+        scope = {};
+        treeRoots.swap(scopes);
+        return result;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return {ERROR_NOT_ENOUGH_MEMORY, false};
+    }
+}
+
+DWORD TransferJobSession::SelectTreeRoot(size_t index)
+{
+    if (!pipe) return ERROR_BROKEN_PIPE;
+    if (index >= treeRoots.size()) return ERROR_INVALID_PARAMETER;
+    if (index == activeTreeRoot) return ERROR_SUCCESS;
+    RequestHeader header{};
+    header.operation = Operation::SelectCopyTreeRoot;
+    header.copySize = index;
+    const ULONGLONG deadline = GetTickCount64() + timeoutMs;
+    DWORD status = ERROR_GEN_FAILURE;
+    DWORD error = TransferRequest(pipe, &header, sizeof(header), true, deadline);
+    if (!error) error = TransferRequest(pipe, &status, sizeof(status), false, deadline);
+    if (error || status)
+    {
+        Close();
+        return error ? error : status;
+    }
+    if (activeTreeRoot != SIZE_MAX)
+        std::swap(scope, treeRoots[activeTreeRoot]);
+    std::swap(scope, treeRoots[index]);
+    activeTreeRoot = index;
+    return ERROR_SUCCESS;
 }
 
 // Request only a validated relative directory and captured identity inside the
@@ -6839,7 +7114,7 @@ DWORD TransferJobSession::ListTreeSource(std::wstring_view relative, const MoveF
 // Request a target-parent identity only when both paths match the live job's
 // approved relative mapping. The broker traverses from its pinned tree root.
 DWORD TransferJobSession::CaptureTreeTarget(const std::wstring& sourcePath, const std::wstring& targetPath,
-                                           ListedTransferTarget& target, bool& matches)
+                                           ListedTransferTarget& target, bool& matches, bool directory)
 {
     target = {};
     matches = false;
@@ -6875,8 +7150,13 @@ DWORD TransferJobSession::CaptureTreeTarget(const std::wstring& sourcePath, cons
     matches = true;
     // A once-approved matching tree must never relaunch after its pipe dies.
     if (!pipe) return ERROR_BROKEN_PIPE;
-    const std::wstring relative = targetParent == scope.targetPath ? std::wstring{} :
-                                  targetParent.substr(scope.targetPath.size() + 1);
+    std::wstring relative = targetParent == scope.targetPath ? std::wstring{} :
+                            targetParent.substr(scope.targetPath.size() + 1);
+    if (directory)
+    {
+        if (!relative.empty()) relative += L'\\';
+        relative += targetLeaf;
+    }
     if (!relative.empty() && !UacDirectoryLeaf::IsRelativeDirectoryPath(relative)) return ERROR_INVALID_NAME;
     RequestHeader header{};
     header.operation = Operation::CaptureCopyTreeTarget;
@@ -6899,6 +7179,13 @@ DWORD TransferJobSession::CaptureTreeTarget(const std::wstring& sourcePath, cons
     target.directory = std::move(targetDirectory);
     target.volume = volume;
     target.relative = targetParent.substr(volumeLength);
+    if (directory)
+    {
+        if (target.directory.back() != L'\\') target.directory += L'\\';
+        target.directory += targetLeaf;
+        if (!target.relative.empty()) target.relative += L'\\';
+        target.relative += targetLeaf;
+    }
     target.identity = reply.identity;
     return ERROR_SUCCESS;
 }
@@ -7005,9 +7292,10 @@ bool PreparedTransfer::IsInJob(const TransferJobSession& job) const
 
 ThinCopySession::~ThinCopySession() { Close(); }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
 void ThinCopySession::ClearMarker()
 {
+#ifdef SAM_UAC_THIN_COPY_TEST
     if (markerWindow && IsWindow(markerWindow) &&
         GetPropW(markerWindow, L"SamUacThinTestOwner") == reinterpret_cast<HANDLE>(this) &&
         GetPropW(markerWindow, L"SamUacThinTestBrokerPid") == reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(markerPid)))
@@ -7017,17 +7305,18 @@ void ThinCopySession::ClearMarker()
     }
     markerWindow = nullptr;
     markerPid = 0;
+#endif
 }
 #endif
 
 void ThinCopySession::CloseLocked()
 {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     ClearMarker();
 #endif
     if (shared)
         shared = nullptr; // Borrowed; its owner controls the original job.
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     if (planned && planned->IsOpen())
         planned->Close();
 #endif
@@ -7043,14 +7332,14 @@ void ThinCopySession::Close()
 bool ThinCopySession::IsOpen() const
 {
     std::lock_guard<std::mutex> guard(gate);
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     if (planned)
         return planned->OpeningGeneration() == plannedGeneration && plannedGeneration != 0;
 #endif
     return shared ? shared->IsOpen() : owned.IsOpen();
 }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
 DWORD ThinCopySession::CheckTransport() const
 {
     std::lock_guard<std::mutex> guard(gate);
@@ -7077,7 +7366,7 @@ DWORD ThinCopySession::CheckTransport() const
 bool ThinCopySession::Matches(const PreparedTransfer& prepared) const
 {
     std::lock_guard<std::mutex> guard(gate);
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     if (planned)
         return plannedGeneration != 0 && planned->OpeningGeneration() == plannedGeneration && prepared.IsInJob(*planned);
 #endif
@@ -7094,7 +7383,7 @@ bool ThinCopySession::Attach(TransferJobSession& existing, const PreparedTransfe
     return false;
 }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
 bool ThinCopySession::TakePlanned(std::unique_ptr<TransferJobSession>& existing, const PreparedTransfer& prepared)
 {
     std::lock_guard<std::mutex> guard(gate);
@@ -7131,7 +7420,7 @@ DWORD ThinCopySession::ReleaseTarget(const PreparedTransfer& prepared, const Mov
     return result.error;
 }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
 #if defined(SAM_UAC_CLIENT_PIPE_HARNESS) && defined(SAM_UAC_THIN_HANDOFF_TEST_CAP)
 static ThinHandoffBudget thinHandoffBudget(SAM_UAC_THIN_HANDOFF_TEST_CAP);
 #else
@@ -7148,7 +7437,7 @@ ThinOpenResult ThinCopySession::Open(HWND owner, const PreparedTransfer& prepare
     std::lock_guard<std::mutex> guard(gate);
     ThinOpenResult output;
     if (prepared.source.operation != Operation::Copy || prepared.HasDeferredTarget()
-#if defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)
+#if (defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_REOPEN_PROTOTYPE)) || defined(SAM_UAC_NATIVE_TREE_COPY)
         || (copyAttrs && kind != ThinOpenKind::TargetCreate && kind != ThinOpenKind::TargetOverwrite)
 #else
         || copyAttrs
@@ -7198,7 +7487,7 @@ ThinOpenResult ThinCopySession::Open(HWND owner, const PreparedTransfer& prepare
         output.error = ERROR_INVALID_HANDLE;
         return output;
     }
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     // Reserve before a request can duplicate a handle into this process. A
     // lost reply consumes one slot until exit; control requests cannot create
     // host handles and must remain available to release/clean up targets.
@@ -7211,7 +7500,15 @@ ThinOpenResult ThinCopySession::Open(HWND owner, const PreparedTransfer& prepare
     }
 #endif
     auto* job = shared ? shared : &owned;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#ifdef SAM_UAC_NATIVE_TREE_COPY
+    if (!planned)
+    {
+        output.error = ERROR_ACCESS_DENIED;
+        return output;
+    }
+    (void)owner;
+#endif
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     if (planned)
     {
         if (!plannedGeneration || planned->OpeningGeneration() != plannedGeneration)
@@ -7263,12 +7560,12 @@ ThinOpenResult ThinCopySession::Open(HWND owner, const PreparedTransfer& prepare
             !install.OpenImage(appImage))
         {
             output.error = ERROR_ACCESS_DENIED;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             output.preProbeFailure = preProbeEligible;
 #endif
             return output;
         }
-#ifndef SAM_UAC_THIN_COPY_TEST
+#if !defined(SAM_UAC_THIN_COPY_TEST) && !defined(SAM_UAC_NATIVE_TREE_COPY)
     // Preserve the established non-experimental exception boundary.
     try
     {
@@ -7290,8 +7587,8 @@ ThinOpenResult ThinCopySession::Open(HWND owner, const PreparedTransfer& prepare
         }
         ThinWireOptions options{};
         options.flags = overlapped ? 1u : 0u;
-#ifdef SAM_UAC_THIN_COPY_TEST
-#ifdef SAM_UAC_THIN_REOPEN_PROTOTYPE
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
+#if defined(SAM_UAC_THIN_REOPEN_PROTOTYPE) || defined(SAM_UAC_NATIVE_TREE_COPY)
         options.flags |= 28u; // fail-closed cleanup and identity-anchored fresh reopen
         if (kind == ThinOpenKind::TargetReopenWrite) options.flags |= 32u;
         if (copyAttrs) options.flags |= 64u;
@@ -7303,7 +7600,7 @@ ThinOpenResult ThinCopySession::Open(HWND owner, const PreparedTransfer& prepare
         std::vector<Handle> pinnedSourceParents;
         if (kind != ThinOpenKind::Source && kind != ThinOpenKind::Discard && kind != ThinOpenKind::Release)
         {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             SetLastError(ERROR_SUCCESS);
             pinnedRoot = OpenThinSourceRoot(prepared.source.volume, prepared.source.relative);
             const DWORD rootError = pinnedRoot ? ERROR_SUCCESS : GetLastError();
@@ -7316,12 +7613,12 @@ ThinOpenResult ThinCopySession::Open(HWND owner, const PreparedTransfer& prepare
             HANDLE pinnedParent = nullptr;
             const DWORD pinError = pinnedRoot ? PinPagedDirectory(pinnedRoot.get(), prepared.source.relative,
                 &parentId, pinnedSourceParents, pinnedParent) :
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                 (rootError == ERROR_ACCESS_DENIED ? rootError : ERROR_NOT_SUPPORTED);
 #else
                 ERROR_NOT_SUPPORTED;
 #endif
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             // Only an access denial permits asking this authenticated broker
             // to use its own identity-bound pin. All other errors are final.
             const DWORD parentError = SelectThinSourceParent(pinError, pinnedParent, options);
@@ -7331,7 +7628,7 @@ ThinOpenResult ThinCopySession::Open(HWND owner, const PreparedTransfer& prepare
             if (parentError)
             {
                 output.error = parentError;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                 output.preProbeFailure = preProbeEligible;
 #endif
                 return output;
@@ -7348,6 +7645,10 @@ ThinOpenResult ThinCopySession::Open(HWND owner, const PreparedTransfer& prepare
         Result result{};
         if (!job->IsOpen())
         {
+#ifdef SAM_UAC_NATIVE_TREE_COPY
+            output.error = ERROR_BROKEN_PIPE;
+            return output;
+#else
             job->scope = prepared.JobScope(true);
 #ifdef SAM_UAC_THIN_COPY_TEST
             DWORD authenticatedPid = 0;
@@ -7355,11 +7656,11 @@ ThinOpenResult ThinCopySession::Open(HWND owner, const PreparedTransfer& prepare
             const int launched = RunProbe(install, false, false, owner, &header, &payload, nullptr, &result,
                 nullptr, cancel, nullptr, nullptr, nullptr, nullptr, nullptr, &job->pipe,
                 nullptr, nullptr, nullptr, nullptr, nullptr, &options, &reply
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                 , &authenticatedPid, &transportEntered
 #endif
                 );
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             if (transportEntered)
                 preProbeEligible = false;
             else if (preProbeEligible && launched != Ok && launched != Cancelled &&
@@ -7383,11 +7684,12 @@ ThinOpenResult ThinCopySession::Open(HWND owner, const PreparedTransfer& prepare
 #endif
             output.declined = launched == Cancelled && result.error == ERROR_CANCELLED &&
                               (!cancel || WaitForSingleObject(cancel, 0) != WAIT_OBJECT_0);
+#endif
         }
         else
         {
             const ULONGLONG deadline = GetTickCount64() + timeoutMs;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             transportEntered = true;
 #endif
             DWORD error = SendOperationRequest(job->pipe, header, payload, &options, sizeof(options), nullptr,
@@ -7402,7 +7704,7 @@ ThinOpenResult ThinCopySession::Open(HWND owner, const PreparedTransfer& prepare
                 // SendOperationRequest marks the result unknown before the
                 // final frame can cause a duplicate or create a target.
                 job->Close();
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
                 ClearMarker();
 #endif
             }
@@ -7411,7 +7713,7 @@ ThinOpenResult ThinCopySession::Open(HWND owner, const PreparedTransfer& prepare
         }
         output.error = result.error;
         output.unknown = result.unknown;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         if (output.unknown && !output.error)
             output.error = ERROR_PARTIAL_COPY;
         // Failure replies must not claim a transferred handle. Its numeric
@@ -7426,13 +7728,13 @@ ThinOpenResult ThinCopySession::Open(HWND owner, const PreparedTransfer& prepare
 #endif
         if (result.error)
             return output;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         if (output.unknown)
             return output;
 #endif
         if (kind == ThinOpenKind::Discard || kind == ThinOpenKind::Release)
         {
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             // The experimental broker sends an empty reply for these control
             // operations. Unexpected identity data cannot confirm cleanup.
             const FILE_ID_128 emptyId{};
@@ -7449,7 +7751,7 @@ ThinOpenResult ThinCopySession::Open(HWND owner, const PreparedTransfer& prepare
             output.error = ERROR_INVALID_HANDLE;
             output.unknown = true;
             job->Close();
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             ClearMarker();
 #endif
             return output;
@@ -7490,7 +7792,7 @@ ThinOpenResult ThinCopySession::Open(HWND owner, const PreparedTransfer& prepare
     catch (const std::bad_alloc&)
     {
         output.error = ERROR_NOT_ENOUGH_MEMORY;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         if (transportEntered)
         {
             // An exception after entering transport cannot prove that the
@@ -7549,6 +7851,8 @@ Result PreparedTransfer::Execute(HWND owner, HANDLE cancel, TransferJobSession* 
     }
     if (job)
     {
+        if (job->IsTreeBatch())
+            return {ERROR_ACCESS_DENIED, false};
         job->Close();
         job->scope = JobScope(true);
     }

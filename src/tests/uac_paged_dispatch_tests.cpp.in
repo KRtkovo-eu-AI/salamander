@@ -1,16 +1,129 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Verify two selected F5 roots through one dispatcher connection. | Check mapped scope, root state, and native file handles in isolated fixtures. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-11-14 | Share scoped Find authorization. | Reuse approved reads without widening content rights. | #731 | GPT-6 |
 // | 2026-11-12 | Interleave Find content with identity pages. | Verify the allowed scope and pipe termination on an interrupted read. | #731 | GPT-6.1 Terra |
 // | 2026-11-12 | Exercise scoped identity pages through the real dispatcher. | Check paging, identity and scope without a UAC or UI claim. | #731 | GPT-6 (Codex) |
 @@JOB_FIXTURE@@
 #include <set>
 
+static void CheckSelectedCopyTreeBatch(const Directory& fixture)
+{
+    Directory source, target, first, second, sibling, merge;
+    constexpr wchar_t one[] = L"first-\u6771";
+    constexpr wchar_t two[] = L"second-\u65e5";
+    constexpr wchar_t other[] = L"unselected";
+    constexpr wchar_t leaf[] = L"data-\u0161.txt";
+    if (!source.Open(fixture.File(L"batch-source").c_str()) || !target.Open(fixture.File(L"batch-target").c_str()) ||
+        !first.Open(source.File(one).c_str()) || !second.Open(source.File(two).c_str()) ||
+        !sibling.Open(source.File(other).c_str()) || !merge.Open(target.File(two).c_str()) ||
+        !WriteByte(first.File(leaf), 0x31) || !WriteByte(second.File(leaf), 0x32))
+    {
+        Check(false, "prepare two selected trees and a separate sibling");
+        return;
+    }
+    const auto member = [&](const Directory& from, std::wstring_view name, const Directory& to, Operation op) {
+        const auto targetLeaf = op == Operation::MergeCopyTree ? std::wstring_view(UacListing::marker) : name;
+        RequestHeader header{source.identity.file.VolumeSerialNumber, source.identity.file.FileId, from.identity.file.FileId,
+            op, static_cast<DWORD>(source.relative.size()), static_cast<DWORD>(name.size()), 0,
+            to.identity.file.VolumeSerialNumber, to.identity.file.FileId, static_cast<DWORD>(to.relative.size()),
+            static_cast<DWORD>(targetLeaf.size()), 0};
+        std::wstring wire(sizeof(header) / sizeof(wchar_t), L'\0');
+        std::memcpy(wire.data(), &header, sizeof(header));
+        wire += source.identity.volume + source.relative;
+        wire.append(name);
+        wire += to.identity.volume + to.relative;
+        wire.append(targetLeaf);
+        return wire;
+    };
+    const auto plan = member(first, one, target, Operation::PlanCopyTree);
+    const auto existing = member(second, two, merge, Operation::MergeCopyTree);
+    DWORD result = ERROR_GEN_FAILURE;
+    const auto begin = [&](JobPipe& job) {
+        return job.Open() && job.TreeBatchCommand(Operation::BeginCopyTreeBatch, plan + existing, 0, result) && !result;
+    };
+    const auto select = [&](JobPipe& job, size_t index) {
+        return job.TreeBatchCommand(Operation::SelectCopyTreeRoot, {}, index, result) && !result;
+    };
+    JobPipe job;
+    const bool ready = begin(job) && IsAbsent(target.File(one)) && select(job, 0);
+    Check(ready, "approve two mapped roots in one job without creating files");
+    if (!ready) return;
+    ListingReply listing{};
+    std::vector<Uac::TreeCopySourceEntry> rows;
+    Check(job.ListTreeSource(first, {}, first.identity.file, listing, rows) &&
+          !listing.error && rows.size() == 1, "read the first approved root");
+    Check(job.Request(Operation::CopyDirectoryEntry, source, one, result, &target,
+                      nullptr, nullptr, false, nullptr, nullptr, 0) && !result,
+          "create exactly the first root under the approved destination");
+    Directory into;
+    if (!into.Open(target.File(one).c_str(), false))
+    {
+        Check(false, "open the newly created target root for verification");
+        return;
+    }
+    const auto copyWithHandles = [&](const Directory& src, const Directory& dst, BYTE expected) {
+        auto witness = Adopt(CreateFileW(src.File(leaf).c_str(), FILE_READ_ATTRIBUTES,
+            FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+        FILE_ID_INFO sourceId{};
+        if (!witness || !GetFileInformationByHandleEx(witness.get(), FileIdInfo, &sourceId, sizeof(sourceId)))
+            return false;
+        witness.reset();
+        ThinWireReply reply{};
+        if (!job.Thin(src, leaf, sourceId, dst, leaf, Operation::ThinOpenSource,
+                      nullptr, false, result, reply, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, 28u) || result || !reply.value)
+            return false;
+        auto input = Adopt(reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(reply.value)));
+        if (!job.Thin(src, leaf, sourceId, dst, leaf, Operation::ThinTargetCreate,
+                      nullptr, false, result, reply, input.get(), INVALID_HANDLE_VALUE, 28u) || result || !reply.value)
+            return false;
+        auto output = Adopt(reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(reply.value)));
+        const auto targetId = reply.target;
+        BYTE byte = 0;
+        DWORD count = 0;
+        if (!ReadFile(input.get(), &byte, 1, &count, nullptr) || count != 1 || byte != expected ||
+            !WriteFile(output.get(), &byte, 1, &count, nullptr) || count != 1)
+            return false;
+        output.reset();
+        if (!job.Thin(src, leaf, sourceId, dst, leaf, Operation::ThinTargetRetry,
+                      &targetId, false, result, reply, input.get(), INVALID_HANDLE_VALUE, 28u) || result || !reply.value ||
+            std::memcmp(&reply.target.FileId, &targetId.FileId, sizeof(targetId.FileId)))
+            return false;
+        output = Adopt(reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(reply.value)));
+        output.reset();
+        return job.Thin(src, leaf, sourceId, dst, leaf, Operation::ThinTargetRelease,
+                        &targetId, false, result, reply, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, 28u) &&
+               !result && HasByte(dst.File(leaf), expected);
+    };
+    Check(copyWithHandles(first, into, 0x31), "copy bytes on the caller's file handles in the first root");
+    Check(select(job, 1) && copyWithHandles(second, merge, 0x32),
+          "copy through the same job after selecting the existing merge root");
+    Uac::TreeTargetReply captured{};
+    Check(select(job, 0) && job.CaptureTreeTarget(into, {}, captured) && !captured.error &&
+          !std::memcmp(captured.identity.id, into.identity.file.FileId.Identifier, sizeof(captured.identity.id)),
+          "reselecting retains the identity of the previously created root");
+    Check(!job.Request(Operation::CopyDirectoryEntry, source, other, result, &target,
+                       nullptr, nullptr, false, nullptr, nullptr, 0) &&
+          job.Finish() == ERROR_ACCESS_DENIED && IsAbsent(target.File(other)),
+          "refuse creation for an unselected sibling on the same connection");
+
+    JobPipe duplicate;
+    Check(duplicate.Open() && !duplicate.TreeBatchCommand(Operation::BeginCopyTreeBatch, plan + plan, 0, result) &&
+          duplicate.Finish() == ERROR_ACCESS_DENIED, "reject a manifest containing the same source identity twice");
+    JobPipe outside;
+    Check(begin(outside) && !select(outside, 2) && outside.Finish() == ERROR_ACCESS_DENIED,
+          "reject selecting a root outside the approved manifest");
+    JobPipe cancelled;
+    Check(begin(cancelled) && select(cancelled, 1) && cancelled.CancelIdle() == ERROR_SUCCESS,
+          "cancel the selected batch and release its authenticated job");
+}
+
 int wmain()
 {
     Directory root;
     if (!root.Open(L"paged-root")) return 2;
+    CheckSelectedCopyTreeBatch(root);
     const auto targetPath = root.File(L"paged-\u6771");
     if (!CreateDirectoryW(targetPath.c_str(), nullptr)) return 3;
     auto target = Adopt(CreateFileW(targetPath.c_str(), FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | SYNCHRONIZE,

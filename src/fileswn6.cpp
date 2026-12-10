@@ -6,6 +6,7 @@
 // | 2026-12-02 | Return whether DropCopyMove started, was cancelled, or failed. | Explicit path copy and move can report a result before the worker finishes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-08 | Stop execution and editing of entries from a listing-only archive. | Require a future authorized extraction path. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Select the planned root before F5 directory enumeration. | Carry the existing authenticated batch into the original recursive planner. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reuse the confirmed tree scope throughout F5 planning. | Keep protected source and target entries within one authenticated job. | | GPT-6 (Codex) |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Keep size scan cancellation available during broker progress. | Preserve normal wait-window behavior for large protected trees. | #731 | GPT-6 |
@@ -2501,14 +2502,24 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
     //---
     if (copyTreeEntry && firstLevelDir)
     {
-#if defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_PLANNED_PROTOTYPE)
-        try { script->CopySource.emplace(); }
-        catch (const std::bad_alloc&) { TRACE_E(LOW_MEMORY); return FALSE; }
-#else
-        script->CopySource.emplace();
-#endif
-        script->CopySource->Root = SalPathRemoveExtendedPrefixW(SalMultiByteToWidePath(sourcePath, CP_UTF8).c_str());
-        script->CopySource->Destination = SalPathRemoveExtendedPrefixW(SalMultiByteToWidePath(targetPath, CP_UTF8).c_str());
+        try
+        {
+            if (!script->CopySource || script->CopySource->BatchRoots.empty())
+                script->CopySource.emplace();
+            const DWORD status = script->CopySource->SelectRoot(
+                SalPathRemoveExtendedPrefixW(SalMultiByteToWidePath(sourcePath, CP_UTF8).c_str()),
+                SalPathRemoveExtendedPrefixW(SalMultiByteToWidePath(targetPath, CP_UTF8).c_str()));
+            if (status)
+            {
+                SalMessageBox(HWindow, GetErrorText(status), LoadStr(IDS_ERRORCOPY), MB_OK | MB_ICONEXCLAMATION);
+                return FALSE;
+            }
+        }
+        catch (const std::bad_alloc&)
+        {
+            TRACE_E(LOW_MEMORY);
+            return FALSE;
+        }
     }
     const auto copySourcePath = copyTreeEntry ? SalMultiByteToWidePath(sourcePath, CP_UTF8) : std::wstring{};
     const auto copySourceKey = copyTreeEntry ? SalPathAddExtendedPrefixIfNeededW(copySourcePath) : std::wstring{};

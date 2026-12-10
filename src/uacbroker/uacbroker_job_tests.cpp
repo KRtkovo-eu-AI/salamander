@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Send selected-tree frames through the job fixture. | Exercise real scoped pipes without launching a helper or prompting for UAC. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-11-15 | Capture a hard-linked file from a protected listing. | Prepare same-volume F6 without granting mutation through the listing. | #731 | GPT-6 |
 // | 2026-11-15 | Restrict nonrecursive Find consent. | Keep the broker inside the user-requested search depth. | #731 | GPT-6 |
 // | 2026-11-15 | Share approved size and Find read scopes. | Reuse one consent while preserving selected object identities. | #731 | GPT-6 |
@@ -702,6 +703,19 @@ public:
     }
 
 
+
+    bool TreeBatchCommand(Operation operation, std::wstring manifest, size_t index, DWORD& status)
+    {
+        RequestHeader header{};
+        header.operation = operation;
+        header.sourceLength = static_cast<DWORD>(manifest.size());
+        header.copySize = index;
+        const auto deadline = GetTickCount64() + timeoutMs;
+        return !TransferRequest(server.get(), &header, sizeof(header), true, deadline) &&
+               (manifest.empty() || !TransferRequest(server.get(), manifest.data(),
+                    static_cast<DWORD>(manifest.size() * sizeof(wchar_t)), true, deadline)) &&
+               !TransferRequest(server.get(), &status, sizeof(status), false, deadline);
+    }
 
     bool TreeOverwrite(const Directory& source, const Directory& target, std::wstring_view leaf,
                        DWORD& status, Uac::OverwriteProbeReply& reply,

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Check selected-root and native-open routing. | Exercise production entry points around the dispatcher test. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Check target-only tree-job planning. | Keep an accessible source on the normal enumeration path. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-11-12 | Keep deferred-target contracts with the laboratory worker. | Ensure unsupported parent chains retain the original authorized route. | #731 | GPT-6 |
 # | 2026-11-12 | Update scoped worker copy contracts. | Check current cancellation, identity and admission boundaries without global token counts. | #731 | GPT-6 |
@@ -151,7 +152,7 @@ class WorkerCopyPathContracts(unittest.TestCase):
 
     def test_recursive_merge_freezes_the_root_before_the_confirmation(self):
         worker = text("worker.cpp")
-        create = section(worker, 'if (verifiedMerge || (attr2 != INVALID_FILE_ATTRIBUTES && (attr2 & FILE_ATTRIBUTE_DIRECTORY)))',
+        create = section(worker, 'if (verifiedMerge || verifiedMergeChild || (attr2 != INVALID_FILE_ATTRIBUTES && (attr2 & FILE_ATTRIBUTE_DIRECTORY)))',
                          'alreadyExisted = TRUE;')
         self.assertIn("if (!verifiedMerge)", create)
         self.assertLess(create.index("PrepareWorkerTreeMerge(op, dlgData)"), create.index("WM_USER_DIALOG, 7"))
@@ -363,6 +364,25 @@ class WorkerCopyPathContracts(unittest.TestCase):
         self.assertLess(planner.index("search = findSource();"), planner.index("choice = readProtected(true);"))
         self.assertIn("copyListError == ERROR_ACCESS_DENIED", planner)
         self.assertIn("if (copyListing && createDirIndex >= 0)", planner)
+
+    def test_confirmed_selection_retains_the_batch_through_native_execution(self):
+        controller = text("fileswn8.cpp")
+        self.assertIn("count > 1 && files == 0", controller)
+        self.assertIn("copyTreeBatch = std::move(preview.checkedBatch);", controller)
+        self.assertIn("plan.Session->StartTreeBatch(operationOwner, copyTreeBatch.requests)", controller)
+
+        planner = text("fileswn6.cpp")
+        self.assertIn("script->CopySource->SelectRoot(", planner)
+        worker = text("worker.cpp")
+        self.assertIn("script->CopySource->SelectRoot(", worker)
+        prepare = section(worker, "bool CThinCopyWorker::EnsurePrepared()", "HANDLE CThinCopyWorker::Open(")
+        self.assertIn("script.CopySource->Session->CaptureTreeTarget(", prepare)
+        self.assertIn("treeTarget ? &*treeTarget : nullptr", prepare)
+        opens = section(worker, "HANDLE CThinCopyWorker::Open(", "HANDLE CThinCopyWorker::CancelReceivedHandle(")
+        self.assertLess(opens.index("TakePlanned("), opens.index("session->Open("))
+        scoped = section(opens, "#ifdef SAM_UAC_NATIVE_TREE_COPY", "auto& sessions")
+        self.assertIn("ERROR_BROKEN_PIPE", scoped)
+        self.assertIn("return INVALID_HANDLE_VALUE;", scoped)
 
     def test_cancelled_elevation_stops_the_batch(self):
         transfer = section(text("worker.cpp"), "static bool ExecuteWorkerTransfer(", "static bool TryTransferWithBroker(")

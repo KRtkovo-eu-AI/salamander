@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Update the extraction for native tree plan custody. | Check allocation handling while reusing an existing batch. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-11-13 | Test planned thin-session custody. | Preserve generation, ownership and fail-closed item cleanup. | #731 | GPT-6 |
 """Exercise selected actual custody branches with real Windows pipe handles."""
 import argparse
@@ -25,14 +26,19 @@ def main():
     planner = read('src/fileswn6.cpp')
     if 'ThinAnchor = std::make_shared<ThinCopyPlanAnchor>();' not in header:
         raise RuntimeError('Plan anchor must be constructed before publishing the plan')
-    construction = planner.index('try { script->CopySource.emplace(); }')
-    if 'catch (const std::bad_alloc&) { TRACE_E(LOW_MEMORY); return FALSE; }' not in planner[construction:construction + 180]:
+    start = planner.index('    if (copyTreeEntry && firstLevelDir)')
+    end = planner.index('    const auto copySourcePath', start)
+    planning = planner[start:end]
+    construction = planning.index('script->CopySource.emplace();')
+    catch = planning.index('catch (const std::bad_alloc&)')
+    if ('try' not in planning[:construction] or catch <= construction or
+            'return FALSE;' not in planning[catch:]):
         raise RuntimeError('Plan anchor allocation must fail before dispatch')
     start = worker.index('    ~CThinCopyWorker()')
     end = worker.index('    bool Configure(', start)
     item = worker[start:end]
     op = worker.index('HANDLE CThinCopyWorker::Open(')
-    start = worker.index('#ifdef SAM_UAC_THIN_PLANNED_PROTOTYPE', op)
+    start = worker.index('#if defined(SAM_UAC_THIN_PLANNED_PROTOTYPE)', op)
     end = worker.index('#endif', start) + len('#endif')
     adoption = worker[start:end]
     start = broker.index('bool ThinCopySession::TakePlanned(')
@@ -48,7 +54,7 @@ def main():
     if not compiler:
         raise RuntimeError('MSVC cl.exe unavailable')
     flags = ('/MTd', '/Od', '/D_DEBUG') if config == 'Debug' else ('/MT', '/O2', '/DNDEBUG')
-    with tempfile.TemporaryDirectory(prefix='uac-thin-custody-', dir=ROOT.parent / 'builds') as temp:
+    with tempfile.TemporaryDirectory(prefix='uac-thin-custody-') as temp:
         source = Path(temp) / 'test.cpp'
         source.write_text(code, encoding='utf-8')
         executable = Path(temp) / 'test.exe'
