@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Check target-only tree-job planning. | Keep an accessible source on the normal enumeration path. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-11-12 | Keep deferred-target contracts with the laboratory worker. | Ensure unsupported parent chains retain the original authorized route. | #731 | GPT-6 |
 # | 2026-11-12 | Update scoped worker copy contracts. | Check current cancellation, identity and admission boundaries without global token counts. | #731 | GPT-6 |
 # | 2026-11-11 | Check typed ignored-stream overwrite routing. | Keep F5 policy distinct from ordinary copy and F6. | #731 | GPT-6.1 Terra |
@@ -332,7 +333,7 @@ class WorkerCopyPathContracts(unittest.TestCase):
         self.assertIn("script.ListedTreeMergeTarget", planning)
         self.assertIn("plan.Destination, rootSource", planning)
         source = text("fileswn6.cpp")
-        self.assertIn("needsTargetJob || reviewedCopySource", source)
+        self.assertIn("needsTargetJob ? readProtected(reviewedCopySource) : IDOK", source)
         host = text("fileswn8.cpp")
         self.assertIn("treeSource = copyTree ? SalPathRemoveExtendedPrefixW(GetItemFullPathW(*f).c_str())", host)
         self.assertIn("ProtectedListing->PrepareTransferSource(treeSource, f->Attr,", host)
@@ -348,6 +349,20 @@ class WorkerCopyPathContracts(unittest.TestCase):
         self.assertIn("SalPathAddExtendedPrefixW(treeSource.c_str()) : treeSource", host)
         self.assertIn("status == ERROR_FILE_NOT_FOUND", host)
         self.assertIn("opening.MatchesTargetDirectory", planning)
+
+    def test_target_only_tree_job_retains_local_source_enumeration(self):
+        source = text("fileswn6.cpp")
+        prepare = section(source, "static int ReadProtectedCopyDirectory(", "BOOL CFilesWindow::BuildScriptDir(")
+        self.assertLess(prepare.index("plan.Session = std::move(job);"), prepare.index("if (!listSource)"))
+        target_only = section(prepare, "if (!listSource)", "const auto relative")
+        self.assertIn("return IDOK;", target_only)
+        self.assertLess(prepare.index("if (!listSource)"), prepare.index("plan.Session->ListTreeSource("))
+        planner = section(source, "const bool needsTargetJob =", "if (search == INVALID_HANDLE_VALUE && !copyListing)")
+        self.assertLess(planner.index("readProtected(reviewedCopySource)"), planner.index("search = findSource();"))
+        self.assertIn("if (choice == IDOK && !copyListing)", planner)
+        self.assertLess(planner.index("search = findSource();"), planner.index("choice = readProtected(true);"))
+        self.assertIn("copyListError == ERROR_ACCESS_DENIED", planner)
+        self.assertIn("if (copyListing && createDirIndex >= 0)", planner)
 
     def test_cancelled_elevation_stops_the_batch(self):
         transfer = section(text("worker.cpp"), "static bool ExecuteWorkerTransfer(", "static bool TryTransferWithBroker(")

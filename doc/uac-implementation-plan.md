@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Record the F5 target-only planning change and remaining scope gaps. | Distinguish the existing single-tree work from the required batch and native worker integration. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record noninteractive compilation of the F5 host. | Keep compile evidence separate from runtime verification of the incomplete fix. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6 (Codex) |
 | 2026-12-10 | Record the F5 folder-copy issue and noninteractive checks. | Track the reproduced regression and distinguish partial checks from a completed fix. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6 (Codex) |
 | 2026-12-10 | Record protected directory F5 failures and work in progress. | Separate released behavior, controlled reproduction and pending verification. | | GPT-6 (Codex) |
@@ -686,6 +687,17 @@
 - **Částečné sestavení:** rozpracovaný broker Release x64 se neinteraktivně sestavil do `C:\Samandarin\builds\uac-f5-issue988-compile\salamander\Release_x64\uacbroker.exe`. Nebyl spuštěn ani nasazen; samotné sestavení brokeru není ověřením celé aplikace ani dokončení F5.
 - **Kompilace hosta:** cíl `ClCompile` pro všechny zdroje hosta prošel v Release x64 se samostatným výstupem `C:\Samandarin\builds\uac-f5-issue988-host-compile`. Neproběhlo linkování ani spuštění celého hosta a nejde o ověření kopie. Následná revize nepotvrdila samostatnou opravu volby více složek bez odpovídajícího rozsahu ve workeru a sdílené relaci; existující statický test zatím výslovně předepisuje omezení na jednu složku.
 - **Stav 10. prosince:** automatická bezpečnostní kontrola zablokovala část práce na ověření přepisu v elevované relaci pro možné kybernetické riziko. Změny zůstávají rozpracované a necommitované; mezibuild ani dílčí testy neprokazují finální opravu. Pozitivní test přepisu v běžném tokenu skončil chybou 1300 (chybějící privilegia).
+
+### Pokračování ve větvi 0.18
+
+- **Výchozí revize.** Při kontrole byl worktree čistý. Rozpracovaná implementace je v commitu `5ed9d0c6f` nad vývojovou větví `release/5.0-samandarin-0.18` (`032d2d87e`).
+- **Upravené plánování.** Pro potvrzený chráněný cíl se relace otevře před čtením obsahu zdroje, aby výpis probíhal s ověřeným kořenem. Dostupný zdroj dál vypisuje původní plánovač běžným tokenem. Přístup odepřený při běžném výpisu použije ověřený výpis ve stejné otevřené relaci. Položky se označí jako získané od brokeru pouze po skutečném brokerovém výpisu.
+- **Více vybraných složek.** Omezení na jednu složku dál odpovídá implementaci. `TransferElevationPreview` drží jednu dvojici a jeden stav cílového kořene. `BuildScriptDir` při vstupu do vrchní složky znovu vytváří `CopySourcePlan`. `TransferJobScope` a jeho piny ověřují jednu dvojici stromů. Dávka potřebuje před prvním souhlasem svázat přesné dvojice vybraných kořenů s jejich identitami, pak ve stejné autentizované relaci držet stav vytvoření nebo sloučení každého kořene. Požadavky na výpis, vytvoření složky a otevření souboru musí používat příslušnou dvojici a její stav. Regresní případy zahrnují dvě vybrané složky s různými stavy cíle, odmítnutí třetí nevybrané složky a odpojení během dávky.
+- **Původní kopírovací smyčky.** Překážkou zůstává dokončení napojení privilegovaných přístupů na `DoCopyFile`. Běžný build u odepřeného otevření stále používá i starší cestu `TryTransferWithBroker`, která provádí vlastní kopii v brokeru. Existující tenká cesta pro nativní smyčky je pod `SAM_UAC_THIN_COPY_TEST` a potřebuje napojení na tutéž schválenou stromovou relaci. Pro chráněný cíl musí toto napojení zachovat ověření identity, životnost handlů a původní rozhodnutí workeru při konfliktu, Retry, Skip a zrušení.
+- **Neinteraktivní kontroly.** Statický kontrakt workeru prošel 30/30. Test identity cíle prošel 538/538 v Debug i Release, včetně samostatné statické kontroly napojení. Release test stránkování a identity použil izolované soubory a testovací transport bez systémového UAC. Kontroly neprovádějí celé F5 do chráněného cíle.
+- **Sestavení.** MSBuild dokončil kompilaci i linkování hosta a brokeru v Release x64. Výstup je v `C:\Samandarin\builds\uac-f5-issue988-followup\salamander\Release_x64`. SHA-256 hosta je `301ABF886DDBCC1D78249CEB7C4881C64B2A6ABA9279D5EEE786983FC53B7FCD`, brokeru `C7345FFFD16DD66932F94EA3E043BBD318B9716604E56BE6584FD53B74085E30`. Binárky se nespouštěly ani nenasazovaly.
+- **Otevřené ověření.** Příčiny chyb 50 a 5 z vydání 0.17 zůstávají nepotvrzené. Chybí živé ověření F5 na nové revizi pro běžný i chráněný zdroj, chráněný cíl a více vybraných složek. Dříve zablokovaná zkouška přepisu v elevované relaci nebyla opakována.
+
 
 ## Potvrzení chráněného F3 — issue #900, 2. prosince 2026
 

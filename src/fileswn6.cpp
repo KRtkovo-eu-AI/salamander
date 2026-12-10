@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-10 | Reuse the local F5 source enumeration. | Open the scoped target job without listing an accessible source as administrator. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-08 | Repaint each completed disk directory size. | Publish existing per-directory results before scanning the next directory. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
 // | 2026-12-02 | Return whether DropCopyMove started, was cancelled, or failed. | Explicit path copy and move can report a result before the worker finishes. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-08 | Stop execution and editing of entries from a listing-only archive. | Require a future authorized extraction path. | | GPT-6.1 Sol (Codex) |
@@ -2191,7 +2192,7 @@ static int ConfirmProtectedSize(HWND owner, const std::wstring& path,
 
 // Feed verified protected entries back into the original operation planner rather than bypassing its decisions.
 static int ReadProtectedCopyDirectory(HWND owner, COperations& script, const std::wstring& path,
-                                       std::vector<Uac::TreeCopySourceEntry>& rows, DWORD& error)
+                                       std::vector<Uac::TreeCopySourceEntry>& rows, bool listSource, DWORD& error)
 {
     if (!error)
         error = ERROR_NOT_SUPPORTED;
@@ -2299,6 +2300,9 @@ static int ReadProtectedCopyDirectory(HWND owner, COperations& script, const std
         }
         plan.Session = std::move(job);
     }
+
+    if (!listSource)
+        return IDOK;
 
     const auto relative = path == plan.Root ? std::wstring_view{} :
         std::wstring_view(path).substr(plan.Root.size() + 1);
@@ -3017,39 +3021,56 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
     {
         WIN32_FIND_DATA f;
         WIN32_FIND_DATAW sizeRow;
-        strcpy(st, "\\*");
-        HANDLE search;
-        if (verifyListedAlias)
-            search = INVALID_HANDLE_VALUE; // only the existing protected session can verify this alias
-        else if (wideTraversal)
-        {
-            const auto path = SalMultiByteToWidePath(sourcePath, CP_UTF8);
-            const auto pattern = verifyDelete ? SalPathAddExtendedPrefixW(path.c_str()) : SalPathAddExtendedPrefixIfNeededW(path);
-            search = HANDLES_Q(FindFirstFileW(pattern.c_str(), &sizeRow));
-        }
-        else
-            search = HANDLES_Q(FindFirstFile(sourcePath, &f));
-        const DWORD listError = search == INVALID_HANDLE_VALUE ? GetLastError() : ERROR_SUCCESS;
-        *st = 0; // remove "\\*"
-        std::vector<Uac::TreeCopySourceEntry> copyRows;
-        bool copyListing = false;
-        DWORD copyListError = listError;
-        // A denied tree enumeration can use its prepared protected listing.
-        // Preserve the worker's normal skip and cancel decisions.
-        // Open the scoped tree job before planning entries when the confirmed
-        // protected target also requires the same authorization for descendants.
-        const bool needsTargetJob = firstLevelDir && script->ShieldedTransferTarget &&
-                                    script->CopySource && !script->CopySource->Session;
-        if (copyTreeEntry && !ErrListDirSkipAll && Uac::IsNativeCopyDirectory(sourceDirAttr) &&
-            (needsTargetJob || reviewedCopySource || (search == INVALID_HANDLE_VALUE && listError == ERROR_ACCESS_DENIED)))
-        {
-            if (search != INVALID_HANDLE_VALUE)
+        DWORD copyListError = ERROR_SUCCESS;
+        const auto findSource = [&]() {
+            strcpy(st, "\\*");
+            HANDLE found;
+            if (verifyListedAlias)
+                found = INVALID_HANDLE_VALUE; // only the existing protected session can verify this alias
+            else if (wideTraversal)
             {
-                HANDLES(FindClose(search));
-                search = INVALID_HANDLE_VALUE;
+                const auto path = SalMultiByteToWidePath(sourcePath, CP_UTF8);
+                const auto pattern = verifyDelete ? SalPathAddExtendedPrefixW(path.c_str()) : SalPathAddExtendedPrefixIfNeededW(path);
+                found = HANDLES_Q(FindFirstFileW(pattern.c_str(), &sizeRow));
             }
+            else
+                found = HANDLES_Q(FindFirstFile(sourcePath, &f));
+            copyListError = found == INVALID_HANDLE_VALUE ? GetLastError() : ERROR_SUCCESS;
+            *st = 0; // remove "\\*"
+            return found;
+        };
+
+        std::vector<Uac::TreeCopySourceEntry> copyRows;
+        const bool canReadProtectedCopy = copyTreeEntry && !ErrListDirSkipAll && Uac::IsNativeCopyDirectory(sourceDirAttr);
+        const bool needsTargetJob = canReadProtectedCopy && firstLevelDir && script->ShieldedTransferTarget &&
+                                    script->CopySource && !script->CopySource->Session;
+        const auto readProtected = [&](bool listSource) {
             const auto path = SalPathRemoveExtendedPrefixW(copySourcePath.c_str());
-            const int choice = ReadProtectedCopyDirectory(MainWindow->HWindow, *script, path, copyRows, copyListError);
+            return ReadProtectedCopyDirectory(MainWindow->HWindow, *script, path, copyRows,
+                                              listSource, copyListError);
+        };
+        // Open the target job before reading source rows so the selected root
+        // is pinned throughout enumeration, even when the host can read it.
+        int choice = needsTargetJob ? readProtected(reviewedCopySource) : IDOK;
+        bool copyListing = needsTargetJob && reviewedCopySource && choice == IDOK;
+        HANDLE search = INVALID_HANDLE_VALUE;
+        if (choice == IDOK && !copyListing)
+        {
+            search = findSource();
+            if (canReadProtectedCopy &&
+                (reviewedCopySource || (search == INVALID_HANDLE_VALUE && copyListError == ERROR_ACCESS_DENIED)))
+            {
+                if (search != INVALID_HANDLE_VALUE)
+                {
+                    HANDLES(FindClose(search));
+                    search = INVALID_HANDLE_VALUE;
+                }
+                choice = readProtected(true);
+                copyListing = choice == IDOK;
+            }
+        }
+        if (needsTargetJob || copyListing || choice != IDOK)
+        {
             if (choice == IDCANCEL)
             {
                 *sourceEnd = 0;
@@ -3074,7 +3095,6 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                     *targetEnd = 0;
                 return TRUE;
             }
-            copyListing = choice == IDOK;
             if (copyListing && createDirIndex >= 0)
                 script->At(createDirIndex).OpFlags |= OPFL_UAC_TRANSFER_LISTED;
         }
