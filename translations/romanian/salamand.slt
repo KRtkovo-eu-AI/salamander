@@ -4507,6 +4507,7 @@ SLGINCOMPLETE,""
 14715,1,"Accesul a fost refuzat. Creați această listă de fișiere ca administrator?"
 14716,1,"Identitatea unor foldere protejate nu poate fi verificată. Acestea nu au fost deschise; lista este incompletă. Primul folder:"
 14717,1,"Un folder protejat conține peste 4096 de elemente. Lista sa este incompletă."
+14718,1,"Acest element se află deja în Coșul de reciclare. Alegeți ștergerea definitivă pentru a-l elimina."
 14719,1,"Branch View - %I64u fișiere; rezultatul poate fi incomplet"
 
 [STRINGTABLE 199]

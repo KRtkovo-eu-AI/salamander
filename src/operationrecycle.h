@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Recognize paths already in the volume Recycle Bin. | Refuse a second recycle operation before invoking the Shell. | | GPT-6.2 Sol |
 // | 2026-11-15 | Explain UAC integration boundaries. | Document scope, lifetime and native workflow decisions. | #731 | GPT-6 |
 // | 2026-11-11 | Identify an unchanged directory only for recycle diagnostics. | Explain a verified source denial without widening the Shell operation. | #731 | GPT-6.1 Terra |
 // | 2026-11-10 | Tell the Shell that recycle elevation is already requested. | Keep Windows UAC without asking twice for the same elevation. | #731 | GPT-6 (Codex) |
@@ -477,6 +478,25 @@ inline HRESULT OperationRecyclePath(const std::wstring& exactPath, std::wstring&
         start = end + 1;
     }
     return unc && count < 3 ? invalidName : S_OK;
+}
+
+// Match the exact Recycle Bin component at the root of the containing volume.
+inline bool OperationIsInRecycleBin(const std::wstring& shellPath)
+{
+    if (shellPath.find(L'$') == std::wstring::npos)
+        return false;
+
+    std::wstring volume(32768, L'\0');
+    if (!GetVolumePathNameW(shellPath.c_str(), volume.data(), static_cast<DWORD>(volume.size())) ||
+        GetDriveTypeW(volume.c_str()) != DRIVE_FIXED)
+        return false;
+
+    volume.resize(wcslen(volume.c_str()));
+    const std::wstring bin = volume + L"$Recycle.Bin";
+    if (shellPath.size() < bin.size() || (shellPath.size() > bin.size() && shellPath[bin.size()] != L'\\'))
+        return false;
+    const int binLength = static_cast<int>(bin.size());
+    return CompareStringOrdinal(shellPath.c_str(), binLength, bin.c_str(), binLength, TRUE) == CSTR_EQUAL;
 }
 
 // Resolve the volume through the same exact wide identity used by the operation.

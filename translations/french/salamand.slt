@@ -4507,6 +4507,7 @@ SLGINCOMPLETE,""
 14715,1,"Accès refusé. Créer cette liste de fichiers en tant qu’administrateur ?"
 14716,1,"L’identité de certains dossiers protégés ne peut pas être vérifiée. Ils ne sont pas ouverts ; la liste est incomplète. Premier dossier :"
 14717,1,"Un dossier protégé contient plus de 4096 éléments. Sa liste est incomplète."
+14718,1,"Cet élément se trouve déjà dans la Corbeille. Choisissez la suppression définitive pour le retirer."
 14719,1,"Branch View - %I64u fichiers ; résultat potentiellement incomplet"
 
 [STRINGTABLE 199]

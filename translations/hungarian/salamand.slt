@@ -4507,6 +4507,7 @@ SLGINCOMPLETE,""
 14715,1,"A hozzáférés megtagadva. Létrehozza ezt a fájllistát rendszergazdaként?"
 14716,1,"Néhány védett mappa azonossága nem ellenőrizhető. Nem lettek megnyitva; a lista hiányos. Első mappa:"
 14717,1,"Egy védett mappa több mint 4096 elemet tartalmaz. A listája hiányos."
+14718,1,"Ez az elem már a Lomtárban van. Az eltávolításához válassza a végleges törlést."
 14719,1,"Branch View - %I64u fájl; az eredmény hiányos lehet"
 
 [STRINGTABLE 199]

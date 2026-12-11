@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-11 | Cover batch planning from a live protected listing. | Preserve source revalidation for unsupported and unprepared deletes. | | GPT-6.2 Sol |
 # | 2026-12-10 | Check selected transfers against the protected destination identity. | Keep the capture and recheck when combining both controller paths. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Include the selected F5 batch in destination checks. | Require revalidation of the reviewed target before launching the batch. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Capture the protected target for folder copies too. | The listing identity is the destination parent, not only a file selection. | | Grok 4.7 |
@@ -32,7 +33,17 @@ def controller_contract():
     assert 'type == atDelete && permanent && Is(ptDisk) && ProtectedListing' in delete_source
     assert 'allowProtectedDelete && protectedDeleteSource()' in source
     assert 'if (!sourceAvailable(true) || !validateDiskTarget())' in controller
-    assert 'sourceAvailable(preparedDelete != nullptr || IsBranchView()) && validateDiskTarget()' in controller
+    recycle_gate = block(controller, 'if (recycleAll && Is(ptDisk) && !IsBranchView())')
+    assert 'OperationIsInRecycleBin(shellPath)' in recycle_gate
+    assert 'IDS_RECYCLE_ALREADY_IN_BIN' in recycle_gate
+    assert controller.index('IDS_RECYCLE_ALREADY_IN_BIN') < controller.index('if (!sourceAvailable(true)')
+    batch = controller[controller.index('const bool planListedDeleteBatch'):controller.index('std::unique_ptr<Uac::PreparedLeaf> preparedDelete')]
+    assert 'permanentDelete && count > 1 && protectedDeleteSource()' in batch
+    assert 'Uac::CanOfferElevation()' in batch
+    plan = block(controller, 'const auto canPlanProtectedDelete =')
+    assert 'preparedDelete != nullptr || (planListedDeleteBatch && protectedDeleteSource())' in plan
+    assert 'protectedDeleteSource() && !canPlanProtectedDelete() && CheckPath(TRUE)' in controller
+    assert 'sourceAvailable(canPlanProtectedDelete() || IsBranchView()) && validateDiskTarget()' in controller
     assert 'BOOL res2 = validateDiskTarget();' in controller
     assert 'if (!validateDiskTarget() ||\n                                !BuildScriptMain(' in controller
     assert 'else if (res2)\n                    {\n                        res2 = BuildScriptMain(' in controller

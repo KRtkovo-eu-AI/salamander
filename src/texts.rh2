@@ -1,3 +1,4 @@
+// | 2026-12-11 | Reserve the already recycled item message. | Keep the recycle diagnostic localizable. | | GPT-6.2 Sol |
 // | 2026-12-07 | Reserve the tab-group close confirmation string. | Ask before closing multiple tabs from a group. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Assign strings for group lock and project-root actions. | Localize the added group and tab commands. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Remove expand/collapse string IDs. | Groups no longer have an expanded view. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -3447,6 +3448,7 @@
 #define IDS_UAC_FILELIST_CREATE_CONFIRM              14715
 #define IDS_BRANCH_IDENTITY_UNAVAILABLE              14716
 #define IDS_BRANCH_LIST_LIMIT                        14717
+#define IDS_RECYCLE_ALREADY_IN_BIN                   14718
 #define IDS_BRANCH_MERGE_UNCERTAIN                   14719
 #define IDS_BRANCH_MERGE_UNCERTAIN_DETAIL            14720
 #define IDS_UAC_THIN_COPY_CONFIRM                    14721

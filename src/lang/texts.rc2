@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Explain why an item cannot be recycled twice. | Keep recycling and permanent deletion separate. | | GPT-6.2 Sol |
 // | 2026-12-07 | Add Welcome profile target labels and overwrite prompt. | Explain the selected profile destination and confirm replacement. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Add the tab-group close confirmation prompt. | Explain the bulk close and which tabs will stay open. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Add localized named-profile controls and messages. | Keep profile creation, deletion, startup choice and failures translatable. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
@@ -2569,6 +2570,7 @@ STRINGTABLE
  IDS_UAC_FIND_REFINE_IDENTITY_UNAVAILABLE, "Content and tags of this protected result cannot currently be read safely using its previously verified identity during refinement. This item was not verified."
  IDS_UAC_FILELIST_CREATE_CONFIRM, "Access was denied. Create this file list as an administrator?"
  IDS_BRANCH_IDENTITY_UNAVAILABLE, "Some protected folders could not be safely identified and were not opened. The listing is incomplete. First folder:"
+ IDS_RECYCLE_ALREADY_IN_BIN, "This item is already in the Recycle Bin. Choose permanent deletion to remove it."
  IDS_BRANCH_LIST_LIMIT, "A protected folder contains more than 4096 items. Its listing is incomplete."
  IDS_BRANCH_MERGE_UNCERTAIN, "Branch View - %I64u files; results may be incomplete"
  IDS_BRANCH_MERGE_UNCERTAIN_DETAIL, "A directory listing was interrupted and resumed. Files may have changed in the meantime, so the merged listing may be incomplete. Refresh to check."

@@ -4507,6 +4507,7 @@ SLGINCOMPLETE,""
 14715,1,"Acesso negado. Criar esta lista de arquivos como administrador?"
 14716,1,"Não foi possível identificar com segurança algumas pastas protegidas; elas não foram abertas. A listagem está incompleta. Primeira pasta:"
 14717,1,"Uma pasta protegida contém mais de 4096 itens. Sua listagem está incompleta."
+14718,1,"Este item já está na Reciclagem. Para o remover, escolha a eliminação permanente."
 14719,1,"Visualização em árvore - %I64u arquivos; os resultados podem estar incompletos"
 
 [STRINGTABLE 199]
