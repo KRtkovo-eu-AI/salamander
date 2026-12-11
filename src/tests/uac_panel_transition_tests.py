@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-11 | Check the protected panel's Shift+F3 route. | Forward the folder to the normal Windows Explorer process without a broker launch. | | GPT-6.2 Sol |
 # | 2026-11-15 | Test administrator listing denial text. | Differentiate actual denials, cancellation and broken sessions. | #731 | GPT-6 |
 # | 2026-11-11 | Exercise the protected panel transition controller. | Preserve old sessions on denial while committing only verified new listings. | #731 | GPT-6.1 Terra |
 """Compile the production panel transition with simulated filesystem and consent seams."""
@@ -15,6 +16,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--configuration', choices=('Debug', 'Release', 'Both'), default='Both')
     args = parser.parse_args()
+    folders = read('src/fileswn1.cpp')
+    open_active = block(folders, 'void CFilesWindow::OpenActiveFolder(')
+    open_denied = block(folders, 'static DWORD OpenDeniedFolderInExplorer(')
+    assert 'CheckPath(FALSE)' in open_active
+    assert 'pathError == ERROR_ACCESS_DENIED' in open_active
+    assert 'ProtectedListing->IsOpen()' in open_active and 'ProtectedListing->Contains(' in open_active
+    assert open_active.index('ERROR_USER_TERMINATED') < open_active.index('OpenDeniedFolderInExplorer(')
+    assert open_active.index('OpenDeniedFolderInExplorer(') < open_active.index('OpenFolderAndFocusItem(')
+    assert 'GetPluginFS()->OpenActiveFolder(' in open_active
+    assert 'GetSystemWindowsDirectoryW(' in open_denied and 'L"explorer.exe"' in open_denied
+    assert 'execute.lpParameters = arguments.c_str();' in open_denied
+    assert 'ShellExecuteExW(&execute)' in open_denied and 'execute.lpVerb' not in open_denied
+    assert "folder[end - 1] <= L' ' || folder[end - 1] == L'.'" in open_denied
     code = read('src/fileswn2.cpp')
     close = block(code, 'void CFilesWindow::CloseCurrentPath(')
     assert 'if (!cancel && !KeepProtectedListing)' in close

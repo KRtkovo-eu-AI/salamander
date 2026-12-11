@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Pass denied active folders directly to File Explorer. | Let Windows handle the folder access decision without a duplicate panel error. | | GPT-6.2 Sol |
 // | 2026-12-03 | Resolve tooltip thumbnail cache entries to their source items. | Keep path loading, visible-item prioritization, and refresh notifications tied to the original panel row. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Default a new panel tab to the implicit group. | Stackable tabs start ungrouped until assigned. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Initialize incremental plugin-listing refresh state. | A panel starts without an in-place file-system update pending. | | Grok 4.7 |
@@ -4488,11 +4490,64 @@ BOOL AreNextPathComponents(const char* relPath, const char* nextComp)
 
 #endif // _WIN64
 
+// Pass the folder itself to Explorer when shell item parsing under the panel's token can fail.
+static DWORD OpenDeniedFolderInExplorer(HWND owner, const wchar_t* directory)
+{
+    std::wstring folder = SalPathRemoveExtendedPrefixW(directory);
+    if (folder.size() < 3 || folder[1] != L':' || folder[2] != L'\\' ||
+        !((folder[0] >= L'A' && folder[0] <= L'Z') || (folder[0] >= L'a' && folder[0] <= L'z')))
+        return ERROR_NOT_SUPPORTED;
+
+    if (folder.find_first_of(L"\"<>|:*?/", 3) != std::wstring::npos)
+        return ERROR_INVALID_NAME;
+    for (size_t start = 3; start < folder.size();)
+    {
+        const size_t separator = folder.find(L'\\', start);
+        const size_t end = separator == std::wstring::npos ? folder.size() : separator;
+        if (end == start || folder[end - 1] <= L' ' || folder[end - 1] == L'.')
+            return ERROR_INVALID_NAME;
+        start = end + 1;
+    }
+
+    // Explorer takes one path argument. A drive root needs no quotes.
+    if (folder.size() > 3 && folder.back() == L'\\')
+        folder.pop_back();
+    const auto arguments = folder.size() == 3 ? folder : L"\"" + folder + L"\"";
+
+    CWidePathBuffer windows;
+    const UINT length = GetSystemWindowsDirectoryW(windows.Data(), windows.Capacity());
+    if (!length)
+        return GetLastError();
+    if (length >= static_cast<UINT>(windows.Capacity()))
+        return ERROR_INSUFFICIENT_BUFFER;
+    std::wstring explorer(windows.Data(), length);
+    SalPathAppendW(explorer, L"explorer.exe");
+
+    SHELLEXECUTEINFOW execute = {sizeof(execute)};
+    execute.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
+    execute.hwnd = owner;
+    execute.lpFile = explorer.c_str();
+    execute.lpParameters = arguments.c_str();
+    execute.lpDirectory = windows.Data();
+    execute.nShow = SW_SHOWNORMAL;
+    return ShellExecuteExW(&execute) ? ERROR_SUCCESS : GetLastError();
+}
+
 void CFilesWindow::OpenActiveFolder()
 {
     CALL_STACK_MESSAGE1("CFilesWindow::OpenActiveFolder()");
-    if (Is(ptDisk) && CheckPath(TRUE) != ERROR_USER_TERMINATED)
+    if (Is(ptDisk))
     {
+        const DWORD pathError = CheckPath(FALSE);
+        if (pathError == ERROR_USER_TERMINATED)
+            return;
+        const bool protectedFolder = pathError == ERROR_ACCESS_DENIED ||
+                                     (pathError == ERROR_SUCCESS && ProtectedListing && ProtectedListing->IsOpen() &&
+                                      ProtectedListing->Contains(SalPathRemoveExtendedPrefixW(GetPathW())));
+        if (!protectedFolder && pathError != ERROR_SUCCESS &&
+            CheckPath(TRUE, NULL, pathError) == ERROR_USER_TERMINATED)
+            return;
+
         UserWorkedOnThisPath = TRUE;
         const char* path = GetPath();
 
@@ -4550,6 +4605,16 @@ void CFilesWindow::OpenActiveFolder()
             }
         }
 #endif // _WIN64
+
+        if (protectedFolder)
+        {
+            const std::wstring folder = path == GetPath() ? GetPathW() : SalMultiByteToWidePath(path, CP_UTF8);
+            const DWORD error = OpenDeniedFolderInExplorer(HWindow, folder.c_str());
+            if (error != ERROR_SUCCESS && error != ERROR_CANCELLED)
+                SalMessageBox(HWindow, GetErrorText(error == ERROR_NOT_SUPPORTED && pathError != ERROR_SUCCESS ? pathError : error),
+                              LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
+            return;
+        }
 
         char itemName[MAX_PATH];
         itemName[0] = 0;
