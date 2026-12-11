@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Implement Tandem Commander General-interface services. | Supply the v105-v111 methods used by Git Client through the shared host. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-09 | Forward broker-backed directory copy to plug-ins. | Package updates reuse one UAC tree consent instead of a second installer process. | | Grok 4.7 |
 // | 2026-12-08 | Forward panel-progress delete to the native worker. | Plug-ins keep the shell delete and can request the file progress dialog. | | Grok 4.7 |
 // | 2026-12-04 | Keep complete archive path components | Store and match names above the cached byte length | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
@@ -3615,6 +3616,391 @@ BOOL CSalamanderGeneral::OpenFileInConfiguredViewer(HWND parent,
     BOOL lockOwner;
     return ViewFileInt(parent, fileName, FALSE, 0xFFFFFFFF, FALSE,
                        lock, lockOwner, FALSE, -1, -1);
+}
+
+namespace
+{
+struct CTandemThemeBrushEntry
+{
+    int Index;
+    COLORREF Color;
+    HBRUSH Brush;
+};
+
+class CTandemThemeBrushCache
+{
+public:
+    CTandemThemeBrushCache()
+    {
+        InitializeCriticalSection(&Lock);
+    }
+
+    ~CTandemThemeBrushCache()
+    {
+        for (size_t i = 0; i < Brushes.size(); ++i)
+            DeleteObject(Brushes[i].Brush);
+        DeleteCriticalSection(&Lock);
+    }
+
+    HBRUSH Get(int index, COLORREF color)
+    {
+        EnterCriticalSection(&Lock);
+        for (size_t i = 0; i < Brushes.size(); ++i)
+        {
+            if (Brushes[i].Index == index && Brushes[i].Color == color)
+            {
+                HBRUSH brush = Brushes[i].Brush;
+                LeaveCriticalSection(&Lock);
+                return brush;
+            }
+        }
+
+        HBRUSH brush = CreateSolidBrush(color);
+        if (brush != NULL)
+        {
+            try
+            {
+                CTandemThemeBrushEntry entry = {index, color, brush};
+                Brushes.push_back(entry);
+            }
+            catch (...)
+            {
+                DeleteObject(brush);
+                brush = NULL;
+            }
+        }
+        LeaveCriticalSection(&Lock);
+        return brush;
+    }
+
+private:
+    CRITICAL_SECTION Lock;
+    std::vector<CTandemThemeBrushEntry> Brushes;
+};
+
+static CTandemThemeBrushCache TandemThemeBrushCache;
+
+static COLORREF TandemThemeColor(int index)
+{
+    if (!DarkModeShouldUseDarkColors())
+        return GetSysColor(index);
+
+    const DarkModeColors& colors = DarkModeGetColors();
+    switch (index)
+    {
+    case COLOR_WINDOW:
+    case COLOR_BTNFACE:
+    case COLOR_MENU:
+    case COLOR_MENUBAR:
+        return colors.background;
+
+    case COLOR_WINDOWTEXT:
+    case COLOR_BTNTEXT:
+    case COLOR_MENUTEXT:
+    case COLOR_INFOTEXT:
+    case COLOR_CAPTIONTEXT:
+        return colors.text;
+
+    case COLOR_GRAYTEXT:
+        return DarkModeGetDisabledTextColor();
+
+    case COLOR_HIGHLIGHTTEXT:
+        return colors.readableText;
+
+    default:
+        return GetSysColor(index);
+    }
+}
+
+static BOOL TandemUtf8ToWideText(const char* text, std::wstring& wide)
+{
+    if (text == NULL)
+        return FALSE;
+    const int required = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, -1, NULL, 0);
+    if (required <= 0)
+        return FALSE;
+    try
+    {
+        std::vector<WCHAR> buffer(required);
+        if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, -1,
+                                buffer.data(), required) != required)
+            return FALSE;
+        wide.assign(buffer.data(), required - 1);
+        return TRUE;
+    }
+    catch (...)
+    {
+        return FALSE;
+    }
+}
+
+static BOOL TandemWideToUtf8Text(const WCHAR* text, std::string& utf8)
+{
+    if (text == NULL)
+        return FALSE;
+    const int required = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text, -1,
+                                              NULL, 0, NULL, NULL);
+    if (required <= 0)
+        return FALSE;
+    try
+    {
+        std::vector<char> buffer(required);
+        if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text, -1,
+                                buffer.data(), required, NULL, NULL) != required)
+            return FALSE;
+        utf8.assign(buffer.data(), required - 1);
+        return TRUE;
+    }
+    catch (...)
+    {
+        return FALSE;
+    }
+}
+
+static BOOL CreateTandemFolderChain(const std::wstring& directory)
+{
+    if (directory.empty())
+        return FALSE;
+
+    const std::wstring ioPath = SalPathAddExtendedPrefixW(directory.c_str());
+    DWORD attributes = GetFileAttributesW(ioPath.c_str());
+    if (attributes != INVALID_FILE_ATTRIBUTES)
+        return (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+
+    const size_t separator = directory.find_last_of(L'\\');
+    if (separator != std::wstring::npos && separator > 2 &&
+        !CreateTandemFolderChain(directory.substr(0, separator)))
+        return FALSE;
+
+    if (!CreateDirectoryW(ioPath.c_str(), NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
+        return FALSE;
+    attributes = GetFileAttributesW(ioPath.c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
+struct CTandemViewerFindStateCall
+{
+    BOOL Write;
+    WCHAR* Output;
+    int OutputSize;
+    DWORD* Flags;
+    const WCHAR* Input;
+    DWORD InputFlags;
+};
+
+static BOOL WINAPI TandemViewerFindStateOnMainThread(void* context)
+{
+    CTandemViewerFindStateCall* call = (CTandemViewerFindStateCall*)context;
+    if (call == NULL)
+        return FALSE;
+
+    if (call->Write)
+    {
+        std::string utf8;
+        if (!TandemWideToUtf8Text(call->Input, utf8) || utf8.empty() ||
+            utf8.size() >= sizeof(GlobalFindDialog.Text))
+            return FALSE;
+
+        memcpy(GlobalFindDialog.Text, utf8.c_str(), utf8.size() + 1);
+        GlobalFindDialog.CaseSensitive = (call->InputFlags & TC_SALVIEWERFIND_CASESENSITIVE) != 0;
+        GlobalFindDialog.WholeWords = (call->InputFlags & TC_SALVIEWERFIND_WHOLEWORDS) != 0;
+        GlobalFindDialog.HexMode = FALSE;
+        GlobalFindDialog.Regular = FALSE;
+
+        CTransferInfo dummyTI(NULL, ttDataFromWindow);
+        HistoryComboBox(NULL, dummyTI, 0, GlobalFindDialog.Text,
+                        (int)strlen(GlobalFindDialog.Text),
+                        !GlobalFindDialog.Regular && GlobalFindDialog.HexMode,
+                        VIEWER_HISTORY_SIZE, ViewerHistory, TRUE);
+        return TRUE;
+    }
+
+    if (call->Output == NULL || call->OutputSize <= 0 || call->Flags == NULL)
+        return FALSE;
+
+    std::wstring wide;
+    if (!TandemUtf8ToWideText(GlobalFindDialog.Text, wide) ||
+        wide.size() + 1 > (size_t)call->OutputSize)
+    {
+        call->Output[0] = 0;
+        return FALSE;
+    }
+
+    memcpy(call->Output, wide.c_str(), (wide.size() + 1) * sizeof(WCHAR));
+    *call->Flags = (GlobalFindDialog.CaseSensitive ? TC_SALVIEWERFIND_CASESENSITIVE : 0) |
+                   (GlobalFindDialog.WholeWords ? TC_SALVIEWERFIND_WHOLEWORDS : 0) |
+                   (GlobalFindDialog.HexMode ? TC_SALVIEWERFIND_HEXMODE : 0) |
+                   (GlobalFindDialog.Regular ? TC_SALVIEWERFIND_REGULAR : 0);
+    return TRUE;
+}
+} // namespace
+
+BOOL CSalamanderGeneral::IsDarkThemeActive()
+{
+    return DarkModeShouldUseDarkColors() ? TRUE : FALSE;
+}
+
+COLORREF CSalamanderGeneral::GetThemeSysColor(int index)
+{
+    if (index < 0 || index > COLOR_MENUBAR)
+        return 0;
+    return TandemThemeColor(index);
+}
+
+HBRUSH CSalamanderGeneral::GetThemeSysColorBrush(int index)
+{
+    if (index < 0 || index > COLOR_MENUBAR)
+        return NULL;
+    if (!DarkModeShouldUseDarkColors())
+        return GetSysColorBrush(index);
+    HBRUSH brush = TandemThemeBrushCache.Get(index, TandemThemeColor(index));
+    return brush != NULL ? brush : GetSysColorBrush(index);
+}
+
+void CSalamanderGeneral::ThemeApplyToDialog(HWND hDialog)
+{
+    if (hDialog == NULL || !IsWindow(hDialog))
+        return;
+    DarkModeApplyTree(hDialog);
+    DarkModeApplyStaticTextColors(hDialog, NULL);
+}
+
+void CSalamanderGeneral::ThemeApplyToTopLevel(HWND hWindow)
+{
+    if (hWindow == NULL || !IsWindow(hWindow))
+        return;
+    DarkModeApplyWindow(hWindow);
+    DarkModeApplyMenuBar(hWindow);
+    DarkModeRefreshTitleBar(hWindow);
+}
+
+BOOL CSalamanderGeneral::ThemeHandleCtlColor(UINT message, WPARAM wParam, LPARAM lParam,
+                                              INT_PTR* result)
+{
+    if (result == NULL)
+        return FALSE;
+    LRESULT handledResult = 0;
+    if (!DarkModeHandleCtlColor(message, wParam, lParam, handledResult))
+        return FALSE;
+    *result = (INT_PTR)handledResult;
+    return TRUE;
+}
+
+void CSalamanderGeneral::ThemeSubclassPropSheetFrame(HWND hFrame)
+{
+    if (hFrame == NULL || !IsWindow(hFrame))
+        return;
+    DarkModeApplyTree(hFrame);
+    DarkModeApplyMenuBar(hFrame);
+}
+
+BOOL CSalamanderGeneral::IsUnattendedClose()
+{
+    return FALSE;
+}
+
+void CSalamanderGeneral::SetWindowClosesUnattended(HWND hWindow, BOOL closes)
+{
+    UNREFERENCED_PARAMETER(hWindow);
+    UNREFERENCED_PARAMETER(closes);
+}
+
+BOOL CSalamanderGeneral::IsPortableEdition()
+{
+    return FALSE;
+}
+
+BOOL CSalamanderGeneral::GetUserDataFolderW(int kind, WCHAR* buffer, int bufferSize)
+{
+    if (buffer == NULL || bufferSize <= 0)
+        return FALSE;
+    buffer[0] = 0;
+    if (kind != TC_SALUSERDATA_LOCAL && kind != TC_SALUSERDATA_WEBVIEW2)
+        return FALSE;
+
+    PWSTR localAppData = NULL;
+    if (SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, NULL, &localAppData) != S_OK ||
+        localAppData == NULL)
+        return FALSE;
+
+    BOOL result = FALSE;
+    try
+    {
+        std::wstring directory(localAppData);
+        CoTaskMemFree(localAppData);
+        localAppData = NULL;
+
+        if (!directory.empty() && directory[directory.size() - 1] == L'\\')
+            directory.resize(directory.size() - 1);
+        directory += L"\\Open Samandarin\\Tandem Commander";
+        if (kind == TC_SALUSERDATA_WEBVIEW2)
+            directory += L"\\WebView2";
+
+        if (directory.size() + 1 > (size_t)bufferSize || !CreateTandemFolderChain(directory))
+            return FALSE;
+        memcpy(buffer, directory.c_str(), (directory.size() + 1) * sizeof(WCHAR));
+        result = TRUE;
+    }
+    catch (...)
+    {
+        TRACE_E(LOW_MEMORY);
+    }
+    if (localAppData != NULL)
+        CoTaskMemFree(localAppData);
+    return result;
+}
+
+BOOL CSalamanderGeneral::GetInstanceScopeSuffix(char* buffer, int bufferSize)
+{
+    if (buffer == NULL || bufferSize <= 0)
+        return FALSE;
+    buffer[0] = 0;
+    return TRUE;
+}
+
+BOOL CSalamanderGeneral::GetViewerFindStateW(WCHAR* text, int textSize, DWORD* flags)
+{
+    if (text == NULL || textSize <= 0)
+        return FALSE;
+    text[0] = 0;
+    if (flags == NULL)
+        return FALSE;
+
+    CTandemViewerFindStateCall call = {FALSE, text, textSize, flags, NULL, 0};
+    return InvokeOnMainThread(TandemViewerFindStateOnMainThread, &call, INFINITE);
+}
+
+BOOL CSalamanderGeneral::SetViewerFindStateW(const WCHAR* text, DWORD flags)
+{
+    if (text == NULL || text[0] == 0)
+        return FALSE;
+    CTandemViewerFindStateCall call = {TRUE, NULL, 0, NULL, text, flags};
+    return InvokeOnMainThread(TandemViewerFindStateOnMainThread, &call, INFINITE);
+}
+
+BOOL CSalamanderGeneral::ViewFileW(const WCHAR* fullName)
+{
+    return TandemCommanderPluginRequestAdd(tcprViewFile, fullName, NULL);
+}
+
+BOOL CSalamanderGeneral::EditFileW(const WCHAR* fullName)
+{
+    return TandemCommanderPluginRequestAdd(tcprEditFile, fullName, NULL);
+}
+
+BOOL CSalamanderGeneral::OpenCommandShellW(const WCHAR* folder)
+{
+    return TandemCommanderPluginRequestAdd(tcprOpenShell, folder, NULL);
+}
+
+BOOL CSalamanderGeneral::CompareFilesW(const WCHAR* first, const WCHAR* second)
+{
+    return TandemCommanderPluginRequestAdd(tcprCompareFiles, first, second);
+}
+
+int CSalamanderGeneral::GetIconSet()
+{
+    return TC_SAL_ICONSET_FLUENT;
 }
 
 int CSalamanderGeneral::RegisterPanelColumnDefinition(

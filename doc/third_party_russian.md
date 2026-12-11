@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Указать источник SDK Tandem Commander. | Документировать источник интерфейса, используемого для совместимости плагинов. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
 | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
@@ -26,6 +27,7 @@
 | PictView deflate inflater | Плагин PictView | Inflater deflate/zlib для тайлов XCF, PNG IDAT, ZIP SKP и сжатых превью 3DM. Чтение битов и таблицы Хаффмана по puff Марка Адлера. Copyright (C) 2002-2013 Mark Adler. Лицензия zlib. |
 | openNURBS 3DM preview layout | PictView plugin | Rhinoceros `.3dm` properties-table preview chunks and `ON_WindowsBitmap::ReadCompressed` layout follow [McNeel openNURBS](https://github.com/mcneel/opennurbs). Copyright (c) Robert McNeel & Associates. Used as a format reference only; openNURBS itself is not bundled. |
 | SQLite | Поддержка встроенной базы данных | SQLite находится в общественном достоянии. |
+| Интерфейс Tandem Commander 111 | Дополнительная совместимость с плагинами Tandem Commander | Хостовый ABI и семантика запросов соответствуют опубликованному интерфейсу Tandem Commander Павла Ступки, GPL-2.0-or-later. Источник: [tandemcommander/tandemcommander](https://github.com/tandemcommander/tandemcommander). Сам Git Client не поставляется. |
 | LibTomCrypt | Криптографические примитивы плагина контрольных сумм | LibTomCrypt находится в общественном достоянии. Как написал Tom St Denis: «Как и всё качественное программное обеспечение должно быть.» |
 | LGPL библиотеки | Общие сторонние библиотеки | Лицензированы под GNU Library General Public License. Копия лицензии прилагается к данному программному обеспечению. |
 | Unicode и длинные пути Win32 | Части обработки имён файлов | Samandarin содержит код и реализации, производные от форка [Sally](https://github.com/0xeb/sally) авторства [Elias Bachaalany (0xeb)](https://github.com/0xeb), или существенно вдохновлённые им. Лицензировано под GNU Library General Public License. |

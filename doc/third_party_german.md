@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Die Tandem-Commander-SDK-Referenz angeben. | Die für die Plug-in-Kompatibilität verwendete Schnittstellenquelle dokumentieren. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
 | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
@@ -26,6 +27,7 @@ alle hier Genannten für die Bereitstellung ihrer Arbeit.
 | PictView-Deflate-Inflater | PictView-Plugin | Deflate/zlib-Inflater für XCF-Kacheln, PNG-IDAT, SKP-ZIP und komprimierte 3DM-Vorschauen. Bit-Reader und Huffman-Aufbau folgen Mark Adlers puff. Copyright (C) 2002-2013 Mark Adler. zlib-Lizenz. |
 | openNURBS 3DM preview layout | PictView plugin | Rhinoceros `.3dm` properties-table preview chunks and `ON_WindowsBitmap::ReadCompressed` layout follow [McNeel openNURBS](https://github.com/mcneel/opennurbs). Copyright (c) Robert McNeel & Associates. Used as a format reference only; openNURBS itself is not bundled. |
 | SQLite | Eingebettete Datenbankunterstützung | SQLite ist Gemeinfrei. |
+| Tandem-Commander-Schnittstelle 111 | Optionale Interoperabilität mit Tandem-Commander-Plug-ins | Host-ABI und Anforderungssemantik folgen der veröffentlichten Schnittstelle von Tandem Commander von Pavel Stupka, GPL-2.0-or-later. Quelle: [tandemcommander/tandemcommander](https://github.com/tandemcommander/tandemcommander). Git Client selbst wird nicht mitgeliefert. |
 | LibTomCrypt | Kryptografische Primitive des Checksum-Plugins | LibTomCrypt ist gemeinfrei. Wie Tom St Denis schrieb: „Wie es jede qualitativ hochwertige Software sein sollte." |
 | LGPL-Bibliotheken | Gemeinsame Bibliotheken Dritter | Lizentiert unter der GNU Library General Public License. Eine Kopie der Lizenz ist dieser Software beigefügt. |
 | Unicode und Win32 lange Pfade | Dateinamen-Verarbeitungsteile | Samandarin enthält Code und Implementierungsarbeiten, die von Fork [Sally](https://github.com/0xeb/sally) von [Elias Bachaalany (0xeb)](https://github.com/0xeb) abgeleitet oder wesentlich davon inspiriert sind. Lizentiert unter der GNU Library General Public License. |

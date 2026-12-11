@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Run accepted Tandem Commander interface-111 requests in the idle loop. | Serialize file actions on the main thread without changing panel state. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-08 | Drop a legacy operation-journal.log with the configuration. | Recovery metadata now lives in Salamatrix storage for the active profile. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-07 | Keep Welcome target selection in the startup profile flow. | Load the selected named profile even when Welcome appears during legacy migration. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Resolve named profiles before loading configuration and startup language. | Keep each launch bound to its selected profile before reading user state. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
@@ -6807,6 +6808,16 @@ MENU_TEMPLATE_ITEM MsgBoxButtons[] =
                                         CannotCloseSalMainWnd = FALSE;
                                         goto TEST_IDLE; // zkusime znovu "idle" (napr. aby se mohl zpracovat dalsi postnuty prikaz/unload/Pack/Unpack)
                                     }
+                                }
+                                if (!SalamanderBusy && TandemCommanderPluginRequestPending())
+                                {
+                                    SalamanderBusy = TRUE;
+                                    LastSalamanderIdleTime = GetTickCount();
+                                    TandemCommanderPluginRequestRunOne();
+                                    if (MainWindow != NULL && MainWindow->CanClose)
+                                        SalamanderBusy = FALSE;
+                                    CannotCloseSalMainWnd = FALSE;
+                                    goto TEST_IDLE; // process each queued plug-in request in a separate idle turn
                                 }
                                 if (!SalamanderBusy && OpenReadmeInNotepad[0] != 0)
                                 { // spustime notepad se souborem 'OpenReadmeInNotepad' pro instalak pod Vista+

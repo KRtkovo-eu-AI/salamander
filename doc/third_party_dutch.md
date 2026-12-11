@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | De Tandem Commander-SDK-bron vermelden. | De interfacebron voor plug-incompatibiliteit documenteren. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
 | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
@@ -26,6 +27,7 @@ aan iedereen die hier wordt genoemd voor het beschikbaar stellen van hun werk.
 | PictView deflate-inflater | PictView-invoegtoepassing | Deflate/zlib-inflater voor XCF-tegels, PNG-IDAT, SKP-ZIP en gecomprimeerde 3DM-voorbeelden. Bitreader en Huffman volgen puff van Mark Adler. Copyright (C) 2002-2013 Mark Adler. zlib-licentie. |
 | openNURBS 3DM preview layout | PictView plugin | Rhinoceros `.3dm` properties-table preview chunks and `ON_WindowsBitmap::ReadCompressed` layout follow [McNeel openNURBS](https://github.com/mcneel/opennurbs). Copyright (c) Robert McNeel & Associates. Used as a format reference only; openNURBS itself is not bundled. |
 | SQLite | Ingebedde database ondersteuning | SQLite is in het publieke domein. |
+| Tandem Commander-interface 111 | Optionele interoperabiliteit met Tandem Commander-plug-ins | De host-ABI en verzoeksemantiek volgen de gepubliceerde interface van Tandem Commander door Pavel Stupka, GPL-2.0-or-later. Bron: [tandemcommander/tandemcommander](https://github.com/tandemcommander/tandemcommander). Git Client zelf wordt niet meegeleverd. |
 | LibTomCrypt | Cryptografische primitieven van het checksum plug-in | LibTomCrypt is publiek domein. Zoals Tom St Denis schreef: "Zoals elke kwaliteitssoftware zou moeten zijn." |
 | LGPL bibliotheken | Gedeelde bibliotheken van derden | Gelicenseerd onder de GNU Library General Public License. Een kopie van de licentie is bijgesloten bij deze software. |
 | Unicode en Win32 lange paden | Bestandsnaam verwerkingsgedeeltes | Samandarin bevat code en implementatiewerk afgeleid van fork [Sally](https://github.com/0xeb/sally) door [Elias Bachaalany (0xeb)](https://github.com/0xeb), of substantial geïnspireerd daardoor. Gelicenseerd onder de GNU Library General Public License. |

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Add a secondary Tandem Commander General-interface view. | Serve TC v111 methods without shifting the Open Samandarin or v4.0 plug-in vtable. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-09 | Forward broker-backed package copy and drop stray runtime modules. | Keep one Salamatrix runtime registration and let the updater write protected trees. | | Grok 4.7 |
 // | 2026-12-08 | Forward panel-progress delete. | Extensions call the same appended host method the SDK publishes. | | Grok 4.7 |
 // | 2026-12-03 | Preserve per-call progress status visibility. | Extensions can hide transfer-only text without changing existing callers. | | openrouter/openai/gpt-6-luna-pro |
@@ -31,6 +32,8 @@ struct CWholeArchiveUnpackerSnapshot;
 
 // when changing this header search for "BuiltForVersion" - tests for older plugin versions will no longer make sense and should be removed
 #define PLUGIN_REQVER 102 // ("4.0") load only plugins that return at least this required Salamander version
+
+#include "plugins/tandemproxy/tandemproxy.h"
 
 //
 // ****************************************************************************
@@ -1971,7 +1974,8 @@ public:
 
 class CSalamanderForOperations;
 
-class CSalamanderGeneral : public CSalamanderGeneralAbstract
+class CSalamanderGeneral : public CSalamanderGeneralAbstract,
+                           public CTandemCommanderGeneralAbstract
 {
 protected:
     CPluginInterfaceAbstract* Plugin; // plug-in used by this iface; !!! note: may be NULL
@@ -1997,6 +2001,10 @@ public:
 
     // helper non-virtual function to obtain a pointer to the panel according to PATH_TYPE_XXX
     CFilesWindow* WINAPI GetPanel(int panel);
+    CTandemCommanderGeneralAbstract* GetTandemCommanderInterface()
+    {
+        return static_cast<CTandemCommanderGeneralAbstract*>(this);
+    }
 
     // Implementation of CSalamanderGeneralAbstract methods:
 
@@ -2539,6 +2547,29 @@ public:
                                                      CSalamanderPathOperationResult* result);
     virtual DWORD WINAPI CopyDirectoryTreeElevated(HWND owner, const wchar_t* sourceDirectory,
                                                    const wchar_t* targetDirectory);
+
+    // Tandem Commander interface 105-111. These methods live on the secondary
+    // TC vtable; the Open Samandarin methods above retain their original slots.
+    BOOL WINAPI IsDarkThemeActive() override;
+    COLORREF WINAPI GetThemeSysColor(int index) override;
+    HBRUSH WINAPI GetThemeSysColorBrush(int index) override;
+    void WINAPI ThemeApplyToDialog(HWND hDialog) override;
+    void WINAPI ThemeApplyToTopLevel(HWND hWindow) override;
+    BOOL WINAPI ThemeHandleCtlColor(UINT message, WPARAM wParam, LPARAM lParam,
+                                   INT_PTR* result) override;
+    void WINAPI ThemeSubclassPropSheetFrame(HWND hFrame) override;
+    BOOL WINAPI IsUnattendedClose() override;
+    void WINAPI SetWindowClosesUnattended(HWND hWindow, BOOL closes) override;
+    BOOL WINAPI IsPortableEdition() override;
+    BOOL WINAPI GetUserDataFolderW(int kind, WCHAR* buffer, int bufferSize) override;
+    BOOL WINAPI GetInstanceScopeSuffix(char* buffer, int bufferSize) override;
+    BOOL WINAPI GetViewerFindStateW(WCHAR* text, int textSize, DWORD* flags) override;
+    BOOL WINAPI SetViewerFindStateW(const WCHAR* text, DWORD flags) override;
+    BOOL WINAPI ViewFileW(const WCHAR* fullName) override;
+    BOOL WINAPI EditFileW(const WCHAR* fullName) override;
+    BOOL WINAPI OpenCommandShellW(const WCHAR* folder) override;
+    BOOL WINAPI CompareFilesW(const WCHAR* first, const WCHAR* second) override;
+    int WINAPI GetIconSet() override;
 };
 
 //
@@ -2653,6 +2684,9 @@ public:
     BOOL PluginIsNethood;           // TRUE = the plugin replaces the Network item from the Change Drive menu (added for Nethood plugin)
     BOOL PluginUsesPasswordManager; // TRUE = the plugin uses the Password Manager
 
+    BOOL IsTandemCommanderPlugin; // TRUE = this plug-in uses Tandem Commander's appended host ABI
+    CPluginSettingsImportAbstract* SettingsImport; // plugin-owned handler, valid only while the DLL is loaded
+
     int IconOverlaysCount; // number of icon-overlay triples in the IconOverlays array
     HICON* IconOverlays;   // allocated array of icon overlays, number of elements = 3 * IconOverlaysCount (sizes: 16 + 32 + 48)
 
@@ -2720,6 +2754,9 @@ public:
     CPluginInterfaceForArchiverEncapsulation* GetPluginIfaceForArchiver() { return &PluginIfaceForArchiver; }
     CPluginInterfaceForViewerEncapsulation* GetPluginInterfaceForViewer() { return &PluginIfaceForViewer; }
     CPluginInterfaceForThumbLoaderEncapsulation* GetPluginInterfaceForThumbLoader() { return &PluginIfaceForThumbLoader; }
+
+    // Tandem Commander ABI selector used by the real SalamanderPluginEntry host.
+    BOOL IsTCPlugin() const { return IsTandemCommanderPlugin; }
 
     // loads the DLL into memory, attaches to it and verifies the validity of the stored information (SupportXXX, etc.)
     // loads only a DLL that matches exactly, otherwise the plugin reinstallation is required
@@ -3639,7 +3676,12 @@ public:
     // adds another LOADINFO_XXX flag to LoadInfo
     void AddLoadInfo(DWORD flag) { LoadInfo |= flag; }
 
-    virtual int WINAPI GetVersion() { return LAST_VERSION_OF_SALAMANDER; }
+    virtual int WINAPI GetVersion()
+    {
+        return Plugin != NULL && Plugin->IsTCPlugin()
+                   ? TANDEMCOMMANDER_PLUGIN_INTERFACE_VERSION
+                   : LAST_VERSION_OF_SALAMANDER;
+    }
 
     virtual HWND WINAPI GetParentWindow() { return Parent; }
 
@@ -3650,7 +3692,15 @@ public:
                                            const char* description, const char* regKeyName = NULL,
                                            const char* extensions = NULL, const char* fsName = NULL);
 
-    virtual CSalamanderGeneralAbstract* WINAPI GetSalamanderGeneral() { return &Plugin->SalamanderGeneral; }
+    virtual CSalamanderGeneralAbstract* WINAPI GetSalamanderGeneral()
+    {
+        if (Plugin != NULL && Plugin->IsTCPlugin())
+        {
+            return reinterpret_cast<CSalamanderGeneralAbstract*>(
+                Plugin->SalamanderGeneral.GetTandemCommanderInterface());
+        }
+        return &Plugin->SalamanderGeneral;
+    }
 
     virtual DWORD WINAPI GetLoadInformation() { return LoadInfo; }
 
@@ -3663,6 +3713,7 @@ public:
     virtual void WINAPI SetPluginHomePageURL(const char* url);
 
     virtual BOOL WINAPI AddFSName(const char* fsName, int* newFSNameIndex);
+    virtual void WINAPI SetPluginSettingsImport(CPluginSettingsImportAbstract* handler);
 };
 
 //

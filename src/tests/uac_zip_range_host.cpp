@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Add the appended settings-import entry slot to the test host. | Keep the interface-108 abstract test implementation complete. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-09 | Provide the ZIP range test with SDK tracing. | Exercise the real plug-in export outside the file manager. | | Codex |
 
 #include <windows.h>
@@ -63,6 +64,7 @@ private:
     CSalamanderSafeFileAbstract* WINAPI GetSalamanderSafeFile() override { return nullptr; }
     void WINAPI SetPluginHomePageURL(const char*) override {}
     BOOL WINAPI AddFSName(const char*, int*) override { return FALSE; }
+    void WINAPI SetPluginSettingsImport(CPluginSettingsImportAbstract*) override {}
 };
 }
 

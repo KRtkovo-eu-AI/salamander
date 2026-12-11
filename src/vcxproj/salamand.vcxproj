@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Compile the Tandem Commander host adapter. | Link the TC interface views and idle-request bridge into the core executable. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-10 | Build verified tree handle opens in the host. | Keep laboratory injection controls off in the application. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-05 | Compile named profile catalog and activation support. | Link the issue #876 profile runtime into the main executable. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
 | 2026-12-03 | Compile protected-read and file-lock helpers. | Extensions can hash a protected file and see which process holds it. | | Grok 4.7 |
@@ -681,6 +682,8 @@
     </ClCompile>
     <ClCompile Include="..\plugins4.cpp">
     </ClCompile>
+    <ClCompile Include="..\plugins\tandemproxy\tandemproxy.cpp">
+    </ClCompile>
     <ClCompile Include="..\plugins\shared\dbg.cpp">
     </ClCompile>
     <ClCompile Include="..\darkmode.cpp">
@@ -1145,6 +1148,8 @@
     <ClInclude Include="..\fileassocruntimeadapter.h">
     </ClInclude>
     <ClInclude Include="..\plugins.h">
+    </ClInclude>
+    <ClInclude Include="..\plugins\tandemproxy\tandemproxy.h">
     </ClInclude>
     <ClInclude Include="..\plugins\shared\spl_arc.h">
     </ClInclude>

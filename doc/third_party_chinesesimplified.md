@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | 标注 Tandem Commander SDK 参考来源。 | 记录插件兼容性所依据的接口来源。 | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
 | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
@@ -23,6 +24,7 @@
 | PictView deflate inflater | PictView 插件 | 用于 XCF 图块、PNG IDAT、SKP ZIP 以及压缩 3DM 预览的 deflate/zlib 解压器。位读取与 Huffman 表遵循 Mark Adler 的 puff。Copyright (C) 2002-2013 Mark Adler。zlib 许可。 |
 | openNURBS 3DM preview layout | PictView plugin | Rhinoceros `.3dm` properties-table preview chunks and `ON_WindowsBitmap::ReadCompressed` layout follow [McNeel openNURBS](https://github.com/mcneel/opennurbs). Copyright (c) Robert McNeel & Associates. Used as a format reference only; openNURBS itself is not bundled. |
 | SQLite | 嵌入式数据库支持 | SQLite 处于公共领域。 |
+| Tandem Commander 111 接口 | 与 Tandem Commander 插件的可选互操作支持 | 宿主 ABI 和请求语义依据 Pavel Stupka 发布的 Tandem Commander 接口，GPL-2.0-or-later。来源：[tandemcommander/tandemcommander](https://github.com/tandemcommander/tandemcommander)。Git Client 本身不随附。 |
 | LibTomCrypt | 校验和插件加密原语 | LibTomCrypt 处于公共领域。正如 Tom St Denis 所写："就像所有优质软件应该的那样。" |
 | LGPL 库 | 共享第三方库 | 根据 GNU Library General Public License 授权。本软件附带许可证副本。 |
 | Unicode 和 Win32 长路径 | 文件名处理部分 | Samandarin 包含源自 [Sally](https://github.com/0xeb/sally) 的 fork [Elias Bachaalany (0xeb)](https://github.com/0xeb) 的代码和实现工作，或大量受其启发。根据 GNU Library General Public License 授权。 |

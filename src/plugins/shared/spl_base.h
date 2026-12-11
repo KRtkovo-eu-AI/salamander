@@ -1,5 +1,9 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
+// SPDX-FileCopyrightText: 2026 Pavel Stupka
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Add Tandem Commander interface-108 settings-import declarations and entry slot. | Preserve all existing plug-in entry slots while accepting TC's final appended callback. | | openrouter/openai/gpt-6-luna-pro |
 
 //****************************************************************************
 //
@@ -83,6 +87,7 @@ class CPluginInterfaceForThumbLoaderAbstract;
 class CSalamanderGUIAbstract;
 class CSalamanderSafeFileAbstract;
 class CGUIIconListAbstract;
+class CPluginSettingsImportAbstract;
 
 //
 // ****************************************************************************
@@ -749,6 +754,44 @@ public:
                                          // vsech)
 #define LOADINFO_LOADONSTART 0x0008      // load probehl, protoze byl nalezen flag "load on start"
 
+// Tandem Commander interface 108 (feature 245). These declarations let a TC
+// plug-in compile against the appended registration slot. The host currently
+// retains the plug-in-owned handler but does not expose a settings-import wizard.
+#define SALIMPORT_MODE_ADD 1
+#define SALIMPORT_MODE_REPLACE 2
+
+#define SALIMPORT_REPORT_ADDED 1
+#define SALIMPORT_REPORT_PRESENT 2
+#define SALIMPORT_REPORT_REPLACED 3
+#define SALIMPORT_REPORT_REMOVED 4
+#define SALIMPORT_REPORT_SKIPPED 5
+#define SALIMPORT_REPORT_FLAGGED 6
+#define SALIMPORT_REPORT_NOTE 7
+
+#define SALIMPORT_PWD_NONE 0
+#define SALIMPORT_PWD_SCRAMBLED_ONLY 1
+#define SALIMPORT_PWD_ALL 2
+
+class CSalamanderSettingsImportAbstract
+{
+public:
+    virtual int WINAPI GetMode() = 0;
+    virtual const char* WINAPI GetSourceName() = 0;
+    virtual DWORD WINAPI GetSourceConfigVersion() = 0;
+    virtual BOOL WINAPI GetSourceKey(HKEY* key, CSalamanderRegistryAbstract** registry) = 0;
+    virtual void WINAPI Report(int kind, const char* text) = 0;
+    virtual int WINAPI GetPasswordPolicy() = 0;
+    virtual BOOL WINAPI DecryptSourcePassword(const BYTE* blob, int blobSize, char** plain) = 0;
+    virtual BOOL WINAPI EncryptForStorage(const char* plain, BYTE** blob, int* blobSize) = 0;
+};
+
+class CPluginSettingsImportAbstract
+{
+public:
+    virtual BOOL WINAPI ImportSettings(HWND parent, CSalamanderSettingsImportAbstract* import,
+                                       BOOL dryRun) = 0;
+};
+
 class CSalamanderPluginEntryAbstract
 {
 public:
@@ -835,6 +878,10 @@ public:
     // vraci FALSE pri fatalni chybe - v tomto pripade se 'newFSNameIndex' ignoruje
     // omezeni: nesmi se volat pred metodou SetBasicPluginData
     virtual BOOL WINAPI AddFSName(const char* fsName, int* newFSNameIndex) = 0;
+
+    // Tandem Commander interface 108. This remains the final entry-interface
+    // slot so every earlier Open Samandarin plug-in keeps its vtable prefix.
+    virtual void WINAPI SetPluginSettingsImport(CPluginSettingsImportAbstract* handler) = 0;
 };
 
 //

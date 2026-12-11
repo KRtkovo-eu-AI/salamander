@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | A Tandem Commander SDK-hivatkozás feltüntetése. | A bővítmény-kompatibilitáshoz használt interfészforrás dokumentálása. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
 | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
@@ -26,6 +27,7 @@ szerepel, hogy hozzáférhetővé tették munkájukat.
 | PictView deflate inflater | PictView bővítmény | Deflate/zlib inflater XCF csempékhez, PNG IDAT-hoz, SKP ZIP-hez és tömörített 3DM előnézetekhez. A bitolvasó és a Huffman puff alapján készült (Mark Adler). Copyright (C) 2002-2013 Mark Adler. zlib licenc. |
 | openNURBS 3DM preview layout | PictView plugin | Rhinoceros `.3dm` properties-table preview chunks and `ON_WindowsBitmap::ReadCompressed` layout follow [McNeel openNURBS](https://github.com/mcneel/opennurbs). Copyright (c) Robert McNeel & Associates. Used as a format reference only; openNURBS itself is not bundled. |
 | SQLite | Beágyazott adatbázis támogatás | SQLite közszférában van. |
+| Tandem Commander 111-es interfész | Opcionális együttműködés a Tandem Commander bővítményeivel | A host ABI és a kérések szemantikája Pavel Stupka GPL-2.0-or-later licencű Tandem Commander interfészét követi. Forrás: [tandemcommander/tandemcommander](https://github.com/tandemcommander/tandemcommander). Maga a Git Client nincs mellékelve. |
 | LibTomCrypt | Ellenőrző összeg bővítmény kriptográfiai alapelemei | LibTomCrypt közszférában van. Ahogy Tom St Denis írta: „Ahogy minden minőségi szoftvernek kellene lennie." |
 | LGPL könyvtárak | Megosztott harmadik fél könyvtárak | A GNU Library General Public License alatt licencelve. A licence másolata mellékelve van ezzel a szoftverrel. |
 | Unicode és Win32 hosszú elérési utak | Fájlnév kezelés részek | Samandarin tartalmaz kódot és megvalósítási munkákat, amelyek a fork [Sally](https://github.com/0xeb/sally) [Elias Bachaalany (0xeb)](https://github.com/0xeb) származékai, vagy jelentősen abból inspiráltak. A GNU Library General Public License alatt licencelve. |

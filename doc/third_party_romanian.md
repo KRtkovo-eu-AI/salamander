@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Atribuirea referinței SDK-ului Tandem Commander. | Documentarea sursei interfeței folosite pentru compatibilitatea pluginurilor. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
 | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
@@ -26,6 +27,7 @@ pentru punerea la dispoziție a muncii lor.
 | Inflater deflate PictView | Plugin PictView | Inflater deflate/zlib pentru dale XCF, IDAT PNG, ZIP SKP și previzualizări 3DM comprimate. Cititorul de biți și Huffman urmează puff de Mark Adler. Copyright (C) 2002-2013 Mark Adler. Licență zlib. |
 | openNURBS 3DM preview layout | PictView plugin | Rhinoceros `.3dm` properties-table preview chunks and `ON_WindowsBitmap::ReadCompressed` layout follow [McNeel openNURBS](https://github.com/mcneel/opennurbs). Copyright (c) Robert McNeel & Associates. Used as a format reference only; openNURBS itself is not bundled. |
 | SQLite | Suport pentru baza de date încorporată | SQLite este în domeniul public. |
+| Interfața Tandem Commander 111 | Interoperabilitate opțională cu pluginurile Tandem Commander | ABI-ul gazdă și semantica solicitărilor urmează interfața publicată de Tandem Commander, de Pavel Stupka, GPL-2.0-or-later. Sursă: [tandemcommander/tandemcommander](https://github.com/tandemcommander/tandemcommander). Git Client nu este inclus. |
 | LibTomCrypt | Primitive criptografice ale pluginului de verificare | LibTomCrypt este în domeniul public. După cum a scris Tom St Denis: „Așa cum ar trebui să fie orice software de calitate." |
 | Biblioteci LGPL | Biblioteci terțe partajate | Licențiate sub GNU Library General Public License. O copie a licenței este inclusă cu acest software. |
 | Unicode și căi lungi Win32 | Părți de manipulare a numelor de fișiere | Samandarin conține cod și munca de implementare derivată din forkul [Sally](https://github.com/0xeb/sally) al [Elias Bachaalany (0xeb)](https://github.com/0xeb), sau substanțial inspirată de acesta. Licențiat sub GNU Library General Public License. |
