@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Record timed native F5 copies into writable and protected targets. | Compare nested files and mixed selections with a separate UAC wait interval. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-11 | Verify mixed protected F5 from a protected source. | Record separate listing consent, one transfer consent and retained source data. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-11 | Record mixed protected F5 repair and acceptance. | Verify one consent for selected files and directories and an unchanged source. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-10 | Record post-merge regression and live validation. | Separate verified transfers, the mixed F5 defect, and upstream checks that remain static. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -854,6 +855,21 @@ V obou případech se přenesly prázdné podsložky a v cíli chyběly nevybran
 Doplňující zkouška přes Computer Use použila ověřenou dvojici z commitu `1cccd42d6` s protokolem 60 a stejným místním Release x64 hostem bez optimalizace při linkování. Běžný účet nemohl vypsat nový testovací zdroj. Po samostatném souhlasu pro výpis panelu byly vybrány dva soubory a dvě složky. Dialog F5 ukázal štít. Uživatel potvrdil **jednu výzvu Windows pro samotné F5** a žádný další dialog Administrator.
 
 V předem prázdném chráněném cíli souhlasilo 5/5 SHA-256. Přenesla se prázdná podsložka a nevybraná složka ani nevybraný soubor se v cíli neobjevily. Samostatná kontrola chráněného zdroje po kopii potvrdila všech 7/7 SHA-256 a původních šest adresářů. Běžný přímý výpis zdroje byl po kopii stále odepřen. Důkazy jsou v `C:\Samandarin\builds\uac-f5-mixed-protected-c6af21d4` v souborech `prepare-result.json`, `target-result.json` a `verify-result.json`.
+
+#### Benchmark F5 do Program Files — 11. prosince 2026
+
+Zkouška přes Computer Use použila ověřený protokol 60, stejný host Release x64 bez optimalizace při linkování a standardní broker Release x64. Zdroj i oba typy cílů byly na stejném svazku C: NTFS. Vždy šlo o nový prázdný cíl. Složková dávka obsahovala 120 souborů po 16 KiB ve dvou stromech s 26 adresáři. Smíšená dávka přidala 12 souborů přímo ve výběru. Každá kombinace proběhla jednou. Lokální časová osa kontrolovala výskyt souborů očekávané velikosti s pauzou 35 ms mezi odečty.
+
+| Výběr | Cíl | Výzvy UAC | Od potvrzení F5 do posledního souboru | Mezi prvním a posledním souborem |
+| --- | --- | ---: | ---: | ---: |
+| 120 souborů ve složkách | Běžný | 0 | 1,22 s | 0,94 s |
+| 120 souborů ve složkách | Program Files | 1 | 13,60 s | 1,21 s |
+| 132 souborů ve smíšené dávce | Běžný | 0 | 0,71 s | 0,28 s |
+| 132 souborů ve smíšené dávce | Program Files | 1 | 8,46 s | 1,15 s |
+
+U chráněných cílů uplynulo před prvním souborem 12,39 a 7,31 s včetně přípravy a ručního souhlasu UAC. Vnořených 120 souborů přibylo v chráněných cílech za 1,21 a 1,08 s. Nejdelší mezera mezi pozorovanými přírůstky vnořených souborů byla v obou případech pod 0,09 s. Několikasekundové čekání mezi soubory se na této sestavě s těmito daty neprojevilo. Zkouška používá malé soubory a prázdné cíle a neověřuje výkon při slučování a přepisu.
+
+Všechny čtyři cíle měly očekávané soubory a dohromady 504 odpovídajících SHA-256. Všech 132 zdrojových otisků se zachovalo. Souhrn a časové osy jsou v `C:\Samandarin\builds\uac-f5-benchmark-0c563aa8`.
 
 ### Přesuny F6, schránka a drag-and-drop
 
