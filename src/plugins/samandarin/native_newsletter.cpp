@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Read every newsletter item and open the one chosen in Help. | One annotation file can publish several links, each with its own window. | | Grok 4.7 |
 // | 2026-12-10 | Export the newsletter entry points only through dllexport. | The Win32 warning build rejects a second /EXPORT of the same stdcall name. | | Grok 4.7 |
 // | 2026-12-10 | Download and cache the newsletter annotation in the update notifier. | The Help menu reads a localized title only through this plugin. | | Grok 4.7 |
 
@@ -29,7 +30,8 @@ struct NewsletterCache
     bool HasAnnotation = false;
     bool RefreshQueued = false;
     ULONGLONG NextFetchTick = 0;
-    NewsletterAnnotation Annotation;
+    std::vector<NewsletterAnnotation> Items;
+    std::vector<std::wstring> MenuUrls;
 };
 
 NewsletterCache gNewsletter;
@@ -65,16 +67,9 @@ std::wstring RequiredString(const SamandarinJson::Value& object, const wchar_t* 
     return value->Text;
 }
 
-bool ParseNewsletterDocument(const std::string& utf8, NewsletterAnnotation* annotation)
+bool ParseNewsletterItem(const SamandarinJson::Value& object, int schema, NewsletterAnnotation* annotation)
 {
-    if (annotation == nullptr) return false;
-    SamandarinJson::Value root;
-    if (!SamandarinJson::ParseUtf8(utf8, &root, nullptr) ||
-        root.Kind != SamandarinJson::Value::Type::Object)
-        return false;
-    int schema = 0;
-    if (!ParseNewsletterSchemaVersion(SchemaText(root.Find(L"schemaVersion")), &schema)) return false;
-    const SamandarinJson::Value* title = root.Find(L"title");
+    const SamandarinJson::Value* title = object.Find(L"title");
     if (title == nullptr || title->Kind != SamandarinJson::Value::Type::Object) return false;
     std::map<std::wstring, std::wstring> titles;
     for (const auto& entry : title->Object)
@@ -82,27 +77,56 @@ bool ParseNewsletterDocument(const std::string& utf8, NewsletterAnnotation* anno
         if (entry.second.Kind != SamandarinJson::Value::Type::String) continue;
         titles.insert(std::make_pair(entry.first, entry.second.Text));
     }
-    return BuildNewsletterAnnotation(schema, RequiredString(root, L"validFrom"), RequiredString(root, L"validTo"),
-                                     RequiredString(root, L"url"), titles, annotation);
+    return BuildNewsletterAnnotation(schema, RequiredString(object, L"validFrom"), RequiredString(object, L"validTo"),
+                                     RequiredString(object, L"url"), titles, annotation);
 }
 
-bool DownloadNewsletter(NewsletterAnnotation* annotation, volatile LONG* cancelFlag)
+bool ParseNewsletterDocument(const std::string& utf8, std::vector<NewsletterAnnotation>* items)
 {
-    if (annotation == nullptr || IsCancelled(cancelFlag)) return false;
+    if (items == nullptr) return false;
+    items->clear();
+    SamandarinJson::Value root;
+    if (!SamandarinJson::ParseUtf8(utf8, &root, nullptr) ||
+        root.Kind != SamandarinJson::Value::Type::Object)
+        return false;
+    int schema = 0;
+    if (!ParseNewsletterSchemaVersion(SchemaText(root.Find(L"schemaVersion")), &schema)) return false;
+    const SamandarinJson::Value* list = root.Find(L"items");
+    if (list != nullptr)
+    {
+        if (list->Kind != SamandarinJson::Value::Type::Array) return false;
+        for (const SamandarinJson::Value& element : list->Array)
+        {
+            if (items->size() >= kNewsletterStoredItemLimit) break;
+            if (element.Kind != SamandarinJson::Value::Type::Object) continue;
+            NewsletterAnnotation item;
+            if (ParseNewsletterItem(element, schema, &item)) items->push_back(std::move(item));
+        }
+        return true;
+    }
+    NewsletterAnnotation single;
+    if (!ParseNewsletterItem(root, schema, &single)) return false;
+    items->push_back(std::move(single));
+    return true;
+}
+
+bool DownloadNewsletter(std::vector<NewsletterAnnotation>* items, volatile LONG* cancelFlag)
+{
+    if (items == nullptr || IsCancelled(cancelFlag)) return false;
     HttpResponse response;
     std::wstring error;
     if (!HttpGet(kNewsletterAnnotationUrl, kNewsletterMaximumBytes, &response, &error, cancelFlag, true, true) ||
         response.StatusCode != 200)
         return false;
-    return ParseNewsletterDocument(response.Body, annotation);
+    return ParseNewsletterDocument(response.Body, items);
 }
 
-void StoreNewsletterResult(bool succeeded, const NewsletterAnnotation& annotation)
+void StoreNewsletterResult(bool succeeded, const std::vector<NewsletterAnnotation>& items)
 {
     AcquireSRWLockExclusive(&gNewsletter.Lock);
     if (succeeded)
     {
-        gNewsletter.Annotation = annotation;
+        gNewsletter.Items = items;
         gNewsletter.HasAnnotation = true;
     }
     gNewsletter.NextFetchTick = GetTickCount64() +
@@ -133,35 +157,53 @@ bool CopyMenuTitle(const std::wstring& title, wchar_t* buffer, int titleCch)
     return true;
 }
 
-std::wstring CurrentMenuTitle()
+std::vector<NewsletterAnnotation> CurrentActiveItems(std::size_t limit)
 {
-    const std::vector<std::wstring> candidates = CurrentLanguageCandidates();
     const std::uint64_t now = CurrentFileTime();
     AcquireSRWLockShared(&gNewsletter.Lock);
-    std::wstring title;
-    if (gNewsletter.HasAnnotation && IsNewsletterActive(gNewsletter.Annotation, now))
-        title = ResolveNewsletterTitle(gNewsletter.Annotation, candidates);
+    std::vector<NewsletterAnnotation> active;
+    if (gNewsletter.HasAnnotation)
+        active = SelectActiveNewsletterItems(gNewsletter.Items, now, limit);
     ReleaseSRWLockShared(&gNewsletter.Lock);
-    return title;
+    return active;
+}
+
+std::wstring CurrentMenuTitle()
+{
+    const std::vector<NewsletterAnnotation> active = CurrentActiveItems(1);
+    if (active.empty()) return std::wstring();
+    return ResolveNewsletterTitle(active.front(), CurrentLanguageCandidates());
 }
 
 std::wstring CurrentNewsletterUrl()
 {
-    const std::uint64_t now = CurrentFileTime();
-    AcquireSRWLockShared(&gNewsletter.Lock);
-    std::wstring url;
-    if (gNewsletter.HasAnnotation && IsNewsletterActive(gNewsletter.Annotation, now))
-        url = gNewsletter.Annotation.Url;
-    ReleaseSRWLockShared(&gNewsletter.Lock);
-    return url;
+    const std::vector<NewsletterAnnotation> active = CurrentActiveItems(1);
+    if (active.empty()) return std::wstring();
+    return active.front().Url;
+}
+
+bool LaunchNewsletterUrl(HWND owner, const std::wstring& url)
+{
+    if (!IsNewsletterUrlAllowed(url)) return false;
+    const HINSTANCE result = ShellExecuteW(owner, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    if (reinterpret_cast<INT_PTR>(result) <= 32)
+    {
+        if (SalamanderGeneral != nullptr)
+        {
+            SalamanderGeneral->SalMessageBox(owner, LoadStr(IDS_OPEN_BROWSER_ERROR), LoadStr(IDS_PLUGINNAME),
+                                             MB_OK | MB_ICONERROR);
+        }
+        return false;
+    }
+    return true;
 }
 } // namespace
 
 void Newsletter_Fetch(volatile LONG* cancelFlag)
 {
-    NewsletterAnnotation annotation;
-    const bool succeeded = DownloadNewsletter(&annotation, cancelFlag);
-    StoreNewsletterResult(succeeded, annotation);
+    std::vector<NewsletterAnnotation> items;
+    const bool succeeded = DownloadNewsletter(&items, cancelFlag);
+    StoreNewsletterResult(succeeded, items);
 }
 
 bool Newsletter_ClaimRefresh()
@@ -189,21 +231,55 @@ bool QueryNewsletterMenuTitle(wchar_t* title, int titleCch)
     return CopyMenuTitle(text, title, titleCch);
 }
 
+int QueryNewsletterMenuItems(wchar_t* titles, int titleCapacity, int capacity)
+{
+    if (titles == nullptr || titleCapacity <= 1 || capacity <= 0)
+    {
+        NativeUpdater_QueueNewsletterFetch();
+        return 0;
+    }
+    if (static_cast<std::size_t>(capacity) > kNewsletterMenuItemLimit)
+        capacity = static_cast<int>(kNewsletterMenuItemLimit);
+
+    const std::vector<std::wstring> candidates = CurrentLanguageCandidates();
+    const std::uint64_t now = CurrentFileTime();
+    int written = 0;
+    AcquireSRWLockExclusive(&gNewsletter.Lock);
+    gNewsletter.MenuUrls.clear();
+    if (gNewsletter.HasAnnotation)
+    {
+        const std::vector<NewsletterAnnotation> active =
+            SelectActiveNewsletterItems(gNewsletter.Items, now, static_cast<std::size_t>(capacity));
+        for (const NewsletterAnnotation& item : active)
+        {
+            const std::wstring title = ResolveNewsletterTitle(item, candidates);
+            if (title.empty() || title.size() >= static_cast<std::size_t>(titleCapacity)) continue;
+            wchar_t* slot = titles + static_cast<std::size_t>(written) * static_cast<std::size_t>(titleCapacity);
+            for (std::size_t index = 0; index < title.size(); ++index)
+                slot[index] = title[index];
+            slot[title.size()] = L'\0';
+            gNewsletter.MenuUrls.push_back(item.Url);
+            ++written;
+        }
+    }
+    ReleaseSRWLockExclusive(&gNewsletter.Lock);
+    NativeUpdater_QueueNewsletterFetch();
+    return written;
+}
+
 bool OpenNewsletter(HWND owner)
 {
-    const std::wstring url = CurrentNewsletterUrl();
-    if (!IsNewsletterUrlAllowed(url)) return false;
-    const HINSTANCE result = ShellExecuteW(owner, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-    if (reinterpret_cast<INT_PTR>(result) <= 32)
-    {
-        if (SalamanderGeneral != nullptr)
-        {
-            SalamanderGeneral->SalMessageBox(owner, LoadStr(IDS_OPEN_BROWSER_ERROR), LoadStr(IDS_PLUGINNAME),
-                                             MB_OK | MB_ICONERROR);
-        }
-        return false;
-    }
-    return true;
+    return LaunchNewsletterUrl(owner, CurrentNewsletterUrl());
+}
+
+bool OpenNewsletterItem(HWND owner, int index)
+{
+    std::wstring url;
+    AcquireSRWLockShared(&gNewsletter.Lock);
+    if (index >= 0 && static_cast<std::size_t>(index) < gNewsletter.MenuUrls.size())
+        url = gNewsletter.MenuUrls[static_cast<std::size_t>(index)];
+    ReleaseSRWLockShared(&gNewsletter.Lock);
+    return LaunchNewsletterUrl(owner, url);
 }
 } // namespace SamandarinNative
 
@@ -214,9 +290,24 @@ extern "C" __declspec(dllexport) BOOL __stdcall Samandarin_QueryNewsletterMenuTi
     return SamandarinNative::QueryNewsletterMenuTitle(title, titleCch) ? TRUE : FALSE;
 }
 
+extern "C" __declspec(dllexport) int __stdcall Samandarin_QueryNewsletterMenuItems(wchar_t* titles, int titleCapacity,
+                                                                                   int capacity)
+{
+    CSamandarinNativeCall nativeCall;
+    if (!nativeCall.IsAllowed()) return 0;
+    return SamandarinNative::QueryNewsletterMenuItems(titles, titleCapacity, capacity);
+}
+
 extern "C" __declspec(dllexport) BOOL __stdcall Samandarin_OpenNewsletter(HWND owner)
 {
     CSamandarinNativeCall nativeCall;
     if (!nativeCall.IsAllowed()) return FALSE;
     return SamandarinNative::OpenNewsletter(owner) ? TRUE : FALSE;
+}
+
+extern "C" __declspec(dllexport) BOOL __stdcall Samandarin_OpenNewsletterItem(HWND owner, int index)
+{
+    CSamandarinNativeCall nativeCall;
+    if (!nativeCall.IsAllowed()) return FALSE;
+    return SamandarinNative::OpenNewsletterItem(owner, index) ? TRUE : FALSE;
 }

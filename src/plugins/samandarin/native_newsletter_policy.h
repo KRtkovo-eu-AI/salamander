@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Keep several newsletter items and choose the active ones in file order. | The Help menu can show every annotation that is valid now. | | Grok 4.7 |
 // | 2026-12-10 | Decide when a newsletter annotation is valid and which title to show. | The Help menu can show one localized item without downloading the annotation itself. | | Grok 4.7 |
 #pragma once
 
@@ -16,6 +17,8 @@ namespace SamandarinNative
 constexpr int kNewsletterSchemaVersion = 1;
 constexpr std::size_t kNewsletterTitleLimit = 128;
 constexpr std::size_t kNewsletterUrlLimit = 2048;
+constexpr std::size_t kNewsletterMenuItemLimit = 64;
+constexpr std::size_t kNewsletterStoredItemLimit = 64;
 
 enum class NewsletterInstantKind
 {
@@ -442,6 +445,18 @@ inline bool IsNewsletterActive(const NewsletterAnnotation& annotation, std::uint
     return !annotation.Titles.empty() && IsNewsletterUrlAllowed(annotation.Url) &&
            annotation.ValidFrom <= annotation.ValidTo && nowFileTime >= annotation.ValidFrom &&
            nowFileTime <= annotation.ValidTo;
+}
+
+inline std::vector<NewsletterAnnotation> SelectActiveNewsletterItems(
+    const std::vector<NewsletterAnnotation>& items, std::uint64_t nowFileTime, std::size_t limit)
+{
+    std::vector<NewsletterAnnotation> active;
+    for (const NewsletterAnnotation& item : items)
+    {
+        if (active.size() >= limit) break;
+        if (IsNewsletterActive(item, nowFileTime)) active.push_back(item);
+    }
+    return active;
 }
 
 inline std::wstring ResolveNewsletterTitle(const NewsletterAnnotation& annotation,
