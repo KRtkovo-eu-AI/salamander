@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Verify the compact protected Explorer message. | Check the paths and warning above short buttons and retain Cancel as default. | | GPT-6.2 Sol |
 // | 2026-12-11 | Exercise the protected Explorer choice. | Verify nearest parent, explicit protected handoff and cancellation without launching Explorer. | | GPT-6.2 Sol |
 // | 2026-11-15 | Test denied administrator listing messages. | Distinguish confirmed listing failures from cancelled or failed elevation. | #731 | GPT-6 |
 // | 2026-11-11 | Simulate authorization and panel-session handoff. | Test actual transition code without elevating or modifying files. | #731 | GPT-6.1 Terra |
@@ -114,7 +115,7 @@ bool OldIntact(const Panel& p) { return p.ProtectedListing && p.ProtectedListing
 constexpr DWORD ERROR_NOT_SUPPORTED = 50, ERROR_INVALID_NAME = 123;
 constexpr int DIALOG_OK = IDOK, DIALOG_YES = 6, DIALOG_NO = 7;
 constexpr DWORD MSGBOXEX_YESNOCANCEL = 3, MSGBOXEX_DEFBUTTON2 = 0x100, MSGBOXEX_DEFBUTTON3 = 0x200;
-constexpr DWORD MSGBOXEX_ICONEXCLAMATION = 0x30, MSGBOXEX_SCROLLABLETEXT = 0x08000000;
+constexpr DWORD MSGBOXEX_ICONEXCLAMATION = 0x30, MSGBOXEX_NARROWTEXT = 0x02000000, MSGBOXEX_SCROLLABLETEXT = 0x08000000;
 enum { IDS_EXPLORER_PROTECTED_WARNING = 10, IDS_EXPLORER_READABLE_PARENT,
        IDS_EXPLORER_OPEN_PROTECTED, IDS_EXPLORER_OPEN_PARENT, IDS_COLORSCHEME_EXPLORER };
 struct ExplorerScenario
@@ -132,9 +133,9 @@ static const char* LoadExplorerString(int id)
     switch (id)
     {
     case IDS_EXPLORER_PROTECTED_WARNING: return "Explorer may ask for permanent access.";
-    case IDS_EXPLORER_READABLE_PARENT: return "Nearest accessible parent";
-    case IDS_EXPLORER_OPEN_PROTECTED: return "Open protected";
-    case IDS_EXPLORER_OPEN_PARENT: return "Open parent";
+    case IDS_EXPLORER_READABLE_PARENT: return "Open the nearest accessible parent folder";
+    case IDS_EXPLORER_OPEN_PROTECTED: return "P&rotected";
+    case IDS_EXPLORER_OPEN_PARENT: return "&Parent";
     case IDS_COLORSCHEME_EXPLORER: return "File Explorer";
     default: std::abort();
     }
@@ -191,11 +192,11 @@ static void CheckExplorerChoices()
               explorer.probes == std::vector<std::wstring>{folder, denied, parent, parent},
           "parent option skips a denied parent, stops at the nearest readable one, and rechecks it");
     Check(explorer.prompts == 1 && (explorer.flags & MSGBOXEX_DEFBUTTON3) &&
-              explorer.aliases.find("6\tOpen parent") != std::string::npos &&
-              explorer.aliases.find("7\tOpen protected") != std::string::npos &&
-              explorer.message.find("permanent access") != std::string::npos &&
-              explorer.message.find("\nC:\\readable") != std::string::npos,
-          "both actions are explicit, the parent path is shown, and Cancel is the default");
+              (explorer.flags & MSGBOXEX_NARROWTEXT) && !(explorer.flags & MSGBOXEX_SCROLLABLETEXT) &&
+              explorer.aliases == "7\tP&rotected\t6\t&Parent" &&
+              explorer.message == "Open the nearest accessible parent folder\nC:\\readable\n\n"
+                                  "Explorer may ask for permanent access.\nC:\\readable\\denied\\protected",
+          "wrapping message shows both choices above short buttons with Cancel as the default");
 
     explorer.answer = DIALOG_NO;
     Check(OpenProtectedFolderInExplorer(0, folder.c_str()) == ERROR_SUCCESS && explorer.opened == folder,
@@ -214,7 +215,8 @@ static void CheckExplorerChoices()
     explorer = {};
     explorer.answer = DIALOG_OK;
     Check(OpenProtectedFolderInExplorer(0, folder.c_str()) == ERROR_SUCCESS && explorer.opened == folder &&
-              explorer.probes.back() == root && explorer.aliases == "1\tOpen protected" &&
+              explorer.probes.back() == root && explorer.aliases == "1\tP&rotected" &&
+              explorer.message == "Explorer may ask for permanent access.\nC:\\readable\\denied\\protected" &&
               (explorer.flags & MSGBOXEX_DEFBUTTON2),
           "when no ancestor is readable, only an explicit protected action can open Explorer");
 

@@ -4590,8 +4590,8 @@ SLGINCOMPLETE,""
 15013,1,"&Ordre dans le menu Changer de lecteur :"
 15014,1,"L’Explorateur de fichiers peut vous demander d’accorder à votre compte un accès permanent au dossier protégé et à son contenu."
 15015,1,"Dossier parent accessible le plus proche"
-15016,1,"Ouvrir le dossier parent"
-15017,1,"Ouvrir le dossier protégé"
+15016,1,"Dossier parent"
+15017,1,"Dossier protégé"
 
 [STRINGTABLE 205]
 15120,1,"Définir comme espace de travail du projet"

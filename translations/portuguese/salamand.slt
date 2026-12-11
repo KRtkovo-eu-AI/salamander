@@ -4590,8 +4590,8 @@ SLGINCOMPLETE,""
 15013,1,"&Ordem no menu Mudar unidade:"
 15014,1,"O Explorador de Ficheiros pode pedir que seja concedido à sua conta acesso permanente à pasta protegida e ao respetivo conteúdo."
 15015,1,"Pasta superior acessível mais próxima"
-15016,1,"Abrir pasta superior"
-15017,1,"Abrir pasta protegida"
+15016,1,"Pasta superior"
+15017,1,"Pasta protegida"
 
 [STRINGTABLE 205]
 15120,1,"Definir como espaço de trabalho do projeto"

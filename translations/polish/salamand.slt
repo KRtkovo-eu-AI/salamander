@@ -4590,8 +4590,8 @@ SLGINCOMPLETE,""
 15013,1,"&Kolejność w menu Zmień dysk:"
 15014,1,"Eksplorator plików może poprosić o przyznanie Twojemu kontu stałego dostępu do chronionego folderu i jego zawartości."
 15015,1,"Najbliższy dostępny folder nadrzędny"
-15016,1,"Otwórz folder nadrzędny"
-15017,1,"Otwórz chroniony folder"
+15016,1,"Folder nadrzędny"
+15017,1,"Folder chroniony"
 
 [STRINGTABLE 205]
 15120,1,"Ustaw jako obszar roboczy projektu"

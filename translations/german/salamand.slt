@@ -4590,8 +4590,8 @@ SLGINCOMPLETE,""
 15013,1,"&Reihenfolge im Laufwerkmenü:"
 15014,1,"Der Datei-Explorer fragt möglicherweise, ob Ihr Konto dauerhaft Zugriff auf den geschützten Ordner und seinen Inhalt erhalten soll."
 15015,1,"Nächstgelegener zugänglicher übergeordneter Ordner"
-15016,1,"Übergeordneten Ordner öffnen"
-15017,1,"Geschützten Ordner öffnen"
+15016,1,"Übergeordneter Ordner"
+15017,1,"Geschützter Ordner"
 
 [STRINGTABLE 205]
 15120,1,"Als Projektarbeitsbereich festlegen"

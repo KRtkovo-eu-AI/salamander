@@ -4590,8 +4590,8 @@ SLGINCOMPLETE,""
 15013,1,"&Järjestys Vaihda asema -valikossa:"
 15014,1,"Resurssienhallinta saattaa pyytää myöntämään tilillesi pysyvän käyttöoikeuden suojattuun kansioon ja sen sisältöön."
 15015,1,"Lähin käytettävissä oleva yläkansio"
-15016,1,"Avaa yläkansio"
-15017,1,"Avaa suojattu kansio"
+15016,1,"Yläkansio"
+15017,1,"Suojattu kansio"
 
 [STRINGTABLE 205]
 15120,1,"Aseta projektin työtilaksi"

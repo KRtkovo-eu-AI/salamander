@@ -4590,8 +4590,8 @@ SLGINCOMPLETE,""
 15013,1,"&Urutan di menu Ubah Drive:"
 15014,1,"File Explorer mungkin meminta agar akun Anda diberi akses permanen ke folder terlindungi beserta isinya."
 15015,1,"Folder induk terdekat yang dapat diakses"
-15016,1,"Buka folder induk"
-15017,1,"Buka folder terlindungi"
+15016,1,"Folder induk"
+15017,1,"Folder terlindungi"
 
 [STRINGTABLE 205]
 15120,1,"Jadikan Ruang Kerja Proyek"

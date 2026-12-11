@@ -4590,8 +4590,8 @@ SLGINCOMPLETE,""
 15013,1,"&Sorrend a meghajtó menüjében:"
 15014,1,"A Fájlkezelő rákérdezhet, hogy a fiókja állandó hozzáférést kapjon-e a védett mappához és annak tartalmához."
 15015,1,"Legközelebbi elérhető szülőmappa"
-15016,1,"Szülőmappa megnyitása"
-15017,1,"Védett mappa megnyitása"
+15016,1,"Szülőmappa"
+15017,1,"Védett mappa"
 
 [STRINGTABLE 205]
 15120,1,"Beállítás projekt-munkaterületként"

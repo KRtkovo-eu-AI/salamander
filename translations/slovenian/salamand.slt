@@ -4590,8 +4590,8 @@ SLGINCOMPLETE,""
 15013,1,"&Vrstni red v meniju pogonov:"
 15014,1,"Raziskovalec lahko zahteva, da vašemu računu trajno omogočite dostop do zaščitene mape in njene vsebine."
 15015,1,"Najbližja dostopna nadrejena mapa"
-15016,1,"Odpri nadrejeno mapo"
-15017,1,"Odpri zaščiteno mapo"
+15016,1,"Nadrejena mapa"
+15017,1,"Zaščitena mapa"
 
 [STRINGTABLE 205]
 15120,1,"Nastavi kot projektni delovni prostor"

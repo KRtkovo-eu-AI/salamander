@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Shorten the protected Explorer buttons. | Explain the actions and Windows access prompt in the message. | | GPT-6.2 Sol |
 // | 2026-12-11 | Describe the protected folder choices in Explorer. | Explain that continuing in Windows can grant permanent access. | | GPT-6.2 Sol |
 // | 2026-12-07 | Add Welcome profile target labels and overwrite prompt. | Explain the selected profile destination and confirm replacement. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Add the tab-group close confirmation prompt. | Explain the bulk close and which tabs will stay open. | | openrouter/openai/gpt-6-luna-pro |
@@ -2768,8 +2769,8 @@ STRINGTABLE
  IDS_CHD_WSL, "Windows Subsystem for &Linux"
  IDS_CHD_WSL_NOTFOUND, "Windows Subsystem for Linux was not found."
  IDS_CHD_BLOCKORDER, "&Order in Change Drive menu:"
- IDS_EXPLORER_PROTECTED_WARNING, "File Explorer may ask to permanently grant your account access to the protected folder and its contents."
- IDS_EXPLORER_READABLE_PARENT, "Nearest accessible parent folder"
- IDS_EXPLORER_OPEN_PARENT, "Open &Parent Folder"
- IDS_EXPLORER_OPEN_PROTECTED, "Open P&rotected Folder"
+ IDS_EXPLORER_PROTECTED_WARNING, "Opening the protected folder may prompt File Explorer to grant your account permanent access to the folder and its contents."
+ IDS_EXPLORER_READABLE_PARENT, "Open the nearest accessible parent folder"
+ IDS_EXPLORER_OPEN_PARENT, "&Parent"
+ IDS_EXPLORER_OPEN_PROTECTED, "P&rotected"
 }

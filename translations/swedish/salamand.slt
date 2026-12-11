@@ -4590,8 +4590,8 @@ SLGINCOMPLETE,""
 15013,1,"&Ordning i menyn Byt enhet:"
 15014,1,"Utforskaren kan be om att ge ditt konto permanent åtkomst till den skyddade mappen och dess innehåll."
 15015,1,"Närmaste tillgängliga överordnade mapp"
-15016,1,"Öppna överordnad mapp"
-15017,1,"Öppna skyddad mapp"
+15016,1,"Överordnad mapp"
+15017,1,"Skyddad mapp"
 
 [STRINGTABLE 205]
 15120,1,"Ange som projektarbetsyta"

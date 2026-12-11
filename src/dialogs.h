@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Expose a narrower message box layout. | Let the protected Explorer dialog wrap within a smaller width. | | GPT-6.2 Sol |
 // | 2026-12-10 | Declare the Welcome save elevation shield. | The save button shows when file storage will ask for consent. | | Grok 4.7 |
 // | 2026-12-09 | Declare alphabetical ordering for plugins and extensions. | The manager sort button has to order both lists. | https://github.com/KRtkovo-eu-AI/salamander/issues/979 | Grok 4.7 |
 // | 2026-12-09 | Share generated configuration-name detection. | Manage Configurations must use the same name check as Welcome. | | Grok 4.7 |
@@ -246,8 +247,9 @@ protected:
 
 #define MESSAGEBOX_MAXBUTTONS 4 // maximum number of buttons
 
-// Internal flag for the host; the public MSGBOXEX_PARAMS layout stays unchanged.
+// Internal flags for the host. The public MSGBOXEX_PARAMS layout stays unchanged.
 constexpr DWORD MSGBOXEX_SHIELDONOKBTN = 0x04000000;
+constexpr DWORD MSGBOXEX_NARROWTEXT = 0x02000000;
 bool ConfirmProtectedRead(HWND owner, int caption, int description, const std::wstring& path);
 
 class CMessageBox : public CCommonDialog

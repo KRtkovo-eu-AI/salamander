@@ -4590,8 +4590,8 @@ SLGINCOMPLETE,""
 15013,1,"&Rekkefølge i menyen Endre stasjon:"
 15014,1,"Filutforsker kan be om å gi kontoen din permanent tilgang til den beskyttede mappen og innholdet i den."
 15015,1,"Nærmeste tilgjengelige overordnede mappe"
-15016,1,"Åpne overordnet mappe"
-15017,1,"Åpne beskyttet mappe"
+15016,1,"Overordnet mappe"
+15017,1,"Beskyttet mappe"
 
 [STRINGTABLE 205]
 15120,1,"Angi som prosjektarbeidsområde"

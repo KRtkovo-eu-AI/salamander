@@ -4590,8 +4590,8 @@ SLGINCOMPLETE,""
 15013,1,"Sürücü Değiştir menüsündeki &sıra:"
 15014,1,"Dosya Gezgini, korumalı klasöre ve içeriğine hesabınız için kalıcı erişim verilmesini isteyebilir."
 15015,1,"Erişilebilen en yakın üst klasör"
-15016,1,"Üst klasörü aç"
-15017,1,"Korumalı klasörü aç"
+15016,1,"Üst klasör"
+15017,1,"Korumalı klasör"
 
 [STRINGTABLE 205]
 15120,1,"Proje Çalışma Alanı olarak ayarla"

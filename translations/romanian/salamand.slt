@@ -4590,8 +4590,8 @@ SLGINCOMPLETE,""
 15013,1,"&Ordinea în meniul Schimbă unitatea:"
 15014,1,"Explorer poate solicita acordarea accesului permanent al contului dvs. la folderul protejat și la conținutul acestuia."
 15015,1,"Cel mai apropiat folder părinte accesibil"
-15016,1,"Deschide folderul părinte"
-15017,1,"Deschide folderul protejat"
+15016,1,"Folder părinte"
+15017,1,"Folder protejat"
 
 [STRINGTABLE 205]
 15120,1,"Setează ca spațiu de lucru al proiectului"

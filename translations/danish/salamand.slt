@@ -4590,8 +4590,8 @@ SLGINCOMPLETE,""
 15013,1,"&Rækkefølge i menuen Skift drev:"
 15014,1,"Stifinder kan bede om at give din konto permanent adgang til den beskyttede mappe og dens indhold."
 15015,1,"Nærmeste tilgængelige overordnede mappe"
-15016,1,"Åbn overordnet mappe"
-15017,1,"Åbn beskyttet mappe"
+15016,1,"Overordnet"
+15017,1,"Beskyttet"
 
 [STRINGTABLE 205]
 15120,1,"Angiv som projektarbejdsområde"

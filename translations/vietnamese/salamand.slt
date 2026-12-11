@@ -4590,8 +4590,8 @@ SLGINCOMPLETE,""
 15013,1,"&Thứ tự trong menu Đổi ổ đĩa:"
 15014,1,"File Explorer có thể yêu cầu cấp cho tài khoản của bạn quyền truy cập vĩnh viễn vào thư mục được bảo vệ và nội dung của thư mục đó."
 15015,1,"Thư mục mẹ gần nhất có thể truy cập"
-15016,1,"Mở thư mục mẹ"
-15017,1,"Mở thư mục được bảo vệ"
+15016,1,"Thư mục mẹ"
+15017,1,"Thư mục được bảo vệ"
 
 [STRINGTABLE 205]
 15120,1,"Đặt làm không gian làm việc của dự án"

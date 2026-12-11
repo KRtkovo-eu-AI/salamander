@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Limit the width of narrow message boxes. | Apply the limit to text measurement and wrapping. | | GPT-6.2 Sol |
 // | 2026-12-02 | Keep a light message box one color on a dark Windows desktop. | The text band no longer follows the dark window color while the buttons stay light. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-11-15 | Explain shielded prompt layout and safety. | Keep the complete authorization text and explicit action visible. | #731 | GPT-6 |
 // | 2026-11-09 | Scroll oversized administrator prompts. | Keep the complete path and Cancel within reach. | | Codex |
@@ -689,8 +690,8 @@ CMessageBox::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 
         // maximum width relative to the desktop where the dialog will appear
         int maxTextWidth = (int)((clipRect.right - clipRect.left) / 1.8);
-        if (maxTextWidth > fontCharWidth * 90) // since Windows Vista dialogs are narrower again - wrap at 90 average characters
-            maxTextWidth = fontCharWidth * 90;
+        const int textColumns = (Flags & MSGBOXEX_NARROWTEXT) ? 54 : 90;
+        maxTextWidth = min(maxTextWidth, fontCharWidth * textColumns);
 
         tR.right = maxTextWidth;
         if (scrollableText)

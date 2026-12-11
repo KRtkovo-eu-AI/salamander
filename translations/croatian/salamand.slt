@@ -4590,8 +4590,8 @@ SLGINCOMPLETE,""
 15013,1,"&Redoslijed u izborniku promjene pogona:"
 15014,1,"Eksplorer za datoteke može zatražiti da se vašem računu trajno odobri pristup zaštićenoj mapi i njezinu sadržaju."
 15015,1,"Najbliža dostupna nadređena mapa"
-15016,1,"Otvori nadređenu mapu"
-15017,1,"Otvori zaštićenu mapu"
+15016,1,"Nadređena"
+15017,1,"Zaštićena"
 
 [STRINGTABLE 205]
 15120,1,"Postavi kao radni prostor projekta"

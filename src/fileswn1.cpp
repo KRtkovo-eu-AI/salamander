@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Simplify the protected Explorer dialog. | Put both choices in wrapping text above short buttons. | | GPT-6.2 Sol |
 // | 2026-12-11 | Offer a readable parent before opening a protected folder in Explorer. | Explain Windows' permanent access prompt before handing off the protected path. | | GPT-6.2 Sol |
 // | 2026-12-11 | Pass denied active folders directly to File Explorer. | Let Windows handle the folder access decision without a duplicate panel error. | | GPT-6.2 Sol |
 // | 2026-12-03 | Resolve tooltip thumbnail cache entries to their source items. | Keep path loading, visible-item prioritization, and refresh notifications tied to the original panel row. | | openrouter/openai/gpt-6-luna-pro |
@@ -4581,15 +4582,17 @@ static DWORD OpenProtectedFolderInExplorer(HWND owner, const wchar_t* directory)
 
     const std::wstring parent = FindReadableExplorerParent(folder);
     const bool hasParent = !parent.empty();
-    std::string message = SalWideToMultiBytePath(folder.c_str(), CP_UTF8) + "\n\n" +
-                          LoadStr(IDS_EXPLORER_PROTECTED_WARNING);
+    std::string message;
     if (hasParent)
     {
-        message += "\n\n";
-        message += LoadStr(IDS_EXPLORER_READABLE_PARENT);
+        message = LoadStr(IDS_EXPLORER_READABLE_PARENT);
         message += "\n";
         message += SalWideToMultiBytePath(parent.c_str(), CP_UTF8);
+        message += "\n\n";
     }
+    message += LoadStr(IDS_EXPLORER_PROTECTED_WARNING);
+    message += "\n";
+    message += SalWideToMultiBytePath(folder.c_str(), CP_UTF8);
 
     const int openProtectedButton = hasParent ? DIALOG_NO : DIALOG_OK;
     std::string aliases = std::to_string(openProtectedButton) + "\t" + LoadStr(IDS_EXPLORER_OPEN_PROTECTED);
@@ -4601,7 +4604,7 @@ static DWORD OpenProtectedFolderInExplorer(HWND owner, const wchar_t* directory)
     prompt.Text = message.c_str();
     prompt.AliasBtnNames = aliases.c_str();
     prompt.Flags = (hasParent ? MSGBOXEX_YESNOCANCEL | MSGBOXEX_DEFBUTTON3 : MSGBOXEX_OKCANCEL | MSGBOXEX_DEFBUTTON2) |
-                   MSGBOXEX_ICONEXCLAMATION | MSGBOXEX_SCROLLABLETEXT;
+                   MSGBOXEX_ICONEXCLAMATION | MSGBOXEX_NARROWTEXT;
     const int answer = SalMessageBoxEx(&prompt);
     if (hasParent && answer == DIALOG_YES)
     {
