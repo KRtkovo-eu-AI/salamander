@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Keep whole words in compact messages with long paths. | Insert hard breaks only on lines too wide for normal wrapping. | | GPT-6.2 Sol |
 // | 2026-12-11 | Limit the width of narrow message boxes. | Apply the limit to text measurement and wrapping. | | GPT-6.2 Sol |
 // | 2026-12-02 | Keep a light message box one color on a dark Windows desktop. | The text band no longer follows the dark window color while the buttons stay light. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-11-15 | Explain shielded prompt layout and safety. | Keep the complete authorization text and explicit action visible. | #731 | GPT-6 |
@@ -275,11 +276,11 @@ BOOL CMessageBox::EscapeEnabled()
         return TRUE;
 }
 
-// returns a copy of 'src' into which 'n' characters are inserted so that the resulting maximum
-// width does not exceed 'maxWidth'. Assumes that the hDC has the correct font selected.
-// returns NULL in case of failure
+// Insert breaks into text that exceeds maxWidth, using the font selected in hDC.
+// With preserveWordWrap, leave lines that fit using native word wrapping for the static control.
+// Return NULL if no breaks were needed or the conversion failed.
 
-char* DuplicateStrAndInsertEOLs(const char* src, HDC hDC, int maxWidth)
+char* DuplicateStrAndInsertEOLs(const char* src, HDC hDC, int maxWidth, bool preserveWordWrap)
 {
     if (src == NULL || *src == 0)
         return NULL;
@@ -297,8 +298,25 @@ char* DuplicateStrAndInsertEOLs(const char* src, HDC hDC, int maxWidth)
         std::wstring wrapped;
         int lineWidth = 0;
         bool changed = false;
+        size_t lineEnd = 0;
         for (size_t i = 0; i < wide.size();)
         {
+            if (preserveWordWrap && i == lineEnd)
+            {
+                const size_t eol = wide.find_first_of(L"\r\n", i);
+                lineEnd = eol == std::wstring::npos ? wide.size() : eol + 1;
+                RECT lineRect = {0, 0, maxWidth, 0};
+                DrawTextW(hDC, wide.c_str() + i, (int)(lineEnd - i), &lineRect,
+                          DT_CALCRECT | DT_LEFT | DT_WORDBREAK | DT_EXPANDTABS | DT_NOPREFIX);
+                if (lineRect.right <= maxWidth)
+                {
+                    wrapped.append(wide, i, lineEnd - i);
+                    i = lineEnd;
+                    lineWidth = 0;
+                    continue;
+                }
+            }
+
             // Measure and copy a complete Unicode scalar. Never insert an EOL
             // between UTF-8 bytes or between the halves of a surrogate pair.
             size_t next = i + 1;
@@ -690,7 +708,8 @@ CMessageBox::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 
         // maximum width relative to the desktop where the dialog will appear
         int maxTextWidth = (int)((clipRect.right - clipRect.left) / 1.8);
-        const int textColumns = (Flags & MSGBOXEX_NARROWTEXT) ? 54 : 90;
+        const bool narrowText = (Flags & MSGBOXEX_NARROWTEXT) != 0;
+        const int textColumns = narrowText ? 54 : 90;
         maxTextWidth = min(maxTextWidth, fontCharWidth * textColumns);
 
         tR.right = maxTextWidth;
@@ -715,16 +734,20 @@ CMessageBox::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
         {
             // text width exceeds maxTextWidth limit, so we create a new one
             // text into which we will insert hard line breaks
-            const char* newText = DuplicateStrAndInsertEOLs(Text.Get(), hDC, maxTextWidth);
+            const char* newText = DuplicateStrAndInsertEOLs(Text.Get(), hDC, maxTextWidth, narrowText);
             if (newText != NULL)
             {
-                // The inserted line breaks define the layout. In particular, do
-                // not let the static control break an already wrapped path again.
                 tR.right = maxTextWidth;
-                DrawTextW(hDC, MessageBoxTextToWide(newText).c_str(), -1, &tR, DT_CALCRECT | DT_LEFT | DT_EXPANDTABS | DT_NOPREFIX);
+                const UINT wrapFlags = narrowText ? DT_WORDBREAK : 0;
+                DrawTextW(hDC, MessageBoxTextToWide(newText).c_str(), -1, &tR,
+                          DT_CALCRECT | DT_LEFT | DT_EXPANDTABS | DT_NOPREFIX | wrapFlags);
                 HWND textControl = GetDlgItem(HWindow, IDS_MSGBOX_TEXT);
-                LONG style = GetWindowLong(textControl, GWL_STYLE);
-                SetWindowLong(textControl, GWL_STYLE, (style & ~SS_TYPEMASK) | SS_LEFTNOWORDWRAP);
+                if (!narrowText)
+                {
+                    // In this mode the inserted line breaks define the layout.
+                    LONG style = GetWindowLong(textControl, GWL_STYLE);
+                    SetWindowLong(textControl, GWL_STYLE, (style & ~SS_TYPEMASK) | SS_LEFTNOWORDWRAP);
+                }
                 SetDlgItemTextUtf8Aware(HWindow, IDS_MSGBOX_TEXT, newText);
                 free((void*)newText);
             }
