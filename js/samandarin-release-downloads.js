@@ -30,10 +30,14 @@
     return 2;
   };
 
-  const describeAsset = (name) => {
+  const describeAsset = (name, quiet = false) => {
     const lower = name.toLowerCase();
-    if (lower.endsWith(".exe")) return t("download.installer", "Installer/Extract portable");
-    if (lower.endsWith(".zip")) return t("download.zip", "ZIP archive");
+    if (lower.endsWith(".exe")) {
+      return quiet ? t("intro.downloadInstaller", "Installer") : t("download.installer", "Installer/Extract portable");
+    }
+    if (lower.endsWith(".zip")) {
+      return quiet ? t("intro.downloadZip", "Portable ZIP") : t("download.zip", "ZIP archive");
+    }
     return t("chrome.download", "Download");
   };
 
@@ -142,6 +146,7 @@
   function renderReleaseDownloads(latest, assets, allReleaseDownloads, latestReleaseDownloads) {
     const releaseName = latest.tag_name || latest.name || "GitHub release";
     const published = formatDate(latest.published_at || latest.created_at);
+    const quiet = info.dataset.releaseSummary === "quiet";
 
     info.replaceChildren();
 
@@ -156,6 +161,21 @@
 
     if (published) {
       info.append(`${t("download.published", ", published")} ${published}`);
+    }
+
+    if (quiet) {
+      list.replaceChildren();
+      for (const asset of assets) {
+        const li = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = asset.browser_download_url;
+        link.textContent = describeAsset(asset.name, true);
+        const size = document.createElement("span");
+        size.textContent = formatSize(asset.size);
+        li.append(link, size);
+        list.append(li);
+      }
+      return;
     }
 
     info.append(document.createElement("br"));

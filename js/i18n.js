@@ -1,5 +1,8 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Bust the locale cache for the block section labels. | Stats and questions are new strings and must not stay on a cached catalog. | | Grok 4.7 |
+| 2026-12-11 | Bust the locale cache again for the longer intro. | The new benefit lines have to replace a catalog cached earlier today. | | Grok 4.7 |
+| 2026-12-11 | Bust the locale cache for the intro page strings. | New intro keys must load instead of a cached catalog. | | Grok 4.7 |
 | 2026-11-26 | Load one JSON catalog per language. | English sentences were the lookup keys, so small copy edits dropped translations. Stable keys match Salamatrix extension locales. | | Grok 4.7 |
 */
 /*
@@ -14,7 +17,7 @@
 */
 (() => {
   const STORAGE_KEY = "samandarin-language";
-  const CACHE_VERSION = "3";
+  const CACHE_VERSION = "6";
   const LOCALES = [
     { code: "en", name: "English", flag: "🇬🇧", htmlLang: "en", dir: "ltr" },
     { code: "ar", name: "العربية", flag: "🇸🇦", htmlLang: "ar", dir: "rtl" },

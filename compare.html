@@ -1,5 +1,6 @@
 <!DOCTYPE html><!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Add a link back to the intro page. | The product intro is a separate entry, and the technical site needs a way to open it. | | Grok 4.7 |
 | 2026-12-09 | Describe features already listed in the comparison, including earlier omissions. | The feature guides and Salamatrix pages had not kept up with the product. | | Grok 4.7 |
 | 2026-12-09 | Describe Open Samandarin 0.17 in the comparison. | The page still listed 0.16 and omitted the main features merged since that release. | | Grok 4.7 |
 | 2026-11-04 | Rename the website to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
@@ -75,7 +76,7 @@
     <a class="skip-link" href="#content" data-i18n="chrome.skipToContent">Skip to content</a>
     <div class="site-header__row">
       <div class="site-branding">
-        <h1 data-i18n-skip=""><a href="index.html"><img id="header-logo" data-i18n-alt="chrome.openSamandarinLogo" src="samandarin_logo_64px.png" alt="Open Samandarin logo"></a>Open <span class="site-branding__accent">Samandarin</span></h1>
+        <h1 data-i18n-skip=""><a href="technical.html"><img id="header-logo" data-i18n-alt="chrome.openSamandarinLogo" src="samandarin_logo_64px.png" alt="Open Samandarin logo"></a>Open <span class="site-branding__accent">Samandarin</span></h1>
         <p data-i18n="chrome.fastAndReliableTwoPanelFileManagerFor" id="description-text">Fast and reliable two-panel file manager for Windows 11 enhanced with modern features.</p>
       </div>
       <label class="language-switcher">
@@ -83,54 +84,55 @@
       </label>
     </div>
     <nav data-i18n-aria-label="chrome.pageSections" class="section-nav" aria-label="Page sections">
-      <a href="index.html" id="site-branding__small_logo"><img data-i18n-alt="chrome.openSamandarinLogo" src="samandarin_old_logo_64px.png" alt="Open Samandarin logo"></a>
-      <a href="index.html#download" data-i18n="chrome.download">Download</a>
+      <a href="technical.html" id="site-branding__small_logo"><img data-i18n-alt="chrome.openSamandarinLogo" src="samandarin_old_logo_64px.png" alt="Open Samandarin logo"></a>
+      <a data-i18n="chrome.intro" href="index.html">Intro</a>
+      <a href="technical.html#download" data-i18n="chrome.download">Download</a>
       <div class="section-nav__item section-nav__item--has-submenu">
-        <a href="index.html#features" data-i18n="chrome.features" aria-haspopup="true">Features</a>
+        <a href="technical.html#features" data-i18n="chrome.features" aria-haspopup="true">Features</a>
         <div class="section-nav__submenu">
           <a data-i18n="chrome.comparisonBetweenSalamanderVersions" href="compare.html">Comparison between Salamander versions</a>
-          <a data-i18n="home.unicodeAndLongPathsSupport" href="index.html#feature-unicode-long-paths">Unicode and long paths support</a>
-          <a data-i18n="home.internalViewer" href="index.html#feature-internal-viewer-unicode">Internal Viewer</a>
-          <a data-i18n="home.translations" href="index.html#feature-translations">Translations</a>
-          <a data-i18n="home.portability" href="index.html#feature-portability">Portability</a>
-          <a data-i18n="home.manageConfigurations" href="index.html#feature-manage-configurations">Manage configurations</a>
-          <a data-i18n="chrome.splitPanelsIntoDetachedWindow" href="index.html#feature-detached-panels">Split panels into detached window</a>
-          <a data-i18n="home.tabbedPanels" href="index.html#feature-tabbed-panels">Tabbed Panels</a>
-          <a data-i18n="chrome.sharedSeparateHistory" href="index.html#feature-history">Shared/separate History</a>
-          <a data-i18n="home.darkMode" href="index.html#feature-dark-mode">Dark Mode</a>
-          <a data-i18n="home.dpiAwareness" href="index.html#feature-dpi-awareness">DPI Awareness</a>
-          <a data-i18n="chrome.columnsFromWindowsExplorer" href="index.html#feature-windows-explorer-columns">Columns from Windows Explorer</a>
-          <a data-i18n="home.configurableCommandShellApplication" href="index.html#feature-command-shell">Configurable Command Shell Application</a>
-          <a data-i18n="home.mountedFolderVolumes" href="index.html#feature-mounted-folder-volumes">Mounted folder volumes</a>
-          <a data-i18n="home.treeViewPanel" href="index.html#feature-tree-view">Tree View panel</a>
-          <a data-i18n="home.userFolders" href="index.html#feature-user-folders">User Folders</a>
-          <a data-i18n="chrome.copyMoveBetweenPluginFsAndArchives" href="index.html#feature-plugin-archives">Copy/Move between plugin-FS and archives</a>
-          <a data-i18n="home.multiTargetCopy" href="index.html#feature-multi-target-copy">Multi-target copy</a>
-          <a data-i18n="home.diskCatalogsAndRecursiveFileLists" href="index.html#feature-disk-catalogs">Disk catalogs and recursive file lists</a>
-          <a data-i18n="home.extendedConfirmDelete" href="index.html#feature-extended-confirm-delete">Extended Confirm Delete</a>
-          <a data-i18n="chrome.panelItemInfoTooltip" href="index.html#feature-panel-item-info-tooltip">Panel item info tooltip</a>
-          <a data-i18n="chrome.autocompletePath" href="index.html#feature-autocomplete-path">Autocomplete path</a>
-          <a data-i18n="home.digitallySigned" href="index.html#feature-digitally-signed">Digitally signed</a>
-          <a data-i18n="home.administratorAccess" href="index.html#feature-administrator-access">Administrator access</a>
-          <a data-i18n="home.finishInterruptedOperations" href="index.html#feature-interrupted-operations">Finish interrupted operations</a>
-          <a data-i18n="home.directoryNameTemplates" href="index.html#feature-directory-templates">Create Directory name templates</a>
-          <a data-i18n="home.windowsSubsystemForLinux" href="index.html#feature-wsl">Windows Subsystem for Linux</a>
-          <a data-i18n="home.branchView" href="index.html#feature-branch-view">Branch View</a>
-          <a data-i18n="home.namedConfigurationProfiles" href="index.html#feature-configuration-profiles">Named configuration profiles</a>
-          <a data-i18n="home.workflowExtensions" href="index.html#feature-workflow-extensions">Workflow extensions</a>
-          <a data-i18n="home.additionalBundledPlugIns" href="index.html#feature-additional-plugins">Additional bundled plug-ins</a>
+          <a data-i18n="home.unicodeAndLongPathsSupport" href="technical.html#feature-unicode-long-paths">Unicode and long paths support</a>
+          <a data-i18n="home.internalViewer" href="technical.html#feature-internal-viewer-unicode">Internal Viewer</a>
+          <a data-i18n="home.translations" href="technical.html#feature-translations">Translations</a>
+          <a data-i18n="home.portability" href="technical.html#feature-portability">Portability</a>
+          <a data-i18n="home.manageConfigurations" href="technical.html#feature-manage-configurations">Manage configurations</a>
+          <a data-i18n="chrome.splitPanelsIntoDetachedWindow" href="technical.html#feature-detached-panels">Split panels into detached window</a>
+          <a data-i18n="home.tabbedPanels" href="technical.html#feature-tabbed-panels">Tabbed Panels</a>
+          <a data-i18n="chrome.sharedSeparateHistory" href="technical.html#feature-history">Shared/separate History</a>
+          <a data-i18n="home.darkMode" href="technical.html#feature-dark-mode">Dark Mode</a>
+          <a data-i18n="home.dpiAwareness" href="technical.html#feature-dpi-awareness">DPI Awareness</a>
+          <a data-i18n="chrome.columnsFromWindowsExplorer" href="technical.html#feature-windows-explorer-columns">Columns from Windows Explorer</a>
+          <a data-i18n="home.configurableCommandShellApplication" href="technical.html#feature-command-shell">Configurable Command Shell Application</a>
+          <a data-i18n="home.mountedFolderVolumes" href="technical.html#feature-mounted-folder-volumes">Mounted folder volumes</a>
+          <a data-i18n="home.treeViewPanel" href="technical.html#feature-tree-view">Tree View panel</a>
+          <a data-i18n="home.userFolders" href="technical.html#feature-user-folders">User Folders</a>
+          <a data-i18n="chrome.copyMoveBetweenPluginFsAndArchives" href="technical.html#feature-plugin-archives">Copy/Move between plugin-FS and archives</a>
+          <a data-i18n="home.multiTargetCopy" href="technical.html#feature-multi-target-copy">Multi-target copy</a>
+          <a data-i18n="home.diskCatalogsAndRecursiveFileLists" href="technical.html#feature-disk-catalogs">Disk catalogs and recursive file lists</a>
+          <a data-i18n="home.extendedConfirmDelete" href="technical.html#feature-extended-confirm-delete">Extended Confirm Delete</a>
+          <a data-i18n="chrome.panelItemInfoTooltip" href="technical.html#feature-panel-item-info-tooltip">Panel item info tooltip</a>
+          <a data-i18n="chrome.autocompletePath" href="technical.html#feature-autocomplete-path">Autocomplete path</a>
+          <a data-i18n="home.digitallySigned" href="technical.html#feature-digitally-signed">Digitally signed</a>
+          <a data-i18n="home.administratorAccess" href="technical.html#feature-administrator-access">Administrator access</a>
+          <a data-i18n="home.finishInterruptedOperations" href="technical.html#feature-interrupted-operations">Finish interrupted operations</a>
+          <a data-i18n="home.directoryNameTemplates" href="technical.html#feature-directory-templates">Create Directory name templates</a>
+          <a data-i18n="home.windowsSubsystemForLinux" href="technical.html#feature-wsl">Windows Subsystem for Linux</a>
+          <a data-i18n="home.branchView" href="technical.html#feature-branch-view">Branch View</a>
+          <a data-i18n="home.namedConfigurationProfiles" href="technical.html#feature-configuration-profiles">Named configuration profiles</a>
+          <a data-i18n="home.workflowExtensions" href="technical.html#feature-workflow-extensions">Workflow extensions</a>
+          <a data-i18n="home.additionalBundledPlugIns" href="technical.html#feature-additional-plugins">Additional bundled plug-ins</a>
         </div>
       </div>
       <div class="section-nav__item section-nav__item--has-submenu">
-        <a href="index.html#features" data-i18n="chrome.extensibility" aria-haspopup="true">Extensibility</a>
+        <a href="technical.html#features" data-i18n="chrome.extensibility" aria-haspopup="true">Extensibility</a>
         <div class="section-nav__submenu">
-          <a href="index.html#plugins" data-i18n="chrome.plugins">Plugins</a>
+          <a href="technical.html#plugins" data-i18n="chrome.plugins">Plugins</a>
           <a data-i18n="chrome.salamatrixExtensions" href="salamatrix/index.html">Salamatrix Extensions</a>
         </div>
       </div>
-      <a href="index.html#fork" data-i18n="chrome.fork">Fork</a>
-      <a href="index.html#origin" data-i18n="chrome.origin">Origin</a>
-      <a href="index.html#resources" data-i18n="chrome.resources">Resources</a>
+      <a href="technical.html#fork" data-i18n="chrome.fork">Fork</a>
+      <a href="technical.html#origin" data-i18n="chrome.origin">Origin</a>
+      <a href="technical.html#resources" data-i18n="chrome.resources">Resources</a>
       <a href="https://github.com/KRtkovo-eu-AI/salamander">GitHub</a>
     </nav>
   </header>
@@ -777,7 +779,7 @@
         <tr class="section"><th colspan="9"><button class="section-toggle" type="button" aria-expanded="true"><span class="section-toggle__icon" aria-hidden="true">−</span><b data-i18n="chrome.extensibility">Extensibility</b></button></th></tr>
         <tr><td><span data-i18n="compare.automationPlugin">Automation plugin</span><br><small><i data-i18n="compare.l1SimpleScriptsInJscriptVbscript">L1: Simple scripts in JScript, VBScript</i></small></td><td class="yes">⬤</td><td>⬤</td><td>⬤</td><td>⬤</td><td>–</td><td>⬤</td><td>–</td><td>⬤</td></tr>
 
-        <tr class="addition"><td><a data-i18n="compare.salamatrixSdk" href="salamatrix/index.html">Salamatrix SDK</a> <span data-i18n="compare.and">and</span> <a data-i18n="compare.hostIndependentDialogContract" href="salamatrix/salamatrix-ui.html">host-independent dialog contract</a><br>
+        <tr class="addition"><td><a data-i18n="compare.salamatrixSdk" href="salamatrix/technical.html">Salamatrix SDK</a> <span data-i18n="compare.and">and</span> <a data-i18n="compare.hostIndependentDialogContract" href="salamatrix/salamatrix-ui.html">host-independent dialog contract</a><br>
           <small><i data-i18n="compare.l2AdvancedScriptsAndExtensionsInDifferentLanguages">L2: Advanced scripts and extensions in different languages</i></small></td><td class="yes">⬤<br><small data-i18n="compare.luaPowershellPythonNodeJsPhp">(Lua, PowerShell, Python, Node.js, PHP)</small></td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
 
         <tr><td><span data-i18n="compare.salamanderSdkCompatibility">Salamander SDK compatibility</span><br><small><i data-i18n="compare.l3FullyIntegratedPluginsInNativeCOr">L3: Fully integrated plugins in native C++ or managed C#</i></small></td><td class="yes">⬤</td><td>⬤</td><td>⬤</td><td>⬤</td><td>–</td><td>⬤</td><td>⬤</td><td>⬤</td></tr>
@@ -1084,7 +1086,7 @@
     </section>
   </main>
   <a data-i18n-aria-label="chrome.backToTop" data-i18n-title="chrome.backToTop" class="back-to-top" href="#content" aria-label="Back to top" title="Back to top" data-back-to-top="">↑</a>
-  <script src="js/i18n.js?v=2" defer></script>
+  <script src="js/i18n.js?v=4" defer></script>
   <script src="js/back-to-top.js" defer></script>
   <script src="js/consent.js" defer></script>
   <script>
