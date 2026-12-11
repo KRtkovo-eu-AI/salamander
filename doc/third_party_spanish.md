@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Atribuir la referencia del SDK de Tandem Commander. | Documentar la fuente de la interfaz usada para la compatibilidad de complementos. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
 | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
@@ -26,6 +27,7 @@ los aquí mencionados por hacer disponible su trabajo.
 | Inflador deflate de PictView | Complemento PictView | Inflador deflate/zlib para teselas XCF, IDAT PNG, ZIP SKP y vistas previas 3DM comprimidas. El lector de bits y Huffman siguen puff de Mark Adler. Copyright (C) 2002-2013 Mark Adler. Licencia zlib. |
 | openNURBS 3DM preview layout | PictView plugin | Rhinoceros `.3dm` properties-table preview chunks and `ON_WindowsBitmap::ReadCompressed` layout follow [McNeel openNURBS](https://github.com/mcneel/opennurbs). Copyright (c) Robert McNeel & Associates. Used as a format reference only; openNURBS itself is not bundled. |
 | SQLite | Soporte de base de datos embebida | SQLite está en el dominio público. |
+| Interfaz de Tandem Commander 111 | Interoperabilidad opcional con complementos de Tandem Commander | El ABI del host y la semántica de solicitudes siguen la interfaz publicada de Tandem Commander por Pavel Stupka, GPL-2.0-or-later. Fuente: [tandemcommander/tandemcommander](https://github.com/tandemcommander/tandemcommander). Git Client no se incluye. |
 | LibTomCrypt | Primitivas criptográficas del complemento de suma de verificación | LibTomCrypt está en el dominio público. Como escribió Tom St Denis: "Como debería ser todo software de calidad." |
 | Bibliotecas LGPL | Bibliotecas de terceros compartidas | Licenciadas bajo la GNU Library General Public License. Se incluye una copia de la licencia con este software. |
 | Unicode y rutas largas Win32 | Partes de manejo de nombres de archivo | Samandarin incluye código y trabajo de implementación derivado del fork [Sally](https://github.com/0xeb/sally) de [Elias Bachaalany (0xeb)](https://github.com/0xeb), o sustancialmente inspirado por él. Licenciado bajo la GNU Library General Public License. |

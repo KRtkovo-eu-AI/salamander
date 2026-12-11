@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Separate the shared plug-in general-interface prefix. | Add a Tandem Commander v111 host view without shifting Open Samandarin plug-in slots. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-09 | Append a broker-backed directory copy for plug-ins. | The update notifier can replace a protected package with one consent. | | Grok 4.7 |
 // | 2026-12-08 | Append panel-progress delete for plug-ins. | Extensions can wait for the file-operation dialog without moving older slots. | | Grok 4.7 |
 // | 2026-12-04 | Give the provider main-thread bridge a private message id. | WM_APP+421 is already Explorer-sort completion inside Salamander. | | openai/gpt-6-luna-pro |
@@ -1182,7 +1183,10 @@ struct CSalamanderPathOperationResult
     BOOL Started;
 };
 
-class CSalamanderGeneralAbstract
+// Shared prefix used by the Open Samandarin interface and the internal
+// Tandem Commander interface adapter. Keep every method in its historical
+// order: CSalamanderGeneralAbstract below begins with this exact vtable.
+class CSalamanderGeneralCoreAbstract
 {
 public:
 
@@ -3811,6 +3815,12 @@ public:
     // pouziva se pri critical shutdown k odblokovani okna/dialogu, nad kterym jsou otevrene
     // modalni dialogy, hrozi-li vice vrstev, je nutne volat opakovane
     virtual void WINAPI CloseAllOwnedEnabledDialogs(HWND parent, DWORD tid = 0) = 0;
+
+};
+
+class CSalamanderGeneralAbstract : public CSalamanderGeneralCoreAbstract
+{
+public:
 
     // Salamatrix/service-provider MVP: register, unregister, and query in-process runtime services.
     // These must stay at the end of CSalamanderGeneralAbstract to preserve the vtable layout

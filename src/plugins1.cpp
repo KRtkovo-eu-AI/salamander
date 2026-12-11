@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Confirm Tandem Commander plug-ins before installation. | Warn that some Tandem Commander SDK functions may be incompatible before calling the plug-in entry point. | | openrouter/openai/gpt-6-luna-pro |
+// | 2026-12-11 | Load Tandem Commander plug-ins through the real host entry point. | The SDK-104 heuristic misclassified SDK-107 Open Samandarin plug-ins and returned an invalid General interface. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Resume Samandarin's updater after an aborted process-close unload. | Restore its worker when another plugin refuses shutdown. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Refresh menu state through the CPlugins public helper. | CPluginData must not call the protected state-cache implementation directly. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Forward the version-gated Change Drive submenu callback. | Keep plug-in calls inside the existing EnterPlugin/LeavePlugin boundary. | | openrouter/openai/gpt-6-luna-pro |
@@ -2039,6 +2041,13 @@ void CSalamanderPluginEntry::SetPluginHomePageURL(const char* url)
     Plugin->PluginHomePageURL = DupStr(url);
 }
 
+void CSalamanderPluginEntry::SetPluginSettingsImport(CPluginSettingsImportAbstract* handler)
+{
+    CALL_STACK_MESSAGE1("CSalamanderPluginEntry::SetPluginSettingsImport()");
+    if (Plugin != NULL)
+        Plugin->SettingsImport = handler;
+}
+
 BOOL CSalamanderPluginEntry::AddFSName(const char* fsName, int* newFSNameIndex)
 {
     CALL_STACK_MESSAGE2("CSalamanderPluginEntry::AddFSName(%s,)", fsName);
@@ -2261,6 +2270,8 @@ CPluginData::CPluginData(const char* name, const char* dllName, BOOL supportPane
     UnpackDlgUnpackMask = NULL;
     PluginIsNethood = FALSE;
     PluginUsesPasswordManager = FALSE;
+    IsTandemCommanderPlugin = FALSE;
+    SettingsImport = NULL;
     IconOverlaysCount = 0;
     IconOverlays = NULL;
 }
@@ -2280,6 +2291,7 @@ CPluginData::~CPluginData()
 #endif // _DEBUG
     if (PluginIface.NotEmpty())
         PluginIface.Release(NULL, TRUE);
+    SettingsImport = NULL;
     FreeDeferredModule();
     if (DLL != NULL)
     {
@@ -2382,7 +2394,8 @@ BOOL CPluginData::InitDLL(HWND parent, BOOL quiet, BOOL waitCursor, BOOL showUns
         }
         else // connect to the DLL
         {
-            FSalamanderPluginEntry entry = (FSalamanderPluginEntry)GetProcAddress(DLL, "SalamanderPluginEntry"); // plug-in entry point
+            // Tandem Commander uses the normal Salamander entry point.
+            FSalamanderPluginEntry entry = (FSalamanderPluginEntry)GetProcAddress(DLL, "SalamanderPluginEntry");
             if (entry != NULL)
             {
 #ifdef _DEBUG
@@ -2399,7 +2412,7 @@ BOOL CPluginData::InitDLL(HWND parent, BOOL quiet, BOOL waitCursor, BOOL showUns
                 CSalamanderPluginEntry salamander(parent, (CPluginData*)this);
                 // build the flag returned via CSalamanderPluginEntry::GetLoadInformation()
                 salamander.AddLoadInfo(Plugins.LoadInfoBase); // base (none/auto-install/new-plugins.ver)
-                                                              //        if (LoadOnStart) salamander.AddLoadInfo(LOADINFO_LOADONSTART);  // "load on start" flag
+                                                               //        if (LoadOnStart) salamander.AddLoadInfo(LOADINFO_LOADONSTART);  // "load on start" flag
 
                 // remove commands inherited from the previous load (the array should be empty anyway)
                 Commands.DestroyMembers();
@@ -2416,20 +2429,40 @@ BOOL CPluginData::InitDLL(HWND parent, BOOL quiet, BOOL waitCursor, BOOL showUns
                 ArcCacheCacheCopies = TRUE;
 
                 FSalamanderPluginGetReqVer getReqVer = (FSalamanderPluginGetReqVer)GetProcAddress(DLL, "SalamanderPluginGetReqVer"); // plugin function
-                BuiltForVersion = -1;                                                                                                // -1 = plugin built for a version older than 2.5 beta 2 (does not export "SalamanderPluginGetReqVer")
-                if (getReqVer != NULL && (BuiltForVersion = getReqVer()) >= PLUGIN_REQVER)
+                BuiltForVersion = -1; // -1 = plugin does not export "SalamanderPluginGetReqVer"
+                int requiredVersion = -1;
+                if (getReqVer != NULL)
                 {
-                    FSalamanderPluginGetSDKVer getSDKVer = (FSalamanderPluginGetSDKVer)GetProcAddress(DLL, "SalamanderPluginGetSDKVer"); // plugin function
-                    if (getSDKVer != NULL)                                                                                               // if the plugin exports this function it likely wants to raise BuiltForVersion (it pretends to be old for compatibility with older Salamander versions but wants to use new services with newer versions)
+                    requiredVersion = getReqVer();
+                    BuiltForVersion = requiredVersion;
+                    if (requiredVersion >= PLUGIN_REQVER)
                     {
-                        int verSDK = getSDKVer();
-                        if (BuiltForVersion <= verSDK)
-                            BuiltForVersion = verSDK;
-                        else
-                            TRACE_E("CPluginData::InitDLL(): nonsense: SalamanderPluginGetSDKVer() returns older version than SalamanderPluginGetReqVer()");
+                        FSalamanderPluginGetSDKVer getSDKVer = (FSalamanderPluginGetSDKVer)GetProcAddress(DLL, "SalamanderPluginGetSDKVer"); // plugin function
+                        if (getSDKVer != NULL) // may raise the SDK version when the plug-in keeps an older minimum requirement
+                        {
+                            int verSDK = getSDKVer();
+                            if (BuiltForVersion <= verSDK)
+                                BuiltForVersion = verSDK;
+                            else
+                                TRACE_E("CPluginData::InitDLL(): nonsense: SalamanderPluginGetSDKVer() returns older version than SalamanderPluginGetReqVer()");
+                        }
                     }
                 }
+                IsTandemCommanderPlugin = DetectTandemCommanderPlugin(DLL, BuiltForVersion);
+                SettingsImport = NULL;
                 BOOL oldVer = BuiltForVersion < PLUGIN_REQVER;
+
+                if (!oldVer && IsTandemCommanderPlugin &&
+                    (Plugins.LoadInfoBase & LOADINFO_INSTALL) != 0 &&
+                    SalMessageBox(parent, LoadStr(IDS_TANDEM_PLUGIN_WARNING),
+                                  LoadStr(IDS_TANDEM_PLUGIN_WARNING_TITLE),
+                                  MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
+                {
+                    // CPlugins::AddPlugin removes this provisional record on FALSE.
+                    // Do not invoke SalamanderPluginEntry until the user accepts.
+                    return FALSE;
+                }
+
                 if (!oldVer)
                 {
                     if (PluginHomePageURL != NULL)
@@ -2645,6 +2678,7 @@ BOOL CPluginData::InitDLL(HWND parent, BOOL quiet, BOOL waitCursor, BOOL showUns
                         SalamanderGeneral.Init(NULL);
                     }
                     SalamanderGeneral.Clear();
+                    SettingsImport = NULL;
                     HANDLES(FreeLibrary(DLL));
                     DLL = NULL;
                     BuiltForVersion = 0;
@@ -2838,6 +2872,7 @@ BOOL CPluginData::Remove(HWND parent, int index, BOOL canDelPluginRegKey)
             {
                 // unload SPL+SLG and clean up the interfaces
                 SalamanderGeneral.Clear();
+                SettingsImport = NULL;
                 if (DLL != NULL)
                     HANDLES(FreeLibrary(DLL));
                 DLL = NULL;
@@ -3409,6 +3444,7 @@ BOOL CPluginData::Unload(HWND parent, BOOL ask, BOOL freeLibrary)
                     // unload SPL+SLG and clean up the interfaces
                     Plugins.UnregisterToolbarButtons(unloadedPlugin);
                     SalamanderGeneral.Clear();
+                    SettingsImport = NULL;
                     const BOOL freeMappedModule = DLL != NULL &&
                                                   (!skipTCProxyShutdownCallbacks || skipSamandarinShutdown);
                     if (freeMappedModule && !freeLibrary)

@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Attribuer la référence du SDK Tandem Commander. | Documenter la source de l'interface utilisée pour la compatibilité des plugins. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
 | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
@@ -26,6 +27,7 @@ sont listés ici d'avoir rendu leur travail disponible.
 | Inflateur deflate PictView | Plugin PictView | Inflateur deflate/zlib pour les tuiles XCF, IDAT PNG, ZIP SKP et aperçus 3DM compressés. Le lecteur de bits et les tables de Huffman suivent puff de Mark Adler. Copyright (C) 2002-2013 Mark Adler. Licence zlib. |
 | openNURBS 3DM preview layout | PictView plugin | Rhinoceros `.3dm` properties-table preview chunks and `ON_WindowsBitmap::ReadCompressed` layout follow [McNeel openNURBS](https://github.com/mcneel/opennurbs). Copyright (c) Robert McNeel & Associates. Used as a format reference only; openNURBS itself is not bundled. |
 | SQLite | Support de base de données intégrée | SQLite est dans le domaine public. |
+| Interface Tandem Commander 111 | Interopérabilité facultative avec les plugins Tandem Commander | L'ABI hôte et la sémantique des requêtes suivent l'interface publiée de Tandem Commander par Pavel Stupka, GPL-2.0-or-later. Source : [tandemcommander/tandemcommander](https://github.com/tandemcommander/tandemcommander). Git Client lui-même n'est pas fourni. |
 | LibTomCrypt | Primitives cryptographiques du plugin de contrôle d'intégrité | LibTomCrypt est dans le domaine public. Comme l'a écrit Tom St Denis : « Comme tout logiciel de qualité devrait l'être. » |
 | Bibliothèques LGPL | Bibliothèques tierces partagées | Sous licence GNU Library General Public License. Une copie de la licence est incluse avec ce logiciel. |
 | Unicode et longs chemins Win32 | Parties de gestion des noms de fichiers | Samandarin contient du code et du travail de dérivation du fork [Sally](https://github.com/0xeb/sally) par [Elias Bachaalany (0xeb)](https://github.com/0xeb), ou substantiellement inspiré par celui-ci. Sous licence GNU Library General Public License. |

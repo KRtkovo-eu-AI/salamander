@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Include the TC settings-import callback in the shutdown host fixture. | Compile production unload cleanup after the entry-interface append. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Exercise updater recovery after an aborted global unload. | Preflight pauses must be reversible when another plugin refuses shutdown. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-06 | Exercise actual Unload ownership through refusal and reload. | Repeated LoadLibrary references may share one HMODULE and must all be released exactly once. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
 // | 2026-11-06 | Exercise integrated plug-in shutdown ordering and retry. | Provider modules must stay mapped while a consumer refuses shutdown. | https://github.com/KRtkovo-eu-AI/salamander/pull/769 | GPT-6 (Codex) |
@@ -155,6 +156,7 @@ struct CPluginData
     GeneralDouble SalamanderGeneral;
     BOOL SupportLoadSave = FALSE, ThumbnailMasksDisabled = FALSE;
     int BuiltForVersion = 106;
+    void* SettingsImport = NULL;
     CPluginData(const char* name, const char* dllName, int id) : Name(name)
     {
         strcpy_s(DLLName, dllName); PluginIface.Owner = this; SalamanderGeneral.Id = id;

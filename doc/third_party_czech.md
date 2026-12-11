@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Uvést zdroj SDK Tandem Commander. | Zdokumentovat zdroj rozhraní použitý pro kompatibilitu pluginů. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
 | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
@@ -26,6 +27,7 @@ jejich práce.
 | PictView deflate inflater | Plugin PictView | Inflater deflate/zlib pro dlaždice XCF, PNG IDAT, ZIP SKP a komprimované náhledy 3DM. Čtení bitů a sestavení Huffmanových tabulek vychází z puff od Marka Adlera. Copyright (C) 2002-2013 Mark Adler. Licence zlib. |
 | openNURBS 3DM preview layout | PictView plugin | Rhinoceros `.3dm` properties-table preview chunks and `ON_WindowsBitmap::ReadCompressed` layout follow [McNeel openNURBS](https://github.com/mcneel/opennurbs). Copyright (c) Robert McNeel & Associates. Used as a format reference only; openNURBS itself is not bundled. |
 | SQLite | Podpora vložené databáze | SQLite je ve veřejné doméně. |
+| Rozhraní Tandem Commander 111 | Volitelná kompatibilita s pluginy Tandem Commander | Hostitelské ABI a sémantika požadavků vycházejí z publikovaného rozhraní Tandem Commander od Pavla Stupky, GPL-2.0-or-later. Zdroj: [tandemcommander/tandemcommander](https://github.com/tandemcommander/tandemcommander). Samotný Git Client se nedodává. |
 | LibTomCrypt | Kryptografické prvky pluginu_checksum | LibTomCrypt je ve veřejné doméně. Jak napsal Tom St Denis: „Jak by měl být každý kvalitní software." |
 | LGPL knihovny | Sdílené knihovny třetích stran | Licencovány pod GNU Library General Public License. Kopie licence je součástí tohoto softwaru. |
 | Unicode a Win32 dlouhé cesty | Části zpracování názvů souborů | Samandarin obsahuje kód a implementační práce odvozené z, nebo podstatně inspirované, forkem [Sally](https://github.com/0xeb/sally) od [Elias Bachaalany (0xeb)](https://github.com/0xeb). Licencováno pod GNU Library General Public License. |

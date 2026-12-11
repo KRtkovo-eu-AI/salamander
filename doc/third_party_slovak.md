@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Uviesť zdroj SDK Tandem Commander. | Zdokumentovať zdroj rozhrania použitého na kompatibilitu pluginov. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
 | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
@@ -26,6 +27,7 @@ sprístupnenie ich práce.
 | PictView deflate inflater | Plugin PictView | Inflater deflate/zlib pre dlaždice XCF, PNG IDAT, ZIP SKP a komprimované náhľady 3DM. Čítanie bitov a Huffmanove tabuľky podľa puff od Marka Adlera. Copyright (C) 2002-2013 Mark Adler. Licencia zlib. |
 | openNURBS 3DM preview layout | PictView plugin | Rhinoceros `.3dm` properties-table preview chunks and `ON_WindowsBitmap::ReadCompressed` layout follow [McNeel openNURBS](https://github.com/mcneel/opennurbs). Copyright (c) Robert McNeel & Associates. Used as a format reference only; openNURBS itself is not bundled. |
 | SQLite | Podpora vloženej databázy | SQLite je vo verejnej doméne. |
+| Rozhranie Tandem Commander 111 | Voliteľná interoperabilita s pluginmi Tandem Commander | Hostiteľské ABI a sémantika požiadaviek vychádzajú zo zverejneného rozhrania Tandem Commander od Pavla Stupku, GPL-2.0-or-later. Zdroj: [tandemcommander/tandemcommander](https://github.com/tandemcommander/tandemcommander). Samotný Git Client sa nedodáva. |
 | LibTomCrypt | Kryptografické prvky pluginu kontrolných súčtov | LibTomCrypt je vo verejnej doméne. Ako napísal Tom St Denis: „Ako by mal byť každý kvalitný softvér." |
 | LGPL knižnice | Zdieľané knižnice tretích strán | Licencované pod GNU Library General Public License. Kópia licencie je súčasťou tohto softvéru. |
 | Unicode a Win32 dlhé cesty | Časti spracovania názvov súborov | Samandarin obsahuje kód a implementačné práce odvodené z fork [Sally](https://github.com/0xeb/sally) od [Elias Bachaalany (0xeb)](https://github.com/0xeb), alebo podstatne inšpirované ním. Licencované pod GNU Library General Public License. |

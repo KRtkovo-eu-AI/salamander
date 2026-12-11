@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Attribute the Tandem Commander SDK reference. | Document the interface source used for plug-in compatibility. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
 | 2026-12-03 | Note the engine speed test and vendor refresh. | The scanner calls those MPL APIs on request and still omits the GPLv3 application. | | Grok 4.7 |
@@ -27,6 +28,7 @@ making their work available.
 | PictView deflate inflater | PictView plugin | Deflate/zlib inflater used for XCF tiles, PNG IDAT, SKP ZIP, and compressed 3DM previews. The bit-reader and Huffman construction follow Mark Adler's puff. Copyright (C) 2002-2013 Mark Adler. zlib license. |
 | openNURBS 3DM preview layout | PictView plugin | Rhinoceros `.3dm` properties-table preview chunks and `ON_WindowsBitmap::ReadCompressed` layout follow [McNeel openNURBS](https://github.com/mcneel/opennurbs). Copyright (c) Robert McNeel & Associates. Used as a format reference only; openNURBS itself is not bundled. |
 | SQLite | Embedded database support | SQLite is in the Public Domain. |
+| Tandem Commander interface 111 | Optional interoperability with Tandem Commander plug-ins | Host ABI and request semantics follow the published interface of Tandem Commander by Pavel Stupka, GPL-2.0-or-later. Source: [tandemcommander/tandemcommander](https://github.com/tandemcommander/tandemcommander). Git Client itself is not bundled. |
 | LibTomCrypt | Checksum plugin cryptographic primitives | LibTomCrypt is public domain. As Tom St Denis wrote: "As should all quality software be." |
 | LGPL libraries | Shared third-party libraries | Licensed under the GNU Library General Public License. A copy of the license is included with this software. |
 | Unicode and Win32 Long Paths | Filename handling portions | Samandarin includes filename handling code and implementation work derived from, or substantially informed by, fork [Sally](https://github.com/0xeb/sally) by [Elias Bachaalany (0xeb)](https://github.com/0xeb). Licensed under the GNU Library General Public License. |
