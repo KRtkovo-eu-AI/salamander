@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Use non-throwing allocation for the drop elevation preview record. | Leave the menu available without elevation hints when allocation fails. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Preview elevation for the actual disk drop selection. | Show the native menu an effect mask before the user chooses the transfer. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-09 | Contain combase faults raised by OLE drag-and-drop. | OXIDEntry::PostCall crashed when a cross-apartment OXID had no apartment pointer. |  | Grok 4.7 |
 // | 2026-11-10 | Keep staged clipboard sources alive for async pastes. | A queued copy must retain its source temp directory if clipboard contents change. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
@@ -19,6 +20,8 @@ extern "C"
 #include "shexreg.h"
 }
 #include "salshlib.h"
+
+#include <new>
 
 // original location in fileswnd.h (kept here only because of MakeCopyOfName in CImpDropTarget::ProcessClipboardData)
 extern BOOL OurClipDataObject; // TRUE when "paste" is done with our IDataObject
@@ -1069,7 +1072,15 @@ try
         std::wstring source = selection.SrcPathW;
         if (!SalPathAppendW(source, selection.NamesW[i]))
             return 0;
-        auto* record = new CCopyMoveRecord(source.c_str(), static_cast<const wchar_t*>(nullptr));
+#ifdef new
+#undef new
+#define RESTORE_NEW_DROP_ELEVATION_RECORD
+#endif
+        auto* record = new (std::nothrow) CCopyMoveRecord(source.c_str(), static_cast<const wchar_t*>(nullptr));
+#ifdef RESTORE_NEW_DROP_ELEVATION_RECORD
+#define new new (_NORMAL_BLOCK, __FILE__, __LINE__)
+#undef RESTORE_NEW_DROP_ELEVATION_RECORD
+#endif
         if (!record)
             return 0;
         if (!record->FileName || !record->FileNameW || data->Add(record) < 0)

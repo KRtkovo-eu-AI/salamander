@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Use non-throwing allocation for native clipboard paste. | Preserve cleanup of clipboard data when allocation fails. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Defer consuming native cut data until a disk move starts. | Bind the queued move to the clipboard read by paste. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-04 | Keep full names when copying panel text | Avoid truncating long archive names and paths | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 // | 2026-12-03 | Guard thumbnail data before creating a tooltip bitmap. | Avoid dereferencing an absent payload after a cache lookup. | https://github.com/KRtkovo-eu-AI/salamander/pull/916 | openrouter/openai/gpt-6-luna-pro |
@@ -21,6 +22,7 @@
 #include "branchclipboard.h"
 #include "audio_metadata_legacy.h"
 
+#include <new>
 #include <shlwapi.h>
 #include <propsys.h>
 #include <propkey.h>
@@ -458,11 +460,17 @@ BOOL CFilesWindow::ClipboardPaste(BOOL onlyLinks, BOOL onlyTest, const char* pas
                 }
                 return DoCopyMove(copy, target, data, paste.Panel);
             };
-            CImpDropTarget* dropTarget = new CImpDropTarget(MainWindow->HWindow, queueClipboardDrop, &context,
-                                                            GetCurrentDirClipboard, this,
-                                                            DropEnd, this, NULL, NULL, NULL, NULL,
-                                                            UseOwnRutine, DoDragDropOper, this,
-                                                            NULL, NULL);
+#ifdef new
+#undef new
+#define RESTORE_NEW_CLIPBOARD_DROP_TARGET
+#endif
+            CImpDropTarget* dropTarget = new (std::nothrow) CImpDropTarget(
+                MainWindow->HWindow, queueClipboardDrop, &context, GetCurrentDirClipboard, this,
+                DropEnd, this, NULL, NULL, NULL, NULL, UseOwnRutine, DoDragDropOper, this, NULL, NULL);
+#ifdef RESTORE_NEW_CLIPBOARD_DROP_TARGET
+#define new new (_NORMAL_BLOCK, __FILE__, __LINE__)
+#undef RESTORE_NEW_CLIPBOARD_DROP_TARGET
+#endif
             if (dropTarget != NULL)
             {
                 OurClipDataObject = TRUE;

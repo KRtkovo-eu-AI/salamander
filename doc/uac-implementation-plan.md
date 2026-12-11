@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Record two allocation fixes for upstream CodeQL. | Preserve cleanup in clipboard paste and fallback in the drag menu. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-11 | Record fixes and verification for the four native CI failures. | Track fixture repairs and the remaining Windows privilege coverage. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-11 | Record the Debug build fix and native CI diagnosis. | Distinguish stale test harnesses from the transport assertion about overwrite refusal. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-11 | Record timed native F5 copies into writable and protected targets. | Compare nested files and mixed selections with a separate UAC wait interval. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -893,6 +894,12 @@ Na publikované revizi `60dde4336` prošla plná sestavení Debug pro Win32, x64
 Místní oprava mění testovací přípravky. Test přepisu vybírá definici funkce a přípravky mazání a výpočtu velikostí dodávají kontext rekurzivního přesunu potřebný pro kompilaci výřezů. V testu mazání se recyklace simuluje přesunem do složky uvnitř vlastního dočasného stromu. Transportní test očekává uzavření relace s `ERROR_ACCESS_DENIED` při přepisu bez aktuálního schválení. Kontrola druhé inicializace rozsahu má samostatnou relaci. Kontroly neplatné revize v `CheckStaleOverwriteJob` zůstaly zachované.
 
 V místním Debug i Release prošel test přepisu workeru (134 kontrol), mazání (68 kontrol), výpočet velikosti (362 kontrol) a transport brokeru (563 kontrol). Transport v obou konfiguracích přeskočil úspěšný přepis se zachováním bezpečnostních metadat kvůli nepřiděleným oprávněním testovacího tokenu a dřívější variantu záměny rodiče kvůli omezení sdílení. Ověřil, že při chybě 1300 zůstanou data zachovaná, a že přepis bez aktuálního schválení je odmítnut. Prošlo i 44 statických kontrol kopírovací cesty. CI zatím ověřilo jen publikovanou revizi. Dříve zablokovaná zkouška přepisu se skutečnou elevací se neopakovala.
+
+#### Oprava alokací označených CodeQL v PR #992
+
+Upstreamová analýza na revizi `f250aa3dc` označila alokaci cíle při nativním vložení ze schránky a alokaci záznamu při náhledu štítu v nabídce přetažení. Obě alokace používají `new (std::nothrow)` s lokálním obnovením ladicího makra `new`. Při selhání se při vložení uvolní získaná reference na objekt schránky na stávající cestě a nabídka přetažení se zobrazí bez štítu. [Nálezy CodeQL](https://github.com/KRtkovo-eu-AI/salamander/runs/149656594809)
+
+Místně se oba soubory přeložily v Debug i Release x64 s varováními jako chybami. Prošlo 44 statických kontrol kopírovací cesty a kontrakt schránky a kódování. Výpadek alokace v aplikaci se nesimuloval a výsledek CodeQL pro opravenou revizi zatím chybí.
 
 ### Přesuny F6, schránka a drag-and-drop
 
