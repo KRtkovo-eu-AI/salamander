@@ -1,15 +1,17 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-11 | Extract the overwrite confirmation definition. | The worker also declares the helper before its body. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-11-14 | Match native-transfer guards in overwrite tests. | Keep thin-copy paths out of legacy broker fallback assertions. | #731 | GPT-6 |
 # | 2026-11-11 | Compile actual overwrite confirmation and retry flow with isolated UI seams. | Keep exact revisions, Hidden/System decisions and move retirement ordering intact. | #731 | GPT-6.1 Sol |
 """Run production overwrite decisions without file mutations, elevation or a visible UI."""
 import argparse
+import re
 from pathlib import Path
 import shutil
 import tempfile
 
-from branch_panel_getters_tests import ROOT, block, compiler_environment, read, run
+from branch_panel_getters_tests import block, compiler_environment, read, run
 
 
 def main():
@@ -45,7 +47,11 @@ def main():
     code = read("src/tests/uac_overwrite_worker_tests.cpp.in")
     code = code.replace("@@EXISTING_MOVE_POLICY@@", policy)
     code = code.replace("@@DECISION@@", block(worker, "enum class SourceOverwriteResult", ";"))
-    code = code.replace("@@CONFIRM@@", block(worker, "static SourceOverwriteResult ConfirmBrokerOverwriteAttributes("))
+    confirm_definition = re.search(
+        r"^static SourceOverwriteResult ConfirmBrokerOverwriteAttributes\([^;{}]*\)\n\{", worker, re.M
+    )
+    assert confirm_definition, "overwrite confirmation definition not found"
+    code = code.replace("@@CONFIRM@@", block(worker, confirm_definition[0]))
     code = code.replace("@@OVERWRITE@@", block(worker, "static SourceOverwriteResult TryOverwriteDeniedSource("))
     assert "@@" not in code
     env = compiler_environment()

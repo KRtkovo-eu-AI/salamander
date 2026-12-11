@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Record fixes and verification for the four native CI failures. | Track fixture repairs and the remaining Windows privilege coverage. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-11 | Record the Debug build fix and native CI diagnosis. | Distinguish stale test harnesses from the transport assertion about overwrite refusal. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-11 | Record timed native F5 copies into writable and protected targets. | Compare nested files and mixed selections with a separate UAC wait interval. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-11 | Verify mixed protected F5 from a protected source. | Record separate listing consent, one transfer consent and retained source data. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -884,6 +885,14 @@ Debug sestavení Win32, x64 a ARM64 skončila stejnou chybou C2039 při kopii p�
 | `directory_size_cancel_tests` | Výřez z obsluhy neúplného výpisu zahrnuje větev rekurzivního přesunu, ale izolovaná funkce nemá proměnné `scopedTreeMove` a `canDelUpperDirAfterMove`. |
 
 Tři přípravky se nesestavily, takže se jejich testovací případy nespustily. Ověření transportu vychází z logu existující neinteraktivní zkoušky a z rozhodování dispatcheru. Předchozí blokovaná zkouška přepisu se skutečnou elevací se neopakovala. [Výsledky testů](https://github.com/majklvi/salamander/actions/runs/48676321818/job/149615264305)
+
+#### Oprava čtyř nativních testů po revizi `60dde4336`
+
+Na publikované revizi `60dde4336` prošla plná sestavení Debug pro Win32, x64 a ARM64. Prošlo všech 81 testů Pythonu a 171 ze 175 nativních skupin. Zůstala stejná čtyři selhání. CodeQL byl přeskočen. [Sestavení](https://github.com/majklvi/salamander/actions/runs/48679523637) [Testy](https://github.com/majklvi/salamander/actions/runs/48679524583)
+
+Místní oprava mění testovací přípravky. Test přepisu vybírá definici funkce a přípravky mazání a výpočtu velikostí dodávají kontext rekurzivního přesunu potřebný pro kompilaci výřezů. V testu mazání se recyklace simuluje přesunem do složky uvnitř vlastního dočasného stromu. Transportní test očekává uzavření relace s `ERROR_ACCESS_DENIED` při přepisu bez aktuálního schválení. Kontrola druhé inicializace rozsahu má samostatnou relaci. Kontroly neplatné revize v `CheckStaleOverwriteJob` zůstaly zachované.
+
+V místním Debug i Release prošel test přepisu workeru (134 kontrol), mazání (68 kontrol), výpočet velikosti (362 kontrol) a transport brokeru (563 kontrol). Transport v obou konfiguracích přeskočil úspěšný přepis se zachováním bezpečnostních metadat kvůli nepřiděleným oprávněním testovacího tokenu a dřívější variantu záměny rodiče kvůli omezení sdílení. Ověřil, že při chybě 1300 zůstanou data zachovaná, a že přepis bez aktuálního schválení je odmítnut. Prošlo i 44 statických kontrol kopírovací cesty. CI zatím ověřilo jen publikovanou revizi. Dříve zablokovaná zkouška přepisu se skutečnou elevací se neopakovala.
 
 ### Přesuny F6, schránka a drag-and-drop
 

@@ -1,6 +1,7 @@
 ﻿// SPDX-License-Identifier: GPL-2.0-or-later
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Compile the ordinary delete fixture with move finalization dependencies. | Keep permanent-delete and recycle routing tests inside the owned temporary tree. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-11-11 | Include the production Hidden/System delete confirmation. | Keep the existing Cancel and Skip filesystem assertions on the shared helper. | #731 | GPT-6.1 Sol |
 // | 2026-11-10 | Exercise the production permanent directory finalizer. | Verify long and Unicode names, exact trailing dots, and unaffected neighbors. | #731 | GPT-6.1 Sol |
 // | 2026-11-10 | Exercise Branch View retry at the actual delete worker failure. | Verify cancellation and keep native progress accounting unchanged. | #731 | GPT-6.1 Sol |
@@ -8,20 +9,49 @@
 // | 2026-11-09 | Cover recovery dialogs for sharing failures. | Exercise the new delete-worker recovery message path. | https://github.com/KRtkovo-eu-AI/salamander/pull/842 | GPT-6 (Codex) |
 // S27c3: actual pinned-donor worker function, with isolated dialog/progress facades.
 #include "@@WORKER_HEADER@@"
-#include "@@RECYCLE_HEADER@@"
 #include "@@FILELOCK_HEADER@@"
 #include <filesystem>
+#include <optional>
 #include <vector>
 #include <cstdio>
 #include <stdexcept>
 struct CQuadWord { ULONGLONG Value=0; CQuadWord(ULONGLONG v=0):Value(v){} CQuadWord& operator+=(const CQuadWord& b){Value+=b.Value;return *this;} };
+// The delete fixture never enters scoped move finalization.
+struct MoveSession
+{
+    bool IsOpen() const { throw std::logic_error("unexpected move session"); }
+    DWORD ReleaseTreeRoot() { throw std::logic_error("unexpected move root release"); }
+};
 struct COperations {
     BOOL CanUseRecycleBin=FALSE,InvertRecycleBin=FALSE,AllowPermanentDeleteBroker=FALSE;
+    bool MoveTreeTransfer = false;
+    struct CopySourcePlan
+    {
+        std::wstring Root;
+        MoveSession* Session = nullptr;
+    };
+    std::optional<CopySourcePlan> CopySource;
     CQuadWord TotalSize=100;
     void AddBytesToSpeedMetersAndTFSandPS(DWORD, BOOL, int, void*, int) {}
     void SetProgressSize(const CQuadWord&) {}
 };
-struct COperation {bool SourceNameWValid=false;std::wstring SourceNameW;};
+constexpr DWORD OPFL_UAC_TREE_ENTRY = 0x00008000;
+constexpr DWORD OPFL_UAC_TREE_ROOT = 0x00010000;
+struct COperation
+{
+    bool SourceNameWValid = false;
+    std::wstring SourceNameW;
+    DWORD OpFlags = 0;
+    std::optional<FILE_ID_INFO> MoveTreeSourceIdentity;
+};
+static DWORD RetireTreeMoveSource(const std::wstring&, const FILE_ID_INFO&, bool)
+{
+    throw std::logic_error("unexpected move source retirement");
+}
+static std::wstring SalPathRemoveExtendedPrefixW(const wchar_t*)
+{
+    throw std::logic_error("unexpected move root comparison");
+}
 struct CProgressDlgData {
     BOOL DeleteHiddenAll=FALSE,CnfrmSHFileDel=TRUE,SkipAllSystemOrHidden=FALSE,SkipAllDeleteErr=FALSE;
     int UseRecycleBin=0;HANDLE WorkerNotSuspended=nullptr;BOOL* CancelWorker=nullptr;
@@ -35,9 +65,17 @@ static LRESULT WorkerDialog(HWND,UINT,WPARAM dialogId,LPARAM data){++DialogCalls
 static void SetProgress(HWND,int,int,CProgressDlgData&){++ProgressCalls;}
 static int CaclProg(const CQuadWord&,const CQuadWord&){return 0;}
 struct CShellExecuteWnd { HWND Create(HWND h,const char*){return h;} };
-static bool RealRecycle=false;
-static DWORD DispatchRecycle(HWND owner,const std::wstring& path){++RecycleCalls;return RealRecycle?::RecycleOperationFileW(owner,path):ERROR_NOT_SUPPORTED;}
-#define RecycleOperationFileW DispatchRecycle
+static std::wstring OwnedPathPrefix, RecycleDirectory;
+static DWORD RecycleOperationFileW(HWND, const std::wstring& path)
+{
+    ++RecycleCalls;
+    if (RecycleDirectory.empty())
+        return ERROR_NOT_SUPPORTED;
+    if (path.compare(0, OwnedPathPrefix.size(), OwnedPathPrefix) != 0)
+        throw std::logic_error("recycle path outside the owned fixture");
+    const auto parked = RecycleDirectory + L"\\" + std::to_wstring(RecycleCalls);
+    return MoveFileW(path.c_str(), parked.c_str()) ? ERROR_SUCCESS : GetLastError();
+}
 #define TRACE_E(x) ((void)0)
 BOOL FileNameIsInvalid(const char*,BOOL,BOOL=FALSE);
 @@INVALID@@
@@ -114,9 +152,13 @@ int wmain(int argc,wchar_t** argv){
     Check(!DoDeleteFile(nullptr,directName.data(),1,&script,done,FILE_ATTRIBUTE_NORMAL,data,directW.c_str())&&GetFileAttributesW(directW.c_str())!=INVALID_FILE_ATTRIBUTES&&LastDialogId==13&&DialogCalls==directDialogs+1,"sharing violation uses typed lock-recovery dialog and Cancel preserves source");if(directLock!=INVALID_HANDLE_VALUE)CloseHandle(directLock);
     data.UseRecycleBin=99;Reply=IDCANCEL;auto safe=Utf8(sentinel.wstring());auto safeW=Api(sentinel);const int recycleBefore=RecycleCalls;
     Check(!DoDeleteFile(nullptr,safe.data(),1,&script,done,FILE_ATTRIBUTE_NORMAL,data,safeW.c_str())&&RecycleCalls==recycleBefore+1&&Payload(sentinel),"unknown configuration cannot silently delete permanently");
-    RealRecycle=true;data.UseRecycleBin=2;script.CanUseRecycleBin=TRUE;
+    OwnedPathPrefix = Api(root) + L"\\";
+    const auto recyclePath = root / L"simulated-recycle";
+    std::filesystem::create_directory(recyclePath);
+    RecycleDirectory = Api(recyclePath);
+    data.UseRecycleBin=2;script.CanUseRecycleBin=TRUE;
     for(const auto& file:files){Check(Write(file),"recreate owned selected-extension source");auto name=Utf8(file.wstring());auto exact=Api(file);
-        Check(DoDeleteFile(nullptr,name.data(),1,&script,done,FILE_ATTRIBUTE_NORMAL,data,exact.c_str())&&GetFileAttributesW(exact.c_str())==INVALID_FILE_ATTRIBUTES,"actual worker selected-extension force-recycle succeeds");Check(Payload(sentinel),"worker recycle preserves unselected sibling");}
+        Check(DoDeleteFile(nullptr,name.data(),1,&script,done,FILE_ATTRIBUTE_NORMAL,data,exact.c_str())&&GetFileAttributesW(exact.c_str())==INVALID_FILE_ATTRIBUTES,"actual worker selected-extension force-recycle succeeds");Check(Payload(recyclePath/std::to_wstring(RecycleCalls))&&Payload(sentinel),"simulated recycle preserves selected contents and unselected sibling");}
     const auto locked=root/L"locked.txt";HANDLE lock=CreateFileW(Api(locked).c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);Check(lock!=INVALID_HANDLE_VALUE,"create locked selected-extension source");auto lockedName=Utf8(locked.wstring());auto lockedW=Api(locked);Reply=IDCANCEL;
     Check(!DoDeleteFile(nullptr,lockedName.data(),1,&script,done,FILE_ATTRIBUTE_NORMAL,data,lockedW.c_str())&&GetFileAttributesW(lockedW.c_str())!=INVALID_FILE_ATTRIBUTES,"failed worker recycle does not fall back to permanent deletion");if(lock!=INVALID_HANDLE_VALUE)CloseHandle(lock);
     script.AllowPermanentDeleteBroker=TRUE;

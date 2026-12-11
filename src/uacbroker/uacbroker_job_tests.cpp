@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Check the refusal layer of an unreviewed tree overwrite. | The previously reviewed session rejects the request before comparing revisions. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Send selected-tree frames through the job fixture. | Exercise real scoped pipes without launching a helper or prompting for UAC. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-11-15 | Capture a hard-linked file from a protected listing. | Prepare same-volume F6 without granting mutation through the listing. | #731 | GPT-6 |
 // | 2026-11-15 | Restrict nonrecursive Find consent. | Keep the broker inside the user-requested search depth. | #731 | GPT-6 |
@@ -3131,6 +3132,38 @@ void CheckTreeEntryJob(const Directory& source, const Directory& target)
           "a collided root cannot authorize later operations in the pre-existing directory");
 }
 
+// Query assignment only. The dispatcher controls when these privileges are enabled.
+bool TestTokenLacksReplacementPrivilege()
+{
+    HANDLE raw = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw))
+        return false;
+    const auto token = Adopt(raw);
+    DWORD bytes = 0;
+    if (GetTokenInformation(token.get(), TokenPrivileges, nullptr, 0, &bytes) ||
+        GetLastError() != ERROR_INSUFFICIENT_BUFFER)
+        return false;
+    std::vector<DWORD> buffer((bytes + sizeof(DWORD) - 1) / sizeof(DWORD));
+    if (!GetTokenInformation(token.get(), TokenPrivileges, buffer.data(), bytes, &bytes))
+        return false;
+
+    LUID audit{}, restore{};
+    if (!LookupPrivilegeValueW(nullptr, L"SeSecurityPrivilege", &audit) ||
+        !LookupPrivilegeValueW(nullptr, L"SeRestorePrivilege", &restore))
+        return false;
+    const auto* privileges = reinterpret_cast<const TOKEN_PRIVILEGES*>(buffer.data());
+    const auto hasPrivilege = [privileges](const LUID& luid) {
+        for (DWORD i = 0; i < privileges->PrivilegeCount; ++i)
+        {
+            const auto& assigned = privileges->Privileges[i].Luid;
+            if (assigned.LowPart == luid.LowPart && assigned.HighPart == luid.HighPart)
+                return true;
+        }
+        return false;
+    };
+    return !hasPrivilege(audit) || !hasPrivilege(restore);
+}
+
 void CheckTreeMergeJob(const Directory& source, const Directory& target)
 {
     constexpr wchar_t root[] = L"merge-\u6771";
@@ -3221,13 +3254,20 @@ void CheckTreeMergeJob(const Directory& source, const Directory& target)
               !IsEqualGUID(firstReview.nonce, approvedReview.nonce) &&
               HasByte(into.File(replace), 4),
           "merge overwrite probe leaves the original intact until a fresh decision");
-    const bool mergeCommitted = job.TreeOverwrite(from, into, replace, result, commitReply,
-                                                  &approvedReview.nonce, &approvedReview.target);
+    const bool commitReplied = job.TreeOverwrite(from, into, replace, result, commitReply,
+                                                &approvedReview.nonce, &approvedReview.target);
     std::printf("DETAIL: merge commit replied=%d status=%lu target-new=%d target-old=%d\n",
-                mergeCommitted, result, HasByte(into.File(replace), 2), HasByte(into.File(replace), 4));
-    Check(mergeCommitted && !result && HasByte(from.File(replace), 2) && HasByte(into.File(replace), 2) &&
+                commitReplied, result, HasByte(into.File(replace), 2), HasByte(into.File(replace), 4));
+    const bool missingPrivilege = TestTokenLacksReplacementPrivilege();
+    const DWORD expectedCommit = missingPrivilege ? ERROR_NOT_ALL_ASSIGNED : ERROR_SUCCESS;
+    const BYTE expectedTarget = missingPrivilege ? 4 : 2;
+    if (missingPrivilege)
+        std::puts("SKIP: successful merge overwrite requires security and restore privileges");
+    Check(commitReplied && result == expectedCommit && HasByte(from.File(replace), 2) &&
+              HasByte(into.File(replace), expectedTarget) &&
               HasByte(into.File(keep), 3) && HasByte(into.File(fresh), 1),
-          "explicitly approved merge overwrite copies the file on the same scoped pipe");
+          missingPrivilege ? "merge overwrite preserves the target without replacement privileges" :
+                             "explicitly approved merge overwrite copies the file on the same scoped pipe");
 
 
 
@@ -3253,7 +3293,7 @@ void CheckTreeMergeJob(const Directory& source, const Directory& target)
               cancelledOverwrite.Request(Operation::MergeCopyTree, source, root, result, &into,
                                          nullptr, nullptr, false, nullptr, nullptr, 0) && !result &&
               cancelledOverwrite.TreeOverwrite(from, into, replace, result, cancelReview) && !result && cancelReview.present &&
-              cancelledOverwrite.CancelIdle() == ERROR_SUCCESS && HasByte(into.File(replace), 2) &&
+              cancelledOverwrite.CancelIdle() == ERROR_SUCCESS && HasByte(into.File(replace), expectedTarget) &&
               HasByte(from.File(replace), 2),
           "cancelling a pending merge overwrite preserves source and destination");
 
@@ -3264,7 +3304,7 @@ void CheckTreeMergeJob(const Directory& source, const Directory& target)
                                        nullptr, nullptr, false, nullptr, nullptr, 0) && !result &&
               !outsideOverwrite.TreeOverwrite(from, target, replace, result, outsideReview) &&
               outsideOverwrite.Finish() == ERROR_ACCESS_DENIED &&
-              HasByte(into.File(replace), 2) && HasByte(into.File(keep), 3),
+              HasByte(into.File(replace), expectedTarget) && HasByte(into.File(keep), 3),
           "merge overwrite probe cannot escape the approved target tree");
 
     Uac::ArchiveRevision approval{};
@@ -3274,13 +3314,19 @@ void CheckTreeMergeJob(const Directory& source, const Directory& target)
     old.reset();
     Check(captured && MoveFileW(into.File(replace).c_str(), into.File(L"prior.bin").c_str()) &&
               WriteByte(into.File(replace), 5) &&
-              job.Request(Operation::CopyOverwrite, from, replace, result, &into,
-                          nullptr, nullptr, false, nullptr, &approval) &&
-              result == ERROR_FILE_INVALID && HasByte(into.File(replace), 5) && HasByte(into.File(L"prior.bin"), 2),
-          "tree consent does not authorize overwriting a substituted file revision");
-    Check(!job.Request(Operation::MergeCopyTree, source, root, result, &into, nullptr,
-                       nullptr, false, nullptr, nullptr, 0) && job.Finish() == ERROR_ACCESS_DENIED &&
-              HasByte(into.File(keep), 3),
+              !job.Request(Operation::CopyOverwrite, from, replace, result, &into,
+                           nullptr, nullptr, false, nullptr, &approval) &&
+              job.Finish() == ERROR_ACCESS_DENIED &&
+              HasByte(into.File(replace), 5) && HasByte(into.File(L"prior.bin"), expectedTarget),
+          "a reviewed merge session refuses an unreviewed overwrite and preserves both revisions");
+
+    JobPipe repeatedMerge;
+    Check(repeatedMerge.Open() &&
+              repeatedMerge.Request(Operation::MergeCopyTree, source, root, result, &into,
+                                    nullptr, nullptr, false, nullptr, nullptr, 0) && !result &&
+              !repeatedMerge.Request(Operation::MergeCopyTree, source, root, result, &into,
+                                     nullptr, nullptr, false, nullptr, nullptr, 0) &&
+              repeatedMerge.Finish() == ERROR_ACCESS_DENIED && HasByte(into.File(keep), 3),
           "an open merge job cannot begin another merge scope");
 
     JobPipe outside;
