@@ -1,5 +1,6 @@
 <!DOCTYPE html><!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Show download counts in the intro download panel. | The quiet panel should report all-release and latest totals, plus each package, and name the installer the way the technical site does. | | Grok 4.7 |
 | 2026-12-11 | Name the page language in the Altap question. | Each translation should say that language works at once, not Czech in every catalog. | | Grok 4.7 |
 | 2026-12-11 | Name the product in the benefits heading. | The heading should ask why Open Samandarin, with the full name. | | Grok 4.7 |
 | 2026-12-11 | Say the intro keeps plug-in compatibility and many languages. | Naming only Czech made the lead sound as if the program were single-language. | | Grok 4.7 |
@@ -141,22 +142,17 @@
       </details>
     </section>
 
-    <!--<section class="stats" aria-labelledby="stats-title">
-      <h2 data-i18n="intro.statsTitle" id="stats-title" class="visually-hidden">In short</h2>
-      <ul class="stats__row">
-        <li><strong data-i18n="intro.statSince">1997</strong><span data-i18n="intro.statSinceLabel">Salamander has been serving</span></li>
-        <li><strong data-i18n="intro.statPanels">2</strong><span data-i18n="intro.statPanelsLabel">panels you already know</span></li>
-        <li><strong data-i18n="intro.statPrice">Free</strong><span data-i18n="intro.statPriceLabel">signed builds for Windows 11</span></li>
-      </ul>
-    </section>-->
-
     <section class="cta" id="download" aria-labelledby="download-title">
       <div class="cta__panel">
         <h2 data-i18n="intro.downloadTitle" id="download-title">Install it, or just unpack a folder.</h2>
         <p data-i18n="intro.downloadLead" class="lead">The installer is signed and sets the program up. The archive is ready to run on its own.</p>
+        <ul class="stats stats__row" id="download-stats">
+          <li><strong id="download-stat-all">—</strong><span id="download-stat-all-label" data-i18n="download.acrossAllReleases">across all releases</span></li>
+          <li><strong id="download-stat-latest">—</strong><span id="download-stat-latest-label" data-i18n="download.latestReleaseDownloads">Latest release downloads:</span></li>
+        </ul>
         <p data-i18n="download.loading" id="latest-release-info" data-release-summary="quiet" aria-live="polite">Loading latest GitHub release data...</p>
         <ul id="latest-release-downloads">
-          <li><a data-i18n="intro.downloadInstaller" href="https://github.com/KRtkovo-eu-AI/salamander/releases/download/5.0-samandarin-0.16/5.0-samandarin-0.16_win_x64.exe">Installer</a><span>21.2 MB</span></li>
+          <li><a data-i18n="download.installer" href="https://github.com/KRtkovo-eu-AI/salamander/releases/download/5.0-samandarin-0.16/5.0-samandarin-0.16_win_x64.exe">Installer/Extract portable</a><span>21.2 MB</span></li>
           <li><a data-i18n="intro.downloadZip" href="https://github.com/KRtkovo-eu-AI/salamander/releases/download/5.0-samandarin-0.16/5.0-samandarin-0.16_win_x64.zip">Portable ZIP</a><span>28.8 MB</span></li>
         </ul>
         <p class="download__more"><a data-i18n="intro.compareVersions" href="compare.html">Compare versions</a></p>
@@ -171,7 +167,7 @@
   </footer>
 
   <script src="js/i18n.js?v=11" defer></script>
-  <script src="js/samandarin-release-downloads.js" defer></script>
+  <script src="js/samandarin-release-downloads.js?v=2" defer></script>
   <script src="js/consent.js" defer></script>
 </body>
 </html>

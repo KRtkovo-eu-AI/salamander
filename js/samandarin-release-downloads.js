@@ -33,7 +33,7 @@
   const describeAsset = (name, quiet = false) => {
     const lower = name.toLowerCase();
     if (lower.endsWith(".exe")) {
-      return quiet ? t("intro.downloadInstaller", "Installer") : t("download.installer", "Installer/Extract portable");
+      return t("download.installer", "Installer/Extract portable");
     }
     if (lower.endsWith(".zip")) {
       return quiet ? t("intro.downloadZip", "Portable ZIP") : t("download.zip", "ZIP archive");
@@ -46,6 +46,8 @@
     if (!Number.isFinite(value)) return "";
     return `${getSizeFormatter().format(value / 1048576)} MB`;
   };
+
+  const formatCount = (value) => getNumberFormatter().format(Number(value || 0));
 
   const formatDownloads = (value) => {
     const count = Number(value || 0);
@@ -164,6 +166,15 @@
     }
 
     if (quiet) {
+      const allStat = document.getElementById("download-stat-all");
+      const latestStat = document.getElementById("download-stat-latest");
+      const allLabel = document.getElementById("download-stat-all-label");
+      const latestLabel = document.getElementById("download-stat-latest-label");
+      if (allStat) allStat.textContent = formatCount(allReleaseDownloads);
+      if (latestStat) latestStat.textContent = formatCount(latestReleaseDownloads);
+      if (allLabel) allLabel.textContent = t("download.acrossAllReleases", "across all releases");
+      if (latestLabel) latestLabel.textContent = t("download.latestReleaseDownloads", "Latest release downloads:").replace(/:\s*$/, "");
+
       list.replaceChildren();
       for (const asset of assets) {
         const li = document.createElement("li");
@@ -172,7 +183,9 @@
         link.textContent = describeAsset(asset.name, true);
         const size = document.createElement("span");
         size.textContent = formatSize(asset.size);
-        li.append(link, size);
+        const downloads = document.createElement("span");
+        downloads.textContent = formatDownloads(asset.download_count);
+        li.append(link, size, downloads);
         list.append(li);
       }
       return;

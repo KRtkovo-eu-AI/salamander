@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Fit download totals into the intro panel. | The two counts use the stats row, and the installer label can wrap inside its button. | | Grok 4.7 |
 | 2026-12-11 | Give the new hero sentence room on one line. | The headline now names Altap Salamander, so the title and the lead need a wider measure. | | Grok 4.7 |
 | 2026-12-11 | Paint the language list with the same dark colors as the technical site. | A transparent select opens a light system list on Windows. | | Grok 4.7 |
 | 2026-12-11 | Lay the intro out as Launch UI blocks. | A bento, item row, stats, questions, and a call to action replace the ruled frame. | | Grok 4.7 |
@@ -338,6 +339,12 @@ a:hover { color: #fff; }
   text-align: center;
 }
 
+.cta .stats__row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 28px 0 4px;
+  padding: 8px 0 22px;
+}
+
 .stats strong {
   display: block;
   font-size: clamp(2.4rem, 5vw, 3.4rem);
@@ -413,13 +420,16 @@ a:hover { color: #fff; }
 #latest-release-downloads a {
   display: inline-flex;
   align-items: center;
-  height: 36px;
-  padding: 0 16px;
+  justify-content: center;
+  min-height: 36px;
+  max-width: 18rem;
+  padding: 8px 16px;
   color: #241700;
   background: linear-gradient(#ffb950, #fd9506);
   border: 1px solid #e08605;
   border-radius: 999px;
   font-weight: 600;
+  text-align: center;
 }
 
 #latest-release-downloads a:hover { color: #000; background: linear-gradient(#ffd27a, #ffb950); }
@@ -469,6 +479,7 @@ a:hover { color: #fff; }
 @media (max-width: 640px) {
   .bento__grid,
   .items__grid,
-  .stats__row { grid-template-columns: 1fr; }
+  .stats__row,
+  .cta .stats__row { grid-template-columns: 1fr; }
   .tile--wide { grid-column: auto; }
 }
