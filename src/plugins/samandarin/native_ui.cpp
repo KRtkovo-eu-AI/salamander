@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Drop plugin-update notices once shutdown has started. | Closing the main window must not be followed by an update dialog. | | Grok 4.7 |
 // | 2026-12-09 | Show the package installer's specific error. | A protected or rejected install must not be reported only as a generic failure. | | Grok 4.7 |
 // | 2026-12-06 | Lay out updater notices in dialog units. | Fixed pixel rectangles clipped the message and overlapped its icon at 200% DPI. | | GPT-6 |
 // | 2026-12-02 | Resolve selected update rows through their ListView item data. | Keep detail fields bound to the exact name rendered in the selected row. | | openrouter/openai/gpt-6-luna-pro |
@@ -1862,6 +1863,11 @@ INT_PTR CALLBACK SourcesDialogProc(HWND dialog, UINT message, WPARAM wParam, LPA
 void HandleCheckCompletion(CheckCompletion* completion)
 {
     if (completion == nullptr) return;
+    // Shutdown invalidates the epoch before the worker can leave WinHTTP.
+    // Showing the notice then leaves the main window open behind it.
+    if (NativeUpdater_IsProcessExiting() ||
+        !NativeUpdater_IsCurrentCheckEpoch(completion->ResultEpoch))
+        return;
     bool configurationError = !completion->Error.empty() || !completion->CatalogError.empty();
     if (completion->SettingsValid)
     {

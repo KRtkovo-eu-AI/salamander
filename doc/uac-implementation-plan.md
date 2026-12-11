@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Record the upstream multi-item newsletter merge. | Preserve source-contract coverage and document the verification. | https://github.com/KRtkovo-eu-AI/salamander/pull/991 | GPT-6.2 Sol |
 | 2026-12-11 | Record two allocation fixes for upstream CodeQL. | Preserve cleanup in clipboard paste and fallback in the drag menu. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-11 | Record fixes and verification for the four native CI failures. | Track fixture repairs and the remaining Windows privilege coverage. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-11 | Record the Debug build fix and native CI diagnosis. | Distinguish stale test harnesses from the transport assertion about overwrite refusal. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -900,6 +901,12 @@ V místním Debug i Release prošel test přepisu workeru (134 kontrol), mazán�
 Upstreamová analýza na revizi `f250aa3dc` označila alokaci cíle při nativním vložení ze schránky a alokaci záznamu při náhledu štítu v nabídce přetažení. Obě alokace používají `new (std::nothrow)` s lokálním obnovením ladicího makra `new`. Při selhání se při vložení uvolní získaná reference na objekt schránky na stávající cestě a nabídka přetažení se zobrazí bez štítu. [Nálezy CodeQL](https://github.com/KRtkovo-eu-AI/salamander/runs/149656594809)
 
 Místně se oba soubory přeložily v Debug i Release x64 s varováními jako chybami. Prošlo 44 statických kontrol kopírovací cesty a kontrakt schránky a kódování. Výpadek alokace v aplikaci se nesimuloval a výsledek CodeQL pro opravenou revizi zatím chybí.
+
+#### Sloučení upstreamového newsletteru z PR #991
+
+Větev 0.18 na `7c4106d51` mění nabídku Help na seznam více položek. Konflikt byl omezený na `test_newsletter_annotation.py`. Test přebírá upstreamové kontroly seznamu a ověřuje načtení položek z cache, zařazení obnovení na pozadí a kontrolu URL před otevřením. Starší jednopoložková cesta dál ověřuje platnost podle aktuálního času. Nová indexovaná cesta před otevřením kontroluje URL, časovou platnost znovu nevyhodnocuje. Tato změna chování zůstává samostatným tématem. [Upstream PR #991](https://github.com/KRtkovo-eu-AI/salamander/pull/991)
+
+Prošly všechny tři kontroly souboru `test_newsletter_annotation.py` a 29 nativních kontrol newsletteru v Debug i Release. Prošlo také 44 statických kontrol kopírovací cesty, kontrakt schránky a cílený překlad souborů `mainwnd3.cpp` a `native_newsletter.cpp` v Debug x64 s varováními jako chybami.
 
 ### Přesuny F6, schránka a drag-and-drop
 

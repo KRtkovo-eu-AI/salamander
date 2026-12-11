@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Check that several newsletter items keep their published order. | Expired entries must not hide or reorder the ones that are still valid. | | Grok 4.7 |
 // | 2026-12-10 | Keep the surrogate-pair title check inside the 128-character limit. | The Win32 test placed the pair after the limit and expected it to remain. | | Grok 4.7 |
 // | 2026-12-10 | Check newsletter validity, language fallback and https links. | The Help item must follow the annotation window and the active language. | | Grok 4.7 |
 
@@ -55,6 +56,7 @@ int main()
     using SamandarinNative::ParseNewsletterSchemaVersion;
     using SamandarinNative::ResolveNewsletterTitle;
     using SamandarinNative::SanitizeNewsletterTitle;
+    using SamandarinNative::SelectActiveNewsletterItems;
 
     std::uint64_t epoch = 1;
     Check(Instant(L"1970-01-01T00:00:00Z", NewsletterInstantKind::Start, &epoch) &&
@@ -193,6 +195,26 @@ int main()
                                          L"https://samandarin.krtkovo.eu/newsletter/example",
                                          std::map<std::wstring, std::wstring>{{L"english", L"&"}}, &rejected),
           "a future schema, reversed window, insecure link or empty title is ignored");
+
+    const NewsletterAnnotation notes = Annotation(
+        L"2026-12-15", L"2027-01-15", L"https://samandarin.krtkovo.eu/newsletter/notes",
+        {{L"english", L"&Release notes"}});
+    const NewsletterAnnotation past = Annotation(
+        L"2026-11-01", L"2026-11-30", L"https://samandarin.krtkovo.eu/newsletter/past",
+        {{L"english", L"&Past"}});
+    std::uint64_t december20 = 0;
+    Check(Instant(L"2026-12-20T12:00:00Z", NewsletterInstantKind::Start, &december20),
+          "20 December 2026 parses");
+    const std::vector<NewsletterAnnotation> fileItems = {december, past, notes, december};
+    const std::vector<NewsletterAnnotation> shown = SelectActiveNewsletterItems(fileItems, december20, 16);
+    Check(shown.size() == 3 && shown[0].Url == december.Url && shown[1].Url == notes.Url &&
+              shown[2].Url == december.Url,
+          "active items stay in annotation order and an expired item is skipped");
+    const std::vector<NewsletterAnnotation> capped = SelectActiveNewsletterItems(fileItems, december20, 2);
+    Check(capped.size() == 2 && capped[0].Url == december.Url && capped[1].Url == notes.Url,
+          "the menu keeps only the first active items");
+    Check(SelectActiveNewsletterItems(fileItems, december20, 0).empty(),
+          "a zero menu limit shows nothing");
 
     std::printf("Samandarin newsletter annotation: %d checks, %d failures\n", Checks, Failures);
     return Failures == 0 ? 0 : 1;

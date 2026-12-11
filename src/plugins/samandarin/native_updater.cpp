@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Finish a startup update check while the main window is closing. | Cancelling that check must not abandon shutdown or open the update dialog afterwards. | | Grok 4.7 |
 // | 2026-12-10 | Refresh the newsletter annotation on the updater worker. | A Help menu open must not download annotation.json itself. | | Grok 4.7 |
 // | 2026-12-09 | Give the package installer the updates window. | Broker consent uses that window, and a locked module still waits until exit. | | Grok 4.7 |
 // | 2026-12-02 | Capture installed packages on the UI thread for manual and scheduled checks. | Match the former C# scanner's host-thread behavior and retain every TC proxy instance. | | openrouter/openai/gpt-6-luna-pro |
@@ -81,6 +82,10 @@ HANDLE gWorkerWakeEvent = nullptr;
 volatile LONG gStopRequested = 0;
 volatile LONG gCatalogIconCancelRequested = 0;
 volatile LONG gWorkerPreflightPaused = 0;
+volatile LONG gResultEpoch = 0;
+// WinHttpConnect can occupy resolve+connect (5s+5s) and one receive can occupy 15s.
+// Shutdown waits at least this long so those calls can notice the stop flag.
+constexpr DWORD kProcessExitJoinBudgetMs = 25000;
 bool gWorkerStopping = false;
 bool gUpdaterInitialized = false;
 ULONGLONG gNextAutomaticCheckTick = 0;
@@ -108,6 +113,28 @@ T* NewNoThrow(Args&&... args)
 bool IsStopping()
 {
     return InterlockedCompareExchange(const_cast<LONG*>(&gStopRequested), 0, 0) != 0;
+}
+
+LONG CurrentCheckEpoch()
+{
+    return InterlockedCompareExchange(const_cast<LONG*>(&gResultEpoch), 0, 0);
+}
+
+bool CheckEpochIsCurrent(LONG epoch)
+{
+    return epoch == CurrentCheckEpoch();
+}
+
+bool CheckWasAbandoned(LONG epoch)
+{
+    return IsStopping() || !CheckEpochIsCurrent(epoch);
+}
+
+DWORD RemainingProcessExitWaitMs(DWORD timeoutMs)
+{
+    if (timeoutMs >= kProcessExitJoinBudgetMs)
+        return 0;
+    return kProcessExitJoinBudgetMs - timeoutMs;
 }
 
 bool EqualsIgnoreCase(const std::wstring& left, const std::wstring& right)
@@ -349,7 +376,8 @@ void AppendErrors(const std::vector<std::wstring>& errors, std::wstring* text)
 
 void ProcessCheck(const WorkItem& work)
 {
-    if (IsStopping()) return;
+    const LONG epoch = CurrentCheckEpoch();
+    if (CheckWasAbandoned(epoch)) return;
     HttpResponse release;
     std::wstring releaseError;
     std::wstring latestVersion;
@@ -360,9 +388,10 @@ void ProcessCheck(const WorkItem& work)
 
     std::vector<PluginUpdateRow> rows;
     std::vector<std::wstring> catalogErrors;
-    if (!IsStopping()) FetchPluginCatalog(work.CatalogSources, work.InstalledPackages,
-                                          &rows, &catalogErrors, &gStopRequested);
-    if (IsStopping()) return;
+    if (!CheckWasAbandoned(epoch))
+        FetchPluginCatalog(work.CatalogSources, work.InstalledPackages,
+                           &rows, &catalogErrors, &gStopRequested);
+    if (CheckWasAbandoned(epoch)) return;
 
     NativeUpdateSettings settings = work.Settings;
     if (!work.SettingsValid)
@@ -416,7 +445,13 @@ void ProcessCheck(const WorkItem& work)
     completion->SettingsValid = work.SettingsValid;
     completion->Settings = settings;
     completion->PluginRows = std::move(rows);
+    completion->ResultEpoch = epoch;
     AppendErrors(catalogErrors, &completion->CatalogError);
+    if (CheckWasAbandoned(epoch))
+    {
+        delete completion;
+        return;
+    }
     NativeUi_PostCheckCompletion(completion);
 }
 
@@ -793,6 +828,8 @@ bool QueueCheck(HWND parent, bool userInitiated, bool showIfCurrent, bool showRe
 
 void StopWorker()
 {
+    // A completion that already passed its stop check still carries this epoch.
+    InterlockedIncrement(const_cast<LONG*>(&gResultEpoch));
     InterlockedExchange(const_cast<LONG*>(&gStopRequested), 1);
     InterlockedExchange(const_cast<LONG*>(&gCatalogIconCancelRequested), 1);
     AcquireSRWLockExclusive(&gWorkerLock);
@@ -922,6 +959,7 @@ void NativeUpdater_Initialize(HWND parent)
             completion->Error = installError;
             completion->UserInitiated = true;
             completion->InstallError = true;
+            completion->ResultEpoch = CurrentCheckEpoch();
             NativeUi_PostCheckCompletion(completion);
         }
     }
@@ -1069,8 +1107,15 @@ BOOL NativeUpdater_PrepareForProcessExit(DWORD timeoutMs, BOOL finalize)
     StopWorker();
     if (!JoinWorker(timeoutMs))
     {
-        ResumeWorkerAfterProcessExit();
-        return FALSE;
+        // WinHTTP observes the stop flag between calls. Stay stopped until the
+        // current call returns so this close can finish with the update notice
+        // suppressed.
+        const DWORD extra = RemainingProcessExitWaitMs(timeoutMs);
+        if (extra == 0 || !JoinWorker(extra))
+        {
+            ResumeWorkerAfterProcessExit();
+            return FALSE;
+        }
     }
     if (!finalize)
     {
@@ -1093,6 +1138,11 @@ BOOL NativeUpdater_PrepareForProcessExit(DWORD timeoutMs, BOOL finalize)
 void NativeUpdater_ResumeAfterProcessExit()
 {
     ResumeWorkerAfterProcessExit();
+}
+
+bool NativeUpdater_IsCurrentCheckEpoch(LONG epoch)
+{
+    return CheckEpochIsCurrent(epoch);
 }
 } // namespace SamandarinNative
 
