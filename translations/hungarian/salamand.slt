@@ -4588,6 +4588,11 @@ SLGINCOMPLETE,""
 15011,1,"Windows-alrendszer &Linuxhoz"
 15012,1,"A Windows-alrendszer Linuxhoz nem található."
 15013,1,"&Sorrend a meghajtó menüjében:"
+15014,1,"A Fájlkezelő rákérdezhet, hogy a fiókja állandó hozzáférést kapjon-e a védett mappához és annak tartalmához."
+15015,1,"Legközelebbi elérhető szülőmappa"
+15016,1,"Szülőmappa"
+15017,1,"Védett mappa"
+15018,1,"A Fájlkezelő nem tudja közvetlenül megnyitni ezt a mappát."
 
 [STRINGTABLE 205]
 15120,1,"Beállítás projekt-munkaterületként"

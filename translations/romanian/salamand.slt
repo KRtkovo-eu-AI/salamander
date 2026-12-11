@@ -4588,6 +4588,11 @@ SLGINCOMPLETE,""
 15011,1,"Subsistemul Windows pentru &Linux"
 15012,1,"Subsistemul Windows pentru Linux nu a fost găsit."
 15013,1,"&Ordinea în meniul Schimbă unitatea:"
+15014,1,"Explorer poate solicita acordarea accesului permanent al contului dvs. la folderul protejat și la conținutul acestuia."
+15015,1,"Cel mai apropiat folder părinte accesibil"
+15016,1,"Folder părinte"
+15017,1,"Folder protejat"
+15018,1,"Explorer nu poate deschide direct acest folder."
 
 [STRINGTABLE 205]
 15120,1,"Setează ca spațiu de lucru al proiectului"

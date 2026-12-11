@@ -4588,6 +4588,11 @@ SLGINCOMPLETE,""
 15011,1,"Subsistema de Windows para &Linux"
 15012,1,"No se encontró el Subsistema de Windows para Linux."
 15013,1,"&Orden en el menú Cambiar unidad:"
+15014,1,"El Explorador de archivos puede pedir que se conceda a su cuenta acceso permanente a la carpeta protegida y a su contenido."
+15015,1,"Carpeta principal accesible más cercana"
+15016,1,"Carpeta superior"
+15017,1,"Carpeta protegida"
+15018,1,"El Explorador de archivos no puede abrir esta carpeta directamente."
 
 [STRINGTABLE 205]
 15120,1,"Establecer como espacio de trabajo del proyecto"
