@@ -2,6 +2,12 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Describe file roots in protected copy plans. | Reuse the root marker and directory plan for mixed F5 selections. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+// | 2026-12-10 | Carry verified directory retirement for native tree moves. | Keep ordinary source cleanup tied to the worker's selected tree. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+// | 2026-12-10 | Keep exact approved move entries with the native worker. | Give each denied direct move a request in the same authenticated session. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+// | 2026-12-10 | Share copy-tree preparation and session ownership. | Give F5 and native disk drops the same exact scope and planner state. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+// | 2026-12-10 | Keep the approved copy roots with the native worker plan. | Select the same reviewed root in the planner and during execution. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+// | 2026-12-10 | Retain verified target-tree planning evidence. | Distinguish an existing merge root from a proven absent target. | | GPT-6 |
 // | 2026-12-08 | Carry the progress-dialog completion pointer. | The dialog thread records the result after the caller has resumed. | | Grok 4.7 |
 // | 2026-12-03 | Set external progress status visibility per session. | The dialog thread can hide transfer-only text for scans and retain the legacy default. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
@@ -115,7 +121,7 @@ constexpr WPARAM WORKER_DIALOG_UAC_TRANSFER_UNKNOWN = 17;
 constexpr WPARAM WORKER_DIALOG_UAC_DISK_RECOVERY_UNKNOWN = 19;
 constexpr WPARAM WORKER_DIALOG_UAC_OVERWRITE_PROBE = 20;
 constexpr WPARAM WORKER_DIALOG_UAC_TRANSFER_PROMPT_ERROR = 22;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
 constexpr WPARAM WORKER_DIALOG_UAC_THIN_TERMINAL = 21;
 struct CThinTerminalFileError
 {
@@ -356,8 +362,8 @@ enum COperationCode
 #define OPFL_UAC_TRANSFER_ELIGIBLE 0x00001000     // directly selected F5 or F6 item can offer a broker retry
 #define OPFL_UAC_BRANCH_DELETE 0x00002000         // Branch View file can retry a denied permanent delete
 #define OPFL_UAC_TRANSFER_LISTED 0x00004000       // transfer source was prepared from a protected listing
-#define OPFL_UAC_TREE_ENTRY 0x00008000            // copy entry in a single verified directory tree
-#define OPFL_UAC_TREE_ROOT 0x00010000             // the only directory creation that can start that tree's consent
+#define OPFL_UAC_TREE_ENTRY 0x00008000            // copy entry in a verified selected transfer
+#define OPFL_UAC_TREE_ROOT 0x00010000             // operation that selects or establishes a verified transfer root
 enum CCopyMoveItemState
 {
     cmisUnscanned,
@@ -457,6 +463,8 @@ struct COperation
     COperationCode Opcode;
     CQuadWord Size;
     CQuadWord FileSize; // file size, valid only for ocCopyFile and ocMoveFile
+    int SelectedMoveIndex = -1;
+    std::optional<Uac::MoveFileIdentity> MoveTreeSourceIdentity;
     char *SourceName,
         *TargetName;
     std::wstring SourceNameW;
@@ -525,19 +533,48 @@ public:
     bool DeleteShieldAccepted = false;
     BOOL AllowTransferBroker;
     bool AllowTreeTransfer = false;
-#ifdef SAM_UAC_THIN_COPY_TEST
+    bool MoveTreeTransfer = false;
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     struct ThinCopyPlanAnchor
     {
         volatile LONG Claim = 0;
     };
 #endif
+    struct CopyTreeRoot
+    {
+        std::wstring Source, Destination;
+    };
+    static bool PrepareCopyTreeRoot(const std::wstring& source, const std::wstring& directory,
+                                    const Uac::PreparedLeaf* listedSource, Uac::ListingSession* targetListing,
+                                    const Uac::ListedTransferTarget* listedTarget, CopyTreeRoot& root,
+                                    Uac::PreparedTransfer& request, bool isDirectory = true);
+    DWORD StartCopyTreeSession(HWND owner, std::vector<CopyTreeRoot> roots,
+                               const std::vector<std::unique_ptr<Uac::PreparedTransfer>>& requests, bool move = false);
     // The transfer job owns its scoped broker session across eligible entries;
     // a declined elevation must not be retried for each remaining source.
     struct CopySourcePlan
     {
         std::wstring Root, Destination;
         std::unique_ptr<Uac::TransferJobSession> Session;
-#if defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_PLANNED_PROTOTYPE)
+        std::vector<CopyTreeRoot> BatchRoots;
+
+        DWORD SelectRoot(std::wstring source, std::wstring destination)
+        {
+            if (!BatchRoots.empty())
+            {
+                const auto it = std::find_if(BatchRoots.begin(), BatchRoots.end(), [&](const CopyTreeRoot& root) {
+                    return root.Source == source && root.Destination == destination;
+                });
+                if (it == BatchRoots.end() || !Session)
+                    return ERROR_FILE_INVALID;
+                const DWORD status = Session->SelectTreeRoot(static_cast<size_t>(it - BatchRoots.begin()));
+                if (status) return status;
+            }
+            Root = std::move(source);
+            Destination = std::move(destination);
+            return ERROR_SUCCESS;
+        }
+#if (defined(SAM_UAC_THIN_COPY_TEST) && defined(SAM_UAC_THIN_PLANNED_PROTOTYPE)) || defined(SAM_UAC_NATIVE_TREE_COPY)
         std::shared_ptr<ThinCopyPlanAnchor> ThinAnchor = std::make_shared<ThinCopyPlanAnchor>();
 #elif defined(SAM_UAC_THIN_COPY_TEST)
         std::shared_ptr<ThinCopyPlanAnchor> ThinAnchor;
@@ -545,6 +582,10 @@ public:
         bool ElevationDeclined = false;
     };
     std::optional<CopySourcePlan> CopySource;
+    DWORD StartSelectedMoveBatch(HWND owner, const char* targetDirectory, int selectedCount);
+    std::wstring MoveBatchTargetDirectory;
+    std::unique_ptr<Uac::TransferJobSession> MoveBatchSession;
+    std::vector<std::unique_ptr<Uac::PreparedTransfer>> MoveBatchRequests;
     bool TransferFromProtectedListing = false;
     // Keep each listing-derived identity, or its preparation error, with the
     // script item so an unidentifiable row cannot authorize another object.
@@ -561,6 +602,10 @@ public:
     // Retain only the exact destination identity obtained from the live panel;
     // the worker still asks for its own scoped write authorization.
     std::optional<Uac::ListedTransferTarget> ListedTransferTarget;
+    // A merge separately identifies the existing tree root, not just its parent.
+    std::optional<Uac::ListedTransferTarget> ListedTreeMergeTarget;
+    // Set only when the live listing has proved that the destination root is absent.
+    bool ListedTreeTargetAbsent = false;
     BOOL IgnoreTransferAds;
     std::unique_ptr<Uac::PreparedTransfer> ProtectedTreeTransfer;
     // The UI owns the listing connection; only this verified single-item request crosses to the worker.

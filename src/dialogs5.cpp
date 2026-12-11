@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Share the DPI-aware icon conversion for native menus. | Reuse transparent menu bitmaps for the drop shield and release failed conversions. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | gpt-6.2-sol |
 // | 2026-12-09 | Alphabetize extensions from the manager sort button. | The button ordered plug-ins only, so extension rows stayed in install order. | https://github.com/KRtkovo-eu-AI/salamander/issues/979 | Grok 4.7 |
 // | 2026-12-08 | Keep extension settings that do not fit the edit field. | A longer stored string must survive OK instead of being replaced by an empty field. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-07 | Route extension Configuration buttons to package handlers. | Extensions can render dynamic settings with the Salamatrix UI framework. | | OpenAI GPT-6 Luna Pro |
@@ -8629,13 +8630,19 @@ static int GetMenuIconSize()
     return GetIconSizeForSystemDPI(ICONSIZE_16);
 }
 
-static HBITMAP CreateMenuBitmapFromIcon(HICON hIcon)
+HBITMAP CreateMenuBitmapFromIcon(HICON hIcon)
 {
     if (hIcon == NULL)
         return NULL;
     int iconSize = GetMenuIconSize();
     HDC hDC = HANDLES(GetDC(NULL));
+    if (hDC == NULL)
+        return NULL;
     HDC hMemDC = HANDLES(CreateCompatibleDC(hDC));
+    HANDLES(ReleaseDC(NULL, hDC));
+    if (hMemDC == NULL)
+        return NULL;
+
     BITMAPINFOHEADER bmhdr;
     memset(&bmhdr, 0, sizeof(bmhdr));
     bmhdr.biSize = sizeof(bmhdr);
@@ -8646,15 +8653,23 @@ static HBITMAP CreateMenuBitmapFromIcon(HICON hIcon)
     bmhdr.biCompression = BI_RGB;
     void* bits = NULL;
     HBITMAP hBitmap = HANDLES(CreateDIBSection(hMemDC, (CONST BITMAPINFO*)&bmhdr, DIB_RGB_COLORS, &bits, NULL, 0));
+    BOOL drawn = FALSE;
     if (hBitmap != NULL && bits != NULL)
     {
         memset(bits, 0, static_cast<size_t>(iconSize) * iconSize * 4);
-        HBITMAP hOldBitmap = (HBITMAP)SelectObject(hMemDC, hBitmap);
-        DrawIconEx(hMemDC, 0, 0, hIcon, iconSize, iconSize, 0, NULL, DI_NORMAL);
-        SelectObject(hMemDC, hOldBitmap);
+        HGDIOBJ hOldBitmap = SelectObject(hMemDC, hBitmap);
+        if (hOldBitmap != NULL)
+        {
+            drawn = DrawIconEx(hMemDC, 0, 0, hIcon, iconSize, iconSize, 0, NULL, DI_NORMAL);
+            SelectObject(hMemDC, hOldBitmap);
+        }
     }
     HANDLES(DeleteDC(hMemDC));
-    HANDLES(ReleaseDC(NULL, hDC));
+    if (!drawn && hBitmap != NULL)
+    {
+        HANDLES(DeleteObject(hBitmap));
+        hBitmap = NULL;
+    }
     return hBitmap;
 }
 

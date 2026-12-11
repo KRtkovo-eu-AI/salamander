@@ -1,7 +1,13 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Model exact file members of a selected copy batch. | Reuse the native file worker without granting access to siblings. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | gpt-6.2-sol |
+| 2026-12-10 | Reconcile selected transfer and file-lock operations. | Use distinct wire IDs while keeping each request in its own approved scope. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | gpt-6.2-sol |
 | 2026-12-10 | Release a file lock through the broker. | Ending the process that holds a protected file needs the same visible consent as the copy. | | Grok 4.7 |
 | 2026-12-10 | Admit ordinary directories that also carry archive or read-only bits. | A selected folder must be able to start one protected tree copy. | | Grok 4.7 |
+| 2026-12-10 | Identify physical transfer volumes and release completed tree roots. | Keep one exact recursive move session without holding completed sources open. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+| 2026-12-10 | Declare exact same-volume move batches. | Keep one live approval for the selected file and directory pairs. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+// | 2026-12-10 | Define a transfer session for selected tree roots. | Share one authenticated connection while keeping an independent scope per selected pair. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+| 2026-12-10 | Identify tree-copy target parents through the active job. | Preserve scoped access and object identity when descendants deny host access. | | GPT-6 |
 | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-12-01 | Capture a protected panel destination identity for F6. | Bind a new move grant to the selected directory without transferring panel authority. | #898 | GPT-6 (Codex) |
 | 2026-11-15 | Request verified protected viewer handles. | Read large files without widening the approved scope. | #731 | GPT-6 |
@@ -204,7 +210,7 @@ static_assert(sizeof(FileLockHolder) % sizeof(wchar_t) == 0);
 
 // Wire operation IDs distinguish the approved capability; a read-only scope
 // must not be interpreted as permission for content reads or mutations.
-enum class Operation : DWORD { Mkdir = 1, Rename = 2, Metadata = 3, Delete = 4, List = 5, Copy = 6, Move = 7, CopyTree = 8, CopyIgnoreAds = 9, CopyCompressed = 10, RenameSymlink = 11, RenameDirectorySymlink = 12, RenameJunction = 13, DeleteSymlink = 14, DeleteDirectorySymlink = 15, DeleteJunction = 16, CopySecurity = 17, View = 18, ReadArchive = 19, WriteZipSelection = 20, WriteZipUpdate = 22, CopyOverwrite = 23, FindContent = 24, FindFile = 25, CopyEncrypted = 26, MoveAcrossVolume = 27, FinishCrossVolumeMove = 28, MoveCompressed = 29, CopyCompressedSecurity = 30, RenameDirectory = 31, DeleteDirectory = 32, Inventory = 33, CompareList = 34, CompareContent = 35, MoveDirectory = 36, CopyDirectoryEntry = 37, MergeCopyTree = 38, ListCopyTreeSource = 39, PlanCopyTree = 40, MoveOverwrite = 41, MoveAcrossVolumeOverwrite = 42, FileAllocation = 43, CopyOverwriteIgnoreAds = 44, ProbeOverwrite = 45, ProbeOverwriteIgnoreAds = 46, AbortOverwriteProbe = 47, ThinOpenSource = 49, ThinTargetCreate = 50, ThinTargetRetry = 51, ThinTargetProbe = 52, ThinDiscardTarget = 53, ThinTargetRelease = 54, ThinTargetOverwrite = 55, ThinTargetOverwriteScan = 56, FindList = 57, InventorySelection = 58, FindFlatList = 59, FindFlatContent = 60, ReadSelection = 61, ViewHandle = 62, ReleaseFileLock = 63 };
+enum class Operation : DWORD { Mkdir = 1, Rename = 2, Metadata = 3, Delete = 4, List = 5, Copy = 6, Move = 7, CopyTree = 8, CopyIgnoreAds = 9, CopyCompressed = 10, RenameSymlink = 11, RenameDirectorySymlink = 12, RenameJunction = 13, DeleteSymlink = 14, DeleteDirectorySymlink = 15, DeleteJunction = 16, CopySecurity = 17, View = 18, ReadArchive = 19, WriteZipSelection = 20, WriteZipUpdate = 22, CopyOverwrite = 23, FindContent = 24, FindFile = 25, CopyEncrypted = 26, MoveAcrossVolume = 27, FinishCrossVolumeMove = 28, MoveCompressed = 29, CopyCompressedSecurity = 30, RenameDirectory = 31, DeleteDirectory = 32, Inventory = 33, CompareList = 34, CompareContent = 35, MoveDirectory = 36, CopyDirectoryEntry = 37, MergeCopyTree = 38, ListCopyTreeSource = 39, PlanCopyTree = 40, MoveOverwrite = 41, MoveAcrossVolumeOverwrite = 42, FileAllocation = 43, CopyOverwriteIgnoreAds = 44, ProbeOverwrite = 45, ProbeOverwriteIgnoreAds = 46, AbortOverwriteProbe = 47, ThinOpenSource = 49, ThinTargetCreate = 50, ThinTargetRetry = 51, ThinTargetProbe = 52, ThinDiscardTarget = 53, ThinTargetRelease = 54, ThinTargetOverwrite = 55, ThinTargetOverwriteScan = 56, FindList = 57, InventorySelection = 58, FindFlatList = 59, FindFlatContent = 60, ReadSelection = 61, ViewHandle = 62, ReleaseFileLock = 63, CaptureCopyTreeTarget = 64, BeginCopyTreeBatch = 65, SelectCopyTreeRoot = 66, BeginMoveBatch = 67, ReleaseCopyTreeRoot = 68, PlanCopyFile = 69 };
 
 inline constexpr bool IsFlatFindScope(Operation operation)
 {
@@ -279,6 +285,15 @@ struct MoveFileIdentity
     BYTE id[16]{};
 };
 
+// Metadata returned only by an authenticated, already approved tree-copy job.
+struct TreeTargetReply
+{
+    DWORD error = ERROR_GEN_FAILURE;
+    DWORD reserved = 0;
+    MoveFileIdentity identity{};
+};
+static_assert(sizeof(TreeTargetReply) == 32);
+
 // Internal host/broker wire contract. Names and metadata belong to the same
 // directory enumeration record as the 128-bit ID; no plugin ABI is changed.
 constexpr DWORD maxPagedListingEntries = 64;
@@ -305,6 +320,7 @@ private:
 };
 
 bool CaptureMoveFileIdentity(HANDLE file, MoveFileIdentity& identity, bool requireNtfs = false);
+DWORD DeleteLocalMoveTreeSource(HANDLE file, const MoveFileIdentity& expected, bool directory);
 DWORD DeleteCopiedMoveSource(const std::wstring& sourcePath, const std::wstring& targetPath,
                              const MoveFileIdentity& source, const MoveFileIdentity& target);
 
@@ -409,14 +425,6 @@ inline bool IsPlainCopyFile(DWORD attributes)
     return attributes && !(attributes & ~plainCopyAttributes);
 }
 
-// Shell folders commonly keep READONLY or ARCHIVE beside DIRECTORY. A reparse
-// point or an encrypted directory stays on its own operation.
-inline bool IsPlainDirectoryCopy(DWORD attributes)
-{
-    return (attributes & FILE_ATTRIBUTE_DIRECTORY) &&
-           !(attributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_ENCRYPTED));
-}
-
 inline bool IsDefaultCopyFile(DWORD attributes)
 {
     return attributes && !(attributes & ~(plainCopyAttributes | FILE_ATTRIBUTE_SPARSE_FILE));
@@ -449,6 +457,13 @@ inline bool IsEncryptedCopyFile(DWORD attributes)
 // Native copies keep ordinary file attributes. Snapshot, archive and EFS
 // contracts retain their separate attribute and memory limits above.
 constexpr DWORD nativeCopyAttributes = plainCopyAttributes | FILE_ATTRIBUTE_READONLY;
+// Directory creation can preserve only ordinary flags; links and special storage remain excluded.
+constexpr DWORD nativeCopyDirectoryAttributes = FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY |
+    FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_ARCHIVE | FILE_ATTRIBUTE_NOT_CONTENT_INDEXED;
+inline bool IsNativeCopyDirectory(DWORD attributes)
+{
+    return (attributes & FILE_ATTRIBUTE_DIRECTORY) && !(attributes & ~nativeCopyDirectoryAttributes);
+}
 constexpr DWORD nativeCompressedCopyAttributes = nativeCopyAttributes | FILE_ATTRIBUTE_COMPRESSED;
 inline bool IsNativePlainCopyFile(DWORD attributes)
 {
@@ -531,6 +546,9 @@ inline bool IsEligibleTransferSource(DWORD attributes, Operation operation)
 {
     switch (operation)
     {
+    case Operation::CopyDirectoryEntry:
+        // A listed tree root must be an ordinary directory, never a reparse point.
+        return IsNativeCopyDirectory(attributes);
     case Operation::Copy:
     case Operation::CopySecurity:
         return IsNativeDefaultCopyFile(attributes);
@@ -621,6 +639,7 @@ static_assert(sizeof(MetadataJobPolicy) == 8);
 class TransferJobSession;
 struct TransferJobScope;
 struct FileAllocationRequest;
+struct ListedTransferTarget;
 
 using BrokerActivity = void (*)(HWND owner, bool active);
 
@@ -802,6 +821,7 @@ struct TransferJobScope
     std::wstring targetSuffix{};
     FILE_ID_128 createdTarget{};
     bool hasCreatedTarget = false;
+    FILE_ID_128 selectedSource{};
 
     static std::wstring CopyTreeRoot(std::wstring_view volume, std::wstring_view parent, std::wstring_view leaf)
     {
@@ -814,9 +834,16 @@ struct TransferJobScope
     }
 
     bool NeedsTreeRoot() const { return operation == Operation::PlanCopyTree; }
+    bool IsSelectedFile() const { return operation == Operation::PlanCopyFile; }
     bool IsTreeCopy() const
     {
-        return operation == Operation::CopyDirectoryEntry || operation == Operation::MergeCopyTree || NeedsTreeRoot();
+        return operation == Operation::CopyDirectoryEntry || operation == Operation::MergeCopyTree ||
+               NeedsTreeRoot() || IsSelectedFile();
+    }
+
+    bool MatchesSelectedSource(const BYTE (&id)[16]) const
+    {
+        return !IsSelectedFile() || std::memcmp(selectedSource.Identifier, id, sizeof(id)) == 0;
     }
 
     // Preserve the planned relative mapping when reusing one tree-copy authorization.
@@ -826,9 +853,9 @@ struct TransferJobScope
             (entry.operation != Operation::CopyDirectoryEntry && entry.operation != Operation::Copy &&
              entry.operation != Operation::CopyOverwrite))
             return false;
-        if (NeedsTreeRoot())
+        if (NeedsTreeRoot() || IsSelectedFile())
         {
-            return entry.operation == Operation::CopyDirectoryEntry &&
+            return entry.operation == (IsSelectedFile() ? Operation::Copy : Operation::CopyDirectoryEntry) &&
                    std::memcmp(source.id, entry.source.id, sizeof(source.id)) == 0 &&
                    std::memcmp(target.id, entry.target.id, sizeof(target.id)) == 0 &&
                    CopyTreeRoot({}, entry.sourcePath, leaf) == sourcePath &&
@@ -874,6 +901,8 @@ static_assert(sizeof(TreeCopySourceEntry) == 608);
 
 // Owns the authenticated pipe for an eligible transfer batch. Closing it ends
 // further broker requests, while already returned results remain caller-owned.
+class PreparedTransfer;
+
 class TransferJobSession
 {
 public:
@@ -881,12 +910,22 @@ public:
     TransferJobSession(const TransferJobSession&) = delete;
     TransferJobSession& operator=(const TransferJobSession&) = delete;
     ~TransferJobSession();
+    Result StartTreeBatch(HWND owner, const std::vector<std::unique_ptr<PreparedTransfer>>& roots);
+    Result StartMoveBatch(HWND owner, const std::vector<std::unique_ptr<PreparedTransfer>>& entries);
+    bool IsMoveBatch() const { return moveBatch; }
+    DWORD SelectTreeRoot(size_t index);
+    DWORD ReleaseTreeRoot();
+    bool IsTreeBatch() const { return !treeRoots.empty(); }
+    bool IsBatchTreeMerge() const { return IsOpen() && IsTreeBatch() && scope.operation == Operation::MergeCopyTree; }
     bool IsOpen() const { return pipe != nullptr; }
+    bool HasVerifiedTreeMergeTarget(const ListedTransferTarget& target) const;
     ULONGLONG OpeningGeneration() const { return IsOpen() ? openGeneration : 0; }
     void Close();
     bool NeedsTreeRoot() const { return scope.NeedsTreeRoot(); }
     DWORD ListTreeSource(std::wstring_view relative, const MoveFileIdentity& directory,
                          std::vector<TreeCopySourceEntry>& entries);
+    DWORD CaptureTreeTarget(const std::wstring& sourcePath, const std::wstring& targetPath,
+                            ListedTransferTarget& target, bool& matches, bool directory = false);
     bool PrepareTreeSource(std::wstring_view relativeParent, const MoveFileIdentity& directory,
                            const TreeCopySourceEntry& entry, PreparedLeaf& request) const;
 
@@ -897,8 +936,13 @@ private:
     friend class PreparedTransfer;
     friend class PreparedLeaf;
     friend class ThinCopySession;
+    Result StartBatch(HWND owner, const std::vector<std::unique_ptr<PreparedTransfer>>& entries, Operation operation);
     HANDLE pipe = nullptr;
     TransferJobScope scope;
+    std::wstring moveManifest;
+    bool moveBatch = false; // Remains set after a failed start or disconnect.
+    std::vector<TransferJobScope> treeRoots;
+    size_t activeTreeRoot = SIZE_MAX;
     ULONGLONG openGeneration = 1; // invalidated on every Close, including reopen
 };
 
@@ -966,26 +1010,35 @@ public:
     bool PrepareOverwrite(const std::wstring& sourcePath, const std::wstring& targetPath, ULONGLONG expectedSize,
                           const PreparedLeaf* listedSource = nullptr, bool moving = false, bool ignoreAds = false);
     bool PrepareOverwriteProbe(const std::wstring& sourcePath, const std::wstring& targetPath, ULONGLONG expectedSize,
-                               const PreparedLeaf* listedSource = nullptr, bool ignoreAds = false);
+                               const PreparedLeaf* listedSource = nullptr, bool ignoreAds = false,
+                               const ListedTransferTarget* listedTarget = nullptr);
     ProbedOverwriteOutcome ExecuteProbedOverwrite(HWND owner, TransferJobSession& job,
         ProbedOverwritePrompt prompt, void* promptContext, HANDLE cancel = nullptr,
         TransferProgress progress = nullptr, void* progressContext = nullptr,
         BrokerActivity activity = nullptr) const;
     bool PrepareTree(const std::wstring& sourcePath, std::wstring_view targetDirectory, std::wstring& destination);
-    bool PrepareTreeMerge(const std::wstring& sourcePath, const std::wstring& targetPath);
-    bool PrepareTreePlan(const std::wstring& sourcePath, const std::wstring& targetPath);
+    bool PrepareTreeMerge(const std::wstring& sourcePath, const std::wstring& targetPath,
+                          const PreparedLeaf* listedSource = nullptr, const ListedTransferTarget* listedTarget = nullptr);
+    bool PrepareTreePlan(const std::wstring& sourcePath, const std::wstring& targetPath,
+                         const PreparedLeaf* listedSource = nullptr, const ListedTransferTarget* listedTarget = nullptr);
+    bool PrepareFilePlan(const std::wstring& sourcePath, const std::wstring& targetPath,
+                         const PreparedLeaf* listedSource = nullptr, const ListedTransferTarget* listedTarget = nullptr);
     bool AllowsTreeEntry(const PreparedTransfer& entry) const;
-    bool AcceptsPlannedDirectoryRoot(const PreparedTransfer& entry) const;
     Result Execute(HWND owner, HANDLE cancel = nullptr, TransferJobSession* job = nullptr,
                    TransferProgress progress = nullptr, void* progressContext = nullptr,
                    BrokerActivity activity = nullptr) const;
     bool IsInJob(const TransferJobSession& job) const;
     bool CanShareJob() const { return CanShareTransferJob(source.operation); }
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     TransferJobScope ThinBatchScope() const { return JobScope(); }
 #endif
     bool IsMove() const { return IsMoveTransfer(source.operation); }
     bool IsDirectoryMove() const { return source.operation == Operation::MoveDirectory; }
+    bool IsSameVolume() const
+    {
+        return source.serial == target.serial &&
+               CompareStringOrdinal(source.volume.c_str(), -1, target.volume.c_str(), -1, TRUE) == CSTR_EQUAL;
+    }
     bool IsCrossVolumeMove() const { return Uac::IsCrossVolumeMove(source.operation); }
     bool IsMoveCompletion() const { return source.operation == Operation::FinishCrossVolumeMove; }
     bool MatchesTargetDirectory(const MoveFileIdentity& identity) const
@@ -1050,6 +1103,7 @@ private:
                      Operation operation, const PreparedLeaf* listedSource, const DeferredTransferTarget* deferred,
                      const ListedTransferTarget* listedTarget = nullptr);
     bool PrepareSource(const std::wstring& sourcePath, Operation operation, const PreparedLeaf* listedSource);
+    friend class TransferJobSession;
     TransferJobScope JobScope(bool asRoot = false) const;
     PreparedLeaf source;
     PreparedLeaf target;
@@ -1070,7 +1124,7 @@ struct ThinOpenResult
     DWORD error = ERROR_GEN_FAILURE;
     bool declined = false;
     bool unknown = false;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     bool preProbeFailure = false;
 #endif
     MoveFileIdentity targetIdentity{};
@@ -1092,12 +1146,12 @@ public:
     DWORD DiscardTarget(const PreparedTransfer& prepared, const MoveFileIdentity& target);
     DWORD ReleaseTarget(const PreparedTransfer& prepared, const MoveFileIdentity& target);
     bool Attach(TransferJobSession& existing, const PreparedTransfer& prepared);
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     bool TakePlanned(std::unique_ptr<TransferJobSession>& existing, const PreparedTransfer& prepared);
     std::unique_ptr<TransferJobSession> ReturnPlanned();
 #endif
     bool IsOpen() const;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     // Called only between protocol exchanges; never consumes a message.
     DWORD CheckTransport() const;
 #endif
@@ -1106,17 +1160,19 @@ public:
 
 private:
     void CloseLocked();
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     void ClearMarker();
 #endif
     mutable std::mutex gate;
     TransferJobSession owned;
     TransferJobSession* shared = nullptr;
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
     std::unique_ptr<TransferJobSession> planned;
     ULONGLONG plannedGeneration = 0;
+#ifdef SAM_UAC_THIN_COPY_TEST
     HWND markerWindow = nullptr;
     DWORD markerPid = 0;
+#endif
 #endif
 };
 

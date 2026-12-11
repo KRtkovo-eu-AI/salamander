@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Use non-throwing allocation for native clipboard paste. | Preserve cleanup of clipboard data when allocation fails. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+// | 2026-12-10 | Defer consuming native cut data until a disk move starts. | Bind the queued move to the clipboard read by paste. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-04 | Keep full names when copying panel text | Avoid truncating long archive names and paths | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 // | 2026-12-03 | Guard thumbnail data before creating a tooltip bitmap. | Avoid dereferencing an absent payload after a cache lookup. | https://github.com/KRtkovo-eu-AI/salamander/pull/916 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Return cached supported thumbnails for panel tooltips. | Use the same cache entry and dimensions as the panel's thumbnail loader. | | openrouter/openai/gpt-6-luna-pro |
@@ -20,6 +22,7 @@
 #include "branchclipboard.h"
 #include "audio_metadata_legacy.h"
 
+#include <new>
 #include <shlwapi.h>
 #include <propsys.h>
 #include <propkey.h>
@@ -310,6 +313,8 @@ BOOL CFilesWindow::ClipboardPaste(BOOL onlyLinks, BOOL onlyTest, const char* pas
     BOOL filesOnClip = FALSE; // check if there is our data on the clipboard for pasting files/directories
                               //  TRACE_I("CFilesWindow::ClipboardPaste() called: " << (onlyLinks ? "links " : "") <<
                               //          (onlyTest ? "test " : "") << (pastePath != NULL ? pastePath : "(null)"));
+    const DWORD clipboardSequence = !onlyLinks && !onlyTest ? GetClipboardSequenceNumber() : 0;
+    const HWND clipboardOwner = clipboardSequence ? GetClipboardOwner() : NULL;
     if (OleGetClipboard(&dataObj) == S_OK && dataObj != NULL)
     {
         if (IsBranchView() && IsFakeDataObject(dataObj, NULL, NULL, 0))
@@ -386,6 +391,7 @@ BOOL CFilesWindow::ClipboardPaste(BOOL onlyLinks, BOOL onlyTest, const char* pas
         }
         BOOL ourClipDataObject = FALSE;
         DWORD effect = 0;
+        DWORD cutClipboardSequence = 0;
         if (ownRutine) // if there's a chance for our own handling, check if it's copy or move
         {
             DWORD dropEffect = 0;
@@ -396,6 +402,8 @@ BOOL CFilesWindow::ClipboardPaste(BOOL onlyLinks, BOOL onlyTest, const char* pas
 
             if (OpenClipboard(HWindow))
             {
+                const bool stillCurrent = clipboardSequence != 0 &&
+                    GetClipboardSequenceNumber() == clipboardSequence && GetClipboardOwner() == clipboardOwner;
                 if (!onlyLinks && !onlyTest)
                 {
                     HANDLE handle = GetClipboardData(cfPrefDrop);
@@ -411,6 +419,10 @@ BOOL CFilesWindow::ClipboardPaste(BOOL onlyLinks, BOOL onlyTest, const char* pas
                 }
                 if (GetClipboardData(cfSalDataObject) != NULL)
                     ourClipDataObject = TRUE;
+                // Reading the preferred effect may render a delayed format.
+                // Keep the resulting sequence while the same clipboard is locked.
+                if (stillCurrent && (dropEffect & (DROPEFFECT_COPY | DROPEFFECT_MOVE)) == DROPEFFECT_MOVE)
+                    cutClipboardSequence = GetClipboardSequenceNumber();
                 CloseClipboard();
             }
             else
@@ -433,11 +445,32 @@ BOOL CFilesWindow::ClipboardPaste(BOOL onlyLinks, BOOL onlyTest, const char* pas
                 lstrcpyn(DropPath, pastePath, SAL_MAX_PATH);
             else
                 lstrcpyn(DropPath, GetPath(), SAL_MAX_PATH);
-            CImpDropTarget* dropTarget = new CImpDropTarget(MainWindow->HWindow, DoCopyMove, this,
-                                                            GetCurrentDirClipboard, this,
-                                                            DropEnd, this, NULL, NULL, NULL, NULL,
-                                                            UseOwnRutine, DoDragDropOper, this,
-                                                            NULL, NULL);
+            struct ClipboardDropContext
+            {
+                CFilesWindow* Panel;
+                DWORD CutSequence;
+                HWND CutOwner;
+            } context{this, cutClipboardSequence, clipboardOwner};
+            const auto queueClipboardDrop = [](BOOL copy, char* target, CCopyMoveData* data, void* param) {
+                const auto& paste = *static_cast<const ClipboardDropContext*>(param);
+                if (!copy && data != NULL)
+                {
+                    data->CutClipboardSequence = paste.CutSequence;
+                    data->CutClipboardOwner = paste.CutOwner;
+                }
+                return DoCopyMove(copy, target, data, paste.Panel);
+            };
+#ifdef new
+#undef new
+#define RESTORE_NEW_CLIPBOARD_DROP_TARGET
+#endif
+            CImpDropTarget* dropTarget = new (std::nothrow) CImpDropTarget(
+                MainWindow->HWindow, queueClipboardDrop, &context, GetCurrentDirClipboard, this,
+                DropEnd, this, NULL, NULL, NULL, NULL, UseOwnRutine, DoDragDropOper, this, NULL, NULL);
+#ifdef RESTORE_NEW_CLIPBOARD_DROP_TARGET
+#define new new (_NORMAL_BLOCK, __FILE__, __LINE__)
+#undef RESTORE_NEW_CLIPBOARD_DROP_TARGET
+#endif
             if (dropTarget != NULL)
             {
                 OurClipDataObject = TRUE;
@@ -457,16 +490,6 @@ BOOL CFilesWindow::ClipboardPaste(BOOL onlyLinks, BOOL onlyTest, const char* pas
 
                 dropTarget->Release();
                 OurClipDataObject = FALSE;
-                if (effect == DROPEFFECT_MOVE)
-                {
-                    if (OpenClipboard(HWindow))
-                    {
-                        EmptyClipboard();
-                        CloseClipboard();
-                    }
-                    else
-                        TRACE_E("OpenClipboard() has failed!");
-                }
 
                 if (effect != DROPEFFECT_COPY)
                 {

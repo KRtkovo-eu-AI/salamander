@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Pass verified elevation effects to the drop confirmation. | Keep menu previews within the native disk transfer callback. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+// | 2026-12-10 | Carry the pending cut clipboard identity with the disk move. | Retain the cut when planning or consent does not start the worker. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-09 | Declare the guarded OLE drag entry. | A combase fault during DoDragDrop must not leave the host without a safe call. |  | Grok 4.7 |
 // | 2026-11-10 | Retain staged clipboard files through async paste work. | Clipboard replacement must not delete temp sources before file operations finish. | https://github.com/KRtkovo-eu-AI/salamander/issues/741 | GPT-6 |
 
@@ -237,6 +239,8 @@ class CCopyMoveData : public TIndirectArray<CCopyMoveRecord>
 {
 public:
     IDataObject* ClipboardLease; // protects temporary clipboard sources through queued copy work
+    DWORD CutClipboardSequence = 0;
+    HWND CutClipboardOwner = NULL;
     BOOL MakeCopyOfName; // TRUE if it should attempt "Copy of..." when the target already exists
 
 public:
@@ -280,7 +284,10 @@ typedef void (*CDropEnd)(BOOL drop, BOOL shortcuts, void* param, BOOL ownRutine,
                          BOOL isFakeDataObject, int tgtType);
 
 // Callback for a confirmation prompt before completing the operation (drop)
-typedef BOOL (*CConfirmDrop)(DWORD& effect, DWORD& defEffect, DWORD& grfKeyState);
+typedef BOOL (*CConfirmDrop)(DWORD& effect, DWORD& defEffect, DWORD& grfKeyState, DWORD elevationEffects);
+
+// Read-only preview for the exact disk selection shown by the confirmation menu.
+typedef DWORD (*CProbeDropElevation)(const char* path, CCopyMoveData& data, DWORD effects, void* param);
 
 // Callback notifying mouse entering and leaving the target
 typedef void (*CEnterLeaveDrop)(BOOL enter, void* param);
@@ -327,6 +334,7 @@ private:
 
     CConfirmDrop ConfirmDrop;
     BOOL* ConfirmDropEnable;
+    CProbeDropElevation ProbeElevation;
 
     int TgtType; // see CIDTTgtType values; idtttWindows also for archives and FS where dropping the current data object is not possible
     BOOL TgtFile;
@@ -352,7 +360,7 @@ public:
                    CEnterLeaveDrop enterLeaveDrop, void* enterLeaveDropParam,
                    CUseOwnRutine useOwnRutine, CDoDragDropOper doDragDropOper,
                    void* doDragDropOperParam, CGetFSToFSDropEffect getFSToFSDropEffect,
-                   void* getFSToFSDropEffectParam)
+                   void* getFSToFSDropEffectParam, CProbeDropElevation probeElevation = nullptr)
     {
         RefCount = 1;
         OwnerWindow = ownerWindow;
@@ -375,6 +383,7 @@ public:
         OldDataObjectSrcFSPath[0] = 0;
         ConfirmDrop = confirmDrop;
         ConfirmDropEnable = confirmDropEnable;
+        ProbeElevation = probeElevation;
         RButton = FALSE;
         EnterLeaveDrop = enterLeaveDrop;
         EnterLeaveDropParam = enterLeaveDropParam;
@@ -397,6 +406,7 @@ public:
                        UINT CF_FileMapW, BOOL cfFileMapA, BOOL cfFileMapW);
     BOOL ProcessClipboardData(BOOL copy, const DROPFILES* data, const char* mapA,
                               const wchar_t* mapW);
+    DWORD PreviewNativeDropElevation(IDataObject* dataObject, DWORD allowedEffects);
 
     STDMETHOD(QueryInterface)
     (REFIID, void FAR* FAR*);

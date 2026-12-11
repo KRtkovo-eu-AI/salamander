@@ -1,8 +1,10 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Combine copy publication and scoped directory metadata. | Keep storage-sensitive streams flushed and accept only supported directory attributes. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | gpt-6.2-sol |
 | 2026-12-10 | Flush a stream whose compression or sparseness was copied. | An ordinary file can skip the disk wait, but NTFS drops that storage without a flush. | | Grok 4.7 |
 | 2026-12-10 | Do not flush every newly copied file. | The source remains, and a flush made each file wait for the disk and scanner. | | Grok 4.7 |
 | 2026-12-10 | Accept archive and read-only bits on a copied directory. | Explorer folders are not exactly FILE_ATTRIBUTE_DIRECTORY, so protected folder copies were rejected. | | Grok 4.7 |
+| 2026-12-10 | Validate ordinary source directory attributes for scoped copies. | Preserve basic flags without allowing links or special storage. | | GPT-6 |
 | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 | 2026-12-02 | Clarify the protected copy security comment. | Describe the current access policy without a pilot label. | | GPT-6 |
 | 2026-11-15 | Clarify protected copy stream validation. | Document bounded inventory and verified stage writes. | #731 | GPT-6 |
@@ -108,11 +110,18 @@ inline DWORD ReadPlainMetadata(HANDLE file, FILE_BASIC_INFO& basic, bool directo
     if (basic.FileAttributes & FILE_ATTRIBUTE_ENCRYPTED)
         return ERROR_FILE_ENCRYPTED;
     const bool validFile = basic.FileAttributes && !(basic.FileAttributes & ~allowedAttributes);
-    // A directory copied from Explorer also carries ARCHIVE or READONLY.
-    // Reject only the cases IsPlainDirectoryCopy already excludes.
-    if (directory ? !Uac::IsPlainDirectoryCopy(basic.FileAttributes) : !validFile)
+    if (directory ? !Uac::IsNativeCopyDirectory(basic.FileAttributes) : !validFile)
         return ERROR_NOT_SUPPORTED;
     return CheckPlainStreamsAndEa(file, directory, policy, checkEa);
+}
+
+// Directory-entry copies preserve basic flags without admitting reparse points,
+// compression, encryption, or alternate data streams to this operation.
+inline DWORD ReadCopyDirectoryMetadata(HANDLE file, FILE_BASIC_INFO& basic)
+{
+    if (!GetFileInformationByHandleEx(file, FileBasicInfo, &basic, sizeof(basic))) return GetLastError();
+    if (!Uac::IsNativeCopyDirectory(basic.FileAttributes)) return ERROR_NOT_SUPPORTED;
+    return CheckPlainStreamsAndEa(file, true, StreamPolicy::RequireDefault, true);
 }
 
 inline bool SameBasicMetadata(const FILE_BASIC_INFO& first, const FILE_BASIC_INFO& second)
@@ -761,8 +770,6 @@ inline DWORD CopyOpenedFile(HANDLE source, HANDLE targetParent, std::wstring_vie
                 return ERROR_FILE_INVALID;
             if (error)
                 return error;
-            // Ordinary streams can be published without a disk wait. Compression
-            // and sparse allocation do not survive closing the stream unless it is flushed.
             if ((flushBeforePublish || verifyStorage) && !FlushFileBuffers(output.get()))
                 return GetLastError();
             if (verifyStorage)
@@ -802,9 +809,9 @@ inline DWORD CopyOpenedFile(HANDLE source, HANDLE targetParent, std::wstring_vie
     }
     if (!SetFileInformationByHandle(target.get(), FileBasicInfo, &targetBasic, sizeof(targetBasic)))
         return GetLastError();
-    // A new copy still has its source. Waiting for the disk here makes every
-    // small file in a protected folder wait on the scanner as well.
-    if (flushBeforePublish && !FlushFileBuffers(target.get()))
+    // Ordinary source-retaining copies need no disk wait. Flush the default
+    // stream before verifying its compression or sparse allocation.
+    if ((flushBeforePublish || preserveCompression || sparse) && !FlushFileBuffers(target.get()))
         return GetLastError();
     if (sparse)
     {

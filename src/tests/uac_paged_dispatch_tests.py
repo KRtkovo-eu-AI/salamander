@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-11 | Include the production selected file planner. | Verify that a file member reuses the captured source and target identities. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+# | 2026-12-10 | Compile the production native-tree dispatcher for focused tests. | Use current handle and scope guards without laboratory launch switches. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-11-14 | Share scoped Find authorization. | Reuse approved reads without widening content rights. | #731 | GPT-6 |
 # | 2026-11-12 | Run identity-bearing paged dispatcher tests. | Verify real NTFS and pipe frames beyond one listing budget. | #731 | GPT-6 (Codex) |
 import argparse
@@ -33,7 +35,8 @@ def main():
         production = read('src/uacbroker/uacbroker.cpp')
         members = ('PreparedLeaf::~PreparedLeaf(', 'ListingSession::~ListingSession(',
                    'bool PreparedTransfer::PrepareSource(', 'bool PreparedTransfer::Prepare(',
-                   'bool PreparedTransfer::PrepareImpl(',
+                   'bool PreparedTransfer::PrepareImpl(', 'bool PreparedTransfer::PrepareTreePlan(',
+                   'bool PreparedTransfer::PrepareFilePlan(',
                    'static DWORD LockListingForCall(', 'void ListingSession::Close(',
                    'size_t ListingSession::FindReadScope(', 'bool ListingSession::Contains(',
                    'DWORD ListingSession::Transfer(', 'DWORD ListingSession::SendPath(',
@@ -58,7 +61,7 @@ def main():
         source.write_text(fixture.replace('@@JOB_FIXTURE@@', job + '\n' + client), encoding='utf-8')
         exe = Path(temp) / 'test.exe'
         built = run([compiler, '/nologo', '/std:c++17', '/EHsc', '/utf-8', '/W4', '/WX', *flags,
-                     '/I' + str(ROOT / 'src/uacbroker'), str(source), '/Fe:' + str(exe),
+                     '/DSAM_UAC_NATIVE_TREE_COPY', '/I' + str(ROOT / 'src/uacbroker'), str(source), '/Fe:' + str(exe),
                      '/link', '/MANIFEST:EMBED', 'advapi32.lib', 'ole32.lib', 'shell32.lib', 'uuid.lib', 'ntdll.lib'],
                     cwd=temp, env=env, timeout=35)
         if built.returncode:

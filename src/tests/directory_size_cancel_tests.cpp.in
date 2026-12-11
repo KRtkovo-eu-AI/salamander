@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Samandarin Contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Supply move-planning locals in the scan fixture. | Compile the shared error branch with directory-size planning inactive. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-11-11 | Distinguish consent refusal from an item cancellation. | Share only a declined Windows prompt. | #731 | GPT-6.1 Terra |
 // | 2026-11-10 | Model copy planning in the shared scan fixture. | Compile the production error branch without changing size assertions. | #731 | GPT-6.1 Sol |
 // | 2026-11-10 | Exercise Skip, Skip All, Cancel and Windows refusal. | Verify readable totals after declined elevation. | #731 | GPT-6.1 Sol |
@@ -49,6 +50,8 @@ __declspec(noinline) static BOOL ReadError(char* sourcePath,char* sourceEnd,char
 @@STORAGE@@
     [[maybe_unused]] bool directoryDeleteIncomplete = false;
     [[maybe_unused]] const bool copyTreeEntry = false;
+    [[maybe_unused]] const bool scopedTreeMove = false;
+    [[maybe_unused]] BOOL* canDelUpperDirAfterMove = nullptr;
     [[maybe_unused]] int createDirIndex = -1;
     struct
     {

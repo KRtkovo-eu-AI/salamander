@@ -2,7 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Reconcile file-operation dialogs with upstream 0.18. | Preserve scoped copy errors and confirmed file-lock recovery. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Offer UAC when ending a process that holds a file. | The existing terminate action stays confirmed, then asks only if the process cannot be opened. | | Grok 4.7 |
+// | 2026-12-10 | Handle a terminal scoped copy error in the original progress dialog. | Keep the same feedback when an authenticated F5 connection is lost. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-08 | Let a main-thread caller wait for the file progress dialog. | The dialog thread records completion, and the wait delivers sent messages without reentering the caller. | | Grok 4.7 |
 // | 2026-12-03 | Preserve unknown external progress in the dialog and taskbar. | A zero total means unmeasured work, not a completed 0-percent operation. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Retain pause for external progress without transfer status. | Hash scans hide copy-only text but still support pause and resume. | | openrouter/openai/gpt-6-luna-pro |
@@ -1901,7 +1903,7 @@ CProgressDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
     {
         if (CancelWorker && wParam != WORKER_DIALOG_UAC_TREE_RESULT && wParam != WORKER_DIALOG_UAC_TRANSFER_UNKNOWN &&
             wParam != WORKER_DIALOG_UAC_DISK_RECOVERY_UNKNOWN
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
             && wParam != WORKER_DIALOG_UAC_THIN_TERMINAL
 #endif
             )
@@ -2201,7 +2203,7 @@ CProgressDialog::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
             break;
         }
 
-#ifdef SAM_UAC_THIN_COPY_TEST
+#if defined(SAM_UAC_THIN_COPY_TEST) || defined(SAM_UAC_NATIVE_TREE_COPY)
         case WORKER_DIALOG_UAC_THIN_TERMINAL:
         {
             const auto& error = *reinterpret_cast<const CThinTerminalFileError*>(lParam);

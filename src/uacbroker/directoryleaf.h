@@ -1,5 +1,6 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-10 | Allow scoped copies to request attribute rights on creation. | Preserve source directory flags on the verified new object. | | GPT-6 |
 | 2026-11-15 | Explain anchored directory operations. | Document identity checks and scoped traversal. | #731 | GPT-6 |
 | 2026-11-10 | Allow create-only operations to retain a pinned directory. | Anchor subsequent requests to the newly created destination root. | #731 | GPT-6.1 Sol |
 | 2026-11-10 | Expose the access needed by the final nested destination handle. | Keep named-stream move verification on the same handle used for publication. | #731 | GPT-6.1 Sol |
@@ -192,7 +193,7 @@ inline DWORD OpenParentBelowRoot(HANDLE root, std::wstring_view relative, HANDLE
 
 // One create-only operation. Do not turn the verified object back into a pathname.
 inline DWORD CreateVerifiedLeaf(HANDLE parent, const ParentIdentity& expected, std::wstring_view leaf,
-                                HANDLE* pinned = nullptr)
+                                HANDLE* pinned = nullptr, ACCESS_MASK extraAccess = 0)
 {
     if (!IsComponent(leaf))
         return ERROR_INVALID_NAME;
@@ -202,7 +203,8 @@ inline DWORD CreateVerifiedLeaf(HANDLE parent, const ParentIdentity& expected, s
 
     HANDLE created = nullptr;
     const ULONG sharing = FILE_SHARE_READ | FILE_SHARE_WRITE | (pinned ? 0 : FILE_SHARE_DELETE);
-    const DWORD result = Detail::NativeDirectory(parent, leaf, FILE_CREATE, created, 0, nullptr, sharing);
+    // Attribute access is requested only by the directory-copy caller.
+    const DWORD result = Detail::NativeDirectory(parent, leaf, FILE_CREATE, created, extraAccess, nullptr, sharing);
     if (pinned)
         *pinned = created;
     else if (result == ERROR_SUCCESS)

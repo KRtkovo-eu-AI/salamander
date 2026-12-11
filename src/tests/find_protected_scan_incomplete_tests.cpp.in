@@ -293,6 +293,28 @@ int main() {
       Check(data.IncompleteReasons == (FindIncompleteReparse | FindIncompleteProtectedFailure) &&
             scan.logs.size() == 2 && scan.published.size() == 4 && scan.session.lists == 3,
             "link and denied branch are reported while a readable sibling is searched"); }
+    {
+        CGrepData data; FindProtectedRequest scan(data);
+        const auto blocked = scan.path + L"\\blocked";
+        const auto good = scan.path + L"\\good";
+        scan.session.entries[scan.path] = {File(L"blocked", FILE_ATTRIBUTE_DIRECTORY), File(L"good", FILE_ATTRIBUTE_DIRECTORY)};
+        for (int i = 0; i < 70; ++i)
+            scan.session.entries[blocked].push_back(File((L"item-" + std::to_wstring(i)).c_str()));
+        scan.session.laterPageErrors[blocked] = ERROR_ACCESS_DENIED;
+        scan.session.entries[good] = {File(L"visible.txt")};
+        scan.Scan(scan.path, 0, nullptr);
+        bool correctRows = true;
+        for (int i = 0; i < 70; ++i)
+        {
+            const auto row = blocked + L"\\item-" + std::to_wstring(i);
+            correctRows = correctRows && std::count(scan.published.begin(), scan.published.end(), row) == (i < 64 ? 1 : 0);
+        }
+        Check(data.IncompleteReasons == FindIncompleteProtectedFailure && scan.logs.size() == 1 &&
+              scan.logs[0].first == blocked && scan.logs[0].second == ERROR_ACCESS_DENIED &&
+              scan.published.size() == 67 && scan.published.back() == good + L"\\visible.txt" &&
+              scan.session.lists == 3 && scan.session.cursors.empty() && correctRows,
+              "later-page access denial retains results once and continues with the readable sibling");
+    }
     { CGrepData data; FindProtectedRequest scan(data);
       scan.session.entries[scan.path] = {File(L"locked", FILE_ATTRIBUTE_DIRECTORY), File(L"good", FILE_ATTRIBUTE_DIRECTORY)};
       scan.session.openErrors[scan.path + L"\\locked"] = ERROR_SHARING_VIOLATION;

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Run the actual ordinary tree-move source retirement. | Cover same-ID edits, stale identity and non-empty directories. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-11-11 | Extract the actual timestamp receipt decision. | Check that Ignore does not authorize a new elevated retry. | #731 | GPT-6.1 Terra |
 # | 2026-11-11 | Run the actual late move receipt and local unlink decisions. | Retain Ignore semantics while unsafe expanded receipts remain disabled. | #731 | GPT-6.1 Terra |
 """Compile the current worker branches with a temporary, owned file fixture."""
@@ -9,7 +10,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from branch_panel_getters_tests import block, compiler_environment, read, run
+from branch_panel_getters_tests import ROOT, block, compiler_environment, read, run
 
 
 def main():
@@ -51,21 +52,41 @@ def main():
     code = code.replace("@@RESET_COPY_ATTEMPT@@", reset_copy_attempt)
     code = code.replace("@@FULL_REMOVAL@@", full_removal)
     assert "@@" not in code
+    production = read("src/worker.cpp")
+    broker = read("src/uacbroker/uacbroker.cpp")
+    local_uac = "\n".join(block(broker, marker) for marker in (
+        "bool CaptureMoveFileIdentity(", "DWORD DeleteLocalMoveTreeSource("))
+    tree_retire = "\n".join((
+        block(production, "struct MoveTreeTargetCloser", ";"),
+        "using MoveTreeTarget = std::unique_ptr<void, MoveTreeTargetCloser>;",
+        block(production, "struct MoveTreeSourceRevision", ";"),
+        block(production, "struct MoveTreeCopy", ";"),
+        *(block(production, marker) for marker in (
+            "static bool CaptureMoveTreeSource(", "static bool SameMoveTreeSource(",
+            "static DWORD RetireTreeMoveSource(")),
+    ))
+    tree = read("src/tests/uac_move_tree_completion_tests.cpp.in")
+    tree = tree.replace("@@LOCAL_UAC@@", local_uac).replace("@@TREE_RETIRE@@", tree_retire)
+    tree = tree.replace("@@TREE_FINISH@@", block(production, "static BOOL FinishMoveTreeFile("))
+    assert "@@" not in tree
     env = compiler_environment()
     compiler = shutil.which("cl", path=env.get("PATH"))
     configurations = ("Debug", "Release") if args.configuration == "Both" else (args.configuration,)
     with tempfile.TemporaryDirectory(prefix="uac-move-route-") as temporary:
         folder = Path(temporary)
-        source, exe = folder / "test.cpp", folder / "test.exe"
-        source.write_text(code, encoding="utf-8")
         for configuration in configurations:
             flags = ["/MDd", "/D_DEBUG", "/Od"] if configuration == "Debug" else ["/MD", "/DNDEBUG", "/O2"]
-            print("Actual late move route:", configuration, flush=True)
-            for command in ([compiler, "/nologo", "/std:c++17", "/EHsc", "/utf-8", "/W4", "/WX",
-                             *flags, str(source), "/Fe:" + str(exe)], [str(exe)]):
-                result = run(command, cwd=folder, env=env, timeout=30)
-                if result.returncode:
-                    return result.returncode
+            for name, contents in (("Late Move", code), ("Tree Move", tree)):
+                fixture = folder / (name + "-" + configuration)
+                fixture.mkdir()
+                source, exe = fixture / "test.cpp", fixture / "test.exe"
+                source.write_text(contents, encoding="utf-8")
+                print(name + ":", configuration, flush=True)
+                for command in ([compiler, "/nologo", "/std:c++17", "/EHsc", "/utf-8", "/W4", "/WX",
+                                 "/I" + str(ROOT / "src/uacbroker"), *flags, str(source), "/Fe:" + str(exe)], [str(exe)]):
+                    result = run(command, cwd=fixture, env=env, timeout=30)
+                    if result.returncode:
+                        return result.returncode
     return 0
 
 

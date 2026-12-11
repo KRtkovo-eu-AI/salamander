@@ -1,7 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-11 | Carry refresh and click checks into the multi-item newsletter. | Cover the cached menu, background refresh and URL validation after merging upstream. | https://github.com/KRtkovo-eu-AI/salamander/pull/991 | GPT-6.2 Sol |
 # | 2026-12-11 | Check that the newsletter template can publish several items. | Help shows each valid entry in the published order. | | Grok 4.7 |
+# | 2026-12-10 | Check the newsletter refresh and click paths. | Queue network work off the menu and recheck validity before opening the current link. | https://github.com/KRtkovo-eu-AI/salamander/pull/980 | GPT-6.2 Sol |
 # | 2026-12-10 | Check the newsletter template and the Help menu contract. | The annotation stays on the update notifier and covers every shipped language. | | Grok 4.7 |
 """Contract for the published newsletter annotation and the Help menu item."""
 
@@ -103,3 +105,45 @@ def test_help_menu_reads_the_annotation_through_the_update_notifier():
     assert "#define CM_ACTIVEHOTPATH_MIN     2400" in resources
     assert "#define CM_HELP_NEWSLETTER     2219" not in resources
     assert 'ClCompile Include="..\\native_newsletter.cpp"' in project
+
+
+def test_help_menu_uses_cached_items_and_checks_links_on_click():
+    plugin_root = REPO / "src" / "plugins" / "samandarin"
+    plugin = (plugin_root / "native_newsletter.cpp").read_text(encoding="utf-8")
+    policy = (plugin_root / "native_newsletter_policy.h").read_text(encoding="utf-8")
+    updater = (plugin_root / "native_updater.cpp").read_text(encoding="utf-8")
+
+    active_items = plugin[plugin.index("std::vector<NewsletterAnnotation> CurrentActiveItems("):
+                          plugin.index("std::wstring CurrentMenuTitle()")]
+    assert "CurrentFileTime()" in active_items
+    assert "SelectActiveNewsletterItems(gNewsletter.Items, now, limit)" in active_items
+    selection = policy[policy.index("inline std::vector<NewsletterAnnotation> SelectActiveNewsletterItems("):
+                       policy.index("inline std::wstring ResolveNewsletterTitle(")]
+    assert "IsNewsletterActive(item, nowFileTime)" in selection
+
+    legacy_title = plugin[plugin.index("std::wstring CurrentMenuTitle()"):
+                          plugin.index("std::wstring CurrentNewsletterUrl()")]
+    legacy_url = plugin[plugin.index("std::wstring CurrentNewsletterUrl()"):
+                        plugin.index("bool LaunchNewsletterUrl(")]
+    assert "CurrentActiveItems(1)" in legacy_title
+    assert "CurrentActiveItems(1)" in legacy_url
+
+    query = plugin[plugin.index("bool QueryNewsletterMenuTitle("):plugin.index("bool OpenNewsletter(")]
+    assert "CurrentMenuTitle()" in query
+    assert "SelectActiveNewsletterItems(gNewsletter.Items, now," in query
+    assert "gNewsletter.MenuUrls.push_back(item.Url)" in query
+    assert query.index("ReleaseSRWLockExclusive(&gNewsletter.Lock)") < query.rindex("NativeUpdater_QueueNewsletterFetch()")
+    assert "DownloadNewsletter(" not in query and "HttpGet(" not in query
+
+    click = plugin[plugin.index("bool OpenNewsletter("):plugin.index('extern "C"')]
+    assert "return LaunchNewsletterUrl(owner, CurrentNewsletterUrl());" in click
+    assert click.index("index >= 0") < click.index("url = gNewsletter.MenuUrls[")
+    assert click.index("url = gNewsletter.MenuUrls[") < click.index("return LaunchNewsletterUrl(owner, url);")
+
+    launch = plugin[plugin.index("bool LaunchNewsletterUrl("):plugin.index("void Newsletter_Fetch(")]
+    assert launch.index("if (!IsNewsletterUrlAllowed(url)) return false;") < launch.index("ShellExecuteW(")
+
+    queue = updater[updater.index("void QueueNewsletterFetch()"):updater.index("void NativeUpdater_QueueNewsletterFetch()")]
+    assert queue.index("Newsletter_ClaimRefresh()") < queue.index("item.Type = WorkType::Newsletter")
+    assert "if (!QueueWork(std::move(item), false))\n        Newsletter_ReleaseRefreshClaim();" in queue
+    assert "item.Type == WorkType::Newsletter) Newsletter_Fetch(&gStopRequested);" in updater

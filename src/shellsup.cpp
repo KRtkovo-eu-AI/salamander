@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Show the system shield on eligible drop actions. | Keep elevation visible on the exact action offered by the drop menu. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | gpt-6.2-sol |
 // | 2026-12-09 | Run panel file drags through the guarded OLE entry. | A left-drag crash in combase OXIDEntry::PostCall terminated the process. |  | Grok 4.7 |
 // | 2026-11-25 | Use one wide item record for the background Paste menu. | The merged shell and Paste paths were declaring two mi variables in the same scope. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 // | 2026-11-25 | Keep Shell menu labels valid for protected and background menus. | Unicode shell entries stay intact for both administrator and Paste menus. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
@@ -56,7 +57,7 @@ BOOL UseOwnRutine(IDataObject* pDataObject)
 // MouseConfirmDrop
 //
 
-BOOL MouseConfirmDrop(DWORD& effect, DWORD& defEffect, DWORD& grfKeyState)
+BOOL MouseConfirmDrop(DWORD& effect, DWORD& defEffect, DWORD& grfKeyState, DWORD elevationEffects)
 {
     HMENU menu = CreatePopupMenu();
     if (menu != NULL)
@@ -81,6 +82,7 @@ MENU_TEMPLATE_ITEM MouseDropMenu2[] =
 };
 */
         DWORD cmd = 4;
+        HBITMAP shieldBitmap = NULL;
         char *item1 = NULL, *item2 = NULL, *item3 = NULL, *item4 = NULL;
         if (effect & DROPEFFECT_MOVE)
             item1 = LoadStr(IDS_DROPMOVE);
@@ -115,11 +117,38 @@ MENU_TEMPLATE_ITEM MouseDropMenu2[] =
                 item.fState = MFS_DEFAULT | MFS_ENABLED;
                 SetMenuItemInfo(menu, defItem, FALSE, &item);
             }
+            const DWORD shieldEffects = effect & elevationEffects & (DROPEFFECT_MOVE | DROPEFFECT_COPY);
+            if (shieldEffects != 0)
+            {
+                SHSTOCKICONINFO icon{};
+                icon.cbSize = sizeof(icon);
+                if (SUCCEEDED(SHGetStockIconInfo(SIID_SHIELD, SHGSI_ICON | SHGSI_SMALLICON, &icon)))
+                {
+                    shieldBitmap = CreateMenuBitmapFromIcon(icon.hIcon);
+                    if (icon.hIcon != NULL)
+                        DestroyIcon(icon.hIcon);
+                }
+
+                if (shieldBitmap != NULL)
+                {
+                    MENUITEMINFO item{};
+                    item.cbSize = sizeof(item);
+                    item.fMask = MIIM_BITMAP;
+                    item.hbmpItem = shieldBitmap;
+                    if (shieldEffects & DROPEFFECT_MOVE)
+                        SetMenuItemInfo(menu, 1, FALSE, &item);
+                    if (shieldEffects & DROPEFFECT_COPY)
+                        SetMenuItemInfo(menu, 2, FALSE, &item);
+                }
+            }
+
             POINT p;
             GetCursorPos(&p);
             cmd = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_LEFTBUTTON, p.x, p.y, MainWindow->HWindow, NULL);
         }
         DestroyMenu(menu);
+        if (shieldBitmap != NULL)
+            HANDLES(DeleteObject(shieldBitmap));
         switch (cmd)
         {
         case 1: // move

@@ -1,0 +1,138 @@
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
+// SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-10 | Verify ordinary source retirement after a native tree move. | Preserve changed files and non-empty directories in the original tree. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+#include <windows.h>
+#include <cstdio>
+#include <cstring>
+#include <memory>
+#include <optional>
+#include <string>
+#include "deleteleaf.h"
+
+#define HANDLES(call) ::call
+#define HANDLES_Q(call) ::call
+
+namespace Uac
+{
+@@LOCAL_UAC@@
+}
+@@TREE_RETIRE@@
+
+struct COperation { char* SourceName = nullptr; char* TargetName = nullptr; std::wstring SourceNameW; };
+struct TestMoveSession { bool IsOpen() const { return true; } };
+struct TestMovePlan { std::unique_ptr<TestMoveSession> Session = std::make_unique<TestMoveSession>(); };
+struct COperations { std::optional<TestMovePlan> CopySource; };
+struct CProgressDlgData
+{
+    HANDLE WorkerNotSuspended = nullptr;
+    BOOL cancelled = FALSE;
+    BOOL* CancelWorker = &cancelled;
+    BOOL SkipAllDeleteErr = TRUE;
+};
+constexpr int IDB_SKIP = 999, IDB_SKIPALL = 1000, IDS_ERRORDELETINGFILE = 1001;
+constexpr UINT WM_USER_DIALOG = WM_USER + 42;
+static std::wstring WorkerOperationPathW(const char*, const wchar_t* path) { return path; }
+static char* LoadStr(int) { static char text[] = "error"; return text; }
+static char* GetErrorText(DWORD) { static char text[] = "error"; return text; }
+static void OperationJournalRecord(const char*, const char*, const char*, const char*) {}
+static LRESULT SkipDialog(HWND, UINT, WPARAM, LPARAM) { return 0; }
+#undef SendMessage
+#define SendMessage SkipDialog
+@@TREE_FINISH@@
+#undef SendMessage
+
+static bool WriteByte(const wchar_t* name, BYTE value, DWORD disposition)
+{
+    const HANDLE file = CreateFileW(name, GENERIC_WRITE, 0, nullptr, disposition, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+        return false;
+    DWORD size = 0;
+    const bool success = WriteFile(file, &value, sizeof(value), &size, nullptr) && size == sizeof(value);
+    CloseHandle(file);
+    return success;
+}
+
+static bool Capture(const wchar_t* name, MoveTreeSourceRevision& revision)
+{
+    const HANDLE file = CreateFileW(name, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                                    FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+        return false;
+    const bool success = CaptureMoveTreeSource(file, revision);
+    CloseHandle(file);
+    return success;
+}
+
+int main()
+{
+    const wchar_t* name = L"ordinary-tree-move-source";
+    const wchar_t* old = L"ordinary-tree-move-previous";
+    MoveTreeSourceRevision source;
+    if (!WriteByte(name, 19, CREATE_NEW) || !Capture(name, source) ||
+        RetireTreeMoveSource(name, source.Identity, false, &source) != ERROR_SUCCESS ||
+        GetFileAttributesW(name) != INVALID_FILE_ATTRIBUTES)
+        return 1;
+    std::puts("PASS: verified unchanged source retired under the ordinary token");
+
+    if (!WriteByte(name, 20, CREATE_NEW) || !Capture(name, source) ||
+        !WriteByte(name, 21, OPEN_EXISTING))
+        return 2;
+    HANDLE changed = CreateFileW(name, FILE_WRITE_ATTRIBUTES, 0, nullptr, OPEN_EXISTING,
+                                 FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (changed == INVALID_HANDLE_VALUE)
+        return 3;
+    FILE_BASIC_INFO changedStamp{};
+    changedStamp.LastWriteTime.QuadPart = source.LastWrite - 10000000;
+    const bool stampSet = SetFileInformationByHandle(changed, FileBasicInfo, &changedStamp, sizeof(changedStamp)) != FALSE;
+    CloseHandle(changed);
+    MoveTreeSourceRevision current;
+    if (!stampSet || !Capture(name, current) || current.Identity.serial != source.Identity.serial ||
+        std::memcmp(current.Identity.id, source.Identity.id, sizeof(source.Identity.id)) ||
+        current.Size != source.Size ||
+        RetireTreeMoveSource(name, source.Identity, false, &source) != ERROR_FILE_INVALID ||
+        GetFileAttributesW(name) == INVALID_FILE_ATTRIBUTES)
+        return 4;
+    std::puts("PASS: edited source with the same ID and size remains in place");
+
+    COperations script;
+    script.CopySource.emplace();
+    COperation operation;
+    operation.SourceNameW = name;
+    CProgressDlgData dialog;
+    dialog.WorkerNotSuspended = CreateEventW(nullptr, TRUE, TRUE, nullptr);
+    if (!dialog.WorkerNotSuspended)
+        return 9;
+    MoveTreeCopy noTarget;
+    noTarget.Source = current;
+    const bool skipped = FinishMoveTreeFile(operation, nullptr, script, dialog, noTarget) != FALSE;
+    CloseHandle(dialog.WorkerNotSuspended);
+    if (!skipped || GetFileAttributesW(name) == INVALID_FILE_ATTRIBUTES)
+        return 10;
+    std::puts("PASS: native Skip preserves the valid input when no exact completed output is held");
+
+    if (!MoveFileW(name, old) || !WriteByte(name, 22, CREATE_NEW) ||
+        RetireTreeMoveSource(name, current.Identity, false, &current) != ERROR_FILE_INVALID ||
+        GetFileAttributesW(name) == INVALID_FILE_ATTRIBUTES || GetFileAttributesW(old) == INVALID_FILE_ATTRIBUTES)
+        return 5;
+    std::puts("PASS: same-name replacement and moved original are both preserved");
+
+    const wchar_t* directory = L"ordinary-tree-move-dir";
+    const wchar_t* child = L"ordinary-tree-move-dir\\untouched-child";
+    if (!CreateDirectoryW(directory, nullptr) || !WriteByte(child, 23, CREATE_NEW))
+        return 6;
+    const HANDLE dir = CreateFileW(directory, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                   nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (dir == INVALID_HANDLE_VALUE)
+        return 7;
+    Uac::MoveFileIdentity dirIdentity{};
+    const bool identified = Uac::CaptureMoveFileIdentity(dir, dirIdentity);
+    CloseHandle(dir);
+    if (!identified || RetireTreeMoveSource(directory, dirIdentity, true) != ERROR_DIR_NOT_EMPTY ||
+        GetFileAttributesW(child) == INVALID_FILE_ATTRIBUTES || !DeleteFileW(child) ||
+        RetireTreeMoveSource(directory, dirIdentity, true) != ERROR_SUCCESS ||
+        GetFileAttributesW(directory) != INVALID_FILE_ATTRIBUTES)
+        return 8;
+    std::puts("PASS: non-empty source directory stays and exact empty directory retires");
+    return 0;
+}

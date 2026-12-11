@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Version exact file members in selected copy batches. | Keep host and broker authorization rules paired. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | gpt-6.2-sol |
+// | 2026-12-10 | Version the combined transfer and file-lock wire protocol. | Reject peers that assign the same wire operation to different requests. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | gpt-6.2-sol |
 // | 2026-12-10 | Version release of a verified file lock. | Keep an older broker from accepting a process-termination request. | | Grok 4.7 |
+// | 2026-12-10 | Version the selected copy-root release command. | Match peers that can retire a scope before moving its source directory. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+// | 2026-12-10 | Version the exact same-volume move manifest. | Match peers that verify the same selected move pairs. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+// | 2026-12-10 | Version the single-root tree job capability. | Use matching peers for every tree manifest size. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+// | 2026-12-10 | Version the selected-tree batch frames. | Pair only peers that understand the same approved-root selection. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+// | 2026-12-10 | Version scoped tree-target identity replies. | Require compatible authenticated host and broker peers. | | GPT-6 |
 // | 2026-11-15 | Version verified viewer handle requests. | Reject peers without the matching handle protocol. | #731 | GPT-6 |
 // | 2026-11-15 | Version streamed inventory replies. | Reject incompatible host and broker size framing. | #731 | GPT-6 |
 // | 2026-11-15 | Version selected read scope framing. | Require compatible peers for multi-root consent. | #731 | GPT-6 |
@@ -49,7 +56,7 @@
 
 // Host, broker and probe embed these markers so a mismatched or wrong-role
 // executable is rejected before any privileged request is accepted.
-#define SAM_UAC_PROTOCOL_VERSION 54
+#define SAM_UAC_PROTOCOL_VERSION 60
 #define SAM_UAC_PROTOCOL_RESOURCE 63001
 #define SAM_UAC_IMAGE_HOST 1
 #define SAM_UAC_IMAGE_BROKER 2

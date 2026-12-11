@@ -2,6 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-10 | Check selected transfers against the protected destination identity. | Keep the capture and recheck when combining both controller paths. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
+# | 2026-12-10 | Include the selected F5 batch in destination checks. | Require revalidation of the reviewed target before launching the batch. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 # | 2026-12-10 | Capture the protected target for folder copies too. | The listing identity is the destination parent, not only a file selection. | | Grok 4.7 |
 # | 2026-11-10 | Check the disk-only gate for both protected transfers. | Match the current controller condition. | #731 | GPT-6.1 Sol |
 # | 2026-11-10 | Check the protected source gate for Branch View. | Keep confirmed operations tied to the current disk targets. | #731 | GPT-6.1 Sol |
@@ -37,7 +39,14 @@ def controller_contract():
     dialog = controller.index('CCopyMoveMoreDialog dialog(')
     parser = controller.index('const bool parsedProtectedDefault =')
     assert controller[dialog:parser].count('if (!validateDiskTarget())') >= 2
-    assert 'if (localTransfer && target->ProtectedListing &&' in controller[:dialog]
+    assert 'target->ProtectedListing->IsOpen() && target->ProtectedListing->Contains(targetRoot)' in controller[:dialog]
+    assert 'target->ProtectedListing->CaptureTransferTarget(targetRoot, captured) == ERROR_SUCCESS' in controller[:dialog]
+    assert 'captured.directory == targetRoot' in controller[:dialog]
+    assert 'ProtectedListing->PrepareTransferSource(treeSource, f->Attr,' in controller[:dialog]
+    assert 'Uac::Operation::CopyDirectoryEntry, *listedTreeSource)' in controller[:dialog]
+    capture = controller[controller.index('if (((localTransfer && filesOnly) || copyTree || preview.selectedTrees)'):dialog]
+    assert 'target->ProtectedListing &&' in capture
+    assert 'preview.listedTarget = &*listedTransferTarget;' in capture
     parsed = controller.index('if ((IsBranchView() || protectedTransferSource) && pathType != PATH_TYPE_WINDOWS)')
     assert 'if (!validateDiskTarget())' in controller[parser:parsed]
     late = controller.index('if (!validateDiskTarget()) cancel = TRUE;')
@@ -45,10 +54,10 @@ def controller_contract():
     classify = controller.index('const bool useDefaultDiskTarget =')
     normalize = controller.index('if (!IsPluginFSPath(path)')
     recheck = controller[classify:normalize]
-    for required in ('(type == atCopy || type == atMove) && useDefaultDiskTarget && shieldedTransferTarget',
+    for required in ('(useDefaultDiskTarget || listedEditedTarget) && shieldedTransferTarget',
                      'diskTarget.IsCurrent(MainWindow)', 'target->ProtectedListing->IsOpen()',
-                     'target->ProtectedListing->Contains(targetRoot)',
-                     'target->ProtectedListing->CaptureTransferTarget(targetRoot, current) == ERROR_SUCCESS',
+                     'target->ProtectedListing->Contains(reviewedRoot)',
+                     'target->ProtectedListing->CaptureTransferTarget(reviewedRoot, current) == ERROR_SUCCESS',
                      'current.directory == listedTransferTarget->directory',
                      'current.volume == listedTransferTarget->volume',
                      'current.relative == listedTransferTarget->relative',
@@ -56,8 +65,13 @@ def controller_contract():
                      'std::memcmp(current.identity.id, listedTransferTarget->identity.id',
                      'shieldedTransferTarget->serial == current.identity.serial',
                      'std::memcmp(shieldedTransferTarget->id, current.identity.id',
+                     'if ((copyTree || preview.selectedTrees) && (useDefaultDiskTarget || listedEditedTarget))',
+                     'shieldedTransferTarget.reset()',
                      'listedTransferTarget.reset()'):
         assert required in recheck, required
+    invalidated = recheck.index('if (!unchanged)')
+    abort = recheck.index('if (!copyTreeBatch.roots.empty())', invalidated)
+    assert 'res = IDCANCEL;' in recheck[abort:recheck.index('shieldedTransferTarget.reset()', abort)]
     preflight = controller.index('!diskTarget.MatchesParsedDefault(')
     split = controller.index('if (SalSplitWindowsPath(')
     packed = controller.index('!diskTarget.MatchesSplitDefault(')
