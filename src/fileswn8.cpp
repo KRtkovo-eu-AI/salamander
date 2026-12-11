@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Allow permanent batch deletion from a protected listing. | Let the existing planner verify each selected object and explain when recycling an item already in the bin is refused. | | GPT-6.2 Sol |
 // | 2026-12-11 | Use the project memcpy wrapper for the reviewed destination. | Restore Debug builds with the checked memcpy macro enabled. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-11 | Plan one protected F5 session for selected files and directories. | Keep mixed selections in the exact verified destination scope. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reconcile protected folder preview with the 0.18 branch. | Keep the exact selection and include ordinary directory attribute combinations. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -275,6 +276,13 @@ BOOL CFilesWindow::DeleteThroughRecycleBin(int* selection, int selCount, CFileDa
             {
                 result = HRESULT_FROM_WIN32(ERROR_INVALID_NAME);
                 break; // the recycle bin may trim trailing dots/spaces and delete a different item
+            }
+            if (OperationIsInRecycleBin(shellPath))
+            {
+                operation->Release(); // no queued Shell requests have been performed
+                SalMessageBox(HWindow, LoadStr(IDS_RECYCLE_ALREADY_IN_BIN), LoadStr(IDS_ERRORTITLE),
+                              MB_OK | MB_ICONEXCLAMATION);
+                return FALSE;
             }
             if (total == 1 && !IsBranchView() && shellPath.size() >= 3 && shellPath[1] == L':')
             {
@@ -902,6 +910,20 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
 
     BOOL invertRecycleBin = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
 
+    const bool recycleAll = type == atDelete &&
+                            (invertRecycleBin ? Configuration.UseRecycleBin == 0 : Configuration.UseRecycleBin == 1);
+    if (recycleAll && Is(ptDisk) && !IsBranchView())
+    {
+        std::wstring shellPath;
+        if (SUCCEEDED(OperationRecyclePath(GetPathW(), shellPath)) && OperationIsInRecycleBin(shellPath))
+        {
+            // A protected bin may fail the ordinary source check below.
+            SalMessageBox(HWindow, LoadStr(IDS_RECYCLE_ALREADY_IN_BIN), LoadStr(IDS_ERRORTITLE),
+                          MB_OK | MB_ICONEXCLAMATION);
+            return;
+        }
+    }
+
     // Permit planning from a live protected listing without treating its read
     // grant as permission to delete or write; those operations need their own scope.
     const auto protectedDeleteSource = [&] {
@@ -1183,6 +1205,8 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
         // Preview only the directly selected item for the confirmation shield.
         // Descendants are handled during the normal recursive operation.
         const bool permanentDelete = type == atDelete && recycle == 0 && canUseRecycleBin;
+        const bool planListedDeleteBatch = permanentDelete && count > 1 && protectedDeleteSource() &&
+                                           Uac::CanOfferElevation();
         std::unique_ptr<Uac::PreparedLeaf> preparedDelete;
         std::wstring preparedDeletePath;
         DWORD preparedDeleteAttrs = INVALID_FILE_ATTRIBUTES;
@@ -1225,6 +1249,12 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                 }
             }
         }
+
+        // A batch can proceed to planning with the live read session. The
+        // planner captures each selected identity before the worker requests delete consent.
+        const auto canPlanProtectedDelete = [&] {
+            return preparedDelete != nullptr || (planListedDeleteBatch && protectedDeleteSource());
+        };
 
         int resID = 0;
         switch (type)
@@ -2209,7 +2239,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
 
         case atDelete:
         {
-            if (!IsBranchView() && protectedDeleteSource() && !preparedDelete && CheckPath(TRUE) != ERROR_SUCCESS)
+            if (!IsBranchView() && protectedDeleteSource() && !canPlanProtectedDelete() && CheckPath(TRUE) != ERROR_SUCCESS)
             {
                 res = IDCANCEL;
                 break;
@@ -2251,7 +2281,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
         }
         }
         if (res == IDOK && // begin disk operation
-            sourceAvailable(preparedDelete != nullptr || IsBranchView()) && validateDiskTarget())
+            sourceAvailable(canPlanProtectedDelete() || IsBranchView()) && validateDiskTarget())
         {
             if (type == atDelete && recycle == 1)
             {

@@ -4507,6 +4507,7 @@ SLGINCOMPLETE,""
 14715,1,"Odmowa dostępu. Czy utworzyć tę listę plików jako administrator?"
 14716,1,"Nie można było bezpiecznie ustalić tożsamości niektórych chronionych folderów, więc ich nie otwarto. Wykaz jest niepełny. Pierwszy folder:"
 14717,1,"Chroniony folder zawiera ponad 4096 elementów. Jego wykaz jest niepełny."
+14718,1,"Ten element jest już w Koszu. Aby go usunąć, wybierz trwałe usunięcie."
 14719,1,"Widok gałęzi - %I64u plików; wyniki mogą być niepełne"
 
 [STRINGTABLE 199]

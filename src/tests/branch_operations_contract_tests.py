@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-11 | Check the already recycled diagnostic before Shell queueing. | Leave the selected bin entries untouched when recycling is requested. | | GPT-6.2 Sol |
 # | Date | Change | Reason | Ticket | Model |
 # | --- | --- | --- | --- | --- |
 # | 2026-12-04 | Match clipboard code by its operation boundary | Keep wide-name checks independent of scratch-buffer size | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
@@ -114,6 +115,8 @@ class BranchOperationsContracts(unittest.TestCase):
         text = source('fileswn8.cpp')
         self.assertIn('GetItemFullPathW(*file)', text)
         self.assertIn('OperationRecyclePath(path, shellPath)', text)
+        self.assertIn('IDS_RECYCLE_ALREADY_IN_BIN', text)
+        self.assertLess(text.index('OperationIsInRecycleBin(shellPath)'), text.index('operation->DeleteItem('))
         self.assertIn('SHCreateItemFromParsingName(shellPath.c_str()', text)
         self.assertIn('operation->DeleteItem(shellItem, &progress)', text)
         self.assertIn('operation->PerformOperations()', text)

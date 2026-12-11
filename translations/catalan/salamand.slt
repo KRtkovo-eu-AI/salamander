@@ -4507,6 +4507,7 @@ SLGINCOMPLETE,""
 14715,1,"Accés denegat. Crear llista de fitxers com a administrador?"
 14716,1,"Certes carpetes protegides no s'han pogut identificar amb seguretat ni obrir. Llista incompleta. Primera carpeta:"
 14717,1,"Una carpeta protegida té més de 4096 elements. La llista és incompleta."
+14718,1,"Aquest element ja és a la paperera de reciclatge. Trieu la supressió permanent per eliminar-lo."
 14719,1,"Vista de branca - %I64u fitxers; resultats incomplets"
 
 [STRINGTABLE 199]

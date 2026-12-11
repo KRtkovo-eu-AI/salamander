@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Explain why an item cannot be recycled twice. | Keep recycling and permanent deletion separate. | | GPT-6.2 Sol |
 // | 2026-12-11 | Explain why the protected path is unavailable. | Show the readable parent choice when direct Explorer navigation is unavailable. | | GPT-6.2 Sol |
 // | 2026-12-11 | Shorten the protected Explorer buttons. | Explain the actions and Windows access prompt in the message. | | GPT-6.2 Sol |
 // | 2026-12-11 | Describe the protected folder choices in Explorer. | Explain that continuing in Windows can grant permanent access. | | GPT-6.2 Sol |
@@ -2572,6 +2573,7 @@ STRINGTABLE
  IDS_UAC_FIND_REFINE_IDENTITY_UNAVAILABLE, "Content and tags of this protected result cannot currently be read safely using its previously verified identity during refinement. This item was not verified."
  IDS_UAC_FILELIST_CREATE_CONFIRM, "Access was denied. Create this file list as an administrator?"
  IDS_BRANCH_IDENTITY_UNAVAILABLE, "Some protected folders could not be safely identified and were not opened. The listing is incomplete. First folder:"
+ IDS_RECYCLE_ALREADY_IN_BIN, "This item is already in the Recycle Bin. Choose permanent deletion to remove it."
  IDS_BRANCH_LIST_LIMIT, "A protected folder contains more than 4096 items. Its listing is incomplete."
  IDS_BRANCH_MERGE_UNCERTAIN, "Branch View - %I64u files; results may be incomplete"
  IDS_BRANCH_MERGE_UNCERTAIN_DETAIL, "A directory listing was interrupted and resumed. Files may have changed in the meantime, so the merged listing may be incomplete. Refresh to check."

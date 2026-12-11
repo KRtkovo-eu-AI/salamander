@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Mock the already-in-bin string identifier. | Compile the extracted recycle queue with its new diagnostic. | https://github.com/KRtkovo-eu-AI/salamander/issues/995 | GPT-6.2 Sol |
 // | 2026-12-09 | Require a drag COM fault to release both objects. | The panel drag must survive the combase access violation and clear its source. |  | Grok 4.7 |
 // | 2026-11-25 | Cover protected Branch routes and bundled viewer admission. | The fixture keeps UAC recycle checks and the current Branch viewer policy. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 // | 2026-11-20 | Cover IEViewer and UnISO admission. | Preserve exact Branch View file identity. |  | gpt-6.2-sol |
@@ -289,6 +290,7 @@ static HRESULT MakeOperation(REFCLSID,void*,DWORD,REFIID,void** out){if(RecycleM
 static HRESULT MakeShellItem(const wchar_t* path,void*,REFIID,void** out){int i=ParseCalls++;if(i==ParseFail)return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);auto* item=new TestShellItem;item->Path=path;*out=item;return S_OK;}
 struct RecycleOwner {HWND HWindow=nullptr;};static RecycleOwner RecycleWindow;
 static const int IDS_ERRORTITLE=1,IDS_UAC_RECYCLE_NOT_CONFIRMED=2,IDS_UAC_RECYCLE_DIRECTORY_UNSUPPORTED=3;
+static const int IDS_RECYCLE_ALREADY_IN_BIN = 4;
 static const char* RecycleLoadStr(int id){return id==IDS_UAC_RECYCLE_DIRECTORY_UNSUPPORTED?"directory unsupported":"fixture";}
 static const char* RecycleErrorText(DWORD error){return error==ERROR_ACCESS_DENIED?"system error 5":"fixture";}
 static int RecycleMessage(HWND,const char* message,const char*,UINT){++RecycleErrors;RecycleLastMessage=message;return IDOK;}

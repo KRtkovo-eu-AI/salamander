@@ -4507,6 +4507,7 @@ SLGINCOMPLETE,""
 14715,1,"Åtkomst nekades. Skapa denna fillista som administratör?"
 14716,1,"Vissa skyddade mappar kunde inte identifieras säkert och öppnades inte. Listningen är ofullständig. Första mappen:"
 14717,1,"En skyddad mapp innehåller fler än 4096 objekt. Listningen är ofullständig."
+14718,1,"Det här objektet finns redan i Papperskorgen. Välj permanent borttagning för att ta bort det."
 14719,1,"Grenvy - %I64u filer; resultatet kan vara ofullständigt"
 
 [STRINGTABLE 199]

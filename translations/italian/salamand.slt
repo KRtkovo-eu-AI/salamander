@@ -4507,6 +4507,7 @@ SLGINCOMPLETE,""
 14715,1,"Accesso negato. Creare questo elenco di file come amministratore?"
 14716,1,"Impossibile verificare l’identità di alcune cartelle protette. Non sono state aperte; l’elenco è incompleto. Prima cartella:"
 14717,1,"Una cartella protetta contiene più di 4096 elementi. Il suo elenco è incompleto."
+14718,1,"Questo elemento è già nel Cestino. Per rimuoverlo, scegli l’eliminazione definitiva."
 14719,1,"Branch View - %I64u file; il risultato potrebbe essere incompleto"
 
 [STRINGTABLE 199]

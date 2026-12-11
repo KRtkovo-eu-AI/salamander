@@ -4507,6 +4507,7 @@ SLGINCOMPLETE,""
 14715,1,"Pristup je odbijen. Stvoriti ovaj popis datoteka kao administrator?"
 14716,1,"Neke zaštićene mape nije bilo moguće sigurno identificirati i nisu otvorene. Popis nije potpun. Prva mapa:"
 14717,1,"Zaštićena mapa sadrži više od 4096 stavki. Njezin popis nije potpun."
+14718,1,"Ova se stavka već nalazi u košu za smeće. Za uklanjanje odaberite trajno brisanje."
 14719,1,"Prikaz grana - %I64u datoteka; rezultati možda nisu potpuni"
 
 [STRINGTABLE 199]

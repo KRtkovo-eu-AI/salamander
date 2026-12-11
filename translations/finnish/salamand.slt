@@ -4507,6 +4507,7 @@ SLGINCOMPLETE,""
 14715,1,"Pääsy evättiin. Luodaanko luettelo järjestelmänvalvojana?"
 14716,1,"Osa suojatuista kansioista jäi tunnistamatta ja avaamatta. Luettelo on puutteellinen. Ensimmäinen kansio:"
 14717,1,"Suojattu kansio sisältää yli 4096 kohdetta. Sen luettelo on puutteellinen."
+14718,1,"Tämä kohde on jo roskakorissa. Voit poistaa sen valitsemalla pysyvän poiston."
 14719,1,"Branch View - %I64u tiedostoa; tulokset puutteellisia"
 
 [STRINGTABLE 199]

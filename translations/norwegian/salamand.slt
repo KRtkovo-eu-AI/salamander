@@ -4507,6 +4507,7 @@ SLGINCOMPLETE,""
 14715,1,"Tilgang ble avvist. Opprett denne fillisten som administrator?"
 14716,1,"Noen beskyttede mapper kunne ikke identifiseres sikkert og ble ikke åpnet. Listen er ufullstendig. Første mappe:"
 14717,1,"En beskyttet mappe har over 4096 elementer. Listen er ufullstendig."
+14718,1,"Dette elementet ligger allerede i papirkurven. Velg permanent sletting for å fjerne det."
 14719,1,"Grenvisning - %I64u filer; kan være ufullstendige"
 
 [STRINGTABLE 199]
