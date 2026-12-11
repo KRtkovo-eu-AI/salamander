@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Record the Debug build fix and native CI diagnosis. | Distinguish stale test harnesses from the transport assertion about overwrite refusal. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-11 | Record timed native F5 copies into writable and protected targets. | Compare nested files and mixed selections with a separate UAC wait interval. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-11 | Verify mixed protected F5 from a protected source. | Record separate listing consent, one transfer consent and retained source data. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-11 | Record mixed protected F5 repair and acceptance. | Verify one consent for selected files and directories and an unchanged source. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -870,6 +871,19 @@ Zkouška přes Computer Use použila ověřený protokol 60, stejný host Releas
 U chráněných cílů uplynulo před prvním souborem 12,39 a 7,31 s včetně přípravy a ručního souhlasu UAC. Vnořených 120 souborů přibylo v chráněných cílech za 1,21 a 1,08 s. Nejdelší mezera mezi pozorovanými přírůstky vnořených souborů byla v obou případech pod 0,09 s. Několikasekundové čekání mezi soubory se na této sestavě s těmito daty neprojevilo. Zkouška používá malé soubory a prázdné cíle a neověřuje výkon při slučování a přepisu.
 
 Všechny čtyři cíle měly očekávané soubory a dohromady 504 odpovídajících SHA-256. Všech 132 zdrojových otisků se zachovalo. Souhrn a časové osy jsou v `C:\Samandarin\builds\uac-f5-benchmark-0c563aa8`.
+
+#### Diagnóza CI pro revizi `bb9c87b4d`
+
+Debug sestavení Win32, x64 a ARM64 skončila stejnou chybou C2039 při kopii přesně ověřené cílové cesty. V režimu s `_DEBUG` a `TRACE_ENABLE` přemapuje `spl_base.h` jméno `memcpy` na kontrolovanou funkci v globálním prostoru jmen. Volání `std::memcpy` proto odkazovalo na neexistující symbol `std::_sal_safe_memcpy`. Oprava používá stejně jako okolní kód nekvalifikované volání a zachovává kontrolu velikosti i kopírování koncové nuly. [Matice sestavení](https://github.com/majklvi/salamander/actions/runs/48676318231)
+
+| Nativní sada | Příčina selhání |
+| --- | --- |
+| `uacbroker_transport_tests` | Závěrečná kontrola odmítnutí přepisu očekává běžnou odpověď s `ERROR_FILE_INVALID`. Test ale stále používá relaci, která po předchozích kontrolách vyžaduje platné schválení aktuálního přepisu. Dispatcher odmítne požadavek bez takového schválení už na úrovni relace, takže test nedostane očekávaný typ odpovědi. Tato kontrola proto nedokládá vlastní porovnání revize souboru. |
+| `uac_overwrite_worker_tests` | Generátor výřezu najde nejdřív dopřednou deklaraci `ConfirmBrokerOverwriteAttributes`. Následující tělo patří jinému symbolu a vzniklá jednotka se nesestaví. |
+| `branch_delete_worker_tests` | Náhrady `COperations` a `COperation` nepokrývají nová pole, která produkční worker používá při dokončení rekurzivního přesunu. |
+| `directory_size_cancel_tests` | Výřez z obsluhy neúplného výpisu zahrnuje větev rekurzivního přesunu, ale izolovaná funkce nemá proměnné `scopedTreeMove` a `canDelUpperDirAfterMove`. |
+
+Tři přípravky se nesestavily, takže se jejich testovací případy nespustily. Ověření transportu vychází z logu existující neinteraktivní zkoušky a z rozhodování dispatcheru. Předchozí blokovaná zkouška přepisu se skutečnou elevací se neopakovala. [Výsledky testů](https://github.com/majklvi/salamander/actions/runs/48676321818/job/149615264305)
 
 ### Přesuny F6, schránka a drag-and-drop
 

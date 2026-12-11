@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Use the project memcpy wrapper for the reviewed destination. | Restore Debug builds with the checked memcpy macro enabled. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-11 | Plan one protected F5 session for selected files and directories. | Keep mixed selections in the exact verified destination scope. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Reconcile protected folder preview with the 0.18 branch. | Keep the exact selection and include ordinary directory attribute combinations. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Share one copy consent across a multi-folder selection. | Each selected folder was opening its own UAC dialog. | | Grok 4.7 |
@@ -1689,7 +1690,7 @@ void CFilesWindow::FilesAction(CActionType type, CFilesWindow* target, int count
                         exact += "*.*";
                         if (exact.size() < SAL_MAX_PATH)
                         {
-                            std::memcpy(path, exact.c_str(), exact.size() + 1);
+                            memcpy(path, exact.c_str(), exact.size() + 1);
                             pathType = PATH_TYPE_WINDOWS;
                             pathIsDir = TRUE;
                             secondPart = path + exact.size() - 3;
