@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Najbliższy dostępny folder nadrzędny"
 15016,1,"Folder nadrzędny"
 15017,1,"Folder chroniony"
+15018,1,"Eksplorator plików nie może bezpośrednio otworzyć tego folderu."
 
 [STRINGTABLE 205]
 15120,1,"Ustaw jako obszar roboczy projektu"

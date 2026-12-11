@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Folder induk terdekat yang dapat diakses"
 15016,1,"Folder induk"
 15017,1,"Folder terlindungi"
+15018,1,"File Explorer tidak dapat membuka folder ini secara langsung."
 
 [STRINGTABLE 205]
 15120,1,"Jadikan Ruang Kerja Proyek"

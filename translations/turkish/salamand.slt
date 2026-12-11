@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Erişilebilen en yakın üst klasör"
 15016,1,"Üst klasör"
 15017,1,"Korumalı klasör"
+15018,1,"Dosya Gezgini bu klasörü doğrudan açamıyor."
 
 [STRINGTABLE 205]
 15120,1,"Proje Çalışma Alanı olarak ayarla"

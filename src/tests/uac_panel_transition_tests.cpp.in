@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Cover unresolved protected paths in Shift+F3. | Verify that only an available path can reach Explorer. | | GPT-6.2 Sol |
 // | 2026-12-11 | Verify the compact protected Explorer message. | Check the paths and warning above short buttons and retain Cancel as default. | | GPT-6.2 Sol |
 // | 2026-12-11 | Exercise the protected Explorer choice. | Verify nearest parent, explicit protected handoff and cancellation without launching Explorer. | | GPT-6.2 Sol |
 // | 2026-11-15 | Test denied administrator listing messages. | Distinguish confirmed listing failures from cancelled or failed elevation. | #731 | GPT-6 |
@@ -112,12 +113,13 @@ void Check(bool ok, const char* description) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", description); std::exit(1); }
 }
 bool OldIntact(const Panel& p) { return p.ProtectedListing && p.ProtectedListing->root == L"C:\\old" && p.ProtectedListing->open && p.ProtectedListingEntries.size() == 1 && p.ProtectedListingEntries[0].marker == 7; }
-constexpr DWORD ERROR_NOT_SUPPORTED = 50, ERROR_INVALID_NAME = 123;
+constexpr DWORD ERROR_NOT_SUPPORTED = 50, ERROR_INVALID_NAME = 123, ERROR_DIRECTORY = 267;
+constexpr DWORD FILE_ATTRIBUTE_DIRECTORY = 16, INVALID_FILE_ATTRIBUTES = 0xFFFFFFFFUL;
 constexpr int DIALOG_OK = IDOK, DIALOG_YES = 6, DIALOG_NO = 7;
 constexpr DWORD MSGBOXEX_YESNOCANCEL = 3, MSGBOXEX_DEFBUTTON2 = 0x100, MSGBOXEX_DEFBUTTON3 = 0x200;
 constexpr DWORD MSGBOXEX_ICONEXCLAMATION = 0x30, MSGBOXEX_NARROWTEXT = 0x02000000, MSGBOXEX_SCROLLABLETEXT = 0x08000000;
 enum { IDS_EXPLORER_PROTECTED_WARNING = 10, IDS_EXPLORER_READABLE_PARENT,
-       IDS_EXPLORER_OPEN_PROTECTED, IDS_EXPLORER_OPEN_PARENT, IDS_COLORSCHEME_EXPLORER };
+       IDS_EXPLORER_OPEN_PROTECTED, IDS_EXPLORER_OPEN_PARENT, IDS_EXPLORER_PATH_UNAVAILABLE, IDS_COLORSCHEME_EXPLORER };
 struct ExplorerScenario
 {
     std::vector<std::wstring> readable, probes;
@@ -125,7 +127,7 @@ struct ExplorerScenario
     std::string message, aliases;
     DWORD flags = 0;
     int answer = IDCANCEL, prompts = 0;
-    bool revokeParent = false;
+    bool revokeParent = false, revokeAttributes = false, hasAttributes = true;
 } explorer;
 
 static const char* LoadExplorerString(int id)
@@ -136,6 +138,7 @@ static const char* LoadExplorerString(int id)
     case IDS_EXPLORER_READABLE_PARENT: return "Open the nearest accessible parent folder";
     case IDS_EXPLORER_OPEN_PROTECTED: return "P&rotected";
     case IDS_EXPLORER_OPEN_PARENT: return "&Parent";
+    case IDS_EXPLORER_PATH_UNAVAILABLE: return "File Explorer cannot open this folder directly.";
     case IDS_COLORSCHEME_EXPLORER: return "File Explorer";
     default: std::abort();
     }
@@ -149,6 +152,8 @@ static int ShowExplorerChoice(MSGBOXEX_PARAMS* prompt)
     explorer.flags = prompt->Flags;
     if (explorer.revokeParent)
         explorer.readable.clear();
+    if (explorer.revokeAttributes)
+        explorer.hasAttributes = false;
     return explorer.answer;
 }
 
@@ -172,6 +177,13 @@ static DWORD OpenFolderInExplorer(HWND, const std::wstring& folder)
 @@EXPLORER_WIDE@@
 @@EXPLORER_PREPARE@@
 @@EXPLORER_PARENT@@
+static DWORD GetExplorerAttributes(const wchar_t*)
+{
+    return explorer.hasAttributes ? FILE_ATTRIBUTE_DIRECTORY : INVALID_FILE_ATTRIBUTES;
+}
+#define GetFileAttributesW GetExplorerAttributes
+@@EXPLORER_ATTRIBUTES@@
+#undef GetFileAttributesW
 #define SalMessageBoxEx ShowExplorerChoice
 #define LoadStr LoadExplorerString
 @@EXPLORER_CHOICE@@
@@ -233,6 +245,36 @@ static void CheckExplorerChoices()
     Check(OpenProtectedFolderInExplorer(0, L"C:\\folder.\\protected") == ERROR_INVALID_NAME &&
               explorer.prompts == 1 && explorer.opened.empty(),
           "invalid shell aliases are rejected before showing the permission choice");
+
+    explorer = {};
+    explorer.readable = {root, parent};
+    explorer.hasAttributes = false;
+    explorer.answer = DIALOG_OK;
+    Check(OpenProtectedFolderInExplorer(0, folder.c_str()) == ERROR_SUCCESS && explorer.opened == parent &&
+              explorer.probes == std::vector<std::wstring>{folder, denied, parent, parent},
+          "an unresolved nested path can open only its nearest readable ancestor");
+    Check(explorer.aliases == "1\t&Parent" && (explorer.flags & MSGBOXEX_DEFBUTTON2) &&
+              explorer.message == "Open the nearest accessible parent folder\nC:\\readable\n\n"
+                                  "File Explorer cannot open this folder directly.\nC:\\readable\\denied\\protected",
+          "unresolved path displays its full name and no offer of permanent access");
+    explorer.opened.clear();
+    explorer.answer = IDCANCEL;
+    Check(OpenProtectedFolderInExplorer(0, folder.c_str()) == ERROR_CANCELLED && explorer.opened.empty(),
+          "cancelling the fallback launches no Explorer window");
+
+    explorer = {};
+    explorer.hasAttributes = false;
+    explorer.answer = DIALOG_OK;
+    Check(OpenProtectedFolderInExplorer(0, folder.c_str()) == ERROR_CANCELLED && explorer.opened.empty() &&
+              explorer.aliases.empty() && explorer.message.find("cannot open this folder directly") != std::string::npos,
+          "an unresolved path with no readable ancestor opens no Explorer window");
+
+    explorer = {};
+    explorer.readable = {root, parent};
+    explorer.revokeAttributes = true;
+    explorer.answer = DIALOG_NO;
+    Check(OpenProtectedFolderInExplorer(0, folder.c_str()) == ERROR_ACCESS_DENIED && explorer.opened.empty(),
+          "a protected path that becomes unresolved while the dialog is open is not forwarded");
 }
 
 int main() {

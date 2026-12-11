@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Otevřít nejbližší čitelnou nadřazenou složku"
 15016,1,"&Nadřazená"
 15017,1,"&Chráněná"
+15018,1,"Průzkumník nemůže tuto složku otevřít přímo."
 
 [STRINGTABLE 205]
 15120,1,"Nastavit jako pracovní prostor projektu"

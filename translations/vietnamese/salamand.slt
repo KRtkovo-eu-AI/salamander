@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Thư mục mẹ gần nhất có thể truy cập"
 15016,1,"Thư mục mẹ"
 15017,1,"Thư mục được bảo vệ"
+15018,1,"File Explorer không thể mở trực tiếp thư mục này."
 
 [STRINGTABLE 205]
 15120,1,"Đặt làm không gian làm việc của dự án"

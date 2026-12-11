@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Nächstgelegener zugänglicher übergeordneter Ordner"
 15016,1,"Übergeordneter Ordner"
 15017,1,"Geschützter Ordner"
+15018,1,"Der Datei-Explorer kann diesen Ordner nicht direkt öffnen."
 
 [STRINGTABLE 205]
 15120,1,"Als Projektarbeitsbereich festlegen"

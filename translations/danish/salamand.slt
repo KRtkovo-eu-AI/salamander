@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Nærmeste tilgængelige overordnede mappe"
 15016,1,"Overordnet"
 15017,1,"Beskyttet"
+15018,1,"Stifinder kan ikke åbne denne mappe direkte."
 
 [STRINGTABLE 205]
 15120,1,"Angiv som projektarbejdsområde"

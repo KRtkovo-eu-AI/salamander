@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Najbliža dostupna nadređena mapa"
 15016,1,"Nadređena"
 15017,1,"Zaštićena"
+15018,1,"Eksplorer za datoteke ne može izravno otvoriti ovu mapu."
 
 [STRINGTABLE 205]
 15120,1,"Postavi kao radni prostor projekta"

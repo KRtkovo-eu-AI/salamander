@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Dichtstbijzijnde toegankelijke bovenliggende map"
 15016,1,"Bovenliggende map"
 15017,1,"Beveiligde map"
+15018,1,"Verkenner kan deze map niet rechtstreeks openen."
 
 [STRINGTABLE 205]
 15120,1,"Instellen als projectwerkruimte"

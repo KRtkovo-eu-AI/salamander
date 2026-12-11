@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Explain why the protected path is unavailable. | Show the readable parent choice when direct Explorer navigation is unavailable. | | GPT-6.2 Sol |
 // | 2026-12-11 | Shorten the protected Explorer buttons. | Explain the actions and Windows access prompt in the message. | | GPT-6.2 Sol |
 // | 2026-12-11 | Describe the protected folder choices in Explorer. | Explain that continuing in Windows can grant permanent access. | | GPT-6.2 Sol |
 // | 2026-12-07 | Add Welcome profile target labels and overwrite prompt. | Explain the selected profile destination and confirm replacement. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
@@ -2773,4 +2774,5 @@ STRINGTABLE
  IDS_EXPLORER_READABLE_PARENT, "Open the nearest accessible parent folder"
  IDS_EXPLORER_OPEN_PARENT, "&Parent"
  IDS_EXPLORER_OPEN_PROTECTED, "P&rotected"
+ IDS_EXPLORER_PATH_UNAVAILABLE, "File Explorer cannot open this folder directly."
 }

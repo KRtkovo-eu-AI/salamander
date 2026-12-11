@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Cartella superiore accessibile più vicina"
 15016,1,"Cartella superiore"
 15017,1,"Cartella protetta"
+15018,1,"Esplora file non può aprire direttamente questa cartella."
 
 [STRINGTABLE 205]
 15120,1,"Imposta come area di lavoro del progetto"

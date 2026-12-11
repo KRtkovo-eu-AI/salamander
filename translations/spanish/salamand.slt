@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Carpeta principal accesible más cercana"
 15016,1,"Carpeta superior"
 15017,1,"Carpeta protegida"
+15018,1,"El Explorador de archivos no puede abrir esta carpeta directamente."
 
 [STRINGTABLE 205]
 15120,1,"Establecer como espacio de trabajo del proyecto"

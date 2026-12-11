@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Cel mai apropiat folder părinte accesibil"
 15016,1,"Folder părinte"
 15017,1,"Folder protejat"
+15018,1,"Explorer nu poate deschide direct acest folder."
 
 [STRINGTABLE 205]
 15120,1,"Setează ca spațiu de lucru al proiectului"

@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Lähin käytettävissä oleva yläkansio"
 15016,1,"Yläkansio"
 15017,1,"Suojattu kansio"
+15018,1,"Resurssienhallinta ei voi avata tätä kansiota suoraan."
 
 [STRINGTABLE 205]
 15120,1,"Aseta projektin työtilaksi"

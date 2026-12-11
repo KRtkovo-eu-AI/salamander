@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-11 | Exercise the protected Explorer attribute probe. | Verify the fallback using simulated directory metadata. | | GPT-6.2 Sol |
 # | 2026-12-11 | Extract the protected Explorer choices for native tests. | Verify folder selection with injected permissions and UI. | | GPT-6.2 Sol |
 # | 2026-12-11 | Check the protected panel's Shift+F3 route. | Forward the folder to the normal Windows Explorer process without a broker launch. | | GPT-6.2 Sol |
 # | 2026-11-15 | Test administrator listing denial text. | Differentiate actual denials, cancellation and broken sessions. | #731 | GPT-6 |
@@ -50,6 +51,7 @@ def main():
     generated = generated.replace('@@EXPLORER_WIDE@@', wide_helpers)
     generated = generated.replace('@@EXPLORER_PREPARE@@', prepare_explorer)
     generated = generated.replace('@@EXPLORER_PARENT@@', block(folders, 'static std::wstring FindReadableExplorerParent('))
+    generated = generated.replace('@@EXPLORER_ATTRIBUTES@@', block(folders, 'static DWORD ProbeExplorerFolderAttributes('))
     generated = generated.replace('@@EXPLORER_CHOICE@@', block(folders, 'static DWORD OpenProtectedFolderInExplorer('))
     if '@@' in generated:
         raise AssertionError('unexpanded fixture')

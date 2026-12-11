@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Närmaste tillgängliga överordnade mapp"
 15016,1,"Överordnad mapp"
 15017,1,"Skyddad mapp"
+15018,1,"Utforskaren kan inte öppna den här mappen direkt."
 
 [STRINGTABLE 205]
 15120,1,"Ange som projektarbetsyta"

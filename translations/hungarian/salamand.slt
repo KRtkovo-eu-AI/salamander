@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Legközelebbi elérhető szülőmappa"
 15016,1,"Szülőmappa"
 15017,1,"Védett mappa"
+15018,1,"A Fájlkezelő nem tudja közvetlenül megnyitni ezt a mappát."
 
 [STRINGTABLE 205]
 15120,1,"Beállítás projekt-munkaterületként"

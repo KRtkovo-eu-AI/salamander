@@ -1,3 +1,4 @@
+// | 2026-12-11 | Reserve the unavailable Explorer path message. | Localize the readable parent fallback. | | GPT-6.2 Sol |
 // | 2026-12-07 | Reserve the tab-group close confirmation string. | Ask before closing multiple tabs from a group. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-05 | Assign strings for group lock and project-root actions. | Localize the added group and tab commands. | | openrouter/openai/gpt-6.2-sol-pro |
 // | 2026-12-05 | Remove expand/collapse string IDs. | Groups no longer have an expanded view. | | openrouter/openai/gpt-6.2-sol-pro |
@@ -3506,5 +3507,6 @@
 #define IDS_EXPLORER_READABLE_PARENT                  15015
 #define IDS_EXPLORER_OPEN_PARENT                      15016
 #define IDS_EXPLORER_OPEN_PROTECTED                   15017
+#define IDS_EXPLORER_PATH_UNAVAILABLE                 15018
 
 #endif // __TEXTS_RH2

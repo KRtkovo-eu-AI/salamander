@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Keep Explorer from falling back to Documents for unresolved protected paths. | Offer the readable parent when Windows cannot look up the protected target. | | GPT-6.2 Sol |
 // | 2026-12-11 | Simplify the protected Explorer dialog. | Put both choices in wrapping text above short buttons. | | GPT-6.2 Sol |
 // | 2026-12-11 | Offer a readable parent before opening a protected folder in Explorer. | Explain Windows' permanent access prompt before handing off the protected path. | | GPT-6.2 Sol |
 // | 2026-12-11 | Pass denied active folders directly to File Explorer. | Let Windows handle the folder access decision without a duplicate panel error. | | GPT-6.2 Sol |
@@ -4559,6 +4560,15 @@ static DWORD ProbeExplorerFolder(const std::wstring& folder)
     return error;
 }
 
+static DWORD ProbeExplorerFolderAttributes(const std::wstring& folder)
+{
+    const std::wstring path = SalPathAddExtendedPrefixW(folder.c_str());
+    const DWORD attributes = GetFileAttributesW(path.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES)
+        return GetLastError();
+    return (attributes & FILE_ATTRIBUTE_DIRECTORY) ? ERROR_SUCCESS : ERROR_DIRECTORY;
+}
+
 static std::wstring FindReadableExplorerParent(std::wstring folder)
 {
     while (folder.size() > 3)
@@ -4580,6 +4590,9 @@ static DWORD OpenProtectedFolderInExplorer(HWND owner, const wchar_t* directory)
     if (ProbeExplorerFolder(folder) == ERROR_SUCCESS)
         return OpenFolderInExplorer(owner, folder);
 
+    // Explorer can prompt for a known directory with denied listing rights.
+    // If even its attributes cannot be looked up, Explorer can open Documents instead.
+    const bool canOpenProtected = ProbeExplorerFolderAttributes(folder) == ERROR_SUCCESS;
     const std::wstring parent = FindReadableExplorerParent(folder);
     const bool hasParent = !parent.empty();
     std::string message;
@@ -4590,29 +4603,43 @@ static DWORD OpenProtectedFolderInExplorer(HWND owner, const wchar_t* directory)
         message += SalWideToMultiBytePath(parent.c_str(), CP_UTF8);
         message += "\n\n";
     }
-    message += LoadStr(IDS_EXPLORER_PROTECTED_WARNING);
+    message += LoadStr(canOpenProtected ? IDS_EXPLORER_PROTECTED_WARNING : IDS_EXPLORER_PATH_UNAVAILABLE);
     message += "\n";
     message += SalWideToMultiBytePath(folder.c_str(), CP_UTF8);
 
     const int openProtectedButton = hasParent ? DIALOG_NO : DIALOG_OK;
-    std::string aliases = std::to_string(openProtectedButton) + "\t" + LoadStr(IDS_EXPLORER_OPEN_PROTECTED);
+    const int openParentButton = canOpenProtected ? DIALOG_YES : DIALOG_OK;
+    std::string aliases;
+    if (canOpenProtected)
+        aliases = std::to_string(openProtectedButton) + "\t" + LoadStr(IDS_EXPLORER_OPEN_PROTECTED);
     if (hasParent)
-        aliases += "\t" + std::to_string(DIALOG_YES) + "\t" + LoadStr(IDS_EXPLORER_OPEN_PARENT);
+    {
+        if (!aliases.empty())
+            aliases += "\t";
+        aliases += std::to_string(openParentButton) + "\t" + LoadStr(IDS_EXPLORER_OPEN_PARENT);
+    }
     MSGBOXEX_PARAMS prompt{};
     prompt.HParent = owner;
     prompt.Caption = LoadStr(IDS_COLORSCHEME_EXPLORER);
     prompt.Text = message.c_str();
     prompt.AliasBtnNames = aliases.c_str();
-    prompt.Flags = (hasParent ? MSGBOXEX_YESNOCANCEL | MSGBOXEX_DEFBUTTON3 : MSGBOXEX_OKCANCEL | MSGBOXEX_DEFBUTTON2) |
-                   MSGBOXEX_ICONEXCLAMATION | MSGBOXEX_NARROWTEXT;
+    prompt.Flags = MSGBOXEX_ICONEXCLAMATION | MSGBOXEX_NARROWTEXT;
+    if (hasParent && canOpenProtected)
+        prompt.Flags |= MSGBOXEX_YESNOCANCEL | MSGBOXEX_DEFBUTTON3;
+    else if (hasParent || canOpenProtected)
+        prompt.Flags |= MSGBOXEX_OKCANCEL | MSGBOXEX_DEFBUTTON2;
+
     const int answer = SalMessageBoxEx(&prompt);
-    if (hasParent && answer == DIALOG_YES)
+    if (hasParent && answer == openParentButton)
     {
         const DWORD error = ProbeExplorerFolder(parent);
         return error == ERROR_SUCCESS ? OpenFolderInExplorer(owner, parent) : error;
     }
-    if (answer == openProtectedButton)
-        return OpenFolderInExplorer(owner, folder);
+    if (canOpenProtected && answer == openProtectedButton)
+    {
+        const DWORD error = ProbeExplorerFolderAttributes(folder);
+        return error == ERROR_SUCCESS ? OpenFolderInExplorer(owner, folder) : error;
+    }
     return ERROR_CANCELLED;
 }
 

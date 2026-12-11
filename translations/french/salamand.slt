@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Dossier parent accessible le plus proche"
 15016,1,"Dossier parent"
 15017,1,"Dossier protégé"
+15018,1,"L’Explorateur de fichiers ne peut pas ouvrir ce dossier directement."
 
 [STRINGTABLE 205]
 15120,1,"Définir comme espace de travail du projet"

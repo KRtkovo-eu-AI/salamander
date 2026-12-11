@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Carpeta superior accessible més propera"
 15016,1,"Superior"
 15017,1,"Protegida"
+15018,1,"L’Explorador de fitxers no pot obrir aquesta carpeta directament."
 
 [STRINGTABLE 205]
 15120,1,"Estableix com a espai de treball del projecte"

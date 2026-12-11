@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Otvoriť najbližšiu čitateľnú nadradenú zložku"
 15016,1,"&Nadradená"
 15017,1,"&Chránená"
+15018,1,"Prieskumník nemôže túto zložku otvoriť priamo."
 
 [STRINGTABLE 205]
 15120,1,"Nastaviť ako pracovný priestor projektu"

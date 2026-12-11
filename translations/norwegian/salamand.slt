@@ -4592,6 +4592,7 @@ SLGINCOMPLETE,""
 15015,1,"Nærmeste tilgjengelige overordnede mappe"
 15016,1,"Overordnet mappe"
 15017,1,"Beskyttet mappe"
+15018,1,"Filutforsker kan ikke åpne denne mappen direkte."
 
 [STRINGTABLE 205]
 15120,1,"Angi som prosjektarbeidsområde"
