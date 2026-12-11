@@ -4588,6 +4588,10 @@ SLGINCOMPLETE,""
 15011,1,"Windows-subsysteem voor &Linux"
 15012,1,"Windows-subsysteem voor Linux is niet gevonden."
 15013,1,"&Volgorde in het menu Station wijzigen:"
+15014,1,"Verkenner kan vragen om uw account permanent toegang te geven tot de beveiligde map en de inhoud ervan."
+15015,1,"Dichtstbijzijnde toegankelijke bovenliggende map"
+15016,1,"Bovenliggende map openen"
+15017,1,"Beveiligde map openen"
 
 [STRINGTABLE 205]
 15120,1,"Instellen als projectwerkruimte"

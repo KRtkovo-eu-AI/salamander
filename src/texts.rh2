@@ -32,6 +32,7 @@
 // | 2026-11-07 | Reserve the elevation confirmation for rename. | Prompt with the source and destination paths. | | GPT-6.1 Sol (Codex) |
 // | 2026-11-07 | Reserve F7 elevation message IDs. | Localize consent and uncertain-result handling. | | GPT-6.1 Sol (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Add the protected Explorer choice strings. | Localize the permission warning and both folder actions. | | GPT-6.2 Sol |
 // | 2026-12-02 | Reserve path-operation messages for tree and explicit paths. | Explain a busy operation, a non-disk target, and an invalid new name. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 // | 2026-11-29 | Reserve labels for the expanded F7 variable menu. | Localize groups, variables and numbering errors. | | GPT-6.2-sol |
 // | 2026-11-29 | Reserve the F7 variable button tooltip. | Identify the arrow button in each language. | | GPT-6.2-sol |
@@ -3501,5 +3502,9 @@
 #define IDS_CHD_WSL                                  15011
 #define IDS_CHD_WSL_NOTFOUND                         15012
 #define IDS_CHD_BLOCKORDER                           15013
+#define IDS_EXPLORER_PROTECTED_WARNING                15014
+#define IDS_EXPLORER_READABLE_PARENT                  15015
+#define IDS_EXPLORER_OPEN_PARENT                      15016
+#define IDS_EXPLORER_OPEN_PROTECTED                   15017
 
 #endif // __TEXTS_RH2

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Offer a readable parent before opening a protected folder in Explorer. | Explain Windows' permanent access prompt before handing off the protected path. | | GPT-6.2 Sol |
 // | 2026-12-11 | Pass denied active folders directly to File Explorer. | Let Windows handle the folder access decision without a duplicate panel error. | | GPT-6.2 Sol |
 // | 2026-12-03 | Resolve tooltip thumbnail cache entries to their source items. | Keep path loading, visible-item prioritization, and refresh notifications tied to the original panel row. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Default a new panel tab to the implicit group. | Stackable tabs start ungrouped until assigned. | | openai/gpt-6-luna-pro |
@@ -4490,10 +4491,9 @@ BOOL AreNextPathComponents(const char* relPath, const char* nextComp)
 
 #endif // _WIN64
 
-// Pass the folder itself to Explorer when shell item parsing under the panel's token can fail.
-static DWORD OpenDeniedFolderInExplorer(HWND owner, const wchar_t* directory)
+// File Explorer uses Win32 paths and can normalize some extended-length names.
+static DWORD PrepareExplorerFolder(std::wstring& folder)
 {
-    std::wstring folder = SalPathRemoveExtendedPrefixW(directory);
     if (folder.size() < 3 || folder[1] != L':' || folder[2] != L'\\' ||
         !((folder[0] >= L'A' && folder[0] <= L'Z') || (folder[0] >= L'a' && folder[0] <= L'z')))
         return ERROR_NOT_SUPPORTED;
@@ -4509,9 +4509,15 @@ static DWORD OpenDeniedFolderInExplorer(HWND owner, const wchar_t* directory)
         start = end + 1;
     }
 
-    // Explorer takes one path argument. A drive root needs no quotes.
     if (folder.size() > 3 && folder.back() == L'\\')
         folder.pop_back();
+    return ERROR_SUCCESS;
+}
+
+// Pass the folder itself to Explorer when shell item parsing under the panel's token can fail.
+static DWORD OpenFolderInExplorer(HWND owner, const std::wstring& folder)
+{
+    // Explorer takes one path argument. A drive root needs no quotes.
     const auto arguments = folder.size() == 3 ? folder : L"\"" + folder + L"\"";
 
     CWidePathBuffer windows;
@@ -4531,6 +4537,80 @@ static DWORD OpenDeniedFolderInExplorer(HWND owner, const wchar_t* directory)
     execute.lpDirectory = windows.Data();
     execute.nShow = SW_SHOWNORMAL;
     return ShellExecuteExW(&execute) ? ERROR_SUCCESS : GetLastError();
+}
+
+static DWORD ProbeExplorerFolder(const std::wstring& folder)
+{
+    const std::wstring path = SalPathAddExtendedPrefixW(folder.c_str());
+    const HANDLE handle = HANDLES_Q(CreateFileW(path.c_str(), FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES,
+                                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                               nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+    if (handle == INVALID_HANDLE_VALUE)
+        return GetLastError();
+
+    DWORD error = ERROR_SUCCESS;
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (!GetFileInformationByHandle(handle, &info))
+        error = GetLastError();
+    else if (!(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+        error = ERROR_DIRECTORY;
+    HANDLES(CloseHandle(handle));
+    return error;
+}
+
+static std::wstring FindReadableExplorerParent(std::wstring folder)
+{
+    while (folder.size() > 3)
+    {
+        const size_t separator = folder.rfind(L'\\');
+        folder.resize(separator == 2 ? 3 : separator);
+        if (ProbeExplorerFolder(folder) == ERROR_SUCCESS)
+            return folder;
+    }
+    return {};
+}
+
+static DWORD OpenProtectedFolderInExplorer(HWND owner, const wchar_t* directory)
+{
+    std::wstring folder = SalPathRemoveExtendedPrefixW(directory);
+    if (const DWORD error = PrepareExplorerFolder(folder); error != ERROR_SUCCESS)
+        return error;
+
+    if (ProbeExplorerFolder(folder) == ERROR_SUCCESS)
+        return OpenFolderInExplorer(owner, folder);
+
+    const std::wstring parent = FindReadableExplorerParent(folder);
+    const bool hasParent = !parent.empty();
+    std::string message = SalWideToMultiBytePath(folder.c_str(), CP_UTF8) + "\n\n" +
+                          LoadStr(IDS_EXPLORER_PROTECTED_WARNING);
+    if (hasParent)
+    {
+        message += "\n\n";
+        message += LoadStr(IDS_EXPLORER_READABLE_PARENT);
+        message += "\n";
+        message += SalWideToMultiBytePath(parent.c_str(), CP_UTF8);
+    }
+
+    const int openProtectedButton = hasParent ? DIALOG_NO : DIALOG_OK;
+    std::string aliases = std::to_string(openProtectedButton) + "\t" + LoadStr(IDS_EXPLORER_OPEN_PROTECTED);
+    if (hasParent)
+        aliases += "\t" + std::to_string(DIALOG_YES) + "\t" + LoadStr(IDS_EXPLORER_OPEN_PARENT);
+    MSGBOXEX_PARAMS prompt{};
+    prompt.HParent = owner;
+    prompt.Caption = LoadStr(IDS_COLORSCHEME_EXPLORER);
+    prompt.Text = message.c_str();
+    prompt.AliasBtnNames = aliases.c_str();
+    prompt.Flags = (hasParent ? MSGBOXEX_YESNOCANCEL | MSGBOXEX_DEFBUTTON3 : MSGBOXEX_OKCANCEL | MSGBOXEX_DEFBUTTON2) |
+                   MSGBOXEX_ICONEXCLAMATION | MSGBOXEX_SCROLLABLETEXT;
+    const int answer = SalMessageBoxEx(&prompt);
+    if (hasParent && answer == DIALOG_YES)
+    {
+        const DWORD error = ProbeExplorerFolder(parent);
+        return error == ERROR_SUCCESS ? OpenFolderInExplorer(owner, parent) : error;
+    }
+    if (answer == openProtectedButton)
+        return OpenFolderInExplorer(owner, folder);
+    return ERROR_CANCELLED;
 }
 
 void CFilesWindow::OpenActiveFolder()
@@ -4609,7 +4689,7 @@ void CFilesWindow::OpenActiveFolder()
         if (protectedFolder)
         {
             const std::wstring folder = path == GetPath() ? GetPathW() : SalMultiByteToWidePath(path, CP_UTF8);
-            const DWORD error = OpenDeniedFolderInExplorer(HWindow, folder.c_str());
+            const DWORD error = OpenProtectedFolderInExplorer(HWindow, folder.c_str());
             if (error != ERROR_SUCCESS && error != ERROR_CANCELLED)
                 SalMessageBox(HWindow, GetErrorText(error == ERROR_NOT_SUPPORTED && pathError != ERROR_SUCCESS ? pathError : error),
                               LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);

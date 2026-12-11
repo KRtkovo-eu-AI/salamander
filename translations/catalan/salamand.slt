@@ -4588,6 +4588,10 @@ SLGINCOMPLETE,""
 15011,1,"Subsistema de Windows per a &Linux"
 15012,1,"No s'ha trobat el Subsistema de Windows per a Linux."
 15013,1,"&Ordre al menú Canvia la unitat:"
+15014,1,"L’Explorador de fitxers pot demanar que es concedeixi al vostre compte accés permanent a la carpeta protegida i al seu contingut."
+15015,1,"Carpeta superior accessible més propera"
+15016,1,"Obre la carpeta superior"
+15017,1,"Obre la carpeta protegida"
 
 [STRINGTABLE 205]
 15120,1,"Estableix com a espai de treball del projecte"

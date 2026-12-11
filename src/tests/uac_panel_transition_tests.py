@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-11 | Extract the protected Explorer choices for native tests. | Verify folder selection with injected permissions and UI. | | GPT-6.2 Sol |
 # | 2026-12-11 | Check the protected panel's Shift+F3 route. | Forward the folder to the normal Windows Explorer process without a broker launch. | | GPT-6.2 Sol |
 # | 2026-11-15 | Test administrator listing denial text. | Differentiate actual denials, cancellation and broken sessions. | #731 | GPT-6 |
 # | 2026-11-11 | Exercise the protected panel transition controller. | Preserve old sessions on denial while committing only verified new listings. | #731 | GPT-6.1 Terra |
@@ -18,17 +19,20 @@ def main():
     args = parser.parse_args()
     folders = read('src/fileswn1.cpp')
     open_active = block(folders, 'void CFilesWindow::OpenActiveFolder(')
-    open_denied = block(folders, 'static DWORD OpenDeniedFolderInExplorer(')
+    open_explorer = block(folders, 'static DWORD OpenFolderInExplorer(')
+    prepare_explorer = block(folders, 'static DWORD PrepareExplorerFolder(')
     assert 'CheckPath(FALSE)' in open_active
     assert 'pathError == ERROR_ACCESS_DENIED' in open_active
     assert 'ProtectedListing->IsOpen()' in open_active and 'ProtectedListing->Contains(' in open_active
-    assert open_active.index('ERROR_USER_TERMINATED') < open_active.index('OpenDeniedFolderInExplorer(')
-    assert open_active.index('OpenDeniedFolderInExplorer(') < open_active.index('OpenFolderAndFocusItem(')
+    assert open_active.index('ERROR_USER_TERMINATED') < open_active.index('OpenProtectedFolderInExplorer(')
+    assert open_active.index('OpenProtectedFolderInExplorer(') < open_active.index('OpenFolderAndFocusItem(')
     assert 'GetPluginFS()->OpenActiveFolder(' in open_active
-    assert 'GetSystemWindowsDirectoryW(' in open_denied and 'L"explorer.exe"' in open_denied
-    assert 'execute.lpParameters = arguments.c_str();' in open_denied
-    assert 'ShellExecuteExW(&execute)' in open_denied and 'execute.lpVerb' not in open_denied
-    assert "folder[end - 1] <= L' ' || folder[end - 1] == L'.'" in open_denied
+    assert 'GetSystemWindowsDirectoryW(' in open_explorer and 'L"explorer.exe"' in open_explorer
+    assert 'execute.lpParameters = arguments.c_str();' in open_explorer
+    assert 'ShellExecuteExW(&execute)' in open_explorer and 'execute.lpVerb' not in open_explorer
+    probe_explorer = block(folders, 'static DWORD ProbeExplorerFolder(')
+    assert 'FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES' in probe_explorer
+    assert 'FILE_ATTRIBUTE_DIRECTORY' in probe_explorer
     code = read('src/fileswn2.cpp')
     close = block(code, 'void CFilesWindow::CloseCurrentPath(')
     assert 'if (!cancel && !KeepProtectedListing)' in close
@@ -40,6 +44,13 @@ def main():
     commit = scope[scope.index('                KeepProtectedListing = protectedPath'):scope.index('                if (samePath)', scope.index('                KeepProtectedListing = protectedPath'))]
     generated = read('src/tests/uac_panel_transition_tests.cpp.in').replace('@@LISTING@@', listing).replace('@@COMMIT@@', commit)
     generated = generated.replace('@@ERROR_HELPER@@', block(code, 'static void ShowProtectedListingError('))
+    widepath = read('src/common/widepath.cpp')
+    wide_helpers = '\n\n'.join(block(widepath, marker) for marker in (
+        'BOOL SalIsExtendedLengthPathW(', 'std::wstring SalPathRemoveExtendedPrefixW('))
+    generated = generated.replace('@@EXPLORER_WIDE@@', wide_helpers)
+    generated = generated.replace('@@EXPLORER_PREPARE@@', prepare_explorer)
+    generated = generated.replace('@@EXPLORER_PARENT@@', block(folders, 'static std::wstring FindReadableExplorerParent('))
+    generated = generated.replace('@@EXPLORER_CHOICE@@', block(folders, 'static DWORD OpenProtectedFolderInExplorer('))
     if '@@' in generated:
         raise AssertionError('unexpanded fixture')
     env = compiler_environment()
