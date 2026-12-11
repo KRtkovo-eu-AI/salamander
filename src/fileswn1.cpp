@@ -1,6 +1,11 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Keep Explorer from falling back to Documents for unresolved protected paths. | Offer the readable parent when Windows cannot look up the protected target. | | GPT-6.2 Sol |
+// | 2026-12-11 | Simplify the protected Explorer dialog. | Put both choices in wrapping text above short buttons. | | GPT-6.2 Sol |
+// | 2026-12-11 | Offer a readable parent before opening a protected folder in Explorer. | Explain Windows' permanent access prompt before handing off the protected path. | | GPT-6.2 Sol |
+// | 2026-12-11 | Pass denied active folders directly to File Explorer. | Let Windows handle the folder access decision without a duplicate panel error. | | GPT-6.2 Sol |
 // | 2026-12-03 | Resolve tooltip thumbnail cache entries to their source items. | Keep path loading, visible-item prioritization, and refresh notifications tied to the original panel row. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Default a new panel tab to the implicit group. | Stackable tabs start ungrouped until assigned. | | openai/gpt-6-luna-pro |
 // | 2026-12-03 | Initialize incremental plugin-listing refresh state. | A panel starts without an in-place file-system update pending. | | Grok 4.7 |
@@ -4488,11 +4493,171 @@ BOOL AreNextPathComponents(const char* relPath, const char* nextComp)
 
 #endif // _WIN64
 
+// File Explorer uses Win32 paths and can normalize some extended-length names.
+static DWORD PrepareExplorerFolder(std::wstring& folder)
+{
+    if (folder.size() < 3 || folder[1] != L':' || folder[2] != L'\\' ||
+        !((folder[0] >= L'A' && folder[0] <= L'Z') || (folder[0] >= L'a' && folder[0] <= L'z')))
+        return ERROR_NOT_SUPPORTED;
+
+    if (folder.find_first_of(L"\"<>|:*?/", 3) != std::wstring::npos)
+        return ERROR_INVALID_NAME;
+    for (size_t start = 3; start < folder.size();)
+    {
+        const size_t separator = folder.find(L'\\', start);
+        const size_t end = separator == std::wstring::npos ? folder.size() : separator;
+        if (end == start || folder[end - 1] <= L' ' || folder[end - 1] == L'.')
+            return ERROR_INVALID_NAME;
+        start = end + 1;
+    }
+
+    if (folder.size() > 3 && folder.back() == L'\\')
+        folder.pop_back();
+    return ERROR_SUCCESS;
+}
+
+// Pass the folder itself to Explorer when shell item parsing under the panel's token can fail.
+static DWORD OpenFolderInExplorer(HWND owner, const std::wstring& folder)
+{
+    // Explorer takes one path argument. A drive root needs no quotes.
+    const auto arguments = folder.size() == 3 ? folder : L"\"" + folder + L"\"";
+
+    CWidePathBuffer windows;
+    const UINT length = GetSystemWindowsDirectoryW(windows.Data(), windows.Capacity());
+    if (!length)
+        return GetLastError();
+    if (length >= static_cast<UINT>(windows.Capacity()))
+        return ERROR_INSUFFICIENT_BUFFER;
+    std::wstring explorer(windows.Data(), length);
+    SalPathAppendW(explorer, L"explorer.exe");
+
+    SHELLEXECUTEINFOW execute = {sizeof(execute)};
+    execute.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
+    execute.hwnd = owner;
+    execute.lpFile = explorer.c_str();
+    execute.lpParameters = arguments.c_str();
+    execute.lpDirectory = windows.Data();
+    execute.nShow = SW_SHOWNORMAL;
+    return ShellExecuteExW(&execute) ? ERROR_SUCCESS : GetLastError();
+}
+
+static DWORD ProbeExplorerFolder(const std::wstring& folder)
+{
+    const std::wstring path = SalPathAddExtendedPrefixW(folder.c_str());
+    const HANDLE handle = HANDLES_Q(CreateFileW(path.c_str(), FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES,
+                                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                               nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+    if (handle == INVALID_HANDLE_VALUE)
+        return GetLastError();
+
+    DWORD error = ERROR_SUCCESS;
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (!GetFileInformationByHandle(handle, &info))
+        error = GetLastError();
+    else if (!(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+        error = ERROR_DIRECTORY;
+    HANDLES(CloseHandle(handle));
+    return error;
+}
+
+static DWORD ProbeExplorerFolderAttributes(const std::wstring& folder)
+{
+    const std::wstring path = SalPathAddExtendedPrefixW(folder.c_str());
+    const DWORD attributes = GetFileAttributesW(path.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES)
+        return GetLastError();
+    return (attributes & FILE_ATTRIBUTE_DIRECTORY) ? ERROR_SUCCESS : ERROR_DIRECTORY;
+}
+
+static std::wstring FindReadableExplorerParent(std::wstring folder)
+{
+    while (folder.size() > 3)
+    {
+        const size_t separator = folder.rfind(L'\\');
+        folder.resize(separator == 2 ? 3 : separator);
+        if (ProbeExplorerFolder(folder) == ERROR_SUCCESS)
+            return folder;
+    }
+    return {};
+}
+
+static DWORD OpenProtectedFolderInExplorer(HWND owner, const wchar_t* directory)
+{
+    std::wstring folder = SalPathRemoveExtendedPrefixW(directory);
+    if (const DWORD error = PrepareExplorerFolder(folder); error != ERROR_SUCCESS)
+        return error;
+
+    if (ProbeExplorerFolder(folder) == ERROR_SUCCESS)
+        return OpenFolderInExplorer(owner, folder);
+
+    // Explorer can prompt for a known directory with denied listing rights.
+    // If even its attributes cannot be looked up, Explorer can open Documents instead.
+    const bool canOpenProtected = ProbeExplorerFolderAttributes(folder) == ERROR_SUCCESS;
+    const std::wstring parent = FindReadableExplorerParent(folder);
+    const bool hasParent = !parent.empty();
+    std::string message;
+    if (hasParent)
+    {
+        message = LoadStr(IDS_EXPLORER_READABLE_PARENT);
+        message += "\n";
+        message += SalWideToMultiBytePath(parent.c_str(), CP_UTF8);
+        message += "\n\n";
+    }
+    message += LoadStr(canOpenProtected ? IDS_EXPLORER_PROTECTED_WARNING : IDS_EXPLORER_PATH_UNAVAILABLE);
+    message += "\n";
+    message += SalWideToMultiBytePath(folder.c_str(), CP_UTF8);
+
+    const int openProtectedButton = hasParent ? DIALOG_NO : DIALOG_OK;
+    const int openParentButton = canOpenProtected ? DIALOG_YES : DIALOG_OK;
+    std::string aliases;
+    if (canOpenProtected)
+        aliases = std::to_string(openProtectedButton) + "\t" + LoadStr(IDS_EXPLORER_OPEN_PROTECTED);
+    if (hasParent)
+    {
+        if (!aliases.empty())
+            aliases += "\t";
+        aliases += std::to_string(openParentButton) + "\t" + LoadStr(IDS_EXPLORER_OPEN_PARENT);
+    }
+    MSGBOXEX_PARAMS prompt{};
+    prompt.HParent = owner;
+    prompt.Caption = LoadStr(IDS_COLORSCHEME_EXPLORER);
+    prompt.Text = message.c_str();
+    prompt.AliasBtnNames = aliases.c_str();
+    prompt.Flags = MSGBOXEX_ICONEXCLAMATION | MSGBOXEX_NARROWTEXT;
+    if (hasParent && canOpenProtected)
+        prompt.Flags |= MSGBOXEX_YESNOCANCEL | MSGBOXEX_DEFBUTTON3;
+    else if (hasParent || canOpenProtected)
+        prompt.Flags |= MSGBOXEX_OKCANCEL | MSGBOXEX_DEFBUTTON2;
+
+    const int answer = SalMessageBoxEx(&prompt);
+    if (hasParent && answer == openParentButton)
+    {
+        const DWORD error = ProbeExplorerFolder(parent);
+        return error == ERROR_SUCCESS ? OpenFolderInExplorer(owner, parent) : error;
+    }
+    if (canOpenProtected && answer == openProtectedButton)
+    {
+        const DWORD error = ProbeExplorerFolderAttributes(folder);
+        return error == ERROR_SUCCESS ? OpenFolderInExplorer(owner, folder) : error;
+    }
+    return ERROR_CANCELLED;
+}
+
 void CFilesWindow::OpenActiveFolder()
 {
     CALL_STACK_MESSAGE1("CFilesWindow::OpenActiveFolder()");
-    if (Is(ptDisk) && CheckPath(TRUE) != ERROR_USER_TERMINATED)
+    if (Is(ptDisk))
     {
+        const DWORD pathError = CheckPath(FALSE);
+        if (pathError == ERROR_USER_TERMINATED)
+            return;
+        const bool protectedFolder = pathError == ERROR_ACCESS_DENIED ||
+                                     (pathError == ERROR_SUCCESS && ProtectedListing && ProtectedListing->IsOpen() &&
+                                      ProtectedListing->Contains(SalPathRemoveExtendedPrefixW(GetPathW())));
+        if (!protectedFolder && pathError != ERROR_SUCCESS &&
+            CheckPath(TRUE, NULL, pathError) == ERROR_USER_TERMINATED)
+            return;
+
         UserWorkedOnThisPath = TRUE;
         const char* path = GetPath();
 
@@ -4550,6 +4715,16 @@ void CFilesWindow::OpenActiveFolder()
             }
         }
 #endif // _WIN64
+
+        if (protectedFolder)
+        {
+            const std::wstring folder = path == GetPath() ? GetPathW() : SalMultiByteToWidePath(path, CP_UTF8);
+            const DWORD error = OpenProtectedFolderInExplorer(HWindow, folder.c_str());
+            if (error != ERROR_SUCCESS && error != ERROR_CANCELLED)
+                SalMessageBox(HWindow, GetErrorText(error == ERROR_NOT_SUPPORTED && pathError != ERROR_SUCCESS ? pathError : error),
+                              LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
+            return;
+        }
 
         char itemName[MAX_PATH];
         itemName[0] = 0;

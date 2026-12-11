@@ -4589,6 +4589,11 @@ SLGINCOMPLETE,""
 15011,1,"Podsystem Windows dla systemu &Linux"
 15012,1,"Nie znaleziono podsystemu Windows dla systemu Linux."
 15013,1,"&Kolejność w menu Zmień dysk:"
+15014,1,"Eksplorator plików może poprosić o przyznanie Twojemu kontu stałego dostępu do chronionego folderu i jego zawartości."
+15015,1,"Najbliższy dostępny folder nadrzędny"
+15016,1,"Folder nadrzędny"
+15017,1,"Folder chroniony"
+15018,1,"Eksplorator plików nie może bezpośrednio otworzyć tego folderu."
 
 [STRINGTABLE 205]
 15120,1,"Ustaw jako obszar roboczy projektu"

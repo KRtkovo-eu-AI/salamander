@@ -4589,6 +4589,11 @@ SLGINCOMPLETE,""
 15011,1,"Podsistem Windows za &Linux"
 15012,1,"Podsistem Windows za Linux ni bil najden."
 15013,1,"&Vrstni red v meniju pogonov:"
+15014,1,"Raziskovalec lahko zahteva, da vašemu računu trajno omogočite dostop do zaščitene mape in njene vsebine."
+15015,1,"Najbližja dostopna nadrejena mapa"
+15016,1,"Nadrejena mapa"
+15017,1,"Zaščitena mapa"
+15018,1,"Raziskovalec te mape ne more odpreti neposredno."
 
 [STRINGTABLE 205]
 15120,1,"Nastavi kot projektni delovni prostor"

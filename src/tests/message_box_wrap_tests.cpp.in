@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Samandarin Contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Test whole-word wrapping beside long paths. | Keep prose intact when a compact message needs hard breaks in a path. | | GPT-6.2 Sol |
 // Actual production conversion/wrapping; real compatible DC and stock UI font.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -19,19 +21,35 @@ static std::string Utf8(const std::wstring& s){int n=WideCharToMultiByte(CP_UTF8
 int main(){
  HDC dc=CreateCompatibleDC(nullptr);Check(dc!=nullptr,"real GDI DC");if(!dc)return 1;
  HGDIOBJ old=SelectObject(dc,GetStockObject(DEFAULT_GUI_FONT));
- Check(DuplicateStrAndInsertEOLs(nullptr,dc,20)==nullptr&&DuplicateStrAndInsertEOLs("",dc,20)==nullptr,"empty input");
- Check(DuplicateStrAndInsertEOLs("short",dc,10000)==nullptr,"short text unchanged");
+ Check(DuplicateStrAndInsertEOLs(nullptr,dc,20,false)==nullptr&&DuplicateStrAndInsertEOLs("",dc,20,false)==nullptr,"empty input");
+ Check(DuplicateStrAndInsertEOLs("short",dc,10000,false)==nullptr,"short text unchanged");
  const std::vector<std::wstring> cases={std::wstring(6000,L'x'),L"C:\\žluťoučký\\東京\\"+std::wstring(100,L'東')+L".zip",L"emoji-"+std::wstring(80,L'\x6771')+L"\U0001F600\U0001F600-end",L"existing\r\nline-"+std::wstring(160,L'漢')};
  for(const auto& text:cases){
-  std::string input=Utf8(text);char* raw=DuplicateStrAndInsertEOLs(input.c_str(),dc,90);Check(raw!=nullptr,"long input is wrapped");if(!raw)continue;
+  std::string input=Utf8(text);char* raw=DuplicateStrAndInsertEOLs(input.c_str(),dc,90,false);Check(raw!=nullptr,"long input is wrapped");if(!raw)continue;
   Check(MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,raw,-1,nullptr,0)>0,"wrapped output is strictly valid UTF8");
   std::wstring output=MessageBoxTextToWide(raw);Check(StripEOL(output)==StripEOL(text),"all original Unicode scalars retained in order");
   Check(output.find(wchar_t(0xfffd))==std::wstring::npos,"no replacement character introduced");
   if(text.find(L"\r\n")!=std::wstring::npos)Check(output.find(L"\r\n")!=std::wstring::npos,"existing CRLF retained");
   free(raw);
  }
- std::string acp(160,"\xe8"[0]);std::wstring expected=MessageBoxTextToWide(acp.c_str());char* raw=DuplicateStrAndInsertEOLs(acp.c_str(),dc,90);
+ std::string acp(160,"\xe8"[0]);std::wstring expected=MessageBoxTextToWide(acp.c_str());char* raw=DuplicateStrAndInsertEOLs(acp.c_str(),dc,90,false);
  Check(raw!=nullptr&&StripEOL(MessageBoxTextToWide(raw))==expected,"legacy ACP fallback retains decoded text");free(raw);
- raw=DuplicateStrAndInsertEOLs(Utf8(L"東\U0001F600東").c_str(),dc,1);Check(raw!=nullptr&&StripEOL(MessageBoxTextToWide(raw))==L"東\U0001F600東","narrow width never splits surrogate pair");free(raw);
+ raw=DuplicateStrAndInsertEOLs(Utf8(L"東\U0001F600東").c_str(),dc,1,false);Check(raw!=nullptr&&StripEOL(MessageBoxTextToWide(raw))==L"東\U0001F600東","narrow width never splits surrogate pair");free(raw);
+
+ const std::wstring warning = L"Opening this folder may grant your account permanent access.";
+ const std::wstring longPath = L"C:\\" + std::wstring(170, L'x') + L"\u017D-END";
+ const std::wstring prompt = L"Open the parent folder\n" + longPath + L"\n\n" + warning + L"\n" + longPath;
+ raw = DuplicateStrAndInsertEOLs(Utf8(prompt).c_str(), dc, 130, true);
+ Check(raw != nullptr, "compact prompt wraps its long paths");
+ if (raw)
+ {
+     const std::wstring wrapped = MessageBoxTextToWide(raw);
+     Check(wrapped.find(L"\n\n" + warning + L"\n") != std::wstring::npos, "warning is left intact for native word wrapping");
+     Check(StripEOL(wrapped) == StripEOL(prompt), "both paths and all prose characters are retained");
+     RECT rect = {0, 0, 130, 0};
+     DrawTextW(dc, wrapped.c_str(), -1, &rect, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+     Check(rect.right <= 130, "word wrapping fits the compact width after inserting path breaks");
+     free(raw);
+ }
  SelectObject(dc,old);DeleteDC(dc);printf("Message box wrap: %d checks, %d failures.\n",checks,failures);return failures?1:0;
 }
