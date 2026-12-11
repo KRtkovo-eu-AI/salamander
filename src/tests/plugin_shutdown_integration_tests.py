@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-11 | Keep ABI checks aware of the split General interface and install warning. | Verify inherited slot order and require consent before a Tandem Commander plug-in entry point runs. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-10 | Require shutdown to outwait a cancelled plugin-update check. | Closing must not resume that check into a dialog. | | Grok 4.7 |
 # | 2026-12-10 | Compile the newsletter annotation policy test. | The Help item follows the annotation window without opening Salamander. | | Grok 4.7 |
 # | 2026-12-09 | Expect the broker directory copy at the SDK tail. | Protected package replacement stays an appended method. | https://github.com/KRtkovo-eu-AI/salamander/issues/978 | Grok 4.7 |
@@ -55,9 +56,22 @@ def block(text, marker):
 def abi_check():
     def methods(text):
         text = re.sub(r"//[^\n]*|/\*.*?\*/", "", text, flags=re.S)
-        return {m.group(1): [re.sub(r"\s+", " ", x).strip()
-                for x in re.findall(r"virtual\s+.*?=\s*0\s*;", block(text, m.group(0)), re.S)]
-                for m in re.finditer(r"class\s+(\w+Abstract)\s*\{", text)}
+        declarations = {}
+        pattern = r"class\s+(\w+Abstract)\s*(?::\s*public\s+(\w+Abstract))?\s*\{"
+        for match in re.finditer(pattern, text):
+            body = block(text, match.group(0))
+            own = [re.sub(r"\s+", " ", method).strip()
+                   for method in re.findall(r"virtual\s+.*?=\s*0\s*;", body, re.S)]
+            declarations[match.group(1)] = (match.group(2), own)
+
+        def inherited_methods(name, active=()):
+            if name in active:
+                raise AssertionError(f"Cyclic abstract interface inheritance: {name}")
+            base, own = declarations[name]
+            prefix = inherited_methods(base, active + (name,)) if base in declarations else []
+            return prefix + own
+
+        return {name: inherited_methods(name) for name in declarations}
     sdk = read("src/plugins/shared/spl_gen.h")
     current = methods(sdk)
     golden = json.loads(read("src/tests/disk_selection_snapshot_abi.json"))
@@ -72,11 +86,15 @@ def abi_check():
         for name, old in methods(previous).items():
             assert current.get(name, [])[:len(old)] == old, f"Integration SDK prefix changed: {reference}:{name}"
     general = current["CSalamanderGeneralAbstract"]
-    assert "CloseOperationProgress(void* session" in general[-5]
-    assert "OpenOperationProgressEx(const char* title" in general[-4]
-    assert "UpdateOperationProgressStatus(void* session" in general[-3]
-    assert "DeletePathsWithPanelProgress(const wchar_t* const* paths" in general[-2]
-    assert "CopyDirectoryTreeElevated(HWND owner" in general[-1]
+    progress_tail = [
+        "CloseOperationProgress(void* session",
+        "OpenOperationProgressEx(const char* title",
+        "UpdateOperationProgressStatus(void* session",
+        "DeletePathsWithPanelProgress(const wchar_t* const* paths",
+        "CopyDirectoryTreeElevated(HWND owner",
+    ]
+    for expected in progress_tail:
+        assert any(expected in method for method in general), expected
     assert any("CreateDirectoryPath(const wchar_t* path" in method for method in general)
     concrete = block(read("src/plugins.h"), "class CSalamanderGeneral :")
     names = lambda text: re.findall(r"\bWINAPI\s+(\w+)\s*\(", text)
@@ -111,7 +129,11 @@ def abi_check():
     assert "RunExternalOperationProgress" in read("src/worker.cpp")
     abstract_names = [match for method in general for match in names(method)]
     concrete_names = [match for method in concrete_declarations for match in names(method)]
-    assert abstract_names[-len(expected_tail):] == concrete_names[-len(expected_tail):] == expected_tail, "Path methods are not appended in both declarations"
+    def has_contiguous_methods(actual, expected):
+        return any(actual[index:index + len(expected)] == expected
+                   for index in range(len(actual) - len(expected) + 1))
+    assert has_contiguous_methods(abstract_names, expected_tail), "Path methods are not contiguous in the shared General prefix"
+    assert has_contiguous_methods(concrete_names, expected_tail), "Concrete host declarations changed the shared General method order"
     assert all(name in sdk for name in ("SALAMANDER_SERVICE_VIEWER_ENUMERATION", "SALAMANDER_SERVICE_PANEL_ITEM_PATHS", "SALAMANDER_SERVICE_DISK_SELECTION"))
     dispatch = block(read("src/zip.cpp"), "BOOL CSalamanderGeneral::QueryService")
     assert all(name in dispatch for name in ("GetViewerEnumerationService", "GetPanelItemPathsService", "GetDiskSelectionService"))
@@ -119,6 +141,15 @@ def abi_check():
 
 def integration_contract():
     source = read("src/plugins1.cpp")
+    initialize = block(source, "BOOL CPluginData::InitDLL(")
+    detection = initialize.index("IsTandemCommanderPlugin = DetectTandemCommanderPlugin")
+    warning = initialize.index("IDS_TANDEM_PLUGIN_WARNING")
+    entry = initialize.index("resIface = entry(&salamander)")
+    warning_guard = initialize[detection:entry]
+    assert detection < warning < entry
+    assert "Plugins.LoadInfoBase & LOADINFO_INSTALL" in warning_guard
+    assert "MB_YESNO" in warning_guard and "MB_DEFBUTTON2" in warning_guard
+    assert "!= IDYES" in warning_guard
     resume = block(source, "void CPluginData::ResumeNativeProcessExit(")
     assert "Samandarin_ResumeAfterProcessExit" in resume
     unload = block(source, "BOOL CPluginData::Unload(")

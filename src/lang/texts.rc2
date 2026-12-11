@@ -1,4 +1,5 @@
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Explain Tandem Commander plug-in compatibility before install. | Warn that some Tandem Commander SDK functions may not work as expected in Open Samandarin. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-11 | Explain why an item cannot be recycled twice. | Keep recycling and permanent deletion separate. | | GPT-6.2 Sol |
 // | 2026-12-11 | Explain why the protected path is unavailable. | Show the readable parent choice when direct Explorer navigation is unavailable. | | GPT-6.2 Sol |
 // | 2026-12-11 | Shorten the protected Explorer buttons. | Explain the actions and Windows access prompt in the message. | | GPT-6.2 Sol |
@@ -1579,6 +1580,8 @@ STRINGTABLE
  IDS_PLUGINEXTCONFIGINTEGER, "Setting ""%s"" must be a signed integer."
  IDS_PLUGINEXTCONFIGSAVEFAILED, "Unable to save extension settings."
  IDS_PLUGINADDTITLE, "Add Plugin or Extension"
+ IDS_TANDEM_PLUGIN_WARNING_TITLE, "Tandem Commander plug-in compatibility"
+ IDS_TANDEM_PLUGIN_WARNING, "This plug-in is intended for Tandem Commander.\n\nOpen Samandarin provides only partial compatibility. Some Tandem Commander SDK functions may be unavailable or behave differently, and the plug-in may not work correctly.\n\nDo you want to install it anyway?"
  IDS_PLUGINTESTOK, "%s plugin seems to work correctly."
  IDS_PLUGINTESTALLOK, "All plugins seem to work correctly."
  IDS_PLUGINSAVECONFIG, "%s plugin is about to unload.\n\nDo you want to save its configuration?"

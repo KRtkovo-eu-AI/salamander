@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-11 | Confirm Tandem Commander plug-ins before installation. | Warn that some Tandem Commander SDK functions may be incompatible before calling the plug-in entry point. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-11 | Load Tandem Commander plug-ins through the real host entry point. | The SDK-104 heuristic misclassified SDK-107 Open Samandarin plug-ins and returned an invalid General interface. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-28 | Resume Samandarin's updater after an aborted process-close unload. | Restore its worker when another plugin refuses shutdown. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-27 | Refresh menu state through the CPlugins public helper. | CPluginData must not call the protected state-cache implementation directly. | | openrouter/openai/gpt-6-luna-pro |
@@ -2450,6 +2451,17 @@ BOOL CPluginData::InitDLL(HWND parent, BOOL quiet, BOOL waitCursor, BOOL showUns
                 IsTandemCommanderPlugin = DetectTandemCommanderPlugin(DLL, BuiltForVersion);
                 SettingsImport = NULL;
                 BOOL oldVer = BuiltForVersion < PLUGIN_REQVER;
+
+                if (!oldVer && IsTandemCommanderPlugin &&
+                    (Plugins.LoadInfoBase & LOADINFO_INSTALL) != 0 &&
+                    SalMessageBox(parent, LoadStr(IDS_TANDEM_PLUGIN_WARNING),
+                                  LoadStr(IDS_TANDEM_PLUGIN_WARNING_TITLE),
+                                  MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
+                {
+                    // CPlugins::AddPlugin removes this provisional record on FALSE.
+                    // Do not invoke SalamanderPluginEntry until the user accepts.
+                    return FALSE;
+                }
 
                 if (!oldVer)
                 {

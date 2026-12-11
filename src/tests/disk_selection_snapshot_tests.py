@@ -2,6 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Open Salamander Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Compile actual owned selection host service and SDK facade; verify legacy ABI prefixes."""
+# | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-11 | Flatten the split General SDK base in ABI checks. | Preserve the released virtual prefix while the TC adapter uses the shared core interface. | | openrouter/openai/gpt-6-luna-pro |
 import argparse
 import hashlib
 import json
@@ -62,11 +64,22 @@ def block(source, marker, trailing=""):
 def abi_check():
     def classes(text):
         text = re.sub(r"//[^\n]*|/\*.*?\*/", "", text, flags=re.S)
-        result = {}
-        for match in re.finditer(r"class\s+(\w+Abstract)\s*\{", text):
+        declarations = {}
+        pattern = r"class\s+(\w+Abstract)\s*(?::\s*public\s+(\w+Abstract))?\s*\{"
+        for match in re.finditer(pattern, text):
             body = block(text, match.group(0))
-            result[match.group(1)] = [re.sub(r"\s+", " ", x).strip() for x in re.findall(r"virtual\s+.*?=\s*0\s*;", body, re.S)]
-        return result
+            own = [re.sub(r"\s+", " ", method).strip()
+                   for method in re.findall(r"virtual\s+.*?=\s*0\s*;", body, re.S)]
+            declarations[match.group(1)] = (match.group(2), own)
+
+        def inherited_methods(name, active=()):
+            if name in active:
+                raise AssertionError(f"Cyclic abstract interface inheritance: {name}")
+            base, own = declarations[name]
+            prefix = inherited_methods(base, active + (name,)) if base in declarations else []
+            return prefix + own
+
+        return {name: inherited_methods(name) for name in declarations}
     current = classes(read("src/plugins/shared/spl_gen.h"))
     golden = json.loads((ROOT / "src/tests/disk_selection_snapshot_abi.json").read_text(encoding="utf-8"))
     for name, methods in golden["interfaces"].items():
