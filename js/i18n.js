@@ -1,5 +1,9 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Bust the locale cache for the benefits heading. | The heading now asks why Open Samandarin. | | Grok 4.7 |
+| 2026-12-11 | Bust the locale cache after correcting the intro lead. | The lead now says plug-in compatibility and multilanguage localization, not Czech alone. | | Grok 4.7 |
+| 2026-12-11 | Bust the locale cache after rewriting the intro pitch. | The new Altap Salamander wording has to replace catalogs cached earlier today. | | Grok 4.7 |
+| 2026-12-11 | Bust the locale cache after translating the intro. | A cached catalog without the intro strings left every language but English unchanged. | | Grok 4.7 |
 | 2026-12-11 | Bust the locale cache for the block section labels. | Stats and questions are new strings and must not stay on a cached catalog. | | Grok 4.7 |
 | 2026-12-11 | Bust the locale cache again for the longer intro. | The new benefit lines have to replace a catalog cached earlier today. | | Grok 4.7 |
 | 2026-12-11 | Bust the locale cache for the intro page strings. | New intro keys must load instead of a cached catalog. | | Grok 4.7 |
@@ -17,7 +21,7 @@
 */
 (() => {
   const STORAGE_KEY = "samandarin-language";
-  const CACHE_VERSION = "6";
+  const CACHE_VERSION = "10";
   const LOCALES = [
     { code: "en", name: "English", flag: "🇬🇧", htmlLang: "en", dir: "ltr" },
     { code: "ar", name: "العربية", flag: "🇸🇦", htmlLang: "ar", dir: "rtl" },

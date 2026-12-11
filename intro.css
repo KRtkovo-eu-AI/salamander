@@ -1,5 +1,7 @@
 /*
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-11 | Give the new hero sentence room on one line. | The headline now names Altap Salamander, so the title and the lead need a wider measure. | | Grok 4.7 |
+| 2026-12-11 | Paint the language list with the same dark colors as the technical site. | A transparent select opens a light system list on Windows. | | Grok 4.7 |
 | 2026-12-11 | Lay the intro out as Launch UI blocks. | A bento, item row, stats, questions, and a call to action replace the ruled frame. | | Grok 4.7 |
 | 2026-12-11 | Use the site orange and rule off each intro block. | The preview glow is gone, and the sections are separated the way Launch UI separates blocks. | | Grok 4.7 |
 | 2026-12-11 | Match the site name size and keep the preview flat. | A tilted screenshot reads like scrolling titles on a large monitor. | | Grok 4.7 |
@@ -113,13 +115,20 @@ a:hover { color: #fff; }
 }
 
 #language-select {
-  color: var(--fg);
-  background: transparent;
-  border: 1px solid var(--line);
+  color-scheme: dark;
+  color: #eeeeee;
+  background-color: #171717;
+  border: 1px solid #3f3f3f;
   border-radius: 999px;
   padding: 6px 10px;
   font: inherit;
   font-size: .8rem;
+}
+
+#language-select option {
+  color-scheme: dark;
+  color: #eeeeee;
+  background-color: #171717;
 }
 
 .btn {
@@ -189,7 +198,7 @@ a:hover { color: #fff; }
 }
 
 .hero h1 {
-  max-width: 14em;
+  max-width: 18em;
   margin: 0 auto 18px;
   font-size: clamp(2.8rem, 6.4vw, 4.6rem);
   font-weight: 600;
@@ -198,6 +207,8 @@ a:hover { color: #fff; }
 }
 
 .hero h1 span { display: block; }
+
+.hero .lead { max-width: 42rem; }
 
 .lead {
   max-width: 34rem;
