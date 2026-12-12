@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-12 | Regress custom-handler runtime refresh on Configuration OK. | Ensure accepted command, argument, and initial-directory edits replace the copied runtime handler. | https://github.com/KRtkovo-eu-AI/salamander/issues/989 | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-12 | Regress stale plugin indexes in legacy archive associations. | Ensure stable ZIP targets shown in File Associations are reprojected into panel dispatch. | https://github.com/KRtkovo-eu-AI/salamander/issues/987 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-27 | Regress confirmed full-pattern association deletion. | Remove all actions for selected patterns while keeping Set Unassigned as a separate target operation. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-27 | Regress custom-handler Add New layout and Save alignment. | Keep Add New/Delete equal-width on the left while preserving Save's original size and right alignment. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-27 | Regress custom-handler Add draft reset. | Ensure Add clears the selection and all detail fields before returning focus for a new handler. | | openrouter/openai/gpt-6-luna-pro |
@@ -260,11 +262,14 @@ def main() -> None:
     apply_runtime_start = runtime_adapter.index("bool ApplyRuntimeProjection(")
     apply_runtime_end = runtime_adapter.index("void RollbackRuntimeProjection(", apply_runtime_start)
     apply_runtime = runtime_adapter[apply_runtime_start:apply_runtime_end]
-    require("association.AssociationProvenance == Provenance::Conflict" in resolve_runtime and
+    require("IsLegacyPanelArchivePlugin(association)" in resolve_runtime and
+            "IsLegacyPanelArchivePlugin(association)" in apply_runtime and
+            "association.AssociationProvenance == Provenance::Conflict" in resolve_runtime and
             "association.AssociationProvenance == Provenance::Conflict" in apply_runtime and
-            "association.AssociationProvenance == Provenance::Legacy ||" in resolve_runtime and
-            "association.AssociationProvenance == Provenance::Legacy ||" in apply_runtime,
-            "conflict candidates are diagnostic snapshots and cannot roll back active user projections")
+            "!legacyPanelArchivePlugin" in resolve_runtime and
+            "!IsLegacyPanelArchivePlugin(association)" in apply_runtime and
+            "context->Resolver.LastResolution.PluginIndex < 0" in apply_runtime,
+            "legacy plugin archive rows must resolve stable targets while conflicts and copied legacy rows stay passive")
     add_viewer_start = runtime_adapter.index("bool AddViewerRow(")
     add_viewer_end = runtime_adapter.index("void RemoveExactEditorRows(", add_viewer_start)
     add_viewer = runtime_adapter[add_viewer_start:add_viewer_end]
@@ -309,6 +314,18 @@ def main() -> None:
             "if (!silentProbe)" in file_action_archive_navigation and
             "return !silentProbe;" in file_action_archive_navigation,
             "default ZIP open must silently probe before shell fallback without probing unrelated files")
+
+    custom_handler_transfer_start = dialogs5.index(
+        "void CCfgPageCustomHandlers::Transfer(CTransferInfo& ti)")
+    custom_handler_transfer_end = dialogs5.index(
+        "void CCfgPageCustomHandlers::RefreshList()", custom_handler_transfer_start)
+    custom_handler_transfer = dialogs5[custom_handler_transfer_start:custom_handler_transfer_end]
+    replace_handlers = custom_handler_transfer.index(
+        "ReplaceCustomHandlers(kind, Handlers, &error)")
+    refresh_handlers = custom_handler_transfer.index(
+        "EnsureCanonicalAssociationsMaterializedForConfiguration(")
+    require(replace_handlers < refresh_handlers,
+            "accepting a custom handler definition must refresh the canonical runtime projection so F4 uses its latest fields")
 
     delete_start = dialogs5.index("void CCfgPageCustomHandlers::DeleteCurrent()")
     delete_end = dialogs5.index("void CCfgPageCustomHandlers::UpdateButtons()", delete_start)
