@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-12 | Re-resolve legacy archive targets by stable plugin identity. | Keep panel archive dispatch aligned with File Associations when stored runtime plugin indexes are stale. | https://github.com/KRtkovo-eu-AI/salamander/issues/987 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-14 | Mark and isolate user-selected runtime association targets. | Make Viewer, Alternate View, Editor, Pack, and Unpack honor explicit matrix rows across overlapping and grouped masks. |  | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-14 | Commit only the runtime-association domains changed by the projection. | An unrelated archive-index conflict must not roll back a Viewer, Alternate View, or Editor override. |  | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-13 | Keep diagnostic conflict candidates out of runtime projection. | An unavailable unselected default must not roll back unrelated user-selected handlers. |  | openrouter/openai/gpt-6-luna-pro |
@@ -25,6 +26,13 @@ namespace FileAssociations
 
 namespace
 {
+
+bool IsLegacyPanelArchivePlugin(const Association& association)
+{
+    return association.AssociationProvenance == Provenance::Legacy &&
+           association.AssociationCategory == Category::PanelArchive &&
+           association.AssociationTarget.Kind == TargetKind::Plugin;
+}
 
 struct StagedArchiveTarget
 {
@@ -361,11 +369,15 @@ bool ApplyRuntimeProjection(const Association& association, void* opaque)
     if (context == NULL)
         return false;
 
-    // Legacy and Conflict rows describe handlers already copied by
-    // BeginRuntimeProjection. Conflict rows are diagnostic candidates, not
-    // additional targets that should be resolved a second time.
-    if (association.AssociationProvenance == Provenance::Legacy ||
-        association.AssociationProvenance == Provenance::Conflict)
+    // Legacy viewers/editors and built-in archive rows are copied to retain
+    // their runtime metadata. Plugin archive rows carry stable IDs, so rebuild
+    // those mappings instead of trusting serialized plugin indexes.
+    if (association.AssociationProvenance == Provenance::Conflict ||
+        (association.AssociationProvenance == Provenance::Legacy &&
+         !IsLegacyPanelArchivePlugin(association)))
+        return true;
+    if (IsLegacyPanelArchivePlugin(association) &&
+        context->Resolver.LastResolution.PluginIndex < 0)
         return true;
 
     switch (association.AssociationCategory)
@@ -457,14 +469,17 @@ bool CommitRuntimeProjection(void* opaque)
 
 bool ResolvePluginRuntimeAssociation(const Association& association, void* context)
 {
-    if (association.AssociationProvenance == Provenance::Legacy ||
-        association.AssociationProvenance == Provenance::Conflict)
+    const bool legacyPanelArchivePlugin = IsLegacyPanelArchivePlugin(association);
+    if (association.AssociationProvenance == Provenance::Conflict ||
+        (association.AssociationProvenance == Provenance::Legacy &&
+         !legacyPanelArchivePlugin))
         return true;
 
     PluginRuntimeResolverContext* resolver =
         static_cast<PluginRuntimeResolverContext*>(context);
     if (resolver == NULL)
         return false;
+    resolver->LastResolution = PluginRuntimeResolution();
 
     if (association.AssociationTarget.Kind == TargetKind::CustomViewer)
     {
@@ -504,18 +519,17 @@ bool ResolvePluginRuntimeAssociation(const Association& association, void* conte
 
     if (resolver->Plugins == NULL || association.AssociationTarget.Kind != TargetKind::Plugin ||
         association.AssociationTarget.StableId.empty())
-        return false;
+        return legacyPanelArchivePlugin;
 
     const int pluginIndex = resolver->Plugins->FindByStableId(
         association.AssociationTarget.StableId.c_str());
     if (pluginIndex < 0)
-        return false;
+        return legacyPanelArchivePlugin;
 
     CPluginData* plugin = resolver->Plugins->Get(pluginIndex);
     if (plugin == NULL)
-        return false;
+        return legacyPanelArchivePlugin;
 
-    resolver->LastResolution = PluginRuntimeResolution();
     resolver->LastResolution.PluginIndex = pluginIndex;
 
     switch (association.AssociationCategory)
@@ -531,15 +545,24 @@ bool ResolvePluginRuntimeAssociation(const Association& association, void* conte
         if (association.Operation == PanelOperation::ListUnpack)
         {
             if (!plugin->SupportPanelView)
-                return false;
+            {
+                resolver->LastResolution = PluginRuntimeResolution();
+                return legacyPanelArchivePlugin;
+            }
         }
         else if (association.Operation == PanelOperation::DeletePack)
         {
             if (!plugin->SupportPanelEdit)
-                return false;
+            {
+                resolver->LastResolution = PluginRuntimeResolution();
+                return legacyPanelArchivePlugin;
+            }
         }
         else
-            return false;
+        {
+            resolver->LastResolution = PluginRuntimeResolution();
+            return legacyPanelArchivePlugin;
+        }
 
         resolver->LastResolution.RuntimeArchiveIndex = -pluginIndex - 1;
         return true;

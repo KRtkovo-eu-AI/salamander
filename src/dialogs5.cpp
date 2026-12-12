@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-12 | Reproject runtime handlers when Configuration accepts custom handler edits. | Make F4 use the updated command, arguments, and initial directory from a named editor. | https://github.com/KRtkovo-eu-AI/salamander/issues/989 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-10 | Share the DPI-aware icon conversion for native menus. | Reuse transparent menu bitmaps for the drop shield and release failed conversions. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | gpt-6.2-sol |
 // | 2026-12-09 | Alphabetize extensions from the manager sort button. | The button ordered plug-ins only, so extension rows stayed in install order. | https://github.com/KRtkovo-eu-AI/salamander/issues/979 | Grok 4.7 |
 // | 2026-12-08 | Keep extension settings that do not fit the edit field. | A longer stored string must survive OK instead of being replaced by an empty field. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -7047,6 +7048,9 @@ void CCfgPageCustomHandlers::Transfer(CTransferInfo& ti)
         if (!Salamander::FileAssociations::ReplaceCustomHandlers(kind, Handlers, &error))
             SalMessageBox(HWindow, LoadStr(IDS_CUSTOM_HANDLER_INVALID), LoadStr(IDS_ERRORTITLE),
                           MB_OK | MB_ICONEXCLAMATION);
+        else if (!Salamander::FileAssociations::EnsureCanonicalAssociationsMaterializedForConfiguration(
+                     &error))
+            TRACE_E("Unable to refresh File Associations after saving custom handlers: " << error);
     }
 }
 
