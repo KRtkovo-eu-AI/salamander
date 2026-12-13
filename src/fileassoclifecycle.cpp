@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-14 | Project custom handler rows separately when the full projection is blocked. | A named editor edit must update the F4 runtime row even if another association cannot resolve. | https://github.com/KRtkovo-eu-AI/salamander/issues/989 | meta/muse-ember-1.1:free |
 // | 2026-12-13 | Add a lifecycle reprojection entry point for late startup registration. | Rebuild runtime owners from stable association targets after plugin Connect calls have finished rewriting legacy tables. | https://github.com/KRtkovo-eu-AI/salamander/issues/987 | meta/muse-ember-1.1:free |
 // | 2026-11-09 | Save valid association edits when runtime projection is blocked. | Configuration changes must be retained while plug-in handlers are temporarily unavailable. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | GPT-6 (Codex) |
 // | 2026-11-09 | Defer default association import until Configuration opens. | Prevent early startup from persisting an incomplete clean-configuration snapshot before plugin defaults finish loading. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | OpenAI GPT-5.6 Luna Pro |
@@ -61,6 +62,54 @@ void SetError(std::string* error, const char* message)
         *error = message;
 }
 
+// Project only the associations that reference custom viewers/editors.
+// The adapter stages them from the current handler definitions, replacing
+// the copied runtime rows for the same patterns. This keeps F4/F3 launching
+// the edited named handler even when an unrelated association blocks the
+// all-or-nothing full projection and rolls it back.
+BOOL ProjectCustomHandlerAssociations(LifecycleState& state, std::string* error)
+{
+    if (!HasRegisteredOperations())
+    {
+        SetError(error, "runtime association projection adapter is not registered");
+        return FALSE;
+    }
+
+    bool allProjected = true;
+    const std::vector<Association>& associations = state.Model.Associations();
+    for (size_t i = 0; i < associations.size(); ++i)
+    {
+        const Association& association = associations[i];
+        if (association.AssociationProvenance == Provenance::Disabled ||
+            (association.AssociationTarget.Kind != TargetKind::CustomViewer &&
+             association.AssociationTarget.Kind != TargetKind::CustomEditor))
+            continue;
+
+        Association customRow = association;
+        // Stage custom rows as explicit overrides so the adapter replaces
+        // the copied row for the pattern instead of appending behind it.
+        customRow.AssociationProvenance = Provenance::User;
+        customRow.SourceProvenance = Provenance::User;
+
+        // Project one row at a time so a single dangling custom target
+        // cannot block the remaining named handlers from refreshing.
+        std::vector<Association> singleRow;
+        singleRow.push_back(customRow);
+        CFileAssociationModel customModel;
+        std::string modelError;
+        RuntimeProjectionReport report;
+        if (!customModel.ReplaceAssociations(singleRow, &modelError) ||
+            !ProjectRuntimeAssociations(customModel, RegisteredOperations(), &report, &modelError))
+        {
+            TRACE_E("Unable to refresh custom handler association for "
+                    << association.Pattern.c_str() << ": " << modelError);
+            SetError(error, modelError.c_str());
+            allProjected = false;
+        }
+    }
+    return allProjected ? TRUE : FALSE;
+}
+
 void MarkProjectionBlocked(size_t associationCount, const char* message,
                            std::string* error)
 {
@@ -94,6 +143,13 @@ BOOL ProjectLoadedState(LifecycleState& state, std::string* error)
     {
         state.ProjectionBlocked = true;
         state.ProjectionSucceeded = false;
+        // The full projection rolled back, so no runtime row changed. Still
+        // refresh the custom viewer/editor rows on their own: they are the
+        // F3/F4 surface for named handlers, and one unrelated unresolved
+        // association must not keep an edited handler launching its old
+        // command. The blocked flags above continue to record the failure.
+        std::string customError;
+        ProjectCustomHandlerAssociations(state, &customError);
         return TRUE;
     }
 
@@ -222,6 +278,17 @@ BOOL ReprojectCanonicalAssociationsForLifecycle(std::string* error)
     if (!state.Loaded || !state.Materialized)
         return TRUE;
     return ProjectLoadedState(state, error);
+}
+
+BOOL RefreshCustomHandlerAssociationsForLifecycle(std::string* error)
+{
+    if (error != NULL)
+        error->clear();
+
+    LifecycleState& state = State();
+    if (!state.Loaded || !state.Materialized)
+        return TRUE;
+    return ProjectCustomHandlerAssociations(state, error);
 }
 
 BOOL ReplaceCanonicalAssociationsForConfiguration(const CFileAssociationModel& model,

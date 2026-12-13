@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-14 | Regress unsaved custom handler drafts and blocked-projection editor refresh. | Ensure OK applies field edits, renames keep the handler identity, and F4 rows refresh even when the full projection is blocked. | https://github.com/KRtkovo-eu-AI/salamander/issues/989 | meta/muse-ember-1.1:free |
 # | 2026-12-13 | Regress stale archive-owner repair across migration, projection, and startup registration. | Ensure ZIP ownership survives plugin-list rebuilds instead of reverting to the copied legacy index owner. | https://github.com/KRtkovo-eu-AI/salamander/issues/987 | meta/muse-ember-1.1:free |
 # | 2026-12-12 | Regress custom-handler runtime refresh on Configuration OK. | Ensure accepted command, argument, and initial-directory edits replace the copied runtime handler. | https://github.com/KRtkovo-eu-AI/salamander/issues/989 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-12-12 | Regress stale plugin indexes in legacy archive associations. | Ensure stable ZIP targets shown in File Associations are reprojected into panel dispatch. | https://github.com/KRtkovo-eu-AI/salamander/issues/987 | openrouter/openai/gpt-6-luna-pro |
@@ -341,6 +342,22 @@ def main() -> None:
         "EnsureCanonicalAssociationsMaterializedForConfiguration(")
     require(replace_handlers < refresh_handlers,
             "accepting a custom handler definition must refresh the canonical runtime projection so F4 uses its latest fields")
+    require(custom_handler_transfer.index("SaveDraftIfModified();") < replace_handlers,
+            "Configuration OK must apply unsaved custom handler field edits before replacing the saved handler definitions")
+    save_current_start = dialogs5.index("BOOL CCfgPageCustomHandlers::SaveCurrent()")
+    save_current_end = dialogs5.index("bool CCfgPageCustomHandlers::DraftDiffersFromSelectedHandler()",
+                                      save_current_start)
+    save_current = dialogs5[save_current_start:save_current_end]
+    require("existingRow = SelectedRow;" in save_current and
+            "_stricmp(Handlers[SelectedRow].Name.c_str(), name.data())" not in save_current and
+            save_current.index("ReplaceCustomHandlers(kind, replacement, &error)") <
+            save_current.index("RefreshCustomHandlerAssociationsForLifecycle(NULL);"),
+            "saving an edited handler must keep the selected row identity across renames and refresh its runtime rows immediately")
+    require("ProjectCustomHandlerAssociations" in lifecycle_implementation and
+            "RefreshCustomHandlerAssociationsForLifecycle" in lifecycle_header and
+            lifecycle_implementation.index("ProjectCustomHandlerAssociations(state, &customError);") >
+            lifecycle_implementation.index("state.ProjectionBlocked = true;"),
+            "a blocked full projection must still refresh custom viewer/editor rows so named handler edits reach F3/F4")
 
     delete_start = dialogs5.index("void CCfgPageCustomHandlers::DeleteCurrent()")
     delete_end = dialogs5.index("void CCfgPageCustomHandlers::UpdateButtons()", delete_start)

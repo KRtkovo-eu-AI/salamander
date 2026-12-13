@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-14 | Track custom handler drafts against the selected row. | Let Configuration OK apply field edits that were not confirmed with the page Save button. | https://github.com/KRtkovo-eu-AI/salamander/issues/989 | meta/muse-ember-1.1:free |
 // | 2026-12-05 | Store the custom panel tab-button height. | Let users choose tab-strip height in DPI-independent units. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-03 | Store the panel tooltip thumbnail preference. | Let tooltips preview supported files using the configured thumbnail size. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-02 | Remember where WSL sits while its order row is hidden. | Unchecking the option removes the row without forgetting its place. | https://github.com/KRtkovo-eu-AI/salamander/issues/881 | Grok 4.7 |
@@ -1266,7 +1267,9 @@ protected:
     void BeginNew();
     void DeleteCurrent();
     void UpdateButtons();
-    void SaveCurrent();
+    BOOL SaveCurrent();
+    bool DraftDiffersFromSelectedHandler();
+    void SaveDraftIfModified();
 
     BOOL Viewers;
     int SelectedRow;
