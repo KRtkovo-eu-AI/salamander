@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-13 | Match stable plugin identities by DLL name as a fallback. | Associations persisted when a plugin identity was its DLL path must still resolve after the plugin gains or loses a registry key name. | https://github.com/KRtkovo-eu-AI/salamander/issues/987 | meta/muse-ember-1.1:free |
 // | 2026-12-09 | Keep one registration for each Salamatrix runtime. | A stray copy outside plugins\extension-runtimes must not be loaded beside the canonical module. | | Grok 4.7 |
 // | 2026-12-06 | Move missing-runtime notices out of plugin loading. | The notice could hold open an updater dialog before the application window was visible. | https://github.com/KRtkovo-eu-AI/salamander/issues/943 | GPT-6 |
 // | 2026-12-02 | Share the Last Command label with another menu. | Extensions mirrors the Plugins item, including its shortcut. | | Grok 4.7 |
@@ -2245,16 +2246,46 @@ int CPlugins::FindByStableId(const char* stableId) const
 
     CPlugins* mutableThis = const_cast<CPlugins*>(this);
     HANDLES(EnterCriticalSection(&mutableThis->DataCS));
-    for (int i = 0; i < mutableThis->Data.Count; ++i)
+    int found = -1;
+    // A plugin's stable identity is its registry key name when it has one
+    // and its DLL path otherwise. The preferred form can change between
+    // versions (for example when load/save support or registration state
+    // changes), so fall back to DLL-name matching, including a path-tail
+    // match for identities captured as absolute paths.
+    for (int pass = 0; pass < 3 && found < 0; ++pass)
     {
-        if (_stricmp(mutableThis->Data[i]->GetStableId(), stableId) == 0)
+        for (int i = 0; i < mutableThis->Data.Count; ++i)
         {
-            HANDLES(LeaveCriticalSection(&mutableThis->DataCS));
-            return i;
+            CPluginData* plugin = mutableThis->Data[i];
+            const char* candidate = pass == 0 ? plugin->GetStableId() : plugin->DLLName;
+            if (candidate == NULL || candidate[0] == 0)
+                continue;
+            if (pass < 2)
+            {
+                if (_stricmp(candidate, stableId) == 0)
+                    found = i;
+            }
+            else
+            {
+                const size_t candidateLength = strlen(candidate);
+                const size_t stableLength = strlen(stableId);
+                if (candidateLength > stableLength &&
+                    _stricmp(candidate + candidateLength - stableLength, stableId) == 0 &&
+                    (candidate[candidateLength - stableLength - 1] == '\\' ||
+                     candidate[candidateLength - stableLength - 1] == '/'))
+                    found = i;
+                else if (stableLength > candidateLength &&
+                         _stricmp(stableId + stableLength - candidateLength, candidate) == 0 &&
+                         (stableId[stableLength - candidateLength - 1] == '\\' ||
+                          stableId[stableLength - candidateLength - 1] == '/'))
+                    found = i;
+            }
+            if (found >= 0)
+                break;
         }
     }
     HANDLES(LeaveCriticalSection(&mutableThis->DataCS));
-    return -1;
+    return found;
 }
 
 CPluginData*

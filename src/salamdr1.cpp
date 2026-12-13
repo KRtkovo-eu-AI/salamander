@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-13 | Reproject File Associations after late startup plugin registration. | Connect calls can rewrite archive owners after LoadConfig, so rebuild runtime associations from stable targets before the configuration is saved again. | https://github.com/KRtkovo-eu-AI/salamander/issues/987 | meta/muse-ember-1.1:free |
 // | 2026-12-11 | Run accepted Tandem Commander interface-111 requests in the idle loop. | Serialize file actions on the main thread without changing panel state. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-08 | Drop a legacy operation-journal.log with the configuration. | Recovery metadata now lives in Salamatrix storage for the active profile. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-07 | Keep Welcome target selection in the startup profile flow. | Load the selected named profile even when Welcome appears during legacy migration. | https://github.com/KRtkovo-eu-AI/salamander/pull/939 | openrouter/openai/gpt-6-luna-pro |
@@ -37,6 +38,7 @@
 #include "menu.h"
 #include "cfgdlg.h"
 #include "plugins.h"
+#include "fileassoclifecycle.h"
 #include "fileswnd.h"
 #include "mainwnd.h"
 #include "opjournal.h"
@@ -6390,6 +6392,13 @@ PROFILE_SELECTION:
                         // zavedeno s verzi kofigurace 45 -- dame vsem pluginum moznost se prihlasit
                         if (Configuration.ConfigVersion < 45) // zavedeni password manageru
                             Plugins.LoadAll(MainWindow->HWindow);
+
+                        // Late plugin registration can remove, add, and load plugins whose
+                        // Connect calls rewrite legacy archive/viewer owners using session
+                        // indexes. Rebuild the canonical runtime projection now that the
+                        // plugin list and those indexes are final, before SaveConfig below
+                        // can persist a rebuilt list beside stale owner indexes.
+                        Salamander::FileAssociations::ReprojectCanonicalAssociationsForLifecycle(NULL);
 
                         // save uz pujde do nejnovejsiho klice
                         if (autoImportConfig)

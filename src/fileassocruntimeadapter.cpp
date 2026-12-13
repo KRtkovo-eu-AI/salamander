@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-13 | Reproject Legacy, Default, and Conflict archive plugin rows and tolerate non-user staging failures. | A stale or conflicted ZIP row must be rebuilt from its stable target without one unrelated row rolling the whole runtime projection back to copied stale indexes. | https://github.com/KRtkovo-eu-AI/salamander/issues/987 | meta/muse-ember-1.1:free |
 // | 2026-12-12 | Re-resolve legacy archive targets by stable plugin identity. | Keep panel archive dispatch aligned with File Associations when stored runtime plugin indexes are stale. | https://github.com/KRtkovo-eu-AI/salamander/issues/987 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-14 | Mark and isolate user-selected runtime association targets. | Make Viewer, Alternate View, Editor, Pack, and Unpack honor explicit matrix rows across overlapping and grouped masks. |  | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-14 | Commit only the runtime-association domains changed by the projection. | An unrelated archive-index conflict must not roll back a Viewer, Alternate View, or Editor override. |  | openrouter/openai/gpt-6-luna-pro |
@@ -27,11 +28,42 @@ namespace FileAssociations
 namespace
 {
 
-bool IsLegacyPanelArchivePlugin(const Association& association)
+// Legacy, Default, and Conflict panel-archive plugin rows carry a stable
+// plugin identity but the copied legacy packer table may still use a stale
+// session index for the extension. Rebuild those mappings from the stable
+// target instead of trusting the copied row. User rows are stricter: they
+// must resolve and stage or the projection reports the failure.
+bool IsReprojectedPanelArchivePlugin(const Association& association)
 {
-    return association.AssociationProvenance == Provenance::Legacy &&
-           association.AssociationCategory == Category::PanelArchive &&
-           association.AssociationTarget.Kind == TargetKind::Plugin;
+    return association.AssociationCategory == Category::PanelArchive &&
+           association.AssociationTarget.Kind == TargetKind::Plugin &&
+           association.AssociationProvenance != Provenance::User &&
+           association.AssociationProvenance != Provenance::Disabled;
+}
+
+bool PluginDeclaresArchiveExtension(const CPluginData* plugin, const std::string& extension)
+{
+    if (plugin == NULL || plugin->Extensions == NULL || extension.empty())
+        return false;
+
+    const char* begin = plugin->Extensions;
+    while (begin != NULL && *begin != 0)
+    {
+        const char* end = strchr(begin, ';');
+        size_t length = end != NULL ? static_cast<size_t>(end - begin) : strlen(begin);
+        size_t left = 0;
+        while (left < length && (begin[left] == ' ' || begin[left] == '\t'))
+            ++left;
+        while (length > left && (begin[length - 1] == ' ' || begin[length - 1] == '\t'))
+            --length;
+        if (length - left == extension.size() &&
+            _strnicmp(begin + left, extension.c_str(), length - left) == 0)
+            return true;
+        if (end == NULL)
+            break;
+        begin = end + 1;
+    }
+    return false;
 }
 
 struct StagedArchiveTarget
@@ -39,6 +71,7 @@ struct StagedArchiveTarget
     std::string Extension;
     PanelOperation Operation;
     int ArchiveIndex;
+    Provenance AssociationProvenance;
 };
 
 struct RuntimeAdapterContext
@@ -328,6 +361,7 @@ bool StageArchiveAssociation(const Association& association, RuntimeAdapterConte
         target.Extension = extension;
         target.Operation = association.Operation;
         target.ArchiveIndex = archiveIndex;
+        target.AssociationProvenance = association.AssociationProvenance;
         context->StagedArchiveTargets.push_back(target);
     }
     return staged;
@@ -370,14 +404,17 @@ bool ApplyRuntimeProjection(const Association& association, void* opaque)
         return false;
 
     // Legacy viewers/editors and built-in archive rows are copied to retain
-    // their runtime metadata. Plugin archive rows carry stable IDs, so rebuild
-    // those mappings instead of trusting serialized plugin indexes.
-    if (association.AssociationProvenance == Provenance::Conflict ||
-        (association.AssociationProvenance == Provenance::Legacy &&
-         !IsLegacyPanelArchivePlugin(association)))
+    // their runtime metadata. Non-user plugin archive rows (Legacy, Default,
+    // and Conflict) carry stable IDs, so rebuild those mappings instead of
+    // trusting serialized plugin indexes. A conflicted row only reaches the
+    // switch when Resolve kept it as the declaring candidate.
+    const bool reprojectedArchive = IsReprojectedPanelArchivePlugin(association);
+    if ((association.AssociationProvenance == Provenance::Conflict ||
+         association.AssociationProvenance == Provenance::Legacy ||
+         association.AssociationProvenance == Provenance::Default) &&
+        !reprojectedArchive)
         return true;
-    if (IsLegacyPanelArchivePlugin(association) &&
-        context->Resolver.LastResolution.PluginIndex < 0)
+    if (reprojectedArchive && context->Resolver.LastResolution.PluginIndex < 0)
         return true;
 
     switch (association.AssociationCategory)
@@ -393,7 +430,18 @@ bool ApplyRuntimeProjection(const Association& association, void* opaque)
         return StageViewerAssociation(association, &context->StagedAlternateViewers,
                                        context->Resolver.LastResolution.RuntimeViewerType);
     case Category::PanelArchive:
-        return StageArchiveAssociation(association, context);
+    {
+        const bool staged = StageArchiveAssociation(association, context);
+        if (staged || association.AssociationProvenance == Provenance::User)
+            return staged;
+        // A non-user archive pattern that cannot be isolated into a
+        // single-extension row keeps the copied legacy mapping. Failing the
+        // whole projection here would roll back every other domain and
+        // preserve stale copied indexes for every archive extension.
+        TRACE_E("Unable to stage archive association for " << association.Pattern.c_str()
+                  << "; keeping the copied legacy mapping.");
+        return true;
+    }
     case Category::Edit:
         if (association.AssociationTarget.Kind == TargetKind::CustomEditor)
             return StageCustomEditorAssociation(association, &context->StagedEditors);
@@ -437,23 +485,37 @@ bool CommitRuntimeProjection(void* opaque)
         for (size_t i = 0; i < context->StagedArchiveTargets.size(); ++i)
         {
             const StagedArchiveTarget& target = context->StagedArchiveTargets[i];
-            const std::string probeName = "association-override." + target.Extension;
+            // Legacy digit-wildcard extensions (for example "a##") only match
+            // real names through PackIsArchive's '#' digit rule, so expand
+            // wildcards in the synthetic probe name before looking it up.
+            std::string probeExtension = target.Extension;
+            for (size_t p = 0; p < probeExtension.size(); ++p)
+            {
+                if (probeExtension[p] == '#' || probeExtension[p] == '?')
+                    probeExtension[p] = '0';
+                else if (probeExtension[p] == '*')
+                    probeExtension[p] = 'a';
+            }
+            const std::string probeName = "association-override." + probeExtension;
             const int format = context->StagedPacker.PackIsArchive(probeName.c_str()) - 1;
-            if (format < 0)
-                return false;
-            if (target.Operation == PanelOperation::ListUnpack)
+            bool verified = format >= 0;
+            if (verified && target.Operation == PanelOperation::ListUnpack)
+                verified = context->StagedPacker.GetUnpackerIndex(format) == target.ArchiveIndex;
+            else if (verified && target.Operation == PanelOperation::DeletePack)
+                verified = context->StagedPacker.GetUsePacker(format) &&
+                           context->StagedPacker.GetPackerIndex(format) == target.ArchiveIndex;
+            else if (verified)
+                verified = false;
+            if (!verified)
             {
-                if (context->StagedPacker.GetUnpackerIndex(format) != target.ArchiveIndex)
+                if (target.AssociationProvenance == Provenance::User)
                     return false;
+                // Non-user targets keep their staged mapping even when the
+                // synthetic probe cannot verify it; rejecting the commit
+                // would roll back every verified target with it.
+                TRACE_E("Unable to verify staged archive association for "
+                        << target.Extension.c_str() << "; keeping the staged mapping.");
             }
-            else if (target.Operation == PanelOperation::DeletePack)
-            {
-                if (!context->StagedPacker.GetUsePacker(format) ||
-                    context->StagedPacker.GetPackerIndex(format) != target.ArchiveIndex)
-                    return false;
-            }
-            else
-                return false;
         }
     }
 
@@ -469,10 +531,11 @@ bool CommitRuntimeProjection(void* opaque)
 
 bool ResolvePluginRuntimeAssociation(const Association& association, void* context)
 {
-    const bool legacyPanelArchivePlugin = IsLegacyPanelArchivePlugin(association);
-    if (association.AssociationProvenance == Provenance::Conflict ||
-        (association.AssociationProvenance == Provenance::Legacy &&
-         !legacyPanelArchivePlugin))
+    const bool reprojectedArchive = IsReprojectedPanelArchivePlugin(association);
+    if ((association.AssociationProvenance == Provenance::Conflict ||
+         association.AssociationProvenance == Provenance::Legacy ||
+         association.AssociationProvenance == Provenance::Default) &&
+        !reprojectedArchive)
         return true;
 
     PluginRuntimeResolverContext* resolver =
@@ -519,16 +582,16 @@ bool ResolvePluginRuntimeAssociation(const Association& association, void* conte
 
     if (resolver->Plugins == NULL || association.AssociationTarget.Kind != TargetKind::Plugin ||
         association.AssociationTarget.StableId.empty())
-        return legacyPanelArchivePlugin;
+        return reprojectedArchive;
 
     const int pluginIndex = resolver->Plugins->FindByStableId(
         association.AssociationTarget.StableId.c_str());
     if (pluginIndex < 0)
-        return legacyPanelArchivePlugin;
+        return reprojectedArchive;
 
     CPluginData* plugin = resolver->Plugins->Get(pluginIndex);
     if (plugin == NULL)
-        return legacyPanelArchivePlugin;
+        return reprojectedArchive;
 
     resolver->LastResolution.PluginIndex = pluginIndex;
 
@@ -547,7 +610,7 @@ bool ResolvePluginRuntimeAssociation(const Association& association, void* conte
             if (!plugin->SupportPanelView)
             {
                 resolver->LastResolution = PluginRuntimeResolution();
-                return legacyPanelArchivePlugin;
+                return reprojectedArchive;
             }
         }
         else if (association.Operation == PanelOperation::DeletePack)
@@ -555,13 +618,28 @@ bool ResolvePluginRuntimeAssociation(const Association& association, void* conte
             if (!plugin->SupportPanelEdit)
             {
                 resolver->LastResolution = PluginRuntimeResolution();
-                return legacyPanelArchivePlugin;
+                return reprojectedArchive;
             }
         }
         else
         {
             resolver->LastResolution = PluginRuntimeResolution();
-            return legacyPanelArchivePlugin;
+            return reprojectedArchive;
+        }
+
+        if (association.AssociationProvenance == Provenance::Conflict)
+        {
+            // Competing candidates for one extension can both survive a
+            // plugin-index rebuild. Only the candidate that declares the
+            // extension may rebuild the mapping; the other rows stay
+            // passive so the copied legacy row they shadow is not lost.
+            std::string extension;
+            if (!GetArchiveExtension(association.Pattern, &extension) ||
+                !PluginDeclaresArchiveExtension(plugin, extension))
+            {
+                resolver->LastResolution = PluginRuntimeResolution();
+                return true;
+            }
         }
 
         resolver->LastResolution.RuntimeArchiveIndex = -pluginIndex - 1;

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-13 | Add a lifecycle reprojection entry point for late startup registration. | Rebuild runtime owners from stable association targets after plugin Connect calls have finished rewriting legacy tables. | https://github.com/KRtkovo-eu-AI/salamander/issues/987 | meta/muse-ember-1.1:free |
 // | 2026-11-09 | Save valid association edits when runtime projection is blocked. | Configuration changes must be retained while plug-in handlers are temporarily unavailable. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | GPT-6 (Codex) |
 // | 2026-11-09 | Defer default association import until Configuration opens. | Prevent early startup from persisting an incomplete clean-configuration snapshot before plugin defaults finish loading. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | OpenAI GPT-5.6 Luna Pro |
 // | 2026-11-09 | Materialize migrated associations without restarting. | Let the configuration page display clean/default and migrated rows immediately after lifecycle load. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | OpenAI GPT-5.6 Luna Pro |
@@ -209,6 +210,17 @@ BOOL EnsureCanonicalAssociationsMaterializedForConfiguration(std::string* error)
     if (!MaterializeLegacyDefaults(state, error))
         return FALSE;
     state.Materialized = true;
+    return ProjectLoadedState(state, error);
+}
+
+BOOL ReprojectCanonicalAssociationsForLifecycle(std::string* error)
+{
+    if (error != NULL)
+        error->clear();
+
+    LifecycleState& state = State();
+    if (!state.Loaded || !state.Materialized)
+        return TRUE;
     return ProjectLoadedState(state, error);
 }
 
