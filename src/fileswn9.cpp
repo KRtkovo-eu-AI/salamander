@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-13 | Clear inherited project settings when tab group membership changes. | A tab outside its original group should regain ordinary root navigation. | https://github.com/KRtkovo-eu-AI/salamander/issues/999 | GPT-6 (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-11 | Use non-throwing allocation for native clipboard paste. | Preserve cleanup of clipboard data when allocation fails. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 // | 2026-12-10 | Defer consuming native cut data until a disk move starts. | Bind the queued move to the clipboard read by paste. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
@@ -159,11 +160,23 @@ void CFilesWindow::ClearCustomTabPrefix()
     CustomTabPrefixValid = false;
 }
 
-void CFilesWindow::SetProjectWorkspace(const wchar_t* root, bool restrictNavigation)
+void CFilesWindow::SetTabGroupId(const GUID& id)
+{
+    if (ProjectWorkspaceInheritedFromGroup && !IsEqualGUID(TabGroupId, id))
+    {
+        ProjectWorkspaceRoot.clear();
+        ProjectWorkspaceRestricted = false;
+        ProjectWorkspaceInheritedFromGroup = false;
+    }
+    TabGroupId = id;
+}
+
+void CFilesWindow::SetProjectWorkspace(const wchar_t* root, bool restrictNavigation, bool inheritedFromGroup)
 {
     CALL_STACK_MESSAGE_NONE
     std::wstring normalizedRoot;
-    if (root == NULL || !Salamander::ProjectWorkspacePaths::Normalize(root, normalizedRoot))
+    if (root == NULL || (inheritedFromGroup && IsEqualGUID(TabGroupId, GUID{})) ||
+        !Salamander::ProjectWorkspacePaths::Normalize(root, normalizedRoot))
     {
         ProjectWorkspaceRoot.clear();
         ProjectWorkspaceRestricted = false;
@@ -173,6 +186,7 @@ void CFilesWindow::SetProjectWorkspace(const wchar_t* root, bool restrictNavigat
         ProjectWorkspaceRoot.swap(normalizedRoot);
         ProjectWorkspaceRestricted = restrictNavigation;
     }
+    ProjectWorkspaceInheritedFromGroup = inheritedFromGroup && HasProjectWorkspace();
 
     if (MainWindow != NULL)
         MainWindow->UpdatePanelTabTitle(this);
@@ -210,10 +224,7 @@ bool CFilesWindow::SetProjectWorkspaceFromCurrentPath()
 void CFilesWindow::ClearProjectWorkspace()
 {
     CALL_STACK_MESSAGE_NONE
-    ProjectWorkspaceRoot.clear();
-    ProjectWorkspaceRestricted = false;
-    if (MainWindow != NULL)
-        MainWindow->UpdatePanelTabTitle(this);
+    SetProjectWorkspace(NULL, false);
 }
 
 void CFilesWindow::SetProjectWorkspaceRestricted(bool restricted)

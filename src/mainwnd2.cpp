@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-13 | Persist whether a workspace was inherited from the tab's group. | The inherited workspace must still expire on a membership change after a restart. | https://github.com/KRtkovo-eu-AI/salamander/issues/999 | GPT-6 (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-10 | Keep a dismissed storage consent from looking like a write error. | Cancelling the bootstrap elevation must not add a second failure dialog. | | Grok 4.7 |
 // | 2026-12-10 | Write the Welcome configuration file through one protected replacement. | A direct dump into Program Files reported a write error and never asked for consent. | | Grok 4.7 |
@@ -1387,6 +1388,7 @@ const char* PANEL_TABLOCKED_REG = "Tab Locked";
 const char* PANEL_PROJECTROOT_REG = "Project Workspace Root";
 const char* PANEL_PROJECTROOTBINARY_REG = "Project Workspace Root UTF-16 Binary";
 const char* PANEL_PROJECTRESTRICTED_REG = "Project Workspace Restricted";
+const char* PANEL_PROJECTINHERITED_REG = "Project Workspace Inherited From Group";
 const char* PANEL_HISTORYTABID_REG = "History Tab ID";
 const char* PANEL_TABGROUPID_REG = "Tab Group Id";
 const char* PANEL_TABGROUPS_REG = "Tab Groups";
@@ -2923,7 +2925,7 @@ static void SaveWideTabSetting(HKEY key, const char* name, const char* legacyNam
     DeleteValue(key, legacyName);
 }
 
-static void SaveProjectWorkspaceSettings(HKEY key, const std::wstring& root, bool restricted)
+static void SaveProjectWorkspaceSettings(HKEY key, const std::wstring& root, bool restricted, bool inheritedFromGroup)
 {
     SaveWideTabSetting(key, PANEL_PROJECTROOTBINARY_REG, PANEL_PROJECTROOT_REG, root);
     if (root.empty())
@@ -2933,9 +2935,17 @@ static void SaveProjectWorkspaceSettings(HKEY key, const std::wstring& root, boo
         const DWORD value = restricted ? 1 : 0;
         SetValue(key, PANEL_PROJECTRESTRICTED_REG, REG_DWORD, &value, sizeof(value));
     }
+
+    if (!root.empty() && inheritedFromGroup)
+    {
+        const DWORD inherited = 1;
+        SetValue(key, PANEL_PROJECTINHERITED_REG, REG_DWORD, &inherited, sizeof(inherited));
+    }
+    else
+        DeleteValue(key, PANEL_PROJECTINHERITED_REG);
 }
 
-static bool LoadProjectWorkspaceSettings(HKEY key, std::wstring& root, bool& restricted)
+static bool LoadProjectWorkspaceSettings(HKEY key, std::wstring& root, bool& restricted, bool& inheritedFromGroup)
 {
     if (!LoadWideTabSetting(key, PANEL_PROJECTROOTBINARY_REG, REG_BINARY, root) &&
         !LoadWideTabSetting(key, PANEL_PROJECTROOT_REG, REG_SZ, root))
@@ -2945,6 +2955,8 @@ static bool LoadProjectWorkspaceSettings(HKEY key, std::wstring& root, bool& res
 
     DWORD value = 0;
     restricted = !GetValue(key, PANEL_PROJECTRESTRICTED_REG, REG_DWORD, &value, sizeof(value)) || value != 0;
+    // Older configurations do not record how the workspace was set.
+    inheritedFromGroup = GetValue(key, PANEL_PROJECTINHERITED_REG, REG_DWORD, &value, sizeof(value)) && value == 1;
     return true;
 }
 
@@ -3022,7 +3034,8 @@ static void SavePanelSettingsToKey(CFilesWindow* panel, HKEY key, BOOL useGenera
         DeleteValue(key, PANEL_TABPREFIXBINARY_REG);
     }
 
-    SaveProjectWorkspaceSettings(key, panel->GetProjectWorkspaceRoot(), panel->IsProjectWorkspaceRestricted());
+    SaveProjectWorkspaceSettings(key, panel->GetProjectWorkspaceRoot(), panel->IsProjectWorkspaceRestricted(),
+                                 panel->IsProjectWorkspaceInheritedFromGroup());
 
     if (panel->IsTabLocked())
     {
@@ -3136,14 +3149,7 @@ static void LoadPanelSettingsFromKey(CFilesWindow* panel, HKEY key, char* pathBu
     else
         panel->SetTabLocked(false);
 
-    std::wstring root;
-    bool restricted = false;
-    if (LoadProjectWorkspaceSettings(key, root, restricted))
-        panel->SetProjectWorkspace(root.c_str(), restricted);
-    else
-        panel->ClearProjectWorkspace();
-
-    // Stackable-tab group membership.
+    // Restore membership before applying a workspace scoped to that group.
     GUID groupId = GUID{};
     DWORD groupIdSize = 0;
     if (GetSize(key, PANEL_TABGROUPID_REG, REG_BINARY, groupIdSize) &&
@@ -3152,6 +3158,14 @@ static void LoadPanelSettingsFromKey(CFilesWindow* panel, HKEY key, char* pathBu
         panel->SetTabGroupId(groupId);
     else
         panel->SetTabGroupId(GUID{});
+
+    std::wstring root;
+    bool restricted = false;
+    bool inheritedFromGroup = false;
+    if (LoadProjectWorkspaceSettings(key, root, restricted, inheritedFromGroup))
+        panel->SetProjectWorkspace(root.c_str(), restricted, inheritedFromGroup);
+    else
+        panel->ClearProjectWorkspace();
 }
 
 static BOOL TryRestoreProjectWorkspaceRoot(CFilesWindow* panel)

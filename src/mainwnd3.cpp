@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-13 | Keep group workspace inheritance through tab creation and reopening. | End the inherited workspace on a membership change while preserving explicitly set workspaces. | https://github.com/KRtkovo-eu-AI/salamander/issues/999 | GPT-6 (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-11 | Show every valid newsletter annotation in Help. | Each entry keeps its own title, link and validity, in the published order. | | Grok 4.7 |
 // | 2026-12-10 | Add a Help item for a valid newsletter annotation. | The title and link come from the update notifier, which owns the download. | | Grok 4.7 |
@@ -901,6 +902,7 @@ void CMainWindow::RememberClosedTab(CPanelSide side, CFilesWindow* panel, int in
         info.CustomPrefix = panel->GetCustomTabPrefix();
     info.ProjectWorkspaceRoot = panel->GetProjectWorkspaceRoot();
     info.ProjectWorkspaceRestricted = panel->IsProjectWorkspaceRestricted();
+    info.ProjectWorkspaceInheritedFromGroup = panel->IsProjectWorkspaceInheritedFromGroup();
     info.UserWorkedOnPath = panel->UserWorkedOnThisPath != FALSE;
 
     if (panel->PathHistory != NULL)
@@ -1614,6 +1616,7 @@ bool CMainWindow::MovePanelTabToModelPosition(CPanelSide side, int sourceIndex, 
     if (changedGroup)
     {
         panel->SetTabGroupId(groupId);
+        IdleRefreshStates = TRUE;
         if (group != NULL && panel == (side == cpsLeft ? LeftPanel : RightPanel))
             group->ActiveTabId = panel->GetHistoryTabId();
         RebuildPanelTabGroups(side);
@@ -2874,7 +2877,7 @@ void CMainWindow::CommandNewTab(CPanelSide side, bool addAtEnd, const GUID* targ
         panel->SelectViewTemplate(templateIndex, TRUE, FALSE);
 
     if (inheritWorkspace)
-        panel->SetProjectWorkspace(workspaceRoot.c_str(), workspaceRestricted);
+        panel->SetProjectWorkspace(workspaceRoot.c_str(), workspaceRestricted, inheritWorkspace);
     RestorePanelTabLocation(panel, location);
 
     UpdatePanelTabTitle(panel);
@@ -3393,6 +3396,9 @@ CFilesWindow* CMainWindow::CreateDuplicatePanelTab(CPanelSide targetSide, CFiles
     // A grouped source can be hidden and window creation can dispatch messages.
     const std::wstring workspaceRoot = sourcePanel->GetProjectWorkspaceRoot();
     const bool workspaceRestricted = sourcePanel->IsProjectWorkspaceRestricted();
+    // A cross-panel duplicate is an independent copy of the workspace.
+    const bool workspaceInheritedFromGroup = !IsEqualGUID(groupId, GUID{}) &&
+                                             sourcePanel->IsProjectWorkspaceInheritedFromGroup();
     const SPanelTabLocation location = CapturePanelTabLocation(sourcePanel);
     const CBranchViewRestoreState sourceBranchView = sourcePanel->CaptureBranchViewState();
     const CSortType sortType = sourcePanel->SortType;
@@ -3476,7 +3482,7 @@ CFilesWindow* CMainWindow::CreateDuplicatePanelTab(CPanelSide targetSide, CFiles
     else
         newPanel->ChangeSortType(sortType, reverseSort, TRUE);
 
-    newPanel->SetProjectWorkspace(workspaceRoot.c_str(), workspaceRestricted);
+    newPanel->SetProjectWorkspace(workspaceRoot.c_str(), workspaceRestricted, workspaceInheritedFromGroup);
     RestorePanelTabLocation(newPanel, location);
     if (sourceBranchView.Enabled && newPanel->Is(ptDisk) && location.DiskPathW == newPanel->GetPathW())
     {
@@ -3651,7 +3657,8 @@ bool CMainWindow::CommandReopenClosedTab(CPanelSide side)
     else
         panel->ClearCustomTabPrefix();
 
-    panel->SetProjectWorkspace(entry.ProjectWorkspaceRoot.c_str(), entry.ProjectWorkspaceRestricted);
+    panel->SetProjectWorkspace(entry.ProjectWorkspaceRoot.c_str(), entry.ProjectWorkspaceRestricted,
+                               entry.ProjectWorkspaceInheritedFromGroup);
 
     if (panel->PathHistory != NULL)
     {

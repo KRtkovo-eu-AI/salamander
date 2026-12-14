@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-13 | Track whether a workspace was inherited from a tab group. | An inherited workspace is scoped to the tab's group. | https://github.com/KRtkovo-eu-AI/salamander/issues/999 | GPT-6 (Codex) |
 // | 2026-12-08 | Declare incremental directory size rendering. | Share repaint and formatting across disk and ZIP panels. | https://github.com/KRtkovo-eu-AI/salamander/issues/968 | GPT-6 |
 // | 2026-12-04 | Read full archive filename lengths in the host | Keep the SDK header and binary layout unchanged | https://github.com/KRtkovo-eu-AI/salamander/issues/930 | GPT-6 |
 // | 2026-12-03 | Declare tooltip thumbnail lookup and cache-key tagging. | Reuse the panel thumbnail cache without replacing regular icons in other view modes. | | openrouter/openai/gpt-6-luna-pro |
@@ -1027,6 +1028,7 @@ public:
     bool TabLocked;
     std::wstring ProjectWorkspaceRoot;
     bool ProjectWorkspaceRestricted;
+    bool ProjectWorkspaceInheritedFromGroup = false;
     GUID TabGroupId; // stackable tabs: owning group; GUID{} = implicit default group
     std::string ShutdownGeneralPath;
 
@@ -1224,11 +1226,12 @@ public:
     bool IsTabLocked() const { return TabLocked; }
     void SetTabLocked(bool locked) { TabLocked = locked; }
     const GUID& GetTabGroupId() const { return TabGroupId; }
-    void SetTabGroupId(const GUID& id) { TabGroupId = id; }
+    void SetTabGroupId(const GUID& id);
     bool HasProjectWorkspace() const { return !ProjectWorkspaceRoot.empty(); }
     bool IsProjectWorkspaceRestricted() const { return HasProjectWorkspace() && ProjectWorkspaceRestricted; }
     const std::wstring& GetProjectWorkspaceRoot() const { return ProjectWorkspaceRoot; }
-    void SetProjectWorkspace(const wchar_t* root, bool restrictNavigation);
+    bool IsProjectWorkspaceInheritedFromGroup() const { return ProjectWorkspaceInheritedFromGroup; }
+    void SetProjectWorkspace(const wchar_t* root, bool restrictNavigation, bool inheritedFromGroup = false);
     bool SetProjectWorkspaceFromCurrentPath();
     void ClearProjectWorkspace();
     void SetProjectWorkspaceRestricted(bool restricted);

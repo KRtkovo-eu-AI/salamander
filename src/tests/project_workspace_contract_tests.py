@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
+# | 2026-12-13 | Cover inherited workspace cleanup when a tab leaves its group. | Preserve explicit roots and retain the distinction across reload and closing tabs. | https://github.com/KRtkovo-eu-AI/salamander/issues/999 | GPT-6 (Codex) |
 # | 2026-12-07 | Verify binary workspace roots and legacy loading. | Preserve the root and its restriction across a portable configuration reload. | | GPT-6 (Codex) |
 # | 2026-12-07 | Verify binary storage and legacy fallback for tab labels. | Catch portable UTF-16 truncation and keep old prefixes readable. | | GPT-6 (Codex) |
 # | Date | Summary | Reason | Ticket | Model |
@@ -86,25 +87,31 @@ class ProjectWorkspaceContracts(unittest.TestCase):
     def test_workspace_state_survives_tab_lifecycle_and_configuration(self):
         save = body("mainwnd2.cpp", "static void SavePanelSettingsToKey(")
         self.assertIn("SaveProjectWorkspaceSettings(key, panel->GetProjectWorkspaceRoot(), "
-                      "panel->IsProjectWorkspaceRestricted())", save)
+                      "panel->IsProjectWorkspaceRestricted(),", save)
+        self.assertIn("panel->IsProjectWorkspaceInheritedFromGroup()", save)
         self.assertIn("PANEL_TABPREFIXW_REG", save)
 
         load = body("mainwnd2.cpp", "static void LoadPanelSettingsFromKey(")
-        self.assertIn("LoadProjectWorkspaceSettings(key, root, restricted)", load)
-        self.assertIn("SetProjectWorkspace(root.c_str(), restricted)", load)
+        self.assertIn("LoadProjectWorkspaceSettings(key, root, restricted, inheritedFromGroup)", load)
+        self.assertLess(load.index("panel->SetTabGroupId(groupId)"),
+                        load.index("SetProjectWorkspace(root.c_str(), restricted, inheritedFromGroup)"))
         self.assertIn("LoadTabPrefix(key)", load)
 
         duplicate = body("mainwnd3.cpp", "CFilesWindow* CMainWindow::CreateDuplicatePanelTab(")
         self.assertIn("sourceSide == targetSide ? sourcePanel->GetTabGroupId() : GUID{}", duplicate)
         self.assertLess(duplicate.index("workspaceRoot = sourcePanel->GetProjectWorkspaceRoot()"),
                         duplicate.index("AddPanelTab(targetSide, insertIndex, groupId)"))
-        self.assertLess(duplicate.index("newPanel->SetProjectWorkspace(workspaceRoot.c_str(), workspaceRestricted)"),
+        self.assertRegex(duplicate, r"workspaceInheritedFromGroup = !IsEqualGUID\(groupId, GUID\{\}\) &&\s+"
+                                    r"sourcePanel->IsProjectWorkspaceInheritedFromGroup\(\)")
+        self.assertLess(duplicate.index("newPanel->SetProjectWorkspace(workspaceRoot.c_str(), workspaceRestricted, workspaceInheritedFromGroup)"),
                         duplicate.index("RestorePanelTabLocation(newPanel, location)"))
 
         remember = body("mainwnd3.cpp", "void CMainWindow::RememberClosedTab(")
         self.assertIn("info.ProjectWorkspaceRoot = panel->GetProjectWorkspaceRoot()", remember)
+        self.assertIn("info.ProjectWorkspaceInheritedFromGroup = panel->IsProjectWorkspaceInheritedFromGroup()", remember)
 
         reopen = body("mainwnd3.cpp", "bool CMainWindow::CommandReopenClosedTab(")
+        self.assertIn("entry.ProjectWorkspaceInheritedFromGroup", reopen)
         self.assertLess(reopen.index("panel->SetProjectWorkspace(entry.ProjectWorkspaceRoot.c_str(),"),
                         reopen.index("RestorePanelTabLocation(panel, entry.Location)"))
 
@@ -113,12 +120,15 @@ class ProjectWorkspaceContracts(unittest.TestCase):
         self.assertIn("SaveWideTabSetting(key, PANEL_PROJECTROOTBINARY_REG, PANEL_PROJECTROOT_REG, root)", save)
         self.assertIn("SetValue(key, PANEL_PROJECTRESTRICTED_REG, REG_DWORD", save)
         self.assertIn("DeleteValue(key, PANEL_PROJECTRESTRICTED_REG)", save)
+        self.assertIn("SetValue(key, PANEL_PROJECTINHERITED_REG, REG_DWORD", save)
+        self.assertIn("DeleteValue(key, PANEL_PROJECTINHERITED_REG)", save)
 
         load = body("mainwnd2.cpp", "static bool LoadProjectWorkspaceSettings(")
         self.assertLess(load.index("PANEL_PROJECTROOTBINARY_REG, REG_BINARY, root)"),
                         load.index("PANEL_PROJECTROOT_REG, REG_SZ, root)"))
         self.assertIn("restricted = !GetValue(key, PANEL_PROJECTRESTRICTED_REG, REG_DWORD", load)
         self.assertIn("|| value != 0", load)
+        self.assertIn("inheritedFromGroup = GetValue(key, PANEL_PROJECTINHERITED_REG, REG_DWORD, &value, sizeof(value)) && value == 1", load)
 
     def test_tab_labels_use_binary_storage_and_read_legacy_values(self):
         save_label = body("mainwnd2.cpp", "static void SaveWideTabSetting(")
@@ -160,9 +170,32 @@ class ProjectWorkspaceContracts(unittest.TestCase):
         self.assertIn("!IsEqualGUID(source->GetTabGroupId(), requestedGroupId)", new_tab)
         self.assertIn("requestedGroup != NULL && source->HasProjectWorkspace()", new_tab)
         self.assertIn("inheritWorkspace && source->IsProjectWorkspaceRestricted()", new_tab)
-        self.assertLess(new_tab.index("panel->SetProjectWorkspace(workspaceRoot.c_str(), workspaceRestricted)"),
+        self.assertLess(new_tab.index("panel->SetProjectWorkspace(workspaceRoot.c_str(), workspaceRestricted, inheritWorkspace)"),
                         new_tab.index("RestorePanelTabLocation(panel, location)"))
         self.assertNotIn("SetTabLocked", new_tab)
+
+    def test_membership_change_clears_only_the_inherited_workspace(self):
+        set_group = body("fileswn9.cpp", "void CFilesWindow::SetTabGroupId(")
+        self.assertRegex(set_group, r"if \(ProjectWorkspaceInheritedFromGroup && !IsEqualGUID\(TabGroupId, id\)\)\s*"
+                                    r"\{\s*ProjectWorkspaceRoot.clear\(\);\s*ProjectWorkspaceRestricted = false;\s*"
+                                    r"ProjectWorkspaceInheritedFromGroup = false;\s*\}\s*TabGroupId = id;")
+        remove = body("mainwnd3.cpp", "void CMainWindow::RemovePanelTabFromGroup(")
+        self.assertIn("AssignPanelTabToGroup(side, panel, GUID{})", remove)
+        assign = body("mainwnd3.cpp", "void CMainWindow::AssignPanelTabToGroup(")
+        self.assertIn("MovePanelTabToModelPosition(side, index, insertIndex, group)", assign)
+        move = body("mainwnd3.cpp", "bool CMainWindow::MovePanelTabToModelPosition(")
+        self.assertIn("panel->SetTabGroupId(groupId)", move)
+        transfer = body("mainwnd3.cpp", "int CMainWindow::TransferPanelTabRange(")
+        self.assertIn("panel->SetTabGroupId(destinationGroup)", transfer)
+
+    def test_setting_a_workspace_explicitly_replaces_inheritance(self):
+        header = source("fileswnd.h")
+        self.assertIn("bool restrictNavigation, bool inheritedFromGroup = false", header)
+        explicit_set = body("fileswn9.cpp", "bool CFilesWindow::SetProjectWorkspaceFromCurrentPath(")
+        self.assertIn("SetProjectWorkspace(GetPathW(), true);", explicit_set)
+        set_workspace = body("fileswn9.cpp", "void CFilesWindow::SetProjectWorkspace(")
+        self.assertIn("inheritedFromGroup && IsEqualGUID(TabGroupId, GUID{})", set_workspace)
+        self.assertIn("ProjectWorkspaceInheritedFromGroup = inheritedFromGroup && HasProjectWorkspace()", set_workspace)
 
     def test_restricted_tab_creation_reuses_physical_disk_and_archive_checks(self):
         location = body("mainwnd2.cpp", "void CMainWindow::RestorePanelTabLocation(")

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-13 | Remember whether a closed tab's workspace was inherited. | Reopening a group member must preserve the workspace's lifetime. | https://github.com/KRtkovo-eu-AI/salamander/issues/999 | GPT-6 (Codex) |
 // | Date | Summary | Reason | Ticket | Model |
 // | 2026-12-07 | Expose the group menu button action. | Route the left-side group icon to its member menu. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-07 | Track detached members of tab groups. | Keep group settings available when the last docked member is detached. | | GPT-6 (Codex) |
@@ -498,6 +499,7 @@ public:
         std::wstring CustomPrefix;
         std::wstring ProjectWorkspaceRoot;
         bool ProjectWorkspaceRestricted;
+        bool ProjectWorkspaceInheritedFromGroup;
         bool UserWorkedOnPath;
         std::unique_ptr<CPathHistory> PathHistory;
         std::unique_ptr<CPathHistory> WorkDirHistory;
