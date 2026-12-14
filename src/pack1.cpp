@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2023 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-13 | Probe another archiver when the assigned panel owner cannot open the file. | A stale plugin index can assign ZIP files to UnARJ; the assigned owner's failed content probe must not be the final word for Enter. | https://github.com/KRtkovo-eu-AI/salamander/issues/987 | meta/muse-ember-1.1:free |
 
 #include "precomp.h"
 
@@ -687,6 +690,26 @@ BOOL PackList(CFilesWindow* panel, const char* archiveFileName, CSalamanderDirec
         if (plugin == NULL || !plugin->SupportPanelView)
         {
             return (*PackErrorHandlerPtr)(NULL, IDS_PACKERR_ARCNAME_UNSUP);
+        }
+        if (plugin->BuiltForVersion >= SAL_SDK_VER_CANOPENARCHIVE &&
+            !plugin->CanOpenArchive(archiveFileName))
+        {
+            // The owner comes from a session plugin index in the legacy
+            // packer table. When the plugin list was rebuilt without
+            // remapping that index, it can point at a different archiver
+            // (for example ZIP assigned to UnARJ). A failed content probe
+            // from a plugin that implements CanOpenArchive definitively
+            // rules out its own format, so fall back to the probing
+            // dispatcher used by Ctrl+PgDn instead of listing the file
+            // with the wrong plugin. Plugins predating the probe keep the
+            // historical owner-only behavior.
+            CPluginData* probed = PackProbeArchivePlugin(archiveFileName, panel);
+            if (probed != NULL && probed != plugin)
+            {
+                TRACE_E("Archive owner " << plugin->DLLName << " cannot open " << archiveFileName
+                                         << "; using probed plugin " << probed->DLLName << ".");
+                plugin = probed;
+            }
         }
         return plugin->ListArchive(panel, archiveFileName, dir, pluginData);
     }

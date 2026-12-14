@@ -1,6 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-14 | Regress unsaved custom handler drafts and blocked-projection editor refresh. | Ensure OK applies field edits, renames keep the handler identity, and F4 rows refresh even when the full projection is blocked. | https://github.com/KRtkovo-eu-AI/salamander/issues/989 | meta/muse-ember-1.1:free |
+# | 2026-12-13 | Regress stale archive-owner repair across migration, projection, and startup registration. | Ensure ZIP ownership survives plugin-list rebuilds instead of reverting to the copied legacy index owner. | https://github.com/KRtkovo-eu-AI/salamander/issues/987 | meta/muse-ember-1.1:free |
+# | 2026-12-12 | Regress custom-handler runtime refresh on Configuration OK. | Ensure accepted command, argument, and initial-directory edits replace the copied runtime handler. | https://github.com/KRtkovo-eu-AI/salamander/issues/989 | openrouter/openai/gpt-6-luna-pro |
+# | 2026-12-12 | Regress stale plugin indexes in legacy archive associations. | Ensure stable ZIP targets shown in File Associations are reprojected into panel dispatch. | https://github.com/KRtkovo-eu-AI/salamander/issues/987 | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-27 | Regress confirmed full-pattern association deletion. | Remove all actions for selected patterns while keeping Set Unassigned as a separate target operation. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-27 | Regress custom-handler Add New layout and Save alignment. | Keep Add New/Delete equal-width on the left while preserving Save's original size and right alignment. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-27 | Regress custom-handler Add draft reset. | Ensure Add clears the selection and all detail fields before returning focus for a new handler. | | openrouter/openai/gpt-6-luna-pro |
@@ -62,6 +66,7 @@ TEXTS_RESOURCE = ROOT / "src" / "lang" / "texts.rc2"
 SHEETS = ROOT / "src" / "common" / "sheets.cpp"
 SALAMDR2 = ROOT / "src" / "salamdr2.cpp"
 SALAMATRIX = ROOT / "src" / "plugins" / "salamatrix" / "salamatrix.cpp"
+SALAMDR1 = ROOT / "src" / "salamdr1.cpp"
 
 
 def require(condition: bool, message: str) -> None:
@@ -103,6 +108,7 @@ def main() -> None:
     sheets = SHEETS.read_text(encoding="utf-8")
     salamdr2 = SALAMDR2.read_text(encoding="utf-8")
     salamatrix = SALAMATRIX.read_text(encoding="utf-8")
+    salamdr1 = SALAMDR1.read_text(encoding="utf-8")
 
     for enum_name in ("Category", "PanelOperation", "Provenance", "TargetKind"):
         require(f"enum class {enum_name}" in header, f"missing canonical {enum_name} enum")
@@ -243,7 +249,8 @@ def main() -> None:
     require("RegKeyName" in plugins_header and
             "GetStableId()" in plugins_header and
             "FindByStableId(const char* stableId) const" in plugins_header and
-            "_stricmp(mutableThis->Data[i]->GetStableId(), stableId)" in plugins_implementation,
+            "pass == 0 ? plugin->GetStableId() : plugin->DLLName" in plugins_implementation and
+            "_stricmp(candidate, stableId) == 0" in plugins_implementation,
             "plugins must expose a stable identity lookup independent of session order")
     require("ResolvePluginRuntimeAssociation" in runtime_adapter_header and
             "AttachPluginRuntimeResolver" in runtime_adapter_header and
@@ -260,11 +267,25 @@ def main() -> None:
     apply_runtime_start = runtime_adapter.index("bool ApplyRuntimeProjection(")
     apply_runtime_end = runtime_adapter.index("void RollbackRuntimeProjection(", apply_runtime_start)
     apply_runtime = runtime_adapter[apply_runtime_start:apply_runtime_end]
-    require("association.AssociationProvenance == Provenance::Conflict" in resolve_runtime and
+    require("IsReprojectedPanelArchivePlugin(association)" in resolve_runtime and
+            "IsReprojectedPanelArchivePlugin(association)" in apply_runtime and
+            "association.AssociationProvenance == Provenance::Conflict" in resolve_runtime and
             "association.AssociationProvenance == Provenance::Conflict" in apply_runtime and
-            "association.AssociationProvenance == Provenance::Legacy ||" in resolve_runtime and
-            "association.AssociationProvenance == Provenance::Legacy ||" in apply_runtime,
-            "conflict candidates are diagnostic snapshots and cannot roll back active user projections")
+            "Provenance::Default" in resolve_runtime and
+            "Provenance::Default" in apply_runtime and
+            "!reprojectedArchive" in resolve_runtime and
+            "!reprojectedArchive" in apply_runtime and
+            "context->Resolver.LastResolution.PluginIndex < 0" in apply_runtime and
+            "PluginDeclaresArchiveExtension(plugin, extension)" in resolve_runtime and
+            "keeping the copied legacy mapping" in apply_runtime,
+            "non-user plugin archive rows must resolve stable targets across Legacy, Default, and Conflict provenance while copied rows and non-declaring conflict candidates stay passive")
+    require("CorrectedLegacyArchiveTarget" in migration and
+            "PluginDeclaresArchiveExtension" in migration and
+            "PackerFormatConfig.IsUserOverride(formatIndex, extension)" in migration and
+            "AddLegacyArchiveMaskList(&staged, PackerFormatConfig.GetExt(i)," in migration,
+            "legacy archive migration must correct stale plugin owners by declared extensions unless the extension is user-owned")
+    require("pass == 0 ? plugin->GetStableId() : plugin->DLLName" in plugins_implementation,
+            "stable plugin lookup must fall back to DLL-name identity for associations persisted under the other identity form")
     add_viewer_start = runtime_adapter.index("bool AddViewerRow(")
     add_viewer_end = runtime_adapter.index("void RemoveExactEditorRows(", add_viewer_start)
     add_viewer = runtime_adapter[add_viewer_start:add_viewer_end]
@@ -309,6 +330,34 @@ def main() -> None:
             "if (!silentProbe)" in file_action_archive_navigation and
             "return !silentProbe;" in file_action_archive_navigation,
             "default ZIP open must silently probe before shell fallback without probing unrelated files")
+
+    custom_handler_transfer_start = dialogs5.index(
+        "void CCfgPageCustomHandlers::Transfer(CTransferInfo& ti)")
+    custom_handler_transfer_end = dialogs5.index(
+        "void CCfgPageCustomHandlers::RefreshList()", custom_handler_transfer_start)
+    custom_handler_transfer = dialogs5[custom_handler_transfer_start:custom_handler_transfer_end]
+    replace_handlers = custom_handler_transfer.index(
+        "ReplaceCustomHandlers(kind, Handlers, &error)")
+    refresh_handlers = custom_handler_transfer.index(
+        "EnsureCanonicalAssociationsMaterializedForConfiguration(")
+    require(replace_handlers < refresh_handlers,
+            "accepting a custom handler definition must refresh the canonical runtime projection so F4 uses its latest fields")
+    require(custom_handler_transfer.index("SaveDraftIfModified();") < replace_handlers,
+            "Configuration OK must apply unsaved custom handler field edits before replacing the saved handler definitions")
+    save_current_start = dialogs5.index("BOOL CCfgPageCustomHandlers::SaveCurrent()")
+    save_current_end = dialogs5.index("bool CCfgPageCustomHandlers::DraftDiffersFromSelectedHandler()",
+                                      save_current_start)
+    save_current = dialogs5[save_current_start:save_current_end]
+    require("existingRow = SelectedRow;" in save_current and
+            "_stricmp(Handlers[SelectedRow].Name.c_str(), name.data())" not in save_current and
+            save_current.index("ReplaceCustomHandlers(kind, replacement, &error)") <
+            save_current.index("RefreshCustomHandlerAssociationsForLifecycle(NULL);"),
+            "saving an edited handler must keep the selected row identity across renames and refresh its runtime rows immediately")
+    require("ProjectCustomHandlerAssociations" in lifecycle_implementation and
+            "RefreshCustomHandlerAssociationsForLifecycle" in lifecycle_header and
+            lifecycle_implementation.index("ProjectCustomHandlerAssociations(state, &customError);") >
+            lifecycle_implementation.index("state.ProjectionBlocked = true;"),
+            "a blocked full projection must still refresh custom viewer/editor rows so named handler edits reach F3/F4")
 
     delete_start = dialogs5.index("void CCfgPageCustomHandlers::DeleteCurrent()")
     delete_end = dialogs5.index("void CCfgPageCustomHandlers::UpdateButtons()", delete_start)
@@ -370,10 +419,13 @@ def main() -> None:
             "MarkFormatAsUserOverride(index)" in pack_implementation,
             "Pack/Unpack overrides must own one exact extension instead of colliding with grouped rows")
     require("struct StagedArchiveTarget" in runtime_adapter and
+            "AssociationProvenance" in runtime_adapter and
             "StagedPacker.PackIsArchive(probeName.c_str()) - 1" in runtime_adapter and
-            "context->StagedPacker.GetUnpackerIndex(format) != target.ArchiveIndex" in runtime_adapter and
-            "context->StagedPacker.GetPackerIndex(format) != target.ArchiveIndex" in runtime_adapter,
-            "unrelated archive-table conflicts must not invalidate a verified user-owned extension")
+            "probeExtension[p] == '#'" in runtime_adapter and
+            "context->StagedPacker.GetUnpackerIndex(format) == target.ArchiveIndex" in runtime_adapter and
+            "context->StagedPacker.GetPackerIndex(format) == target.ArchiveIndex" in runtime_adapter and
+            "target.AssociationProvenance == Provenance::User" in runtime_adapter,
+            "unrelated archive-table conflicts must not invalidate verified targets, digit-wildcard probes must expand before lookup, and only user-owned targets may reject the commit")
     require("StagedViewers" in runtime_adapter and
             "StagedAlternateViewers" in runtime_adapter and
             "StagedEditors" in runtime_adapter and
@@ -424,6 +476,17 @@ def main() -> None:
             "ProjectRuntimeAssociations(state.Model, RegisteredOperations()" in lifecycle_implementation and
             "return ProjectLoadedState(state, error);" in lifecycle_implementation,
             "lifecycle must validate and project UI edits before publishing them")
+    require("ReprojectCanonicalAssociationsForLifecycle" in lifecycle_header and
+            "ReprojectCanonicalAssociationsForLifecycle" in lifecycle_implementation and
+            "!state.Loaded || !state.Materialized" in lifecycle_implementation,
+            "lifecycle must expose a guarded reprojection for already materialized models")
+    late_registration = salamdr1.index("Plugins.HandleLoadOnStartFlag(MainWindow->HWindow);")
+    reproject_at = salamdr1.index(
+        "ReprojectCanonicalAssociationsForLifecycle(NULL);", late_registration)
+    require(late_registration < reproject_at <
+            salamdr1.index("MainWindow->SaveConfig();", reproject_at) and
+            '#include "fileassoclifecycle.h"' in salamdr1,
+            "startup must reproject canonical associations after late plugin registration and before saving the rebuilt plugin list")
     require("class CCfgPageFileAssociations" in cfg_header and
             "std::vector<Salamander::FileAssociations::Association> Rows" in cfg_header and
             "CopyCanonicalAssociationsForConfiguration" in dialogs5 and

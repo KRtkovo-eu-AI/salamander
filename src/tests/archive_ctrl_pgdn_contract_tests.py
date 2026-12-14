@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-13 | Regress Enter dispatch to a stale archive owner. | A ZIP assigned to UnARJ by a rebuilt plugin index must fall back to content probing instead of listing with the wrong plugin. | https://github.com/KRtkovo-eu-AI/salamander/issues/987 | meta/muse-ember-1.1:free |
 # | 2026-11-27 | Keep the archive contract valid after SDK extensions. | CanOpenArchive remains SDK 106 while newer append-only interfaces raise the current SDK version. | | openrouter/openai/gpt-6-luna-pro |
 # | 2026-11-07 | Assert archive-association provenance survives migrations. | Prevent #748 cleanup from replacing user-selected owners and keep per-extension metadata available for #733. | https://github.com/KRtkovo-eu-AI/salamander/issues/748 | OpenAI GPT-5.6 Luna Pro |
 # | 2026-11-05 | Assert 7-Zip no longer steals TAR/ZIP/UnRAR panel extensions. | Guard the issue #748 association ownership fix. | https://github.com/KRtkovo-eu-AI/salamander/issues/748 | Composer |
@@ -231,6 +232,16 @@ def main() -> int:
     require(
         probe.rfind("sevenZip") > probe.find("IsSevenZipArchiverPlugin"),
         "7-Zip must be tried last in PackProbeArchivePlugin",
+    )
+    pack_list = function_body(pack1, "BOOL PackList(")
+    require(
+        "BuiltForVersion >= SAL_SDK_VER_CANOPENARCHIVE" in pack_list
+        and "!plugin->CanOpenArchive(archiveFileName)" in pack_list
+        and "PackProbeArchivePlugin(archiveFileName, panel)" in pack_list
+        and pack_list.index("!plugin->CanOpenArchive(archiveFileName)")
+        < pack_list.index("PackProbeArchivePlugin(archiveFileName, panel)")
+        < pack_list.rfind("return plugin->ListArchive(panel, archiveFileName, dir, pluginData);"),
+        "Enter dispatch must fall back to content probing when the index-assigned owner cannot open the archive, without probing for plugins predating CanOpenArchive",
     )
 
     seven_zip = SEVEN_ZIP.read_text(encoding="utf-8")

@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-14 | Apply unsaved custom handler field edits on Configuration OK and keep the handler identity on rename. | F4 must launch the edited command even when the page Save button was not pressed, and associations must follow a renamed editor. | https://github.com/KRtkovo-eu-AI/salamander/issues/989 | meta/muse-ember-1.1:free |
+// | 2026-12-12 | Reproject runtime handlers when Configuration accepts custom handler edits. | Make F4 use the updated command, arguments, and initial directory from a named editor. | https://github.com/KRtkovo-eu-AI/salamander/issues/989 | openrouter/openai/gpt-6-luna-pro |
 // | 2026-12-10 | Share the DPI-aware icon conversion for native menus. | Reuse transparent menu bitmaps for the drop shield and release failed conversions. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | gpt-6.2-sol |
 // | 2026-12-09 | Alphabetize extensions from the manager sort button. | The button ordered plug-ins only, so extension rows stayed in install order. | https://github.com/KRtkovo-eu-AI/salamander/issues/979 | Grok 4.7 |
 // | 2026-12-08 | Keep extension settings that do not fit the edit field. | A longer stored string must survive OK instead of being replaced by an empty field. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
@@ -7040,6 +7042,11 @@ void CCfgPageCustomHandlers::Transfer(CTransferInfo& ti)
     }
     else
     {
+        // The detail fields are a draft until the page Save button is
+        // pressed. Confirming the whole Configuration dialog with OK must
+        // apply a modified draft as well; otherwise the saved handler (and
+        // therefore F4) keeps launching the previously configured command.
+        SaveDraftIfModified();
         const Salamander::FileAssociations::CustomHandlerKind kind = Viewers
             ? Salamander::FileAssociations::CustomHandlerKind::Viewer
             : Salamander::FileAssociations::CustomHandlerKind::Editor;
@@ -7047,6 +7054,9 @@ void CCfgPageCustomHandlers::Transfer(CTransferInfo& ti)
         if (!Salamander::FileAssociations::ReplaceCustomHandlers(kind, Handlers, &error))
             SalMessageBox(HWindow, LoadStr(IDS_CUSTOM_HANDLER_INVALID), LoadStr(IDS_ERRORTITLE),
                           MB_OK | MB_ICONEXCLAMATION);
+        else if (!Salamander::FileAssociations::EnsureCanonicalAssociationsMaterializedForConfiguration(
+                     &error))
+            TRACE_E("Unable to refresh File Associations after saving custom handlers: " << error);
     }
 }
 
@@ -7171,7 +7181,7 @@ void CCfgPageCustomHandlers::UpdateButtons()
     EnableWindow(GetDlgItem(HWindow, IDB_CUSTOM_HANDLER_DELETE), validItem && !AddingNew);
 }
 
-void CCfgPageCustomHandlers::SaveCurrent()
+BOOL CCfgPageCustomHandlers::SaveCurrent()
 {
     std::vector<char> name(SAL_MAX_PATH), command(SAL_MAX_PATH), arguments(SAL_MAX_PATH), initDir(SAL_MAX_PATH);
     GetDlgItemText(HWindow, IDE_CUSTOM_HANDLER_NAME, name.data(), static_cast<int>(name.size()));
@@ -7182,29 +7192,29 @@ void CCfgPageCustomHandlers::SaveCurrent()
     {
         SalMessageBox(HWindow, LoadStr(IDS_CUSTOM_HANDLER_REQUIRED),
                       LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
-        return;
+        return FALSE;
     }
 
     int error1 = 0, error2 = 0;
     if (!ValidateCommandFile(HWindow, command.data(), error1, error2) ||
         !ValidateArguments(HWindow, arguments.data(), error1, error2) ||
         !ValidateInitDir(HWindow, initDir.data(), error1, error2))
-        return;
+        return FALSE;
 
+    // The fields were loaded from the selected row, so saving them edits
+    // that row — including when the user renamed it. Looking the row up by
+    // the typed name instead would create a new handler with a new ID on
+    // rename and leave every association pointing at the old command.
     int existingRow = -1;
-    if (!AddingNew)
-    {
-        if (SelectedRow >= 0 && SelectedRow < static_cast<int>(Handlers.size()) &&
-            _stricmp(Handlers[SelectedRow].Name.c_str(), name.data()) == 0)
-            existingRow = SelectedRow;
-        else
-            for (size_t i = 0; i < Handlers.size(); ++i)
-                if (_stricmp(Handlers[i].Name.c_str(), name.data()) == 0)
-                {
-                    existingRow = static_cast<int>(i);
-                    break;
-                }
-    }
+    if (!AddingNew && SelectedRow >= 0 && SelectedRow < static_cast<int>(Handlers.size()))
+        existingRow = SelectedRow;
+    else
+        for (size_t i = 0; i < Handlers.size(); ++i)
+            if (_stricmp(Handlers[i].Name.c_str(), name.data()) == 0)
+            {
+                existingRow = static_cast<int>(i);
+                break;
+            }
 
     Salamander::FileAssociations::CustomHandler handler;
     if (existingRow >= 0)
@@ -7254,7 +7264,7 @@ void CCfgPageCustomHandlers::SaveCurrent()
                           ? LoadStr(IDS_CUSTOM_HANDLER_DUPLICATE)
                           : LoadStr(IDS_CUSTOM_HANDLER_INVALID),
                       LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
-        return;
+        return FALSE;
     }
     Handlers.swap(replacement);
     SelectedRow = savedRow;
@@ -7262,6 +7272,36 @@ void CCfgPageCustomHandlers::SaveCurrent()
     RefreshList();
     LoadSelected();
     UpdateButtons();
+    // The global handler definition changed immediately above, so rebuild
+    // the custom viewer/editor runtime rows now instead of waiting for a
+    // later full projection that an unrelated association can block.
+    Salamander::FileAssociations::RefreshCustomHandlerAssociationsForLifecycle(NULL);
+    return TRUE;
+}
+
+bool CCfgPageCustomHandlers::DraftDiffersFromSelectedHandler()
+{
+    if (HWindow == NULL)
+        return false;
+    std::vector<char> name(SAL_MAX_PATH), command(SAL_MAX_PATH), arguments(SAL_MAX_PATH), initDir(SAL_MAX_PATH);
+    GetDlgItemText(HWindow, IDE_CUSTOM_HANDLER_NAME, name.data(), static_cast<int>(name.size()));
+    GetDlgItemText(HWindow, IDE_COMMAND, command.data(), static_cast<int>(command.size()));
+    GetDlgItemText(HWindow, IDE_ARGUMENTS, arguments.data(), static_cast<int>(arguments.size()));
+    GetDlgItemText(HWindow, IDE_INITDIR, initDir.data(), static_cast<int>(initDir.size()));
+    if (AddingNew || SelectedRow < 0 || SelectedRow >= static_cast<int>(Handlers.size()))
+        return name[0] != 0 || command[0] != 0 || arguments[0] != 0 || initDir[0] != 0;
+
+    const Salamander::FileAssociations::CustomHandler& handler = Handlers[SelectedRow];
+    return strcmp(name.data(), handler.Name.c_str()) != 0 ||
+           strcmp(command.data(), handler.Command.c_str()) != 0 ||
+           strcmp(arguments.data(), handler.Arguments.c_str()) != 0 ||
+           strcmp(initDir.data(), handler.InitDir.c_str()) != 0;
+}
+
+void CCfgPageCustomHandlers::SaveDraftIfModified()
+{
+    if (DraftDiffersFromSelectedHandler())
+        SaveCurrent();
 }
 
 INT_PTR CCfgPageCustomHandlers::DialogProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
