@@ -6042,6 +6042,7 @@ void CFilesWindow::RepaintCalculatedDirectorySize(int index)
     if (!ListBox->GetItemRect(index, &itemRect))
         return;
 
+    // Flush either repaint before the synchronous scan continues.
     if (GetViewMode() == vmDetailed)
     {
         for (int i = 0; i < Columns.Count; i++)
@@ -6058,6 +6059,7 @@ void CFilesWindow::RepaintCalculatedDirectorySize(int index)
             {
                 // Repaint the header and rows together when the column layout changes.
                 RefreshListBox(-1, ListBox->GetTopIndex(), FocusedIndex, FALSE, FALSE);
+                GdiFlush();
                 return;
             }
             break;
@@ -6065,6 +6067,7 @@ void CFilesWindow::RepaintCalculatedDirectorySize(int index)
     }
     // A selection-only redraw may skip the Size column.
     ListBox->PaintItem(index, 0);
+    GdiFlush();
 }
 
 void CFilesWindow::RefreshListBox(int suggestedXOffset,

@@ -101,6 +101,13 @@ def main() -> int:
         print("Calculate Directory Sizes must repaint each completed disk and ZIP row with all columns")
         return 1
 
+    size_repaint_body = size_row_paint.group(0)
+    if not re.search(r"RefreshListBox\([^\n]*\);\s*GdiFlush\(\);\s*return;", size_repaint_body) or not re.search(
+        r"PaintItem\(index, 0\);\s*GdiFlush\(\);", size_repaint_body
+    ):
+        print("Calculate Directory Sizes must flush the resized list or updated row before scanning the next directory")
+        return 1
+
     list_view_start = darkmodelib_controls.find(
         "LRESULT CALLBACK dmlib_subclass::ListViewSubclass("
     )
