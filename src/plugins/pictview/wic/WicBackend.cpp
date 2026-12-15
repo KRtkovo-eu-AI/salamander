@@ -6997,6 +6997,34 @@ void Backend::ReleaseDecodedFile(LPPVHandle image)
         DetachDecodedFrame(frame);
 }
 
+PVCODE Backend::PrepareFileForDeletion(LPPVHandle image)
+{
+    auto* handle = FromHandle(image);
+    if (!handle)
+        return PVC_INVALID_HANDLE;
+
+    // Keep every page available if deletion succeeds, including WIC pages that
+    // are normally decoded on demand. Native and prefetched rasters are already decoded.
+    try
+    {
+        for (size_t index = 0; index < handle->frames.size(); ++index)
+        {
+            if (handle->frames[index].decoded)
+                continue;
+            const HRESULT result = DecodeFrame(*handle, index);
+            if (FAILED(result))
+                return HResultToPvCode(result);
+        }
+    }
+    catch (const std::bad_alloc&)
+    {
+        return PVC_OUT_OF_MEMORY;
+    }
+
+    ReleaseDecodedFile(image);
+    return PVC_OK;
+}
+
 void Backend::SetRenamedPath(LPPVHandle image, std::wstring path)
 {
     if (auto* handle = FromHandle(image))

@@ -179,6 +179,7 @@ public:
                                     DWORD fileBytes, PrefetchReservation reserve, void* reservation);
     static bool PrepareForTransfer(void* image, DWORD rotate, UINT viewportWidth, UINT viewportHeight);
     static void ReleaseDecodedFile(LPPVHandle image);
+    static PVCODE PrepareFileForDeletion(LPPVHandle image);
     static void SetRenamedPath(LPPVHandle image, std::wstring path);
     static bool CanParkPrefetch(LPPVHandle image);
     static PreparedImage ParkPrefetch(LPPVHandle image);
