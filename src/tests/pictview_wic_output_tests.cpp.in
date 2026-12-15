@@ -7,11 +7,13 @@
 #define NOMINMAX
 #include <windows.h>
 #include <objidl.h>
+#include <shellapi.h>
 #include <wincodec.h>
 #include <wrl/client.h>
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <string>
 #include <vector>
 #include <limits>
@@ -44,9 +46,30 @@ struct ImageHandle
     size_t Bytes = 150001;
 };
 static ImageHandle* FromHandle(LPPVHandle handle) { return reinterpret_cast<ImageHandle*>(handle); }
-struct Backend { static void ReleaseDecodedFile(LPPVHandle handle); };
+struct Backend
+{
+    static void ReleaseDecodedFile(LPPVHandle handle);
+    static PVCODE PrepareFileForDeletion(LPPVHandle handle);
+};
+
+// Decode the test fixture using WIC. The production renderer's converter and
+// GIF composition code are outside this harness.
+static HRESULT DecodeFrame(ImageHandle& image, size_t index)
+{
+    if (image.Error != PVC_OK)
+        return E_FAIL;
+    auto& frame = image.frames[index];
+    frame.pixels.resize(4);
+    const HRESULT result = frame.frame->CopyPixels(nullptr, 4, 4, frame.pixels.data());
+    frame.decoded = SUCCEEDED(result);
+    return result;
+}
+
+static PVCODE HResultToPvCode(HRESULT) { return PVC_READING_ERROR; }
+
 @@DETACH_FRAME@@
 @@RELEASE_DECODED@@
+@@PREPARE_DELETE@@
 @@REPLACE_TARGET@@
 // Encoder dependency only: real encoder integration is additionally exercised
 // through the actual plugin and GUI. Stream/callback adapter below is actual code.
@@ -150,6 +173,60 @@ static void CheckDecodedRename(const std::wstring& source, const std::wstring& t
         SetFileAttributesW(target.c_str(), FILE_ATTRIBUTE_NORMAL);
 }
 
+static void TestPrepareDeletion()
+{
+    const std::wstring source = std::filesystem::absolute(L"delete-\u017elu\u0165.bmp").native();
+    if (!WriteBitmap(source, 128))
+    {
+        Check(false, "write the disposable deletion fixture");
+        return;
+    }
+
+    ImageHandle image;
+    image.frames.resize(2);
+    auto& shown = image.frames[0];
+    auto& lazy = image.frames[1];
+    ComPtr<IWICImagingFactory> factory;
+    ComPtr<IWICBitmapDecoder> decoder;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) ||
+        FAILED(factory->CreateDecoderFromFilename(source.c_str(), nullptr, GENERIC_READ,
+                                                  WICDecodeMetadataCacheOnDemand, &decoder)) ||
+        FAILED(decoder->GetFrame(0, &shown.frame)))
+    {
+        Check(false, "open a decoder that holds the deletion fixture");
+        decoder.Reset();
+        DeleteFileW(source.c_str());
+        return;
+    }
+    lazy.frame = shown.frame; // Models another page retaining the same stream.
+    decoder.Reset();
+    Check(SUCCEEDED(DecodeFrame(image, 0)), "decode the displayed page");
+
+    const auto handle = reinterpret_cast<LPPVHandle>(&image);
+    image.Error = PVC_READING_ERROR;
+    Check(Backend::PrepareFileForDeletion(handle) == PVC_READING_ERROR && shown.frame && lazy.frame,
+          "failed preparation keeps both frames attached and the viewer usable");
+    Check(!DeleteFileW(source.c_str()) && GetLastError() == ERROR_SHARING_VIOLATION,
+          "Windows rejects deletion while the decoder holds the source");
+
+    image.Error = PVC_OK;
+    Check(Backend::PrepareFileForDeletion(handle) == PVC_OK && !shown.frame && !lazy.frame &&
+              shown.decoded && lazy.decoded && !shown.pixels.empty() && !lazy.pixels.empty() &&
+              shown.pixels[0] == 128 && lazy.pixels[0] == 128,
+          "prepare deletion by detaching WIC and retaining both displayed and lazy page pixels");
+    std::wstring shellPath = source;
+    shellPath.push_back(L'\0');
+    SHFILEOPSTRUCTW operation{};
+    operation.wFunc = FO_DELETE;
+    operation.pFrom = shellPath.c_str();
+    operation.fFlags = FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI;
+    Check(SHFileOperationW(&operation) == 0 && !operation.fAnyOperationsAborted &&
+              GetFileAttributesW(source.c_str()) == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND,
+          "the Windows Shell can delete the detached source with its exact Unicode path");
+    Check(Backend::PrepareFileForDeletion(handle) == PVC_OK,
+          "preparing an already detached raster requires no decoder");
+}
+
 static void TestDecodedRename()
 {
     const DWORD length = GetCurrentDirectoryW(0, nullptr);
@@ -186,6 +263,7 @@ static void TestDecodedRename()
 int main(){
  CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
  TestDecodedRename();
+ TestPrepareDeletion();
  Check(MapFormatToPvFormat(GUID_ContainerFormatRaw) == PVF_RAW, "camera RAW format");
  Check(MapFormatToPvFormat(GUID_ContainerFormatAdng) == PVF_RAW, "DNG format");
  Check(MapFormatToPvFormat(GUID_ContainerFormatTiff) == PVF_TIFF, "TIFF format");

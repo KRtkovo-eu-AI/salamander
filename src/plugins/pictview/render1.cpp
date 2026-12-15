@@ -960,6 +960,8 @@ void CRendererWindow::SetTitle()
             buff = PictViewFormatTitle(LoadStr(IDS_TITLE_MULTI), PictViewTitleText(fname, TRUE).c_str(), width, height,
                          PictViewTitleText(colors).c_str(), pvii.CurrentImage + 1, pvii.NumOfImages, (int)(ZoomFactor / (ZOOM_SCALE_FACTOR / 100)), pluginName.c_str());
     }
+    else if (FileName && _tcscmp(FileName, LoadStr(IDS_DELETED_TITLE)) == 0)
+        buff = PictViewTitleText(FileName) + L" - " + pluginName;
     else
         buff = pluginName;
     SetPictViewTitle(Viewer->HWindow, buff);
@@ -3972,46 +3974,71 @@ void CRendererWindow::OnDelete(BOOL toRecycle)
 {
     CALL_STACK_MESSAGE2("CRendererWindow::OnDelete(%d)", toRecycle);
 
-    // SHFileOperation works with multiple paths which must be NULL-separated
-    // Thus extra terminating NULL is needed
-
-    int listSize = (int)_tcslen(FileName) + 2;
-    LPTSTR list = (LPTSTR)malloc(listSize * sizeof(TCHAR));
-    if (list == NULL)
+    if (Loading || !PVHandle || !FileName || *FileName == '<')
         return;
 
-    memcpy(list, FileName, (listSize - 1) * sizeof(TCHAR));
-    list[listSize - 1] = 0;
-
-    SHFILEOPSTRUCT fo;
-    fo.hwnd = HWindow;
-    fo.wFunc = FO_DELETE;
-    fo.pFrom = list;
-    fo.pTo = NULL;
-    fo.fFlags = toRecycle ? FOF_ALLOWUNDO : 0;
-    fo.fAnyOperationsAborted = FALSE;
-    fo.hNameMappings = NULL;
-    fo.lpszProgressTitle = _T("");
-    // perform the actual deletion - wonderfully simple, unfortunately it occasionally crashes for them ;-)
-    CALL_STACK_MESSAGE1("CRendererWindow::OnDelete::SHFileOperation");
-    TCHAR changedPath[MAX_PATH];
-    lstrcpyn(changedPath, FileName, MAX_PATH);
-    if (SHFileOperation(&fo) == 0)
+    std::basic_string<TCHAR> changedPath(FileName);
+    std::wstring shellPath = PictViewTitleText(FileName, TRUE);
+    // This Shell API interprets wildcards and cannot consume the Win32
+    // extended-path prefix. Never send it a pattern in place of one file.
+    if (shellPath.empty() || shellPath.find_first_of(L"*?") != std::wstring::npos)
     {
-        // from the return values we cannot tell whether the file was deleted or
-        // the user merely pressed Cancel in the confirmation dialog
-        if (!SalamanderGeneral->FileExists(FileName))
+        SalamanderGeneral->SalMessageBox(HWindow, SalamanderGeneral->GetErrorText(ERROR_INVALID_NAME),
+                                         LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+    const auto filePath = PluginPathAddExtendedPrefixW(shellPath.c_str());
+    // SHFileOperationW expects a double-NUL-terminated list.
+    shellPath.push_back(L'\0');
+
+    const auto freePath = [](TCHAR* path) { SalamanderGeneral->Free(path); };
+    std::unique_ptr<TCHAR, decltype(freePath)> deletedTitle(SalamanderGeneral->DupStr(LoadStr(IDS_DELETED_TITLE)), freePath);
+    if (!deletedTitle)
+        return;
+
+    const bool interactivePreview = HasInteractivePreview();
+    if (interactivePreview)
+    {
+        // An external preview owns the rendering and may still hold the source.
+        auto preview = PVHandle;
+        PVHandle = nullptr;
+        ImageLoaded = FALSE;
+        pvii.Width = CW_USEDEFAULT;
+        PVW32DLL.PVCloseImage(preview);
+        InvalidateRect(HWindow, nullptr, FALSE);
+    }
+    else
+    {
+        const PVCODE code = PictView::Wic::Backend::PrepareFileForDeletion(PVHandle);
+        if (code != PVC_OK)
         {
-            SalamanderGeneral->Free(FileName);
-            FileName = SalamanderGeneral->DupStr(LoadStr(IDS_DELETED_TITLE));
-            SetTitle();
+            SalamanderGeneral->SalMessageBox(HWindow, PVW32DLL.PVGetErrorText(code),
+                                             LoadStr(IDS_ERRORTITLE), MB_OK | MB_ICONEXCLAMATION);
+            return;
         }
     }
-    // report the change on the path (renamed file)
-    SalamanderGeneral->CutDirectory(changedPath);
-    SalamanderGeneral->PostChangeOnPathNotification(changedPath, FALSE);
 
-    free(list);
+    SHFILEOPSTRUCTW operation{};
+    operation.hwnd = Viewer->HWindow;
+    operation.wFunc = FO_DELETE;
+    operation.pFrom = shellPath.c_str();
+    operation.fFlags = toRecycle ? FOF_ALLOWUNDO : 0;
+    CALL_STACK_MESSAGE1("CRendererWindow::OnDelete::SHFileOperationW");
+    if (SHFileOperationW(&operation) == 0 && !operation.fAnyOperationsAborted &&
+        GetFileAttributesW(filePath.c_str()) == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND)
+    {
+        SalamanderGeneral->Free(FileName);
+        FileName = deletedTitle.release();
+        SetTitle();
+        ResetPrefetch();
+        SalamanderGeneral->CutDirectory(changedPath.data());
+        SalamanderGeneral->PostChangeOnPathNotification(changedPath.c_str(), FALSE);
+    }
+    else if (interactivePreview)
+    {
+        // Cancellation or a failed shell operation leaves the original available.
+        OpenFile(FileName, -1, NULL);
+    }
 }
 
 LRESULT CRendererWindow::OnCommand(WPARAM wParam, LPARAM lParam, BOOL* closingViewer)
