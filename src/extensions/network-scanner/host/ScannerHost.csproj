@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-23 | Reference System.Text.Json 10.0.16 directly. | KillerScan.Engine brings in 10.0.15 with two known vulnerabilities. | | Claude Opus 5.6 |
 | 2026-12-10 | Raise the scanner host version to 1.1.0. | The panel no longer loops on a device and records a corrected device type. | | Grok 4.7 |
 | 2026-12-02 | Add the Network Scanner host project. | Call KillerScan.Engine without copying the GPLv3 application. | | Grok 4.7 |
 -->
@@ -24,6 +25,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="KillerScan.Engine" Version="1.9.9" />
+    <!-- KillerScan.Engine brings in 10.0.15, which has two known denial-of-service vulnerabilities -->
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
