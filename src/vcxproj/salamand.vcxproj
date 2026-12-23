@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- | Date | Summary | Reason | Ticket | Model |
+| 2026-12-23 | Add find_readahead.h. | Show the new header in the project. | | Claude Opus 5.6 |
 | 2026-12-11 | Compile the Tandem Commander host adapter. | Link the TC interface views and idle-request bridge into the core executable. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-10 | Build verified tree handle opens in the host. | Keep laboratory injection controls off in the application. | https://github.com/KRtkovo-eu-AI/salamander/issues/988 | GPT-6.2 Sol |
 | 2026-12-05 | Compile named profile catalog and activation support. | Link the issue #876 profile runtime into the main executable. | https://github.com/KRtkovo-eu-AI/salamander/issues/876 | openai/gpt-6-luna-pro |
@@ -1107,6 +1108,7 @@
     </ClInclude>
     <ClInclude Include="..\filter.h">
     </ClInclude>
+    <ClInclude Include="..\find_readahead.h" />
     <ClInclude Include="..\find.h">
     </ClInclude>
     <ClInclude Include="..\finduia.h">

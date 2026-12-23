@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-23 | Credit rustyfiles for the parallel Find listing. | Record the project which inspired the change; no code is used. | | Claude Opus 5.6 |
 | 2026-12-11 | 标注 Tandem Commander SDK 参考来源。 | 记录插件兼容性所依据的接口来源。 | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
@@ -30,6 +31,7 @@
 | Unicode 和 Win32 长路径 | 文件名处理部分 | Samandarin 包含源自 [Sally](https://github.com/0xeb/sally) 的 fork [Elias Bachaalany (0xeb)](https://github.com/0xeb) 的代码和实现工作，或大量受其启发。根据 GNU Library General Public License 授权。 |
 | Lua 5.5.0 | Salamatrix Lua Runtime 随附的解释器 | [Lua.org, PUC-Rio](https://www.lua.org/)，由固定的 vcpkg `lua[tools]` 包安装。Copyright (c) 1994-2025 Lua.org, PUC-Rio。MIT 许可证；完整声明以 `plugins/extension-runtimes/luaruntime/runtime/LICENSE-LUA.txt` 分发。 |
 | win32-darkmodelib | 共享对话框和 Salamatrix 对话框的原生 Windows 深色模式支持 | 来自 [ozone10/win32-darkmodelib](https://github.com/ozone10/win32-darkmodelib)，commit `b58eb027c4a114c1b1c8fd09870ead982f1b1e72`。Mozilla Public License 2.0，部分代码采用 MIT 许可证。; see `src/third_party/darkmodelib/LICENSE.md` and `LICENSE-MIT.md`. |
+| rustyfiles | 主程序中的查找功能 | 搜索时并行读取目录的思路来自 [gelenmedya/rustyfiles](https://github.com/gelenmedya/rustyfiles)，版权所有 (c) 2026 Özer Güzel，MIT 许可证。未包含其代码。 |
 | KillerScan.Engine 1.9.9 | 用于“网络扫描器”扩展的本地网络发现 | Steve the Killer 的库，版权 2026，MPL-2.0，未标记为与次级许可证不兼容。NuGet 包 1.9.9。源码：[SteveTheKiller/KillerScan](https://github.com/SteveTheKiller/KillerScan) commit `3fdb6c81df3ae663e6c71344a6eece56e2783a8d` 的 `Engine/`。许可文本：`src/extensions/network-scanner/host/KillerScan.Engine.LICENSE`。宿主和脚本为 GPL-2.0-or-later。它们按请求调用引擎进行发现、可选的速度测试和可选的厂商数据库刷新。查看器会为所选网络启动官方 KillerScan 窗口。该 GPLv3 应用程序仅在用户要求时下载，不会复制到此仓库；其终端和更新检查仍留在上游项目中。 |
 | llama.cpp | SalamatrixAI 按需本地 CPU 推理可执行文件 | [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp)，固定版本 `b10107`。MIT 许可证。 The configuration downloader retrieves the runtime and its license notice directly for the user. |
 | Qwen2.5-Coder 1.5B Instruct GGUF | 推荐的 SalamatrixAI 本地模型 | [Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF)，固定的 `q4_k_m` 文件。Apache License 2.0。 The configuration downloader retrieves the model and license notice directly for the user. |

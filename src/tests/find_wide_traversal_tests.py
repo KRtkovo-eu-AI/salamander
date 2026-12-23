@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-23 | Repeat the traversal with directories listed ahead. | Results, order and denied paths must not depend on it. | | Claude Opus 5.6 |
 # | 2026-11-11 | Exercise typed protected Find outcomes. | Preserve wide traversal after reporting scope capacity. | #731 | GPT-6.1 Terra |
 # | 2026-11-10 | Run the actual ordinary Find traversal against a long NTFS fixture. | Verify exact protected retries and preservation of readable results. | #731 | GPT-6.1 Sol |
 """Compile the actual ordinary Find traversal with controlled denial seams."""
@@ -41,12 +42,15 @@ def main():
             for configuration, flags in (("Debug", ["/MDd", "/D_DEBUG", "/Od"]), ("Release", ["/MD", "/DNDEBUG", "/O2"])):
                 print("Ordinary Find traversal:", configuration, flush=True)
                 result = run([compiler, "/nologo", "/std:c++17", "/EHsc", "/utf-8", "/W4", "/WX", *flags,
+                              "/I" + str(Path(__file__).resolve().parents[1]),
                               str(cpp), "/Fe:" + str(exe)], cwd=build, env=env, timeout=30)
                 if result.returncode:
                     return result.returncode
-                result = run([str(exe), str(root), str(long_parent)], cwd=build, env=env, timeout=15)
-                if result.returncode:
-                    return result.returncode
+                for threads in ("0", "1", "4"):
+                    print("Threads listing ahead:", threads, flush=True)
+                    result = run([str(exe), str(root), str(long_parent), threads], cwd=build, env=env, timeout=15)
+                    if result.returncode:
+                        return result.returncode
         finally:
             if extended.is_dir():
                 shutil.rmtree(extended)

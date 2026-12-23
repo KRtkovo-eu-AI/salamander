@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-23 | Run every case with directories listed ahead as well. | Results, order and denied paths must not depend on it. | | Claude Opus 5.6 |
 // | 2026-11-11 | Model protected Find queue outcomes during wide traversal. | Keep capacity and Stop distinct from denied access. | #731 | GPT-6.1 Terra |
 // | 2026-11-10 | Exercise wide DFS and exact denied paths. | Preserve ordinary siblings and bound a denied retry to its original path. | #731 | GPT-6.1 Sol |
 #include <windows.h>
@@ -9,11 +10,13 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "find_readahead.h"
 
 #define HANDLES_Q(value) (value)
 #define HANDLES(value) (value)
 constexpr size_t SAL_MAX_PATH = 32768;
 constexpr DWORD FLI_INFO = 1, FLI_ERROR = 2, FLI_IGNORE = 4;
+constexpr DWORD FindIncompleteProtectedFailure = 1;
 constexpr int IDS_FINDLOG_SKIP = 1, IDS_TOOLONGNAME = 2, IDS_DIRERRORFORMAT = 3;
 const char* LoadStr(int) { return "status"; }
 const char* GetErrorText(DWORD) { return "error"; }
@@ -46,6 +49,7 @@ struct CGrepData
     TestSearchingText* SearchingText;
     bool StopSearch = false;
     bool SearchIncomplete = false;
+    DWORD IncompleteReasons = 0;
     bool Grep = false;
     bool StopOnFirst = false;
     std::vector<std::wstring> found;
@@ -99,7 +103,7 @@ BOOL TestFileContent(DWORD, DWORD, const char*, CGrepData*, bool, bool* denied, 
     CloseHandle(file);
     return TRUE;
 }
-enum class FindQueueResult { Added, Stopped, Limit, Failed };
+enum class FindQueueResult { Added, Stopped, Limit, Failed, OutOfMemory };
 void ReportFindScopeLimit(CGrepData* data, const char* path) {
     if (!data->StopSearch) { data->SearchIncomplete = true; AddFindLog(data, FLI_ERROR, "limit 32", path); }
 }
@@ -108,7 +112,8 @@ struct FindProtectedQueue
     std::vector<std::wstring> files, directories;
     bool capacity = false, stopOnAdd = false;
     FindQueueResult Add(CGrepData* data, const std::wstring& path, CMaskGroup*, BOOL, int,
-             const std::shared_ptr<CFindIgnore>&, const WIN32_FIND_DATAW* file = nullptr)
+             const std::shared_ptr<CFindIgnore>&, const WIN32_FIND_DATAW* file = nullptr,
+             const std::wstring& = {}, bool = true)
     {
         (file ? files : directories).push_back(path);
         if (stopOnAdd) data->StopSearch = true;
@@ -127,15 +132,20 @@ HANDLE EnumerateFixture(const wchar_t* path, WIN32_FIND_DATAW* file)
     }
     return FindFirstFileW(path, file);
 }
+HANDLE EnumerateAheadFixture(const wchar_t* path, WIN32_FIND_DATAW* file)
+{
+    return EnumerateFixture(path, file);
+}
 #define FindFirstFileW EnumerateFixture
 @@TRAVERSAL@@
 #undef FindFirstFileW
 
 int wmain(int argc, wchar_t** argv)
 {
-    if (argc != 3)
+    if (argc != 4)
         return 2;
     const std::wstring root(argv[1]), longParent(argv[2]);
+    const int threads = _wtoi(argv[3]); // 0 = without CFindReadAhead
     CMaskGroup mask;
     TestSearchingText status;
     CGrepData data{};
@@ -143,7 +153,10 @@ int wmain(int argc, wchar_t** argv)
     data.Grep = true;
     FindProtectedQueue queue;
     const auto execute = [&](BOOL recurse) {
-        SearchDirectory(root, static_cast<int>(root.size() + 1), &mask, recurse, &data, nullptr, {}, queue);
+        std::unique_ptr<CFindReadAhead> readAhead;
+        if (threads > 0)
+            readAhead = std::make_unique<CFindReadAhead>(root, threads, nullptr, EnumerateAheadFixture);
+        SearchDirectory(root, static_cast<int>(root.size() + 1), &mask, recurse, &data, nullptr, {}, queue, readAhead.get());
     };
     execute(TRUE);
     auto expected = std::vector<std::wstring>{root + L"\\root.txt", root + L"\\later\\same.txt",
@@ -190,4 +203,5 @@ int wmain(int argc, wchar_t** argv)
     if (data.found.size() != 1 || !queue.files.empty() || !queue.directories.empty())
         return 1;
     std::puts("PASS Stop preserves the first result and stops entering children");
+    return 0;
 }
