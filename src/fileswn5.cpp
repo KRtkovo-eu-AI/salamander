@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023 Open Salamander Authors
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | 2026-12-20 | Skip unavailable viewer plugins in View With. | Keep the menu usable with unresolved viewer associations. | https://github.com/KRtkovo-eu-AI/salamander/issues/1005 | GPT-6 |
 // | 2026-11-27 | Prefer the most-specific editor mask for F4. | Ensure a concrete File Associations pattern such as *.html beats a broad *.* fallback regardless of runtime row provenance or order. | | openrouter/openai/gpt-6-luna-pro |
 // | 2026-11-25 | Admit bundled Branch viewers without dropping protected reads. | ViewFileInt keeps one consent scope and the Branch View handler policy. | https://github.com/KRtkovo-eu-AI/salamander/pull/843 | Grok 4.7 |
 // | 2026-11-15 | Open protected viewer documents through verified read handles. | Preserve panel consent and native block-based viewing. | #731 | GPT-6 |
@@ -3332,6 +3333,8 @@ void CFilesWindow::FillViewWithMenu(CMenuPopup* popup)
         {
             int pluginIndex = -item->ViewerType - 1;
             CPluginData* plugin = Plugins.Get(pluginIndex);
+            if (plugin == NULL)
+                continue; // Keep i as the index into the unfiltered list used by the command.
             lstrcpy(buff, plugin->Name);
             if (plugin->PluginIconIndex != -1) // the plugin has an icon
                 imgIndex = pluginIndex;
