@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-23 | List directories ahead of the Find traversal on several threads. | Name searches waited for one directory at a time. | | Claude Opus 5.6 |
 // | 2026-12-02 | Name shared UAC operations by their current role. | Avoid historical pilot terminology without changing behavior. | | GPT-6 |
 // | 2026-11-15 | Share Find and Refine read scopes across one consent. | Preserve exact selected roots and stop scope preparation on cancellation. | #731 | GPT-6 |
 // | 2026-11-15 | Retain large protected result identities for Refine. | Decouple identity capture from the viewer snapshot limit. | #731 | GPT-6 |
@@ -64,7 +65,9 @@
 
 #include "cfgdlg.h"
 #include "find.h"
+#include "find_readahead.h"
 #include "findtagstream.h"
+#include "storagesched.h"
 #include "md5.h"
 #include "common/widepath.h"
 #include "common/localizedtext.h"
@@ -2787,14 +2790,19 @@ private:
 // Traverse ordinary directories without consuming one thread stack frame per component.
 void SearchDirectory(std::wstring directory, int startPathLen, CMaskGroup* masksGroup, BOOL includeSubDirs,
                      CGrepData* data, CDuplicateCandidates* duplicateCandidates,
-                     const std::shared_ptr<CFindIgnore>& ignoreList, FindProtectedQueue& protectedQueue)
+                     const std::shared_ptr<CFindIgnore>& ignoreList, FindProtectedQueue& protectedQueue,
+                     CFindReadAhead* readAhead = nullptr)
 {
     const std::wstring searchRoot = directory;
     struct PendingDirectory
     {
         std::wstring name;
         size_t parentLength;
+        CFindReadAhead::CNodePtr node;
     };
+    CFindReadAhead::CNodePtr node;
+    if (readAhead)
+        node = readAhead->Root();
     try
     {
         std::vector<PendingDirectory> pending;
@@ -2823,10 +2831,14 @@ void SearchDirectory(std::wstring directory, int startPathLen, CMaskGroup* masks
                 }
 
                 WIN32_FIND_DATAW file;
-                const HANDLE raw = HANDLES_Q(FindFirstFileW(pattern.c_str(), &file));
-                if (raw == INVALID_HANDLE_VALUE)
+                // The listing may be ready already; otherwise list the directory here.
+                const auto listing = readAhead ? readAhead->Take(node, [data] { return data->StopSearch ? true : false; }) : nullptr;
+                if (data->StopSearch)
+                    return;
+                const HANDLE raw = listing ? nullptr : HANDLES_Q(FindFirstFileW(pattern.c_str(), &file));
+                if (listing ? !listing->Next(file) : raw == INVALID_HANDLE_VALUE)
                 {
-                    DWORD error = GetLastError();
+                    DWORD error = listing ? listing->OpenError : GetLastError();
                     // Preserve ordinary traversal and defer only the denied
                     // subtree for a consent scoped to this search root.
                     if (error == ERROR_ACCESS_DENIED)
@@ -2853,6 +2865,7 @@ void SearchDirectory(std::wstring directory, int startPathLen, CMaskGroup* masks
                 const std::unique_ptr<void, decltype(close)> find(raw, close);
                 data->SearchingText->Set(display.c_str());
                 const size_t firstChild = pending.size();
+                size_t childIndex = 0;
                 do
                 {
                     if (data->StopSearch)
@@ -2862,7 +2875,10 @@ void SearchDirectory(std::wstring directory, int startPathLen, CMaskGroup* masks
                         continue;
                     const bool isDir = (file.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
                     if (isDir && includeSubDirs)
-                        pending.push_back({leaf, directory.size()});
+                    {
+                        pending.push_back({leaf, directory.size(), readAhead ? readAhead->Child(node, childIndex, leaf) : nullptr});
+                        childIndex++;
+                    }
 
                     const CQuadWord size(file.nFileSizeLow, file.nFileSizeHigh);
                     if (!data->Criteria.Test(file.dwFileAttributes, &size, &file.ftLastWriteTime) ||
@@ -2914,8 +2930,8 @@ void SearchDirectory(std::wstring directory, int startPathLen, CMaskGroup* masks
                     if (match)
                         AddFoundItem(nullptr, nullptr, file.nFileSizeLow, file.nFileSizeHigh, file.dwFileAttributes,
                                      &file.ftLastWriteTime, isDir, data, duplicateCandidates, directory.c_str(), leaf);
-                } while (FindNextFileW(find.get(), &file));
-                const DWORD error = GetLastError();
+                } while (listing ? listing->Next(file) : FindNextFileW(find.get(), &file) != FALSE);
+                const DWORD error = listing ? listing->EndError : GetLastError();
                 if (!data->StopSearch && error != ERROR_NO_MORE_FILES)
                 {
                     const auto message = FormatFindError(IDS_DIRERRORFORMAT, error);
@@ -2931,6 +2947,7 @@ void SearchDirectory(std::wstring directory, int startPathLen, CMaskGroup* masks
             const auto& next = pending.back();
             directory.resize(next.parentLength);
             SalPathAppendW(directory, next.name.c_str());
+            node = next.node;
             pending.pop_back();
         } while (!data->StopSearch);
     }
@@ -2939,6 +2956,33 @@ void SearchDirectory(std::wstring directory, int startPathLen, CMaskGroup* masks
         data->IncompleteReasons |= FindIncompleteProtectedFailure;
         AddFindLog(data, FLI_ERROR, GetErrorText(ERROR_NOT_ENOUGH_MEMORY), "");
     }
+}
+
+// How many threads list directories ahead of the search in 'directory'. A disk with moving
+// heads gets none, it is fastest with one directory at a time. Many virtual and RAID disks do
+// not tell what they are; they get a few threads, except on USB, where it may be a hard disk.
+static int GetFindReadAheadThreads(const std::wstring& directory)
+{
+    COperationStorageUse storage;
+    StorageUse_Reset(&storage);
+    AddPathToStorageUse(&storage, SalWideToMultiBytePath(directory.c_str(), CP_UTF8).c_str(), SACCESS_READ);
+    if (storage.ClaimCount == 0)
+        return 0;
+    bool fast = true;
+    for (int i = 0; i < storage.ClaimCount; i++)
+    {
+        const CStorageClaim& claim = storage.Claims[i];
+        if (claim.Kind == SRES_LOCAL && (claim.Media == SMEDIA_SSD || claim.Media == SMEDIA_NVME))
+            continue;
+        if (claim.Kind == SRES_LOCAL && (claim.Media == SMEDIA_HDD || claim.Bus == SBUS_USB))
+            return 0;
+        if (claim.Kind != SRES_LOCAL && claim.Kind != SRES_NETWORK &&
+            (directory.size() < 2 || directory[1] != L':' ||
+             GetDriveTypeW((directory.substr(0, 2) + L"\\").c_str()) != DRIVE_FIXED))
+            return 0;
+        fast = false; // network or unknown
+    }
+    return fast ? std::clamp(static_cast<int>(std::thread::hardware_concurrency()), 2, 8) : 4;
 }
 
 void RefineData(CMaskGroup* masksGroup, CGrepData* data)
@@ -3169,8 +3213,30 @@ unsigned GrepThreadFBody(void* ptr)
                     }
                 }
                 else if (!wideDirectory.empty())
+                {
+                    std::unique_ptr<CFindReadAhead> readAhead;
+                    try
+                    {
+                        const int threads = includeSubDirs ? GetFindReadAheadThreads(wideDirectory) : 0;
+                        if (threads > 0)
+                            readAhead = std::make_unique<CFindReadAhead>(
+                                wideDirectory, threads,
+                                [ignoreList, len](const std::wstring& path)
+                                {
+                                    if (!ignoreList)
+                                        return false;
+                                    std::wstring prefix = path;
+                                    SalPathAppendW(prefix, L"");
+                                    return ignoreList->Contains(SalWideToMultiBytePath(prefix.c_str(), GetACP()).c_str(), len) != FALSE;
+                                });
+                    }
+                    catch (const std::bad_alloc&)
+                    {
+                        readAhead.reset(); // search without it
+                    }
                     SearchDirectory(std::move(wideDirectory), len, mg, includeSubDirs, data,
-                                    duplicateCandidates, ignoreList, protectedQueue);
+                                    duplicateCandidates, ignoreList, protectedQueue, readAhead.get());
+                }
 
                 if (data->StopSearch)
                     break;
