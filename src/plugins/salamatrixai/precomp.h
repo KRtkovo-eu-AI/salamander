@@ -15,3 +15,7 @@
 #include "../salamatrix/salamatrix_ai.h"
 #include "../salamatrix/salamatrix_ui.h"
 #include "salamatrixai.h"
+
+#ifdef SALAMATRIX_HOST_SALLY
+#include "../salamatrix-host/salamatrix_host_sally.h"
+#endif

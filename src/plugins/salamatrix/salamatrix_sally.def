@@ -1,0 +1,12 @@
+; | Date | Summary | Reason | Ticket | Model |
+; | 2026-12-24 | Export Sally SDK 109 entry points and the plugin-local service registry. | Stock Sally loads .dll plugins and has no host QueryService. | | Grok 4.7 |
+LIBRARY SALAMATRIX.DLL
+
+EXPORTS SalamanderPluginEntry
+EXPORTS SalamanderPluginGetReqVer
+EXPORTS SalamatrixIntegrateInstalledExtensions
+EXPORTS SalamatrixQueryService
+EXPORTS SalamatrixRegisterServiceOwned
+EXPORTS SalamatrixUnregisterServiceOwned
+EXPORTS SalamatrixAcquireService
+EXPORTS SalamatrixReleaseService

@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2026 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-24 | Add Sally extension configuration strings and dialog IDs. | Stock Sally has no Plugin Manager extension catalog. | | Grok 4.7 |
 
 #pragma once
 
@@ -31,3 +34,15 @@
 #define IDS_VIEWER_FIND_NEXT 2030
 #define IDS_VIEWER_FIND_PREVIOUS 2031
 #define IDS_VIEWER_GOTO_LINE 2032
+#define IDS_SALLY_EXT_TITLE 2040
+#define IDS_SALLY_EXT_ENABLE 2041
+#define IDS_SALLY_EXT_DISABLE 2042
+#define IDS_SALLY_EXT_CONFIGURE 2043
+#define IDS_SALLY_EXT_CLOSE 2044
+#define IDS_SALLY_EXT_ENABLED 2045
+#define IDS_SALLY_EXT_DISABLED 2046
+#define IDD_SALLY_EXTENSIONS 2100
+#define IDC_SALLY_EXT_LIST 2101
+#define IDC_SALLY_EXT_ENABLE 2102
+#define IDC_SALLY_EXT_DISABLE 2103
+#define IDC_SALLY_EXT_CONFIGURE 2104

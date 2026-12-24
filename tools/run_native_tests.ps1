@@ -4,6 +4,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-24 | Run the Sally overlay adapter and export checks. | Stock Sally loads SDK 109 DLLs and has no host QueryService. | | Grok 4.7 |
 # | 2026-12-07 | Run project workspace and tab-label contracts in CI. | Guard portable tab prefix and group name persistence. | | GPT-6 (Codex) |
 # | 2026-12-05 | Run the edit word handler lifetime fixture. | Test synchronous control destruction during word commands. | https://github.com/KRtkovo-eu-AI/salamander/issues/923 | GPT-6 |
 # | 2026-12-03 | Run the Same Files folder-dialog contract. | The panel must ask for one or two folders and must read the other panel. | | Grok 4.7 |
@@ -290,6 +291,14 @@ try {
                 '-B',
                 (Join-Path $repositoryRoot `
                     'src\plugins\salamatrix\tests\salamatrix_regression_tests.py')
+            )
+        },
+        @{
+            Name = 'sally_overlay_tests'
+            Arguments = @(
+                '-B',
+                (Join-Path $repositoryRoot `
+                    'src\plugins\salamatrix\tests\sally_overlay_tests.py')
             )
         },
         @{

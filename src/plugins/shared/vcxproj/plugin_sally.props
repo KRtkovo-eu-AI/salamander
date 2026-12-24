@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+| Date | Summary | Reason | Ticket | Model |
+| 2026-12-24 | Compile Sally overlay plugins as C++17. | Vendored Sally SDK headers use nested namespace definitions. | | Grok 4.7 |
+| 2026-12-24 | Build Salamatrix plugins as Sally SDK 109 DLLs. | Stock Sally loads .dll plugins and cannot load Samandarin .spl files. | | Grok 4.7 |
+-->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <OutDir>$(OPENSAL_BUILD_DIR)salamander\$(Configuration)_$(ShortPlatform)_sally\plugins\$(ProjectName)\</OutDir>
+    <IntDir>$(OutDir)Intermediate\</IntDir>
+    <TargetExt>.dll</TargetExt>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <PreprocessorDefinitions>SALAMATRIX_HOST_SALLY;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\..\salamatrix-host;..\..\shared-sally;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <OutputFile>$(OutDir)$(ProjectName).dll</OutputFile>
+      <ModuleDefinitionFile>..\$(ProjectName)_sally.def</ModuleDefinitionFile>
+      <AdditionalDependencies>bcrypt.lib;gdiplus.lib;rstrtmgr.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>
