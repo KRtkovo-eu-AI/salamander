@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-24 | Keep unread host columns and terminate plugin column text. | Opening the Salamatrix FS panel flushed empty GetText callbacks and converted unterminated UTF-8 transfer text. | | Grok 4.7 |
+// | 2026-12-24 | Cache Sally host interfaces during PluginEntry. | The host entry object lives only for that call, so later GetMainWindowHWND must not dereference it. | | Grok 4.7 |
 // | 2026-12-24 | Implement the Sally host bridge. | Compat sources call a C API that converts Samandarin char* requests into Sally wide SDK calls. | | Grok 4.7 |
 
 #include "salamatrix_sally_precomp.h"
@@ -11,6 +13,12 @@
 namespace
 {
 void* g_sallyEntry = NULL;
+CSalamanderGeneralAbstract* g_sallyGeneral = NULL;
+CSalamanderGUIAbstract* g_sallyGUI = NULL;
+HWND g_sallyParentWindow = NULL;
+int g_sallyVersion = 0;
+DWORD g_sallyLoadInformation = 0;
+WORD g_sallyLanguageID = 0x409;
 void* g_compatPlugin = NULL;
 void* g_currentRegistry = NULL;
 void* g_currentConnect = NULL;
@@ -43,12 +51,12 @@ CSalamanderPluginEntryAbstract* Entry()
 
 CSalamanderGeneralAbstract* General()
 {
-    return Entry() != NULL ? Entry()->GetSalamanderGeneral() : NULL;
+    return g_sallyGeneral;
 }
 
 CSalamanderGUIAbstract* GUI()
 {
-    return Entry() != NULL ? Entry()->GetSalamanderGUI() : NULL;
+    return g_sallyGUI;
 }
 
 CSalamanderRegistryAbstract* Registry()
@@ -191,8 +199,30 @@ private:
 };
 }
 
-void SalamatrixHostSetSallyEntry(void* sallyEntry) { g_sallyEntry = sallyEntry; }
+void SalamatrixHostSetSallyEntry(void* sallyEntry)
+{
+    // Sally constructs CSalamanderPluginEntry on the stack for SalamanderPluginEntry only.
+    // Cache the interfaces that remain valid for the plugin lifetime, then drop the entry object.
+    g_sallyEntry = sallyEntry;
+    g_sallyGeneral = NULL;
+    g_sallyGUI = NULL;
+    g_sallyParentWindow = NULL;
+    g_sallyVersion = 0;
+    g_sallyLoadInformation = 0;
+    g_sallyLanguageID = 0x409;
+    CSalamanderPluginEntryAbstract* entry = Entry();
+    if (entry == NULL)
+        return;
+    g_sallyGeneral = entry->GetSalamanderGeneral();
+    g_sallyGUI = entry->GetSalamanderGUI();
+    g_sallyParentWindow = entry->GetParentWindow();
+    g_sallyVersion = entry->GetVersion();
+    g_sallyLoadInformation = entry->GetLoadInformation();
+    g_sallyLanguageID = entry->GetCurrentSalamanderLanguageID();
+}
+void SalamatrixHostDropSallyEntryObject(void) { g_sallyEntry = NULL; }
 void* SalamatrixHostGetSallyEntry(void) { return g_sallyEntry; }
+void* SalamatrixSallyGetGeneral(void) { return g_sallyGeneral; }
 void SalamatrixHostSetCompatPlugin(void* plugin) { g_compatPlugin = plugin; }
 void* SalamatrixHostGetCompatPlugin(void) { return g_compatPlugin; }
 
@@ -204,10 +234,10 @@ HINSTANCE SalamatrixSallyGetPluginModule(void)
     return module;
 }
 
-int SalamatrixSallyGetVersion(void) { return Entry() != NULL ? Entry()->GetVersion() : 0; }
-HWND SalamatrixSallyGetParentWindow(void) { return Entry() != NULL ? Entry()->GetParentWindow() : NULL; }
-DWORD SalamatrixSallyGetLoadInformation(void) { return Entry() != NULL ? Entry()->GetLoadInformation() : 0; }
-WORD SalamatrixSallyGetLanguageID(void) { return Entry() != NULL ? Entry()->GetCurrentSalamanderLanguageID() : 0x409; }
+int SalamatrixSallyGetVersion(void) { return g_sallyVersion; }
+HWND SalamatrixSallyGetParentWindow(void) { return g_sallyParentWindow; }
+DWORD SalamatrixSallyGetLoadInformation(void) { return g_sallyLoadInformation; }
+WORD SalamatrixSallyGetLanguageID(void) { return g_sallyLanguageID; }
 
 BOOL SalamatrixSallySetBasicPluginData(const char* pluginName, DWORD functions,
                                        const char* version, const char* copyright,
@@ -302,7 +332,7 @@ void SalamatrixSallyGetPluginFSName(char* buf, int fsNameIndex)
         return;
     LocalStringBuffer name;
     if (General()->GetPluginFSName(name.Get(), fsNameIndex))
-        SalamatrixWideToUtf8(name.Text(), buf, SALAMATRIX_HOST_PATH_CHARS);
+        SalamatrixWideToUtf8(name.Text(), buf, MAX_PATH);
 }
 
 BOOL SalamatrixSallyGetPanelItem(int kind, int panel, int* index, BOOL* isDir,
@@ -864,6 +894,8 @@ static void SyncTransferIn()
         *g_transferRowData = *g_sallyTransferRowData;
 }
 
+static void TerminateCompatTransferBuffer();
+
 static void DispatchColumnText(int index)
 {
     SyncTransferIn();
@@ -871,6 +903,7 @@ static void DispatchColumnText(int index)
         *g_transferLen = 0;
     if (index >= 0 && index < SALAMATRIX_MAX_COLUMN_CALLBACKS && g_pluginColumnText[index] != NULL)
         g_pluginColumnText[index]();
+    TerminateCompatTransferBuffer();
     SalamatrixSallyViewSyncTransferOut();
 }
 
@@ -940,19 +973,35 @@ static int RememberColumnCallback(FColumnGetText callback)
     return -1;
 }
 
-static void ConvertColumnToSally(const SalamatrixBridgeColumn& column, CColumn& sally)
+static void ConvertColumnToSally(const SalamatrixBridgeColumn& column, CColumn& sally, BOOL replaceGetText)
 {
-    memset(&sally, 0, sizeof(sally));
     SalamatrixUtf8ToWide(column.Name, sally.Name, 30);
     SalamatrixUtf8ToWide(column.Description, sally.Description, 100);
-    int slot = RememberColumnCallback(reinterpret_cast<FColumnGetText>(column.GetText));
-    sally.GetText = slot >= 0 ? ColumnTrampoline(slot) : NULL;
+    if (replaceGetText)
+    {
+        int slot = RememberColumnCallback(reinterpret_cast<FColumnGetText>(column.GetText));
+        sally.GetText = slot >= 0 ? ColumnTrampoline(slot) : NULL;
+    }
     sally.CustomData = column.CustomData;
     sally.SupportSorting = column.SupportSorting;
     sally.LeftAlignment = column.LeftAlignment;
     sally.ID = column.ID;
     sally.Width = column.Width;
     sally.FixedWidth = column.FixedWidth;
+}
+
+static void TerminateCompatTransferBuffer()
+{
+    if (g_transferBuffer == NULL)
+        return;
+    int length = g_transferLen != NULL ? *g_transferLen : 0;
+    if (length < 0)
+        length = 0;
+    if (length > 1023)
+        length = 1023;
+    g_transferBuffer[length] = 0;
+    if (g_transferLen != NULL)
+        *g_transferLen = length;
 }
 
 DWORD SalamatrixSallyViewGetViewMode(void* sallyView)
@@ -992,7 +1041,8 @@ BOOL SalamatrixSallyViewInsertColumn(void* sallyView, int index, const Salamatri
     if (sallyView == NULL || column == NULL)
         return FALSE;
     CColumn sally;
-    ConvertColumnToSally(*column, sally);
+    memset(&sally, 0, sizeof(sally));
+    ConvertColumnToSally(*column, sally, TRUE);
     return static_cast<CSalamanderViewAbstract*>(sallyView)->InsertColumn(index, &sally);
 }
 BOOL SalamatrixSallyViewInsertStandardColumn(void* sallyView, int index, DWORD id)
@@ -1017,7 +1067,14 @@ BOOL SalamatrixSallyViewSetColumn(void* sallyView, int index, const SalamatrixBr
     CColumn* sally = const_cast<CColumn*>(static_cast<CSalamanderViewAbstract*>(sallyView)->GetColumn(index));
     if (sally == NULL)
         return FALSE;
-    ConvertColumnToSally(*column, *sally);
+    FColumnGetText previousGetText = sally->GetText;
+    ConvertColumnToSally(*column, *sally, FALSE);
+    FColumnGetText incomingGetText = reinterpret_cast<FColumnGetText>(column->GetText);
+    if (incomingGetText != previousGetText)
+    {
+        int slot = RememberColumnCallback(incomingGetText);
+        sally->GetText = slot >= 0 ? ColumnTrampoline(slot) : NULL;
+    }
     return TRUE;
 }
 
@@ -1122,6 +1179,7 @@ void SalamatrixSallyViewSyncTransferOut(void)
 {
     if (g_sallyTransferBuffer != NULL && g_transferBuffer != NULL)
     {
+        TerminateCompatTransferBuffer();
         std::wstring wide = WideCopy(g_transferBuffer);
         int count = static_cast<int>(wide.size());
         if (count > 1023)

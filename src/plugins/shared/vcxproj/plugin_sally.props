@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-24 | Keep Samandarin SDK headers ahead of the vendored Sally SDK. | Plugin sources include spl_vers.h by name and must keep LAST_VERSION_OF_SALAMANDER 107. | | Grok 4.7 |
 | 2026-12-24 | Compile Sally overlay plugins as C++17. | Vendored Sally SDK headers use nested namespace definitions. | | Grok 4.7 |
 | 2026-12-24 | Build Salamatrix plugins as Sally SDK 109 DLLs. | Stock Sally loads .dll plugins and cannot load Samandarin .spl files. | | Grok 4.7 |
 -->
@@ -14,7 +15,7 @@
     <ClCompile>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <PreprocessorDefinitions>SALAMATRIX_HOST_SALLY;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>..\..\salamatrix-host;..\..\shared-sally;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\..\salamatrix-host;..\..\shared;..\..\shared-sally;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <OutputFile>$(OutDir)$(ProjectName).dll</OutputFile>

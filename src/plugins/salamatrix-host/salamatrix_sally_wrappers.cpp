@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-24 | Remember the live Sally directory after a successful listing. | Incremental FS updates must change the directory the panel is already showing. | | Grok 4.7 |
+// | 2026-12-24 | Use the cached Sally general interface after PluginEntry. | The host entry object is gone once SalamanderPluginEntry returns. | | Grok 4.7 |
 // | 2026-12-24 | Keep Sally wrapper class names in the global namespace. | Anonymous-namespace forward declarations hid the real wrapper types. | | Grok 4.7 |
 // | 2026-12-24 | Wrap Samandarin plugin interfaces for the Sally host. | Sally calls SDK 109 wide methods while Salamatrix keeps SDK 107 char* implementations. | | Grok 4.7 |
 
@@ -328,6 +330,8 @@ public:
         BOOL ok = SalamatrixCompatFSListCurrentPath(Compat, compatDir, &compatData, &iconsType, forceRefresh);
         SalamatrixCompatReleaseDirectory(compatDir);
         pluginData = WrapPluginData(compatData);
+        if (ok)
+            SalamatrixSallyRememberListedDirectory(Compat, dir, pluginData);
         return ok;
     }
     virtual BOOL WINAPI TryCloseOrDetach(BOOL forceClose, BOOL canDetach, BOOL& detach, int reason)
@@ -343,7 +347,7 @@ public:
         if (!SalamatrixCompatFSGetChangeDriveOrDisconnectItem(Compat, WideToUtf8(fsName).c_str(), &compatTitle, &icon, &destroyIcon))
             return FALSE;
         CSalamanderGeneralAbstract* general =
-            static_cast<CSalamanderPluginEntryAbstract*>(SalamatrixHostGetSallyEntry())->GetSalamanderGeneral();
+            static_cast<CSalamanderGeneralAbstract*>(SalamatrixSallyGetGeneral());
         title = general != NULL ? general->DupStr(Utf8ToWide(compatTitle).c_str()) : NULL;
         return title != NULL;
     }
@@ -532,6 +536,7 @@ public:
         CSalamatrixSallyFS* wrapped = static_cast<CSalamatrixSallyFS*>(fs);
         if (wrapped != NULL)
         {
+            SalamatrixSallyForgetListedDirectory(wrapped->Compat);
             g_fileSystems.erase(wrapped->Compat);
             g_compatToSallyFS.erase(wrapped->Compat);
             delete wrapped;

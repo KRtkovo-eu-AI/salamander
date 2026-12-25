@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-24 | Use the cached Sally general interface after PluginEntry. | The host entry object is gone once SalamanderPluginEntry returns. | | Grok 4.7 |
 # | 2026-12-24 | Generate Sally plugin wrappers for the Salamatrix overlay. | Sally SDK 109 uses a wide ABI while Salamatrix plugin sources keep the Samandarin char* interfaces. | | Grok 4.7 |
 
 """Generate Sally-facing wrappers that call the Samandarin-shaped plugin objects."""
@@ -86,11 +87,8 @@ wchar_t* SallyDup(const wchar_t* text)
 {
     if (text == NULL)
         return NULL;
-    CSalamanderPluginEntryAbstract* entry =
-        static_cast<CSalamanderPluginEntryAbstract*>(SalamatrixHostGetSallyEntry());
-    if (entry == NULL)
-        return NULL;
-    CSalamanderGeneralAbstract* general = entry->GetSalamanderGeneral();
+    CSalamanderGeneralAbstract* general =
+        static_cast<CSalamanderGeneralAbstract*>(SalamatrixSallyGetGeneral());
     if (general == NULL)
         return NULL;
     return general->DupStr(text);
@@ -214,18 +212,14 @@ extern "C" BOOL SalamatrixSallyDirectoryAddFileFromCompat(void* sallyDirectory, 
                                  wrapped);
     if (!ok)
     {
-        CSalamanderPluginEntryAbstract* entry =
-            static_cast<CSalamanderPluginEntryAbstract*>(SalamatrixHostGetSallyEntry());
-        if (entry != NULL)
+        CSalamanderGeneralAbstract* general =
+            static_cast<CSalamanderGeneralAbstract*>(SalamatrixSallyGetGeneral());
+        if (general != NULL)
         {
-            CSalamanderGeneralAbstract* general = entry->GetSalamanderGeneral();
-            if (general != NULL)
-            {
-                if (sallyFile.Name != NULL)
-                    general->Free(sallyFile.Name);
-                if (sallyFile.DosName != NULL)
-                    general->Free(sallyFile.DosName);
-            }
+            if (sallyFile.Name != NULL)
+                general->Free(sallyFile.Name);
+            if (sallyFile.DosName != NULL)
+                general->Free(sallyFile.DosName);
         }
     }
     return ok;
@@ -244,18 +238,14 @@ extern "C" BOOL SalamatrixSallyDirectoryAddDirFromCompat(void* sallyDirectory, c
     BOOL ok = dir->Host->AddDir(path != NULL ? pathWide.c_str() : NULL, sallyFile, wrapped);
     if (!ok)
     {
-        CSalamanderPluginEntryAbstract* entry =
-            static_cast<CSalamanderPluginEntryAbstract*>(SalamatrixHostGetSallyEntry());
-        if (entry != NULL)
+        CSalamanderGeneralAbstract* general =
+            static_cast<CSalamanderGeneralAbstract*>(SalamatrixSallyGetGeneral());
+        if (general != NULL)
         {
-            CSalamanderGeneralAbstract* general = entry->GetSalamanderGeneral();
-            if (general != NULL)
-            {
-                if (sallyFile.Name != NULL)
-                    general->Free(sallyFile.Name);
-                if (sallyFile.DosName != NULL)
-                    general->Free(sallyFile.DosName);
-            }
+            if (sallyFile.Name != NULL)
+                general->Free(sallyFile.Name);
+            if (sallyFile.DosName != NULL)
+                general->Free(sallyFile.DosName);
         }
     }
     return ok;

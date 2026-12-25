@@ -1,6 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-24 | Limit Sally incremental FS updates to existing rows. | Guessing host array layouts froze the main window and dropped listing rows. | | Grok 4.7 |
+// | 2026-12-24 | Apply Salamatrix FS listing changes in place on Sally. | Sally rebuilds the whole plugin-FS panel on every refresh, so a live extension listing kept clearing. | | Grok 4.7 |
+// | 2026-12-24 | Write released plugin-data pointers back through the Sally bridge. | Leaving a deleted PluginData pointer on the host item corrupted Sally when the Salamatrix FS panel closed. | | Grok 4.7 |
+// | 2026-12-24 | Document the Samandarin MAX_PATH contract for GetPluginFSName. | The Sally bridge must not write a 32768-character FS name into the plugin MAX_PATH buffer. | | Grok 4.7 |
+// | 2026-12-24 | Expose cached Sally general and drop the stack entry object. | Host entry methods are valid only during SalamanderPluginEntry. | | Grok 4.7 |
 // | 2026-12-24 | Include CommCtrl for HIMAGELIST in the Sally host bridge. | UTF conversion sources include the bridge without the Sally precompiled header. | | Grok 4.7 |
 // | 2026-12-24 | Expand the SDK-neutral Sally host bridge. | Plugin sources keep the Samandarin ABI while Sally-facing code uses SDK 109. | | Grok 4.7 |
 
@@ -80,7 +85,9 @@ void SalamatrixFreeUtf8(char* text);
 void SalamatrixFreeWide(wchar_t* text);
 
 void SalamatrixHostSetSallyEntry(void* sallyEntry);
+void SalamatrixHostDropSallyEntryObject(void);
 void* SalamatrixHostGetSallyEntry(void);
+void* SalamatrixSallyGetGeneral(void);
 void SalamatrixHostSetCompatPlugin(void* plugin);
 void* SalamatrixHostGetCompatPlugin(void);
 HINSTANCE SalamatrixSallyGetPluginModule(void);
@@ -154,6 +161,24 @@ void SalamatrixSallyMultiMonCenterWindow(HWND window, HWND byWnd, BOOL findTopWi
 void* SalamatrixSallyGetPanelPluginFS(int panel);
 void* SalamatrixSallyGetPanelPluginData(int panel);
 BOOL SalamatrixSallyRefreshPanelPathQuery(int panel);
+BOOL SalamatrixSallyGetPanelWithPluginFS(void* sallyFS, int* panel);
+
+typedef struct SalamatrixSallyIncrementalItem
+{
+    const char* Id;
+    const char* Name;
+    BOOL Directory;
+    DWORD Attr;
+    DWORD_PTR PluginData;
+} SalamatrixSallyIncrementalItem;
+
+void SalamatrixSallyRememberListedDirectory(void* compatFS, void* sallyDirectory, void* sallyPluginData);
+void SalamatrixSallyForgetListedDirectory(void* compatFS);
+BOOL SalamatrixSallyApplyIncrementalListing(
+    void* compatFS,
+    const SalamatrixSallyIncrementalItem* items,
+    int count,
+    BOOL listingComplete);
 
 BOOL SalamatrixSallyRegistryClearKey(HKEY key);
 BOOL SalamatrixSallyRegistryCreateKey(HKEY key, const char* name, HKEY* createdKey);
@@ -308,7 +333,7 @@ BOOL SalamatrixCompatToolbarCommand(int index, int* commandId, char* title, int 
 
 BOOL SalamatrixCompatPluginDataCallReleaseForFiles(void* compat);
 BOOL SalamatrixCompatPluginDataCallReleaseForDirs(void* compat);
-void SalamatrixCompatPluginDataRelease(void* compat, const SalamatrixBridgeFile* file, BOOL isDir);
+void SalamatrixCompatPluginDataRelease(void* compat, SalamatrixBridgeFile* file, BOOL isDir);
 void SalamatrixCompatPluginDataGetFileDataForUpDir(void* compat, const char* archivePath, SalamatrixBridgeFile* file);
 BOOL SalamatrixCompatPluginDataGetFileDataForNewDir(void* compat, const char* dirName, SalamatrixBridgeFile* file);
 HIMAGELIST SalamatrixCompatPluginDataGetSimplePluginIcons(void* compat, int iconSize);

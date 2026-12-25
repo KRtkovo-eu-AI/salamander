@@ -2,6 +2,15 @@
 # SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # | Date | Summary | Reason | Ticket | Model |
+# | 2026-12-24 | Require Sally FS updates to stay off process-heap walking. | Guessing host array layouts froze the main window and left the listing incomplete. | | Grok 4.7 |
+# | 2026-12-24 | Require Sally FS updates to change only added or removed rows. | A self-posted refresh restarted listing and Sally rebuilt the whole panel, so the extension list kept clearing. | | Grok 4.7 |
+# | 2026-12-24 | Require ReleasePluginData to clear the host PluginData pointer and keep a live FS listing across runtime unload. | Closing Sally with the Salamatrix FS panel open left a deleted pointer and rebuilt the catalog under that panel. | | Grok 4.7 |
+# | 2026-12-24 | Require FileFromBridge to zero CFileData when the bridge file is missing. | Plugin-FS SetupView passes a NULL upper directory and then frees the converted copy. | | Grok 4.7 |
+# | 2026-12-24 | Require the Sally view flush to keep unread host columns. | Opening the Salamatrix FS panel wrote NULL GetText callbacks over Size/Date columns. | | Grok 4.7 |
+# | 2026-12-24 | Require the Sally extension dialog to keep a clicked list row selected. | LBN_SELCHANGE was handled as a button command and refilled the list immediately. | | Grok 4.7 |
+# | 2026-12-24 | Require the overlay installer to warn against adding extension.json. | Sally Plugin Manager loads a selected .json file as a language catalog and reports error 2. | | Grok 4.7 |
+# | 2026-12-24 | Require the Sally adapter to cache host interfaces during PluginEntry. | The host entry object is stack-allocated and cannot be used during plugin unload. | | Grok 4.7 |
+# | 2026-12-24 | Require plugin sources to keep the Samandarin SDK version check. | A bare spl_vers.h include made the framework demand Sally SDK 109 from the compat host. | | Grok 4.7 |
 # | 2026-12-24 | Verify the Sally overlay adapter, exports, and service lookup. | Stock Sally loads SDK 109 DLLs and has no host QueryService. | | Grok 4.7 |
 
 """Noninteractive checks for the Salamatrix Sally overlay."""
@@ -50,10 +59,93 @@ def source_contracts() -> None:
     sam_vers = read(ROOT / "src/plugins/shared/spl_vers.h")
     require(sam_vers, r"#define LAST_VERSION_OF_SALAMANDER 107",
             "Samandarin SDK is no longer 107")
+    props = read(ROOT / "src/plugins/shared/vcxproj/plugin_sally.props")
+    require(props, r"\.\.\\\.\.\\shared;\.\.\\\.\.\\shared-sally",
+            "Sally plugin props do not keep Samandarin SDK headers ahead of the vendored Sally SDK")
+    versinfo = read(ROOT / "src/plugins/salamatrix/versinfo.rh2")
+    require(versinfo, r'#include "\.\./shared/spl_vers\.h"',
+            "Salamatrix versinfo still includes spl_vers.h by bare name")
 
     entry = read(ROOT / "src/plugins/salamatrix-host/salamatrix_sally_entry.cpp")
     require(entry, r"return LAST_VERSION_OF_SALAMANDER;",
             "Sally plugin entry does not return the vendored SDK version")
+    require(entry, r"SalamatrixHostSetSallyEntry\(salamander\);",
+            "Sally plugin entry does not cache the host interfaces")
+    require(entry, r"SalamatrixHostDropSallyEntryObject\(\);",
+            "Sally plugin entry keeps the stack-allocated host entry object")
+
+    bridge = read(ROOT / "src/plugins/salamatrix-host/salamatrix_sally_bridge.cpp")
+    require(bridge, r"g_sallyGeneral = entry->GetSalamanderGeneral\(\);",
+            "Sally bridge does not cache GetSalamanderGeneral during PluginEntry")
+    require(bridge, r"g_sallyGUI = entry->GetSalamanderGUI\(\);",
+            "Sally bridge does not cache GetSalamanderGUI during PluginEntry")
+    require(bridge, r"CSalamanderGeneralAbstract\* General\(\)\s*\{\s*return g_sallyGeneral;",
+            "Sally bridge still resolves General through the host entry object")
+    if "Entry()->GetSalamanderGeneral()" in bridge:
+        fail("Sally bridge still calls GetSalamanderGeneral on the host entry object")
+
+    wrappers = read(ROOT / "src/plugins/salamatrix-host/salamatrix_sally_wrappers.cpp")
+    if "SalamatrixHostGetSallyEntry()" in wrappers:
+        fail("Sally wrappers still dereference the host entry object after PluginEntry")
+
+    compat_view = read(ROOT / "src/plugins/salamatrix-host/salamatrix_compat_impl.cpp")
+    require(compat_view, r"Loaded\[index\] = TRUE;",
+            "compat view does not mark columns loaded by GetColumn")
+    require(compat_view, r"if \(!Loaded\[i\]\)\s+continue;",
+            "compat view flush still writes unread host columns")
+    if re.search(r"for \(int i = 0; i < ColumnCount && i < 64; \+\+i\)", compat_view):
+        fail("compat view flush still iterates GetColumnsCount instead of loaded columns")
+
+    require(bridge, r"TerminateCompatTransferBuffer\(\);",
+            "Sally column trampoline does not NUL-terminate plugin transfer text")
+    require(bridge, r"ConvertColumnToSally\(\*column, sally, TRUE\);",
+            "Sally InsertColumn does not install a plugin GetText trampoline")
+    require(bridge, r"incomingGetText != previousGetText",
+            "Sally SetColumn still replaces unchanged host GetText callbacks")
+    require(bridge, r"SalamatrixWideToUtf8\(name\.Text\(\), buf, MAX_PATH\);",
+            "GetPluginFSName still writes past the Samandarin MAX_PATH buffer")
+    require(compat_view, r"CFileData\* FileFromBridge\(const SalamatrixBridgeFile\* bridge, CFileData& file\)\s*\{\s*memset\(&file, 0, sizeof\(file\)\);\s*if \(bridge == NULL\)\s*return NULL;",
+            "FileFromBridge still leaves CFileData uninitialized when the bridge file is NULL")
+    require(compat_view, r"PluginData\(compat\)->ReleasePluginData\(data, isDir\);\s*if \(file != NULL\)\s*file->PluginData = data\.PluginData;",
+            "ReleasePluginData still leaves the deleted PluginData pointer on the Sally host item")
+    require(wrappers, r"SalamatrixCompatPluginDataRelease\(Compat, &bridge, isDir\);\s*file\.PluginData = bridge\.PluginData;",
+            "Sally ReleasePluginData wrapper does not write the cleared PluginData pointer back to the host item")
+
+    packages = read(ROOT / "src/plugins/salamatrix/salamatrix_packages.cpp")
+    require(packages, r"if \(FileSystem != NULL && FileSystem->HasLiveFileSystems\(\)\)",
+            "catalog Refresh still tears down packages while a Salamatrix FS panel is open")
+    require(packages, r"Owner->ReevaluateRuntimeUsability\(\);",
+            "root Salamatrix listing does not re-check runtime usability before adding items")
+    require(packages, r"FileSystem->RefreshLiveFileSystems\(\);",
+            "a newly usable runtime does not refresh an already open Salamatrix FS panel")
+    require(packages, r"if \(forceRefresh && !selfPostedRefresh\)",
+            "a self-posted Sally FS refresh still restarts the background listing")
+    require(packages, r"listingChanged = !succeeded \|\| !previousComplete \|\|",
+            "a completed Sally FS listing still posts a panel refresh when nothing changed")
+    require(packages, r"SalamatrixSallyApplyIncrementalListing\(",
+            "Sally FS updates still ask the host to rebuild the whole panel")
+    incremental = read(ROOT / "src/plugins/salamatrix-host/salamatrix_sally_incremental.cpp")
+    require(incremental, r"general->GetPanelItem\(panel, &index, &isDir\)",
+            "Sally incremental refresh does not read the live panel rows")
+    require(incremental, r"general->RepaintChangedItems\(panel\);",
+            "Sally incremental refresh does not repaint updated rows")
+    if "HeapWalk(" in incremental or "HeapLock(" in incremental:
+        fail("Sally incremental refresh still walks process heaps on the UI thread")
+    require(packages, r"if \(liveById.size\(\) != desired.size\(\)\)",
+            "Sally FS refresh still tries to mutate the panel when rows were added or removed")
+    stubs = read(ROOT / "src/plugins/salamatrix-host/salamatrix_compat_general_stubs.cpp")
+    require(stubs, r"SalamatrixSallyGetPanelWithPluginFS\(SalamatrixSallyLookupFS\(pluginFS\), &panel\)",
+            "compat GetPanelWithPluginFS still cannot find the Sally panel that owns the FS")
+
+    framework = read(ROOT / "src/plugins/salamatrix/salamatrix.cpp")
+    require(framework, r"HIWORD\(wParam\) != BN_CLICKED",
+            "Sally extension dialog still treats listbox selection as a button command")
+    require(framework, r"FillSallyExtensionList\(dialog, extIndex\)",
+            "Sally extension dialog does not restore the selected row after Enable/Disable/Configure")
+    require(framework, r"LB_SETCURSEL, selectedListIndex",
+            "Sally extension list does not restore the selected row after refill")
+    if re.search(r"FillSallyExtensionList\(dialog\);\s*return TRUE;", framework):
+        fail("Sally extension dialog still refills the list after every WM_COMMAND")
 
     compat_entry = read(ROOT / "src/plugins/salamatrix-host/salamatrix_compat_impl.cpp")
     require(compat_entry, r"CSalamatrixCompatEntry::GetVersion\(\) \{ return LAST_VERSION_OF_SALAMANDER; \}",
@@ -112,6 +204,8 @@ def source_contracts() -> None:
     installer = read(ROOT / "tools/install_salamatrix_sally_overlay.ps1")
     require(installer, r"sally\.exe", "overlay installer does not detect sally.exe")
     require(installer, r"plugins\.ver", "overlay installer does not document plugins.ver")
+    require(installer, r"extension\.json", "overlay installer does not warn against adding extension.json")
+    require(installer, r"Salamatrix Framework", "overlay installer does not point extension setup at Salamatrix Configuration")
     if "Set-Content" in installer and "plugins.ver" in installer:
         fail("overlay installer must leave plugins.ver unchanged")
 
@@ -152,6 +246,12 @@ def binary_checks(root: Path) -> None:
         if version != 109:
             fail(f"{name} does not report SDK 109")
         loaded[name] = dll
+
+    framework_bytes = (root / "plugins" / "salamatrix" / "salamatrix.dll").read_bytes()
+    if b"This plugin requires Open Samandarin" not in framework_bytes:
+        fail("salamatrix.dll does not keep the Samandarin SDK version check")
+    if b"This plugin requires Sally" in framework_bytes:
+        fail("salamatrix.dll still demands Sally SDK 109 from the compat host")
 
     fw = loaded["salamatrix.dll"]
     query = fw.SalamatrixQueryService

@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-24 | Copy the cleared PluginData pointer back to the Sally bridge file. | ReleasePluginData deleted the item object on a temporary copy, and the host kept the dangling pointer until the panel closed. | | Grok 4.7 |
+// | 2026-12-24 | Zero CFileData before converting a missing bridge file. | Plugin-FS SetupView passes a NULL upper directory, and releasing the uninitialized copy corrupted the Sally heap. | | Grok 4.7 |
+// | 2026-12-24 | Flush only panel columns that SetupView actually loaded. | GetColumnsCount marked unread host columns dirty and the flush wrote NULL GetText callbacks, crashing Sally when the Salamatrix FS panel opened. | | Grok 4.7 |
 // | 2026-12-24 | Rename the directory wrapper and pass viewer lock ownership by pointer. | The generated directory declaration collided with the implementation class, and ViewFile takes BOOL*. | | Grok 4.7 |
 // | 2026-12-24 | Implement the Samandarin-shaped Sally compatibility facade. | Salamatrix plugin sources keep SDK 107 host calls while Sally supplies a wide SDK 109 host. | | Grok 4.7 |
 
@@ -226,10 +229,12 @@ public:
     explicit CSalamatrixCompatView(void* sallyView) : SallyView(sallyView), ColumnCount(0)
     {
         memset(Columns, 0, sizeof(Columns));
+        memset(Loaded, 0, sizeof(Loaded));
         Dirty = FALSE;
     }
     void* SallyView;
     CColumn Columns[64];
+    BOOL Loaded[64];
     int ColumnCount;
     BOOL Dirty;
 
@@ -282,6 +287,7 @@ public:
         Columns[index].ID = bridge.ID;
         Columns[index].Width = bridge.Width;
         Columns[index].FixedWidth = bridge.FixedWidth;
+        Loaded[index] = TRUE;
         if (index + 1 > ColumnCount)
             ColumnCount = index + 1;
         Dirty = TRUE;
@@ -318,8 +324,10 @@ public:
     {
         if (!Dirty)
             return;
-        for (int i = 0; i < ColumnCount && i < 64; ++i)
+        for (int i = 0; i < 64; ++i)
         {
+            if (!Loaded[i])
+                continue;
             SalamatrixBridgeColumn bridge;
             memset(&bridge, 0, sizeof(bridge));
             strncpy_s(bridge.Name, Columns[i].Name, _TRUNCATE);
@@ -455,6 +463,7 @@ CSalamatrixCompatOperations g_fallbackOperations(NULL);
 
 CFileData* FileFromBridge(const SalamatrixBridgeFile* bridge, CFileData& file)
 {
+    memset(&file, 0, sizeof(file));
     if (bridge == NULL)
         return NULL;
     SalamatrixCompatFillFileData(file, *bridge);
@@ -1336,11 +1345,17 @@ void SalamatrixCompatPluginPasswordManagerEvent(void* compat, HWND parent, int e
 
 BOOL SalamatrixCompatPluginDataCallReleaseForFiles(void* compat) { return PluginData(compat)->CallReleaseForFiles(); }
 BOOL SalamatrixCompatPluginDataCallReleaseForDirs(void* compat) { return PluginData(compat)->CallReleaseForDirs(); }
-void SalamatrixCompatPluginDataRelease(void* compat, const SalamatrixBridgeFile* file, BOOL isDir)
+void SalamatrixCompatPluginDataRelease(void* compat, SalamatrixBridgeFile* file, BOOL isDir)
 {
     CFileData data;
     if (FileFromBridge(file, data) != NULL)
+    {
         PluginData(compat)->ReleasePluginData(data, isDir);
+        if (file != NULL)
+            file->PluginData = data.PluginData;
+    }
+    else if (file != NULL)
+        file->PluginData = 0;
     SalamatrixCompatReleaseFileData(data);
 }
 void SalamatrixCompatPluginDataGetFileDataForUpDir(void* compat, const char* archivePath, SalamatrixBridgeFile* file)

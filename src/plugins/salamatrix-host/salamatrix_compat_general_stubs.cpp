@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-24 | Resolve the Sally panel that owns a live plugin FS. | Incremental FS updates need the panel index before they can change only the rows that differ. | | Grok 4.7 |
 // | 2026-12-24 | Generate Sally compat class headers and unused-method stubs. | The plugin-only Sally port implements a Samandarin-shaped host facade. | | Grok 4.7 |
 // Generated stubs for CSalamatrixCompatGeneral. Do not edit by hand.
 #include "salamatrix_compat_precomp.h"
@@ -245,8 +246,7 @@ BOOL WINAPI CSalamatrixCompatGeneral::GetFilterFromPanel(int panel, char* masks,
 
 BOOL WINAPI CSalamatrixCompatGeneral::GetPanelWithPluginFS(CPluginFSInterfaceAbstract* pluginFS, int& panel)
 {
-    UNREFERENCED_PARAMETER(pluginFS); UNREFERENCED_PARAMETER(panel);
-    return FALSE;
+    return SalamatrixSallyGetPanelWithPluginFS(SalamatrixSallyLookupFS(pluginFS), &panel);
 }
 
 void WINAPI CSalamatrixCompatGeneral::ChangePanel()

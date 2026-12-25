@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-24 | Document Sally Plugin Manager DLL add and extension.json refusal. | Sally loads a selected .json file as a language catalog and reports error 2. | | Grok 4.7 |
 | 2026-12-24 | Document the Sally plugin-only overlay. | Stock Sally 1.0.54 can load Salamatrix without host source changes. | | Grok 4.7 |
 | 2026-12-02 | Name the icons capability. | Path icon lookup is a declared host surface. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
@@ -1214,8 +1215,11 @@ The overlay payload is staged under
 Install with `tools\install_salamatrix_sally_overlay.ps1 -SallyDir <SallyDir>`
 or unpack `tools\pack_salamatrix_sally_overlay.ps1`. The installer detects
 `sally.exe` and `plugins\`, copies the overlay, and leaves Sally's
-`plugins.ver` as installed. Restart Sally after the copy so Plugin Manager can
-offer the new DLLs.
+`plugins.ver` as installed. Restart Sally after the copy, then open
+Plugins / Plugins Manager and add the overlay `.dll` plugins. Do not add
+`extension.json` files there: Sally treats a `.json` path as a language
+catalog and reports error 2 when the package has no `english.json`. Enable
+packages from Plugins / Salamatrix Framework / Configuration.
 
 Sally has no host `QueryService`, Extensions top-level menu, Plugin Manager
 extension catalog, native multi-tab APIs, or toolbar registration. The overlay

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-24 | Keep the Sally extension list selection after a row click. | Listbox LBN_SELCHANGE was treated as a button command and the list was refilled immediately. | | Grok 4.7 |
 // | 2026-12-24 | Show the Sally extension configuration dialog. | Stock Sally has no Plugin Manager extension catalog, so Configuration lists, enables and configures packages. | | Grok 4.7 |
 // | 2026-11-09 | Publish host startup after loading extension storage. | Prevent startup handlers from writing against an uninitialized per-configuration storage snapshot. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | GPT-6 (Codex) |
 // | 2026-11-09 | Refresh Salamatrix packages before viewer-mask registration. | Avoid an empty first-start package catalog when deferred startup refresh has not set a pending flag. | https://github.com/KRtkovo-eu-AI/salamander/issues/733 | OpenAI GPT-5.6 Luna Pro |
@@ -247,7 +248,7 @@ void WINAPI CPluginInterface::Connect(HWND parent, CSalamanderConnectAbstract* s
 }
 
 #ifdef SALAMATRIX_HOST_SALLY
-static void FillSallyExtensionList(HWND dialog)
+static void FillSallyExtensionList(HWND dialog, int selectedExtIndex)
 {
     HWND list = GetDlgItem(dialog, IDC_SALLY_EXT_LIST);
     SendMessage(list, LB_RESETCONTENT, 0, 0);
@@ -255,6 +256,7 @@ static void FillSallyExtensionList(HWND dialog)
         return;
     Salamatrix::Extensions::IExtensionsService* extensions = SalamatrixRuntime->Extensions();
     const int count = extensions->GetExtensionCount();
+    int selectedListIndex = -1;
     for (int i = 0; i < count; ++i)
     {
         Salamatrix::Extensions::ExtensionInfo info;
@@ -269,7 +271,11 @@ static void FillSallyExtensionList(HWND dialog)
                     SalamanderGeneral->LoadStr(DLLInstance, disabled ? IDS_SALLY_EXT_DISABLED : IDS_SALLY_EXT_ENABLED));
         int index = static_cast<int>(SendMessageA(list, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(line)));
         SendMessageA(list, LB_SETITEMDATA, index, i);
+        if (i == selectedExtIndex)
+            selectedListIndex = index;
     }
+    if (selectedListIndex >= 0)
+        SendMessage(list, LB_SETCURSEL, selectedListIndex, 0);
 }
 
 static INT_PTR CALLBACK SallyExtensionsDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
@@ -283,7 +289,7 @@ static INT_PTR CALLBACK SallyExtensionsDlgProc(HWND dialog, UINT message, WPARAM
         SetDlgItemTextA(dialog, IDC_SALLY_EXT_DISABLE, SalamanderGeneral->LoadStr(DLLInstance, IDS_SALLY_EXT_DISABLE));
         SetDlgItemTextA(dialog, IDC_SALLY_EXT_CONFIGURE, SalamanderGeneral->LoadStr(DLLInstance, IDS_SALLY_EXT_CONFIGURE));
         SetDlgItemTextA(dialog, IDOK, SalamanderGeneral->LoadStr(DLLInstance, IDS_SALLY_EXT_CLOSE));
-        FillSallyExtensionList(dialog);
+        FillSallyExtensionList(dialog, -1);
         if (DarkModeShouldUseDarkColors())
         {
             DarkModeApplyTree(dialog);
@@ -296,6 +302,14 @@ static INT_PTR CALLBACK SallyExtensionsDlgProc(HWND dialog, UINT message, WPARAM
             EndDialog(dialog, LOWORD(wParam));
             return TRUE;
         }
+        // LISTBOX with LBS_NOTIFY sends LBN_SELCHANGE as WM_COMMAND. Refilling
+        // the list on that notification clears the row the user just selected.
+        if (HIWORD(wParam) != BN_CLICKED)
+            return TRUE;
+        if (LOWORD(wParam) != IDC_SALLY_EXT_ENABLE &&
+            LOWORD(wParam) != IDC_SALLY_EXT_DISABLE &&
+            LOWORD(wParam) != IDC_SALLY_EXT_CONFIGURE)
+            return TRUE;
         if (SalamatrixRuntime == NULL)
             return TRUE;
         {
@@ -324,9 +338,9 @@ static INT_PTR CALLBACK SallyExtensionsDlgProc(HWND dialog, UINT message, WPARAM
                 service->SetExtensionDisabled(info.Descriptor.Id, FALSE);
                 service->ActivateExtension(info.Descriptor.Id);
             }
-            else if (LOWORD(wParam) == IDC_SALLY_EXT_CONFIGURE)
+            else
                 service->ConfigureExtension(info.Descriptor.Id);
-            FillSallyExtensionList(dialog);
+            FillSallyExtensionList(dialog, extIndex);
         }
         return TRUE;
     }
