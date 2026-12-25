@@ -1,0 +1,18 @@
+Sally 1.0.54 plugin SDK
+=======================
+
+The headers and helper sources in this directory are vendored from the Sally
+file manager, version 1.0.54, plugin SDK 109.
+
+Upstream: https://github.com/0xeb/sally
+Authors: Elias Bachaalany (0xeb) and Sally contributors, based on the Open
+Salamander SDK by Open Salamander Authors.
+
+License: GPL-2.0-or-later
+
+These files are used only to build the Salamatrix plugin overlay for a stock
+Sally installation. Open Samandarin host sources and the Samandarin plugin SDK
+under src/plugins/shared remain the primary SDK for this repository.
+
+Include paths that originally pointed at ../../common/ were redirected to
+sally-common/ so the vendored SDK can compile without the Sally host tree.

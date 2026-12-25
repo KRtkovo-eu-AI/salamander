@@ -2,6 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-24 | Keep Sally FS refreshes on the public panel APIs and fall back when rows are added or removed. | Heap walking froze the main window and left the listing incomplete. | | Grok 4.7 |
+// | 2026-12-24 | Update a live Sally FS listing in place instead of reloading the whole panel. | Sally rebuilds every plugin-FS refresh, and a self-posted listing then restarted itself in a loop. | | Grok 4.7 |
+// | 2026-12-24 | Keep a live Salamatrix FS panel intact across runtime unload and refresh it when a runtime becomes usable. | Sally has no shutdown-progress service, so unloading a runtime rebuilt the catalog under an open panel and a late registration left the root listing empty. | | Grok 4.7 |
 // | 2026-12-09 | Sort managed extensions by display name. | Alphabetical order in Plugin Manager has to include extensions and survive discovery. | https://github.com/KRtkovo-eu-AI/salamander/issues/979 | Grok 4.7 |
 // | 2026-12-08 | Read script storage with the expanded service limits. | Key lists and string values must round-trip up to the limits the service stores. | https://github.com/KRtkovo-eu-AI/salamander/issues/880 | Grok 4.7 |
 // | 2026-12-08 | Pass Shift+Delete into the panel file operation. | Same Files delete uses the file progress dialog and the recycle setting. | | Grok 4.7 |
@@ -42,9 +45,13 @@
 #include "../shared/webviewviewer/native_viewer.h"
 #include "../checksum/checksum_service.h"
 #include "../../darkmode.h"
+#ifdef SALAMATRIX_HOST_SALLY
+#include "../salamatrix-host/salamatrix_host_bridge.h"
+#endif
 
 #include <algorithm>
 #include <bcrypt.h>
+#include <map>
 #include <memory>
 #include <sstream>
 
@@ -1926,12 +1933,218 @@ private:
         return FALSE;
     }
 
+    static BOOL SameListing(
+        const std::vector<FileSystemItem>& left,
+        const std::vector<FileSystemItem>& right)
+    {
+        if (left.size() != right.size())
+            return FALSE;
+        for (size_t index = 0; index < left.size(); ++index)
+        {
+            if (left[index].Id != right[index].Id ||
+                left[index].Name != right[index].Name ||
+                left[index].Directory != right[index].Directory ||
+                left[index].Enabled != right[index].Enabled ||
+                left[index].Icon != right[index].Icon ||
+                left[index].IconDark != right[index].IconDark ||
+                left[index].IconPng != right[index].IconPng ||
+                left[index].FileIcon != right[index].FileIcon ||
+                left[index].CompactName != right[index].CompactName ||
+                left[index].ColumnValues != right[index].ColumnValues)
+                return FALSE;
+        }
+        return TRUE;
+    }
+
+#ifdef SALAMATRIX_HOST_SALLY
+    static BOOL CALLBACK ApplySallyIncrementalThunk(void* context)
+    {
+        OpenFileSystem* fileSystem = static_cast<OpenFileSystem*>(context);
+        return fileSystem != NULL ? fileSystem->ApplySallyIncrementalRefresh() : FALSE;
+    }
+
+    BOOL ApplySallyIncrementalRefresh()
+    {
+        if (IsShuttingDown() || SalamanderGeneral == NULL)
+            return FALSE;
+        int panel = 0;
+        if (!SalamanderGeneral->GetPanelWithPluginFS(this, panel))
+            return FALSE;
+
+        std::vector<FileSystemItem> desired;
+        std::string packageId;
+        std::string fileSystemId;
+        BOOL listingComplete = TRUE;
+        if (Path.empty())
+        {
+            if (Owner != NULL)
+                Owner->ReevaluateRuntimeUsability();
+            for (size_t p = 0; Owner != NULL && p < Owner->Packages.size(); ++p)
+            {
+                Package* package = Owner->Packages[p];
+                if (package == NULL || !package->RuntimeUsable)
+                    continue;
+                for (size_t f = 0; f < package->Manifest.FileSystems.size(); ++f)
+                {
+                    const CExtensionManifestFileSystem& fs = package->Manifest.FileSystems[f];
+                    FileSystemItem item;
+                    item.Id = package->Id + "!" + fs.Id;
+                    item.Name = fs.Name;
+                    item.Directory = true;
+                    desired.push_back(item);
+                    if (packageId.empty())
+                    {
+                        packageId = package->Id;
+                        fileSystemId = fs.Id;
+                    }
+                }
+            }
+        }
+        else if (!SplitProvider(&packageId, &fileSystemId))
+            return FALSE;
+        else
+        {
+            EnterCriticalSection(&CacheLock);
+            const BOOL cacheReady = CacheReady;
+            listingComplete = cacheReady && ListingSnapshotComplete;
+            if (cacheReady)
+                desired = CachedItems;
+            LeaveCriticalSection(&CacheLock);
+            if (!cacheReady)
+                return FALSE;
+        }
+
+        std::map<std::string, DWORD_PTR> liveById;
+        int index = 0;
+        for (;;)
+        {
+            BOOL isDir = FALSE;
+            const CFileData* file = SalamanderGeneral->GetPanelItem(panel, &index, &isDir);
+            if (file == NULL)
+                break;
+            SalamatrixFileSystemItemData* data =
+                reinterpret_cast<SalamatrixFileSystemItemData*>(file->PluginData);
+            if (!IsValidSalamatrixFileSystemItemData(data) || data->Item.Id.empty())
+                continue;
+            liveById[data->Item.Id] = file->PluginData;
+            UNREFERENCED_PARAMETER(isDir);
+        }
+        if (liveById.size() != desired.size())
+            return FALSE;
+        for (size_t itemIndex = 0; itemIndex < desired.size(); ++itemIndex)
+            if (liveById.find(desired[itemIndex].Id) == liveById.end())
+                return FALSE;
+
+        std::vector<SalamatrixSallyIncrementalItem> items(desired.size());
+        std::vector<SalamatrixFileSystemItemData*> created;
+        for (size_t itemIndex = 0; itemIndex < desired.size(); ++itemIndex)
+        {
+            FileSystemItem item = desired[itemIndex];
+            DWORD_PTR pluginData = 0;
+            std::map<std::string, DWORD_PTR>::iterator found = liveById.find(item.Id);
+            if (found != liveById.end())
+            {
+                pluginData = found->second;
+                SalamatrixFileSystemItemData* data =
+                    reinterpret_cast<SalamatrixFileSystemItemData*>(pluginData);
+                if (IsValidSalamatrixFileSystemItemData(data))
+                    data->Item = item;
+            }
+            else
+            {
+                std::string itemPackageId = packageId;
+                std::string itemFileSystemId = fileSystemId;
+                const size_t bang = item.Id.find('!');
+                if (Path.empty() && bang != std::string::npos)
+                {
+                    itemPackageId = item.Id.substr(0, bang);
+                    itemFileSystemId = item.Id.substr(bang + 1);
+                }
+#ifdef new
+#undef new
+#define RESTORE_SALAMATRIX_INCREMENTAL_ITEM_DEBUG_NEW_MACRO
+#endif
+                SalamatrixFileSystemItemData* data =
+                    new (std::nothrow) SalamatrixFileSystemItemData();
+#ifdef RESTORE_SALAMATRIX_INCREMENTAL_ITEM_DEBUG_NEW_MACRO
+#define new new (_NORMAL_BLOCK, __FILE__, __LINE__)
+#undef RESTORE_SALAMATRIX_INCREMENTAL_ITEM_DEBUG_NEW_MACRO
+#endif
+                if (data == NULL)
+                {
+                    for (size_t createdIndex = 0; createdIndex < created.size(); ++createdIndex)
+                        delete created[createdIndex];
+                    return FALSE;
+                }
+                data->Item = item;
+                data->PackageId = itemPackageId;
+                data->FileSystemId = itemFileSystemId;
+                pluginData = reinterpret_cast<DWORD_PTR>(data);
+                created.push_back(data);
+            }
+            items[itemIndex].Id = desired[itemIndex].Id.c_str();
+            items[itemIndex].Name = desired[itemIndex].Name.c_str();
+            items[itemIndex].Directory = item.Directory ? TRUE : FALSE;
+            items[itemIndex].Attr = item.Directory ? FILE_ATTRIBUTE_DIRECTORY : 0;
+            items[itemIndex].PluginData = pluginData;
+        }
+
+        LastListedSnapshotComplete = listingComplete;
+        const BOOL applied = SalamatrixSallyApplyIncrementalListing(
+            this,
+            items.empty() ? NULL : &items[0],
+            static_cast<int>(items.size()),
+            listingComplete);
+        if (!applied)
+        {
+            for (size_t createdIndex = 0; createdIndex < created.size(); ++createdIndex)
+            {
+                BOOL attached = FALSE;
+                int liveIndex = 0;
+                for (;;)
+                {
+                    BOOL isDir = FALSE;
+                    const CFileData* file =
+                        SalamanderGeneral->GetPanelItem(panel, &liveIndex, &isDir);
+                    if (file == NULL)
+                        break;
+                    if (file->PluginData == reinterpret_cast<DWORD_PTR>(created[createdIndex]))
+                    {
+                        attached = TRUE;
+                        break;
+                    }
+                }
+                if (!attached)
+                    delete created[createdIndex];
+            }
+        }
+        return applied;
+    }
+
+    BOOL TrySallyIncrementalRefresh()
+    {
+        if (SalamanderGeneral == NULL)
+            return FALSE;
+        return SalamanderGeneral->InvokeOnMainThread(
+            ApplySallyIncrementalThunk, this, 30000);
+    }
+#endif
+
     void PostPanelRefresh(BOOL force = FALSE)
     {
         if (force)
             InterlockedExchange(&RefreshPosted, 0);
         if (InterlockedCompareExchange(&RefreshPosted, 1, 0) == 0)
+        {
+#ifdef SALAMATRIX_HOST_SALLY
+            if (TrySallyIncrementalRefresh())
+            {
+                InterlockedExchange(&RefreshPosted, 0);
+                return;
+            }
+#endif
             SalamanderGeneral->PostRefreshPanelFS(this);
+        }
     }
 
     static void PublishPartialThunk(void* packagePointer)
@@ -2021,8 +2234,12 @@ private:
         ListingSnapshotComplete = FALSE;
         LeaveCriticalSection(&CacheLock);
         std::vector<FileSystemItem> items;
+        std::vector<FileSystemItem> previousItems;
         unsigned int interval = static_cast<unsigned int>(
             InterlockedCompareExchange(&RefreshIntervalMs, 0, 0));
+        EnterCriticalSection(&CacheLock);
+        previousItems = CachedItems;
+        LeaveCriticalSection(&CacheLock);
         const BOOL succeeded = Owner->ListFileSystem(
             RefreshPackageId, RefreshFileSystemId,
             Invocation("list", RefreshPackageId, RefreshFileSystemId, NULL,
@@ -2030,6 +2247,7 @@ private:
             &items, &interval, &OpenFileSystem::PublishPartialThunk, this);
         const BOOL currentPath =
             RefreshGeneration == InterlockedCompareExchange(&PathGeneration, 0, 0);
+        BOOL listingChanged = TRUE;
         EnterCriticalSection(&CacheLock);
         if (currentPath &&
             InterlockedCompareExchange(&ShuttingDown, 0, 0) == 0)
@@ -2048,11 +2266,13 @@ private:
                 ListingSnapshotComplete = previousComplete;
             if (succeeded)
                 InterlockedExchange(&RefreshIntervalMs, static_cast<LONG>(interval));
+            listingChanged = !succeeded || !previousComplete ||
+                !SameListing(previousItems, CachedItems);
         }
         LeaveCriticalSection(&CacheLock);
         // Keep the activity state running through the final object access.
         // RefreshThread itself remains the authoritative lifetime handle.
-        if (InterlockedCompareExchange(&ShuttingDown, 0, 0) == 0)
+        if (InterlockedCompareExchange(&ShuttingDown, 0, 0) == 0 && listingChanged)
             PostPanelRefresh(TRUE);
         InterlockedCompareExchange(
             &RefreshThreadRunning,
@@ -2316,6 +2536,11 @@ public:
         DeleteCriticalSection(&RefreshThreadLock);
     }
 
+    void RequestHostPanelRefresh()
+    {
+        PostPanelRefresh(TRUE);
+    }
+
     void Close()
     {
         InterlockedExchange(&ShuttingDown, 1);
@@ -2473,7 +2698,9 @@ public:
     virtual BOOL WINAPI ListCurrentPath(CSalamanderDirectoryAbstract* dir, CPluginDataInterfaceAbstract*& pluginData, int& iconsType, BOOL forceRefresh)
     {
         if (IsShuttingDown()) return FALSE;
-        if (forceRefresh)
+        const BOOL selfPostedRefresh =
+            InterlockedCompareExchange(&RefreshPosted, 0, 0) != 0;
+        if (forceRefresh && !selfPostedRefresh)
             InterlockedExchange(&RefreshRequested, 1);
         InterlockedExchange(&RefreshPosted, 0);
         std::string packageId, fileSystemId;
@@ -2541,6 +2768,8 @@ public:
         }
         if (Path.empty())
         {
+            if (Owner != NULL)
+                Owner->ReevaluateRuntimeUsability();
             for (size_t p = 0; p < Owner->Packages.size(); ++p)
             {
                 Package* package = Owner->Packages[p];
@@ -3322,6 +3551,25 @@ public:
         RetiredFileSystems.push_back(opened);
         LeaveCriticalSection(&FileSystemsLock);
     }
+    BOOL HasLiveFileSystems()
+    {
+        EnterCriticalSection(&FileSystemsLock);
+        const BOOL live = !LiveFileSystems.empty();
+        LeaveCriticalSection(&FileSystemsLock);
+        return live;
+    }
+    void RefreshLiveFileSystems()
+    {
+        std::vector<OpenFileSystem*> live;
+        EnterCriticalSection(&FileSystemsLock);
+        live = LiveFileSystems;
+        LeaveCriticalSection(&FileSystemsLock);
+        for (size_t index = 0; index < live.size(); ++index)
+        {
+            if (live[index] != NULL)
+                live[index]->RequestHostPanelRefresh();
+        }
+    }
     virtual void WINAPI ExecuteChangeDriveMenuItem(int panel)
     { int failReason = 0; SalamanderGeneral->ChangePanelPathToPluginFS(panel, SalamatrixFSName, "", &failReason); }
     virtual BOOL WINAPI BuildChangeDriveMenu(
@@ -3783,6 +4031,34 @@ void PackageManager::Refresh()
             RefreshPending = FALSE;
             return;
         }
+    }
+
+    // Sally has no shutdown-progress service. A runtime plugin can therefore
+    // unregister while the Salamatrix FS panel is still open. Rebuilding the
+    // catalog would delete package objects under that live listing.
+    if (FileSystem != NULL && FileSystem->HasLiveFileSystems())
+    {
+        if (RefreshInProgress || ActiveHostDispatches != 0 ||
+            ActiveExecutions != 0)
+        {
+            RefreshPending = TRUE;
+            return;
+        }
+        RefreshInProgress = TRUE;
+        RefreshPending = FALSE;
+        const BOOL becameUsable = ReevaluateRuntimeUsability();
+        ResolveDependenciesAndActivate();
+        UnregisterToolbarButtons();
+        RegisterToolbarButtons();
+        if (General != NULL)
+            General->PostPluginMenuChanged();
+        if (becameUsable)
+            FileSystem->RefreshLiveFileSystems();
+        RefreshInProgress = FALSE;
+        if (RefreshPending && ActiveHostDispatches == 0 &&
+            ActiveExecutions == 0)
+            Refresh();
+        return;
     }
 
     // A package execution or modal host call keeps its Package context alive
@@ -4460,12 +4736,28 @@ void PackageManager::CompleteStartupRefreshBatch()
     // systems and briefly blank every extension panel. Re-evaluate only the
     // runtime-dependent flags and activate packages that just became usable.
     RefreshPending = FALSE;
+    const BOOL becameUsable = ReevaluateRuntimeUsability();
+    ResolveDependenciesAndActivate();
+    UnregisterToolbarButtons();
+    RegisterToolbarButtons();
+    if (General != NULL)
+        General->PostPluginMenuChanged();
+    if (becameUsable && FileSystem != NULL)
+        FileSystem->RefreshLiveFileSystems();
+}
+
+BOOL PackageManager::ReevaluateRuntimeUsability()
+{
+    BOOL becameUsable = FALSE;
+    if (Runtimes == NULL)
+        return FALSE;
     for (size_t packageIndex = 0; packageIndex < Packages.size(); ++packageIndex)
     {
         Package* package = Packages[packageIndex];
         if (package == NULL)
             continue;
 
+        const BOOL wasUsable = package->RuntimeUsable;
         bool registeredRuntime = false;
         bool availableRuntime = false;
         for (int adapterIndex = 0; adapterIndex < Runtimes->GetAdapterCount(); ++adapterIndex)
@@ -4498,13 +4790,10 @@ void PackageManager::CompleteStartupRefreshBatch()
         else if (!availableRuntime)
             package->Descriptor.Flags |= Extensions::ExtensionFlagRuntimeExecutableUnavailable;
         package->RuntimeUsable = registeredRuntime && availableRuntime;
+        if (!wasUsable && package->RuntimeUsable)
+            becameUsable = TRUE;
     }
-
-    ResolveDependenciesAndActivate();
-    UnregisterToolbarButtons();
-    RegisterToolbarButtons();
-    if (General != NULL)
-        General->PostPluginMenuChanged();
+    return becameUsable;
 }
 
 BOOL WINAPI PackageManager::LifecycleCallback(

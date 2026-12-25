@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-24 | Credit the vendored Sally plugin SDK. | The Salamatrix overlay compiles against Sally 1.0.54 SDK 109. | | Grok 4.7 |
 | 2026-12-23 | Update Prism.js to 1.30.0. | Version 1.29.0 has a known vulnerability (CVE-2024-53382). | | Claude Opus 5.6 |
 | 2026-12-11 | 标注 Tandem Commander SDK 参考来源。 | 记录插件兼容性所依据的接口来源。 | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
@@ -29,6 +30,7 @@
 | LibTomCrypt | 校验和插件加密原语 | LibTomCrypt 处于公共领域。正如 Tom St Denis 所写："就像所有优质软件应该的那样。" |
 | LGPL 库 | 共享第三方库 | 根据 GNU Library General Public License 授权。本软件附带许可证副本。 |
 | Unicode 和 Win32 长路径 | 文件名处理部分 | Samandarin 包含源自 [Sally](https://github.com/0xeb/sally) 的 fork [Elias Bachaalany (0xeb)](https://github.com/0xeb) 的代码和实现工作，或大量受其启发。根据 GNU Library General Public License 授权。 |
+| Sally plugin SDK 109 | 面向原版 Sally 的 Salamatrix 叠加层 | 取自 [Sally](https://github.com/0xeb/sally) 1.0.54，作者 Elias Bachaalany (0xeb) 与 Sally 贡献者，基于 Open Salamander Authors 的 Open Salamander SDK。GPL-2.0-or-later。仅用于构建仅插件叠加层；不修改 Sally 宿主源码。 |
 | Lua 5.5.0 | Salamatrix Lua Runtime 随附的解释器 | [Lua.org, PUC-Rio](https://www.lua.org/)，由固定的 vcpkg `lua[tools]` 包安装。Copyright (c) 1994-2025 Lua.org, PUC-Rio。MIT 许可证；完整声明以 `plugins/extension-runtimes/luaruntime/runtime/LICENSE-LUA.txt` 分发。 |
 | win32-darkmodelib | 共享对话框和 Salamatrix 对话框的原生 Windows 深色模式支持 | 来自 [ozone10/win32-darkmodelib](https://github.com/ozone10/win32-darkmodelib)，commit `b58eb027c4a114c1b1c8fd09870ead982f1b1e72`。Mozilla Public License 2.0，部分代码采用 MIT 许可证。; see `src/third_party/darkmodelib/LICENSE.md` and `LICENSE-MIT.md`. |
 | KillerScan.Engine 1.9.9 | 用于“网络扫描器”扩展的本地网络发现 | Steve the Killer 的库，版权 2026，MPL-2.0，未标记为与次级许可证不兼容。NuGet 包 1.9.9。源码：[SteveTheKiller/KillerScan](https://github.com/SteveTheKiller/KillerScan) commit `3fdb6c81df3ae663e6c71344a6eece56e2783a8d` 的 `Engine/`。许可文本：`src/extensions/network-scanner/host/KillerScan.Engine.LICENSE`。宿主和脚本为 GPL-2.0-or-later。它们按请求调用引擎进行发现、可选的速度测试和可选的厂商数据库刷新。查看器会为所选网络启动官方 KillerScan 窗口。该 GPLv3 应用程序仅在用户要求时下载，不会复制到此仓库；其终端和更新检查仍留在上游项目中。 |

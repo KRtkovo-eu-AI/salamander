@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-24 | Include the Samandarin SDK version header by path. | Sally overlay builds must not pick up SDK 109 through a bare spl_vers.h include. | | Grok 4.7 |
 // | 2026-11-16 | Release the expanded extension-manifest locale limit as version 0.7.15. | Ensure clients update from framework builds that reject manifests declaring more than 32 locales. | | openai/gpt-6-luna-pro |
 
 // WARNING: cannot be replaced by "#pragma once" because it is included from .rc file and it seems resource compiler does not support "#pragma once"
@@ -19,7 +20,7 @@
 #define VERSINFO_MINORA      7
 #define VERSINFO_MINORB      16
 
-#include "spl_vers.h" // retrieve version and build numbers
+#include "../shared/spl_vers.h" // retrieve version and build numbers
 
 #define VERSINFO_COPYRIGHT   "Copyright © 2026 Ondrej Kotas (KRtekTM)"
 #define VERSINFO_COMPANY     "KRtkovo.eu"

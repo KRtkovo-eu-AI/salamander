@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+| Date | Summary | Reason | Ticket | Model |
+| 2026-12-24 | Compile the Sally incremental FS listing helper. | Sally plugin-FS refresh rebuilds the whole panel unless the overlay updates the live listing itself. | | Grok 4.7 |
+| 2026-12-24 | Compile Sally-facing adapter sources against the vendored Sally SDK first. | Nested SDK 109 includes must not resolve to the Samandarin headers. | | Grok 4.7 |
+| 2026-12-24 | Skip Sally safe-string helpers when the plugin already compiles dbg.cpp. | The Salamatrix framework already provides _sal_lstrcpy* from the Samandarin SDK. | | Grok 4.7 |
+| 2026-12-24 | Compile Sally-facing adapter sources with UNICODE. | Vendored SDK 109 headers pass OPENFILENAMEW to LPOPENFILENAME APIs. | | Grok 4.7 |
+| 2026-12-24 | Compile the Sally host adapter into each Salamatrix overlay plugin. | Plugin sources keep the Samandarin ABI while Sally-facing translation units use SDK 109. | | Grok 4.7 |
+-->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="..\..\salamatrix-host\salamatrix_host_utf.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\..\salamatrix-host\salamatrix_sally_safe.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\..\salamatrix-host;..\..\shared-sally;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="..\..\salamatrix-host\salamatrix_sally_entry.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\..\salamatrix-host;..\..\shared-sally;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="..\..\salamatrix-host\salamatrix_sally_bridge.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\..\salamatrix-host;..\..\shared-sally;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="..\..\salamatrix-host\salamatrix_sally_incremental.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\..\salamatrix-host;..\..\shared-sally;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="..\..\salamatrix-host\salamatrix_sally_wrappers.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\..\salamatrix-host;..\..\shared-sally;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="..\..\salamatrix-host\salamatrix_compat_impl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\..\salamatrix-host\salamatrix_compat_gui.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>..\..\..\common\dep\nanosvg;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="..\..\salamatrix-host\salamatrix_compat_general_stubs.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\..\salamatrix-host\salamatrix_compat_gui_stubs.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\..\salamatrix-host\salamatrix_compat_entry_stubs.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\..\salamatrix-host\salamatrix_compat_debug_stubs.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\..\salamatrix-host\salamatrix_compat_registry_stubs.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\..\salamatrix-host\salamatrix_compat_connect_stubs.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\..\salamatrix-host\salamatrix_compat_directory_stubs.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+  </ItemGroup>
+  <Target Name="RemoveSallySafeIfDbgCompiled" BeforeTargets="ClCompile">
+    <ItemGroup>
+      <_SalamatrixDbgCompile Include="@(ClCompile)" Condition="$([System.String]::Copy('%(Identity)').Contains('dbg.cpp'))" />
+      <ClCompile Remove="..\..\salamatrix-host\salamatrix_sally_safe.cpp" Condition="'@(_SalamatrixDbgCompile)' != ''" />
+    </ItemGroup>
+  </Target>
+</Project>

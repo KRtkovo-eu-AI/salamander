@@ -1,0 +1,72 @@
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
+// SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-24 | Rename Sally SDK types in Sally-facing translation units. | SDK 107 and SDK 109 share class names with different vtable layouts. | | Grok 4.7 |
+
+#pragma once
+
+#define CFileData SallyCFileData
+#define CPluginDataInterfaceAbstract SallyCPluginDataInterfaceAbstract
+#define MSGBOXEX_PARAMS SallyMSGBOXEX_PARAMS
+#define CSalamanderThemeInfo SallyCSalamanderThemeInfo
+#define CSalamanderVarStrEntry SallyCSalamanderVarStrEntry
+#define CSalamanderRegistryAbstract SallyCSalamanderRegistryAbstract
+#define CSalamanderPluginViewerData SallyCSalamanderPluginViewerData
+#define CSalamanderPluginInternalViewerData SallyCSalamanderPluginInternalViewerData
+#define CSalamanderBMSearchData SallyCSalamanderBMSearchData
+#define CSalamanderREGEXPSearchData SallyCSalamanderREGEXPSearchData
+#define CSalamanderMaskGroup SallyCSalamanderMaskGroup
+#define CSalamanderMD5 SallyCSalamanderMD5
+#define CSalamanderPNGAbstract SallyCSalamanderPNGAbstract
+#define CSalamanderPasswordManagerAbstract SallyCSalamanderPasswordManagerAbstract
+#define CPluginFSInterfaceAbstract SallyCPluginFSInterfaceAbstract
+#define CSalamanderZLIBAbstract SallyCSalamanderZLIBAbstract
+#define CSalamanderBZIP2Abstract SallyCSalamanderBZIP2Abstract
+#define CSalamanderCryptAbstract SallyCSalamanderCryptAbstract
+#define CSalamanderGeneralAbstract SallyCSalamanderGeneralAbstract
+#define CSalamanderStringBuffer SallyCSalamanderStringBuffer
+#define CSalamanderTextRange SallyCSalamanderTextRange
+#define CSalamanderTextRangeBuffer SallyCSalamanderTextRangeBuffer
+#define CSalamanderStringBufferOwner SallyCSalamanderStringBufferOwner
+#define CSalamanderTextRangeBufferOwner SallyCSalamanderTextRangeBufferOwner
+#define SAFE_FILE SallySAFE_FILE
+#define CSalamanderSafeFileAbstract SallyCSalamanderSafeFileAbstract
+#define CSalAES SallyCSalAES
+#define CSalSHA1 SallyCSalSHA1
+#define CSalBZIP2 SallyCSalBZIP2
+#define CSalZLIB SallyCSalZLIB
+#define CSalamanderDirectoryAbstract SallyCSalamanderDirectoryAbstract
+#define CSalamanderForOperationsAbstract SallyCSalamanderForOperationsAbstract
+#define CPluginInterfaceForArchiverAbstract SallyCPluginInterfaceForArchiverAbstract
+#define CSalamanderThumbnailMakerAbstract SallyCSalamanderThumbnailMakerAbstract
+#define CPluginInterfaceForThumbLoaderAbstract SallyCPluginInterfaceForThumbLoaderAbstract
+#define CPluginInterfaceForViewerAbstract SallyCPluginInterfaceForViewerAbstract
+#define CSalamanderForViewFileOnFSAbstract SallyCSalamanderForViewFileOnFSAbstract
+#define CPluginInterfaceForFSAbstract SallyCPluginInterfaceForFSAbstract
+#define CSalamanderBuildMenuAbstract SallyCSalamanderBuildMenuAbstract
+#define CPluginInterfaceForMenuExtAbstract SallyCPluginInterfaceForMenuExtAbstract
+#define CGUIProgressBarAbstract SallyCGUIProgressBarAbstract
+#define CGUIStaticTextAbstract SallyCGUIStaticTextAbstract
+#define CGUIHyperLinkAbstract SallyCGUIHyperLinkAbstract
+#define CGUIButtonAbstract SallyCGUIButtonAbstract
+#define CGUIColorArrowButtonAbstract SallyCGUIColorArrowButtonAbstract
+#define MENU_TEMPLATE_ITEM SallyMENU_TEMPLATE_ITEM
+#define CGUIMenuPopupAbstract SallyCGUIMenuPopupAbstract
+#define MENU_ITEM_INFO SallyMENU_ITEM_INFO
+#define CGUIMenuBarAbstract SallyCGUIMenuBarAbstract
+#define TLBI_ITEM_INFO2 SallyTLBI_ITEM_INFO2
+#define TOOLBAR_PADDING SallyTOOLBAR_PADDING
+#define TOOLBAR_TOOLTIP SallyTOOLBAR_TOOLTIP
+#define CGUIToolBarAbstract SallyCGUIToolBarAbstract
+#define CGUIIconListAbstract SallyCGUIIconListAbstract
+#define CGUIToolbarHeaderAbstract SallyCGUIToolbarHeaderAbstract
+#define CSalamanderGUIAbstract SallyCSalamanderGUIAbstract
+#define CCallStackMsgContext SallyCCallStackMsgContext
+#define CSalamanderDebugAbstract SallyCSalamanderDebugAbstract
+#define CSalamanderConnectAbstract SallyCSalamanderConnectAbstract
+#define CDynamicString SallyCDynamicString
+#define CPluginInterfaceAbstract SallyCPluginInterfaceAbstract
+#define CSalamanderPluginEntryAbstract SallyCSalamanderPluginEntryAbstract
+#define CQuadWord SallyCQuadWord
+#define CColumn SallyCColumn
+#define CSalamanderViewAbstract SallyCSalamanderViewAbstract

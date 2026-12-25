@@ -1,5 +1,8 @@
 ﻿// SPDX-FileCopyrightText: 2026 Open Salamander Authors
+// SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
+// | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-24 | Add the Sally extension configuration dialog. | Stock Sally has no Plugin Manager extension catalog. | | Grok 4.7 |
 
 #pragma code_page(65001)
 
@@ -16,6 +19,25 @@ BEGIN
     IDS_FS_EMPTY "No extension items are available."
     IDS_INPUT_OK "OK"
     IDS_INPUT_CANCEL "Cancel"
+    IDS_SALLY_EXT_TITLE "Salamatrix Extensions"
+    IDS_SALLY_EXT_ENABLE "Enable"
+    IDS_SALLY_EXT_DISABLE "Disable"
+    IDS_SALLY_EXT_CONFIGURE "Configure"
+    IDS_SALLY_EXT_CLOSE "Close"
+    IDS_SALLY_EXT_ENABLED "enabled"
+    IDS_SALLY_EXT_DISABLED "disabled"
+END
+
+IDD_SALLY_EXTENSIONS DIALOGEX 0, 0, 280, 180
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Salamatrix Extensions"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LISTBOX IDC_SALLY_EXT_LIST, 7, 7, 266, 140, LBS_NOTIFY | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON "Enable", IDC_SALLY_EXT_ENABLE, 7, 155, 50, 14
+    PUSHBUTTON "Disable", IDC_SALLY_EXT_DISABLE, 61, 155, 50, 14
+    PUSHBUTTON "Configure", IDC_SALLY_EXT_CONFIGURE, 115, 155, 60, 14
+    DEFPUSHBUTTON "Close", IDOK, 223, 155, 50, 14
 END
 
 #ifndef APSTUDIO_INVOKED

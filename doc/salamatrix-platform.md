@@ -1,5 +1,7 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-24 | Document Sally Plugin Manager DLL add and extension.json refusal. | Sally loads a selected .json file as a language catalog and reports error 2. | | Grok 4.7 |
+| 2026-12-24 | Document the Sally plugin-only overlay. | Stock Sally 1.0.54 can load Salamatrix without host source changes. | | Grok 4.7 |
 | 2026-12-02 | Name the icons capability. | Path icon lookup is a declared host surface. | https://github.com/KRtkovo-eu-AI/salamander/issues/886 | Grok 4.7 |
 | 2026-11-04 | Rename the product to Open Samandarin. | Distinguish this community fork from upstream Open Salamander. | https://github.com/KRtkovo-eu-AI/salamander/issues/776 | Grok 4.7 |
 -->
@@ -1188,3 +1190,53 @@ The platform skeleton is ready when:
     selected manifest row. Script packages are still not treated as loadable
     native plugins; a separate Extension Manager is intentionally not
     introduced.
+
+## Sally plugin-only overlay
+
+Open Samandarin remains the primary Salamatrix host. The same framework,
+runtime, AI, and extension sources also build as a plugin-only overlay for a
+stock [Sally](https://github.com/0xeb/sally) 1.0.54 installation. Sally host
+sources stay unchanged.
+
+Sally loads only plugins built for SDK 109, uses a wide ABI, and ships plugins
+as `.dll`. The overlay therefore compiles the existing SDK 107 plugin sources
+through a host adapter and exports `SalamanderPluginGetReqVer` 109. Samandarin
+builds stay on the current `.spl` SDK 107 path.
+
+The overlay payload is staged under
+`%OPENSAL_BUILD_DIR%\salamander\<Configuration>_<Platform>_sally\`:
+
+- `plugins\salamatrix\salamatrix.dll` plus Prism and documentation assets
+- `plugins\<runtime>\<runtime>.dll` and `runtime\` workers
+- optional `plugins\salamatrixai\` and `plugins\salamatrixailocalllama\`
+- `extensions\<package>\`
+- `utils\WebView2Loader.dll` and `utils\MarkdigRenderer.exe`
+
+Install with `tools\install_salamatrix_sally_overlay.ps1 -SallyDir <SallyDir>`
+or unpack `tools\pack_salamatrix_sally_overlay.ps1`. The installer detects
+`sally.exe` and `plugins\`, copies the overlay, and leaves Sally's
+`plugins.ver` as installed. Restart Sally after the copy, then open
+Plugins / Plugins Manager and add the overlay `.dll` plugins. Do not add
+`extension.json` files there: Sally treats a `.json` path as a language
+catalog and reports error 2 when the package has no `english.json`. Enable
+packages from Plugins / Salamatrix Framework / Configuration.
+
+Sally has no host `QueryService`, Extensions top-level menu, Plugin Manager
+extension catalog, native multi-tab APIs, or toolbar registration. The overlay
+keeps those capabilities inside the plugins: runtimes look up framework
+services through `SalamatrixQueryService` exported from `salamatrix.dll`,
+toolbar commands appear in the Salamatrix Plugins menu, and Configuration lists,
+enables, and configures extension packages. Panel tabs are one synthetic active
+tab per panel from `GetPanelPath`. Protected reads use ordinary Win32 access
+and return incomplete results on `ACCESS_DENIED`. Sally's own Automation plugin
+is left in place.
+
+Interactive Sally checks remain with the user: Plugin Manager discovery,
+load-on-start, one command from each runtime, a `salamatrix:` panel, one
+viewer, storage persistence, and dark/light theme. Those checks are not yet
+user verified.
+
+The x64 overlay stages the bundled Lua interpreter from the installed
+`x64-windows` vcpkg package. Win32 and ARM64 Lua plugin DLLs can be compiled,
+but this environment currently has only the x64 Lua tools, so those payloads
+omit `runtime\lua.exe` until the matching vcpkg triplet is installed.

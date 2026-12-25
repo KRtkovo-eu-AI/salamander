@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Open Samandarin Authors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // | Date | Summary | Reason | Ticket | Model |
+// | 2026-12-24 | Re-evaluate runtime usability without tearing down a live file system. | Sally can unload a runtime while the Salamatrix FS panel is still open, and a full catalog rebuild then crashes shutdown. | | Grok 4.7 |
 // | 2026-12-09 | Persist alphabetical extension order. | The manager sort button must reorder extensions and keep that order across refresh. | https://github.com/KRtkovo-eu-AI/salamander/issues/979 | Grok 4.7 |
 // | 2026-12-07 | Queue custom extension configuration dialogs. | Runtime UI dispatch must remain responsive while the Plugin Manager handler waits for a dialog. | | OpenAI GPT-6 Luna Pro |
 // | 2026-12-05 | Refresh queued filesystem actions after completion. | The originating panel must list persisted results after the worker returns. | | OpenAI GPT-6 Luna Pro |
@@ -206,6 +207,7 @@ private:
     // tried again after the install helper finishes writing it.
     BOOL AcceptInstalledExtensionManifest(const std::string& relativePath, bool* notReady);
     void NotifyRuntimeUnavailable(const Package* package);
+    BOOL ReevaluateRuntimeUsability();
     BOOL Activate(Package* package);
     BOOL Deactivate(Package* package);
     void RefreshContributionFlags(Package* package);
