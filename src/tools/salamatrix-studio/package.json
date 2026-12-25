@@ -242,9 +242,12 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/vscode": "1.100.0",
-    "@vscode/vsce": "^3.9.0",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.0",
     "typescript": "^7.0.0",
     "vitest": "^4.1.0"
+  },
+  "overrides": {
+    "minimatch": "^11.0.8"
   }
 }

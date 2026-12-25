@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-23 | Update Prism.js to 1.30.0. | Version 1.29.0 has a known vulnerability (CVE-2024-53382). | | Claude Opus 5.6 |
 | 2026-12-11 | Uviesť zdroj SDK Tandem Commander. | Zdokumentovať zdroj rozhrania použitého na kompatibilitu pluginov. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
@@ -68,7 +69,7 @@ sprístupnenie ich práce.
 | Newtonsoft.Json 13.0.3 | Plugin JSON Viewer | Od Jamese Newton-Kinga, vydané pod MIT License. |
 | Microsoft .NET Framework 4.8 | Plugin JSON Viewer | Poskytnuté Microsoft Corporation pod licenčnými podmienkami Microsoft .NET Framework. |
 | pd4d10/json-viewer 2.2.0 | Salamatrix rozšírenie JSON Viewer (nodeJS) | Port Firefox JSON Vieweru pre Chromium od Rongjiana Zhanga ([pd4d10/json-viewer](https://github.com/pd4d10/json-viewer)). Obálka pod MIT; pribalené UI obsahuje kód Mozilla DevTools JSON Viewer pod MPL-2.0 a React pod MIT. Dodávané ako `src/extensions/json-viewer-nodejs/vendor/pd4d10-json-viewer/` (`content-script.js` z balíka Chrome Web Store). |
-| Prism.js 1.29.0 | Viewer Frame (Salamatrix a Prism Text Viewer) | Od Ley Verou a prispievateľov PrismJS, vydané pod MIT License. |
+| Prism.js 1.30.0 | Viewer Frame (Salamatrix a Prism Text Viewer) | Od Ley Verou a prispievateľov PrismJS, vydané pod MIT License. |
 | Microsoft.Web.WebView2 1.0.2420.47 | Viewer Frame | Od Microsoft Corporation, distribuované pod BSD 3-Clause License. |
 | Markdig 0.36.2 | MarkdigRenderer pre WebView2 Render Viewer | Od Alexendra Mutela a prispievateľov, vydané pod BSD 2-Clause License. |
 

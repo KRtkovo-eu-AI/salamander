@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-23 | Update Prism.js to 1.30.0. | Version 1.29.0 has a known vulnerability (CVE-2024-53382). | | Claude Opus 5.6 |
 | 2026-12-11 | Atribuirea referinței SDK-ului Tandem Commander. | Documentarea sursei interfeței folosite pentru compatibilitatea pluginurilor. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
@@ -68,7 +69,7 @@ pentru punerea la dispoziție a muncii lor.
 | Newtonsoft.Json 13.0.3 | Plugin JSON Viewer | De James Newton-King, publicat sub licența MIT. |
 | Microsoft .NET Framework 4.8 | Plugin JSON Viewer | Furnizat de Microsoft Corporation sub termenii licenței Microsoft .NET Framework. |
 | pd4d10/json-viewer 2.2.0 | Extensie Salamatrix JSON Viewer (nodeJS) | Port al JSON Viewer din Firefox pentru Chromium de Rongjian Zhang ([pd4d10/json-viewer](https://github.com/pd4d10/json-viewer)). Licență MIT pentru wrapper; UI-ul inclus conține cod Mozilla DevTools JSON Viewer sub MPL-2.0 și React sub MIT. Furnizat ca `src/extensions/json-viewer-nodejs/vendor/pd4d10-json-viewer/` (`content-script.js` din pachetul Chrome Web Store). |
-| Prism.js 1.29.0 | Viewer Frame (Salamatrix și Prism Text Viewer) | De Lea Verou și contribuitorii PrismJS, publicat sub licența MIT. |
+| Prism.js 1.30.0 | Viewer Frame (Salamatrix și Prism Text Viewer) | De Lea Verou și contribuitorii PrismJS, publicat sub licența MIT. |
 | Microsoft.Web.WebView2 1.0.2420.47 | Viewer Frame | De Microsoft Corporation, distribuit sub licența BSD 3-Clause. |
 | Markdig 0.36.2 | MarkdigRenderer pentru WebView2 Render Viewer | De Alexandre Mutel și contribuitori, publicat sub licența BSD 2-Clause. |
 

@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-23 | Update Prism.js to 1.30.0. | Version 1.29.0 has a known vulnerability (CVE-2024-53382). | | Claude Opus 5.6 |
 | 2026-12-11 | Atribuir la referencia del SDK de Tandem Commander. | Documentar la fuente de la interfaz usada para la compatibilidad de complementos. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
@@ -68,7 +69,7 @@ los aquí mencionados por hacer disponible su trabajo.
 | Newtonsoft.Json 13.0.3 | Complemento JSON Viewer | Por James Newton-King, publicado bajo la licencia MIT. |
 | Microsoft .NET Framework 4.8 | Complemento JSON Viewer | Proporcionado por Microsoft Corporation bajo los términos de licencia de Microsoft .NET Framework. |
 | pd4d10/json-viewer 2.2.0 | Extensión Salamatrix JSON Viewer (nodeJS) | Adaptación del JSON Viewer de Firefox para Chromium de Rongjian Zhang ([pd4d10/json-viewer](https://github.com/pd4d10/json-viewer)). Licencia MIT para el contenedor; la UI incluida contiene código de Mozilla DevTools JSON Viewer bajo MPL-2.0 y React bajo MIT. Se incluye como `src/extensions/json-viewer-nodejs/vendor/pd4d10-json-viewer/` (`content-script.js` del paquete de Chrome Web Store). |
-| Prism.js 1.29.0 | Viewer Frame (Salamatrix y Prism Text Viewer) | Por Lea Verou y los colaboradores de PrismJS, publicado bajo la licencia MIT. |
+| Prism.js 1.30.0 | Viewer Frame (Salamatrix y Prism Text Viewer) | Por Lea Verou y los colaboradores de PrismJS, publicado bajo la licencia MIT. |
 | Microsoft.Web.WebView2 1.0.2420.47 | Viewer Frame | Por Microsoft Corporation, distribuido bajo la licencia BSD 3-Clause. |
 | Markdig 0.36.2 | MarkdigRenderer para WebView2 Render Viewer | Por Alexandre Mutel y colaboradores, publicado bajo la licencia BSD 2-Clause. |
 

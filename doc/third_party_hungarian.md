@@ -1,5 +1,6 @@
 <!--
 | Date | Summary | Reason | Ticket | Model |
+| 2026-12-23 | Update Prism.js to 1.30.0. | Version 1.29.0 has a known vulnerability (CVE-2024-53382). | | Claude Opus 5.6 |
 | 2026-12-11 | A Tandem Commander SDK-hivatkozás feltüntetése. | A bővítmény-kompatibilitáshoz használt interfészforrás dokumentálása. | | openrouter/openai/gpt-6-luna-pro |
 | 2026-12-03 | Credit Phil Harvey’s Canon CRW documentation. | Identify the format and tag references used by PictView. | | GPT-6 |
 | 2026-12-03 | Record the KillerScan window launch. | The viewer opens the official GPLv3 application on request and does not vendor it. | | Grok 4.7 |
@@ -68,7 +69,7 @@ szerepel, hogy hozzáférhetővé tették munkájukat.
 | Newtonsoft.Json 13.0.3 | JSON Viewer bővítmény | James Newton-King, MIT Licenc alatt kiadva. |
 | Microsoft .NET Framework 4.8 | JSON Viewer bővítmény | A Microsoft Corporation biztosítja a Microsoft .NET Framework licenc feltételei szerint. |
 | pd4d10/json-viewer 2.2.0 | JSON Viewer (nodeJS) Salamatrix bővítmény | A Firefox JSON Viewer Chromium-portja Rongjian Zhangtól ([pd4d10/json-viewer](https://github.com/pd4d10/json-viewer)). A burkoló MIT licenc alatt; a mellékelt UI Mozilla DevTools JSON Viewer kódot tartalmaz MPL-2.0 alatt és Reactet MIT alatt. Szállítva: `src/extensions/json-viewer-nodejs/vendor/pd4d10-json-viewer/` (`content-script.js` a Chrome Web Store csomagból). |
-| Prism.js 1.29.0 | Viewer Frame (Salamatrix és Prism Text Viewer) | Lea Verou és a PrismJS közreműködők, MIT Licenc alatt kiadva. |
+| Prism.js 1.30.0 | Viewer Frame (Salamatrix és Prism Text Viewer) | Lea Verou és a PrismJS közreműködők, MIT Licenc alatt kiadva. |
 | Microsoft.Web.WebView2 1.0.2420.47 | Viewer Frame | Microsoft Corporation, BSD 3-Clause Licenc alatt terjesztve. |
 | Markdig 0.36.2 | MarkdigRenderer a WebView2 Render Viewerhez | Alexandre Mutel és közreműködők, BSD 2-Clause Licenc alatt kiadva. |
 
